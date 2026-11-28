@@ -2514,8 +2514,14 @@ static void ui_input(void)
     if (seq == BT_TAP) {                                /* (SEQ held: the pattern keys, never a page: Theo 2026-11-26) */
         open_family(FAM_SEQ);
     }
-    if (home == BT_TAP)                                 /* HOME acts on release: a hold opens the menu */
-        go_home();
+    if (home == BT_TAP) {                               /* HOME acts on release: a hold opens the menu */
+#if TESSERA_MIDI_ONLY
+        if (ui.home)                                    /* Tessera MIDI, on HOME already: the other bank (the selected */
+            track_select(song.sel ^ 4u);                /* track's twin: T2, T6) */
+        else
+#endif
+            go_home();
+    }
     cursor_fix();                                       /* LEN may have changed (knob, editor, load) */
     if (step_page() && live_rec_sel() && !ui.step_mods) { /* armed: follow recording
                                                          * (not while ENV / SCL are held: a note edit) */
