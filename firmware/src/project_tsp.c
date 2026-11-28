@@ -48,6 +48,7 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
 #endif
 #if TESS_CH_NOTES
        TSP_CHOFS = 59,
+       TSP_CHSTEP = 60,
 #endif
        TSP_PARTS };   /* (TSP_SUB: each track's SHAPE; none: EVEN;
                                               * TSP_MIDI: each track's MIDI OUT channel; none: AUTO; TSP_KEY: KEY LINK; none: OWN;
@@ -170,7 +171,7 @@ _Static_assert(TSP_FLOUR == 53 && 3u * TESSERA_TRACKS <= 255u, "the parts' numbe
 _Static_assert(TSP_CHOP == 54 && GEN_CH_HITS == 6u, "the parts' numbers are stored: never renumbered");
 #endif
 #if TESS_CH_NOTES
-_Static_assert(TSP_CHOFS == 59 && 6u * TESSERA_TRACKS <= 255u, "the parts' numbers are stored: never renumbered");
+_Static_assert(TSP_CHOFS == 59 && TSP_CHSTEP == 60 && (2u + TESS_CH_SLEN) * TESSERA_TRACKS <= 255u, "the parts' numbers are stored: never renumbered");
 #endif
 #if TESS_GEN_FIT
 _Static_assert(TSP_GFIT == 56 && 2u * TESSERA_TRACKS <= 255u, "the parts' numbers are stored: never renumbered");
@@ -674,8 +675,8 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
 #if CORE_TRACKS > 4
                 tsp_bytes(&w, tessera.ch_when, PROJ_NTRK);
 #if TESS_CH_NOTES
-                for (uint32_t k = 0; k < PROJ_NTRK; k++)   /* (NOTES: +1 ST in its place, TSP_CHOFS the real one) */
-                    tsp_byte(&w, tessera.ch_by[k] == TESS_CB_NOTES ? TESS_CB_UP1 : tessera.ch_by[k]);
+                for (uint32_t k = 0; k < PROJ_NTRK; k++)   /* (NOTES, STEPS: +1 ST here; TSP_CHOFS, TSP_CHSTEP) */
+                    tsp_byte(&w, tessera.ch_by[k] >= TESS_CB_NOTES ? TESS_CB_UP1 : tessera.ch_by[k]);
 #else
                 tsp_bytes(&w, tessera.ch_by, PROJ_NTRK);
 #endif
@@ -773,6 +774,21 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
                 tsp_end(&w);
                 break;
             }
+        for (t = 0; t < TESSERA_TRACKS; t++) {         /* (MOVE BY STEPS: only when one is set) */
+            uint32_t k, j, any = tessera.ch_by[t] == TESS_CB_STEPS ||
+                                 (tessera.ch_slen[t] && tessera.ch_slen[t] != TESS_CH_SDEF);
+            for (j = 0; j < TESS_CH_SLEN; j++) any |= tessera.ch_stp[t][j] != 0;
+            if (any) {
+                tsp_begin(&w, TSP_CHSTEP, 1);
+                for (k = 0; k < TESSERA_TRACKS; k++) tsp_byte(&w, tessera.ch_by[k] == TESS_CB_STEPS);
+                for (k = 0; k < TESSERA_TRACKS; k++)
+                    tsp_byte(&w, tessera.ch_slen[k] ? tessera.ch_slen[k] : TESS_CH_SDEF);
+                for (k = 0; k < TESSERA_TRACKS; k++)
+                    for (j = 0; j < TESS_CH_SLEN; j++) tsp_byte(&w, (uint32_t)(tessera.ch_stp[k][j] + 12));
+                tsp_end(&w);
+                break;
+            }
+        }
 #endif
 #if TESS_GEN_FIT
         for (t = 0; t < TESSERA_TRACKS; t++)           /* (LANE, RANGE: only when one track has one) */
@@ -926,6 +942,8 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
 #endif
 #if TESS_CH_NOTES
     {TSP_CHOFS, 1u, 24u, 2u * TESSERA_TRACKS, 6u * TESSERA_TRACKS},   /* (NOTES, IN 0..1; offsets + 12, 0..24) */
+    {TSP_CHSTEP, 1u, 24u, TESSERA_TRACKS, (2u + TESS_CH_SLEN) * TESSERA_TRACKS},   /* (STEPS 0..1; lengths 1..16
+                                                                                    * and offsets + 12, 0..24) */
 #endif
 #if TESS_GEN_FIT
     {TSP_GFIT, TESS_GN_LANES, TESS_GN_RANGE, TESSERA_TRACKS, 2u * TESSERA_TRACKS},   /* (LANE 0..8; RANGE 0..3) */
@@ -1342,6 +1360,16 @@ static void tsp_restore(const uint8_t *raw)
             tessera.ch_odeg[t] = c ? c[TESSERA_TRACKS + t] : 0u;
             for (uint32_t j = 0; j < 4u; j++)
                 tessera.ch_ofs[t][j] = (int8_t)(c ? (int32_t)c[2u * TESSERA_TRACKS + 4u * t + j] - 12 : 0);
+        }
+    }
+    {   /* (MOVE BY STEPS, the same; none: all 0) */
+        const uint8_t *c = tsp_seen.at[TSP_CHSTEP] ? raw + tsp_seen.at[TSP_CHSTEP] : 0;
+        for (t = 0; t < TESSERA_TRACKS; t++) {
+            uint32_t len = c ? c[TESSERA_TRACKS + t] : 0u;
+            if (c && c[t]) tessera.ch_by[t] = TESS_CB_STEPS;
+            tessera.ch_slen[t] = (uint8_t)(len > TESS_CH_SLEN ? TESS_CH_SLEN : len);
+            for (uint32_t j = 0; j < TESS_CH_SLEN; j++)
+                tessera.ch_stp[t][j] = (int8_t)(c ? (int32_t)c[2u * TESSERA_TRACKS + TESS_CH_SLEN * t + j] - 12 : 0);
         }
     }
 #endif

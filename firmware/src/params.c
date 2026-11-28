@@ -627,7 +627,8 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_ROLL, GR_BROWSE,
        GR_MOD, GR_PATS, GR_SONG, GR_MOTION, GR_CHORD, GR_SLICES,
        GR_FMEG, GR_FMPEG, GR_FMSTORE, GR_SCALE_PICKER, GR_DRUMHIT, GR_PATGRID, GR_EVOLVE, GR_FORM, GR_TWEAK,
        GR_CORDS, GR_TWEAK2, GR_ORGANIC, GR_MATRIX, GR_NOTELEN, GR_TIMING, GR_ENERGY, GR_MIDICH, GR_KEYLINK, GR_CHAIN, GR_ENTRIES, GR_PIECE, GR_LAND, GR_PERF,
-       GR_SETTINGS }; /* NOTES shares GR_ROLL for steps and recorded events */
+       GR_SETTINGS,
+       GR_CHCARDS, GR_CHSTEPS }; /* NOTES shares GR_ROLL for steps and recorded events */
 
 typedef struct {
     const char *title;
@@ -768,6 +769,12 @@ static const page_t PAGES[] = {
      * upstream's knobs (LEN DIV SWING GATE) again: FEEL, which stood in for them, gone */
     {"GEN", FAM_GEN, SC_TRACK, GR_STEPS, {P_SLEN, P_SDIV, P_SSWING, P_SGATE}},   /* Tessera: MODE and the engine's
                                                                                  * three, as on PATTERN */
+#if TESS_CH_CARDS
+    {"CHORDS", FAM_GEN, SC_TRACK, GR_CHCARDS, {0xFF, 0xFF, 0xFF, 0xFF}},   /* a CHORD track, PROG USER: its chords */
+#endif
+#if TESS_CH_NOTES
+    {"STEPS", FAM_GEN, SC_TRACK, GR_CHSTEPS, {0xFF, 0xFF, 0xFF, 0xFF}},   /* CHORD MOVE BY STEPS: a transpose a strike */
+#endif
     {"NOTES", FAM_SEQ, SC_STEP, GR_ROLL, {0, 1, 2, 3}},   /* (STEP, ARP: right after GEN, Theo 2026-10-31) */
     {"DRUM HIT",FAM_SEQ,SC_DRUMHIT,GR_DRUMHIT,{0,1,2,3}},   /* (a DRUM track: beside NOTES, its grid) */
     {"EVOLVE", FAM_GEN, SC_TRACK, GR_EVOLVE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: LOCK EVERY AMOUNT SEED (tessera_evolve_knob) */

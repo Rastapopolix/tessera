@@ -2651,6 +2651,57 @@ static void mo_pic_fx(void)
 }
 /* CHORD (the SCALE family's CHORD page): the chord's name and where it comes from, then two or three octaves of keys
  * from the C under its lowest note, the keys it plays solid (black keys dim when not), the root's with a notch; the cases with no chord: words */
+#if TESS_CH_NOTES
+/* CHORDS: USER's chords as cards, four a row, a "+" while there is room; the cursor's boxed twice, the one playing
+ * solid */
+static void mo_pic_cards(void)
+{
+    uint32_t tr = song.sel % TESSERA_TRACKS, i, n, at, play;
+    const gen_chord_t *g = &tessera.chord[tr];
+    char b[12];
+    if (!ch_page_on(GR_CHCARDS)) {
+        mo_textc("CHORD: PROG USER", 60, 76, MO_DIM);
+        return;
+    }
+    n = gen_chord_ulen(g), at = ch_card_at();
+    play = song.playing && g->n ? g->idx : 0xFFu;
+    for (i = 0; i < n + (n < GEN_CH_USER_N); i++) {
+        int32_t x = 2 + (int32_t)(i % 4u) * 29, y = 53 + (int32_t)(i / 4u) * 28;
+        if (i == play) mo_fill(x, y, 28, 26, MO_INK);
+        else mo_box(x, y, 28, 26, i == at ? MO_INK : MO_DIM);
+        if (i == at) mo_box(x + 1, y + 1, 26, 24, i == play ? MO_BG : MO_INK);
+        if (i == n) {
+            mo_textc("+", x + 14, y + 10, i == at ? MO_INK : MO_DIM);
+            continue;
+        }
+        tessera_chord_at(tr, i, b);                     /* (its name as it plays: ROT is 0 after any edit here, else */
+        mo_chord_card(b, x + 2, 24, y + 5, i == play ? MO_BG : MO_INK);   /* the same order the picture shows) */
+    }
+}
+/* STEPS: a bar a step from the middle (up: higher), the cursor's boxed, the strike playing marked under it */
+static void mo_pic_steps(void)
+{
+    uint32_t tr = song.sel % TESSERA_TRACKS, i, n, at;
+    int32_t w, x0;
+    if (!ch_page_on(GR_CHSTEPS)) {
+        mo_textc("CHORD: MOVE BY STEPS", 60, 76, MO_DIM);
+        return;
+    }
+    n = ch_steps_len(), at = ch_step_at();
+    w = 116 / (int32_t)(n < 8u ? 8u : n);
+    x0 = 2 + (116 - w * (int32_t)n) / 2;
+    mo_hl(2, 79, 116, MO_DIM);
+    for (i = 0; i < n; i++) {
+        int32_t x = x0 + (int32_t)i * w, v = tessera.ch_stp[tr][i], h = (v < 0 ? -v : v) * 2;
+        uint16_t c = i == at ? MO_INK : MO_DIM;
+        if (h) mo_fill(x + 1, v > 0 ? 79 - h : 80, w - 2, h, c);
+        else mo_fill(x + 1, 78, w - 2, 3, c);
+        if (i == at) mo_box(x, 53, w, 53, MO_INK);
+        if (song.playing && i == tessera.ch_at[tr]) mo_fill(x, 107, w - 1, 2, MO_INK);
+    }
+    if (tessera.chord[tr].hit == GEN_CH_HOLD) mo_textc("HOLD: NO STRIKES", 60, 56, MO_INK);
+}
+#endif
 static void mo_pic_chord_keys(const track_t *t)
 {
     static const uint8_t WHITE[12] = {0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6};   /* (a semitone's white key, or the one left of it) */
@@ -2941,6 +2992,10 @@ static void mo_picture(void)
     case GR_EVOLVE: mo_pic_evolve(t); return;
     case GR_TWEAK: mo_pic_tweak(t); return;
     case GR_TWEAK2: mo_pic_tweak2(t); return;
+#if TESS_CH_NOTES
+    case GR_CHCARDS: mo_pic_cards(); return;
+    case GR_CHSTEPS: mo_pic_steps(); return;
+#endif
     case GR_ORGANIC: mo_pic_organic(t); return;
     case GR_NOTELEN: mo_pic_notelen(t); return;
     case GR_TIMING: mo_pic_timing(t); return;

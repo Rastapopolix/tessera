@@ -83,6 +83,9 @@ static int8_t fl_semi[NTRK];
 #endif
 /* CHORD MOVE BY NOTES (an 8-track build's): each of the chord's four notes moved by its own offset on the strikes MOVE
  * WHEN picks (tessera.c tess_chord_move), in semitones or scale degrees; saved in the record's TSP_CHOFS */
+#ifndef TESS_CH_CARDS
+#define TESS_CH_CARDS TESSERA_MIDI_ONLY   /* the CHORDS page: CHORD USER edited a chord at a time (Cosmati: GEN's cards) */
+#endif
 #ifndef TESS_CH_NOTES
 #define TESS_CH_NOTES TESS_GEN_FIT
 #endif

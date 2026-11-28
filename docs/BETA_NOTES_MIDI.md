@@ -24,6 +24,10 @@ the steps, what you expected and what happened).
 - MIXER: LEVEL goes out as CC 7 and PAN as CC 10 when you move them.
 - MODS lists only destinations that do something over MIDI (no filter, shape, pitch ..).
 
+## Chords, a step further
+- CHORDS (a CHORD track with PROG USER, on SEQ after GEN): your progression a chord at a time. KNOB 1 the chord, 2 its root, 3 its type (AUTO or any CHRD type), 4 how many chords. Turn 2 or 3 on + to add one; hold OCT+ to copy or delete one.
+- Move by STEPS (the GEN sheet): every strike of a BEAT, OFFBEAT, DOUBLE, BUBBLE or STEP chord gets its own transpose. The STEPS page: KNOB 1 the step, 2 its transpose (-12 to 12), 3 how many steps (up to 16), 4 semitones or scale degrees. Older firmware opens such a project and plays +1 ST on the strikes MOVE WHEN picks.
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
