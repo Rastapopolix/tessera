@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Theo Dainis */
 /* CHORD MOVE BY STEPS (tessera.c, an 8-track build's TESS_CH_NOTES): a transpose per strike, the whole chord. Played:
- * each BEAT, OFFBEAT or STEP strike takes the next step, round at the length, from step 1 at every PLAY, whatever MOVE
+ * each BEAT, OFFBEAT, STEP, DOUBLE or BUBBLE strike takes the next step, round at the length, from step 1 at every PLAY, whatever MOVE
  * WHEN says; HOLD has no strikes to move; all 0 is the chord as it is. Saved and read back (TSP_CHSTEP; the CHMOVE
  * part keeps +1 ST in its place), a record without the part: all 0; a track copy carries them.
  *   chordsteps_test [OUT.tsp]   exit 0: passed; OUT.tsp: a record with STEPS (core_tracks.sh loads it at 4 tracks) */
@@ -54,8 +54,8 @@ static void steps(uint32_t tr, int a, int b, int c, uint32_t len)
 int main(int argc, char **argv)
 {
     static uint8_t rec[TSP_MAX + 64], tc[TSP_MAX + 64];
-    static const uint32_t HITS[3] = {GEN_CH_BEAT, GEN_CH_OFF, GEN_CH_STEP};
-    static const char *const HN[3] = {"BEAT", "OFFBEAT", "STEP"};
+    static const uint32_t HITS[5] = {GEN_CH_BEAT, GEN_CH_OFF, GEN_CH_STEP, GEN_CH_DOUBLE, GEN_CH_BUBBLE};
+    static const char *const HN[5] = {"BEAT", "OFFBEAT", "STEP", "DOUBLE", "BUBBLE"};
     static const int8_t V[3] = {0, 2, -1};
     uint8_t base[MAXN];
     uint32_t n, len, i, h, nb;
@@ -70,7 +70,7 @@ int main(int argc, char **argv)
           "MOVE BY's last value: STEPS");
     CHECK(tessera_param_get(0, TX_CH_SLEN) == (int32_t)TESS_CH_SDEF, "STEPS' length: 4 until set");
 
-    for (h = 0; h < 3u; h++) {
+    for (h = 0; h < 5u; h++) {
         tessera_param_set(0, TX_CH_HIT, (int32_t)HITS[h]);
         tessera_param_set(0, TX_CH_BY, TESS_CB_UP2);
         tessera_param_set(0, TX_CH_WHEN, TESS_CW_OFF);

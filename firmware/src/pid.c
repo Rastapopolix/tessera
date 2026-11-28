@@ -1015,7 +1015,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_CH_ODEG, "CHORD NOTES IN", "MOVE BY NOTES' offsets in semitones (ST) or steps of the track's scale (DEG: the "
                                      "moved notes stay in key). GEN sheet."),
     X_(TX_CH_SLEN, "CHORD STEPS", "With MOVE BY STEPS, how many strikes the transposes run over, 1 to 16: each strike "
-                                  "of a BEAT, STEP or OFFBEAT chord takes the next one, from PLAY and round. Set them "
+                                  "of a chord (any HIT but HOLD) takes the next one, from PLAY and round. Set them "
                                   "on the STEPS page, in semitones or scale degrees (IN); 0 leaves a strike as it is."),
 #endif
 #undef FC_KEY_TEXT
