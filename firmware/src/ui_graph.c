@@ -204,7 +204,10 @@ static int gen_layer_on(void)
 {
     return quad_cols_on() || cs_layer_on() || ch_layer_on() || gr_layer_on() || an_layer_on() || sd_layer_on() ||
            sv_layer_on() || ev_layer_on() || tw_layer_on() || fm_layer_on() || en_layer_on() || tm_layer_on() ||
-           midi_layer_on() || chain_layer_on() || entries_layer_on() || piece_layer() || chs_layer_on();
+#if TESSERA_MIDI_ONLY
+           chs_layer_on() ||
+#endif
+           midi_layer_on() || chain_layer_on() || entries_layer_on() || piece_layer();
 }
 /* QUAD's LINK as its card shows it: OFF, or "T" and the linked tracks ("T24") */
 static void quad_link_text(uint32_t m, char *b)
