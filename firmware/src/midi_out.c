@@ -180,7 +180,7 @@ static void mfx_on_at(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel, uint
     static const uint16_t MFX_MS[12] = {10, 20, 30, 40, 50, 75, 100, 150, 200, 300, 400, 500};   /* then ms, whatever
                                                                                                 * the tempo */
     uint32_t ti = (uint32_t)clamp(t->p[P_METIME], 0, 19);
-    uint32_t step = ti < 8u ? seq_beat_samples() * TIME24[ti] / 24u : mfx_ms(MFX_MS[ti - 8u]);
+    uint32_t step = ti < 8u ? beat_samples() * TIME24[ti] / 24u : mfx_ms(MFX_MS[ti - 8u]);
     int32_t v = (int32_t)vel, n = (int32_t)note;
     mfx_late[k][note & 127u] = mfx_late_ms(late);
     mfx_put(k, ch, note, vel, late);
