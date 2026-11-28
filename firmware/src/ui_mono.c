@@ -3609,6 +3609,15 @@ static void mo_stage_head(void)
         uz_add(UZ_G_HEAD, UZ_TEMPO, 0, 0, mo_tw(b) + 10, 9, -1, -1, 0, "TEMPO", b);
 #endif
     }
+#if TESSERA_MIDI_ONLY
+    if (!msg && hold < 0 && tm_master_off_neutral()) {  /* MASTER KNOB's value off 0: "M-40", after the tempo */
+        int32_t v = tm_master_value(tm_master_dest());
+        b[0] = 'M';
+        b[1] = '+';
+        fmt_int(b + (v > 0 && tm_master_dest() == TMM_ENERGY ? 2 : 1), v);
+        mo_text(b, 31, 1, MO_HOT);
+    }
+#endif
     if (!msg && !lit) {                                 /* (a message: in the engine's place too; overload: the dots) */
 #if TESSERA_MIDI_ONLY
         sound_name(TSEL, b);                            /* (no engine: the selected track's channel) */
@@ -3779,6 +3788,10 @@ static uint32_t mo_stage_signature(void)
     }
     h = (h ^ song.sel ^ (uint32_t)song.rec << 4 ^ (uint32_t)song.playing << 8 ^ (uint32_t)song.g[G_BPM] << 12) * 16777619u;
     h = (h ^ stage.out ^ (uint32_t)(ui.bpm_t != 0) << 1 ^ (uint32_t)ui.hot_col << 2) * 16777619u;
+#if TESSERA_MIDI_ONLY
+    if (tm_master_off_neutral())                        /* (the header's M) */
+        h = (h ^ (uint32_t)(tm_master_value(tm_master_dest()) + 200) ^ tm_master_dest() << 10) * 16777619u;
+#endif
     if (ui.msg_t)
         h = str_hash(h, ui.msg);
     if (stage.out) {

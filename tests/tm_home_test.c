@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Tessera MIDI's HOME and panel (ui_input.c, ui.c): a HOME tap toggles the 1-4 and 5-8 views (from another page it
- * goes HOME, held it opens the menu), and the screen reader says the track. Built as Tessera MIDI by
+ * goes HOME, held it opens the menu); HOME's knobs send CCs or turn the track's GEN knobs and GATE (EDIT > HOME
+ * KNOBS, saved with the project); MENU > MASTER KNOB picks up without a jump. The screen reader says them. Built as Tessera MIDI by
  * tests/run_tests.sh */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
@@ -151,10 +152,118 @@ static void home_knobs_test(void)
            tmk_value(&trk[4], 2) == 66);
 }
 
+/* the pot moved to k10 in small steps, as a hand turns it */
+static void pot(uint32_t to)
+{
+    static uint32_t at;
+    static int seen;
+    if (!seen) at = to, seen = 1;
+    do {
+        at = at < to ? (to - at > 20u ? at + 20u : to) : (at - to > 20u ? at - 20u : to);
+        tm_master_tick(at);
+        frame();
+    } while (at != to);
+}
+static void master_test(void)
+{
+    uint32_t i, menu_row;
+    ui_power_on();
+    reader(ANN_HELLO);
+    frame();
+    mcheck("MASTER KNOB: OFF by default", tm_master_dest() == TMM_OFF);
+    pot(100);
+    pot(900);
+    mcheck("OFF: the pot changes nothing", !tessera.en_level && !tessera.macro[0] && !ui.msg_t);
+    /* picked in the menu */
+    hold(B_HOME);
+    for (i = 0; i < MI_COUNT && ui.menu_sel != MI_MASTER; i++) turn(EN_K1, 1);
+    menu_row = ui.menu_sel;
+    said_clear();
+    turn(EN_K2, 1);
+    settle();
+    mcheck("MENU > MASTER KNOB: KNOB 2 to ENERGY, said", menu_row == MI_MASTER && tm_master_dest() == TMM_ENERGY &&
+           said("Master Knob Energy") + said("MASTER KNOB ENERGY"));
+    hold(B_HOME);
+    press(B_HOME);
+    mcheck("... saved in the favorites' byte", favorites.factory[8][24] == MASTER_TAG + TMM_ENERGY);
+
+    /* pickup: the value stays until the pot passes it */
+    tessera.en_level = -40;
+    pot(900);                                           /* (where it stands when first seen: nothing) */
+    mcheck("first seen: the value kept", tessera.en_level == -40);
+    ui.msg_t = 0;
+    said_clear();
+    pot(800);
+    settle();
+    mcheck("above it: kept, a toast with the way to turn (down: <)", tessera.en_level == -40 &&
+           str_eq(ui.msg, "ENERGY -40 <"));
+    mcheck("... said with TURN LEFT", said("TURN LEFT") || said("Turn Left") || said("turn left"));
+    pot(500);
+    pot(100);
+    mcheck("past it: caught, the value follows", tessera.en_level < -75);
+    pot(1023);
+    mcheck("to the top: +100", tessera.en_level == 100);
+    pot(0);
+    mcheck("to the bottom: -100", tessera.en_level == -100);
+    pot(512);
+    mcheck("the middle: 0", tessera.en_level == 0);
+    pot(514);
+    mcheck("a step of noise: nothing", tessera.en_level == 0);
+
+    /* changed elsewhere: picked up again */
+    tessera.en_level = 60;
+    pot(540);
+    mcheck("changed elsewhere: the pot no longer moves it", tessera.en_level == 60);
+    pot(700);
+    mcheck("... below it still", tessera.en_level == 60);
+    pot(900);
+    mcheck("... passed: caught", tessera.en_level > 65);
+
+    /* HOME's M */
+    ui.msg_t = 0;
+    ui.force = 1;
+    press(B_HOME);
+    mcheck("off neutral: HOME marks it", ui.home && tm_master_off_neutral());
+    said_clear();
+    sp_screen();
+    mcheck("... the screen reader says MASTER ENERGY", strstr(sp_buf, "MASTER ENERGY +") != 0);
+    tessera.en_level = 0;
+    sp_screen();
+    mcheck("at 0: no marker, not said", !tm_master_off_neutral() && !strstr(sp_buf, "MASTER"));
+
+    /* a MACRO, and a new destination never jumps */
+    tm_master_pick(TMM_MACRO1 + 1);
+    tessera.macro[1] = 50;
+    pot(1000);
+    mcheck("another destination: nothing jumps", tessera.macro[1] == 50);
+    pot(900);
+    mcheck("MACRO 2 not caught yet", tessera.macro[1] == 50);
+    pot(300);
+    mcheck("... caught on the way down", tessera.macro[1] >= 25 && tessera.macro[1] <= 32);
+    mcheck("ENERGY left as it was", tessera.en_level == 0);
+    open_family(FAM_ARP);
+    for (i = 0; i < NPAGES && !(PAGES[i].graph == GR_PERF); i++) {}
+    ui.page = (uint8_t)i;
+    ui.home = 0;
+    ui.force = 1;
+    frame();
+    {
+        char b[48];
+        sp_knob(1, b, sizeof b);
+        mcheck("PERF: MACRO 2's column said as MASTER's", strstr(b, "MASTER") != 0);
+        sp_knob(0, b, sizeof b);
+        mcheck("... MACRO 1's not", !strstr(b, "MASTER"));
+    }
+    tm_master_pick(TMM_OFF);
+    pot(1000);
+    mcheck("OFF again: nothing", tessera.macro[1] <= 32 && favorites.factory[8][24] == 0);
+}
+
 int main(void)
 {
     home_tap_test();
     home_knobs_test();
+    master_test();
     printf("%s\n", mfails ? "TM HOME TEST FAILED" : "tm home test passed");
     return mfails != 0;
 }

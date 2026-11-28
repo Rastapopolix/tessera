@@ -1091,6 +1091,13 @@ static void draw_columns_(void)
                                                          * but turned, said and shown large (ui_mono.c mo_turn) */
         for (uint32_t k = 0; k < 4u; k++) {
             col_pct(k, PID_NONE, cord_src_name(CS_MACRO1 + k), tessera.macro[k], 1);
+#if TESSERA_MIDI_ONLY
+            if (tm_master_dest() == TMM_MACRO1 + k) {   /* (MASTER KNOB's: marked M) */
+                char v[8];
+                fmt_int(v, tessera.macro[k]);
+                draw_column(k, cord_src_name(CS_MACRO1 + k), v, "M", VAL(k), (int32_t)tessera.macro[k] * 10, ICON_AUTO);
+            }
+#endif
         }
         return;
     }
@@ -1197,7 +1204,8 @@ static void draw_columns_(void)
         col_pct(0, PID_NONE, "ARC", tessera.en_arc, 1);
         col_pct(1, PID_NONE, "RESTS", tessera.en_rests, 1);
         col_mods(PID_TESS(TX_EN_LEVEL));
-        draw_column(2, "LEVEL", w2, "", VAL(2u), (lv + 100) * 5, ICON_AUTO);
+        draw_column(2, "LEVEL", w2, TESSERA_MIDI_ONLY && TM_MASTER_ON_ENERGY() ? "M" : "", VAL(2u), (lv + 100) * 5,
+                    ICON_AUTO);
         draw_column(3, "REST", song.playing && energy_resting() ? w3 : "--", song.playing && energy_resting() ? "s" : "",
                     song.playing && energy_resting() ? T_TEXT : T_MID, -1, ICON_NONE);
         return;

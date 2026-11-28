@@ -369,6 +369,10 @@ static int sp_knob(uint32_t k, char *b, uint32_t size)
     }
     str_cpy(b, name, size);
     sp_cat(b, size, v);
+#if TESSERA_MIDI_ONLY
+    if (!ui.home && tm_master_col(cur_page()->graph, k & 3u))   /* (MASTER KNOB's value) */
+        sp_cat(b, size, "MASTER");
+#endif
     return 1;
 }
 
@@ -413,6 +417,10 @@ static void sp_msg(const char *a, const char *b)
     for (i = 0; m[i]; i++)
         if (m[i] != '[' && m[i] != ']') m[n++] = m[i];
     m[n] = 0;
+#if TESSERA_MIDI_ONLY
+    if (n > 2u && m[n - 2u] == ' ' && (m[n - 1u] == '>' || m[n - 1u] == '<'))   /* (MASTER KNOB: the way to turn) */
+        str_cpy(m + n - 1u, m[n - 1u] == '>' ? "TURN RIGHT" : "TURN LEFT", sizeof m - n + 1u);
+#endif
     sp_ascii(m);
     ann_say(m, 0, ANN_NOW);
 }
@@ -603,6 +611,13 @@ static void sp_screen(void)
         sp_add(". ");
         sp_add(w);
     }
+#if TESSERA_MIDI_ONLY
+    if (ui.home && tm_master_off_neutral()) {           /* (MASTER KNOB's value off 0: the header's M) */
+        sp_add(". MASTER ");
+        tm_master_words(b, tm_master_dest(), sizeof b);
+        sp_add(b);
+    }
+#endif
     if (ui.home)                                        /* (HOME: the four tracks' sounds too, as it shows them) */
         for (k = 0; k < NTRK; k++) {
             char nm[16];

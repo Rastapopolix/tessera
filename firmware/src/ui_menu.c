@@ -44,6 +44,9 @@ enum { MI_COLOR,
        MI_GAMMA,
 #endif
        MI_HOLD, MI_ACCEL, MI_TRACK_KNOB,
+#if TESSERA_MIDI_ONLY
+       MI_MASTER,
+#endif
        MI_MUTES, MI_CLICK, MI_CLICK_LEVEL, MI_COUNTIN, MI_PREVIEW, MI_ADD, MI_AUTOSAVE,
        MI_MIDI_OUT,
 #if !TESS_HOSTED
@@ -85,6 +88,9 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR",
                                               "PANEL GAMMA",
 #endif
                                               "HOLD", "KNOB ACCEL", "TRACK KNOB",
+#if TESSERA_MIDI_ONLY
+                                              "MASTER KNOB",
+#endif
                                               "MUTES", "AUDIO CLICK", "CLICK LEVEL", "COUNT-IN", "NOTE PREVIEW", "CHORD ENTRY",
                                               "AUTOSAVE",
                                               "NOTES OUT",
@@ -529,6 +535,9 @@ static const char *menu_value(uint32_t i, char *b, uint32_t size)
           i==MI_PREVIEW?(settings_preview?"ON":"OFF"):(settings_chord_add?"ADD":"HOLD");
     if (i == MI_ACCEL) value = PREF_BITS & PREF_ACCEL_OFF ? "OFF" : "ON";
     if (i == MI_TRACK_KNOB) value = settings_knob_swap ? "LEFT" : "RIGHT";
+#if TESSERA_MIDI_ONLY
+    if (i == MI_MASTER) value = TMM_NAME[tm_master_dest()];
+#endif
 #if MELODEE_LOOK
 #if MELODEE_LOOK
     if (i == MI_COLOR) value = pal_name(settings.palette);   /* (the screen reader says the ink too) */
@@ -1002,6 +1011,13 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
         gamma_put((gamma_get() + (s < 0 ? GAMMA_N - 1u : 1u)) % GAMMA_N);
         lcd_gamma_switch(gamma_get());                 /* (the panel black and on again: ui.force draws it all) */
         ui.force = 1; ok = 0;
+    }
+#endif
+#if TESSERA_MIDI_ONLY
+    if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_MASTER) {    /* KNOB 2 steps through them, OCT+ wraps */
+        uint32_t v = tm_master_dest();
+        tm_master_pick(s ? (uint32_t)clamp((int32_t)v + (s > 0 ? 1 : -1), 0, TMM_N - 1) : (v + 1u) % TMM_N);
+        ui.force = 1; ok = 0;                          /* (saved with the favorites) */
     }
 #endif
     if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_MUTES) {      /* KNOB 2 steps NOW BAR PHRASE, OCT+ wraps */

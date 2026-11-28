@@ -349,6 +349,9 @@ static void fm1_main(void)
                 k10 = (uint32_t)(knob / 16);
                 song.master_q12 = (k10 * k10) >> 8;            /* 0 .. ~4096 */
                 panel_out_master = (uint16_t)k10;              /* (editor.c ED_PANEL) */
+#if TESSERA_MIDI_ONLY
+                tm_master_tick(k10);                           /* (no sound: what MENU > MASTER KNOB picks, ui.c) */
+#endif
             }
         }
         {   /* OCT- + OCT+ held 5 s: enter UBOOT with RAM intact (debug / update); a countdown

@@ -589,6 +589,110 @@ static void ui_say(const char *a, const char *b)
 
 static void ui_message(const char *s) { ui_say(s, ""); }
 
+#if TESSERA_MIDI_ONLY
+/* Tessera MIDI's MASTER knob (no sound to turn up: main.c reads the pot). MENU > MASTER KNOB picks what it plays: OFF
+ * (nothing moves unasked), ENERGY (the project's ENERGY LEVEL) or one of PERF's MACROs. The value is the project's,
+ * not the pot's: after power-on, another destination, or the value changing elsewhere (its page, a project load, an
+ * undo, the editor) the knob picks it up only once it passes it; until then a turn names the value and the way to it.
+ * A device setting, in the favorites (row 8 byte 24: MASTER_TAG | 1.. , any other byte OFF) */
+enum { TMM_OFF, TMM_ENERGY, TMM_MACRO1, TMM_N = TMM_MACRO1 + 4 };
+#define MASTER_SAVED (favorites.factory[8][24])
+#define MASTER_TAG 0xC8u
+#define TMM_MOVE 4u                                     /* the pot's steps (of ~1023) it moves before it counts */
+static const char *const TMM_NAME[TMM_N] = {"OFF", "ENERGY", "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4"};
+static struct {
+    uint16_t at;                                        /* the pot where it last counted */
+    int16_t wrote;                                      /* the value as the knob last saw it */
+    uint8_t dest, caught;                               /* .. of this destination (0: none seen) */
+} tmm;
+static uint32_t tm_master_dest(void)
+{
+    uint32_t v = (uint32_t)MASTER_SAVED - MASTER_TAG;
+    return v < TMM_N ? v : TMM_OFF;
+}
+static void tm_master_pick(uint32_t dest) { MASTER_SAVED = (uint8_t)(dest ? MASTER_TAG + dest : 0u); }
+static int32_t tm_master_value(uint32_t dest)
+{
+    return dest == TMM_ENERGY ? tessera.en_level : tessera.macro[(dest - TMM_MACRO1) & 3u];
+}
+/* the pot's place as the destination's value: its ends a little short of the pot's, ENERGY's middle held at 0 */
+static int32_t tm_master_map(uint32_t dest, uint32_t k10)
+{
+    int32_t x = clamp((int32_t)k10 - 12, 0, 1000), v;
+    if (dest != TMM_ENERGY)
+        return (x + 5) / 10;
+    v = (x + 2) / 5 - 100;
+    return v >= -3 && v <= 3 ? 0 : v;
+}
+/* "ENERGY -40", "MACRO 2 75" */
+static void tm_master_words(char *b, uint32_t dest, uint32_t size)
+{
+    int32_t v = tm_master_value(dest);
+    char n[8];
+    str_cpy(b, TMM_NAME[dest], size);
+    str_cpy(b + str_len(b), v > 0 && dest == TMM_ENERGY ? " +" : " ", size - str_len(b));
+    fmt_int(n, v);
+    str_cpy(b + str_len(b), n, size - str_len(b));
+}
+/* each main loop, the pot's reading (0 .. ~1023) */
+static void tm_master_tick(uint32_t k10)
+{
+    uint32_t dest = tm_master_dest();
+    int32_t cur, was, m;
+    if (!dest) {
+        tmm.dest = 0;
+        return;
+    }
+    cur = tm_master_value(dest);
+    if (dest != tmm.dest) {                             /* power-on, picked: where the pot stands moves nothing */
+        tmm.dest = (uint8_t)dest;
+        tmm.at = (uint16_t)k10;
+        tmm.wrote = (int16_t)cur;
+        tmm.caught = 0;
+        return;
+    }
+    if (cur != tmm.wrote) {                             /* changed elsewhere: picked up again */
+        tmm.wrote = (int16_t)cur;
+        tmm.caught = 0;
+    }
+    if ((k10 > tmm.at ? k10 - tmm.at : tmm.at - k10) < TMM_MOVE)
+        return;
+    was = tm_master_map(dest, tmm.at);
+    m = tm_master_map(dest, k10);
+    tmm.at = (uint16_t)k10;
+    if (!tmm.caught) {
+        if ((was - cur) * (m - cur) > 0) {              /* not there yet: the value, and the way to turn */
+            char b[24];
+            tm_master_words(b, dest, 13);
+            str_cpy(b + str_len(b), m < cur ? " >" : " <", 3);
+            if (!ui.msg_t || !str_eq(ui.msg, b))
+                ui_message(b);
+            return;
+        }
+        tmm.caught = 1;
+    }
+    if (m != cur) {
+        tessera_param_set(0, dest == TMM_ENERGY ? TX_EN_LEVEL : TX_MACRO1 + dest - TMM_MACRO1, m);
+        tmm.wrote = (int16_t)tm_master_value(dest);
+    }
+}
+#define TM_MASTER_ON_ENERGY() (tm_master_dest() == TMM_ENERGY)
+/* column k of the page shown is MASTER KNOB's value (ENERGY's LEVEL, PERF's MACRO) */
+static int tm_master_col(uint32_t graph, uint32_t k)
+{
+    uint32_t dest = tm_master_dest();
+    return dest && (dest == TMM_ENERGY ? graph == GR_ENERGY && k == 2u : graph == GR_PERF && k == dest - TMM_MACRO1);
+}
+/* the value off its neutral (0): HOME marks it */
+static int tm_master_off_neutral(void)
+{
+    uint32_t dest = tm_master_dest();
+    return dest && tm_master_value(dest) != 0;
+}
+#else
+#define TM_MASTER_ON_ENERGY() 0
+#endif
+
 static int chain_busy(void) { return chain.running || chain.armed; }
 /* Main loop only, with interrupts enabled. PLAY may be consumed between reads;
  * take one coherent snapshot before a flash operation or song preparation. */
