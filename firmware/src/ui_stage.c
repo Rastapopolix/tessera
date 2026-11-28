@@ -55,6 +55,14 @@ static void stage_columns(void)
         const char *unit;
         char val[12];
         const param_desc_t *d = page_desc(sp, c, &vp);
+#if TESSERA_MIDI_ONLY
+        if (!d && sp->scope == SC_TMHOME) {             /* (a GEN knob: as GEN's column has it) */
+            char gl[12], gv[16], gu[8];
+            tm_gen_cap(tmk_what(TSEL, c) - TMK_GENA, gl, gv, gu);
+            draw_column(c, gl, gv, gu, VAL(c), -1, ICON_NONE);
+            continue;
+        }
+#endif
         if (!d || !vp || !d->label || d->label[0] == '-') {
             draw_column(c, "", "", "", T_THEME, -1, ICON_NONE);
             continue;

@@ -180,6 +180,44 @@ static int sp_nums_in(const char *drawn, const char *said)
     }
     return 1;
 }
+#if TESSERA_MIDI_ONLY
+/* HOME's knob k: "CC 74 64", "GATE 50 %", or GEN's column's words */
+static int tm_home_words(uint32_t k, char *b, uint32_t size)
+{
+    uint32_t what = tmk_what(TSEL, k & 3u);
+    char gl[12], v[16], gu[8];
+    const char *unit = "";
+    int16_t *vp;
+    const param_desc_t *d = page_desc(stage_page(), k & 3u, &vp);
+    if (d && vp) {
+        str_cpy(b, d->label, size);                     /* ("CC 74", "GATE": as they are) */
+        param_format(d, *vp, v, &unit);
+    } else {
+        if (!tm_gen_cap(what - TMK_GENA, gl, v, gu)) return 0;
+        list_words(b, gl, size);
+        unit = gu;
+    }
+    sp_cat(b, size, v);
+    if (unit[0] && sp_digit(v)) sp_cat(b, size, unit);
+    return 1;
+}
+/* HOME KNOBS' knob k: "KNOB 1 CC 74" */
+static int tm_assign_words(uint32_t k, char *b, uint32_t size)
+{
+    uint32_t what = tmk_what(TSEL, k & 3u);
+    char w[8];
+    str_cpy(b, "KNOB", size);
+    sp_num(b, size, (int32_t)(k & 3u) + 1);
+    if (what < TMK_GENA) {
+        sp_cat(b, size, "CC");
+        sp_num(b, size, (int32_t)what);
+    } else {
+        tmk_words(w, what);
+        sp_cat(b, size, w);
+    }
+    return 1;
+}
+#endif
 static int sp_knob(uint32_t k, char *b, uint32_t size)
 {
     __typeof__(help) keep = help;                       /* (MIDI LEARN and the mod shortcut use help_find too) */
@@ -190,6 +228,12 @@ static int sp_knob(uint32_t k, char *b, uint32_t size)
     int unused, col, cpu;
     uint32_t wait;
     b[0] = v[0] = 0;
+#if TESSERA_MIDI_ONLY
+    if (ui.home && !ui.layer)
+        return tm_home_words(k, b, size);
+    if (!ui.layer && cur_page()->scope == SC_TMKNOBS)
+        return tm_assign_words(k, b, size);
+#endif
     if (ui.layer) {                                     /* a layer (GLO, SCL held): its knobs as its map shows them */
         uint8_t cs = col_style;
         memset(lcap, 0, sizeof lcap);

@@ -431,6 +431,36 @@ static int32_t param_ratio(const param_desc_t *d, int32_t v)
 
 static uint8_t fmt_named;        /* the last param_format was a name (F_ENUM, even "4"): ui_draw.c's digits do not roll it */
 
+#if TESSERA_MIDI_ONLY
+/* Tessera MIDI's HOME knobs (core.h P_HK1 ..): each of the four, on each track, sends a CC (its value kept) or is one
+ * of the track's own: GEN's KNOB 2..4 (the generator's three; a STEP or ARP track's LEN DIV GATE) or the track's
+ * GATE. Defaults CC 74 71 73 72 (cutoff, resonance, attack, release). Pages edit copies (ui_input.c edit_param writes
+ * them back) */
+enum { TMK_GENA = 120, TMK_GENB, TMK_GENC, TMK_GATE, TMK_MAX = TMK_GATE };
+#define F_TMKNOB (F_ECHOMS + 1)          /* what a knob does: CC n, GEN A..C, GATE */
+static const uint8_t TMK_ASG[4] = {P_HK1, P_HK2, P_HK3, P_HK4};
+static const uint8_t TMK_VAL[4] = {P_HV1, P_HV2, P_HV3, P_HV4};
+static int16_t tmk_cell[4];
+static uint32_t tmk_what(const track_t *t, uint32_t k)
+{
+    static const uint8_t DEF[4] = {74, 71, 73, 72};
+    int32_t v = clamp(t->p[TMK_ASG[k & 3u]], 0, TMK_MAX);
+    return v ? (uint32_t)v : DEF[k & 3u];
+}
+static uint32_t tmk_value(const track_t *t, uint32_t k) { return ((uint32_t)t->p[TMK_VAL[k & 3u]] & 127u) ^ 64u; }
+static void tmk_words(char *b, uint32_t what)       /* "CC74", "GEN A", "GATE" */
+{
+    if (what >= TMK_GATE) str_cpy(b, "GATE", 8);
+    else if (what >= TMK_GENA) {
+        str_cpy(b, "GEN A", 8);
+        b[4] = (char)('A' + what - TMK_GENA);
+    } else {
+        str_cpy(b, "CC", 8);                        /* ("CC74": five characters fit a column) */
+        fmt_int(b + 2, (int32_t)what);
+    }
+}
+#endif
+
 /* value string (<= 5 chars) and unit for a parameter value */
 static void param_format(const param_desc_t *d, int32_t v, char *val, const char **unit)
 {
@@ -442,6 +472,11 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         return;
     }
 #if TESSERA_MIDI_ONLY
+    if (d->fmt == F_TMKNOB) {
+        tmk_words(val, (uint32_t)v);
+        fmt_named = 1;
+        return;
+    }
     if (d == &TP[P_MSTRUM] && !v) {                    /* (STRUM 0: the notes together) */
         str_cpy(val, "OFF", 8);
         fmt_named = 1;
@@ -589,8 +624,10 @@ enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE, FAM_ARP
        FAM_FX, FAM_COUNT };
 #define FAM_GEN FAM_ARP      /* Tessera: ARP's family holds the generators too (no new family: FAM_COUNT sized state) */
 enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK,   /* SC_TRK: the TRACKS page (ui_input.c tracks_edit) */
-       SC_FM6, SC_FMOP, SC_DRUM, SC_DRUMHIT, SC_ORACLE };   /* FM6: its patch, functions; operator fm6_opsel;
+       SC_FM6, SC_FMOP, SC_DRUM, SC_DRUMHIT, SC_ORACLE,     /* FM6: its patch, functions; operator fm6_opsel;
                                                            * ORACLE: its patch (oracle_pages.c) */
+       SC_TMHOME, SC_TMKNOBS };                           /* Tessera MIDI: HOME's four knobs; HOME KNOBS, what each
+                                                           * does (tmk_desc) */
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
        GR_MOD, GR_PATS, GR_SONG, GR_MOTION, GR_CHORD, GR_SLICES,
        GR_FMEG, GR_FMPEG, GR_FMSTORE, GR_SCALE_PICKER, GR_DRUMHIT, GR_PATGRID, GR_EVOLVE, GR_FORM, GR_TWEAK,
@@ -692,6 +729,9 @@ static const page_t PAGES[] = {
     {"LANES", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN0, P_LN1, P_LN2, P_LN3}},
     {"LANES 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN4, P_LN5, P_LN6, P_LN7}},
     {"VOICE", FAM_EDIT, SC_TRACK, GR_NONE, {P_VOICE, P_GLIDE, P_GLMODE, P_PRIO}},
+#if TESSERA_MIDI_ONLY
+    {"HOME KNOBS", FAM_EDIT, SC_TMKNOBS, GR_NONE, {0, 1, 2, 3}},   /* Tessera MIDI: what HOME's four knobs do */
+#endif
     {"VOICE 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_ALLOC, P_DETUNE, P_PAN, P_MUTE}},
     {"VOICE 3", FAM_EDIT, SC_TRACK, GR_NONE, {P_SPRD, 0xFF, 0xFF, 0xFF}},
     {"STORE", FAM_EDIT, SC_FM6, GR_FMSTORE, {0, 1, 2, 3}},   /* FM6 only: SLOT STORE SEND INIT (ui_input.c act_do); the
@@ -811,6 +851,37 @@ static void fm6_page_put(const page_t *pg, uint32_t slot, int32_t val)
     fm6_put_patch(tr, v, 0);
 }
 
+#if TESSERA_MIDI_ONLY
+/* HOME's knob (SC_TMHOME) or HOME KNOBS' column (SC_TMKNOBS); 0 on HOME: a GEN knob (not a parameter of its own:
+ * ui.c tm_gen_cap) */
+static const param_desc_t *tmk_desc(const page_t *pg, uint32_t slot, int16_t **valp)
+{
+    static param_desc_t d[4];
+    static char name[4][8];
+    uint32_t k = slot & 3u, what = tmk_what(TSEL, k);
+    *valp = &tmk_cell[k];
+    if (pg->scope == SC_TMKNOBS) {
+        static const char *const KNOB[4] = {"KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4"};
+        d[k] = (param_desc_t){KNOB[k], F_TMKNOB, 1, TMK_MAX, 1, 0, 0};
+        tmk_cell[k] = (int16_t)what;
+        return &d[k];
+    }
+    if (what == TMK_GATE) {
+        *valp = &TSEL->p[P_SGATE];
+        return track_desc(TSEL, P_SGATE);
+    }
+    if (what >= TMK_GENA) {
+        *valp = 0;
+        return 0;
+    }
+    str_cpy(name[k], "CC ", 8);
+    fmt_int(name[k] + 3, (int32_t)what);
+    d[k] = (param_desc_t){name[k], F_INT, 0, 127, 64, 0, 0};
+    tmk_cell[k] = (int16_t)tmk_value(TSEL, k);
+    return &d[k];
+}
+#endif
+
 static int gen_pattern_page(const page_t *pg);   /* ui.c */
 /* GEN on a STEP or ARP track is its pattern page too (PATTERN hidden there, Theo 2026-10-31): MODE, LEN, DIV, GATE;
  * SWING on the pattern's sheet (OCT+ held) */
@@ -822,6 +893,10 @@ static uint32_t page_id(const page_t *pg, uint32_t slot)
 static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
 {
     uint32_t id = page_id(pg, slot);
+#if TESSERA_MIDI_ONLY
+    if (pg->scope == SC_TMHOME || pg->scope == SC_TMKNOBS)
+        return tmk_desc(pg, slot, valp);
+#endif
     if (pg->scope == SC_ORACLE)
         return or_page_desc(pg, slot, valp);
     if ((pg->scope == SC_FM6 || pg->scope == SC_FMOP) && !MELODEE_FM6) { *valp = 0; return 0; }   /* (left out) */

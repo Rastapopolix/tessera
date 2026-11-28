@@ -113,6 +113,38 @@ static void list_words(char *d, const char *label, uint32_t n)
         }
     menu_words(d, label, n);
 }
+#if TESSERA_MIDI_ONLY
+/* HOME's GEN knob g (0..2): GEN's column 1 + g, its label (12), value (16) and unit (8); 0: nothing there (then
+ * "GEN A" and "--") */
+static int tm_gen_cap(uint32_t g, char *label, char *val, char *unit)
+{
+    uint8_t home = ui.home, page = ui.page, cs = col_style;
+    uint8_t mo = (uint8_t)mo_on;
+    const page_t *over = page_over;
+    const char *v;
+    int on;
+    ui.home = 0;
+    ui.page = (uint8_t)tm_gen_page();
+    page_over = 0;
+    mo_on = 0;
+    col_style = CS_CAPTURE;
+    memset(lcap, 0, sizeof lcap);
+    draw_columns();
+    col_style = cs;
+    mo_on = mo;
+    page_over = over;
+    ui.page = page;
+    ui.home = home;
+    on = lcap[1u + g % 3u].on;
+    for (v = lcap[1u + g % 3u].val; *v == ' '; v++) {}
+    str_cpy(label, on ? lcap[1u + g % 3u].label : "GEN A", 12);
+    if (!on) label[4] = (char)('A' + g % 3u);
+    str_cpy(val, on ? v : "--", 16);
+    str_cpy(unit, on ? lcap[1u + g % 3u].unit : "", 8);
+    return on;
+}
+#endif
+
 /* row r's label, value and unit as its page draws them (draw_column, CS_CAPTURE); PRESETS (the browser, no columns):
  * "Sound" and the sound shown (a fast turn's pending one, as HOME; "--" one the list does not have) */
 static void list_cap(const lrow_t *rw, char *label, char *val, uint16_t *vc)

@@ -1012,6 +1012,19 @@ static void roll_said(void)
 {
     ui_say("NEW LINE", song.playing ? " AT BAR" : "");
 }
+#if TESSERA_MIDI_ONLY
+/* a HOME CC knob turned: its value out on the track's MIDI OUT channel (not with MIDI OUT or the channel OFF; a muted
+ * track's too: MUTE stops its notes, the hand still plays the gear) */
+static void tm_knob_send(const track_t *t, uint32_t cc, uint32_t v)
+{
+    uint32_t ch = midi_out_channel(t);
+    if (settings_midi_out == MIDI_OUT_OFF || ch == MIDI_OUT_NONE)
+        return;
+    fm1_irq_off();                                      /* (the queue is the audio interrupt's) */
+    midi_out_event(0x0Bu | (0xB0u | ch) << 8 | cc << 16 | v << 24);
+    fm1_irq_on();
+}
+#endif
 static void edit_param(uint32_t slot, int32_t steps)
 {
     int16_t *vp;
@@ -1348,6 +1361,17 @@ static void edit_param(uint32_t slot, int32_t steps)
                                     : enum_order(d) ? enum_turn(d, *vp, steps)
                                     : enum_step(d, *vp, clamp(*vp + accel(EN_K1 + slot, steps, desc_range(d)), d->min, d->max));
     *vp = (int16_t)v;
+#if TESSERA_MIDI_ONLY
+    if (pg->scope == SC_TMKNOBS) {                      /* (copies: params.c tmk_desc) */
+        TSEL->p[TMK_ASG[slot & 3u]] = (int16_t)v;
+        return;
+    }
+    if (pg->scope == SC_TMHOME && vp == &tmk_cell[slot & 3u]) {
+        TSEL->p[TMK_VAL[slot & 3u]] = (int16_t)(v ^ 64);
+        tm_knob_send(TSEL, tmk_what(TSEL, slot), (uint32_t)v);
+        return;
+    }
+#endif
     if (pg->scope == SC_FM6 || pg->scope == SC_FMOP) {   /* (a copy of FM6's value: written back there) */
         uint8_t old[MO_NATIVE_N];
         uint32_t f = motion_guard();
@@ -2010,6 +2034,19 @@ static void page_knob(uint32_t k, int32_t s)
     if (ui.home) {                                      /* Stage: the selected track's engine's four, as its pages; they
                                                          * drop in */
         stage_knob_touch();
+#if TESSERA_MIDI_ONLY
+        if (tmk_what(TSEL, k) >= TMK_GENA && tmk_what(TSEL, k) < TMK_GATE) {   /* a GEN knob: GEN's KNOB 2..4, as
+                                                         * on its page */
+            uint32_t g = tmk_what(TSEL, k) - TMK_GENA;
+            uint8_t page = ui.page;
+            ui.home = 0;
+            ui.page = (uint8_t)tm_gen_page();
+            edit_param(1u + g, s);
+            ui.page = page;
+            ui.home = 1;
+            return;
+        }
+#endif
         page_over = stage_page();
         edit_param(k, s);
         page_over = 0;

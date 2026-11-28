@@ -3718,6 +3718,15 @@ static void mo_stage_panel(void)
             mo_text_s(b, 2, 102, 2, MO_HOT);
             return;
         }
+#if TESSERA_MIDI_ONLY
+        if (!d) {                                       /* (a HOME GEN knob) */
+            char gl[12], gv[16], gu[8];
+            tm_gen_cap(tmk_what(TSEL, ui.hot_col & 3u) - TMK_GENA, gl, gv, gu);
+            mo_text(gl, 2, 92, MO_DIM);
+            mo_text_s(gv, 2, 102, 2, MO_HOT);
+            return;
+        }
+#endif
     }
     fm1_irq_off();
     for (i = 0; i < 4u; i++) {

@@ -510,7 +510,7 @@ static int midi_page_gone(uint32_t i)
         return 1;
     if (str_eq(pg->title, "VOICE 3") || str_eq(pg->title, "SYSTEM"))                    /* (VOICE 3: the stereo spread; SYSTEM: voices, CPU, tuning) */
         return 1;
-    return pg->fam == FAM_EDIT && !str_eq(pg->title, "VOICE");
+    return pg->fam == FAM_EDIT && !str_eq(pg->title, "VOICE") && pg->scope != SC_TMKNOBS;
 }
 #endif
 static int page_visible(uint32_t i)
@@ -1555,6 +1555,16 @@ static uint32_t preset_visible(uint32_t cur, uint32_t total, uint32_t row)
 /* Stage's (HOME's) four knobs: the selected track's engine's EDIT values (engine_t .knob), a page of their scope,
  * edited and drawn as its pages are (ui_input.c edit_param, ui_stage.c) */
 static page_t stage_pg;
+#if TESSERA_MIDI_ONLY
+/* GEN's page, for HOME's GEN knobs; its knob 1 + g as it is drawn (ui_draw.c) */
+static uint32_t tm_gen_page(void)
+{
+    uint32_t i;
+    for (i = 0; i < NPAGES && !(PAGES[i].fam == FAM_GEN && PAGES[i].graph == GR_STEPS); i++) {}
+    return i;
+}
+static int tm_gen_cap(uint32_t g, char *label, char *val, char *unit);
+#endif
 static const page_t *stage_page(void)
 {
     uint32_t e = eng_idx(TSEL->eng_req), k;
@@ -1564,6 +1574,11 @@ static const page_t *stage_page(void)
     stage_pg.scope = SC_ENGINE;
     for (k = 0; k < 4u; k++)
         stage_pg.id[k] = ENGINES[e]->knob[k];
+#if TESSERA_MIDI_ONLY
+    stage_pg.scope = SC_TMHOME;                     /* (no engine: the track's HOME KNOBS, params.c tmk_desc) */
+    for (k = 0; k < 4u; k++)
+        stage_pg.id[k] = (uint8_t)k;
+#endif
     return &stage_pg;
 }
 /* HOME: what KNOB k edits (0: nothing there) */

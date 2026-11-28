@@ -323,6 +323,17 @@ static int param_master_fx(uint32_t id){return id>=G_MFXTYPE && id<=G_MFX3CHAR;}
 #define P_LCC P_LD_PIT           /* LFO CC: the same for the track's LFO */
 #define P_LDEPTH P_LD_FLT
 #define P_LBASE P_LD_SHP
+/* HOME's four knobs (params.c tmk_*): what each does and a CC knob's value, in DIGITAL's retired operator envelope
+ * slots (on no page and inert in the standard build, which keeps them: 0..127). A project from before holds 0 there:
+ * each knob its default CC, at 64 */
+#define P_HK1 P_FM1_ATK          /* KNOB 1..4: 0 the default CC, 1..119 CC n, 120.. TMK_GENA .. TMK_GATE */
+#define P_HK2 P_FM1_DEC
+#define P_HK3 P_FM1_REL
+#define P_HK4 P_FM2_ATK
+#define P_HV1 P_FM2_DEC          /* a CC knob's value, XOR 64 (a stored 0 is 64) */
+#define P_HV2 P_FM2_REL
+#define P_HV3 P_FM3_ATK
+#define P_HV4 P_FM3_DEC
 static int param_reserved(uint32_t id) { (void)id; return 0; }
 #else
 static int param_reserved(uint32_t id)
