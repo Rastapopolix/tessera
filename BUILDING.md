@@ -91,7 +91,7 @@ Build options (environment; most use `0` or `1`; defaults in `firmware/src/build
 | --- | --- | --- |
 | `MELODEE_FLASH` | 1 | settings, presets and projects in flash |
 | `MELODEE_OTA` | 1 | update entry (needs `MELODEE_FLASH`) |
-| `TESSERA_MIDI_ONLY` | 0 | Tessera MIDI: the FM-1 as a sequencer only. No engines or FX; USB audio in ("Tessera In": a computer or iPad plays through the FM-1; "Tessera Out" has only silence), AUDIO CLICK and CLICK LEVEL hidden; 8 tracks (`CORE_TRACKS=8`) with the 8-track features, SLOPE and Program Change in. `TESSERA_MIDI_GENERATE=0` leaves GENERATE out. Work in progress |
+| `TESSERA_MIDI_ONLY` | 0 | Tessera MIDI: the FM-1 as a sequencer only. No engines or FX; USB audio in ("Tessera In": a computer or iPad plays through the FM-1; "Tessera Out" has only silence), AUDIO CLICK and CLICK LEVEL hidden; 8 tracks (`CORE_TRACKS=8`) with the 8-track features, SLOPE and Program Change in. `TESSERA_MIDI_GENERATE=0` leaves GENERATE out; `TESSERA_MIDI_HALF=64` halves the audio half buffer (128 frames, 2.9 ms), so the MIDI goes out every 1.45 ms instead (untried on the FM-1: measure it with FX > LOOPBACK). Work in progress |
 | `MELODEE_USB_AUDIO` | 1 | USB audio, named from the FM-1's side: "Tessera In" plays the computer through the FM-1, "Tessera Out" records the four tracks (16 / 24 bit, 44.1 kHz) |
 | `MELODEE_USB_HOST` | 1 | Menu USB HOST: the USB-C port hosts a USB-MIDI device (usb_host.c; ~3.6 KB flash, ~430 B RAM). Never saved, never in the update loader |
 | `MELODEE_CDC` | 0 (1 without USB audio) | USB serial console; it shares EP2 / EP3 with USB audio, so `MELODEE_USB_AUDIO=0` |

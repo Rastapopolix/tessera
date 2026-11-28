@@ -42,9 +42,9 @@ int main(void)
     /* ECHO 3, FADE 50, PITCH +12, TIME 1/8 */
     t->p[P_MECHO] = 3; t->p[P_MEFADE] = 50; t->p[P_MEPIT] = 12; t->p[P_METIME] = 5;
     midi_out_note(t, 60, 100); drain();
-    run(seq_beat_samples() / 4u);
+    run(beat_samples() / 4u);
     midi_out_note(t, 60, 0); drain();
-    run(seq_beat_samples() * 3u);
+    run(beat_samples() * 3u);
     for (i = ons = 0; i < ngot; i++) ons += (got[i].st & 0xF0u) == 0x90u && got[i].vel;
     mcheck("ECHO 3: four notes", ons == 4u);
     mcheck("each repeat an octave up, half as loud", got[0].note == 60 && got[0].vel == 100 && ngot >= 4u);
@@ -52,7 +52,7 @@ int main(void)
         int okp = 1; uint32_t seen = 0;
         for (i = 0; i < ngot; i++) if ((got[i].st & 0xF0u) == 0x90u && got[i].vel) {
             if (got[i].note != 60u + 12u * seen || got[i].vel != (uint8_t)(100 >> seen)) okp = 0;
-            if (seen && got[i].at < seq_beat_samples() / 2u * seen - 64u) okp = 0;
+            if (seen && got[i].at < beat_samples() / 2u * seen - 64u) okp = 0;
             seen++;
         }
         mcheck("repeats: +12 a time, 50 % each, an eighth apart", okp);
@@ -140,9 +140,9 @@ int main(void)
     /* STOP with echoes waiting: their ons dropped, the waiting offs sent */
     t->p[P_MHUMAN] = 0; t->p[P_MECHO] = 4; t->p[P_MEFADE] = 0; t->p[P_METIME] = 7;
     ngot = 0;
-    midi_out_note(t, 50, 100); drain(); run(seq_beat_samples() + seq_beat_samples() / 4u);
+    midi_out_note(t, 50, 100); drain(); run(beat_samples() + beat_samples() / 4u);
     midi_out_stop(); drain();
-    run(seq_beat_samples() * 6u);
+    run(beat_samples() * 6u);
     mcheck("STOP: nothing left on", balanced() && mfx_n == 0u);
     t->p[P_MECHO] = 0;
     /* VELOCITY, PITCH: off as a project from before holds them (the OP ENV slots: 0, SUS and LVL 127, clamped) */

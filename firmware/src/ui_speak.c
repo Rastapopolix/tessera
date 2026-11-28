@@ -612,6 +612,14 @@ static void sp_screen(void)
         sp_add(w);
     }
 #if TESSERA_MIDI_ONLY
+    if (!ui.home && cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "LOOPBACK"))   /* (the figures so far, as
+                                                         * it opens: leave it and come back for new ones; none yet:
+                                                         * what to cable) */
+        for (k = 0; k < (lb.n[0] || lb.n[1] ? 5u : 2u); k++) {
+            sp_add(k ? ", " : ". ");
+            sp_add(LB_ROW[lb.n[0] || lb.n[1] ? k : 5u + k]);
+            if ((lb.n[0] || lb.n[1]) && lb_val(k, b, sizeof b)) { sp_add(" "); sp_add(b); }
+        }
     if (ui.home && tm_master_off_neutral()) {           /* (MASTER KNOB's value off 0: the header's M) */
         sp_add(". MASTER ");
         tm_master_words(b, tm_master_dest(), sizeof b);

@@ -402,10 +402,11 @@ static int arp_page(uint32_t i)
 }
 #if TESSERA_MIDI_ONLY
 /* the FX button's pages in Tessera MIDI (tm_midi_pages), in turn; their place in it + 1, 0: not one */
-#define TM_FX_N 6u
+#define TM_FX_N 8u
 static uint32_t tm_fx_at(uint32_t i)
 {
-    static const char *const ORDER[TM_FX_N] = {"ECHO", "FEEL", "VELOCITY", "PITCH", "MIDI OUT", "MIDI IN"};
+    static const char *const ORDER[TM_FX_N] = {"ECHO", "FEEL", "VELOCITY", "PITCH", "TIMING", "MIDI OUT", "MIDI IN",
+                                               "LOOPBACK"};
     uint32_t j;
     for (j = 0; i < NPAGES && j < TM_FX_N; j++)
         if (str_eq(PAGES[i].title, ORDER[j]) && PAGES[i].fam == FAM_GLO) return j + 1u;
@@ -1109,7 +1110,8 @@ static int fam_has(uint32_t fam, uint32_t page)         /* page: one the family'
  * one, after the last the first (the button wraps; SELECT stops at the ends: page_scroll). One routine for every
  * group (Theo 2026-11-26: the buttons act alike) */
 #if TESSERA_MIDI_ONLY
-/* Tessera MIDI's FX button (no effects): ECHO, FEEL, VELOCITY, PITCH (the MIDI FX), MIDI OUT, MIDI IN, in turn: its
+/* Tessera MIDI's FX button (no effects): ECHO, FEEL, VELOCITY, PITCH, TIMING (the MIDI FX), MIDI OUT, MIDI IN,
+ * LOOPBACK, in turn: its
  * own family (fam_pages FAM_FX, page_nf, so SELECT, the footer's tabs and the position count these, not GLO's), from
  * elsewhere the one last used */
 static int tm_midi_pages(void)

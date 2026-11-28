@@ -397,7 +397,7 @@ static __attribute__((noinline,section(".dsp_text"))) void master_samples(int32_
     fx_bus_mix=gain;
 }
 #if TESSERA_MIDI_ONLY
-static void mfx_tick(uint32_t n), tm_mod_tick(uint32_t n);   /* midi_out.c */
+static void mfx_tick(uint32_t n), tm_mod_tick(uint32_t n), mo_block_end(void);   /* midi_out.c */
 #endif
 static __attribute__((noinline)) void mix_block(int32_t *out,uint32_t n)
 {
@@ -407,6 +407,7 @@ static __attribute__((noinline)) void mix_block(int32_t *out,uint32_t n)
     mfx_tick(n);                                        /* (MIDI FX: STRUM, ECHO, HUMAN's late notes: midi_out.c) */
     tm_mod_tick(n);                                     /* (ENV and LFO, and their CCs: midi_out.c) */
     cord_tick();
+    mo_block_end();                                     /* (the block's MIDI in its send order: midi_out.c) */
     return;
 #endif
 #if defined(MELODEE_FX_PROFILE) && MELODEE_FX_PROFILE && defined(FM1_IRQ_TARGET)

@@ -96,7 +96,9 @@ static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with th
 #endif
 #define NSTEP 64
 #define NPAT 8u
+#ifndef HALF_FRAMES                /* (Tessera MIDI's build may halve it: TESSERA_MIDI_HALF=64, BUILDING.md) */
 #define HALF_FRAMES 128          /* I2S half buffer: 2.9 ms at 44.1 kHz (a key waits 0..1 half, then plays 1 half later) */
+#endif
 /* SLICE retired. Keep its stored engine number reserved. */
 #ifdef MELODEE_SLICE
 #undef MELODEE_SLICE
@@ -352,6 +354,11 @@ static int param_master_fx(uint32_t id){return id>=G_MFXTYPE && id<=G_MFX3CHAR;}
 #define P_HV3 P_FM3_LEVEL
 #define P_HV4 P_FM4_SUS
 #define TMK_XOR 63
+/* TIMING (midi_out.c mo_nudge, mo_clock_notes), in the last two retired operator slots; 0, what they always held, is
+ * off. Older firmware reads them as nothing (inert), so a project using them plays there without them */
+#define P_MNUDGE P_FM4_DEC       /* NUDGE: everything the track sends this many ms later (-20..20; below 0: earlier) */
+#define P_MCLKN P_FM4_REL        /* CLOCK: the clock, run and reset as notes on the track's channel (TMC_*) */
+enum { TMC_OFF, TMC_4, TMC_8, TMC_16, TMC_32, TMC_PPQN, TMC_N };
 static int param_reserved(uint32_t id) { (void)id; return 0; }
 #else
 static int param_reserved(uint32_t id)
