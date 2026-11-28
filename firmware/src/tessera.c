@@ -2331,6 +2331,65 @@ uint32_t tessera_chord_user_key(uint32_t tr, uint32_t note, int first)
     return ok ? tessera.chord[tr].ulen : 0u;
 }
 
+#if TESS_CH_NOTES
+/* USER a chord at a time (the CHORDS page: ui_input.c ch_cards_knob). USER from its first chord, as it sounds: ROT
+ * (EVOLVE's turn) taken into the order, so a card's place is its slot */
+static void tess_chord_norm(gen_chord_t *g)
+{
+    uint8_t d[GEN_CH_USER_N], q[GEN_CH_USER_N];
+    uint32_t i, n = gen_chord_ulen(g);
+    for (i = 0; i < n; i++) d[i] = g->user[(i + g->rot) % n], q[i] = g->uq[(i + g->rot) % n];
+    memcpy(g->user, d, n), memcpy(g->uq, q, n);
+    g->ulen = (uint8_t)n, g->rot = 0;
+}
+/* a chord put in at place `at` (0..its length): degree deg, quality q; 0: eight already */
+static int tess_chord_insert(gen_chord_t *g, uint32_t at, uint32_t deg, uint32_t q)
+{
+    uint32_t i;
+    tess_chord_norm(g);
+    if (g->ulen >= GEN_CH_USER_N || at > g->ulen) return 0;
+    for (i = g->ulen; i > at; i--) g->user[i] = g->user[i - 1u], g->uq[i] = g->uq[i - 1u];
+    g->user[at] = (uint8_t)(deg % 7u), g->uq[at] = (uint8_t)q;
+    g->ulen++;
+    return 1;
+}
+/* op on track tr's chord `at` -> 1 done. ADD: after the last, a fourth above it, AUTO (as Cosmati's "+"); COPY: the
+ * chord again, after itself; DEL: gone (one always stays); ROOT: d scale degrees, round the seven; TYPE: d along AUTO
+ * and the CHRD types, stopping at the ends */
+int tessera_chord_card(uint32_t tr, uint32_t at, uint32_t op, int32_t d)
+{
+    gen_chord_t *g;
+    uint32_t i;
+    int ok = 0;
+    tessera_ensure_init();
+    if (tr >= TESSERA_TRACKS) return 0;
+    g = &tessera.chord[tr];
+    TESS_IRQ_OFF();
+    tess_chord_norm(g);
+    if (op == TESS_CC_ADD)
+        ok = tess_chord_insert(g, g->ulen, g->user[g->ulen - 1u] + 3u, 0);
+    else if (at < g->ulen) {
+        if (op == TESS_CC_COPY) ok = tess_chord_insert(g, at + 1u, g->user[at], g->uq[at]);
+        else if (op == TESS_CC_DEL && g->ulen > 1u) {
+            for (i = at; i + 1u < g->ulen; i++) g->user[i] = g->user[i + 1u], g->uq[i] = g->uq[i + 1u];
+            g->ulen--, ok = 1;
+        } else if (op == TESS_CC_ROOT)
+            g->user[at] = (uint8_t)(((int32_t)g->user[at] + d % 7 + 7) % 7), ok = 1;
+        else if (op == TESS_CC_TYPE)
+            g->uq[at] = (uint8_t)clamp((int32_t)g->uq[at] + d, 0, CH_N - 1), ok = 1;
+    }
+    TESS_IRQ_ON();
+    return ok;
+}
+/* MOVE BY STEPS: step k's transpose turned by d */
+void tessera_chord_step(uint32_t tr, uint32_t k, int32_t d)
+{
+    tessera_ensure_init();
+    if (tr >= TESSERA_TRACKS || k >= TESS_CH_SLEN) return;
+    tessera.ch_stp[tr][k] = (int8_t)clamp((int32_t)tessera.ch_stp[tr][k] + d, -12, 12);
+}
+#endif
+
 /* CHORD with OCT- held on GEN (ui_input.c gen_dn_knob): KNOB 2 STRUM, 3 its DIR, 4 OCT (CHRD, VOIC and USER's LEN or
  * BREATH: the GEN sheet) */
 /* STRUM's knob: fine where a strum is a flam, coarser where it is a slow roll (the value stays ms, as saved) */

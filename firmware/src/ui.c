@@ -474,6 +474,30 @@ static void seqm_set(uint32_t tr, int32_t v)
         trk[tr].p[P_AMODE] = 0;                         /* (seq.c lets its notes go) */
     }
 }
+#if TESS_CH_NOTES
+/* CHORDS: a CHORD track with PROG USER; STEPS: a CHORD track with MOVE BY STEPS */
+static int ch_page_on(uint32_t graph)
+{
+    uint32_t tr = song.sel;
+    if (tr >= TESSERA_TRACKS || tessera.mode[tr] != TESS_ENG_CHORD) return 0;
+    return graph == GR_CHCARDS ? tessera.chord[tr].prog == GEN_CH_USER : tessera.ch_by[tr] == TESS_CB_STEPS;
+}
+static uint8_t ch_card_cur, ch_step_cur;               /* the pages' cursors: a chord (its length: "+"), a step */
+static uint32_t ch_card_at(void)                       /* (kept to the track shown's) */
+{
+    uint32_t n = gen_chord_ulen(&tessera.chord[song.sel % TESSERA_TRACKS]);
+    uint32_t top = n < GEN_CH_USER_N ? n : n - 1u;
+    return ch_card_cur > top ? top : ch_card_cur;
+}
+static uint32_t ch_steps_len(void) { return (uint32_t)tessera_param_get(song.sel % TESSERA_TRACKS, TX_CH_SLEN); }
+static uint32_t ch_step_at(void) { return ch_step_cur < ch_steps_len() ? ch_step_cur : ch_steps_len() - 1u; }
+#endif
+#if TESS_CH_NOTES
+static void ch_cards_columns(void);                     /* (ui_draw.c, ui_input.c) */
+static void ch_steps_columns(void);
+static void ch_cards_knob(uint32_t slot, int32_t s);
+static void ch_steps_knob(uint32_t slot, int32_t s);
+#endif
 static int seqm_page_ok(uint32_t i)                     /* (the page shown stays until it is left, as MOTION) */
 {
     const page_t *p = &PAGES[i];
@@ -525,6 +549,10 @@ static int page_visible(uint32_t i)
 #endif
     if (!seqm_page_ok(i))
         return 0;
+#if TESS_CH_NOTES
+    if (PAGES[i].graph == GR_CHCARDS || PAGES[i].graph == GR_CHSTEPS)   /* (the one shown stays until it is left) */
+        return (!ui.home && ui.page == i) || ch_page_on(PAGES[i].graph);
+#endif
     if (PAGES[i].graph == GR_LAND || PAGES[i].graph == GR_PERF)                      /* LANDSCAPE: the Mono look's (ui_land.c) */
         return MELODEE_LOOK;
     if (PAGES[i].graph == GR_MOD)                       /* Tessera: MODS (the cords) instead, MOD's routes become */

@@ -2090,6 +2090,18 @@ static uint32_t graph_sig(int play)
         h ^= steps_hash(t) + ph * 31u + ui.cursor * 7919u + ui.lane * 104723u + ui.bank * 613u;
         h ^= tessera_sig(trk_index(t)) * 2654435761u;
     }
+#if TESS_CH_NOTES
+    if ((pg->graph == GR_CHCARDS || pg->graph == GR_CHSTEPS) && trk_index(t) < TESSERA_TRACKS) {
+        uint32_t tr = trk_index(t), i, v = ch_card_cur | ch_step_cur << 8 | (uint32_t)tessera.ch_at[tr] << 16 |
+                                          (uint32_t)tessera.ch_slen[tr] << 24;
+        const gen_chord_t *g = &tessera.chord[tr];
+        for (i = 0; i < TESS_CH_SLEN; i++) v = v * 31u + (uint8_t)tessera.ch_stp[tr][i];
+        for (i = 0; i < GEN_CH_USER_N; i++) v = v * 31u + g->user[i] + 64u * g->uq[i];
+        h ^= (v + g->ulen * 7u + g->rot * 131u + g->idx * 4099u + g->prog * 65537u + g->hit * 524287u +
+              tessera.ch_odeg[tr] * 8191u + tessera.ch_by[tr] * 131071u + (uint32_t)song.playing * 3u +
+              (uint32_t)tessera.mode[tr] * 1000003u) * 2246822519u;
+    }
+#endif
     if (pg->graph == GR_TWEAK && trk_index(t) < TESSERA_TRACKS) {   /* (its values live outside the track's p[]) */
         const tessera_evolve_t *ev = &tessera.evolve[trk_index(t)];
         h ^= ((uint32_t)(uint8_t)ev->shift | (uint32_t)ev->drop << 8 | (uint32_t)ev->human << 16 | (uint32_t)ev->follow << 24) * 2246822519u ^

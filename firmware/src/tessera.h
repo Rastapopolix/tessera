@@ -689,7 +689,12 @@ void tessera_constel_layer_knob(uint32_t k, int32_t s);   /* OCT- held on GEN in
 void tessera_grids_layer_knob(uint32_t k, int32_t s);      /* OCT- held on GEN in GRIDS: KICK, SNR, HAT (TOMS: the GEN sheet) */
 const char *tessera_grids_part4_name(uint32_t tr);         /* the fourth part's sound: TOM, CLAP, HATOP, RIM, BELL */
 int tessera_grids_part4_note(uint32_t tr, uint32_t note);  /* OCT- held on GEN in GRIDS, a key: note's sound picked (1) */
-uint32_t tessera_chord_user_key(uint32_t tr, uint32_t note, int first);   /* CHORD USER: a key's chord (0 full) */
+uint32_t tessera_chord_user_key(uint32_t tr, uint32_t note, int first);
+#if TESS_CH_NOTES
+enum { TESS_CC_ADD, TESS_CC_COPY, TESS_CC_DEL, TESS_CC_ROOT, TESS_CC_TYPE };
+int tessera_chord_card(uint32_t tr, uint32_t at, uint32_t op, int32_t d);
+void tessera_chord_step(uint32_t tr, uint32_t k, int32_t d);
+#endif   /* CHORD USER: a key's chord (0 full) */
 /* STEP EVOLVE (step_evolve.c): a STEP track's EVOLVE page evolves its written steps; they stay as written until kept */
 int tessera_step_on(uint32_t tr);                        /* a STEP track (no generator, no ARP): its EVOLVE page */
 const step_t *tessera_step_vary(track_t *t, const step_t *s, step_t *out);   /* seq.c: the step as it plays */

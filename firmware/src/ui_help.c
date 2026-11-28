@@ -571,6 +571,10 @@ static void help_find(uint32_t k)
     else if (pg->graph == GR_TWEAK) x = TW[k];
     else if (pg->graph == GR_TWEAK2) x = TW2[k];
     else if (pg->graph == GR_NOTELEN) x = NL[k];
+#if TESS_CH_NOTES
+    else if (pg->graph == GR_CHCARDS) x = k == 3u ? TX_CH_ULEN : TX_CH_PROG;
+    else if (pg->graph == GR_CHSTEPS) x = k == 3u ? TX_CH_ODEG : TX_CH_SLEN;
+#endif
     else if (pg->graph == GR_TIMING && tm_layer_on()) x = k > 1u ? 0xFFu : k ? TX_SUB_SPLIT_HOW : TX_SUB_SPLIT;
     else if (pg->graph == GR_TIMING) x = k == 3u ? TX_SUB_HUMAN : k == 2u ? TX_SUB_SHAPE : k ? TX_SUB_CHANCE : TX_SUB_RATCH;
     else if (pg->graph == GR_ENERGY && en_layer_on()) x = k ? 0xFFu : TX_EN_DEPTH;
