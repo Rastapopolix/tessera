@@ -323,6 +323,9 @@ static int param_master_fx(uint32_t id){return id>=G_MFXTYPE && id<=G_MFX3CHAR;}
 #define P_LCC P_LD_PIT           /* LFO CC: the same for the track's LFO */
 #define P_LDEPTH P_LD_FLT
 #define P_LBASE P_LD_SHP
+/* BEND RANGE (midi_out.c, microtonal over MIDI): in a retired OP ENV slot (params.c: inert in the standard build); its
+ * 0, what that slot always held, is 2 semitones, the default of most synths */
+#define P_MBEND P_FM3_ATK        /* the pitch bend's range, -1..22: 1..24 semitones */
 static int param_reserved(uint32_t id) { (void)id; return 0; }
 #else
 static int param_reserved(uint32_t id)

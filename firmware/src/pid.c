@@ -434,6 +434,10 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     T_(P_M4DST, "MOD 4 DESTINATION",
         "MOD route 4: what is moved (pitch, filter, shape, level, pan, LFO rate or depth, the engine's own)."),
     T_(P_M4AMT, "MOD 4 AMOUNT", "MOD route 4: how far, and which way."),
+#if TESSERA_MIDI_ONLY
+    T_(P_MBEND, "BEND RANGE", "A microtonal scale's notes go out as the nearest semitone and, on a MONO or LEGATO "
+                              "track, a pitch bend for the rest: set this to the synth's own bend range (most: 2)."),
+#endif
     T_(P_CHRD, "CHORD",
         "One key plays a chord: in the scale (DIA3, DIA7; 2NDS, 4THS, 5THS stacked) or a fixed kind (MAJ, MIN, "
         "7ths, SUS4, POWER, SUS2, 7SUS4, ADD9, MAJ6); OFF plays one note."),

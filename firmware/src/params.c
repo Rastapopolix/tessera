@@ -268,7 +268,16 @@ static const param_desc_t TP[P_COUNT] = {
                 [P_FM##k##_SUS] = PD("SUS", F_PCT, 0, 127, 127), \
                 [P_FM##k##_REL] = PD("REL", F_TIME, 0, 127, 0), \
                 [P_FM##k##_LEVEL] = PD("LVL", F_PCT, 0, 127, 127)
+#if TESSERA_MIDI_ONLY                                   /* (BEND RANGE: core.h P_MBEND; midi_out.c) */
+    FMOP(1), FMOP(2), FMOP(4),
+    [P_MBEND] = PD("BEND", F_INT, -1, 22, 0),        /* (reads 1..24 st: param_format) */
+    [P_FM3_DEC] = PD("DEC", F_TIME, 0, 127, 0),
+    [P_FM3_SUS] = PD("SUS", F_PCT, 0, 127, 127),
+    [P_FM3_REL] = PD("REL", F_TIME, 0, 127, 0),
+    [P_FM3_LEVEL] = PD("LVL", F_PCT, 0, 127, 127),
+#else
     FMOP(1), FMOP(2), FMOP(3), FMOP(4),
+#endif
 #undef FMOP
     [P_FXSEND] = PD("SEND", F_PCT, 0, 127, 0),
     [P_FXSEND2] = PD("SEND 2", F_PCT, 0, 127, 0),
@@ -447,6 +456,11 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
     if (d == &TP[P_MSTRUM] && !v) {                    /* (STRUM 0: the notes together) */
         str_cpy(val, "OFF", 8);
         fmt_named = 1;
+        return;
+    }
+    if (d == &TP[P_MBEND]) {                           /* BEND: 1..24 semitones */
+        fmt_int(val, v + 2);
+        *unit = "st";
         return;
     }
 #endif
@@ -694,7 +708,7 @@ static const page_t PAGES[] = {
     {"LANES", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN0, P_LN1, P_LN2, P_LN3}},
     {"LANES 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN4, P_LN5, P_LN6, P_LN7}},
 #if TESSERA_MIDI_ONLY                                   /* (no GLD / GLMOD: the synth's own glide, on LEGATO's overlaps) */
-    {"VOICE", FAM_EDIT, SC_TRACK, GR_NONE, {P_VOICE, 0xFF, 0xFF, P_PRIO}},
+    {"VOICE", FAM_EDIT, SC_TRACK, GR_NONE, {P_VOICE, P_MBEND, 0xFF, P_PRIO}},
 #else
     {"VOICE", FAM_EDIT, SC_TRACK, GR_NONE, {P_VOICE, P_GLIDE, P_GLMODE, P_PRIO}},
 #endif
