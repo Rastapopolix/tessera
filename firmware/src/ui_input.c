@@ -1137,6 +1137,16 @@ static void edit_param(uint32_t slot, int32_t steps)
         ui.force = 1;
         return;
     }
+#if TESS_CH_NOTES
+    if (pg->graph == GR_CHCARDS || pg->graph == GR_CHSTEPS) {
+        if (steps && ch_page_on(pg->graph)) {
+            if (pg->graph == GR_CHCARDS) ch_cards_knob(slot, steps);
+            else ch_steps_knob(slot, steps);
+        }
+        ui.force = 1;
+        return;
+    }
+#endif
     if (pg->graph == GR_NOTELEN && slot < 3u) {         /* (KNOB 4, GATE: PATTERN's, as any parameter) */
         tessera_len_knob(slot, steps);
         ui.force = 1;
@@ -1367,7 +1377,7 @@ static void edit_param(uint32_t slot, int32_t steps)
         return;
     }
     if (pg->scope == SC_TMHOME && vp == &tmk_cell[slot & 3u]) {
-        TSEL->p[TMK_VAL[slot & 3u]] = (int16_t)(v ^ 64);
+        TSEL->p[TMK_VAL[slot & 3u]] = (int16_t)(v ^ TMK_XOR);
         tm_knob_send(TSEL, tmk_what(TSEL, slot), (uint32_t)v);
         return;
     }
@@ -1984,6 +1994,39 @@ static void seq_erase_update(uint32_t pressed)
 #ifdef ANN_VER
 static void sp_turn(uint32_t k);                       /* ui_speak.c */
 #endif
+#if TESS_CH_NOTES
+/* CHORDS: KNOB 1 the chord (past the last: "+"), 2 its root, 3 its type (either on "+": a chord added), 4 the length
+ * (right: a chord added; left: the last one gone) */
+static void ch_cards_knob(uint32_t slot, int32_t s)
+{
+    uint32_t tr = song.sel, n = gen_chord_ulen(&tessera.chord[tr]), at = ch_card_at();
+    int32_t d = s > 0 ? 1 : -1;
+    if (slot == 0u) {
+        ch_card_cur = (uint8_t)clamp((int32_t)at + d, 0, (int32_t)(n < GEN_CH_USER_N ? n : n - 1u));
+    } else if (slot == 3u) {
+        if (d > 0 && !tessera_chord_card(tr, 0, TESS_CC_ADD, 0)) ui_message("USER FULL: 8");
+        else if (d < 0) tessera_chord_card(tr, n - 1u, TESS_CC_DEL, 0);
+        ch_card_cur = (uint8_t)at;
+    } else if (at == n) {
+        tessera_chord_card(tr, 0, TESS_CC_ADD, 0);
+        ch_card_cur = (uint8_t)at;
+    } else {
+        tessera_chord_card(tr, at, slot == 1u ? TESS_CC_ROOT : TESS_CC_TYPE, d);
+        ch_card_cur = (uint8_t)at;
+    }
+}
+/* STEPS: KNOB 1 the step, 2 its transpose, 3 the length, 4 semitones or scale degrees */
+static void ch_steps_knob(uint32_t slot, int32_t s)
+{
+    uint32_t tr = song.sel, at = ch_step_at();
+    int32_t d = s > 0 ? 1 : -1;
+    if (slot == 0u) ch_step_cur = (uint8_t)clamp((int32_t)at + d, 0, (int32_t)ch_steps_len() - 1);
+    else if (slot == 1u) tessera_chord_step(tr, at, d);
+    else if (slot == 2u) tessera_param_set(tr, TX_CH_SLEN, (int32_t)ch_steps_len() + d);
+    else tessera_param_set(tr, TX_CH_ODEG, d > 0);
+}
+#endif
+
 /* knob k on one of Tessera's own pages (their values kept by tessera.c, not a page_desc): no picker, the value hot */
 static int tess_knob(const page_t *pg, uint32_t k)
 {
@@ -1991,6 +2034,9 @@ static int tess_knob(const page_t *pg, uint32_t k)
     return g == GR_EVOLVE || g == GR_FORM || g == GR_TWEAK || g == GR_TWEAK2 || g == GR_ORGANIC || g == GR_MATRIX ||
            g == GR_TIMING || g == GR_ENERGY || g == GR_MIDICH || g == GR_CHAIN || g == GR_ENTRIES || g == GR_PIECE ||
            g == GR_LAND || g == GR_PERF || g == GR_KEYLINK || (g == GR_NOTELEN && k < 3u) ||
+#if TESS_CH_NOTES
+           g == GR_CHCARDS || g == GR_CHSTEPS ||
+#endif
            (song.sel < TESSERA_TRACKS && g == GR_STEPS && pg->fam == FAM_GEN && (k == 0u || tessera.mode[song.sel] != TESS_ENG_OFF));
 }
 static void page_knob(uint32_t k, int32_t s)

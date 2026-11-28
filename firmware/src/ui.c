@@ -402,11 +402,12 @@ static int arp_page(uint32_t i)
 }
 #if TESSERA_MIDI_ONLY
 /* the FX button's pages in Tessera MIDI (tm_midi_pages), in turn; their place in it + 1, 0: not one */
+#define TM_FX_N 6u
 static uint32_t tm_fx_at(uint32_t i)
 {
-    static const char *const ORDER[4] = {"ECHO", "FEEL", "MIDI OUT", "MIDI IN"};
+    static const char *const ORDER[TM_FX_N] = {"ECHO", "FEEL", "VELOCITY", "PITCH", "MIDI OUT", "MIDI IN"};
     uint32_t j;
-    for (j = 0; i < NPAGES && j < 4u; j++)
+    for (j = 0; i < NPAGES && j < TM_FX_N; j++)
         if (str_eq(PAGES[i].title, ORDER[j]) && PAGES[i].fam == FAM_GLO) return j + 1u;
     return 0;
 }
@@ -474,6 +475,30 @@ static void seqm_set(uint32_t tr, int32_t v)
         trk[tr].p[P_AMODE] = 0;                         /* (seq.c lets its notes go) */
     }
 }
+#if TESS_CH_NOTES
+/* CHORDS: a CHORD track with PROG USER; STEPS: a CHORD track with MOVE BY STEPS */
+static int ch_page_on(uint32_t graph)
+{
+    uint32_t tr = song.sel;
+    if (tr >= TESSERA_TRACKS || tessera.mode[tr] != TESS_ENG_CHORD) return 0;
+    return graph == GR_CHCARDS ? tessera.chord[tr].prog == GEN_CH_USER : tessera.ch_by[tr] == TESS_CB_STEPS;
+}
+static uint8_t ch_card_cur, ch_step_cur;               /* the pages' cursors: a chord (its length: "+"), a step */
+static uint32_t ch_card_at(void)                       /* (kept to the track shown's) */
+{
+    uint32_t n = gen_chord_ulen(&tessera.chord[song.sel % TESSERA_TRACKS]);
+    uint32_t top = n < GEN_CH_USER_N ? n : n - 1u;
+    return ch_card_cur > top ? top : ch_card_cur;
+}
+static uint32_t ch_steps_len(void) { return (uint32_t)tessera_param_get(song.sel % TESSERA_TRACKS, TX_CH_SLEN); }
+static uint32_t ch_step_at(void) { return ch_step_cur < ch_steps_len() ? ch_step_cur : ch_steps_len() - 1u; }
+#endif
+#if TESS_CH_NOTES
+static void ch_cards_columns(void);                     /* (ui_draw.c, ui_input.c) */
+static void ch_steps_columns(void);
+static void ch_cards_knob(uint32_t slot, int32_t s);
+static void ch_steps_knob(uint32_t slot, int32_t s);
+#endif
 static int seqm_page_ok(uint32_t i)                     /* (the page shown stays until it is left, as MOTION) */
 {
     const page_t *p = &PAGES[i];
@@ -525,6 +550,10 @@ static int page_visible(uint32_t i)
 #endif
     if (!seqm_page_ok(i))
         return 0;
+#if TESS_CH_NOTES
+    if (PAGES[i].graph == GR_CHCARDS || PAGES[i].graph == GR_CHSTEPS)   /* (the one shown stays until it is left) */
+        return (!ui.home && ui.page == i) || ch_page_on(PAGES[i].graph);
+#endif
     if (PAGES[i].graph == GR_LAND || PAGES[i].graph == GR_PERF)                      /* LANDSCAPE: the Mono look's (ui_land.c) */
         return MELODEE_LOOK;
     if (PAGES[i].graph == GR_MOD)                       /* Tessera: MODS (the cords) instead, MOD's routes become */
@@ -1005,7 +1034,7 @@ static uint32_t page_nf(void)
 #endif
     if ((ui.via == FAM_ENV || ui.via == FAM_LFO) && native_page(ui.page, ui.via)) return ui.via;
 #if TESSERA_MIDI_ONLY
-    if (tm_fx_at(ui.page)) return FAM_FX;               /* (the FX button's four: tm_midi_pages) */
+    if (tm_fx_at(ui.page)) return FAM_FX;               /* (the FX button's pages: tm_midi_pages) */
 #endif
     if (arp_page(ui.page)) return FAM_ARP;              /* (ARP, ARP 2: fam_pages) */
     return (fam == FAM_ENV || fam == FAM_LFO) && native_titles(fam) ? fam : 0u;
@@ -1062,7 +1091,7 @@ static uint32_t fam_pages(uint32_t fam, uint8_t *pg)
     for (i = 0; i < NPAGES; i++)
         if (PAGES[i].fam == fam && page_visible(i) && !native_page(i, fam) && (fam != FAM_ARP || arp_page(i))
 #if TESSERA_MIDI_ONLY
-            && !tm_fx_at(i)                             /* (FX's four, not GLO's: tm_midi_pages) */
+            && !tm_fx_at(i)                             /* (FX's, not GLO's: tm_midi_pages) */
 #endif
             )
             pg[n++] = (uint8_t)i;
@@ -1080,14 +1109,14 @@ static int fam_has(uint32_t fam, uint32_t page)         /* page: one the family'
  * one, after the last the first (the button wraps; SELECT stops at the ends: page_scroll). One routine for every
  * group (Theo 2026-11-26: the buttons act alike) */
 #if TESSERA_MIDI_ONLY
-/* Tessera MIDI's FX button (no effects): ECHO, FEEL (the MIDI FX), MIDI OUT, MIDI IN, in turn: its own family
- * (fam_pages FAM_FX, page_nf, so SELECT, the footer's tabs and the position count these four, not GLO's), from
+/* Tessera MIDI's FX button (no effects): ECHO, FEEL, VELOCITY, PITCH (the MIDI FX), MIDI OUT, MIDI IN, in turn: its
+ * own family (fam_pages FAM_FX, page_nf, so SELECT, the footer's tabs and the position count these, not GLO's), from
  * elsewhere the one last used */
 static int tm_midi_pages(void)
 {
-    uint8_t pg[4];
+    uint8_t pg[TM_FX_N];
     uint32_t k, n = tm_fx_pages(pg);
-    if (n < 4u) return 0;
+    if (n < TM_FX_N) return 0;
     for (k = 0; k < n && pg[k] != ui.page; k++) {}
     if (!ui.home && k < n) ui.page = pg[(k + 1u) % n];
     else {

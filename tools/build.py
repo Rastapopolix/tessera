@@ -257,7 +257,7 @@ def build_app(stub):
     os.environ.setdefault("TESSERA_MIDI_ONLY", "0")   # Tessera MIDI (=1): no sound, 8 tracks; the sequencer, generators and
     midi_only = os.environ["TESSERA_MIDI_ONLY"] == "1"   # MIDI only (docs: BUILDING.md)
     if midi_only:
-        os.environ.setdefault("MELODEE_USB_AUDIO", "0")   # (nothing to stream)
+        os.environ.setdefault("MELODEE_USB_AUDIO", "1")   # (Tessera In: a computer or iPad plays through the FM-1)
         os.environ.setdefault("MELODEE_CDC", "0")
         flags += ["-DCORE_TRACKS=8", "-DTESS_LFO_SLOPE=1", "-DTESS_PC_IN=1", "-DMELODEE_VOICE_BUDGET=0",
                   f"-DTESS_GENERATE={os.environ.get('TESSERA_MIDI_GENERATE', '1')}"]

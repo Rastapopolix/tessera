@@ -83,6 +83,9 @@ static int8_t fl_semi[NTRK];
 #endif
 /* CHORD MOVE BY NOTES (an 8-track build's): each of the chord's four notes moved by its own offset on the strikes MOVE
  * WHEN picks (tessera.c tess_chord_move), in semitones or scale degrees; saved in the record's TSP_CHOFS */
+#ifndef TESS_CH_CARDS
+#define TESS_CH_CARDS TESSERA_MIDI_ONLY   /* the CHORDS page: CHORD USER edited a chord at a time (Cosmati: GEN's cards) */
+#endif
 #ifndef TESS_CH_NOTES
 #define TESS_CH_NOTES TESS_GEN_FIT
 #endif
@@ -323,17 +326,32 @@ static int param_master_fx(uint32_t id){return id>=G_MFXTYPE && id<=G_MFX3CHAR;}
 #define P_LCC P_LD_PIT           /* LFO CC: the same for the track's LFO */
 #define P_LDEPTH P_LD_FLT
 #define P_LBASE P_LD_SHP
-/* HOME's four knobs (params.c tmk_*): what each does and a CC knob's value, in DIGITAL's retired operator envelope
- * slots (on no page and inert in the standard build, which keeps them: 0..127). A project from before holds 0 there:
- * each knob its default CC, at 64 */
-#define P_HK1 P_FM1_ATK          /* KNOB 1..4: 0 the default CC, 1..119 CC n, 120.. TMK_GENA .. TMK_GATE */
-#define P_HK2 P_FM1_DEC
-#define P_HK3 P_FM1_REL
-#define P_HK4 P_FM2_ATK
-#define P_HV1 P_FM2_DEC          /* a CC knob's value, XOR 64 (a stored 0 is 64) */
-#define P_HV2 P_FM2_REL
-#define P_HV3 P_FM3_ATK
-#define P_HV4 P_FM3_DEC
+/* VELOCITY and PITCH (midi_out.c mfx_on) and CC SMOOTH (tm_slew), in the retired OP ENV / OP LEVEL slots (params.c:
+ * inert in the standard build). Each one's off is the value those slots always held (0, or 127), so a project from
+ * before plays as it did */
+#define P_MVMIN P_FM1_ATK        /* LOW: the softest velocity, 1..127 */
+#define P_MVCURVE P_FM1_DEC      /* CURVE: LIN, SOFT, HARD */
+#define P_MVMAX P_FM1_LEVEL      /* HIGH: the hardest */
+#define P_MRLO P_FM1_REL         /* LOW: notes below it climb by octaves, 0..127 (0: none) */
+#define P_MRHI P_FM2_SUS         /* HIGH: notes above it fall by octaves (127: none) */
+#define P_MDBL P_FM2_ATK         /* DOUBLE: every note also this many semitones on, -24..24 (0: none) */
+#define P_MDVEL P_FM2_LEVEL      /* its VEL: % of the note's, 1..100 */
+#define P_MSMOOTH P_FM2_DEC      /* SMOOTH: the CCs ease to each new value this long (GLIDE's curve; 0: none) */
+/* BEND RANGE (midi_out.c, microtonal over MIDI): in a retired OP ENV slot (params.c: inert in the standard build); its
+ * 0, what that slot always held, is 2 semitones, the default of most synths */
+#define P_MBEND P_FM3_ATK        /* the pitch bend's range, -1..22: 1..24 semitones */
+/* HOME's four knobs (params.c tmk_*): what each does and a CC knob's value, in more of DIGITAL's retired operator
+ * envelope slots (on no page and inert in the standard build, which keeps them: 0..127). As above, what each slot
+ * always held means the default, so a project from before has each knob its default CC, at 64 */
+#define P_HK1 P_FM2_REL          /* KNOB 1..4: 0 the default CC, 1..119 CC n, 120.. TMK_GENA .. TMK_GATE */
+#define P_HK2 P_FM3_DEC
+#define P_HK3 P_FM3_REL
+#define P_HK4 P_FM4_ATK
+#define P_HV1 P_FM1_SUS          /* a CC knob's value, XOR TMK_XOR (those slots held 127: it reads 64) */
+#define P_HV2 P_FM3_SUS
+#define P_HV3 P_FM3_LEVEL
+#define P_HV4 P_FM4_SUS
+#define TMK_XOR 63
 static int param_reserved(uint32_t id) { (void)id; return 0; }
 #else
 static int param_reserved(uint32_t id)

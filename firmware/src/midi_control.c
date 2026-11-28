@@ -16,6 +16,13 @@ typedef struct {
 #endif
 } midi_channel_t;
 static midi_channel_t midi_ch[16];
+#if TESSERA_MIDI_ONLY
+/* MENU > NOTES THRU (Tessera MIDI): MIDI IN's notes go out again as the keys' do (midi_out_key), on the channel of the
+ * track they play, through its TRANSPOSE and MIDI FX; OFF where a DAW sends the FM-1's notes back (a loop). Saved:
+ * favorites.factory[8][16] tagged OFF (settings_persist.c); any other byte ON */
+static uint8_t settings_in_out = 1;
+#define IN_OUT_OFF_TAG 0x1Fu
+#endif
 /* A note's owner, a nibble per note (two notes a byte): bits 0..2 track + 1, bit 3 key released, held by its
  * channel's pedal. mn_get / mn_set speak the byte form: track + 1, MIDI_PEDAL_NOTE */
 #if CORE_TRACKS > 4
@@ -146,8 +153,12 @@ static void midi_release(uint32_t ch, uint32_t note)
             m->id = 0;
         }
         for (i = 0; i < n; i++) {
-            if (!midi_local_held(&trk[id - 1u], nn[i]))
+            if (!midi_local_held(&trk[id - 1u], nn[i])) {
+#if TESSERA_MIDI_ONLY                                     /* (NOTES THRU: the off even if it was switched OFF since) */
+                if (!midi_note_held(&trk[id - 1u], nn[i])) midi_out_key(&trk[id - 1u], nn[i], 0);
+#endif
                 input_off(&trk[id - 1u], nn[i]);  /* input_off also checks other MIDI owners */
+            }
         }
     }
 }
@@ -173,8 +184,12 @@ static int midi_play(track_t *t, uint32_t ch, uint32_t note, uint32_t vel)
     }
     for (i = 0; i < n; i++) {
         step_midi_edge(trk_index(t), nn[i], 1, ch, note);   /* (SEQ > STEP: the cursor step) */
-        if (!midi_note_held(t, nn[i]) && !midi_local_held(t, nn[i]))
+        if (!midi_note_held(t, nn[i]) && !midi_local_held(t, nn[i])) {
             input_on(t, nn[i], vel);
+#if TESSERA_MIDI_ONLY
+            if (settings_in_out) midi_out_key(t, nn[i], vel);   /* (NOTES THRU) */
+#endif
+        }
     }
     if (n > 1u || nn[0] != note) {
         mchord_t *m = &mchord[f];

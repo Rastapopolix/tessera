@@ -96,7 +96,7 @@ static const char *const TX_N_CWHEN[] = {"OFF", "LAST", "LAST 2", "ODD", "CHANGE
 static const char *const TX_N_CBY[] = {"-2 ST", "-1 ST", "+1 ST", "+2 ST", "+3 ST", "+1 DEG", "+2 DEG", "INV+",
                                        "INV-", "OCT+", "TOP", "LEAD",
 #if TESS_CH_NOTES
-                                       "NOTES",
+                                       "NOTES", "STEPS",
 #endif
                                        };   /* (TESS_CB_*) */
 _Static_assert(sizeof TX_N_CBY / sizeof TX_N_CBY[0] == TESS_CB_N, "CHORD MOVE BY: a name a move");
@@ -310,6 +310,7 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_CH_OFS3] = PD("NOTE 3", F_INT, -12, 12, 0),
     [TX_CH_OFS4] = PD("NOTE 4", F_INT, -12, 12, 0),
     [TX_CH_ODEG] = PE("IN", TX_N_CHODEG, 0),
+    [TX_CH_SLEN] = PD("STEPS", F_INT, 1, 16, 4),
 #endif
 };
 
@@ -434,6 +435,18 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     T_(P_M4DST, "MOD 4 DESTINATION",
         "MOD route 4: what is moved (pitch, filter, shape, level, pan, LFO rate or depth, the engine's own)."),
     T_(P_M4AMT, "MOD 4 AMOUNT", "MOD route 4: how far, and which way."),
+#if TESSERA_MIDI_ONLY
+    T_(P_MVMIN, "VELOCITY LOW", "The softest velocity the track sends: every note's velocity is fitted between LOW and HIGH."),
+    T_(P_MVCURVE, "VELOCITY CURVE", "How the velocities spread between LOW and HIGH: LIN as played, SOFT the soft notes louder, HARD the soft notes softer."),
+    T_(P_MRLO, "PITCH LOW", "The lowest note the track sends: a note below climbs by octaves until it is in. C-1: none."),
+    T_(P_MVMAX, "VELOCITY HIGH", "The hardest velocity the track sends. LOW over HIGH turns the velocities round."),
+    T_(P_MDBL, "PITCH DOUBLE", "Every note the track sends also this many semitones on: 12 an octave up, 7 a fifth. 0: none. Not on a drum track."),
+    T_(P_MSMOOTH, "CC SMOOTH", "Eases the track's ENV CC, LFO CC and the mods onto CC to each new value over this long, so the gear moves smoothly, not in steps. OFF: at once."),
+    T_(P_MRHI, "PITCH HIGH", "The highest note the track sends: a note above falls by octaves until it is in. G9: none."),
+    T_(P_MDVEL, "DOUBLE VELOCITY", "The doubled note's velocity, a % of the note's."),
+    T_(P_MBEND, "BEND RANGE", "A microtonal scale's notes go out as the nearest semitone and, on a MONO or LEGATO "
+                              "track, a pitch bend for the rest: set this to the synth's own bend range (most: 2)."),
+#endif
     T_(P_CHRD, "CHORD",
         "One key plays a chord: in the scale (DIA3, DIA7; 2NDS, 4THS, 5THS stacked) or a fixed kind (MAJ, MIN, "
         "7ths, SUS4, POWER, SUS2, 7SUS4, ADD9, MAJ6); OFF plays one note."),
@@ -1013,6 +1026,9 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                    "NOTE 1. GEN sheet."),
     X_(TX_CH_ODEG, "CHORD NOTES IN", "MOVE BY NOTES' offsets in semitones (ST) or steps of the track's scale (DEG: the "
                                      "moved notes stay in key). GEN sheet."),
+    X_(TX_CH_SLEN, "CHORD STEPS", "With MOVE BY STEPS, how many strikes the transposes run over, 1 to 16: each strike "
+                                  "of a chord (any HIT but HOLD) takes the next one, from PLAY and round. Set them "
+                                  "on the STEPS page, in semitones or scale degrees (IN); 0 leaves a strike as it is."),
 #endif
 #undef FC_KEY_TEXT
 #undef QD_MOVE_TEXT

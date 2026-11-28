@@ -146,6 +146,8 @@ typedef struct {
 } tessera_sec_t;
 
 /* Master Tessera Engine State */
+#define TESS_CH_SLEN 16u                            /* CHORD MOVE BY STEPS: its strikes at most */
+#define TESS_CH_SDEF 4u
 typedef struct {
     uint8_t          mode[TESSERA_TRACKS];
     tessera_turing_t turing[TESSERA_TRACKS];
@@ -260,6 +262,11 @@ typedef struct {
      * the fourth's), in semitones or (ch_odeg) scale degrees. The record's TSP_CHOFS */
     int8_t           ch_ofs[TESSERA_TRACKS][4];  /* -12..12 */
     uint8_t          ch_odeg[TESSERA_TRACKS];    /* 0 semitones, 1 scale degrees */
+    /* MOVE BY STEPS: a transpose per strike, the whole chord, from PLAY on and round (ch_odeg its unit too). The
+     * record's TSP_CHSTEP. ch_at: the step the last strike played, ch_nx: the next one's (neither saved) */
+    uint8_t          ch_slen[TESSERA_TRACKS];    /* 1..TESS_CH_SLEN; 0: TESS_CH_SDEF */
+    int8_t           ch_stp[TESSERA_TRACKS][TESS_CH_SLEN];   /* -12..12 */
+    uint8_t          ch_at[TESSERA_TRACKS], ch_nx[TESSERA_TRACKS];
 #endif
     /* ENERGY (energy.c; the ENERGY page), the project's, not a track's: its slow tide and its rests */
     uint8_t          en_arc;                     /* 0..100: how far the tide swings, 0 off */
@@ -584,6 +591,7 @@ enum {
 #if TESS_CH_NOTES
     TX_CH_OFS1, TX_CH_OFS2, TX_CH_OFS3, TX_CH_OFS4, /* (0x2B7..0x2BA: CHORD MOVE BY NOTES, each note's offset; */
     TX_CH_ODEG,                                     /* 0x2BB: in semitones or degrees; an 8-track build's) */
+    TX_CH_SLEN,                                     /* 0x2BC: CHORD MOVE BY STEPS' length, 1..16 strikes */
 #endif
     TX_COUNT
 };
@@ -606,7 +614,7 @@ _Static_assert(TESS_FLOURISH && TX_GN_LANE == 0xB5 && TX_GN_RANGE == 0xB6, "para
 #define TESS_GN_RANGE 3u                            /* TX_GN_RANGE 1..3 octaves */
 #endif
 #if TESS_CH_NOTES
-_Static_assert(TESS_GEN_FIT && TX_CH_OFS1 == 0xB7 && TX_CH_ODEG == 0xBB, "parameter ids are stored: never renumbered");
+_Static_assert(TESS_GEN_FIT && TX_CH_OFS1 == 0xB7 && TX_CH_ODEG == 0xBB && TX_CH_SLEN == 0xBC, "parameter ids are stored: never renumbered");
 #endif
 /* TX_SEQ_DIR: the order a STEP pattern plays its steps in (seq_dir.c) */
 enum { SEQ_FWD, SEQ_BACK, SEQ_PEND, SEQ_FOLD, SEQ_RAND, SEQ_DRUNK, SEQ_DIRS };
@@ -623,6 +631,7 @@ enum { TESS_CB_DN2, TESS_CB_DN1, TESS_CB_UP1, TESS_CB_UP2, TESS_CB_UP3, TESS_CB_
 #if TESS_CH_NOTES
        TESS_CB_NOTES,                               /* (an 8-track build's: each note its own, ch_ofs; the record's
                                                      * CHMOVE part has +1 ST in its place, TSP_CHOFS the real one) */
+       TESS_CB_STEPS,                               /* (a transpose per strike, ch_stp; the same stand-in, TSP_CHSTEP) */
 #endif
        TESS_CB_N };
 /* TX_TW_FHOW: the source's note as it is, the nearest chord tone, mirrored, a bass, CANON 1..8 notes back, or counted
@@ -680,7 +689,12 @@ void tessera_constel_layer_knob(uint32_t k, int32_t s);   /* OCT- held on GEN in
 void tessera_grids_layer_knob(uint32_t k, int32_t s);      /* OCT- held on GEN in GRIDS: KICK, SNR, HAT (TOMS: the GEN sheet) */
 const char *tessera_grids_part4_name(uint32_t tr);         /* the fourth part's sound: TOM, CLAP, HATOP, RIM, BELL */
 int tessera_grids_part4_note(uint32_t tr, uint32_t note);  /* OCT- held on GEN in GRIDS, a key: note's sound picked (1) */
-uint32_t tessera_chord_user_key(uint32_t tr, uint32_t note, int first);   /* CHORD USER: a key's chord (0 full) */
+uint32_t tessera_chord_user_key(uint32_t tr, uint32_t note, int first);
+#if TESS_CH_NOTES
+enum { TESS_CC_ADD, TESS_CC_COPY, TESS_CC_DEL, TESS_CC_ROOT, TESS_CC_TYPE };
+int tessera_chord_card(uint32_t tr, uint32_t at, uint32_t op, int32_t d);
+void tessera_chord_step(uint32_t tr, uint32_t k, int32_t d);
+#endif   /* CHORD USER: a key's chord (0 full) */
 /* STEP EVOLVE (step_evolve.c): a STEP track's EVOLVE page evolves its written steps; they stay as written until kept */
 int tessera_step_on(uint32_t tr);                        /* a STEP track (no generator, no ARP): its EVOLVE page */
 const step_t *tessera_step_vary(track_t *t, const step_t *s, step_t *out);   /* seq.c: the step as it plays */

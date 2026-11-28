@@ -78,8 +78,8 @@ static void home_knobs_test(void)
     mcheck("... said", said("CC 74 65"));
     for (k = 0; k < 200u; k++) turn(EN_K2, -1);
     drain();
-    mcheck("KNOB 2 down to 0: CC 71 0, stored as 64", cc_num == 71 && cc_val == 0 && tmk_value(t, 1) == 0 &&
-           t->p[P_HV2] == 64);
+    mcheck("KNOB 2 down to 0: CC 71 0, stored as 63", cc_num == 71 && cc_val == 0 && tmk_value(t, 1) == 0 &&
+           t->p[P_HV2] == TMK_XOR);
     track_select(4);
     turn(EN_K3, 1);
     drain();
@@ -141,11 +141,11 @@ static void home_knobs_test(void)
     mcheck("GEN A on EUCLID: the generator's own knob", moved && ui.home && ui.page != tm_gen_page());
     /* saved with the project, per track */
     trk[6].p[P_HK2] = TMK_GENC;
-    trk[6].p[P_HV1] = 100 ^ 64;
+    trk[6].p[P_HV1] = 100 ^ TMK_XOR;
     project_save(1);
     for (k = 0; k < NTRK; k++) {                        /* (the RAM slot kept: the defaults put back by hand) */
         trk[k].p[P_HK1] = trk[k].p[P_HK2] = trk[k].p[P_HK3] = trk[k].p[P_HK4] = 0;
-        trk[k].p[P_HV1] = trk[k].p[P_HV3] = 0;
+        trk[k].p[P_HV1] = trk[k].p[P_HV3] = 127;
     }
     project_load(1);
     mcheck("the project loaded: each track's knobs and values back", tmk_what(&trk[0], 2) == TMK_GENA &&
@@ -153,6 +153,36 @@ static void home_knobs_test(void)
            tmk_value(&trk[4], 2) == 66);
 }
 
+/* HOME KNOBS beside the other settings in the retired operator slots (VELOCITY, PITCH, SMOOTH, BEND RANGE): none
+ * shares a slot, and each keeps its own value through a project's save and load */
+static void slots_test(void)
+{
+    static const uint8_t ID[] = {P_HK1, P_HK2, P_HK3, P_HK4, P_HV1, P_HV2, P_HV3, P_HV4,
+                                 P_MVMIN, P_MVCURVE, P_MVMAX, P_MRLO, P_MRHI, P_MDBL, P_MDVEL, P_MSMOOTH, P_MBEND};
+    static const int16_t SET[] = {11, 12, 121, 123, 10 ^ TMK_XOR, 20 ^ TMK_XOR, 30 ^ TMK_XOR, 40 ^ TMK_XOR,
+                                  21, 2, 101, 36, 96, -12, 55, 70, 11};
+    uint32_t i, j, shared = 0, ok = 1;
+    track_t *t;
+    ui_power_on();
+    t = &trk[2];
+    for (i = 0; i < NELEM(ID); i++)
+        for (j = 0; j < i; j++) shared += ID[i] == ID[j];
+    mcheck("HOME KNOBS, VELOCITY, PITCH, SMOOTH, BEND RANGE: no slot shared", !shared);
+    mcheck("a new track: HOME's defaults at 64 beside theirs off", tmk_what(t, 0) == 74 && tmk_what(t, 3) == 72 &&
+           tmk_value(t, 0) == 64 && tmk_value(t, 1) == 64 && tmk_value(t, 2) == 64 && tmk_value(t, 3) == 64 &&
+           t->p[P_MVMIN] == 1 && t->p[P_MVMAX] == 127 && t->p[P_MRHI] == 127 && !t->p[P_MDBL] &&
+           !t->p[P_MSMOOTH] && !t->p[P_MBEND]);
+    for (i = 0; i < NELEM(ID); i++) t->p[ID[i]] = SET[i];
+    project_save(2);
+    for (i = 0; i < NELEM(ID); i++) t->p[ID[i]] = track_desc(t, ID[i])->def;
+    project_load(2);
+    for (i = 0; i < NELEM(ID); i++)
+        if (t->p[ID[i]] != SET[i]) ok = 0, printf("slot %u: %d, not %d" "\n", i, t->p[ID[i]], SET[i]);
+    mcheck("... all set on T3, saved and loaded: each its own value", ok);
+    mcheck("... HOME reads them: CC11 CC12 GEN B GATE, 10 20 30 40", tmk_what(t, 0) == 11 && tmk_what(t, 1) == 12 &&
+           tmk_what(t, 2) == TMK_GENB && tmk_what(t, 3) == TMK_GATE && tmk_value(t, 0) == 10 &&
+           tmk_value(t, 1) == 20 && tmk_value(t, 2) == 30 && tmk_value(t, 3) == 40);
+}
 /* the pot moved to k10 in small steps, as a hand turns it */
 static void pot(uint32_t to)
 {
@@ -305,6 +335,7 @@ int main(void)
     home_tap_test();
     home_knobs_test();
     master_test();
+    slots_test();
     printf("%s\n", mfails ? "TM HOME TEST FAILED" : "tm home test passed");
     return mfails != 0;
 }

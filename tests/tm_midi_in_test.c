@@ -1,0 +1,89 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Tessera MIDI: notes from MIDI IN go out again, on the channel of the track they play, moved by its TRANSPOSE
+ * (MIDI_ONLY.md "Live keys and MIDI in"). ROUT SEL: any channel plays the selected track (T6 here); ROUT CH1-8: channel
+ * k plays track k. Each note-on gets its note-off; NOTES THRU OFF sends none, and is saved. Built as Tessera MIDI by tests/run_tests.sh */
+#define UI_TEST_NO_MAIN 1
+#include "ui_test.c"
+#include <stdio.h>
+
+static int mfails;
+static void mcheck(const char *what, int ok) { printf("%-72s %s\n", what, ok ? "ok" : "FAIL"); mfails += !ok; }
+
+static uint32_t ons, offs, got_ch, got_note;
+static void drain(void)
+{
+    while (mo_r != mo_w) {
+        uint32_t e = midi_out_q[mo_r++ % MQ], st = (e >> 8) & 0xF0u;
+        if (st == 0x90u && (e >> 24)) { ons++; got_ch = (e >> 8) & 15u; got_note = (e >> 16) & 127u; }
+        else if (st == 0x80u || st == 0x90u) offs++;
+    }
+}
+static void in_note(uint32_t ch, uint32_t note, uint32_t vel)   /* a USB MIDI packet, as the host sends it */
+{
+    midi_in_event((vel ? 0x09u | (0x90u | ch) << 8 : 0x08u | (0x80u | ch) << 8) | note << 16 | vel << 24);
+    for (uint32_t i = 0; i < 4u; i++) { events_block(CTL); frame(); }
+}
+
+int main(void)
+{
+    uint32_t k;
+    char line[96];
+    ui_power_on();
+    tessera_ensure_init();
+    usb.config = 1;
+    settings_midi_out = MIDI_OUT_ALL;
+    for (k = 0; k < NTRK; k++) {
+        trk[k].p[P_MUTE] = 0;
+        trk[k].p[P_SCALE] = 0;                          /* (CHR: every note its own) */
+        tessera.midi_ch[k] = (uint8_t)(k + 1u);         /* track k on channel k + 1 */
+    }
+    tessera.midi_tr[5] = 2;
+    song.sel = 5;
+    song.g[G_ROUTE] = 1;                                /* SEL */
+    mo_r = mo_w; ons = offs = 0;
+    in_note(0, 60, 100);
+    drain();
+    snprintf(line, sizeof line, "SEL: ch 1 C4 in plays T6, out on its ch 6, +2 (got %u: ch %u note %u)",
+             (unsigned)ons, (unsigned)got_ch + 1u, (unsigned)got_note);
+    mcheck(line, ons == 1u && got_ch == 5u && got_note == 62u);
+    in_note(0, 60, 0);
+    drain();
+    mcheck("SEL: its note-off follows", offs == 1u);
+
+    song.g[G_ROUTE] = 0;                                /* CH1-8: channel k, track k */
+    mo_r = mo_w; ons = offs = 0;
+    in_note(2, 64, 90);
+    drain();
+    snprintf(line, sizeof line, "CH1-8: ch 3 E4 in plays T3, out on its ch 3 (got %u: ch %u note %u)",
+             (unsigned)ons, (unsigned)got_ch + 1u, (unsigned)got_note);
+    mcheck(line, ons == 1u && got_ch == 2u && got_note == 64u);
+    in_note(2, 64, 0);
+    drain();
+    mcheck("CH1-8: its note-off follows", offs == 1u);
+
+    settings_in_out = 0;                                /* NOTES THRU OFF: the track plays, nothing goes out */
+    mo_r = mo_w; ons = offs = 0;
+    in_note(2, 64, 90);
+    drain();
+    mcheck("NOTES THRU OFF: nothing out", ons == 0u && (live_held[2][2] & 1u));
+    settings_in_out = 1;                                /* (ON again while held: the off still goes out) */
+    in_note(2, 64, 0);
+    drain();
+    mcheck("NOTES THRU OFF, a note held: no note-on later", ons == 0u);
+    {
+        persist_t p;                                    /* the setting saved and back (settings_persist.c) */
+        memset(&p, 0, sizeof p);
+        settings_in_out = 0;
+        settings_export(&p);
+        settings_in_out = 1;
+        p.magic = PERSIST_MAGIC; settings_import(&p, (int)sizeof p);
+        mcheck("NOTES THRU OFF saved and back", settings_in_out == 0u);
+        settings_in_out = 1;
+        settings_export(&p);
+        settings_in_out = 0;
+        p.magic = PERSIST_MAGIC; settings_import(&p, (int)sizeof p);
+        mcheck("NOTES THRU ON saved and back", settings_in_out == 1u);
+    }
+    printf("%s\n", mfails ? "FAILED" : "all ok");
+    return mfails != 0;
+}

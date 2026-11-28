@@ -34,6 +34,7 @@
  * favorites.factory[8][29]: tagged GROUND LIGHT (Mono, gfx.c ux_ground; since 3.5); any other byte DARK. The palette id
  * stays as it was, so older firmware keeps the ink (on black).
  * favorites.factory[8][31]: tagged NOTE LIGHTS STEP or ALL (ui.c NLIGHT_SAVED); any other byte OFF.
+ * favorites.factory[8][16]: tagged NOTES THRU OFF (Tessera MIDI, midi_control.c IN_OUT_OFF_TAG); any other byte ON.
  * bold: no longer used (one font weight); kept as it was saved, unless it holds the HOLD setting (panel.c). */
 typedef struct {
     uint32_t magic, palette, lowcut, zoom;
@@ -123,6 +124,9 @@ static int settings_import(persist_t *p, int n)
     settings_batt_off = (uint8_t)((p->favorites.factory[15][24] >> 5) & 1u);   /* (MENU BATTERY, core.h) */
     settings_mute_q = (uint8_t)((p->favorites.factory[15][24] >> 6) % 3u);      /* (MENU MUTES; 3 unknown: NOW) */
     settings_knob_swap = p->favorites.factory[15][25] == KNOB_SWAP_TAG;
+#if TESSERA_MIDI_ONLY
+    settings_in_out = p->favorites.factory[8][16] != IN_OUT_OFF_TAG;
+#endif
     settings.magic = SETTINGS_MAGIC;
     settings.palette = palette_from_stored(p->palette);
     settings.lowcut = 0;
@@ -203,6 +207,9 @@ static void settings_export(persist_t *p)
     p->favorites.factory[15][24] = (uint8_t)((p->favorites.factory[15][24] & ~0xF0u) | (settings_cc_off != 0u) << 4 |
                                              (settings_batt_off != 0u) << 5 | (settings_mute_q % 3u) << 6);
     p->favorites.factory[15][25] = settings_knob_swap ? KNOB_SWAP_TAG : 0u;
+#if TESSERA_MIDI_ONLY
+    p->favorites.factory[8][16] = settings_in_out ? 0u : IN_OUT_OFF_TAG;
+#endif
     p->ext.usb_off=(p->ext.usb_off&3u)|(settings_budget!=VOICE_BUDGET_DEFAULT?WORK_BUDGET_TAG|((uint32_t)settings_budget<<8):0u);
     p->ext.boot = settings_boot;
     p->ext.drumch = settings_drumch;                  /* (OFF 0; 10 now written as 10, so older firmware reads it too) */

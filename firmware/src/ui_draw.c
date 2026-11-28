@@ -1257,6 +1257,10 @@ static void draw_columns_(void)
         }
         return;
     }
+#if TESS_CH_NOTES
+    if (cur_page()->graph == GR_CHCARDS) { ch_cards_columns(); return; }
+    if (cur_page()->graph == GR_CHSTEPS) { ch_steps_columns(); return; }
+#endif
     if (cur_page()->graph == GR_TWEAK2) {
         static const char *const BRM[TESS_BR_COUNT] = {"COIN", "TGL", "LTCH"};
         static const char *const LGN[TESS_LG_COUNT] = {"OFF", "AND", "OR", "XOR", "NOT"};
@@ -1719,6 +1723,45 @@ static void draw_columns_(void)
                     d->fmt == F_ENUM && d->max < 2 ? -1 : RATIO(d, *vp), param_icon(d, *vp));
     }
 }
+#if TESS_CH_NOTES
+static void ch_cards_columns(void)
+{
+    static const char *const ROMAN[7] = {"I", "II", "III", "IV", "V", "VI", "VII"};
+    uint32_t tr = song.sel % TESSERA_TRACKS, n, at, q, d;
+    const gen_chord_t *g = &tessera.chord[tr];
+    const param_desc_t *chrd = param_desc_of(0, P_CHRD);
+    char a[8], len[4];
+    if (!ch_page_on(GR_CHCARDS)) return;
+    n = gen_chord_ulen(g), at = ch_card_at();
+    if (at < n) fmt_int(a, (int32_t)at + 1);
+    else str_cpy(a, "+", sizeof a);
+    fmt_int(len, (int32_t)n);
+    q = at < n ? g->uq[(at + g->rot) % n] : 0u;
+    d = at < n ? gen_chord_degree(g, at) : 0u;
+    draw_column(0, "CHORD", a, "", VAL(0u), (int32_t)at * 1000 / 7, ICON_AUTO);
+    draw_column(1, "ROOT", at < n ? ROMAN[d] : "ADD", "", VAL(1u), at < n ? (int32_t)d * 1000 / 6 : -1, ICON_AUTO);
+    draw_column(2, "TYPE", at >= n ? "ADD" : q && q < CH_N ? chrd->names[q] : "AUTO", "", VAL(2u),
+                at < n ? (int32_t)q * 1000 / (CH_N - 1) : -1, ICON_AUTO);
+    draw_column(3, "LEN", len, "", VAL(3u), (int32_t)(n - 1u) * 1000 / 7, ICON_AUTO);
+}
+static void ch_steps_columns(void)
+{
+    uint32_t tr = song.sel % TESSERA_TRACKS, n, at;
+    char s[4], v[6], len[4];
+    int32_t x;
+    if (!ch_page_on(GR_CHSTEPS)) return;
+    n = ch_steps_len(), at = ch_step_at();
+    x = tessera.ch_stp[tr][at];
+    fmt_int(s, (int32_t)at + 1);
+    v[0] = x < 0 ? '-' : '+';
+    fmt_int(v + 1, x < 0 ? -x : x);
+    fmt_int(len, (int32_t)n);
+    draw_column(0, "STEP", s, "", VAL(0u), (int32_t)at * 1000 / (TESS_CH_SLEN - 1), ICON_AUTO);
+    draw_column(1, "TRANS", x ? v : "0", "", VAL(1u), (x + 12) * 1000 / 24, ICON_AUTO);
+    draw_column(2, "LEN", len, "", VAL(2u), (int32_t)(n - 1u) * 1000 / (TESS_CH_SLEN - 1), ICON_AUTO);
+    draw_column(3, "IN", tessera.ch_odeg[tr] ? "DEG" : "ST", "", VAL(3u), tessera.ch_odeg[tr] * 1000, ICON_AUTO);
+}
+#endif
 static void draw_columns(void)
 {
     draw_columns_();

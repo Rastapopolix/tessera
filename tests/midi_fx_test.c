@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Tessera MIDI's MIDI FX (midi_out.c mfx_*): ECHO repeats fading and moving, STRUM spreads a chord UP / DOWN, VEL fixes
- * the velocity, HUMAN keeps within its limits; every on gets its off, after it; a purge (STOP) leaves nothing hanging.
+ * the velocity, HUMAN keeps within its limits; VELOCITY, PITCH (fold, DOUBLE) and SMOOTH, and their off as an older project
+ * holds it; every on gets its off, after it; a purge (STOP) leaves nothing hanging.
  * Built as Tessera MIDI by tests/run_tests.sh */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
@@ -28,6 +29,7 @@ static int balanced(void)                         /* every on has a later off, n
     return 1;
 }
 static int mfails;
+static char line_buf[96];
 static void mcheck(const char *what, int ok) { printf("%-60s %s\n", what, ok ? "ok" : "FAIL"); mfails += !ok; }
 int main(void)
 {
@@ -142,6 +144,112 @@ int main(void)
     midi_out_stop(); drain();
     run(seq_beat_samples() * 6u);
     mcheck("STOP: nothing left on", balanced() && mfx_n == 0u);
+    t->p[P_MECHO] = 0;
+    /* VELOCITY, PITCH: off as a project from before holds them (the OP ENV slots: 0, SUS and LVL 127, clamped) */
+    {
+        static const uint8_t ID[8] = {P_MVMIN, P_MVCURVE, P_MRLO, P_MVMAX, P_MDBL, P_MSMOOTH, P_MRHI, P_MDVEL};
+        int ok = 1;
+        for (i = 0; i < 8u; i++) {
+            int32_t old = ID[i] == P_MRHI || ID[i] == P_MVMAX || ID[i] == P_MDVEL ? 127 : 0;
+            t->p[ID[i]] = (int16_t)clamp(old, TP[ID[i]].min, TP[ID[i]].max);
+            if (t->p[ID[i]] != TP[ID[i]].def) ok = 0;
+        }
+        mcheck("VELOCITY, PITCH, SMOOTH: an older project's values are their defaults", ok);
+        for (uint32_t v = 1; v < 128u; v++) {
+            ngot = 0;
+            midi_out_note(t, 20u + (v % 100u), v); midi_out_note(t, 20u + (v % 100u), 0); drain(); run(256);
+            if (ngot != 2u || got[0].vel != v || got[0].note != 20u + (v % 100u) || got[1].note != got[0].note) ok = 0;
+        }
+        mcheck("  and every note goes out as played", ok);
+    }
+    /* VELOCITY LOW 40 HIGH 100: LIN from 40 to 100, SOFT above LIN, HARD under; LOW over HIGH turned round */
+    {
+        int32_t o[3][3];
+        for (uint32_t c = 0; c < 3u; c++) {
+            static const uint8_t V[3] = {1, 64, 127};
+            t->p[P_MVMIN] = 40; t->p[P_MVMAX] = 100; t->p[P_MVCURVE] = (int16_t)c;
+            for (i = 0; i < 3u; i++) {
+                ngot = 0; midi_out_note(t, 60, V[i]); midi_out_note(t, 60, 0); drain(); run(256);
+                o[c][i] = ngot ? got[0].vel : -1;
+            }
+        }
+        mcheck("VELOCITY 40..100: 1 -> 40, 127 -> 100 (each CURVE)",
+               o[0][0] == 40 && o[0][2] == 100 && o[1][0] == 40 && o[1][2] == 100 && o[2][0] == 40 && o[2][2] == 100);
+        mcheck("  64: LIN ~70, SOFT louder, HARD softer", o[0][1] >= 69 && o[0][1] <= 71 && o[1][1] > o[0][1] + 10
+               && o[2][1] < o[0][1] - 10);
+        t->p[P_MVMIN] = 127; t->p[P_MVMAX] = 1; t->p[P_MVCURVE] = 0;
+        ngot = 0; midi_out_note(t, 60, 127); midi_out_note(t, 60, 0); drain(); run(256);
+        mcheck("  LOW 127 HIGH 1: 127 goes out as 1", ngot == 2u && got[0].vel == 1);
+        t->p[P_MVMIN] = 1; t->p[P_MVMAX] = 127;
+    }
+    /* PITCH LOW C3 (48) HIGH B3 (59): every note folded in by octaves, its off the same note, LOW / HIGH turned
+     * while it plays; a drum track's notes as they are */
+    {
+        static const uint8_t N[6] = {72, 30, 59, 48, 127, 0};
+        int ok = 1;
+        char v[8]; const char *u = 0;
+        t->p[P_MRLO] = 48; t->p[P_MRHI] = 59;
+        for (i = 0; i < 6u; i++) {
+            ngot = 0;
+            midi_out_note(t, N[i], 90); drain();
+            t->p[P_MRLO] = 0; t->p[P_MRHI] = 127;          /* (turned meanwhile) */
+            midi_out_note(t, N[i], 0); drain(); run(256);
+            t->p[P_MRLO] = 48; t->p[P_MRHI] = 59;
+            if (ngot != 2u || got[0].note < 48 || got[0].note > 59 || (got[0].note - N[i]) % 12 || got[1].note != got[0].note
+                || got[1].vel) ok = 0;
+        }
+        mcheck("PITCH C3..B3: each note folded in, its off on the same note", ok && balanced());
+        param_format(&TP[P_MRLO], 48, v, &u);
+        mcheck("  LOW 48 reads C3", str_eq(v, "C3"));
+        param_format(&TP[P_MRHI], 127, v, &u);
+        mcheck("  HIGH 127 reads G9", str_eq(v, "G9"));
+        t->p[P_MRLO] = 0; t->p[P_MRHI] = 127;
+    }
+    /* DOUBLE +12 VEL 50: the note and an octave up at half; past 127 only the note; held at STOP: both end */
+    {
+        int ok;
+        t->p[P_MDBL] = 12; t->p[P_MDVEL] = 50;
+        ngot = 0; midi_out_note(t, 60, 100); drain(); run(256);
+        ok = ngot == 2u && got[0].note == 60 && got[0].vel == 100 && got[1].note == 72 && got[1].vel == 50;
+        t->p[P_MDBL] = -7;                               /* (turned meanwhile: the off still ends the octave) */
+        midi_out_note(t, 60, 0); drain(); run(256);
+        mcheck("DOUBLE +12 VEL 50: 60 at 100, 72 at 50, both end", ok && ngot == 4u && balanced());
+        t->p[P_MDBL] = 12;
+        ngot = 0; midi_out_note(t, 120, 100); midi_out_note(t, 120, 0); drain(); run(256);
+        mcheck("  120 + 12: only the note", ngot == 2u && got[0].note == 120);
+        ngot = 0;
+        t->p[P_MRLO] = 48; t->p[P_MRHI] = 59;
+        midi_out_note(t, 40, 100); midi_out_note(t, 65, 100); drain(); run(256);
+        midi_out_stop(); drain(); run(256);
+        mcheck("  folded and doubled, held at STOP: every note ends", ngot >= 8u && balanced());
+        t->p[P_MRLO] = 0; t->p[P_MRHI] = 127;
+        trk[1].eng_req = ENGI_DRUM;
+        if (drum_track(&trk[1])) {
+            trk[1].p[P_MDBL] = 12; trk[1].p[P_MRLO] = 60; trk[1].p[P_MRHI] = 70;
+            ngot = 0; midi_out_note(&trk[1], 36, 100); midi_out_note(&trk[1], 36, 0); drain(); run(256);
+            mcheck("  a drum track: its notes as they are, no DOUBLE", ngot == 2u && got[0].note == 36);
+        } else mcheck("  (a DRUM engine makes a drum track)", 0);
+        t->p[P_MDBL] = 0;
+    }
+    /* SMOOTH: OFF at once; 50 eases a jump, rising all the way, most of it in about its time */
+    {
+        int32_t s = -1, v = 0, ok = 1, prev = 0;
+        uint32_t b, half = 0, tau = time_ms_x10(50) * 441u / 100u / CTL;   /* (its time, in blocks) */
+        t->p[P_MSMOOTH] = 0;
+        ok = tm_slew(&s, 0, t, CTL) == 0 && tm_slew(&s, 127, t, CTL) == 127;
+        mcheck("SMOOTH OFF: a jump at once", ok);
+        t->p[P_MSMOOTH] = 50; s = -1; tm_slew(&s, 0, t, CTL);
+        for (b = 0; b < tau * 8u; b++) {
+            v = tm_slew(&s, 127, t, CTL);
+            if (v < prev) ok = 0;
+            if (!half && v >= 64) half = b + 1u;
+            prev = v;
+        }
+        mcheck("SMOOTH 50: 0 -> 127 rises, never back, and arrives", ok && v == 127);
+        snprintf(line_buf, sizeof line_buf, "  halfway in ~0.7 x its time (%u of %u blocks)", (unsigned)half, (unsigned)tau);
+        mcheck(line_buf, half * 10u >= tau * 5u && half * 10u <= tau * 9u);
+        t->p[P_MSMOOTH] = 0;
+    }
     printf("midi_fx_test %s\n", mfails ? "FAILED" : "passed");
     return !!mfails;
 }
