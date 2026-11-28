@@ -268,7 +268,21 @@ static const param_desc_t TP[P_COUNT] = {
                 [P_FM##k##_SUS] = PD("SUS", F_PCT, 0, 127, 127), \
                 [P_FM##k##_REL] = PD("REL", F_TIME, 0, 127, 0), \
                 [P_FM##k##_LEVEL] = PD("LVL", F_PCT, 0, 127, 127)
+#if TESSERA_MIDI_ONLY                                   /* (VELOCITY, PITCH, SMOOTH: core.h P_MVMIN ..; midi_out.c) */
+    [P_MVMIN] = PD("LOW", F_INT, 1, 127, 1),
+    [P_MVCURVE] = {"CURVE", F_ENUM, 0, 2, 0, (const char *const []){"LIN", "SOFT", "HARD"}, 0},
+    [P_FM1_SUS] = PD("SUS", F_PCT, 0, 127, 127),
+    [P_MRLO] = PD("LOW", F_INT, 0, 127, 0),         /* (a note's name: param_format) */
+    [P_MVMAX] = PD("HIGH", F_INT, 1, 127, 127),
+    [P_MDBL] = PD("DOUBLE", F_SEMI, -24, 24, 0),
+    [P_MSMOOTH] = PD("SMOOTH", F_TIME, 0, 100, 0),  /* (0 OFF) */
+    [P_MRHI] = PD("HIGH", F_INT, 0, 127, 127),
+    [P_FM2_REL] = PD("REL", F_TIME, 0, 127, 0),
+    [P_MDVEL] = {"VEL", F_INT, 1, 100, 100, 0, "%"},
+    FMOP(3), FMOP(4),
+#else
     FMOP(1), FMOP(2), FMOP(3), FMOP(4),
+#endif
 #undef FMOP
     [P_FXSEND] = PD("SEND", F_PCT, 0, 127, 0),
     [P_FXSEND2] = PD("SEND 2", F_PCT, 0, 127, 0),
@@ -444,8 +458,14 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         return;
     }
 #if TESSERA_MIDI_ONLY
-    if (d == &TP[P_MSTRUM] && !v) {                    /* (STRUM 0: the notes together) */
+    if ((d == &TP[P_MSTRUM] || d == &TP[P_MSMOOTH]) && !v) {   /* (STRUM 0: the notes together; SMOOTH 0: none) */
         str_cpy(val, "OFF", 8);
+        fmt_named = 1;
+        return;
+    }
+    if (d == &TP[P_MRLO] || d == &TP[P_MRHI]) {        /* LOW, HIGH: the note, C-1 .. G9 */
+        str_cpy(val, N_NOTE[v % 12], 6);
+        fmt_int(val + str_len(val), v / 12 - 1);
         fmt_named = 1;
         return;
     }
@@ -619,7 +639,8 @@ static const page_t PAGES[] = {
     {"SEND FX 3", FAM_FX, SC_GLOBAL, GR_NONE, {G_MFX3TYPE, G_MFX3MIX, G_MFX3RATE, G_MFX3CHAR}},
     {"ENV", FAM_ENV, SC_TRACK, GR_ADSR, {P_ATK, P_DEC, P_SUS, P_REL}},
 #if TESSERA_MIDI_ONLY
-    {"ENV CC", FAM_ENV, SC_TRACK, GR_NONE, {P_ECC, P_EDEPTH, P_EBASE, 0xFF}},   /* (voice.c tm_mod_tick) */
+    {"ENV CC", FAM_ENV, SC_TRACK, GR_NONE, {P_ECC, P_EDEPTH, P_EBASE, P_MSMOOTH}},   /* (midi_out.c tm_mod_tick; SMOOTH
+                                                                                     * the track's, LFO CC's too) */
 #else
     {"ENV DEST", FAM_ENV, SC_TRACK, GR_NONE, {P_ED_FLT, P_ED_PIT, P_ED_SHP, 0xFF}},
 #endif   /* the former fourth slot: SEQ > TEMPO's QNT */
@@ -633,7 +654,7 @@ static const page_t PAGES[] = {
                                                                       * only in the detailed look */
     {"ORGANIC", FAM_LFO, SC_TRACK, GR_ORGANIC, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: SLOTH SPEED, OCHD RATE (organic.c) */
 #if TESSERA_MIDI_ONLY
-    {"LFO CC", FAM_LFO, SC_TRACK, GR_NONE, {P_LCC, P_LDEPTH, P_LBASE, 0xFF}},
+    {"LFO CC", FAM_LFO, SC_TRACK, GR_NONE, {P_LCC, P_LDEPTH, P_LBASE, P_MSMOOTH}},
 #else
     {"LFO DEST", FAM_LFO, SC_TRACK, GR_NONE, {P_LD_PIT, P_LD_FLT, P_LD_SHP, P_LD_AMP}},
 #endif
@@ -727,6 +748,8 @@ static const page_t PAGES[] = {
 #if TESSERA_MIDI_ONLY
     {"ECHO", FAM_GLO, SC_TRACK, GR_NONE, {P_MECHO, P_METIME, P_MEFADE, P_MEPIT}},   /* Tessera MIDI: the FX button's */
     {"FEEL", FAM_GLO, SC_TRACK, GR_NONE, {P_MSTRUM, P_MSDIR, P_MVEL, P_MHUMAN}},  /* (ui.c tm_midi_pages) */
+    {"VELOCITY", FAM_GLO, SC_TRACK, GR_NONE, {P_MVMIN, P_MVMAX, P_MVCURVE, 0xFF}},
+    {"PITCH", FAM_GLO, SC_TRACK, GR_NONE, {P_MDBL, P_MDVEL, P_MRLO, P_MRHI}},
 #endif
     {"PRESETS", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* browser: KNOB 1 LIST, 2 / PRESETS the sounds */
     {"USER", FAM_SAVE, SC_GLOBAL, GR_USER, {0xFF, 0xFF, 0xFF, 0xFF}},       /* user presets: SLOT LOAD ERASE SAVE */

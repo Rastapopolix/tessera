@@ -100,9 +100,10 @@ static void midi_out_send(uint32_t ch, uint32_t note, uint32_t vel)   /* vel 0: 
 #endif
 
 #if TESSERA_MIDI_ONLY
-/* Tessera MIDI's MIDI FX, a track's (MIDI FX / MIDI FX 2 under the FX button; core.h P_MECHO ..). Every note the
+/* Tessera MIDI's MIDI FX, a track's (ECHO, FEEL, VELOCITY, PITCH under the FX button; core.h P_MECHO ..). Every note the
  * track sends passes here (midi_out_note): VEL fixes its velocity, HUMAN plays it up to 20 ms late and up to 20
- * softer or harder, STRUM spreads a chord's notes (those starting in one block) by its ms, UP, DOWN or at random, and
+ * softer or harder, VELOCITY fits it into LOW..HIGH on a CURVE, PITCH folds the note into LOW..HIGH by octaves and
+ * DOUBLEs it, STRUM spreads a chord's notes (those starting in one block) by its ms, UP, DOWN or at random, and
  * ECHO repeats it every TIME (a beat's 1/32 .. 1/4, or 10 .. 500 ms), each repeat FADE % softer and PITCH semitones on, a repeat as
  * long as half the TIME. A note's off goes out after its on, as late as the on went; a note started again right
  * after its off (a repeated or tied step) waits 1.5 ms after it, so the envelope on the other side fires again (an
@@ -121,6 +122,8 @@ static uint8_t mfx_npend[NTRK], mfx_legato;           /* mfx_legato: the off bei
 static uint32_t mfx_gone[2][NTRK][4];                  /* the notes whose off went out this block and the one
                                                          * before, a bit each: their next on waits (MFX_GAP) */
 #define MFX_GAP 66u                                     /* 1.5 ms between a note's off and its next on */
+static int8_t mfx_fold[NTRK][128], mfx_dbl[NTRK][128];   /* each note played went out this far moved (LOW, HIGH), its
+                                                         * DOUBLE this far from that (0: none): its off follows */
 static uint32_t mfx_last[NTRK];                         /* the latest note on went out this late, samples (HUMAN's) */
 static uint32_t mfx_rnd(void) { static uint32_t x = 0x2545F491u; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return x; }
 static uint32_t mfx_ms(uint32_t ms) { return ms * 441u / 10u; }   /* (44.1 kHz) */
@@ -163,22 +166,15 @@ static void mfx_on_at(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel, uint
     }
 }
 
-static void mfx_on(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel)
+/* one note out of mfx_on (the note played, or its DOUBLE): the gap after its own off, then STRUM or out */
+static void mfx_on1(uint32_t k, uint32_t ch, uint32_t note, int32_t v, uint32_t late)
 {
-    const track_t *t = &trk[k];
-    uint32_t h = (uint32_t)clamp(t->p[P_MHUMAN], 0, 100), late = 0;
-    int32_t v = t->p[P_MVEL] > 0 ? t->p[P_MVEL] : (int32_t)vel;
-    if (h) {
-        late = mfx_ms(mfx_rnd() % (h * 20u / 100u + 1u));
-        v += (int32_t)(mfx_rnd() % (2u * (h * 20u / 100u) + 1u)) - (int32_t)(h * 20u / 100u);
-    }
-    v = clamp(v, 1, 127);
     if ((mfx_gone[0][k][(note >> 5) & 3u] | mfx_gone[1][k][(note >> 5) & 3u]) >> (note & 31u) & 1u
         && late < mfx_ms(mfx_late[k][note & 127u]) + MFX_GAP)   /* its off just went: a gap, so the envelope
                                                                   * on the other side starts again */
         late = mfx_ms(mfx_late[k][note & 127u]) + MFX_GAP;
     mfx_last[k] = late;
-    if (t->p[P_MSTRUM] > 0 && mfx_npend[k] < 8u) {     /* STRUM: spread at the block's end (mfx_tick) */
+    if (trk[k].p[P_MSTRUM] > 0 && mfx_npend[k] < 8u) { /* STRUM: spread at the block's end (mfx_tick) */
         mfx_pend_t *p = &mfx_pend[k][mfx_npend[k]++];
         p->ch = (uint8_t)ch; p->note = (uint8_t)note; p->vel = (uint8_t)v; p->off = 0;
         mfx_late[k][note & 127u] = mfx_late_ms(late);   /* (HUMAN's part; STRUM adds its) */
@@ -187,7 +183,47 @@ static void mfx_on(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel)
     mfx_on_at(k, ch, note, (uint32_t)v, late);
 }
 
-static void mfx_off(uint32_t k, uint32_t ch, uint32_t note)
+/* VELOCITY: the velocity (1..127) onto LOW..HIGH, LIN, SOFT (the soft notes louder) or HARD (softer); LOW 1, HIGH
+ * 127, LIN: as it was */
+static int32_t mfx_vel(const track_t *t, int32_t v)
+{
+    int32_t x = v - 1, lo = clamp(t->p[P_MVMIN], 1, 127), d = clamp(t->p[P_MVMAX], 1, 127) - lo;
+    if (t->p[P_MVCURVE] == 1) x = x * (252 - x) / 126;
+    else if (t->p[P_MVCURVE] == 2) x = x * x / 126;
+    return clamp(lo + (d * x + (d < 0 ? -63 : 63)) / 126, 1, 127);
+}
+
+/* PITCH's LOW, HIGH: a note above HIGH falls by octaves, then one below LOW climbs (LOW over HIGH - 11: it ends at
+ * LOW or above). LOW 0, HIGH 127: as played */
+static uint32_t mfx_range(const track_t *t, uint32_t n)
+{
+    int32_t v = (int32_t)n, hi = t->p[P_MRHI], lo = t->p[P_MRLO];
+    while (v > hi && v >= 12) v -= 12;
+    while (v < lo && v <= 115) v += 12;
+    return (uint32_t)v;
+}
+
+/* a note on: VEL or as played, HUMAN, VELOCITY; PITCH's LOW and HIGH, and its DOUBLE at VEL % of it (a drum track:
+ * neither, its notes are its drums) */
+static void mfx_on(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel)
+{
+    const track_t *t = &trk[k];
+    uint32_t h = (uint32_t)clamp(t->p[P_MHUMAN], 0, 100), late = 0, f = note & 127u, drum = (uint32_t)drum_track(t);
+    int32_t v = t->p[P_MVEL] > 0 ? t->p[P_MVEL] : (int32_t)vel, d = drum ? 0 : t->p[P_MDBL];
+    if (h) {
+        late = mfx_ms(mfx_rnd() % (h * 20u / 100u + 1u));
+        v += (int32_t)(mfx_rnd() % (2u * (h * 20u / 100u) + 1u)) - (int32_t)(h * 20u / 100u);
+    }
+    v = mfx_vel(t, clamp(v, 1, 127));
+    if (!drum) f = mfx_range(t, f);
+    mfx_fold[k][note & 127u] = (int8_t)((int32_t)f - (int32_t)(note & 127u));
+    mfx_on1(k, ch, f, v, late);
+    if ((int32_t)f + d < 0 || (int32_t)f + d > 127) d = 0;   /* (DOUBLE out of MIDI's range: not sent) */
+    mfx_dbl[k][note & 127u] = (int8_t)d;
+    if (d) mfx_on1(k, ch, (uint32_t)((int32_t)f + d), clamp(v * clamp(t->p[P_MDVEL], 1, 100) / 100, 1, 127), late);
+}
+
+static void mfx_off1(uint32_t k, uint32_t ch, uint32_t note)
 {
     uint32_t i;
     for (i = 0; i < mfx_npend[k]; i++)                   /* its on not out yet (STRUM): it ends right after it */
@@ -197,6 +233,20 @@ static void mfx_off(uint32_t k, uint32_t ch, uint32_t note)
     if (mfx_legato && i < mfx_last[k] + mfx_ms(1u))     /* LEGATO: after the new note's on, whatever HUMAN did */
         i = mfx_last[k] + mfx_ms(1u);
     mfx_put(k, ch, note, 0, i);
+}
+
+/* a note played ends: the note it went out as (LOW, HIGH), and its DOUBLE */
+static void mfx_off(uint32_t k, uint32_t ch, uint32_t note)
+{
+    uint32_t f = (uint32_t)((int32_t)(note & 127u) + mfx_fold[k][note & 127u]) & 127u;
+    mfx_off1(k, ch, f);
+    if (mfx_dbl[k][note & 127u]) mfx_off1(k, ch, (uint32_t)((int32_t)f + mfx_dbl[k][note & 127u]) & 127u);
+}
+static void mfx_end(uint32_t k, uint32_t ch, uint32_t note)   /* the same, at once (midi_out_flush) */
+{
+    uint32_t f = (uint32_t)((int32_t)(note & 127u) + mfx_fold[k][note & 127u]) & 127u;
+    midi_out_send(ch, f, 0);
+    if (mfx_dbl[k][note & 127u]) midi_out_send(ch, (uint32_t)((int32_t)f + mfx_dbl[k][note & 127u]) & 127u, 0);
 }
 
 /* a track's waiting notes: the offs out now, the ons dropped (midi_out_flush) */
@@ -248,6 +298,7 @@ static void mfx_tick(uint32_t n)
 }
 #define MFX_ON(k, ch, note, vel) mfx_on(k, ch, note, vel)
 #define MFX_OFF(k, ch, note) mfx_off(k, ch, note)
+#define MFX_END(k, ch, note) mfx_end(k, ch, note)
 
 /* ENV CC and LFO CC (core.h P_ECC ..): with no voices, each track's envelope runs here, at control rate: ATK DEC SUS
  * REL as straight segments (ENV_LIN, the times the voices' have), every note starting it again from where it is,
@@ -262,6 +313,20 @@ static uint8_t tm_stage[NTRK], tm_peak;                /* tm_peak bit k: its att
 static int32_t tm_lvl[NTRK];                            /* the envelope, Q24 */
 static uint8_t tm_cc_was[NTRK][2], tm_cc_num[NTRK][2];  /* the value sent last (0xFF: none) and on which CC */
 static uint16_t tm_cc_at[NTRK][2], tm_blocks;
+static int32_t tm_sm[NTRK][2] = {[0 ... NTRK - 1] = {-1, -1}};   /* SMOOTH: each CC eased, Q16 (-1: none yet) */
+
+/* SMOOTH (core.h P_MSMOOTH, track t's): a CC's value (0..127) eases to each new one, a step each block of n samples,
+ * most of the way in SMOOTH's time (GLIDE's curve); *s its state, Q16 (-1: none yet, at once). ENV CC, LFO CC and
+ * the mods onto CC (cord.c cord_cc_tick) */
+static int32_t tm_slew(int32_t *s, int32_t v, const track_t *t, uint32_t n)
+{
+    int32_t a;
+    if (t->p[P_MSMOOTH] <= 0 || *s < 0) { *s = v << 16; return v; }
+    a = (int32_t)(14861u * n / time_ms_x10((uint32_t)clamp(t->p[P_MSMOOTH], 1, 100)));   /* (Q16: 65536 x n / FS / s) */
+    a = clamp(a, 1, 32768);
+    *s += (((v << 16) - *s) >> 8) * a >> 8;
+    return (*s + 32768) >> 16;
+}
 
 static void tm_gate(const track_t *t, uint32_t note, uint32_t on)   /* (voice.c trk_note_on / trk_note_off; note
                                                                       * past 127, off: all, trk_all_off) */
@@ -319,9 +384,10 @@ static void tm_mod_tick(uint32_t n)                     /* (mix.c mix_block, eac
         for (j = 0; j < 2u; j++) {
             int32_t depth = t->p[j ? P_LDEPTH : P_EDEPTH], src, v;
             uint32_t cc = (uint32_t)clamp(t->p[j ? P_LCC : P_ECC], 1, 119);
-            if (!depth || ((uint16_t)(tm_blocks - tm_cc_at[k][j]) < 12u && (j || !(tm_peak >> k & 1u)))) continue;
+            if (!depth) continue;
             src = j ? mulq15(t->lfo_val, t->lfo_fade) : t->m_env;
-            v = clamp(t->p[j ? P_LBASE : P_EBASE] + (((j ? 1 : 2) * depth * src) >> 15), 0, 127);
+            v = tm_slew(&tm_sm[k][j], clamp(t->p[j ? P_LBASE : P_EBASE] + (((j ? 1 : 2) * depth * src) >> 15), 0, 127), t, n);
+            if ((uint16_t)(tm_blocks - tm_cc_at[k][j]) < 12u && (j || !(tm_peak >> k & 1u))) continue;
             if (cc == tm_cc_num[k][j] && (uint32_t)v == tm_cc_was[k][j]) continue;
             tm_cc_was[k][j] = (uint8_t)v;
             tm_cc_num[k][j] = (uint8_t)cc;
@@ -334,6 +400,7 @@ static void tm_mod_tick(uint32_t n)                     /* (mix.c mix_block, eac
 #else
 #define MFX_ON(k, ch, note, vel) midi_out_send(ch, note, vel)
 #define MFX_OFF(k, ch, note) midi_out_send(ch, note, 0)
+#define MFX_END(k, ch, note) midi_out_send(ch, note, 0)
 #endif
 
 #if TESSERA_MIDI_ONLY
@@ -350,7 +417,7 @@ static void midi_out_flush(uint32_t k)
 #endif
     for (uint32_t w = 0; w < 4u; w++)
         for (uint32_t b = midi_out_held[k][w]; b; b &= b - 1u)
-            midi_out_send(midi_out_chan[k], (uint32_t)((int32_t)(w * 32u + (uint32_t)__builtin_ctz(b)) + midi_out_tr[k]), 0);
+            MFX_END(k, midi_out_chan[k], (uint32_t)((int32_t)(w * 32u + (uint32_t)__builtin_ctz(b)) + midi_out_tr[k]));
     memset(midi_out_held[k], 0, sizeof midi_out_held[k]);
 }
 

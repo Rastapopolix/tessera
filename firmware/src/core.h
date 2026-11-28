@@ -323,6 +323,17 @@ static int param_master_fx(uint32_t id){return id>=G_MFXTYPE && id<=G_MFX3CHAR;}
 #define P_LCC P_LD_PIT           /* LFO CC: the same for the track's LFO */
 #define P_LDEPTH P_LD_FLT
 #define P_LBASE P_LD_SHP
+/* VELOCITY and PITCH (midi_out.c mfx_on) and CC SMOOTH (tm_slew), in the retired OP ENV / OP LEVEL slots (params.c:
+ * inert in the standard build). Each one's off is the value those slots always held (0, or 127), so a project from
+ * before plays as it did */
+#define P_MVMIN P_FM1_ATK        /* LOW: the softest velocity, 1..127 */
+#define P_MVCURVE P_FM1_DEC      /* CURVE: LIN, SOFT, HARD */
+#define P_MVMAX P_FM1_LEVEL      /* HIGH: the hardest */
+#define P_MRLO P_FM1_REL         /* LOW: notes below it climb by octaves, 0..127 (0: none) */
+#define P_MRHI P_FM2_SUS         /* HIGH: notes above it fall by octaves (127: none) */
+#define P_MDBL P_FM2_ATK         /* DOUBLE: every note also this many semitones on, -24..24 (0: none) */
+#define P_MDVEL P_FM2_LEVEL      /* its VEL: % of the note's, 1..100 */
+#define P_MSMOOTH P_FM2_DEC      /* SMOOTH: the CCs ease to each new value this long (GLIDE's curve; 0: none) */
 static int param_reserved(uint32_t id) { (void)id; return 0; }
 #else
 static int param_reserved(uint32_t id)

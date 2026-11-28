@@ -402,11 +402,12 @@ static int arp_page(uint32_t i)
 }
 #if TESSERA_MIDI_ONLY
 /* the FX button's pages in Tessera MIDI (tm_midi_pages), in turn; their place in it + 1, 0: not one */
+#define TM_FX_N 6u
 static uint32_t tm_fx_at(uint32_t i)
 {
-    static const char *const ORDER[4] = {"ECHO", "FEEL", "MIDI OUT", "MIDI IN"};
+    static const char *const ORDER[TM_FX_N] = {"ECHO", "FEEL", "VELOCITY", "PITCH", "MIDI OUT", "MIDI IN"};
     uint32_t j;
-    for (j = 0; i < NPAGES && j < 4u; j++)
+    for (j = 0; i < NPAGES && j < TM_FX_N; j++)
         if (str_eq(PAGES[i].title, ORDER[j]) && PAGES[i].fam == FAM_GLO) return j + 1u;
     return 0;
 }
@@ -878,7 +879,7 @@ static uint32_t page_nf(void)
 #endif
     if ((ui.via == FAM_ENV || ui.via == FAM_LFO) && native_page(ui.page, ui.via)) return ui.via;
 #if TESSERA_MIDI_ONLY
-    if (tm_fx_at(ui.page)) return FAM_FX;               /* (the FX button's four: tm_midi_pages) */
+    if (tm_fx_at(ui.page)) return FAM_FX;               /* (the FX button's pages: tm_midi_pages) */
 #endif
     if (arp_page(ui.page)) return FAM_ARP;              /* (ARP, ARP 2: fam_pages) */
     return (fam == FAM_ENV || fam == FAM_LFO) && native_titles(fam) ? fam : 0u;
@@ -935,7 +936,7 @@ static uint32_t fam_pages(uint32_t fam, uint8_t *pg)
     for (i = 0; i < NPAGES; i++)
         if (PAGES[i].fam == fam && page_visible(i) && !native_page(i, fam) && (fam != FAM_ARP || arp_page(i))
 #if TESSERA_MIDI_ONLY
-            && !tm_fx_at(i)                             /* (FX's four, not GLO's: tm_midi_pages) */
+            && !tm_fx_at(i)                             /* (FX's, not GLO's: tm_midi_pages) */
 #endif
             )
             pg[n++] = (uint8_t)i;
@@ -953,14 +954,14 @@ static int fam_has(uint32_t fam, uint32_t page)         /* page: one the family'
  * one, after the last the first (the button wraps; SELECT stops at the ends: page_scroll). One routine for every
  * group (Theo 2026-11-26: the buttons act alike) */
 #if TESSERA_MIDI_ONLY
-/* Tessera MIDI's FX button (no effects): ECHO, FEEL (the MIDI FX), MIDI OUT, MIDI IN, in turn: its own family
- * (fam_pages FAM_FX, page_nf, so SELECT, the footer's tabs and the position count these four, not GLO's), from
+/* Tessera MIDI's FX button (no effects): ECHO, FEEL, VELOCITY, PITCH (the MIDI FX), MIDI OUT, MIDI IN, in turn: its
+ * own family (fam_pages FAM_FX, page_nf, so SELECT, the footer's tabs and the position count these, not GLO's), from
  * elsewhere the one last used */
 static int tm_midi_pages(void)
 {
-    uint8_t pg[4];
+    uint8_t pg[TM_FX_N];
     uint32_t k, n = tm_fx_pages(pg);
-    if (n < 4u) return 0;
+    if (n < TM_FX_N) return 0;
     for (k = 0; k < n && pg[k] != ui.page; k++) {}
     if (!ui.home && k < n) ui.page = pg[(k + 1u) % n];
     else {

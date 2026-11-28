@@ -434,6 +434,16 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     T_(P_M4DST, "MOD 4 DESTINATION",
         "MOD route 4: what is moved (pitch, filter, shape, level, pan, LFO rate or depth, the engine's own)."),
     T_(P_M4AMT, "MOD 4 AMOUNT", "MOD route 4: how far, and which way."),
+#if TESSERA_MIDI_ONLY
+    T_(P_MVMIN, "VELOCITY LOW", "The softest velocity the track sends: every note's velocity is fitted between LOW and HIGH."),
+    T_(P_MVCURVE, "VELOCITY CURVE", "How the velocities spread between LOW and HIGH: LIN as played, SOFT the soft notes louder, HARD the soft notes softer."),
+    T_(P_MRLO, "PITCH LOW", "The lowest note the track sends: a note below climbs by octaves until it is in. C-1: none."),
+    T_(P_MVMAX, "VELOCITY HIGH", "The hardest velocity the track sends. LOW over HIGH turns the velocities round."),
+    T_(P_MDBL, "PITCH DOUBLE", "Every note the track sends also this many semitones on: 12 an octave up, 7 a fifth. 0: none. Not on a drum track."),
+    T_(P_MSMOOTH, "CC SMOOTH", "Eases the track's ENV CC, LFO CC and the mods onto CC to each new value over this long, so the gear moves smoothly, not in steps. OFF: at once."),
+    T_(P_MRHI, "PITCH HIGH", "The highest note the track sends: a note above falls by octaves until it is in. G9: none."),
+    T_(P_MDVEL, "DOUBLE VELOCITY", "The doubled note's velocity, a % of the note's."),
+#endif
     T_(P_CHRD, "CHORD",
         "One key plays a chord: in the scale (DIA3, DIA7; 2NDS, 4THS, 5THS stacked) or a fixed kind (MAJ, MIN, "
         "7ths, SUS4, POWER, SUS2, 7SUS4, ADD9, MAJ6); OFF plays one note."),

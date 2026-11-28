@@ -387,6 +387,9 @@ _Static_assert(CS_LFOQ == 38 && CS_LFO2X == 39 && CD_LFO_RST == 134, "cord codes
 /* CC OUT: each cord's CC number (0..119), the value it last sent (0xFF none yet) and the block it went at */
 static uint8_t cord_ccn[CORD_LIVE] = {[0 ... CORD_LIVE - 1] = 1}, cord_cc_was[CORD_LIVE] = {[0 ... CORD_LIVE - 1] = 0xFF};
 static uint16_t cord_cc_at[CORD_LIVE];
+#if TESSERA_MIDI_ONLY
+static int32_t cord_cc_sm[CORD_LIVE] = {[0 ... CORD_LIVE - 1] = -1};   /* SMOOTH's (midi_out.c tm_slew) */
+#endif
 uint32_t cord_cc_num(uint32_t i) { return i < CORD_LIVE ? cord_ccn[i] : 1u; }
 void cord_cc_set(uint32_t i, uint32_t n)
 {
@@ -989,13 +992,21 @@ static __attribute__((noinline)) void cord_cc_tick(void)
         const track_t *t;
         uint32_t ch;
         int32_t s, v;
+#if TESSERA_MIDI_ONLY
+        if (!(m & 1u)) continue;                        /* (SMOOTH eases it every block: midi_out.c tm_slew) */
+#else
         if (!(m & 1u) || (uint16_t)(cord_blocks - cord_cc_at[i]) < 12u) continue;
+#endif
         t = &trk[c->dst_trk % NTRK];
         ch = midi_out_channel(t);
         if (ch == MIDI_OUT_NONE || t->p[P_MUTE]) continue;
         s = cord_share(c);
         v = c->src && cord_bip(c) ? 64 + (s * 64 >> 15) : (s * 127 + 16384) >> 15;
         v = v < 0 ? 0 : v > 127 ? 127 : v;
+#if TESSERA_MIDI_ONLY
+        v = tm_slew(&cord_cc_sm[i], v, t, CTL);
+        if ((uint16_t)(cord_blocks - cord_cc_at[i]) < 12u) continue;
+#endif
         if ((uint32_t)v == cord_cc_was[i]) continue;
         cord_cc_was[i] = (uint8_t)v;
         cord_cc_at[i] = (uint16_t)cord_blocks;
