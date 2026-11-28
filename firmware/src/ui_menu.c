@@ -44,11 +44,7 @@ enum { MI_COLOR,
        MI_GAMMA,
 #endif
        MI_HOLD, MI_ACCEL, MI_TRACK_KNOB,
-       MI_MUTES,
-#if !TESSERA_MIDI_ONLY
-       MI_CLICK, MI_CLICK_LEVEL,
-#endif
-       MI_COUNTIN, MI_PREVIEW, MI_ADD, MI_AUTOSAVE,
+       MI_MUTES, MI_CLICK, MI_CLICK_LEVEL, MI_COUNTIN, MI_PREVIEW, MI_ADD, MI_AUTOSAVE,
        MI_MIDI_OUT,
 #if !TESS_HOSTED
        MI_CLOCK_OUT,
@@ -89,11 +85,7 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR",
                                               "PANEL GAMMA",
 #endif
                                               "HOLD", "KNOB ACCEL", "TRACK KNOB",
-                                              "MUTES",
-#if !TESSERA_MIDI_ONLY
-                                              "AUDIO CLICK", "CLICK LEVEL",
-#endif
-                                              "COUNT-IN", "NOTE PREVIEW", "CHORD ENTRY",
+                                              "MUTES", "AUDIO CLICK", "CLICK LEVEL", "COUNT-IN", "NOTE PREVIEW", "CHORD ENTRY",
                                               "AUTOSAVE",
                                               "NOTES OUT",
 #if !TESS_HOSTED
@@ -111,14 +103,7 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR",
                                               "CALIBRATION",
 #endif
                                               "ABOUT", "BACK"};
-#if TESSERA_MIDI_ONLY                                   /* (no AUDIO CLICK / CLICK LEVEL: the click stays off, seq.c) */
-#define MI_PLAY0 MI_COUNTIN                             /* the range menu_value / menu_input take: its first row, */
-#define MI_PLAY_ID0 2u                                  /* and that row id (0 AUDIO CLICK .. 4 CHORD ENTRY) */
-#else
-#define MI_PLAY0 MI_CLICK
-#define MI_PLAY_ID0 0u
-#endif
-_Static_assert(MI_ADD - MI_PLAY0 == 4 - MI_PLAY_ID0, "MI_CLICK .. MI_ADD in a row");
+_Static_assert(MI_ADD - MI_CLICK == 4, "MI_CLICK .. MI_ADD in a row");
 static uint8_t menu_cols;   /* Mono: the COLOR sheet open (KNOB 2 or OCT+ on COLOR; KNOB 1 off it, OCT- or closing folds it:
                              * HOME held shows the list first, beta3 Theo) */
 #if MELODEE_USB_AUDIO && !TESS_HOSTED
@@ -537,9 +522,9 @@ static void menu_words(char *d, const char *s, uint32_t n)
 static const char *menu_value(uint32_t i, char *b, uint32_t size)
 {
     const char *value = 0;
-    if (i >= MI_PLAY0 && i <= MI_ADD)
-        value = i-MI_PLAY0+MI_PLAY_ID0==0?(const char *const[]){"OFF","REC","ON"}[settings_click%3u]:
-          i-MI_PLAY0+MI_PLAY_ID0==1?(const char *const[]){"LOW","MID","HIGH"}[settings_click_level%3u]:
+    if (i >= MI_CLICK && i <= MI_ADD)
+        value = i==MI_CLICK?(const char *const[]){"OFF","REC","ON"}[settings_click%3u]:
+          i==MI_CLICK_LEVEL?(const char *const[]){"LOW","MID","HIGH"}[settings_click_level%3u]:
           i==MI_COUNTIN?(const char *const[]){"OFF","1 BAR","2 BARS"}[settings_countin%3u]:
           i==MI_PREVIEW?(settings_preview?"ON":"OFF"):(settings_chord_add?"ADD":"HOLD");
     if (i == MI_ACCEL) value = PREF_BITS & PREF_ACCEL_OFF ? "OFF" : "ON";
@@ -938,8 +923,8 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
         settings_hold = (uint8_t)(s > 0 ? (v < 3u ? v + 1u : 3u) : s < 0 ? (v ? v - 1u : 0u) : (v + 1u) % 4u);
         ok = 0;
     }
-    if((s || ok) && ui.menu==1 && ui.menu_sel>=MI_PLAY0 && ui.menu_sel<=MI_ADD){
-        uint32_t id=ui.menu_sel-MI_PLAY0+MI_PLAY_ID0,top=id<3?2:1;
+    if((s || ok) && ui.menu==1 && ui.menu_sel>=MI_CLICK && ui.menu_sel<=MI_ADD){
+        uint32_t id=ui.menu_sel-MI_CLICK,top=id<3?2:1;
         uint32_t value=id==0?settings_click:id==1?settings_click_level:id==2?settings_countin:id==3?settings_preview:settings_chord_add;
         value=s>0?(value<top?value+1:value):s<0?(value?value-1:0):(value+1)%(top+1);
         if(id==0)settings_click=value;else if(id==1)settings_click_level=value;else if(id==2)settings_countin=value;else if(id==3)settings_preview=value;else settings_chord_add=value;
