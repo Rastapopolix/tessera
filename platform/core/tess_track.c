@@ -442,6 +442,12 @@ uint32_t tess_core_track_swap(uint32_t a, uint32_t b)
             }
         }
 #endif
+#if TESSERA_MIDI_ONLY
+        {
+            uint8_t *f[5] = {tessera.ch_spread, tessera.ch_bass, tessera.ch_bassch, tessera.ch_rr, tessera.ch_rrn}, k;
+            for (uint32_t j = 0; j < 5u; j++) k = f[j][a], f[j][a] = f[j][b], f[j][b] = k;
+        }
+#endif
         TESS_IRQ_ON();
     }
     for (t = 0; t < NTRK; t++) {                         /* (every reference to a or b: the other) */
