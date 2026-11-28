@@ -26,7 +26,7 @@ static uint8_t settings_in_out = 1;
 /* A note's owner, a nibble per note (two notes a byte): bits 0..2 track + 1, bit 3 key released, held by its
  * channel's pedal. mn_get / mn_set speak the byte form: track + 1, MIDI_PEDAL_NOTE */
 #if CORE_TRACKS > 4
-static uint8_t midi_sel_on[16][128];               /* (8 tracks: track + 1 needs four bits, a byte per note) */
+static uint8_t midi_sel_on[16][128] TM_POOL;       /* (8 tracks: track + 1 needs four bits, a byte per note) */
 #else
 static uint8_t midi_sel_on[16][64];
 #endif

@@ -199,7 +199,7 @@ static void midi_out_send(uint32_t ch, uint32_t note, uint32_t vel)   /* vel 0: 
 typedef struct { uint32_t due; uint8_t k, ch, note, vel; } mfx_ev_t;   /* vel 0: an off */
 static mfx_ev_t mfx_q[MFX_Q];
 static uint32_t mfx_n, mfx_now;                         /* events waiting; the samples played (mfx_tick) */
-static uint16_t mfx_late[NTRK][128];                    /* each note's on went out this late, ms, rounded up (its off too) */
+static uint16_t mfx_late[NTRK][128] TM_POOL;            /* each note's on went out this late, ms, rounded up (its off too) */
 typedef struct { uint8_t ch, note, vel, off; } mfx_pend_t;
 static mfx_pend_t mfx_pend[NTRK][8];                    /* STRUM: this block's new notes, spread at its end */
 static uint8_t mfx_npend[NTRK], mfx_legato;           /* mfx_legato: the off being sent is LEGATO's, ending the
@@ -210,7 +210,8 @@ static uint32_t mfx_gone[2][NTRK][4];                  /* the notes whose off we
                                                          * half buffer than the off (mfx_on1: audio.c renders a half's
                                                          * blocks at once, its MIDI goes out together after them, and an
                                                          * off and an on in one USB packet are one event to many synths) */
-static int8_t mfx_fold[NTRK][128], mfx_dbl[NTRK][128];   /* each note played went out this far moved (LOW, HIGH), its
+static int8_t mfx_fold[NTRK][128] TM_POOL,
+              mfx_dbl[NTRK][128] TM_POOL;               /* each note played went out this far moved (LOW, HIGH), its
                                                          * DOUBLE this far from that (0: none): its off follows */
 static uint32_t mfx_last[NTRK];                         /* the latest note on went out this late, samples (HUMAN's) */
 static uint32_t mo_bend_want;                           /* the pitch bend the next mfx_on sends just before its note + 1
@@ -561,7 +562,7 @@ static uint8_t mo_mono[NTRK][8], mo_mono_n[NTRK], mo_mono_out[NTRK], mo_mono_vel
  * it (BEND RANGE: the bend's semitones, as the synth on the other side has it). The bend goes back to the centre
  * after the bent note's off (not when a note follows at once: it sends its own), when a note needs none (a POLY
  * track, a scale changed) and at STOP. POLY: the nearest semitone only */
-static int8_t mo_micro[NTRK][128];                      /* each note played went out this far moved: its off follows */
+static int8_t mo_micro[NTRK][128] TM_POOL;              /* each note played went out this far moved: its off follows */
 static uint16_t mo_bend_v[NTRK] = {[0 ... NTRK - 1] = 8192};   /* the bend the track sent last */
 static uint8_t mo_bend_n[NTRK], mo_bend_keep, mo_bent;  /* the note it bends + 1; 1: a note follows this off (MONO);
                                                          * bit k: track k bent since its last flush */
