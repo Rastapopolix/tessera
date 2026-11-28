@@ -96,7 +96,7 @@ static const char *const TX_N_CWHEN[] = {"OFF", "LAST", "LAST 2", "ODD", "CHANGE
 static const char *const TX_N_CBY[] = {"-2 ST", "-1 ST", "+1 ST", "+2 ST", "+3 ST", "+1 DEG", "+2 DEG", "INV+",
                                        "INV-", "OCT+", "TOP", "LEAD",
 #if TESS_CH_NOTES
-                                       "NOTES",
+                                       "NOTES", "STEPS",
 #endif
                                        };   /* (TESS_CB_*) */
 _Static_assert(sizeof TX_N_CBY / sizeof TX_N_CBY[0] == TESS_CB_N, "CHORD MOVE BY: a name a move");
@@ -310,6 +310,7 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_CH_OFS3] = PD("NOTE 3", F_INT, -12, 12, 0),
     [TX_CH_OFS4] = PD("NOTE 4", F_INT, -12, 12, 0),
     [TX_CH_ODEG] = PE("IN", TX_N_CHODEG, 0),
+    [TX_CH_SLEN] = PD("STEPS", F_INT, 1, 16, 4),
 #endif
 };
 
@@ -1013,6 +1014,9 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                    "NOTE 1. GEN sheet."),
     X_(TX_CH_ODEG, "CHORD NOTES IN", "MOVE BY NOTES' offsets in semitones (ST) or steps of the track's scale (DEG: the "
                                      "moved notes stay in key). GEN sheet."),
+    X_(TX_CH_SLEN, "CHORD STEPS", "With MOVE BY STEPS, how many strikes the transposes run over, 1 to 16: each strike "
+                                  "of a BEAT, STEP or OFFBEAT chord takes the next one, from PLAY and round. Set them "
+                                  "on the STEPS page, in semitones or scale degrees (IN); 0 leaves a strike as it is."),
 #endif
 #undef FC_KEY_TEXT
 #undef QD_MOVE_TEXT

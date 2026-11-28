@@ -1653,6 +1653,9 @@ static void tess_chord_breathe(track_t *t, uint32_t tr)
 static int tess_chord_when(uint32_t tr, const tessera_chord_t *g)
 {
     uint32_t w = tessera.ch_when[tr], k = g->sk, n = g->sn;
+#if TESS_CH_NOTES
+    if (tessera.ch_by[tr] == TESS_CB_STEPS) return g->hit != GEN_CH_HOLD;   /* (each strike its step: WHEN not read) */
+#endif
     if (!w || g->hit == GEN_CH_HOLD) return 0;
     return w == TESS_CW_LAST ? k + 1u == n : w == TESS_CW_LAST2 ? k + 2u >= n : w == TESS_CW_ODD ? k & 1u :
            w == TESS_CW_CHANGE ? g->slast : k == gen_stream(tessera.seed[tr] * 31u + g->bar) % (n ? n : 1u);
@@ -1687,6 +1690,13 @@ static uint32_t tess_chord_move(const track_t *t, uint32_t tr, const tessera_cho
             o = tessera.ch_odeg[tr] ? tess_scale_steps(t, out[i], o) : (int32_t)out[i] + o;
             out[i] = (uint8_t)(o < 0 ? 0 : o > 127 ? 127 : o);
         }
+    else if (by == TESS_CB_STEPS) {                     /* (the whole chord by this strike's step; 0: as it is) */
+        int32_t d = tessera.ch_stp[tr][tessera.ch_at[tr] % TESS_CH_SLEN];
+        for (i = 0; d && i < n; i++) {
+            int32_t o = tessera.ch_odeg[tr] ? tess_scale_steps(t, out[i], d) : (int32_t)out[i] + d;
+            out[i] = (uint8_t)(o < 0 ? 0 : o > 127 ? 127 : o);
+        }
+    }
 #endif
     return n;
 }
@@ -1826,6 +1836,14 @@ static void tess_clock_step_body(track_t *t, uint32_t tr)
         break;
     case TESS_ENG_CHORD:
         gen_chord_tick(&tessera.chord[tr], &clk, &out);
+#if TESS_CH_NOTES
+        if (tessera.chord[tr].n == 1u) tessera.ch_nx[tr] = 0;   /* (PLAY, a section's start: from step 1) */
+        if (out.gate) {                                  /* (MOVE BY STEPS: this strike's step, silenced or not) */
+            uint32_t len = tessera.ch_slen[tr] ? tessera.ch_slen[tr] : TESS_CH_SDEF;
+            tessera.ch_at[tr] = (uint8_t)(tessera.ch_nx[tr] % len);
+            tessera.ch_nx[tr] = (uint8_t)((tessera.ch_at[tr] + 1u) % len);
+        }
+#endif
         tessera.cv[tr] = out.cv;
         tess_chord_play(t, tr, tess_logic(tr, out.gate) && tess_cond(tr) ? out.vel : 0u);
         return;
@@ -3490,6 +3508,7 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
 #if TESS_CH_NOTES
     case TX_CH_OFS1: case TX_CH_OFS2: case TX_CH_OFS3: case TX_CH_OFS4: return tessera.ch_ofs[tr][x - TX_CH_OFS1];
     case TX_CH_ODEG: return tessera.ch_odeg[tr];
+    case TX_CH_SLEN: return tessera.ch_slen[tr] ? tessera.ch_slen[tr] : (int32_t)TESS_CH_SDEF;
 #endif
     case TX_ACC_LIMIT: return tessera.acc_limit[tr] ? tessera.acc_limit[tr] : (int32_t)TESS_ACC_LIMIT_DEF;
     case TX_FC_FORM: return tessera.fc_form;            /* (form chaining's: the project's, whichever track) */
@@ -3709,6 +3728,7 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
     case TX_CH_OFS1: case TX_CH_OFS2: case TX_CH_OFS3: case TX_CH_OFS4:
         tessera.ch_ofs[tr][x - TX_CH_OFS1] = (int8_t)tess_clampi(v, -12, 12); return;
     case TX_CH_ODEG: tessera.ch_odeg[tr] = (uint8_t)tess_clampi(v, 0, 1); return;
+    case TX_CH_SLEN: tessera.ch_slen[tr] = (uint8_t)tess_clampi(v, 1, TESS_CH_SLEN); return;
 #endif
     case TX_SUB_HUMAN: tessera.sub_human[tr] = (uint8_t)tess_clampi(v, 0, (int32_t)TESS_HUMAN_MS); return;
     case TX_ACC_LIMIT: tessera.acc_limit[tr] = (uint8_t)tess_clampi(v, 1, (int32_t)TESS_ACC_LIMIT); return;
