@@ -42,6 +42,15 @@ static void home_tap_test(void)
     mcheck("held: the menu, the track kept", ui.menu && song.sel == 2);
     hold(B_HOME);
     mcheck("held again: back, the track kept", !ui.menu && song.sel == 2);
+    go_title("MIDI OUT");
+    turn(EN_PRESET, 1);
+    mcheck("MIDI OUT: PRESETS right, the 5-8 bank (T7)", !ui.home && song.sel == 6);
+    turn(EN_PRESET, -1);
+    mcheck("... left, back to T3", song.sel == 2);
+    go_title("MIDI IN");
+    turn(EN_PRESET, 1);
+    mcheck("MIDI IN: PRESETS right, T7", song.sel == 6);
+    track_select(2);
 }
 
 /* the CCs out since the last call: the last one's channel, number and value, and how many */

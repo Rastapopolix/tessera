@@ -2850,8 +2850,10 @@ static void ui_input(void)
     if (s && !ui.home && cur_page()->graph == GR_SCALE_PICKER) {
         scale_picker_step(list_accel(EN_PRESET, s, scale_picker_count(), 0));
 #if TESSERA_MIDI_ONLY
-    } else if (s && ui.home) {                          /* Tessera MIDI, no sounds to browse: PRESETS on HOME picks the
-                                                         * bank, right 5-8, left 1-4 (the selected track's twin: T2, T6) */
+    } else if (s && (ui.home || cur_page()->graph == GR_MIDICH || str_eq(cur_page()->title, "MIDI IN"))) {
+                                                        /* Tessera MIDI, no sounds to browse: PRESETS on HOME, MIDI OUT
+                                                         * and MIDI IN picks the bank, right 5-8, left 1-4 (the selected
+                                                         * track's twin: T2, T6) */
         track_select(s > 0 ? song.sel % 4u + 4u : song.sel % 4u);
 #endif
     } else if (s && (ui.home || cur_page()->graph == GR_BROWSE)) {
