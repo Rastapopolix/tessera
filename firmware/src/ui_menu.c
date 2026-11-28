@@ -49,6 +49,9 @@ enum { MI_COLOR,
 #if !TESS_HOSTED
        MI_CLOCK_OUT,
 #endif
+#if TESSERA_MIDI_ONLY
+       MI_THRU,
+#endif
        MI_CC_IN, MI_MIDI_LEARN,
 #if MELODEE_USB_AUDIO && !TESS_HOSTED
        MI_USB, MI_USB_INPUT, MI_USB_VOLUME,
@@ -90,6 +93,9 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR",
                                               "NOTES OUT",
 #if !TESS_HOSTED
                                               "CLOCK OUT",
+#endif
+#if TESSERA_MIDI_ONLY
+                                              "NOTES THRU",
 #endif
                                               "MIDI CC IN", "MIDI LEARN",
 #if MELODEE_USB_AUDIO && !TESS_HOSTED
@@ -545,6 +551,9 @@ static const char *menu_value(uint32_t i, char *b, uint32_t size)
 #if !TESS_HOSTED
     if (i == MI_CLOCK_OUT) value = settings_clock_out ? "ON" : "OFF";
 #endif
+#if TESSERA_MIDI_ONLY
+    if (i == MI_THRU) value = settings_in_out ? "ON" : "OFF";
+#endif
     if (i == MI_CC_IN) value = settings_cc_off ? "OFF" : "ON";
     if (i == MI_MIDI_LEARN && mlearn_ask) return "FORGET? OCT+";   /* (KNOB 2 left: OCT+ forgets them all) */
     if (i == MI_MIDI_LEARN) {                           /* how many CCs are learned */
@@ -977,6 +986,12 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
     if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_CLOCK_OUT) {  /* KNOB 2 right ON, left OFF; OCT+ toggles */
         settings_clock_out = (uint8_t)(s > 0 ? 1u : s < 0 ? 0u : !settings_clock_out);
         ui.force = 1; ok = 0;                          /* (on: from the next PLAY; off: STOP goes out now) */
+    }
+#endif
+#if TESSERA_MIDI_ONLY
+    if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_THRU) {       /* KNOB 2 right ON, left OFF; OCT+ toggles */
+        settings_in_out = (uint8_t)(s > 0 ? 1u : s < 0 ? 0u : !settings_in_out);
+        ui.force = 1; ok = 0;                          /* (notes already sent still send their note-offs) */
     }
 #endif
     if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_CC_IN) {      /* KNOB 2 right ON, left OFF; OCT+ toggles */
