@@ -19,17 +19,19 @@
  * key, mchord for a MIDI note) and its release ends exactly those, so CHRD / VOIC changed while it is held
  * leave nothing hanging. A note several sources hold sounds once and ends with the last of them. */
 /* Tessera MIDI (B3) has six-note chords (CHORD_MAX 6, for a six-voice polysynth) and more shapes after 5THS: 9TH 11TH
- * 13TH MIN9 DIM AUG M7B5 6/9 (an 11th without its third, a 13th without its 11th). Older firmware, and the synth
- * builds, play their root alone */
+ * 13TH MIN9 DIM AUG M7B5 6/9 (an 11th without its third, a 13th without its 11th), then USER, the palette: the keys
+ * play the track's CHORD USER chords (chord_pal). Older firmware, and the synth builds, play their root alone */
 #if TESSERA_MIDI_ONLY
 enum { CH_OFF, CH_DIA3, CH_DIA7, CH_MAJ, CH_MIN, CH_DOM7, CH_MAJ7, CH_MIN7, CH_SUS4, CH_POW,
        CH_SUS2, CH_7SUS4, CH_ADD9, CH_MAJ6, CH_2NDS, CH_4THS, CH_5THS,
-       CH_9, CH_11, CH_13, CH_MIN9, CH_DIM, CH_AUG, CH_M7B5, CH_69, CH_N };   /* (saved: append only, before CH_N) */
+       CH_9, CH_11, CH_13, CH_MIN9, CH_DIM, CH_AUG, CH_M7B5, CH_69,
+       CH_PAL, CH_N };                   /* (saved: append only, before CH_N; CH_PAL the last, no chord of its own) */
 #define CHORD_MAX 6u
+#define CH_QMAX (CH_PAL - 1u)           /* a chord's type at most (USER's, a step's): every CHRD but USER */
 #define CS_(a, b, c, d) {a, b, c, d, -1, -1}
 #define CH_STACKED(m) ((m) >= CH_2NDS && (m) <= CH_5THS)
 #define CH_SHAPE(m) ((m) > CH_5THS ? CHORD_SHAPE6[(m) - CH_9] : CHORD_SHAPE[(m) - CH_MAJ])
-static const int8_t CHORD_SHAPE6[CH_N - CH_9][CHORD_MAX] = {
+static const int8_t CHORD_SHAPE6[CH_PAL - CH_9][CHORD_MAX] = {
     {0, 4, 7, 10, 14, -1}, {0, 7, 10, 14, 17, -1}, {0, 4, 7, 10, 14, 21}, {0, 3, 7, 10, 14, -1},
     {0, 3, 6, -1, -1, -1}, {0, 4, 8, -1, -1, -1}, {0, 3, 6, 10, -1, -1}, {0, 4, 7, 9, 14, -1},
 };
@@ -40,6 +42,7 @@ enum { CH_OFF, CH_DIA3, CH_DIA7, CH_MAJ, CH_MIN, CH_DOM7, CH_MAJ7, CH_MIN7, CH_S
 #define CS_(a, b, c, d) {a, b, c, d}
 #define CH_STACKED(m) ((m) >= CH_2NDS)
 #define CH_SHAPE(m) CHORD_SHAPE[(m) - CH_MAJ]
+#define CH_QMAX (CH_N - 1u)
 #endif
 #if TESSERA_MIDI_ONLY
 enum { VC_CLOSE, VC_OPEN, VC_INV1, VC_INV2, VC_BASS, VC_DROP2, VC_DROP3 };   /* (saved: append only) */
@@ -143,6 +146,9 @@ static uint32_t chord_make_as(const track_t *t, uint32_t mode, uint32_t root, ui
 #endif
     *rp = r;
     *maskp = 0;
+#if TESSERA_MIDI_ONLY
+    if (mode == CH_PAL) mode = CH_DIA3;                 /* (USER resolved by chord_make; anywhere else: DIA3) */
+#endif
     if (!mode || mode >= CH_N || chord_kit(t)) {
         out[0] = (uint8_t)root;
         return 1;
@@ -256,10 +262,46 @@ static void chord_out_set(uint32_t k, const uint8_t *out, uint32_t n, int bass, 
 }
 #endif
 
+#if TESSERA_MIDI_ONLY
+/* CHRD USER, the palette: note's place in the track's scale counted in degrees from the home root (C3 and ROOT, as the
+ * CHORD generator's; a note outside the scale takes the one below) picks the track's CHORD USER chord at that place
+ * round its n chords, an octave higher each time round: its root note (its degree on the home octave), *mode its type
+ * (AUTO: DIA3). No USER chords yet, or a microtonal scale: DIA3 on the note itself */
+static uint32_t chord_pal(const track_t *t, uint32_t note, uint32_t *mode)
+{
+    const gen_chord_t *g = &tessera.chord[trk_index(t) % TESSERA_TRACKS];
+    uint32_t mask = scale_mask(t) & 0xFFFu, cnt = 0, i, n, slot, deg;
+    int32_t r0 = 48 + t->p[P_ROOT] % 12, s = (int32_t)note - r0, o, d, x;
+    *mode = CH_DIA3;
+    if (trk_index(t) >= TESSERA_TRACKS || !g->ulen || micro_active(t)) return note;
+    if (mask == 0xFFFu || !mask) mask = SCALE_MASK[1];  /* (CHR: ROOT's major scale, as the CHORD generator's) */
+    o = s >= 0 ? s / 12 : -((11 - s) / 12);
+    s -= 12 * o;
+    while (!((mask >> (uint32_t)s) & 1u)) s--;          /* (the scale note below; the root is always in) */
+    for (i = 0; i < 12u; i++) cnt += (mask >> i) & 1u;
+    for (i = 0, d = 0; i < (uint32_t)s; i++) d += (int32_t)((mask >> i) & 1u);
+    d += o * (int32_t)cnt;                              /* (the degrees from the home root) */
+    n = gen_chord_ulen(g);
+    slot = (uint32_t)(((d % (int32_t)n) + (int32_t)n) % (int32_t)n);
+    o = (d - (int32_t)slot) / (int32_t)n;
+    deg = g->user[slot] % 7u;
+    for (x = r0; deg; )                                 /* (the chord's degree on the home octave) */
+        if ((mask >> (uint32_t)(++x - r0) % 12u) & 1u) deg--;
+    *mode = g->uq[slot] && g->uq[slot] <= CH_QMAX ? g->uq[slot] : CH_DIA3;
+    return (uint32_t)clamp(x + 12 * o, 0, 127);
+}
+#endif
+
 /* chord_make_as with the track's CHRD (a CHORD generator passes its own: tessera.c tess_chord_play) */
 static uint32_t chord_make(const track_t *t, uint32_t root, uint8_t *out, int32_t *rp, uint16_t *maskp)
 {
+#if TESSERA_MIDI_ONLY
+    uint32_t mode = (uint32_t)t->p[P_CHRD];
+    if (mode == CH_PAL) root = chord_pal(t, root, &mode);
+    return chord_make_as(t, mode, root, out, rp, maskp);
+#else
     return chord_make_as(t, (uint32_t)t->p[P_CHRD], root, out, rp, maskp);
+#endif
 }
 
 /* chord_make for a note played now: a chord is kept in chord_last (the CHORD page shows it) */

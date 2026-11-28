@@ -376,6 +376,48 @@ static void step_types(void)
     tessera.ch_by[0] = 0;
 }
 
+/* CHRD USER, the palette: key by key in the scale, the track's CHORD USER chords in turn, an octave up each round */
+static uint32_t pal_chord(uint32_t note, char *notes)
+{
+    uint8_t out[CHORD_MAX];
+    int32_t r;
+    uint16_t mask;
+    uint32_t n = chord_make(&trk[0], note, out, &r, &mask), i;
+    notes[0] = 0;
+    for (i = 0; i < n; i++) sprintf(notes + strlen(notes), i ? " %u" : "%u", out[i]);
+    return n;
+}
+static void palette(void)
+{
+    static const struct { uint8_t note; const char *notes; } P[] = {
+        {48, "48 52 55"}, {50, "53 57 60 64"}, {52, "55 59 62 65"}, {53, "57 60 64"}, {55, "60 64 67"},
+        {49, "48 52 55"}, {47, "45 48 52"}, {60, "69 72 76"},
+    };
+    gen_chord_t *g = &tessera.chord[0];
+    char notes[40];
+    uint32_t i;
+    trk[0].p[P_CHRD] = CH_PAL;
+    trk[0].p[P_SCALE] = 1;
+    trk[0].p[P_ROOT] = 0;
+    g->ulen = 0;
+    pal_chord(50, notes);
+    CHECK(!strcmp(notes, "50 53 57"), "USER with no USER chords: DIA3 on the key, %s", notes);
+    g->ulen = 4;
+    g->user[0] = 0, g->user[1] = 3, g->user[2] = 4, g->user[3] = 5;
+    g->uq[0] = 0, g->uq[1] = CH_MAJ7, g->uq[2] = CH_DOM7, g->uq[3] = 0;
+    for (i = 0; i < sizeof P / sizeof P[0]; i++) {
+        pal_chord(P[i].note, notes);
+        CHECK(!strcmp(notes, P[i].notes), "USER: key %u plays %s, want %s", P[i].note, notes, P[i].notes);
+    }
+    midi_reset();                                       /* the keys themselves: key 2 (D3) is the second, Fmaj7 */
+    key(5, 50);
+    CHECK(ons_all() == 4u && ons(0, 53) == 1u && ons(0, 64) == 1u && balanced(), "a key: Fmaj7 out, balanced");
+    tessera_chord_card(0, 1, TESS_CC_TYPE, 40);         /* (a USER chord's type: never USER itself) */
+    CHECK(g->uq[1] == CH_QMAX && CH_QMAX == CH_69, "a USER chord's TYPE stops at 6/9");
+    g->ulen = 0;
+    trk[0].p[P_CHRD] = CH_OFF;
+}
+
 /* saved with the project (TSP_TMVOX) and read back; none: all off */
 static void saved(void)
 {
@@ -411,6 +453,7 @@ int main(void)
     bass();
     spread();
     step_types();
+    palette();
     saved();
     printf(fails ? "tm voicing test: %d FAILED\n" : "tm voicing test: ok\n", fails);
     return fails != 0;

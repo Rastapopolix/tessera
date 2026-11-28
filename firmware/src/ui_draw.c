@@ -1740,8 +1740,8 @@ static void ch_cards_columns(void)
     d = at < n ? gen_chord_degree(g, at) : 0u;
     draw_column(0, "CHORD", a, "", VAL(0u), (int32_t)at * 1000 / 7, ICON_AUTO);
     draw_column(1, "ROOT", at < n ? ROMAN[d] : "ADD", "", VAL(1u), at < n ? (int32_t)d * 1000 / 6 : -1, ICON_AUTO);
-    draw_column(2, "TYPE", at >= n ? "ADD" : q && q < CH_N ? chrd->names[q] : "AUTO", "", VAL(2u),
-                at < n ? (int32_t)q * 1000 / (CH_N - 1) : -1, ICON_AUTO);
+    draw_column(2, "TYPE", at >= n ? "ADD" : q && q <= CH_QMAX ? chrd->names[q] : "AUTO", "", VAL(2u),
+                at < n ? (int32_t)q * 1000 / (int32_t)CH_QMAX : -1, ICON_AUTO);
     draw_column(3, "LEN", len, "", VAL(3u), (int32_t)(n - 1u) * 1000 / 7, ICON_AUTO);
 }
 static void ch_steps_columns(void)
@@ -1761,7 +1761,7 @@ static void ch_steps_columns(void)
     if (chs_layer_on()) {                               /* (OCT- held: the step's TYPE and INV) */
         static const char *const INV[4] = {"ROOT", "INV1", "INV2", "INV3"};
         uint32_t q = tessera.ch_sq[tr][at] & TESS_SQ_TYPE, i = (uint32_t)tessera.ch_sq[tr][at] >> TESS_SQ_INV;
-        draw_column(1, "TYPE", q && q < CH_N ? N_CHRD[q] : "AUTO", "", VAL(1u), (int32_t)q * 1000 / (CH_N - 1), ICON_AUTO);
+        draw_column(1, "TYPE", q && q <= CH_QMAX ? N_CHRD[q] : "AUTO", "", VAL(1u), (int32_t)q * 1000 / CH_QMAX, ICON_AUTO);
         draw_column(2, "INV", INV[i & 3u], "", VAL(2u), (int32_t)i * 1000 / 3, ICON_AUTO);
         draw_column(3, "", "", "", T_DIM, -1, ICON_NONE);
         return;

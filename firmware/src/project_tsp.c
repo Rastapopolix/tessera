@@ -179,7 +179,7 @@ _Static_assert(TSP_CHOFS == 59 && TSP_CHSTEP == 60 && (2u + TESS_CH_SLEN) * TESS
 #endif
 #if TESSERA_MIDI_ONLY
 _Static_assert(TESS_CH_NOTES && TSP_TMVOX == 61 && 5u * TESSERA_TRACKS <= 255u, "the parts' numbers are stored: never renumbered");
-_Static_assert(TSP_CHSQI == 62 && TESS_CH_SLEN * TESSERA_TRACKS <= 255u && CH_N - 1u <= TESS_SQ_TYPE,
+_Static_assert(TSP_CHSQI == 62 && TESS_CH_SLEN * TESSERA_TRACKS <= 255u && CH_QMAX <= TESS_SQ_TYPE,
                "the parts' numbers are stored: never renumbered");
 #endif
 #if TESS_GEN_FIT
@@ -952,7 +952,7 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_ACC, TESS_ACC_LIMIT, TESS_ACC_MODES - 1u, PROJ_NTRK, 2u * PROJ_NTRK},   /* (LIMIT 0: 7) */
     {TSP_CCN, 119u, 0, CORD_MAX, CORD_MAX},
 #if TESS_CH_QUAL
-    {TSP_CHQUAL, CH_N - 1u, 0, TSP_CHQUAL_BYTES, TSP_CHQUAL_BYTES},
+    {TSP_CHQUAL, CH_QMAX, 0, TSP_CHQUAL_BYTES, TSP_CHQUAL_BYTES},
 #endif
 #if CORE_TRACKS > 4
     {TSP_EGRID, 255u, 0, 6u, 6u},
@@ -1420,7 +1420,7 @@ static void tsp_restore(const uint8_t *raw)
         c = tsp_seen.at[TSP_CHSQI] ? raw + tsp_seen.at[TSP_CHSQI] : 0;
         for (t = 0; t < TESSERA_TRACKS * TESS_CH_SLEN; t++) {
             uint32_t v = c ? c[t] : 0u;
-            if ((v & TESS_SQ_TYPE) >= CH_N) v &= ~TESS_SQ_TYPE;
+            if ((v & TESS_SQ_TYPE) > CH_QMAX) v &= ~TESS_SQ_TYPE;
             tessera.ch_sq[t / TESS_CH_SLEN][t % TESS_CH_SLEN] = (uint8_t)v;
         }
     }

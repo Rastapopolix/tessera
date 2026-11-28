@@ -39,9 +39,9 @@ static const char *const N_QUANT[] = {"OFF", "SNAP", "WHITE", "ALL", "MPC", "CHR
 static const char *const N_CHRD[] = {"OFF", "DIA3", "DIA7", "MAJ", "MIN", "DOM7", "MAJ7", "MIN7", "SUS4", "POW",
                                             "SUS2", "7SUS4", "ADD9", "MAJ6", "2NDS", "4THS", "5THS"
 #if TESSERA_MIDI_ONLY
-                                            , "9TH", "11TH", "13TH", "MIN9", "DIM", "AUG", "M7B5", "6/9"
+                                            , "9TH", "11TH", "13TH", "MIN9", "DIM", "AUG", "M7B5", "6/9", "USER"
 #endif
-                                            };   /* CH_OFF .. CH_5THS, TM: .. CH_69 (chord.c; saved: append only) */
+                                            };   /* CH_OFF .. CH_5THS, TM: .. CH_PAL (chord.c; saved: append only) */
 static const char *const N_VOIC[] = {"CLOSE", "OPEN", "INV1", "INV2", "+OCT"
 #if TESSERA_MIDI_ONLY
                                      , "DROP2", "DROP3"

@@ -1582,7 +1582,7 @@ static uint32_t tess_chord_build(const track_t *t, uint32_t deg, uint32_t q, uin
     if (m == 0xFFFu || !m) m = SCALE_MASK[1];
     while (deg && guard--)
         if ((m >> (uint32_t)((++x - t->p[P_ROOT] + 1200) % 12)) & 1u) deg--;
-    return chord_make_as(t, mode && mode < CH_N ? mode : CH_DIA3, (uint32_t)x, out, rp, maskp);
+    return chord_make_as(t, mode && mode <= CH_QMAX ? mode : CH_DIA3, (uint32_t)x, out, rp, maskp);   /* (CHRD USER: DIA3) */
 }
 /* chord i of the track's progression: its name ("Am", 12 bytes) -> its pitch classes (bit 0 C), its root's << 12 */
 uint32_t tessera_chord_at(uint32_t tr, uint32_t i, char *name)
@@ -1722,7 +1722,7 @@ static void tess_chord_play(track_t *t, uint32_t tr, uint32_t gate)
     {   /* MOVE BY STEPS: the strike's step may have a chord type and an inversion of its own (0: as the chord is) */
         uint32_t sq = tessera.ch_by[tr] == TESS_CB_STEPS && g->hit != GEN_CH_HOLD ?
                       tessera.ch_sq[tr][tessera.ch_at[tr] % TESS_CH_SLEN] : 0u, q = sq & TESS_SQ_TYPE;
-        n = tess_chord_build(t, g->deg, q && q < CH_N ? q : gen_chord_quality(g, g->idx), out, &r, &mask);
+        n = tess_chord_build(t, g->deg, q && q <= CH_QMAX ? q : gen_chord_quality(g, g->idx), out, &r, &mask);
         if (tess_chord_when(tr, g)) n = tess_chord_move(t, tr, g, out, n);
         for (sq >>= TESS_SQ_INV; sq && n > 1u; sq--) {   /* (the lowest note an octave up, on top) */
             x = out[0] + 12;
@@ -2394,7 +2394,7 @@ int tessera_chord_card(uint32_t tr, uint32_t at, uint32_t op, int32_t d)
         } else if (op == TESS_CC_ROOT)
             g->user[at] = (uint8_t)(((int32_t)g->user[at] + d % 7 + 7) % 7), ok = 1;
         else if (op == TESS_CC_TYPE)
-            g->uq[at] = (uint8_t)clamp((int32_t)g->uq[at] + d, 0, CH_N - 1), ok = 1;
+            g->uq[at] = (uint8_t)clamp((int32_t)g->uq[at] + d, 0, CH_QMAX), ok = 1;
     }
     TESS_IRQ_ON();
     return ok;
@@ -2408,7 +2408,7 @@ void tessera_chord_sq(uint32_t tr, uint32_t k, uint32_t inv, int32_t d)
     if (tr >= TESSERA_TRACKS || k >= TESS_CH_SLEN) return;
     q = tessera.ch_sq[tr][k] & TESS_SQ_TYPE, i = (uint32_t)tessera.ch_sq[tr][k] >> TESS_SQ_INV;
     if (inv) i = (uint32_t)clamp((int32_t)i + d, 0, 3);
-    else q = (uint32_t)clamp((int32_t)q + d, 0, CH_N - 1);
+    else q = (uint32_t)clamp((int32_t)q + d, 0, CH_QMAX);
     tessera.ch_sq[tr][k] = (uint8_t)(q | i << TESS_SQ_INV);
 }
 #endif

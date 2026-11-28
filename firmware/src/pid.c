@@ -466,11 +466,22 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                "C2 a short note each 1/4 .. 1/32 or each clock pulse, C#2 held while playing (RUN), D2 "
                                "at PLAY (RESET). TRANSPOSE moves all three."),
 #endif
+#if TESSERA_MIDI_ONLY
+    T_(P_CHRD, "CHORD",
+        "One key plays a chord: in the scale (DIA3, DIA7; 2NDS, 4THS, 5THS stacked) or a fixed kind (MAJ, MIN, "
+        "7ths, SUS4, POWER, SUS2, 7SUS4, ADD9, MAJ6, 9TH, 11TH, 13TH, MIN9, DIM, AUG, M7B5, 6/9: up to six notes); "
+        "USER, a palette: key by key in the scale, the track's CHORD USER chords in turn, an octave up each time "
+        "round (none yet: DIA3). OFF plays one note."),
+    T_(P_VOIC, "CHORD VOICING",
+        "How the chord's notes are spread: close, open, an inversion, with the root an octave down, or DROP2 / DROP3 "
+        "(the second or third note from the top an octave down)."),
+#else
     T_(P_CHRD, "CHORD",
         "One key plays a chord: in the scale (DIA3, DIA7; 2NDS, 4THS, 5THS stacked) or a fixed kind (MAJ, MIN, "
         "7ths, SUS4, POWER, SUS2, 7SUS4, ADD9, MAJ6); OFF plays one note."),
     T_(P_VOIC, "CHORD VOICING",
         "How the chord's notes are spread: close, open, an inversion, or with the root an octave down."),
+#endif
     T_(P_MPCDEG, "MPC DEGREE", "With QUANTIZE MPC: the scale degree the pad H02 plays."),
     T_(P_LN0, "DRUM KICK", "The kick's level in the kit."),
     T_(P_LN1, "DRUM SNARE", "The snare's level in the kit."),
