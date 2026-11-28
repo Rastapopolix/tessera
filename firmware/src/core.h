@@ -334,6 +334,9 @@ static int param_master_fx(uint32_t id){return id>=G_MFXTYPE && id<=G_MFX3CHAR;}
 #define P_MDBL P_FM2_ATK         /* DOUBLE: every note also this many semitones on, -24..24 (0: none) */
 #define P_MDVEL P_FM2_LEVEL      /* its VEL: % of the note's, 1..100 */
 #define P_MSMOOTH P_FM2_DEC      /* SMOOTH: the CCs ease to each new value this long (GLIDE's curve; 0: none) */
+/* BEND RANGE (midi_out.c, microtonal over MIDI): in a retired OP ENV slot (params.c: inert in the standard build); its
+ * 0, what that slot always held, is 2 semitones, the default of most synths */
+#define P_MBEND P_FM3_ATK        /* the pitch bend's range, -1..22: 1..24 semitones */
 static int param_reserved(uint32_t id) { (void)id; return 0; }
 #else
 static int param_reserved(uint32_t id)

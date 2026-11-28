@@ -443,6 +443,8 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     T_(P_MSMOOTH, "CC SMOOTH", "Eases the track's ENV CC, LFO CC and the mods onto CC to each new value over this long, so the gear moves smoothly, not in steps. OFF: at once."),
     T_(P_MRHI, "PITCH HIGH", "The highest note the track sends: a note above falls by octaves until it is in. G9: none."),
     T_(P_MDVEL, "DOUBLE VELOCITY", "The doubled note's velocity, a % of the note's."),
+    T_(P_MBEND, "BEND RANGE", "A microtonal scale's notes go out as the nearest semitone and, on a MONO or LEGATO "
+                              "track, a pitch bend for the rest: set this to the synth's own bend range (most: 2)."),
 #endif
     T_(P_CHRD, "CHORD",
         "One key plays a chord: in the scale (DIA3, DIA7; 2NDS, 4THS, 5THS stacked) or a fixed kind (MAJ, MIN, "

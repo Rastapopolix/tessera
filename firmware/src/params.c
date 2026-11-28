@@ -268,7 +268,7 @@ static const param_desc_t TP[P_COUNT] = {
                 [P_FM##k##_SUS] = PD("SUS", F_PCT, 0, 127, 127), \
                 [P_FM##k##_REL] = PD("REL", F_TIME, 0, 127, 0), \
                 [P_FM##k##_LEVEL] = PD("LVL", F_PCT, 0, 127, 127)
-#if TESSERA_MIDI_ONLY                                   /* (VELOCITY, PITCH, SMOOTH: core.h P_MVMIN ..; midi_out.c) */
+#if TESSERA_MIDI_ONLY                                   /* (VELOCITY, PITCH, SMOOTH: core.h P_MVMIN ..; BEND RANGE: P_MBEND) */
     [P_MVMIN] = PD("LOW", F_INT, 1, 127, 1),
     [P_MVCURVE] = {"CURVE", F_ENUM, 0, 2, 0, (const char *const []){"LIN", "SOFT", "HARD"}, 0},
     [P_FM1_SUS] = PD("SUS", F_PCT, 0, 127, 127),
@@ -279,7 +279,12 @@ static const param_desc_t TP[P_COUNT] = {
     [P_MRHI] = PD("HIGH", F_INT, 0, 127, 127),
     [P_FM2_REL] = PD("REL", F_TIME, 0, 127, 0),
     [P_MDVEL] = {"VEL", F_INT, 1, 100, 100, 0, "%"},
-    FMOP(3), FMOP(4),
+    [P_MBEND] = PD("BEND", F_INT, -1, 22, 0),        /* (reads 1..24 st: param_format) */
+    [P_FM3_DEC] = PD("DEC", F_TIME, 0, 127, 0),
+    [P_FM3_SUS] = PD("SUS", F_PCT, 0, 127, 127),
+    [P_FM3_REL] = PD("REL", F_TIME, 0, 127, 0),
+    [P_FM3_LEVEL] = PD("LVL", F_PCT, 0, 127, 127),
+    FMOP(4),
 #else
     FMOP(1), FMOP(2), FMOP(3), FMOP(4),
 #endif
@@ -467,6 +472,11 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         str_cpy(val, N_NOTE[v % 12], 6);
         fmt_int(val + str_len(val), v / 12 - 1);
         fmt_named = 1;
+        return;
+    }
+    if (d == &TP[P_MBEND]) {                           /* BEND: 1..24 semitones */
+        fmt_int(val, v + 2);
+        *unit = "st";
         return;
     }
 #endif
@@ -715,7 +725,7 @@ static const page_t PAGES[] = {
     {"LANES", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN0, P_LN1, P_LN2, P_LN3}},
     {"LANES 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN4, P_LN5, P_LN6, P_LN7}},
 #if TESSERA_MIDI_ONLY                                   /* (no GLD / GLMOD: the synth's own glide, on LEGATO's overlaps) */
-    {"VOICE", FAM_EDIT, SC_TRACK, GR_NONE, {P_VOICE, 0xFF, 0xFF, P_PRIO}},
+    {"VOICE", FAM_EDIT, SC_TRACK, GR_NONE, {P_VOICE, P_MBEND, 0xFF, P_PRIO}},
 #else
     {"VOICE", FAM_EDIT, SC_TRACK, GR_NONE, {P_VOICE, P_GLIDE, P_GLMODE, P_PRIO}},
 #endif

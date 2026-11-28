@@ -46,7 +46,8 @@ static uint32_t mo_owed[16][4];                         /* the offs owed, a bit 
 static uint16_t mo_owed_n, mo_used;                     /* how many; the channels played on, a bit each */
 static uint16_t mo_owed_cc[3];                          /* MO_CC[i] owed, a bit a channel */
 static const uint8_t MO_CC[3] = {123, 120, 121};        /* All Notes Off, All Sound Off, Reset All Controllers */
-#define mo_owed_ano (mo_owed_cc[0] | mo_owed_cc[1] | mo_owed_cc[2])
+static uint16_t mo_owed_bend;                           /* a pitch bend back to the centre owed, a bit a channel */
+#define mo_owed_ano (mo_owed_cc[0] | mo_owed_cc[1] | mo_owed_cc[2] | mo_owed_bend)
 static int mo_room(void) { return !usb_midi_out_ready() || mo_w - mo_r < MQ; }   /* (nowhere to go: nothing owed) */
 
 static void mo_owed_drain(void)
@@ -68,6 +69,23 @@ static void mo_owed_drain(void)
                 midi_out_event(0x0Bu | (0xB0u | c) << 8 | (uint32_t)MO_CC[w] << 16);
                 mo_owed_cc[w] &= (uint16_t)~(1u << c);
             }
+    for (c = 0; c < 16u && mo_owed_bend; c++)
+        if (mo_owed_bend >> c & 1u) {
+            if (!mo_room()) return;
+            midi_out_event(0x0Eu | (0xE0u | c) << 8 | 0x40u << 24);   /* (8192: 0, 64) */
+            mo_owed_bend &= (uint16_t)~(1u << c);
+        }
+}
+
+/* a pitch bend (0..16383, 8192 the centre) on channel ch, after anything owed; a newer one stands for an owed centre.
+ * No room: a centre is owed, any other lost (its note goes the same way: midi_out_event) */
+static void mo_bend_out(uint32_t ch, uint32_t v)
+{
+    ch &= 15u;
+    if (mo_owed_n | mo_owed_ano) mo_owed_drain();
+    mo_owed_bend &= (uint16_t)~(1u << ch);
+    if (!mo_room()) { if (v == 8192u) mo_owed_bend |= (uint16_t)(1u << ch); return; }
+    midi_out_event(0x0Eu | (0xE0u | ch) << 8 | (v & 127u) << 16 | (v >> 7 & 127u) << 24);
 }
 
 static void midi_out_send(uint32_t ch, uint32_t note, uint32_t vel)   /* vel 0: the note-off */
@@ -125,6 +143,15 @@ static uint32_t mfx_gone[2][NTRK][4];                  /* the notes whose off we
 static int8_t mfx_fold[NTRK][128], mfx_dbl[NTRK][128];   /* each note played went out this far moved (LOW, HIGH), its
                                                          * DOUBLE this far from that (0: none): its off follows */
 static uint32_t mfx_last[NTRK];                         /* the latest note on went out this late, samples (HUMAN's) */
+static uint32_t mo_bend_want;                           /* the pitch bend the next mfx_on sends just before its note + 1
+                                                         * (0: none; midi_out_note1, microtonal) */
+static uint8_t mo_bend_after;                           /* the next mfx_off ends the bent note: the centre after it */
+/* an event of the queue: a note, or (ch bit 7) a pitch bend, note its low 7 bits, vel its high */
+static void mfx_send(uint32_t ch, uint32_t note, uint32_t vel)
+{
+    if (ch & 0x80u) mo_bend_out(ch, note | vel << 7);
+    else midi_out_send(ch, note, vel);
+}
 static uint32_t mfx_rnd(void) { static uint32_t x = 0x2545F491u; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return x; }
 static uint32_t mfx_ms(uint32_t ms) { return ms * 441u / 10u; }   /* (44.1 kHz) */
 static uint16_t mfx_late_ms(uint32_t late) { late = (late * 10u + 440u) / 441u; return (uint16_t)(late > 65535u ? 65535u : late); }
@@ -134,9 +161,9 @@ static uint32_t mfx_strum(int32_t v)                    /* STRUM: 0 off, else GL
 static void mfx_put(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel, uint32_t late)
 {
     uint32_t i;
-    if (!late) { midi_out_send(ch, note, vel); return; }
-    if (mfx_n >= MFX_Q) {                               /* full: an off goes now, an on is lost */
-        if (!vel) midi_out_send(ch, note, 0);
+    if (!late) { mfx_send(ch, note, vel); return; }
+    if (mfx_n >= MFX_Q) {                               /* full: an off (and a bend) goes now, an on is lost */
+        if (!vel || ch & 0x80u) mfx_send(ch, note, vel);
         return;
     }
     i = mfx_n++;
@@ -174,6 +201,11 @@ static void mfx_on1(uint32_t k, uint32_t ch, uint32_t note, int32_t v, uint32_t 
                                                                   * on the other side starts again */
         late = mfx_ms(mfx_late[k][note & 127u]) + MFX_GAP;
     mfx_last[k] = late;
+    if (mo_bend_want) {                                 /* microtonal: its bend first, as late (STRUM: no earlier; the
+                                                         * DOUBLE after it shares it, a channel's bend) */
+        mfx_put(k, ch | 0x80u, (mo_bend_want - 1u) & 127u, (mo_bend_want - 1u) >> 7, late);
+        mo_bend_want = 0;
+    }
     if (trk[k].p[P_MSTRUM] > 0 && mfx_npend[k] < 8u) { /* STRUM: spread at the block's end (mfx_tick) */
         mfx_pend_t *p = &mfx_pend[k][mfx_npend[k]++];
         p->ch = (uint8_t)ch; p->note = (uint8_t)note; p->vel = (uint8_t)v; p->off = 0;
@@ -223,24 +255,26 @@ static void mfx_on(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel)
     if (d) mfx_on1(k, ch, (uint32_t)((int32_t)f + d), clamp(v * clamp(t->p[P_MDVEL], 1, 100) / 100, 1, 127), late);
 }
 
-static void mfx_off1(uint32_t k, uint32_t ch, uint32_t note)
+static void mfx_off1(uint32_t k, uint32_t ch, uint32_t note, uint32_t centre)   /* centre: the bend back after it */
 {
     uint32_t i;
     for (i = 0; i < mfx_npend[k]; i++)                   /* its on not out yet (STRUM): it ends right after it */
-        if (mfx_pend[k][i].note == note) { mfx_pend[k][i].off = 1; return; }
+        if (mfx_pend[k][i].note == note) { mfx_pend[k][i].off = (uint8_t)(1u + centre); return; }
     i = mfx_ms(mfx_late[k][note & 127u]);
     mfx_gone[0][k][(note >> 5) & 3u] |= 1u << (note & 31u);
     if (mfx_legato && i < mfx_last[k] + mfx_ms(1u))     /* LEGATO: after the new note's on, whatever HUMAN did */
         i = mfx_last[k] + mfx_ms(1u);
     mfx_put(k, ch, note, 0, i);
+    if (centre) mfx_put(k, ch | 0x80u, 0, 64, i);       /* (the bent note's end: the bend back, after its off) */
 }
 
 /* a note played ends: the note it went out as (LOW, HIGH), and its DOUBLE */
 static void mfx_off(uint32_t k, uint32_t ch, uint32_t note)
 {
-    uint32_t f = (uint32_t)((int32_t)(note & 127u) + mfx_fold[k][note & 127u]) & 127u;
-    mfx_off1(k, ch, f);
-    if (mfx_dbl[k][note & 127u]) mfx_off1(k, ch, (uint32_t)((int32_t)f + mfx_dbl[k][note & 127u]) & 127u);
+    uint32_t f = (uint32_t)((int32_t)(note & 127u) + mfx_fold[k][note & 127u]) & 127u, centre = mo_bend_after;
+    mo_bend_after = 0;                                  /* (the centre once, after the last of the two offs) */
+    mfx_off1(k, ch, f, mfx_dbl[k][note & 127u] ? 0u : centre);
+    if (mfx_dbl[k][note & 127u]) mfx_off1(k, ch, (uint32_t)((int32_t)f + mfx_dbl[k][note & 127u]) & 127u, centre);
 }
 static void mfx_end(uint32_t k, uint32_t ch, uint32_t note)   /* the same, at once (midi_out_flush) */
 {
@@ -256,7 +290,8 @@ static void mfx_purge(uint32_t k)
     mfx_npend[k] = 0;
     for (i = 0; i < mfx_n; i++) {
         if (mfx_q[i].k != k) { mfx_q[j++] = mfx_q[i]; continue; }
-        if (!mfx_q[i].vel) midi_out_send(mfx_q[i].ch, mfx_q[i].note, 0);
+        if (!mfx_q[i].vel && !(mfx_q[i].ch & 0x80u)) midi_out_send(mfx_q[i].ch, mfx_q[i].note, 0);   /* (a bend dropped:
+                                                         * midi_out_flush centres it) */
     }
     mfx_n = j;
     memset(mfx_late[k], 0, sizeof mfx_late[k]);
@@ -285,13 +320,14 @@ static void mfx_tick(uint32_t n)
             uint32_t late = mfx_ms(mfx_late[k][p->note]) + i * gap;
             mfx_on_at(k, p->ch, p->note, p->vel, late);
             if (p->off) mfx_put(k, p->ch, p->note, 0, late + mfx_ms(10u));
+            if (p->off > 1u) mfx_put(k, p->ch | 0x80u, 0, 64, late + mfx_ms(10u));
         }
     }
     memcpy(mfx_gone[1], mfx_gone[0], sizeof mfx_gone[0]);
     memset(mfx_gone[0], 0, sizeof mfx_gone[0]);
     mfx_now += n;
     for (i = 0, j = 0; i < mfx_n; i++) {                /* due: out, in the order they were queued */
-        if ((int32_t)(mfx_now - mfx_q[i].due) >= 0) midi_out_send(mfx_q[i].ch, mfx_q[i].note, mfx_q[i].vel);
+        if ((int32_t)(mfx_now - mfx_q[i].due) >= 0) mfx_send(mfx_q[i].ch, mfx_q[i].note, mfx_q[i].vel);
         else mfx_q[j++] = mfx_q[i];
     }
     mfx_n = j;
@@ -406,6 +442,15 @@ static void tm_mod_tick(uint32_t n)                     /* (mix.c mix_block, eac
 #if TESSERA_MIDI_ONLY
 static uint8_t mo_mono[NTRK][8], mo_mono_n[NTRK], mo_mono_out[NTRK], mo_mono_vel[NTRK];   /* VOICE MONO over MIDI
                                                          * (midi_out_note): the notes held, the one out + 1, its velocity */
+/* microtonal over MIDI (midi_out_note1): a microtonal track's notes are its degrees (microtonal.h); each goes out as
+ * the semitone nearest its pitch, and on a MONO / LEGATO / UNISON track with a pitch bend for the rest just before
+ * it (BEND RANGE: the bend's semitones, as the synth on the other side has it). The bend goes back to the centre
+ * after the bent note's off (not when a note follows at once: it sends its own), when a note needs none (a POLY
+ * track, a scale changed) and at STOP. POLY: the nearest semitone only */
+static int8_t mo_micro[NTRK][128];                      /* each note played went out this far moved: its off follows */
+static uint16_t mo_bend_v[NTRK] = {[0 ... NTRK - 1] = 8192};   /* the bend the track sent last */
+static uint8_t mo_bend_n[NTRK], mo_bend_keep, mo_bent;  /* the note it bends + 1; 1: a note follows this off (MONO);
+                                                         * bit k: track k bent since its last flush */
 #endif
 
 /* every note track k still has on goes off */
@@ -419,6 +464,14 @@ static void midi_out_flush(uint32_t k)
         for (uint32_t b = midi_out_held[k][w]; b; b &= b - 1u)
             MFX_END(k, midi_out_chan[k], (uint32_t)((int32_t)(w * 32u + (uint32_t)__builtin_ctz(b)) + midi_out_tr[k]));
     memset(midi_out_held[k], 0, sizeof midi_out_held[k]);
+#if TESSERA_MIDI_ONLY
+    if (mo_bent >> (k % NTRK) & 1u && midi_out_chan[k] < 16u) {   /* (after the offs: the bend back, owed if need be) */
+        mo_owed_bend |= (uint16_t)(1u << midi_out_chan[k]);
+        mo_owed_drain();
+    }
+    mo_bent &= (uint8_t)~(1u << (k % NTRK));
+    mo_bend_v[k % NTRK] = 8192; mo_bend_n[k % NTRK] = 0;
+#endif
 }
 
 /* DRUM MAP ROW: a General MIDI drum note (the drum grid's and ATLAS's: eng_drum.c DRUM_LANE_NOTE) as one note a drum
@@ -442,13 +495,35 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
     uint32_t k = trk_index(t), ch = midi_out_channel(t), bit, *w;
     uint32_t dm = k < TESSERA_TRACKS && (drum_track(t) || tessera.mode[k] == TESS_ENG_GRIDS) ? tessera.midi_dmap[k] : 0u;
     int32_t tr = k < TESSERA_TRACKS ? tessera.midi_tr[k] : 0, s;
+#if TESSERA_MIDI_ONLY
+    uint32_t bend = 8192u;
+    note &= 127u;
+    if (!vel) note = (uint32_t)((int32_t)note + mo_micro[k][note]) & 127u;   /* (where its on went) */
+    else if (micro_active(t) || micro_chrom(t)) {     /* the nearest semitone, the rest as a bend (MONO) */
+        int32_t p = clamp(micro_active(t) ? micro_pitch(t, (int32_t)note) : micro_chrom_pitch(t, note), 0, 1270000),
+                n = (p + 5000) / 10000;
+        if (trk_vmode(t) != V_POLY)
+            bend = (uint32_t)clamp(8192 + (p - n * 10000) * 8192 / ((clamp(t->p[P_MBEND], -1, 22) + 2) * 10000), 0, 16383);
+        mo_micro[k][note] = (int8_t)(n - (int32_t)note);
+        note = (uint32_t)n;
+    } else mo_micro[k][note] = 0;
+#endif
     note = midi_out_map(vel ? dm : midi_out_dm[k], note & 127u);
     bit = 1u << (note & 31u);
     w = &midi_out_held[k][(note >> 5) & 3u];
     if (!vel) {
+#if TESSERA_MIDI_ONLY
+        if ((*w & bit) && mo_bend_n[k] == (uint32_t)((int32_t)note + midi_out_tr[k]) + 1u && !mo_bend_keep) {
+            mo_bend_after = 1;                            /* (the bent note ends: the bend back after its off) */
+            mo_bend_v[k] = 8192; mo_bend_n[k] = 0;
+        }
+#endif
         if (*w & bit)
             MFX_OFF(k, midi_out_chan[k], (uint32_t)((int32_t)note + midi_out_tr[k]));
         *w &= ~bit;
+#if TESSERA_MIDI_ONLY
+        mo_bend_after = 0;
+#endif
         return;
     }
     if (ch != midi_out_chan[k] || tr != midi_out_tr[k] || dm != midi_out_dm[k]) {   /* the channel, TRANSPOSE or DRUM
@@ -463,7 +538,18 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
         return;
     if (*w & bit)                                 /* sounding already: it starts again */
         MFX_OFF(k, ch, (uint32_t)s);
+#if TESSERA_MIDI_ONLY
+    if (bend != mo_bend_v[k]) {                   /* (sent with the on, just before it: mfx_on) */
+        mo_bend_want = bend + 1u;
+        mo_bend_v[k] = (uint16_t)bend;
+        if (bend != 8192u) mo_bent |= (uint8_t)(1u << k);
+    }
+    mo_bend_n[k] = bend != 8192u ? (uint8_t)(s + 1) : 0u;
+#endif
     MFX_ON(k, ch, (uint32_t)s, vel > 127u ? 127u : vel);
+#if TESSERA_MIDI_ONLY
+    mo_bend_want = 0;
+#endif
     *w |= bit;
 }
 
@@ -500,7 +586,9 @@ static void mo_mono_to(const track_t *t, uint32_t k, uint32_t from, uint32_t to,
         mfx_legato = 0;
         return;
     }
+    mo_bend_keep = 1;                                   /* (MONO: the next note sends its own bend) */
     if (from) midi_out_note1(t, from - 1u, 0);
+    mo_bend_keep = 0;
     midi_out_note1(t, to, vel);
 }
 
@@ -603,7 +691,7 @@ static void midi_out_panic(void)
     for (k = 0; k < NTRK; k++)
         trk_all_off(&trk[k]);
     mo_used = 0;
-    mo_owed_cc[0] = mo_owed_cc[1] = mo_owed_cc[2] = 0xFFFFu;
+    mo_owed_cc[0] = mo_owed_cc[1] = mo_owed_cc[2] = 0xFFFFu;   /* (121 centres the bends too) */
     mo_owed_drain();
     cord_mix_resend();
 }
