@@ -288,7 +288,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_HV4] = PD("VALUE 4", F_INT, 0, 127, 127),
     [P_MNUDGE] = {"NUDGE", F_INT, -20, 20, 0, 0, "ms"},   /* (TIMING: core.h P_MNUDGE, P_MCLKN) */
     [P_MCLKN] = {"CLOCK", F_ENUM, 0, TMC_N - 1, 0, (const char *const []){"OFF", "1/4", "1/8", "1/16", "1/32", "PPQN"}, 0},
-    [P_FM4_LEVEL] = PD("LVL", F_PCT, 0, 127, 127),
+    [P_MSCURVE] = {"CURVE", F_INT, 27, 227, 127, 0, "%"},   /* (STRUM CURVE: 127 even, param_format) */
 #else
     FMOP(1), FMOP(2), FMOP(3), FMOP(4),
 #endif
@@ -516,6 +516,11 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
     if (d == &TP[P_MBEND]) {                           /* BEND: 1..24 semitones */
         fmt_int(val, v + 2);
         *unit = "st";
+        return;
+    }
+    if (d == &TP[P_MSCURVE]) {                         /* STRUM CURVE: -100..100 % (0: even) */
+        fmt_int(val, v - 127);
+        *unit = "%";
         return;
     }
 #endif
@@ -803,7 +808,7 @@ static const page_t PAGES[] = {
     {"FEEL", FAM_GLO, SC_TRACK, GR_NONE, {P_MSTRUM, P_MSDIR, P_MVEL, P_MHUMAN}},  /* (ui.c tm_midi_pages) */
     {"VELOCITY", FAM_GLO, SC_TRACK, GR_NONE, {P_MVMIN, P_MVMAX, P_MVCURVE, 0xFF}},
     {"PITCH", FAM_GLO, SC_TRACK, GR_NONE, {P_MDBL, P_MDVEL, P_MRLO, P_MRHI}},
-    {"TIMING", FAM_GLO, SC_TRACK, GR_NONE, {P_MNUDGE, P_MCLKN, 0xFF, 0xFF}},
+    {"TIMING", FAM_GLO, SC_TRACK, GR_NONE, {P_MNUDGE, P_MCLKN, P_MSCURVE, 0xFF}},
     {"LOOPBACK", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the timing measured, MIDI OUT into MIDI IN
                                                                          * (midi_out.c lb_*, ui_mono.c mo_pic_loop) */
 #endif

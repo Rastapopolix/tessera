@@ -448,6 +448,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                               "track, a pitch bend for the rest: set this to the synth's own bend range (most: 2)."),
     T_(P_MNUDGE, "NUDGE", "Everything the track sends goes out this many ms later, or earlier below 0, to line up gear "
                           "that answers late. While a track is earlier, all the other MIDI waits that long instead."),
+    T_(P_MSCURVE, "STRUM CURVE", "How STRUM spaces a chord's notes in its time: 0 evenly, below 0 closer and closer (the strum speeds up), above 0 further and further apart (it slows down)."),
     T_(P_MCLKN, "CLOCK NOTES", "The track also sends the clock as notes on its channel, for a MIDI-to-CV module's gates: "
                                "C2 a short note each 1/4 .. 1/32 or each clock pulse, C#2 held while playing (RUN), D2 "
                                "at PLAY (RESET). TRANSPOSE moves all three."),

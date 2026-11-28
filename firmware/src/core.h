@@ -365,6 +365,9 @@ static int param_master_fx(uint32_t id){return id>=G_MFXTYPE && id<=G_MFX3CHAR;}
  * off. Older firmware reads them as nothing (inert), so a project using them plays there without them */
 #define P_MNUDGE P_FM4_DEC       /* NUDGE: everything the track sends this many ms later (-20..20; below 0: earlier) */
 #define P_MCLKN P_FM4_REL        /* CLOCK: the clock, run and reset as notes on the track's channel (TMC_*) */
+/* STRUM CURVE (midi_out.c mfx_tick), the last retired operator slot: 127, what it always held, is even; 27..227
+ * read -100..100 %: below, the gaps shrink (the strum speeds up), above, they grow (it slows down) */
+#define P_MSCURVE P_FM4_LEVEL
 enum { TMC_OFF, TMC_4, TMC_8, TMC_16, TMC_32, TMC_PPQN, TMC_N };
 static int param_reserved(uint32_t id) { (void)id; return 0; }
 #else

@@ -427,9 +427,13 @@ static void mfx_tick(uint32_t n)
         if (dir == 2u)
             for (i = c - 1u; i > 0; i--) { uint8_t x; j = mfx_rnd() % (i + 1u); x = ord[i]; ord[i] = ord[j]; ord[j] = x; }
         mfx_npend[k] = 0;
+        int32_t cv = c > 1u ? clamp(trk[k].p[P_MSCURVE], 27, 227) - 127 : 0;   /* (STRUM CURVE, -100..100 %) */
         for (i = 0; i < c; i++) {
             const mfx_pend_t *p = &mfx_pend[k][ord[i]];
-            uint32_t late = mfx_ms(mfx_late[k][p->note]) + i * gap;
+            /* note i at gap * (i + cv % of i (i - last) / last): even at 0, the same total time, never backwards */
+            int32_t at = (int32_t)(i * gap) + (cv ? cv * (int32_t)i * ((int32_t)i - (int32_t)(c - 1u)) * (int32_t)gap /
+                                                    (100 * (int32_t)(c - 1u)) : 0);
+            uint32_t late = mfx_ms(mfx_late[k][p->note]) + (uint32_t)at;
             mfx_on_at(k, p->ch, p->note, p->vel, late);
             if (p->off) mfx_put(k, p->ch, p->note, 0, late + mfx_ms(10u));
             if (p->off > 1u) mfx_put(k, p->ch | 0x80u, 0, 64, late + mfx_ms(10u));

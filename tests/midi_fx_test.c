@@ -114,6 +114,39 @@ int main(void)
         mcheck("STRUM 440 ms, 8 notes: the last starts ~3 s on", last_on >= 44100u * 3u - 44100u / 5u);
         mcheck("  each note's off after its on", ok && balanced());
     }
+    /* STRUM CURVE: 127 (what the slot held) even; -100 the gaps shrink, +100 they grow; the same total time */
+    {
+        static const int16_t CV[3] = {127, 27, 227};
+        uint32_t span[3] = {0}, g1[3] = {0}, g3[3] = {0};
+        for (uint32_t ci = 0; ci < 3u; ci++) {
+            uint32_t o[4], c = 0;
+            ngot = 0; clock_s = 0;
+            t->p[P_MSTRUM] = 60; t->p[P_MSDIR] = 0; t->p[P_MSCURVE] = CV[ci];
+            for (i = 0; i < 4u; i++) midi_out_note(t, 60u + 4u * i, 80);
+            drain(); run(44100u);
+            for (i = 0; i < 4u; i++) midi_out_note(t, 60u + 4u * i, 0);
+            drain(); run(44100u);
+            for (i = 0; i < ngot && c < 4u; i++) if ((got[i].st & 0xF0u) == 0x90u && got[i].vel) o[c++] = i;
+            if (c == 4u) {
+                span[ci] = got[o[3]].at - got[o[0]].at;
+                g1[ci] = got[o[1]].at - got[o[0]].at;
+                g3[ci] = got[o[3]].at - got[o[2]].at;
+            }
+            mcheck(ci == 0u ? "STRUM CURVE 0: every note ends" : ci == 1u ? "STRUM CURVE -100: every note ends"
+                                                                         : "STRUM CURVE +100: every note ends", balanced());
+        }
+        mcheck("STRUM CURVE 0: even gaps", g1[0] + 64u >= g3[0] && g3[0] + 64u >= g1[0]);
+        mcheck("STRUM CURVE -100: the gaps shrink", g1[1] > g3[1] + 64u);
+        mcheck("STRUM CURVE +100: the gaps grow", g3[2] > g1[2] + 64u);
+        mcheck("STRUM CURVE: the same total time (+- a block)", span[1] + 64u >= span[0] && span[1] <= span[0] + 64u
+                                                               && span[2] + 64u >= span[0] && span[2] <= span[0] + 64u);
+        char v[8]; const char *u;
+        param_format(&TP[P_MSCURVE], 127, v, &u);
+        mcheck("STRUM CURVE 127 reads 0", str_eq(v, "0"));
+        param_format(&TP[P_MSCURVE], 27, v, &u);
+        mcheck("STRUM CURVE 27 reads -100", str_eq(v, "-100"));
+        t->p[P_MSCURVE] = 127;
+    }
     {
         char v[8]; const char *u;
         param_format(&TP[P_MSTRUM], 0, v, &u);
