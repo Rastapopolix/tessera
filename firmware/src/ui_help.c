@@ -19,6 +19,7 @@ enum {
     HP_BROWSE_LIST, HP_BROWSE_SOUND, HP_BROWSE_FAV, HP_BROWSE_ENGINE, HP_LIST_SOUND,
     HP_CORD_SRC, HP_CORD_MOD, HP_CORD_DST, HP_CORD_AMT, HP_MX_FROM, HP_MX_TO, HP_MX_MOD, HP_MX_OPEN,
     HP_SV_CLEAR, HP_FORM_CLEAR, HP_QUAD_COL, HP_AWAKE_A, HP_AWAKE_B, HP_POLY_RHY, HP_CONSTEL_SPEED,
+    HP_CH_STYPE, HP_CH_SINV,                            /* STEPS, OCT- held: a step's chord type, inversion (Tessera MIDI) */
     HP_FMOP,                                            /* FM6's operator pages: FP_R1 .. FP_OP from here */
     HP_FMVOICE = HP_FMOP + FP_OP + 1,                   /* .. the voice's: FP_PR1 .. FP_TRNSP */
     HP_FMFN = HP_FMVOICE + FP_TRNSP + 1 - FP_PR1,       /* .. the functions: FN_PBUP .. FN_ENGINE */
@@ -147,6 +148,10 @@ static const help_t HELP_PAGE[HP_COUNT] = {
     H_(HP_MX_MOD, "MATRIX MOD", "Which of the cell's mods, when it has more than one (its number in MODS)."),
     H_(HP_MX_OPEN, "MATRIX OPEN", "OCT+ opens that mod in MODS, to change it."),
     /* GEN, EVOLVE, FORM: the knobs that are no setting */
+    H_(HP_CH_STYPE, "STEP CHORD TYPE", "The chord type this step's strike plays (with MOVE BY STEPS): AUTO the "
+                                       "chord's own, else any CHRD, 9TH or DIM say, on the same root. STEPS, OCT- held."),
+    H_(HP_CH_SINV, "STEP INVERSION", "How many times this step's chord has its lowest note moved an octave up: ROOT none, "
+                                     "INV1 to INV3. STEPS, OCT- held."),
     H_(HP_SV_CLEAR, "STEP EVOLVE CLEAR", "Turn: the steps play as written again; the next round starts afresh. REC "
                                          "held instead keeps the changes playing: they become the steps (EDIT held "
                                          "undoes it)."),
@@ -579,6 +584,13 @@ static void help_find(uint32_t k)
     else if (pg->graph == GR_NOTELEN) x = NL[k];
 #if TESS_CH_NOTES
     else if (pg->graph == GR_CHCARDS) x = k == 3u ? TX_CH_ULEN : TX_CH_PROG;
+    else if (pg->graph == GR_CHSTEPS && chs_layer_on() && (k == 1u || k == 2u)) {
+        help_hp(k == 1u ? HP_CH_STYPE : HP_CH_SINV);
+        return;
+    } else if (pg->graph == GR_CHSTEPS && chs_layer_on() && k == 3u) {
+        help_unused(k);
+        return;
+    }
     else if (pg->graph == GR_CHSTEPS) x = k == 3u ? TX_CH_ODEG : TX_CH_SLEN;
 #endif
     else if (pg->graph == GR_TIMING && tm_layer_on()) x = k > 1u ? 0xFFu : k ? TX_SUB_SPLIT_HOW : TX_SUB_SPLIT;

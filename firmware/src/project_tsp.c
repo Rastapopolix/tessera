@@ -52,6 +52,7 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
 #endif
 #if TESSERA_MIDI_ONLY
        TSP_TMVOX = 61,                                /* Tessera MIDI's voices: SPREAD, BASS, CH SPREAD, COUNT, BASS CH */
+       TSP_CHSQI = 62,                                /* .. and MOVE BY STEPS' chord type and inversion a step */
 #endif
        TSP_PARTS };   /* (TSP_SUB: each track's SHAPE; none: EVEN;
                                               * TSP_MIDI: each track's MIDI OUT channel; none: AUTO; TSP_KEY: KEY LINK; none: OWN;
@@ -178,6 +179,8 @@ _Static_assert(TSP_CHOFS == 59 && TSP_CHSTEP == 60 && (2u + TESS_CH_SLEN) * TESS
 #endif
 #if TESSERA_MIDI_ONLY
 _Static_assert(TESS_CH_NOTES && TSP_TMVOX == 61 && 5u * TESSERA_TRACKS <= 255u, "the parts' numbers are stored: never renumbered");
+_Static_assert(TSP_CHSQI == 62 && TESS_CH_SLEN * TESSERA_TRACKS <= 255u && CH_N - 1u <= TESS_SQ_TYPE,
+               "the parts' numbers are stored: never renumbered");
 #endif
 #if TESS_GEN_FIT
 _Static_assert(TSP_GFIT == 56 && 2u * TESSERA_TRACKS <= 255u, "the parts' numbers are stored: never renumbered");
@@ -808,6 +811,13 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
                 tsp_end(&w);
                 break;
             }
+        for (t = 0; t < TESSERA_TRACKS * TESS_CH_SLEN; t++)   /* (the steps' types, inversions: only when one is set) */
+            if (tessera.ch_sq[t / TESS_CH_SLEN][t % TESS_CH_SLEN]) {
+                tsp_begin(&w, TSP_CHSQI, 1);
+                tsp_bytes(&w, &tessera.ch_sq[0][0], TESSERA_TRACKS * TESS_CH_SLEN);
+                tsp_end(&w);
+                break;
+            }
 #endif
 #if TESS_GEN_FIT
         for (t = 0; t < TESSERA_TRACKS; t++)           /* (LANE, RANGE: only when one track has one) */
@@ -965,7 +975,8 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
                                                                                     * and offsets + 12, 0..24) */
 #endif
 #if TESSERA_MIDI_ONLY
-    {TSP_TMVOX, 8u, 16u, 4u * TESSERA_TRACKS, 5u * TESSERA_TRACKS},   /* (SPREAD 0..3, BASS 0..2, CH SPREAD 0..2, COUNT
+    {TSP_TMVOX, 8u, 16u, 4u * TESSERA_TRACKS, 5u * TESSERA_TRACKS},
+    {TSP_CHSQI, 127u, 0, TESS_CH_SLEN * TESSERA_TRACKS, TESS_CH_SLEN * TESSERA_TRACKS},   /* (a type past CH_N: AUTO) */   /* (SPREAD 0..3, BASS 0..2, CH SPREAD 0..2, COUNT
                                                                       * 0 or 2..8: clamped as read; BASS CH 0..16) */
 #endif
 #if TESS_GEN_FIT
@@ -1405,6 +1416,12 @@ static void tsp_restore(const uint8_t *raw)
             tessera.ch_rr[t] = c ? (uint8_t)(c[2u * TESSERA_TRACKS + t] > TESS_RR_ROUND ? TESS_RR_ROUND : c[2u * TESSERA_TRACKS + t]) : 0u;
             tessera.ch_rrn[t] = c && c[3u * TESSERA_TRACKS + t] ? (uint8_t)clamp(c[3u * TESSERA_TRACKS + t], 2, 8) : 0u;
             tessera.ch_bassch[t] = c ? c[4u * TESSERA_TRACKS + t] : 0u;
+        }
+        c = tsp_seen.at[TSP_CHSQI] ? raw + tsp_seen.at[TSP_CHSQI] : 0;
+        for (t = 0; t < TESSERA_TRACKS * TESS_CH_SLEN; t++) {
+            uint32_t v = c ? c[t] : 0u;
+            if ((v & TESS_SQ_TYPE) >= CH_N) v &= ~TESS_SQ_TYPE;
+            tessera.ch_sq[t / TESS_CH_SLEN][t % TESS_CH_SLEN] = (uint8_t)v;
         }
     }
 #endif

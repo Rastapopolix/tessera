@@ -104,6 +104,15 @@ static int midi_layer_on(void)
 {
     return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_MIDICH && oct_dn_only();
 }
+/* the STEPS page with OCT- held (Tessera MIDI): KNOB 2 the step's chord TYPE, KNOB 3 its INV */
+static int chs_layer_on(void)
+{
+#if TESSERA_MIDI_ONLY
+    return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_CHSTEPS && oct_dn_only();
+#else
+    return 0;
+#endif
+}
 /* the EVOLVE page with OCT- held: KNOB 1 is ROLL ALL, every generator track's seed (tessera.c tessera_roll_all); KNOB 3
  * PAT GEN and KNOB 4 HOW or GRAVITY (sv_layer_on, ev_layer_on; at the edge, where HOW's long names fit) */
 static int rall_layer_on(void)
@@ -195,7 +204,7 @@ static int gen_layer_on(void)
 {
     return quad_cols_on() || cs_layer_on() || ch_layer_on() || gr_layer_on() || an_layer_on() || sd_layer_on() ||
            sv_layer_on() || ev_layer_on() || tw_layer_on() || fm_layer_on() || en_layer_on() || tm_layer_on() ||
-           midi_layer_on() || chain_layer_on() || entries_layer_on() || piece_layer();
+           midi_layer_on() || chain_layer_on() || entries_layer_on() || piece_layer() || chs_layer_on();
 }
 /* QUAD's LINK as its card shows it: OFF, or "T" and the linked tracks ("T24") */
 static void quad_link_text(uint32_t m, char *b)
@@ -2096,6 +2105,10 @@ static uint32_t graph_sig(int play)
                                           (uint32_t)tessera.ch_slen[tr] << 24;
         const gen_chord_t *g = &tessera.chord[tr];
         for (i = 0; i < TESS_CH_SLEN; i++) v = v * 31u + (uint8_t)tessera.ch_stp[tr][i];
+#if TESSERA_MIDI_ONLY
+        for (i = 0; i < TESS_CH_SLEN; i++) v = v * 31u + tessera.ch_sq[tr][i];
+        v ^= (uint32_t)chs_layer_on() * 977u;
+#endif
         for (i = 0; i < GEN_CH_USER_N; i++) v = v * 31u + g->user[i] + 64u * g->uq[i];
         h ^= (v + g->ulen * 7u + g->rot * 131u + g->idx * 4099u + g->prog * 65537u + g->hit * 524287u +
               tessera.ch_odeg[tr] * 8191u + tessera.ch_by[tr] * 131071u + (uint32_t)song.playing * 3u +

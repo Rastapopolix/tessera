@@ -1757,6 +1757,16 @@ static void ch_steps_columns(void)
     fmt_int(v + 1, x < 0 ? -x : x);
     fmt_int(len, (int32_t)n);
     draw_column(0, "STEP", s, "", VAL(0u), (int32_t)at * 1000 / (TESS_CH_SLEN - 1), ICON_AUTO);
+#if TESSERA_MIDI_ONLY
+    if (chs_layer_on()) {                               /* (OCT- held: the step's TYPE and INV) */
+        static const char *const INV[4] = {"ROOT", "INV1", "INV2", "INV3"};
+        uint32_t q = tessera.ch_sq[tr][at] & TESS_SQ_TYPE, i = (uint32_t)tessera.ch_sq[tr][at] >> TESS_SQ_INV;
+        draw_column(1, "TYPE", q && q < CH_N ? N_CHRD[q] : "AUTO", "", VAL(1u), (int32_t)q * 1000 / (CH_N - 1), ICON_AUTO);
+        draw_column(2, "INV", INV[i & 3u], "", VAL(2u), (int32_t)i * 1000 / 3, ICON_AUTO);
+        draw_column(3, "", "", "", T_DIM, -1, ICON_NONE);
+        return;
+    }
+#endif
     draw_column(1, "TRANS", x ? v : "0", "", VAL(1u), (x + 12) * 1000 / 24, ICON_AUTO);
     draw_column(2, "LEN", len, "", VAL(2u), (int32_t)(n - 1u) * 1000 / (TESS_CH_SLEN - 1), ICON_AUTO);
     draw_column(3, "IN", tessera.ch_odeg[tr] ? "DEG" : "ST", "", VAL(3u), tessera.ch_odeg[tr] * 1000, ICON_AUTO);

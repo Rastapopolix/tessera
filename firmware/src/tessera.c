@@ -1718,8 +1718,22 @@ static void tess_chord_play(track_t *t, uint32_t tr, uint32_t gate)
         int32_t j = (int32_t)(tw->human / 5u), v = (int32_t)vel + (int32_t)gen_rnd(&tessera.rnd[tr], (uint32_t)(2 * j + 1)) - j;
         vel = (uint32_t)(v < 1 ? 1 : v > 127 ? 127 : v);
     }
+#if TESSERA_MIDI_ONLY
+    {   /* MOVE BY STEPS: the strike's step may have a chord type and an inversion of its own (0: as the chord is) */
+        uint32_t sq = tessera.ch_by[tr] == TESS_CB_STEPS && g->hit != GEN_CH_HOLD ?
+                      tessera.ch_sq[tr][tessera.ch_at[tr] % TESS_CH_SLEN] : 0u, q = sq & TESS_SQ_TYPE;
+        n = tess_chord_build(t, g->deg, q && q < CH_N ? q : gen_chord_quality(g, g->idx), out, &r, &mask);
+        if (tess_chord_when(tr, g)) n = tess_chord_move(t, tr, g, out, n);
+        for (sq >>= TESS_SQ_INV; sq && n > 1u; sq--) {   /* (the lowest note an octave up, on top) */
+            x = out[0] + 12;
+            for (i = 1; i < n; i++) out[i - 1u] = out[i];
+            out[n - 1u] = (uint8_t)(x > 127 ? 127 : x);
+        }
+    }
+#else
     n = tess_chord_build(t, g->deg, gen_chord_quality(g, g->idx), out, &r, &mask);
     if (tess_chord_when(tr, g)) n = tess_chord_move(t, tr, g, out, n);
+#endif
     period = seq_div_samples((uint32_t)t->p[P_SDIV]);
     br = tessera.ch_breath[tr] && g->hit == GEN_CH_HOLD;
     if (br && t->seq_n && tess_chord_same(t, g, out, n)) {
@@ -2385,6 +2399,19 @@ int tessera_chord_card(uint32_t tr, uint32_t at, uint32_t op, int32_t d)
     TESS_IRQ_ON();
     return ok;
 }
+#if TESSERA_MIDI_ONLY
+/* MOVE BY STEPS: step k's chord type (inv 0: AUTO, then every CHRD but OFF) or its inversion (0..3) turned by d */
+void tessera_chord_sq(uint32_t tr, uint32_t k, uint32_t inv, int32_t d)
+{
+    uint32_t q, i;
+    tessera_ensure_init();
+    if (tr >= TESSERA_TRACKS || k >= TESS_CH_SLEN) return;
+    q = tessera.ch_sq[tr][k] & TESS_SQ_TYPE, i = (uint32_t)tessera.ch_sq[tr][k] >> TESS_SQ_INV;
+    if (inv) i = (uint32_t)clamp((int32_t)i + d, 0, 3);
+    else q = (uint32_t)clamp((int32_t)q + d, 0, CH_N - 1);
+    tessera.ch_sq[tr][k] = (uint8_t)(q | i << TESS_SQ_INV);
+}
+#endif
 /* MOVE BY STEPS: step k's transpose turned by d */
 void tessera_chord_step(uint32_t tr, uint32_t k, int32_t d)
 {

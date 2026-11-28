@@ -314,6 +314,68 @@ static void voicings(void)
     trk[0].p[P_VOIC] = VC_CLOSE;
 }
 
+/* MOVE BY STEPS' type and inversion a step (the STEPS page, OCT- held): played strike by strike, turned, saved */
+static void step_types(void)
+{
+    static uint8_t rec[TSP_MAX];
+    char got[8][32];
+    uint32_t i, n = 0, len, inrun = 0;
+    midi_reset();
+    tessera.midi_ch[0] = 1;
+    trk[0].p[P_CHRD] = CH_OFF;
+    tessera_param_set(0, TX_MODE, TESS_ENG_CHORD);
+    tessera.chord[0].hit = GEN_CH_BEAT;
+    tessera.chord[0].prog = GEN_CH_DRONE;
+    tessera.ch_by[0] = TESS_CB_STEPS;
+    tessera_param_set(0, TX_CH_SLEN, 2);
+    memset(tessera.ch_stp[0], 0, TESS_CH_SLEN);
+    memset(tessera.ch_sq[0], 0, TESS_CH_SLEN);
+    tessera.ch_sq[0][0] = CH_MIN7;                      /* step 1 a MIN7, step 2 the chord's own, INV1 */
+    tessera.ch_sq[0][1] = 1u << TESS_SQ_INV;
+    song.g[G_BPM] = 120;
+    transport_req = 1;
+    blocks(44100u / CTL * 2u);
+    transport_req = 2;
+    blocks(64);
+    stop_transport();
+    blocks(64);
+    memset(got, 0, sizeof got);
+    for (i = 0; i < ln && n < 8u; i++) {                /* (a strike: the ons in a row) */
+        if (is_on(i)) {
+            sprintf(got[n] + strlen(got[n]), inrun ? " %u" : "%u", d1(i));
+            inrun = 1;
+        } else if (inrun) inrun = 0, n++;
+    }
+    CHECK(n >= 4u && !strcmp(got[0], "48 51 55 58") && !strcmp(got[1], "52 55 60") && !strcmp(got[2], "48 51 55 58") &&
+          balanced(), "STEPS: MIN7, then INV1, round: [%s] [%s] [%s]", got[0], got[1], got[2]);
+    /* the page, OCT- held: KNOB 2 the step's TYPE, KNOB 3 its INV */
+    memset(tessera.ch_sq[0], 0, TESS_CH_SLEN);
+    go_page(GR_CHSTEPS);
+    fm1_in.buttons |= 1u << panel.btn[B_OCTDN];
+    frame();
+    for (i = 0; i < 4u; i++) turn(EN_K2, 1);
+    for (i = 0; i < 2u; i++) turn(EN_K3, 1);
+    help_find(1);
+    i = help.hp == HP_CH_STYPE;
+    fm1_in.buttons &= ~(1u << panel.btn[B_OCTDN]);
+    frame();
+    CHECK((tessera.ch_sq[0][0] & TESS_SQ_TYPE) == 4u && tessera.ch_sq[0][0] >> TESS_SQ_INV == 2u && i && !ui.home &&
+          cur_page()->graph == GR_CHSTEPS, "OCT- held: KNOB 2 TYPE %s, KNOB 3 INV2, its help; the page stays",
+          N_CHRD[tessera.ch_sq[0][0] & TESS_SQ_TYPE]);
+    turn(EN_K2, 1);                                     /* (OCT- up: KNOB 2 the transpose again) */
+    CHECK(tessera.ch_stp[0][0] == 1 && (tessera.ch_sq[0][0] & TESS_SQ_TYPE) == 4u, "OCT- up: KNOB 2 the transpose");
+    tessera.ch_stp[0][0] = 0;
+    tessera.ch_sq[3][15] = CH_69 | 3u << TESS_SQ_INV;
+    len = gen_pack_now();
+    memcpy(rec, proj_wire_u.raw, len);
+    memset(tessera.ch_sq, 0, sizeof tessera.ch_sq);
+    CHECK(len && !gen_load(rec, len) && tessera.ch_sq[3][15] == (CH_69 | 3u << TESS_SQ_INV) &&
+          tessera.ch_sq[0][0] == (4u | 2u << TESS_SQ_INV), "saved and read back (TSP_CHSQI)");
+    memset(tessera.ch_sq, 0, sizeof tessera.ch_sq);
+    tessera_param_set(0, TX_MODE, TESS_ENG_OFF);
+    tessera.ch_by[0] = 0;
+}
+
 /* saved with the project (TSP_TMVOX) and read back; none: all off */
 static void saved(void)
 {
@@ -348,6 +410,7 @@ int main(void)
     voicings();
     bass();
     spread();
+    step_types();
     saved();
     printf(fails ? "tm voicing test: %d FAILED\n" : "tm voicing test: ok\n", fails);
     return fails != 0;

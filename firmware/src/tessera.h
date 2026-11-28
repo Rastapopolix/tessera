@@ -275,6 +275,9 @@ typedef struct {
     /* FX > CHANNELS' SPREAD (TESS_RR_*) over ch_rrn channels (2..8, 0: TESS_RR_DEF) from the track's: CHORD a channel a
      * chord note, ROUND each new note on the next free one (a polysynth with a voice a channel) */
     uint8_t          ch_rr[TESSERA_TRACKS], ch_rrn[TESSERA_TRACKS];
+    /* MOVE BY STEPS' chord type and inversion a step (the STEPS page, OCT- held): the low 5 bits a CHRD (chord.c CH_*;
+     * 0 AUTO: the chord's own), TESS_SQ_INV the times its lowest note goes up an octave (0..3). The record's TSP_CHSQI */
+    uint8_t          ch_sq[TESSERA_TRACKS][TESS_CH_SLEN];
 #endif
     /* ENERGY (energy.c; the ENERGY page), the project's, not a track's: its slow tide and its rests */
     uint8_t          en_arc;                     /* 0..100: how far the tide swings, 0 off */
@@ -636,6 +639,8 @@ _Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD && TX_CH_BASSCH == 0xBF && 
                "parameter ids are stored: never renumbered");
 enum { TESS_RR_OFF, TESS_RR_CHORD, TESS_RR_ROUND };   /* TX_CH_RR (saved: append only) */
 #define TESS_RR_DEF 6u                              /* TX_CH_RRN when 0: six channels (a six-voice synth, a voice a channel) */
+#define TESS_SQ_TYPE 31u                            /* tessera.ch_sq: the type's bits, the inversion's from bit 5 */
+#define TESS_SQ_INV 5u
 #endif
 /* TX_SEQ_DIR: the order a STEP pattern plays its steps in (seq_dir.c) */
 enum { SEQ_FWD, SEQ_BACK, SEQ_PEND, SEQ_FOLD, SEQ_RAND, SEQ_DRUNK, SEQ_DIRS };
@@ -715,6 +720,9 @@ uint32_t tessera_chord_user_key(uint32_t tr, uint32_t note, int first);
 enum { TESS_CC_ADD, TESS_CC_COPY, TESS_CC_DEL, TESS_CC_ROOT, TESS_CC_TYPE };
 int tessera_chord_card(uint32_t tr, uint32_t at, uint32_t op, int32_t d);
 void tessera_chord_step(uint32_t tr, uint32_t k, int32_t d);
+#if TESSERA_MIDI_ONLY
+void tessera_chord_sq(uint32_t tr, uint32_t k, uint32_t inv, int32_t d);   /* step k's type (inv 0) or inversion turned */
+#endif
 #endif   /* CHORD USER: a key's chord (0 full) */
 /* STEP EVOLVE (step_evolve.c): a STEP track's EVOLVE page evolves its written steps; they stay as written until kept */
 int tessera_step_on(uint32_t tr);                        /* a STEP track (no generator, no ARP): its EVOLVE page */

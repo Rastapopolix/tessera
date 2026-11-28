@@ -163,6 +163,9 @@ static void ch_steps_clear(void)
 {
     uint32_t tr = song.sel % TESSERA_TRACKS, i;
     for (i = 0; i < TESS_CH_SLEN; i++) tessera.ch_stp[tr][i] = 0;
+#if TESSERA_MIDI_ONLY
+    for (i = 0; i < TESS_CH_SLEN; i++) tessera.ch_sq[tr][i] = 0;   /* (and their types, inversions) */
+#endif
 }
 static const sheet_row_t SHEET_CHSTEPS[] = {{"All steps to 0", 0, 0, ch_steps_clear, SR_RED}};
 #endif

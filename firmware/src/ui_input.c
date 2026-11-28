@@ -2019,12 +2019,21 @@ static void ch_cards_knob(uint32_t slot, int32_t s)
         ch_card_cur = (uint8_t)at;
     }
 }
-/* STEPS: KNOB 1 the step, 2 its transpose, 3 the length, 4 semitones or scale degrees */
+/* STEPS: KNOB 1 the step, 2 its transpose, 3 the length, 4 semitones or scale degrees; Tessera MIDI, OCT- held: 2 the
+ * step's chord type, 3 its inversion */
 static void ch_steps_knob(uint32_t slot, int32_t s)
 {
     uint32_t tr = song.sel, at = ch_step_at();
     int32_t d = s > 0 ? 1 : -1;
     if (slot == 0u) ch_step_cur = (uint8_t)clamp((int32_t)at + d, 0, (int32_t)ch_steps_len() - 1);
+#if TESSERA_MIDI_ONLY
+    else if (chs_layer_on()) {                          /* (OCT- held: KNOB 2 the step's TYPE, 3 its INV) */
+        if (slot == 1u || slot == 2u) tessera_chord_sq(tr, at, slot == 2u, d);
+        oct_eat |= 2u;
+        ui.oct_t0 |= 2u;
+        oct_deferred = 0;
+    }
+#endif
     else if (slot == 1u) tessera_chord_step(tr, at, d);
     else if (slot == 2u) tessera_param_set(tr, TX_CH_SLEN, (int32_t)ch_steps_len() + d);
     else tessera_param_set(tr, TX_CH_ODEG, d > 0);
