@@ -1578,6 +1578,9 @@ static void events_block(uint32_t n)
         if (midi_render_timed && (int32_t)(time - midi_render_time) > 0)
             break;
         mi_r++;midi_dispatch_left--;
+#if TESSERA_MIDI_ONLY
+        if (lb_rx(pkt, time)) continue;                /* (LOOPBACK's page open: what comes back is timed, midi_out.c) */
+#endif
         if (status == 0xF2u) {
             if (selected_clock == source) midi_clock_position(d1 | d2 << 7);
         } else if (status >= 0xF8u) {

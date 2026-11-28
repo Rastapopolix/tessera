@@ -2413,6 +2413,27 @@ static void mo_pic_midiin(void)
         mo_text(b, 18, y, ch ? MO_TRK(k) : mo_tdim(k));
     }
 }
+#if TESSERA_MIDI_ONLY
+/* FX > LOOPBACK (midi_out.c lb_*): the notes' and the clock's time back, average and spread, and the spread of the
+ * pulses' intervals, in ms to a tenth; nothing back yet: what to cable. Drawn, it keeps the measuring on */
+static void mo_pic_loop(void)
+{
+    uint32_t r;
+    char b[16];
+    if (fm1_ms - lb.seen >= 600u) lb.live = 0;          /* (opened again: it starts afresh with what goes out next) */
+    lb.seen = fm1_ms ? fm1_ms : 1u;
+    if (!lb.n[0] && !lb.n[1]) {
+        mo_text(LB_ROW[5], 2, 60, MO_INK);
+        mo_text(LB_ROW[6], 2, 72, MO_DIM);
+        return;
+    }
+    for (r = 0; r < 5u; r++) {
+        int on = lb_val(r, b, sizeof b);
+        mo_text(LB_ROW[r], 2, 52 + (int32_t)r * 11, on ? MO_INK : MO_DIM);
+        mo_textr(b, 118, 52 + (int32_t)r * 11, on ? MO_INK : MO_DIM);
+    }
+}
+#endif
 #include "ui_land.c"                                    /* LANDSCAPE: rain on water */
 static void mo_stage_wave(int32_t top, int32_t h, uint16_t c);
 /* the value of the knob turning (KNOB k), with its unit, on the picture's foot row at the right */
@@ -3054,6 +3075,12 @@ static void mo_picture(void)
         mo_pic_system();
         return;
     }
+#if TESSERA_MIDI_ONLY
+    if (pg->scope == SC_GLOBAL && pg->graph == GR_NONE && str_eq(pg->title, "LOOPBACK")) {
+        mo_pic_loop();
+        return;
+    }
+#endif
     if (pg->scope == SC_GLOBAL && pg->graph == GR_NONE && pg->id[0] == G_MIDI) {   /* MIDI IN: the channels */
         mo_pic_midiin();
         return;
@@ -3236,6 +3263,11 @@ static uint32_t mo_signature(void)
         h = (h ^ str_hash(1u, ui.msg)) * 16777619u;
     if (cur_page()->graph == GR_LAND)                   /* LANDSCAPE: the scene, a step on */
         h = (h ^ land_sig()) * 16777619u;
+#if TESSERA_MIDI_ONLY
+    if (cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "LOOPBACK"))   /* (5 a second: the figures, and the
+                                                         * page drawn keeps LOOPBACK measuring, mo_pic_loop) */
+        h = (h ^ fm1_ms / 200u ^ lb.n[0] << 8 ^ lb.n[1] << 20) * 16777619u;
+#endif
     if (cur_page()->scope == SC_GLOBAL && cur_page()->id[1] == G_INFO)   /* SYSTEM: the voices, the CPU */
         h = (h ^ voices_busy() ^ voice_budget() << 6 ^ song.cpu_q8 << 12 ^ song.cpu_peak_q8 << 22 ^
              (ovl.tot_sheds * 31u + ovl.tot_late) << 3) * 16777619u;   /* (.. the overloads since power-on) */

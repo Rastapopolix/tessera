@@ -44,6 +44,7 @@ C64	C 64
 #BAR	# bars
 #MS	# milliseconds
 LIN	linear
+LOOPBACK	loop back
 1 oct	1 octave
 
 # oct	# octaves

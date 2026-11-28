@@ -140,6 +140,11 @@ static int midi_enqueue(uint32_t pkt, uint32_t source)
 #ifdef TESS_PLUGIN_IO
 static void tess_plugin_midi_out(uint32_t pkt);    /* the plugin only (platform/plugin/tess_core.c): to the DAW */
 #endif
+#if TESSERA_MIDI_ONLY
+static uint32_t mo_kind(uint32_t pkt), mo_unsent(void);   /* midi_out.c: the send order, CC thinning */
+static int mo_cc_merge(uint32_t pkt, uint32_t from, uint32_t to);
+static void lb_sent(uint32_t pkt);                 /* midi_out.c: LOOPBACK times what goes out */
+#endif
 static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
 {
 #if CORE_OUT_HOOKS
@@ -154,7 +159,14 @@ static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
         midi_out_q[mo_w % MQ] = pkt;
         RING_PUBLISH();
         mo_w++;
+#if TESSERA_MIDI_ONLY
+        lb_sent(pkt);
+#endif
     }
+#if TESSERA_MIDI_ONLY
+    else if (usb_midi_out_ready() && mo_kind(pkt) == 4u)   /* (full: a CC waiting takes the newest value, midi_out.c) */
+        mo_cc_merge(pkt, mo_unsent(), mo_w);
+#endif
 }
 
 /* ------------------------------------------------------- descriptors --- */

@@ -446,6 +446,11 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     T_(P_MDVEL, "DOUBLE VELOCITY", "The doubled note's velocity, a % of the note's."),
     T_(P_MBEND, "BEND RANGE", "A microtonal scale's notes go out as the nearest semitone and, on a MONO or LEGATO "
                               "track, a pitch bend for the rest: set this to the synth's own bend range (most: 2)."),
+    T_(P_MNUDGE, "NUDGE", "Everything the track sends goes out this many ms later, or earlier below 0, to line up gear "
+                          "that answers late. While a track is earlier, all the other MIDI waits that long instead."),
+    T_(P_MCLKN, "CLOCK NOTES", "The track also sends the clock as notes on its channel, for a MIDI-to-CV module's gates: "
+                               "C2 a short note each 1/4 .. 1/32 or each clock pulse, C#2 held while playing (RUN), D2 "
+                               "at PLAY (RESET). TRANSPOSE moves all three."),
 #endif
     T_(P_CHRD, "CHORD",
         "One key plays a chord: in the scale (DIA3, DIA7; 2NDS, 4THS, 5THS stacked) or a fixed kind (MAJ, MIN, "

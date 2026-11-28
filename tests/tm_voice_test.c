@@ -53,7 +53,7 @@ static void chord(track_t *t, uint32_t vel)       /* C E G, all in one block (a 
 }
 static void fresh(track_t *t, uint32_t voice, uint32_t prio)
 {
-    midi_out_flush(0); drain(); run(64); ngot = 0;
+    midi_out_flush(0); drain(); run(2u * HALF_FRAMES + 64u); ngot = 0;   /* (past the retrigger gap: two halves) */
     t->p[P_VOICE] = (int32_t)voice; t->p[P_PRIO] = (int32_t)prio;
 }
 int main(void)
@@ -148,7 +148,8 @@ int main(void)
         if (!h) mcheck("  the overlap about a millisecond", n == 7u);
     }
     t->p[P_MHUMAN] = 0;
-    /* the retrigger gap: a note started again right after its off (or while it sounds) waits ~1.5 ms after the off */
+    /* the retrigger gap: a note started again right after its off (or while it sounds) waits 1.5 ms after the off, and
+     * for the next half buffer (midi_out.c mfx_gap: a half's blocks go out together) */
     for (uint32_t v = V_POLY; v <= V_MONO; v++) {
         uint32_t i, off_at = ~0u, on_at = ~0u;
         fresh(t, v, 0);
@@ -159,8 +160,9 @@ int main(void)
             if (is_off(&got[i]) && got[i].d1 == 60 && off_at == ~0u) off_at = i;
             if (is_on(&got[i]) && got[i].d1 == 60 && on_at == ~0u) on_at = i;
         }
-        mcheck(v ? "MONO: a repeated note: off, then on 1.5 ms later" : "POLY: a repeated note: off, then on 1.5 ms later",
-               off_at < on_at && on_at != ~0u && got[on_at].at - got[off_at].at >= 64u && got[on_at].at - got[off_at].at <= 64u + 64u);
+        mcheck(v ? "MONO: a repeated note: off, then on a half buffer later" : "POLY: a repeated note: off, then on a half buffer later",
+               off_at < on_at && on_at != ~0u && got[on_at].at - got[off_at].at >= 64u &&
+               got[on_at].at - got[off_at].at <= HALF_FRAMES + 64u);
         ngot = 0;
         midi_out_note(t, 60, 100); drain(); run(4410);                             /* on again while it sounds (a tie) */
         off_at = on_at = ~0u;
@@ -168,7 +170,7 @@ int main(void)
             if (is_off(&got[i]) && got[i].d1 == 60 && off_at == ~0u) off_at = i;
             if (is_on(&got[i]) && got[i].d1 == 60 && on_at == ~0u) on_at = i;
         }
-        mcheck("  on again while sounding: off, then on 1.5 ms later",
+        mcheck("  on again while sounding: off, then on a half buffer later",
                off_at < on_at && on_at != ~0u && got[on_at].at - got[off_at].at >= 64u);
         midi_out_note(t, 60, 0); drain(); run(4410);
         mcheck("  every note ends", balanced());

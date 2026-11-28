@@ -286,8 +286,8 @@ static const param_desc_t TP[P_COUNT] = {
     [P_HV3] = PD("VALUE 3", F_INT, 0, 127, 127),
     [P_HK4] = PD("KNOB 4", F_INT, 0, 127, 0),
     [P_HV4] = PD("VALUE 4", F_INT, 0, 127, 127),
-    [P_FM4_DEC] = PD("DEC", F_TIME, 0, 127, 0),
-    [P_FM4_REL] = PD("REL", F_TIME, 0, 127, 0),
+    [P_MNUDGE] = {"NUDGE", F_INT, -20, 20, 0, 0, "ms"},   /* (TIMING: core.h P_MNUDGE, P_MCLKN) */
+    [P_MCLKN] = {"CLOCK", F_ENUM, 0, TMC_N - 1, 0, (const char *const []){"OFF", "1/4", "1/8", "1/16", "1/32", "PPQN"}, 0},
     [P_FM4_LEVEL] = PD("LVL", F_PCT, 0, 127, 127),
 #else
     FMOP(1), FMOP(2), FMOP(3), FMOP(4),
@@ -803,6 +803,9 @@ static const page_t PAGES[] = {
     {"FEEL", FAM_GLO, SC_TRACK, GR_NONE, {P_MSTRUM, P_MSDIR, P_MVEL, P_MHUMAN}},  /* (ui.c tm_midi_pages) */
     {"VELOCITY", FAM_GLO, SC_TRACK, GR_NONE, {P_MVMIN, P_MVMAX, P_MVCURVE, 0xFF}},
     {"PITCH", FAM_GLO, SC_TRACK, GR_NONE, {P_MDBL, P_MDVEL, P_MRLO, P_MRHI}},
+    {"TIMING", FAM_GLO, SC_TRACK, GR_NONE, {P_MNUDGE, P_MCLKN, 0xFF, 0xFF}},
+    {"LOOPBACK", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the timing measured, MIDI OUT into MIDI IN
+                                                                         * (midi_out.c lb_*, ui_mono.c mo_pic_loop) */
 #endif
     {"PRESETS", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* browser: KNOB 1 LIST, 2 / PRESETS the sounds */
     {"USER", FAM_SAVE, SC_GLOBAL, GR_USER, {0xFF, 0xFF, 0xFF, 0xFF}},       /* user presets: SLOT LOAD ERASE SAVE */
