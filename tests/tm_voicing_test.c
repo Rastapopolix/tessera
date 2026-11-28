@@ -178,6 +178,103 @@ static void bass(void)
     tessera.ch_bassch[0] = 0;
 }
 
+/* the channel note's (last) on went out on, 16: none */
+static uint32_t chan_of(uint32_t note)
+{
+    uint32_t c = 16;
+    for (uint32_t i = 0; i < ln; i++) if (is_on(i) && d1(i) == note) c = st(i) & 15u;
+    return c;
+}
+/* FX > CHANNELS' SPREAD over COUNT channels: CHORD a chord note a channel, ROUND the next free one; MONO stays; a
+ * microtonal POLY track bends each note on its channel */
+static void spread(void)
+{
+    track_t *t = &trk[0];
+    uint32_t i, c[4];
+    midi_reset();
+    tessera.midi_ch[0] = 2;                             /* (channel 2: 1 here) */
+    t->p[P_CHRD] = CH_MAJ7;
+    tessera.ch_rr[0] = TESS_RR_CHORD;
+    tessera.ch_rrn[0] = 4;
+    key(5, 60);
+    CHECK(chan_of(60) == 1u && chan_of(64) == 2u && chan_of(67) == 3u && chan_of(71) == 4u && balanced(),
+          "CHORD over 4: 60 64 67 71 on ch 2 3 4 5 (%u %u %u %u), balanced", chan_of(60) + 1u, chan_of(64) + 1u,
+          chan_of(67) + 1u, chan_of(71) + 1u);
+    midi_reset();
+    tessera.midi_ch[0] = 2;
+    tessera.ch_rrn[0] = 2;
+    key(5, 60);
+    CHECK(chan_of(60) == 1u && chan_of(64) == 2u && chan_of(67) == 1u && chan_of(71) == 2u && balanced(),
+          "CHORD over 2: ch 2 3 2 3");
+    midi_reset();
+    tessera.midi_ch[0] = 2;
+    tessera.ch_rrn[0] = 4;
+    tessera.ch_bass[0] = 1;
+    tessera.ch_bassch[0] = 12;
+    key(5, 60);
+    CHECK(chan_of(48) == 11u && chan_of(60) == 1u && chan_of(64) == 2u && chan_of(71) == 4u && balanced(),
+          "CHORD with BASS on ch 12: the bass there, the chord from ch 2 on");
+    midi_reset();
+    tessera.midi_ch[0] = 2;
+    tessera.ch_bassch[0] = 0;                           /* (BASS on the track's own: counted, ch 2, the root ch 3) */
+    key(5, 60);
+    CHECK(chan_of(48) == 1u && chan_of(60) == 2u && chan_of(67) == 4u && chan_of(71) == 1u && balanced(), "CHORD with BASS SAME: 48 on ch 2, round past 4: 71 on ch 2");
+    tessera.ch_bass[0] = 0;
+
+    midi_reset();                                       /* ROUND: the next free channel */
+    tessera.midi_ch[0] = 2;
+    t->p[P_CHRD] = CH_OFF;
+    tessera.ch_rr[0] = TESS_RR_ROUND;
+    tessera.ch_rrn[0] = 3;
+    for (i = 0; i < 3u; i++) { midi_out_note(t, 60u + i, 100); blocks(50); }
+    midi_out_note(t, 61, 0);
+    blocks(50);
+    midi_out_note(t, 70, 100);                          /* (2, 3, 4 taken, 3 freed: 3) */
+    blocks(50);
+    for (i = 0; i < 4u; i++) c[i] = chan_of(i < 3u ? 60u + i : 70u);
+    midi_out_note(t, 71, 100);                          /* (all busy: the next in turn, 4) */
+    blocks(50);
+    CHECK(c[0] == 1u && c[1] == 2u && c[2] == 3u && c[3] == 2u && chan_of(71) == 3u, "ROUND over 3: ch %u %u %u, then "
+          "the freed %u, then all busy: %u", c[0] + 1u, c[1] + 1u, c[2] + 1u, c[3] + 1u, chan_of(71) + 1u);
+    midi_out_flush(0);
+    blocks(50);
+    CHECK(balanced(), "ROUND: every off on its note's channel");
+    midi_reset();
+    tessera.midi_ch[0] = 2;
+    t->p[P_VOICE] = V_MONO;                             /* MONO: one channel */
+    for (i = 0; i < 3u; i++) { midi_out_note(t, 60u + i, 100); blocks(50); midi_out_note(t, 60u + i, 0); blocks(50); }
+    CHECK(chan_of(60) == 1u && chan_of(61) == 1u && chan_of(62) == 1u && balanced(), "MONO: SPREAD left out");
+    t->p[P_VOICE] = V_POLY;
+
+    midi_reset();                                       /* 19EDO, POLY, ROUND: each note bent on its own channel */
+    tessera.midi_ch[0] = 2;
+    t->p[P_SCALE] = 26;
+    {
+        uint32_t ok = micro_active(t), bends = 0, centred = 1;
+        int32_t bend[16];
+        for (i = 0; i < 16u; i++) bend[i] = 8192;
+        for (i = 0; i < 3u; i++) { midi_out_note(t, 61u + i, 100); blocks(50); }
+        for (i = 0; i < 3u; i++) { midi_out_note(t, 61u + i, 0); blocks(50); }
+        for (i = 0; i < ln; i++) {
+            uint32_t ch = st(i) & 15u;
+            if ((st(i) & 0xF0u) == 0xE0u) { bend[ch] = (int32_t)(d1(i) | d2(i) << 7); bends++; }
+            else if (is_on(i)) {                        /* (its pitch: the semitone and its channel's bend) */
+                int32_t p = (int32_t)d1(i) * 10000 + (bend[ch] - 8192) * 2 * 10000 / 8192, want = micro_pitch(t, (int32_t)(61u + (ch - 1u)));
+                ok &= ch >= 1u && ch <= 3u && p - want <= 150 && want - p <= 150;
+            }
+        }
+        midi_out_flush(0);
+        blocks(50);
+        for (i = 0; i < ln; i++) if ((st(i) & 0xF0u) == 0xE0u) bend[st(i) & 15u] = (int32_t)(d1(i) | d2(i) << 7);
+        for (i = 0; i < 16u; i++) centred &= bend[i] == 8192;
+        CHECK(ok && bends >= 2u && centred && balanced(), "19EDO POLY over 3 channels: each degree at its pitch on its "
+              "own channel (%u bends), all centred after", bends);
+    }
+    t->p[P_SCALE] = 1;
+    tessera.ch_rr[0] = 0;
+    tessera.ch_rrn[0] = 0;
+}
+
 /* DROP2 / DROP3 (VOIC), SPREAD (SCL > CHORD's third knob, TX_CH_SPREAD) */
 static void voicings(void)
 {
@@ -225,6 +322,7 @@ int main(void)
     qualities();
     voicings();
     bass();
+    spread();
     printf(fails ? "tm voicing test: %d FAILED\n" : "tm voicing test: ok\n", fails);
     return fails != 0;
 }

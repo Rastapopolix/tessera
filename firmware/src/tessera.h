@@ -272,6 +272,9 @@ typedef struct {
     /* Tessera MIDI's voicing (SCL > CHORD; chord.c chord_make_as): SPREAD 0..3 octaves, 0 as VOIC leaves it; BASS the
      * chord's root 1..2 octaves below it, 0 none; BASS CH its channel (FX > CHANNELS), 0 the track's, else 1..16 */
     uint8_t          ch_spread[TESSERA_TRACKS], ch_bass[TESSERA_TRACKS], ch_bassch[TESSERA_TRACKS];
+    /* FX > CHANNELS' SPREAD (TESS_RR_*) over ch_rrn channels (2..8, 0: TESS_RR_DEF) from the track's: CHORD a channel a
+     * chord note, ROUND each new note on the next free one (a polysynth with a voice a channel) */
+    uint8_t          ch_rr[TESSERA_TRACKS], ch_rrn[TESSERA_TRACKS];
 #endif
     /* ENERGY (energy.c; the ENERGY page), the project's, not a track's: its slow tide and its rests */
     uint8_t          en_arc;                     /* 0..100: how far the tide swings, 0 off */
@@ -602,6 +605,8 @@ enum {
     TX_CH_SPREAD,                                   /* (0x2BD: SCL > CHORD's SPREAD, 0..3 octaves: chord.c; Tessera MIDI) */
     TX_CH_BASS, TX_CH_BASSCH,                       /* (0x2BE, 0x2BF: its BASS, OFF / 1 / 2 octaves down, and FX >
                                                      * CHANNELS' BASS CH, SAME or 1..16: midi_out.c mo_route) */
+    TX_CH_RR, TX_CH_RRN,                            /* (0x2C0, 0x2C1: FX > CHANNELS' SPREAD, OFF / CHORD / ROUND, over
+                                                     * COUNT 2..8 channels from the track's: midi_out.c mo_route) */
 #endif
     TX_COUNT
 };
@@ -627,7 +632,10 @@ _Static_assert(TESS_FLOURISH && TX_GN_LANE == 0xB5 && TX_GN_RANGE == 0xB6, "para
 _Static_assert(TESS_GEN_FIT && TX_CH_OFS1 == 0xB7 && TX_CH_ODEG == 0xBB && TX_CH_SLEN == 0xBC, "parameter ids are stored: never renumbered");
 #endif
 #if TESSERA_MIDI_ONLY
-_Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD && TX_CH_BASSCH == 0xBF, "parameter ids are stored: never renumbered");
+_Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD && TX_CH_BASSCH == 0xBF && TX_CH_RRN == 0xC1,
+               "parameter ids are stored: never renumbered");
+enum { TESS_RR_OFF, TESS_RR_CHORD, TESS_RR_ROUND };   /* TX_CH_RR (saved: append only) */
+#define TESS_RR_DEF 6u                              /* TX_CH_RRN when 0: six channels (a six-voice synth, a voice a channel) */
 #endif
 /* TX_SEQ_DIR: the order a STEP pattern plays its steps in (seq_dir.c) */
 enum { SEQ_FWD, SEQ_BACK, SEQ_PEND, SEQ_FOLD, SEQ_RAND, SEQ_DRUNK, SEQ_DIRS };

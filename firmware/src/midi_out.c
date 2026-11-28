@@ -575,14 +575,37 @@ static uint8_t mo_bend_n[NTRK], mo_bend_keep, mo_bent;  /* the note it bends + 1
 static uint8_t mo_nch[NTRK][128] TM_POOL;
 #define MO_CH(k, n) mo_nch[k][(n) & 127u]
 #define MO_CH_RE(k, n, ch) mo_nch[k][(n) & 127u]
-/* the channel a POLY track's note goes out on: BASS's note on BASS CH (chord.c chord_out: the chord the track plays
- * now), else the track's channel ch. MONO, LEGATO, UNISON and drum tracks: always ch */
+static uint8_t mo_rr[NTRK];                            /* ROUND: the channel to try first, from the track's */
+static uint16_t mo_chb[16] = {[0 ... 15] = 8192}, mo_chbent[NTRK];   /* SPREAD: each channel's bend sent last; the
+                                                         * channels a track bent, a bit each (centred at its flush) */
+static int mo_spread(const track_t *t, uint32_t k)     /* 1: SPREAD spreads the track's notes */
+{
+    return k < TESSERA_TRACKS && tessera.ch_rr[k] && trk_vmode(t) == V_POLY && !drum_track(t);
+}
+/* the channel a POLY track's note goes out on (ch: the track's): BASS's note on BASS CH (chord.c chord_out: the chord
+ * the track plays now); SPREAD CHORD: the chord's i-th note on ch + i (BASS on its own channel not counted), a note
+ * outside the chord on ch; ROUND: the next of COUNT channels with none of the track's notes on it, else the next.
+ * MONO, LEGATO, UNISON and drum tracks: always ch */
 static uint32_t mo_route(const track_t *t, uint32_t k, uint32_t note, uint32_t ch)
 {
+    uint32_t n, i, j, used = 0;
     if (ch >= 16u || k >= TESSERA_TRACKS || trk_vmode(t) != V_POLY || drum_track(t)) return ch;
-    if (tessera.ch_bassch[k] && chord_out[k].bass && chord_out[k].n && chord_out[k].note[0] == note)
-        return tessera.ch_bassch[k] - 1u;
-    return ch;
+    j = tessera.ch_bassch[k] && chord_out[k].bass;      /* (the bass not counted below) */
+    if (j && chord_out[k].n && chord_out[k].note[0] == note) return tessera.ch_bassch[k] - 1u;
+    if (!tessera.ch_rr[k]) return ch;
+    n = tessera.ch_rrn[k] ? tessera.ch_rrn[k] : TESS_RR_DEF;
+    if (tessera.ch_rr[k] == TESS_RR_CHORD) {
+        for (i = j; i < chord_out[k].n; i++)
+            if (chord_out[k].note[i] == note) return (ch + (i - j) % n) & 15u;
+        return ch;
+    }
+    for (i = 0; i < 128u; i++)                          /* ROUND: the channels in use */
+        if (midi_out_held[k][i >> 5] >> (i & 31u) & 1u && ((mo_nch[k][i] - ch) & 15u) < n)
+            used |= 1u << ((mo_nch[k][i] - ch) & 15u);
+    for (i = 0, j = mo_rr[k] % n; i < n && (used >> j & 1u); i++) j = (j + 1u) % n;
+    if (i == n) j = mo_rr[k] % n;                       /* (all busy: the next anyway) */
+    mo_rr[k] = (uint8_t)((j + 1u) % n);
+    return (ch + j) & 15u;
 }
 #else
 #define MO_CH(k, n) midi_out_chan[k]
@@ -608,6 +631,13 @@ static void midi_out_flush(uint32_t k)
     }
     mo_bent &= (uint8_t)~(1u << (k % NTRK));
     mo_bend_v[k % NTRK] = 8192; mo_bend_n[k % NTRK] = 0;
+    if (mo_chbent[k % NTRK]) {                          /* (SPREAD's channels bent: back to the centre) */
+        mo_owed_bend |= mo_chbent[k % NTRK];
+        for (uint32_t c = 0; c < 16u; c++) if (mo_chbent[k % NTRK] >> c & 1u) mo_chb[c] = 8192;
+        mo_chbent[k % NTRK] = 0;
+        mo_owed_drain();
+    }
+    mo_rr[k % NTRK] = 0;
 #endif
 }
 
@@ -639,7 +669,7 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
     else if (micro_active(t) || micro_chrom(t)) {     /* the nearest semitone, the rest as a bend (MONO) */
         int32_t p = clamp(micro_active(t) ? micro_pitch(t, (int32_t)note) : micro_chrom_pitch(t, note), 0, 1270000),
                 n = (p + 5000) / 10000;
-        if (trk_vmode(t) != V_POLY)
+        if (trk_vmode(t) != V_POLY || mo_spread(t, k))   /* (SPREAD: a POLY note its own channel, so its own bend) */
             bend = (uint32_t)clamp(8192 + (p - n * 10000) * 8192 / ((clamp(t->p[P_MBEND], -1, 22) + 2) * 10000), 0, 16383);
         mo_micro[k][note] = (int8_t)(n - (int32_t)note);
         note = (uint32_t)n;
@@ -676,14 +706,17 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
     if (*w & bit)                                 /* sounding already: it starts again */
         MFX_OFF(k, MO_CH_RE(k, note, ch), (uint32_t)s);
 #if TESSERA_MIDI_ONLY
-    chn = mo_route(t, k, in, ch);                 /* (BASS CH: its own channel; its off follows it, MO_CH) */
+    chn = mo_route(t, k, in, ch);                 /* (BASS CH, SPREAD: its own channel; its off follows it, MO_CH) */
     mo_nch[k][note] = (uint8_t)chn;
-    if (bend != mo_bend_v[k]) {                   /* (sent with the on, just before it: mfx_on) */
+    if (mo_spread(t, k) && chn < 16u) {           /* SPREAD: the bend of the note's channel, before it (mfx_on) */
+        if (bend != mo_chb[chn]) mo_bend_want = bend + 1u, mo_chb[chn] = (uint16_t)bend;
+        if (bend != 8192u) mo_chbent[k] |= (uint16_t)(1u << chn);
+    } else if (bend != mo_bend_v[k]) {            /* (sent with the on, just before it: mfx_on) */
         mo_bend_want = bend + 1u;
         mo_bend_v[k] = (uint16_t)bend;
         if (bend != 8192u) mo_bent |= (uint8_t)(1u << k);
     }
-    mo_bend_n[k] = bend != 8192u ? (uint8_t)(s + 1) : 0u;
+    mo_bend_n[k] = bend != 8192u && !mo_spread(t, k) ? (uint8_t)(s + 1) : 0u;   /* (SPREAD: centred at the flush) */
 #endif
 #if TESSERA_MIDI_ONLY
     MFX_ON(k, chn, (uint32_t)s, vel > 127u ? 127u : vel);

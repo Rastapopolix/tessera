@@ -670,7 +670,9 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 
 /* ------------------------------------------------------------ pages --- */
 #if TESSERA_MIDI_ONLY
-#define TXID_CH_BASSCH 0xBFu                             /* (tessera.h, after this: TX_CH_BASSCH; pid.c checks) */
+#define TXID_CH_BASSCH 0xBFu                             /* (tessera.h, after this: TX_CH_BASSCH ..; pid.c checks) */
+#define TXID_CH_RR 0xC0u
+#define TXID_CH_RRN 0xC1u
 #endif
 enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE, FAM_ARP, FAM_SEQ, FAM_TRK,
        FAM_FX, FAM_COUNT };
@@ -823,7 +825,7 @@ static const page_t PAGES[] = {
     {"VELOCITY", FAM_GLO, SC_TRACK, GR_NONE, {P_MVMIN, P_MVMAX, P_MVCURVE, 0xFF}},
     {"PITCH", FAM_GLO, SC_TRACK, GR_NONE, {P_MDBL, P_MDVEL, P_MRLO, P_MRHI}},
     {"TIMING", FAM_GLO, SC_TRACK, GR_NONE, {P_MNUDGE, P_MCLKN, P_MSCURVE, 0xFF}},
-    {"CHANNELS", FAM_GLO, SC_TMTX, GR_NONE, {0xFF, 0xFF, TXID_CH_BASSCH, 0xFF}},   /* (TX_* ids: midi_out.c mo_route) */
+    {"CHANNELS", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CH_RR, TXID_CH_RRN, TXID_CH_BASSCH, 0xFF}},   /* (TX_* ids: midi_out.c mo_route) */
     {"LOOPBACK", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the timing measured, MIDI OUT into MIDI IN
                                                                          * (midi_out.c lb_*, ui_mono.c mo_pic_loop) */
 #endif

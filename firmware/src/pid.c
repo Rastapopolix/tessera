@@ -104,6 +104,7 @@ _Static_assert(sizeof TX_N_CBY / sizeof TX_N_CBY[0] == TESS_CB_N, "CHORD MOVE BY
 static const char *const TX_N_CHODEG[] = {"ST", "DEG"};
 #if TESSERA_MIDI_ONLY
 static const char *const TX_N_CHBASS[] = {"OFF", "-1 OCT", "-2 OCT"};
+static const char *const TX_N_CHRR[] = {"OFF", "CHORD", "ROUND"};
 static const char *const TX_N_CHBCH[] = {"SAME", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                          "14", "15", "16"};
 #endif
@@ -321,6 +322,8 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_CH_SPREAD] = PE("SPREAD", TX_N_GNRANGE, 0),
     [TX_CH_BASS] = PE("BASS", TX_N_CHBASS, 0),
     [TX_CH_BASSCH] = PE("BASS CH", TX_N_CHBCH, 0),
+    [TX_CH_RR] = PE("SPREAD", TX_N_CHRR, 0),
+    [TX_CH_RRN] = PD("COUNT", F_INT, 2, 8, 6),
 #endif
 };
 
@@ -1056,6 +1059,13 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_CH_BASSCH, "BASS CHANNEL", "The MIDI channel BASS's note goes out on: SAME, the track's own, or 1 to 16. The "
                                      "chords the track makes as it plays (keys, MIDI in, the CHORD generator); notes "
                                      "recorded into steps go out as they are. FX > CHANNELS."),
+    X_(TX_CH_RR, "CHANNEL SPREAD", "Spreads a POLY track's notes over COUNT channels from its own, for a synth with a "
+                                   "voice a channel: CHORD puts each note of a chord on the next channel up (the lowest "
+                                   "on the track's), ROUND each new note on the next channel with nothing playing. A "
+                                   "microtonal scale then bends each note on its own channel. MONO tracks and kits stay "
+                                   "on one channel; ECHO's repeats follow their note. OFF: one channel. FX > CHANNELS."),
+    X_(TX_CH_RRN, "CHANNEL COUNT", "How many channels SPREAD uses, 2 to 8, from the track's own up (past 16: round to "
+                                   "1). FX > CHANNELS."),
 #endif
 #undef FC_KEY_TEXT
 #undef QD_MOVE_TEXT
@@ -1102,7 +1112,8 @@ const pid_entry_t *pid_find(uint32_t pid)
 }
 
 #if TESSERA_MIDI_ONLY
-_Static_assert(TXID_CH_BASSCH == TX_CH_BASSCH, "FX > CHANNELS: its ids (params.c)");
+_Static_assert(TXID_CH_BASSCH == TX_CH_BASSCH && TXID_CH_RR == TX_CH_RR && TXID_CH_RRN == TX_CH_RRN,
+               "FX > CHANNELS: its ids (params.c)");
 static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc) */
 {
     if (pg->graph == GR_CHORD && (slot & 3u) >= 2u) return (slot & 1u) ? TX_CH_BASS : TX_CH_SPREAD;   /* (SCL > CHORD) */
