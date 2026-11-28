@@ -412,6 +412,12 @@ static void help_find(uint32_t k)
     help.name = 0;
     k &= 3u;
     help_tr = song.sel;
+#if TESSERA_MIDI_ONLY
+    if (!ui.home && page_tx(pg, k) != 0xFFu) {         /* (Tessera's own setting on a page: params.c page_tx) */
+        help.pid = (uint16_t)PID_TESS(page_tx(pg, k));
+        return;
+    }
+#endif
     if (!help_inner && list_help_row(&lp, &ls)) {       /* a list (SCL, VOICE ..): KNOB 1 the row, KNOB 2 its value */
         if (k == 1u) {                                  /* (the row's own help, as its page has it) */
             uint8_t was = ui.page;

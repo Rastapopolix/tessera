@@ -9,8 +9,9 @@
  *        #852): the scale's 2nds (three neighbouring degrees), 4ths or 5ths (four tones) stacked as DIA stacks
  *        its 3rds, in key, a microtonal scale's own degrees too. Older firmware plays their root alone.
  *   VOIC CLOSE (root position); OPEN (the second tone an octave up: 1-5-3); INV1 / INV2 (the lowest tone, then
- *        the next, an octave up); +OCT (the root an octave down added; a seventh drops its fifth). At most
- *        CHORD_MAX notes, notes outside 0..127 left out.
+ *        the next, an octave up); +OCT (the root an octave down added; a seventh drops its fifth); Tessera MIDI's
+ *        DROP2 / DROP3 (the second / third tone from the top an octave down). At most CHORD_MAX notes, notes
+ *        outside 0..127 left out. Tessera MIDI's SPREAD (TX_CH_SPREAD) then opens the voicing over 1..3 octaves.
  * The key is mapped first (kb_map: QNT SNAP / WHITE, TRN, the octave), the chord is built on the note it gives.
  * MONO / LEGATO / UNISON parts play the chord's root only; a kit (the DRUM engine, SAMPLE PERC, slices: an
  * engine that maps the keys itself) ignores CHRD. Every source keeps the notes it started (kb_chord for a
@@ -39,7 +40,11 @@ enum { CH_OFF, CH_DIA3, CH_DIA7, CH_MAJ, CH_MIN, CH_DOM7, CH_MAJ7, CH_MIN7, CH_S
 #define CH_STACKED(m) ((m) >= CH_2NDS)
 #define CH_SHAPE(m) CHORD_SHAPE[(m) - CH_MAJ]
 #endif
+#if TESSERA_MIDI_ONLY
+enum { VC_CLOSE, VC_OPEN, VC_INV1, VC_INV2, VC_BASS, VC_DROP2, VC_DROP3 };   /* (saved: append only) */
+#else
 enum { VC_CLOSE, VC_OPEN, VC_INV1, VC_INV2, VC_BASS };
+#endif
 #define MCHORD_N 24u                     /* MIDI notes held as chords at once (more: their root alone) */
 
 static const int8_t CHORD_SHAPE[CH_MAJ6 + 1 - CH_MAJ][CHORD_MAX] = {
@@ -173,6 +178,14 @@ static uint32_t chord_make_as(const track_t *t, uint32_t mode, uint32_t root, ui
         iv[0] = -period;
         n++;
         break;
+#if TESSERA_MIDI_ONLY
+    case VC_DROP2:                                      /* the second tone from the top an octave down (DROP3: the
+                                                         * third), a three-note chord's DROP3 as DROP2 */
+    case VC_DROP3:
+        if (n >= 3u)
+            iv[n - (t->p[P_VOIC] == VC_DROP3 && n >= 4u ? 3u : 2u)] -= period;
+        break;
+#endif
     default:
         break;
     }
@@ -182,6 +195,14 @@ static uint32_t chord_make_as(const track_t *t, uint32_t mode, uint32_t root, ui
             iv[j] = iv[j - 1u];
             iv[j - 1u] = x;
         }
+#if TESSERA_MIDI_ONLY
+    {   /* SPREAD (TX_CH_SPREAD): the voicing opened over 1..3 octaves more, the lowest tone stays, the top one goes up
+         * them all, those between in proportion (a half rounded down) */
+        uint32_t s = trk_index(t) < TESSERA_TRACKS ? tessera.ch_spread[trk_index(t)] : 0u;
+        for (i = 1; s && n > 1u && i < n; i++)
+            iv[i] += period * (int32_t)((2u * i * s + n - 2u) / (2u * (n - 1u)));
+    }
+#endif
     for (i = 0; i < n && m < CHORD_MAX; i++) {          /* inside 0..127, each note once */
         x = r + iv[i];
         if (x < 0 || x > 127 || (m && out[m - 1u] == (uint8_t)x))

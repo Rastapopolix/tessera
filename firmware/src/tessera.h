@@ -268,6 +268,10 @@ typedef struct {
     int8_t           ch_stp[TESSERA_TRACKS][TESS_CH_SLEN];   /* -12..12 */
     uint8_t          ch_at[TESSERA_TRACKS], ch_nx[TESSERA_TRACKS];
 #endif
+#if TESSERA_MIDI_ONLY
+    /* Tessera MIDI's voicing (SCL > CHORD; chord.c chord_make_as): SPREAD 0..3 octaves, 0 as VOIC leaves it */
+    uint8_t          ch_spread[TESSERA_TRACKS];
+#endif
     /* ENERGY (energy.c; the ENERGY page), the project's, not a track's: its slow tide and its rests */
     uint8_t          en_arc;                     /* 0..100: how far the tide swings, 0 off */
     uint8_t          en_rests;                   /* 0..100: how often the notes rest, 0 off */
@@ -593,6 +597,9 @@ enum {
     TX_CH_ODEG,                                     /* 0x2BB: in semitones or degrees; an 8-track build's) */
     TX_CH_SLEN,                                     /* 0x2BC: CHORD MOVE BY STEPS' length, 1..16 strikes */
 #endif
+#if TESSERA_MIDI_ONLY
+    TX_CH_SPREAD,                                   /* (0x2BD: SCL > CHORD's SPREAD, 0..3 octaves: chord.c; Tessera MIDI) */
+#endif
     TX_COUNT
 };
 _Static_assert(TX_TW_HOLD == 0x91 && TX_FC_KEYC == 0x93 && TX_SUB_SPLIT_HOW == 0x95 && TX_TW_FRHY == 0x97 &&
@@ -615,6 +622,9 @@ _Static_assert(TESS_FLOURISH && TX_GN_LANE == 0xB5 && TX_GN_RANGE == 0xB6, "para
 #endif
 #if TESS_CH_NOTES
 _Static_assert(TESS_GEN_FIT && TX_CH_OFS1 == 0xB7 && TX_CH_ODEG == 0xBB && TX_CH_SLEN == 0xBC, "parameter ids are stored: never renumbered");
+#endif
+#if TESSERA_MIDI_ONLY
+_Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD, "parameter ids are stored: never renumbered");
 #endif
 /* TX_SEQ_DIR: the order a STEP pattern plays its steps in (seq_dir.c) */
 enum { SEQ_FWD, SEQ_BACK, SEQ_PEND, SEQ_FOLD, SEQ_RAND, SEQ_DRUNK, SEQ_DIRS };

@@ -42,7 +42,11 @@ static const char *const N_CHRD[] = {"OFF", "DIA3", "DIA7", "MAJ", "MIN", "DOM7"
                                             , "9TH", "11TH", "13TH", "MIN9", "DIM", "AUG", "M7B5", "6/9"
 #endif
                                             };   /* CH_OFF .. CH_5THS, TM: .. CH_69 (chord.c; saved: append only) */
-static const char *const N_VOIC[] = {"CLOSE", "OPEN", "INV1", "INV2", "+OCT"};   /* VC_CLOSE .. VC_BASS */
+static const char *const N_VOIC[] = {"CLOSE", "OPEN", "INV1", "INV2", "+OCT"
+#if TESSERA_MIDI_ONLY
+                                     , "DROP2", "DROP3"
+#endif
+                                     };   /* VC_CLOSE .. VC_BASS, TM: .. VC_DROP3 (saved: append only) */
 static const char *const N_VOICE[] = {"POLY", "MONO", "LEG", "UNI"};   /* V_POLY .. V_UNISON */
 static const char *const N_GLMODE[] = {"RATE", "TIME"};
 static const char *const N_PRIO[] = {"LAST", "LOW", "HIGH"};
@@ -722,7 +726,8 @@ static const page_t PAGES[] = {
     {"SCALES", FAM_SCL, SC_TRACK, GR_SCALE_PICKER, {0xFF, P_SCALE, P_ROOT, P_QUANT}},
     {"SCL", FAM_SCL, SC_TRACK, GR_SCALE, {P_ROOT, 0xFF, P_QUANT, P_TRANS}}, /* K2: scale favorite */
     {"KEY", FAM_SCL, SC_GLOBAL, GR_KEYLINK, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: KEY LINK, a row of SCL's list */
-    {"CHORD", FAM_SCL, SC_TRACK, GR_CHORD, {P_CHRD, P_VOIC, 0xFF, 0xFF}},   /* SCL again: the chord keys (chord.c) */
+    {"CHORD", FAM_SCL, SC_TRACK, GR_CHORD, {P_CHRD, P_VOIC, 0xFF, 0xFF}},   /* SCL again: the chord keys (chord.c);
+                                                                          * Tessera MIDI's SPREAD third (page_tx) */
     {"MPC", FAM_SCL, SC_TRACK, GR_NONE, {P_MPCDEG, 0xFF, 0xFF, 0xFF}},   /* the degree of pad H02: a row of SCL's list
                                                                           * (QNT MPC only), not a page of its own */
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
@@ -950,12 +955,22 @@ static uint32_t page_id(const page_t *pg, uint32_t slot)
 {
     return gen_pattern_page(pg) ? GEN_PATTERN_ID[slot & 3u] : pg->id[slot & 3u];
 }
+#if TESSERA_MIDI_ONLY
+/* Tessera MIDI: a page's column that is one of Tessera's own settings (TX_*, the selected track's), else 0xFF (pid.c
+ * page_tx). page_desc shows a copy of it (tmx_cell), ui_input.c edit_param writes it back */
+static uint32_t page_tx(const page_t *pg, uint32_t slot);
+static const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **valp);   /* (pid.c) */
+static int16_t tmx_cell[4];
+#endif
 static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
 {
     uint32_t id = page_id(pg, slot);
 #if TESSERA_MIDI_ONLY
     if (pg->scope == SC_TMHOME || pg->scope == SC_TMKNOBS)
         return tmk_desc(pg, slot, valp);
+    if ((id = page_tx(pg, slot)) != 0xFFu)
+        return page_tx_desc(id, slot, valp);
+    id = page_id(pg, slot);
 #endif
     if (pg->scope == SC_ORACLE)
         return or_page_desc(pg, slot, valp);

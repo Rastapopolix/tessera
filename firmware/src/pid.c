@@ -312,6 +312,9 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_CH_ODEG] = PE("IN", TX_N_CHODEG, 0),
     [TX_CH_SLEN] = PD("STEPS", F_INT, 1, 16, 4),
 #endif
+#if TESSERA_MIDI_ONLY
+    [TX_CH_SPREAD] = PE("SPREAD", TX_N_GNRANGE, 0),
+#endif
 };
 
 #if MELODEE_HELP_PACKED                          /* the texts stay here, tools/gen_help.py packs them */
@@ -1036,6 +1039,11 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                   "of a chord (any HIT but HOLD) takes the next one, from PLAY and round. Set them "
                                   "on the STEPS page, in semitones or scale degrees (IN); 0 leaves a strike as it is."),
 #endif
+#if TESSERA_MIDI_ONLY
+    X_(TX_CH_SPREAD, "CHORD SPREAD", "Opens a chord over 1 to 3 octaves more: its lowest note stays, its top note goes up "
+                                     "them all, the notes between in proportion. After VOIC; OFF leaves the chord as VOIC "
+                                     "makes it. SCL > CHORD."),
+#endif
 #undef FC_KEY_TEXT
 #undef QD_MOVE_TEXT
 #undef QD_EVERY_TEXT
@@ -1079,6 +1087,20 @@ const pid_entry_t *pid_find(uint32_t pid)
     }
     return 0;
 }
+
+#if TESSERA_MIDI_ONLY
+static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc) */
+{
+    if (pg->graph == GR_CHORD && (slot & 3u) == 2u) return TX_CH_SPREAD;   /* (SCL > CHORD: SPREAD) */
+    return 0xFFu;
+}
+static const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **valp)
+{
+    tmx_cell[slot & 3u] = (int16_t)tessera_param_get(song.sel % TESSERA_TRACKS, x);
+    *valp = &tmx_cell[slot & 3u];
+    return &TX_DESC[x];
+}
+#endif
 
 const param_desc_t *pid_desc(uint32_t pid, uint32_t tr)
 {

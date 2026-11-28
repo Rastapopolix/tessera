@@ -3569,6 +3569,9 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
     case TX_CH_ODEG: return tessera.ch_odeg[tr];
     case TX_CH_SLEN: return tessera.ch_slen[tr] ? tessera.ch_slen[tr] : (int32_t)TESS_CH_SDEF;
 #endif
+#if TESSERA_MIDI_ONLY
+    case TX_CH_SPREAD: return tessera.ch_spread[tr];
+#endif
     case TX_ACC_LIMIT: return tessera.acc_limit[tr] ? tessera.acc_limit[tr] : (int32_t)TESS_ACC_LIMIT_DEF;
     case TX_FC_FORM: return tessera.fc_form;            /* (form chaining's: the project's, whichever track) */
     case TX_FC_PHRASE: return tessera.fc_phrase;
@@ -3788,6 +3791,9 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
         tessera.ch_ofs[tr][x - TX_CH_OFS1] = (int8_t)tess_clampi(v, -12, 12); return;
     case TX_CH_ODEG: tessera.ch_odeg[tr] = (uint8_t)tess_clampi(v, 0, 1); return;
     case TX_CH_SLEN: tessera.ch_slen[tr] = (uint8_t)tess_clampi(v, 1, TESS_CH_SLEN); return;
+#endif
+#if TESSERA_MIDI_ONLY
+    case TX_CH_SPREAD: tessera.ch_spread[tr] = (uint8_t)tess_clampi(v, 0, 3); return;
 #endif
     case TX_SUB_HUMAN: tessera.sub_human[tr] = (uint8_t)tess_clampi(v, 0, (int32_t)TESS_HUMAN_MS); return;
     case TX_ACC_LIMIT: tessera.acc_limit[tr] = (uint8_t)tess_clampi(v, 1, (int32_t)TESS_ACC_LIMIT); return;

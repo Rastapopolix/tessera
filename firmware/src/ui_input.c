@@ -1376,6 +1376,10 @@ static void edit_param(uint32_t slot, int32_t steps)
         TSEL->p[TMK_ASG[slot & 3u]] = (int16_t)v;
         return;
     }
+    if (vp == &tmx_cell[slot & 3u]) {                   /* (a copy: params.c page_tx) */
+        tessera_param_set(song.sel % TESSERA_TRACKS, page_tx(pg, slot), v);
+        return;
+    }
     if (pg->scope == SC_TMHOME && vp == &tmk_cell[slot & 3u]) {
         TSEL->p[TMK_VAL[slot & 3u]] = (int16_t)(v ^ TMK_XOR);
         tm_knob_send(TSEL, tmk_what(TSEL, slot), (uint32_t)v);
