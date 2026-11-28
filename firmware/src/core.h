@@ -96,7 +96,9 @@ static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with th
 #endif
 #define NSTEP 64
 #define NPAT 8u
+#ifndef HALF_FRAMES                /* (Tessera MIDI's build may halve it: TESSERA_MIDI_HALF=64, BUILDING.md) */
 #define HALF_FRAMES 128          /* I2S half buffer: 2.9 ms at 44.1 kHz (a key waits 0..1 half, then plays 1 half later) */
+#endif
 /* SLICE retired. Keep its stored engine number reserved. */
 #ifdef MELODEE_SLICE
 #undef MELODEE_SLICE
