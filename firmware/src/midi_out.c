@@ -43,7 +43,10 @@ static uint32_t midi_out_channel(const track_t *t)
  * start again until it did (its on is dropped instead). STOP then ends with All Notes Off (CC 123) on each channel the
  * tracks played on since START, owed the same way. */
 static uint32_t mo_owed[16][4];                         /* the offs owed, a bit each, by channel */
-static uint16_t mo_owed_n, mo_owed_ano, mo_used;       /* how many; CC 123 owed; the channels played on, a bit each */
+static uint16_t mo_owed_n, mo_used;                     /* how many; the channels played on, a bit each */
+static uint16_t mo_owed_cc[3];                          /* MO_CC[i] owed, a bit a channel */
+static const uint8_t MO_CC[3] = {123, 120, 121};        /* All Notes Off, All Sound Off, Reset All Controllers */
+#define mo_owed_ano (mo_owed_cc[0] | mo_owed_cc[1] | mo_owed_cc[2])
 static int mo_room(void) { return !usb_midi_out_ready() || mo_w - mo_r < MQ; }   /* (nowhere to go: nothing owed) */
 
 static void mo_owed_drain(void)
@@ -58,12 +61,13 @@ static void mo_owed_drain(void)
                 mo_owed[c][w] &= mo_owed[c][w] - 1u;
                 mo_owed_n--;
             }
-    for (c = 0; c < 16u && mo_owed_ano; c++)
-        if (mo_owed_ano >> c & 1u) {
-            if (!mo_room()) return;
-            midi_out_event(0x0Bu | (0xB0u | c) << 8 | 123u << 16);
-            mo_owed_ano &= (uint16_t)~(1u << c);
-        }
+    for (w = 0; w < 3u; w++)
+        for (c = 0; c < 16u && mo_owed_cc[w]; c++)
+            if (mo_owed_cc[w] >> c & 1u) {
+                if (!mo_room()) return;
+                midi_out_event(0x0Bu | (0xB0u | c) << 8 | (uint32_t)MO_CC[w] << 16);
+                mo_owed_cc[w] &= (uint16_t)~(1u << c);
+            }
 }
 
 static void midi_out_send(uint32_t ch, uint32_t note, uint32_t vel)   /* vel 0: the note-off */
@@ -84,7 +88,7 @@ static void midi_out_send(uint32_t ch, uint32_t note, uint32_t vel)   /* vel 0: 
 
 static void midi_out_all_notes_off(void)                /* (STOP: after the offs) */
 {
-    mo_owed_ano |= mo_used;
+    mo_owed_cc[0] |= mo_used;
     mo_used = 0;
     mo_owed_drain();
 }
@@ -99,8 +103,10 @@ static void midi_out_send(uint32_t ch, uint32_t note, uint32_t vel)   /* vel 0: 
 /* Tessera MIDI's MIDI FX, a track's (MIDI FX / MIDI FX 2 under the FX button; core.h P_MECHO ..). Every note the
  * track sends passes here (midi_out_note): VEL fixes its velocity, HUMAN plays it up to 20 ms late and up to 20
  * softer or harder, STRUM spreads a chord's notes (those starting in one block) by its ms, UP, DOWN or at random, and
- * ECHO repeats it every TIME (a beat's 1/32 .. 1/4), each repeat FADE % softer and PITCH semitones on, a repeat as
- * long as half the TIME. A note's off goes out after its on, as late as the on went. The queue: 96 events; full, a
+ * ECHO repeats it every TIME (a beat's 1/32 .. 1/4, or 10 .. 500 ms), each repeat FADE % softer and PITCH semitones on, a repeat as
+ * long as half the TIME. A note's off goes out after its on, as late as the on went; a note started again right
+ * after its off (a repeated or tied step) waits 1.5 ms after it, so the envelope on the other side fires again (an
+ * off and an on in one USB packet are one event to many synths). The queue: 96 events; full, a
  * repeat is dropped, never an off. STOP, a channel or TRANSPOSE change (midi_out_flush) sends the offs waiting and
  * drops the notes not out yet */
 #define MFX_Q 96u
@@ -110,7 +116,12 @@ static uint32_t mfx_n, mfx_now;                         /* events waiting; the s
 static uint16_t mfx_late[NTRK][128];                    /* each note's on went out this late, ms, rounded up (its off too) */
 typedef struct { uint8_t ch, note, vel, off; } mfx_pend_t;
 static mfx_pend_t mfx_pend[NTRK][8];                    /* STRUM: this block's new notes, spread at its end */
-static uint8_t mfx_npend[NTRK];
+static uint8_t mfx_npend[NTRK], mfx_legato;           /* mfx_legato: the off being sent is LEGATO's, ending the
+                                                         * note before the one just started (midi_out.c mo_mono_to) */
+static uint32_t mfx_gone[2][NTRK][4];                  /* the notes whose off went out this block and the one
+                                                         * before, a bit each: their next on waits (MFX_GAP) */
+#define MFX_GAP 66u                                     /* 1.5 ms between a note's off and its next on */
+static uint32_t mfx_last[NTRK];                         /* the latest note on went out this late, samples (HUMAN's) */
 static uint32_t mfx_rnd(void) { static uint32_t x = 0x2545F491u; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return x; }
 static uint32_t mfx_ms(uint32_t ms) { return ms * 441u / 10u; }   /* (44.1 kHz) */
 static uint16_t mfx_late_ms(uint32_t late) { late = (late * 10u + 440u) / 441u; return (uint16_t)(late > 65535u ? 65535u : late); }
@@ -136,7 +147,10 @@ static void mfx_on_at(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel, uint
     const track_t *t = &trk[k];
     uint32_t r = (uint32_t)clamp(t->p[P_MECHO], 0, 8), i;
     static const uint8_t TIME24[8] = {3, 4, 6, 8, 9, 12, 18, 24};   /* a beat's 24ths: 1/32 16T 1/16 8T 16D 1/8 8D 1/4 */
-    uint32_t step = seq_beat_samples() * TIME24[clamp(t->p[P_METIME], 0, 7)] / 24u;
+    static const uint16_t MFX_MS[12] = {10, 20, 30, 40, 50, 75, 100, 150, 200, 300, 400, 500};   /* then ms, whatever
+                                                                                                * the tempo */
+    uint32_t ti = (uint32_t)clamp(t->p[P_METIME], 0, 19);
+    uint32_t step = ti < 8u ? seq_beat_samples() * TIME24[ti] / 24u : mfx_ms(MFX_MS[ti - 8u]);
     int32_t v = (int32_t)vel, n = (int32_t)note;
     mfx_late[k][note & 127u] = mfx_late_ms(late);
     mfx_put(k, ch, note, vel, late);
@@ -159,6 +173,11 @@ static void mfx_on(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel)
         v += (int32_t)(mfx_rnd() % (2u * (h * 20u / 100u) + 1u)) - (int32_t)(h * 20u / 100u);
     }
     v = clamp(v, 1, 127);
+    if ((mfx_gone[0][k][(note >> 5) & 3u] | mfx_gone[1][k][(note >> 5) & 3u]) >> (note & 31u) & 1u
+        && late < mfx_ms(mfx_late[k][note & 127u]) + MFX_GAP)   /* its off just went: a gap, so the envelope
+                                                                  * on the other side starts again */
+        late = mfx_ms(mfx_late[k][note & 127u]) + MFX_GAP;
+    mfx_last[k] = late;
     if (t->p[P_MSTRUM] > 0 && mfx_npend[k] < 8u) {     /* STRUM: spread at the block's end (mfx_tick) */
         mfx_pend_t *p = &mfx_pend[k][mfx_npend[k]++];
         p->ch = (uint8_t)ch; p->note = (uint8_t)note; p->vel = (uint8_t)v; p->off = 0;
@@ -173,7 +192,11 @@ static void mfx_off(uint32_t k, uint32_t ch, uint32_t note)
     uint32_t i;
     for (i = 0; i < mfx_npend[k]; i++)                   /* its on not out yet (STRUM): it ends right after it */
         if (mfx_pend[k][i].note == note) { mfx_pend[k][i].off = 1; return; }
-    mfx_put(k, ch, note, 0, mfx_ms(mfx_late[k][note & 127u]));
+    i = mfx_ms(mfx_late[k][note & 127u]);
+    mfx_gone[0][k][(note >> 5) & 3u] |= 1u << (note & 31u);
+    if (mfx_legato && i < mfx_last[k] + mfx_ms(1u))     /* LEGATO: after the new note's on, whatever HUMAN did */
+        i = mfx_last[k] + mfx_ms(1u);
+    mfx_put(k, ch, note, 0, i);
 }
 
 /* a track's waiting notes: the offs out now, the ons dropped (midi_out_flush) */
@@ -214,6 +237,8 @@ static void mfx_tick(uint32_t n)
             if (p->off) mfx_put(k, p->ch, p->note, 0, late + mfx_ms(10u));
         }
     }
+    memcpy(mfx_gone[1], mfx_gone[0], sizeof mfx_gone[0]);
+    memset(mfx_gone[0], 0, sizeof mfx_gone[0]);
     mfx_now += n;
     for (i = 0, j = 0; i < mfx_n; i++) {                /* due: out, in the order they were queued */
         if ((int32_t)(mfx_now - mfx_q[i].due) >= 0) midi_out_send(mfx_q[i].ch, mfx_q[i].note, mfx_q[i].vel);
@@ -311,11 +336,17 @@ static void tm_mod_tick(uint32_t n)                     /* (mix.c mix_block, eac
 #define MFX_OFF(k, ch, note) midi_out_send(ch, note, 0)
 #endif
 
+#if TESSERA_MIDI_ONLY
+static uint8_t mo_mono[NTRK][8], mo_mono_n[NTRK], mo_mono_out[NTRK], mo_mono_vel[NTRK];   /* VOICE MONO over MIDI
+                                                         * (midi_out_note): the notes held, the one out + 1, its velocity */
+#endif
+
 /* every note track k still has on goes off */
 static void midi_out_flush(uint32_t k)
 {
 #if TESSERA_MIDI_ONLY
     mfx_purge(k);
+    mo_mono_n[k % NTRK] = 0; mo_mono_out[k % NTRK] = 0;
 #endif
     for (uint32_t w = 0; w < 4u; w++)
         for (uint32_t b = midi_out_held[k][w]; b; b &= b - 1u)
@@ -335,7 +366,11 @@ static uint32_t midi_out_map(uint32_t dm, uint32_t note)
 }
 static uint8_t midi_out_dm[NTRK];                        /* the DRUM MAP the notes held went out with */
 
+#if TESSERA_MIDI_ONLY
+static void midi_out_note1(const track_t *t, uint32_t note, uint32_t vel)   /* (midi_out_note: MONO's choice first) */
+#else
 static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
+#endif
 {
     uint32_t k = trk_index(t), ch = midi_out_channel(t), bit, *w;
     uint32_t dm = k < TESSERA_TRACKS && (drum_track(t) || tessera.mode[k] == TESS_ENG_GRIDS) ? tessera.midi_dmap[k] : 0u;
@@ -365,6 +400,81 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
     *w |= bit;
 }
 
+#if TESSERA_MIDI_ONLY
+/* VOICE MONO / LEGATO / UNISON over MIDI: one note at a time. The notes held are a stack (as voice.c's mono_stack, kept
+ * here: MIDI OUT's notes are not the voices'); PRIO LAST / LOW / HIGH picks the one that sounds. A new winner ends the
+ * old note first in MONO, just after its own on in LEGATO and UNISON (an overlap: a mono synth glides, its envelope
+ * goes on); a released winner hands over to the next held note. A drum track (VOICE does not apply) plays
+ * every note */
+static uint32_t mo_mono_pick(uint32_t k, uint32_t prio)
+{
+    uint32_t i, n = mo_mono[k][mo_mono_n[k] - 1u];
+    for (i = 0; i < mo_mono_n[k]; i++)
+        if (prio == 1u ? mo_mono[k][i] < n : prio == 2u && mo_mono[k][i] > n)
+            n = mo_mono[k][i];
+    return n;
+}
+
+static void mo_mono_drop(uint32_t k, uint32_t note)
+{
+    uint32_t i, j = 0;
+    for (i = 0; i < mo_mono_n[k]; i++)
+        if (mo_mono[k][i] != note) mo_mono[k][j++] = mo_mono[k][i];
+    mo_mono_n[k] = (uint8_t)j;
+}
+
+static void mo_mono_to(const track_t *t, uint32_t k, uint32_t from, uint32_t to, uint32_t vel)   /* from + 1, 0: none */
+{
+    if (from && trk_vmode(t) != V_MONO) {               /* LEGATO / UNISON: the new note on first, the old one's off a
+                                                         * millisecond after it, so a mono synth on the other side glides */
+        midi_out_note1(t, to, vel);
+        mfx_legato = 1;
+        midi_out_note1(t, from - 1u, 0);
+        mfx_legato = 0;
+        return;
+    }
+    if (from) midi_out_note1(t, from - 1u, 0);
+    midi_out_note1(t, to, vel);
+}
+
+static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
+{
+    uint32_t k = trk_index(t) % NTRK, out, want;
+    if (trk_vmode(t) == V_POLY) {                       /* (a mode change: the stack starts afresh) */
+        mo_mono_n[k] = 0; mo_mono_out[k] = 0;
+        midi_out_note1(t, note, vel);
+        return;
+    }
+    note &= 127u;
+    out = mo_mono_out[k];
+    if (vel) {
+        mo_mono_drop(k, note);
+        if (mo_mono_n[k] >= sizeof mo_mono[k]) mo_mono_drop(k, mo_mono[k][0]);   /* (full: the oldest goes) */
+        mo_mono[k][mo_mono_n[k]++] = (uint8_t)note;
+        mo_mono_vel[k] = (uint8_t)(vel > 127u ? 127u : vel);
+        want = mo_mono_pick(k, (uint32_t)t->p[P_PRIO]);
+        if (out == want + 1u && want != note)
+            return;                                     /* LOW / HIGH: this note does not win */
+        mo_mono_to(t, k, out == want + 1u ? 0u : out, want, vel);   /* (the same note again: it starts again) */
+        mo_mono_out[k] = (uint8_t)(want + 1u);
+        return;
+    }
+    mo_mono_drop(k, note);
+    if (out != note + 1u) {
+        midi_out_note1(t, note, 0);                     /* (not the one sounding: nothing out, or a note from before) */
+        return;
+    }
+    if (!mo_mono_n[k]) {
+        midi_out_note1(t, note, 0);
+        mo_mono_out[k] = 0;
+        return;
+    }
+    want = mo_mono_pick(k, (uint32_t)t->p[P_PRIO]);     /* back to a note still held */
+    mo_mono_to(t, k, out, want, mo_mono_vel[k]);
+    mo_mono_out[k] = (uint8_t)(want + 1u);
+}
+#endif
+
 /* voice.c trk_note_on / trk_note_off: the sequencer's notes (ALL) */
 static void midi_out_on(const track_t *t, uint32_t note, uint32_t vel)
 {
@@ -388,8 +498,14 @@ static void midi_out_key(const track_t *t, uint32_t note, uint32_t vel)
 
 static int midi_out_clock_on(void) { return settings_clock_out && !midi_clock.mode; }
 
+#if TESSERA_MIDI_ONLY
+static void cord_mix_resend(void);                      /* cord.c: MIXER LEVEL / PAN out again (CC 7 / 10) */
+#endif
 static void midi_out_start(void)
 {
+#if TESSERA_MIDI_ONLY
+    cord_mix_resend();
+#endif
     midi_out_clk = ~0u;
     midi_out_clk_live = (uint8_t)midi_out_clock_on();
     if (midi_out_clk_live)
@@ -408,6 +524,23 @@ static void midi_out_stop(void)
         midi_out_event(0x0Fu | 0xFCu << 8);
     midi_out_clk_live = 0;
 }
+
+#if TESSERA_MIDI_ONLY
+/* MIDI PANIC (STOP held on, GLO + PLAY while stopped: ui_input.c, ui_layer.c): every track lets go of its notes (their
+ * offs, the MIDI FX queue's), then All Notes Off, All Sound Off and Reset All Controllers (CC 123, 120, 121) on all
+ * 16 channels, for notes and pedals this firmware never sent too (MIDI IN thru, another sequencer); owed as the offs
+ * are, so a slow device gets them all. MIXER LEVEL / PAN (CC 7 / 10, which 121 leaves) go out again */
+static void midi_out_panic(void)
+{
+    uint32_t k;
+    for (k = 0; k < NTRK; k++)
+        trk_all_off(&trk[k]);
+    mo_used = 0;
+    mo_owed_cc[0] = mo_owed_cc[1] = mo_owed_cc[2] = 0xFFFFu;
+    mo_owed_drain();
+    cord_mix_resend();
+}
+#endif
 
 /* seq_advance: n samples played (beat: a beat's); the first pulse on START's block, then every 1/PPQN beat.
  * CLOCK OUT turned off while playing sends STOP; turned on, it waits for the next START */
