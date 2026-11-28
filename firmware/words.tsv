@@ -42,6 +42,7 @@ C64	C 64
 
 # bar	# bars
 #BAR	# bars
+#MS	# milliseconds
 1 oct	1 octave
 
 # oct	# octaves
@@ -134,6 +135,11 @@ DECY	decay
 DRV	drive
 DTN	detune
 DTUN	detune
+VCE	voice
+CP	clap
+EXP	exponential
+DNB	drum and bass
+DEG	degrees
 FB	feedback
 CONSTL	constellation
 MLVL	modulator level
