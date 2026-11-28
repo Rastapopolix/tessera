@@ -113,6 +113,13 @@ static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with th
 #ifndef TESSERA_MIDI_ONLY
 #define TESSERA_MIDI_ONLY 0      /* Tessera MIDI (tools/build.py): no sound; the sequencer, generators and MIDI only */
 #endif
+/* Tessera MIDI's per-note tables go in the pool: its static RAM is nearly full, and without voices and FX most of
+ * the pool is free. Zeroed at boot like .bss (main.c), so only for tables that start at 0 */
+#if TESSERA_MIDI_ONLY
+#define TM_POOL __attribute__((section(".pool")))
+#else
+#define TM_POOL
+#endif
 /* the version as the screen shows it (the splash, ABOUT): Tessera MIDI's marked, so a screenshot or a report says which
  * firmware; MELODEE_VERSION itself (the editor's and the console's, the installer's) stays the plain number */
 #if TESSERA_MIDI_ONLY
