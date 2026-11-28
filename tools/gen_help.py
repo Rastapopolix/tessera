@@ -102,6 +102,7 @@ def page_texts():
     src = re.sub(r"/\*.*?\*/", lambda m: " " * len(m.group(0)), src, flags=re.S)
     begin = src.index("static const help_t HELP_PAGE[HP_COUNT] = {")
     body = src[begin:src.index("\n};", begin)]
+    body = re.sub(r"^#if TESSERA_MIDI_ONLY\b.*?^#endif[^\n]*$", "", body, flags=re.S | re.M)   # (Tessera MIDI's: no pack)
     return [strings(args_of(body, m.end() - 1)[0][-1], {}) for m in re.finditer(r"\bH_\(", body)]
 
 
