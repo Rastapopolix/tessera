@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Tessera MIDI's HOME and panel (ui_input.c, ui.c): a HOME tap toggles the 1-4 and 5-8 views (from another page it
  * goes HOME, held it opens the menu); HOME's knobs send CCs or turn the track's GEN knobs and GATE (EDIT > HOME
- * KNOBS, saved with the project); MENU > MASTER KNOB picks up without a jump. The screen reader says them. Built as Tessera MIDI by
+ * KNOBS, saved with the project); MENU > MASTER KNOB picks up without a jump,
+ * and OCT- held + MASTER on HOME puts its value back to 0. The screen reader says them. Built as Tessera MIDI by
  * tests/run_tests.sh */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
@@ -254,9 +255,49 @@ static void master_test(void)
         sp_knob(0, b, sizeof b);
         mcheck("... MACRO 1's not", !strstr(b, "MASTER"));
     }
+    /* OCT- held on HOME and MASTER turned: back to 0 */
+    press(B_HOME);
+    if (!ui.home) press(B_HOME);
+    tm_master_pick(TMM_ENERGY);
+    song.octave = 0;
+    tessera.en_level = -40;
+    pot(600);
+    pot(600);
+    btn_down(B_OCTDN);
+    frame();
+    mcheck("MASTER on, HOME: OCT- down, the octave waits", song.octave == 0);
+    pot(610);
+    mcheck("... a nudge of the pot: nothing", tessera.en_level == -40);
+    ui.msg_t = 0;
+    said_clear();
+    pot(660);
+    settle();
+    mcheck("... turned: ENERGY 0, said", tessera.en_level == 0 && str_eq(ui.msg, "ENERGY 0") &&
+           (said("ENERGY 0") || said("Energy 0")));
+    pot(900);
+    mcheck("... turned on while held: stays 0", tessera.en_level == 0);
+    btn_up(B_OCTDN);
+    frame();
+    frame();
+    mcheck("let go: no octave shift", song.octave == 0);
+    pot(1000);
+    mcheck("not caught: 0 until the pot passes it", tessera.en_level == 0);
+    pot(200);
+    mcheck("passed 0: caught again", tessera.en_level < -30);
+    press(B_OCTDN);
+    mcheck("an OCT- tap: an octave down", song.octave == -1);
+    song.octave = 0;
+    tm_master_pick(TMM_OFF);
+    btn_down(B_OCTDN);
+    frame();
+    mcheck("MASTER KNOB OFF: OCT- moves the octave as it goes down", song.octave == -1);
+    btn_up(B_OCTDN);
+    frame();
+    mcheck("... once", song.octave == -1);
+    tm_master_pick(TMM_MACRO1 + 1);
     tm_master_pick(TMM_OFF);
     pot(1000);
-    mcheck("OFF again: nothing", tessera.macro[1] <= 32 && favorites.factory[8][24] == 0);
+    mcheck("OFF again: nothing", tessera.macro[1] <= 32 && tessera.en_level < -30 && favorites.factory[8][24] == 0);
 }
 
 int main(void)

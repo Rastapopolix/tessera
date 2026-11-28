@@ -2301,6 +2301,15 @@ static void ui_input(void)
     }
     if (octup != BT_NONE || !((fm1_in.buttons >> panel.btn[B_OCTUP]) & 1u))
         oct_deferred = 0;
+#if TESSERA_MIDI_ONLY
+    if (tmm.dn && !((fm1_in.buttons >> panel.btn[B_OCTDN]) & 1u)) {   /* HOME's OCT- let go, MASTER not turned */
+        if (tmm.dn == 1u) {
+            song.octave -= song.octave > -3 ? 1 : 0;
+            notes_oct_say();
+        }
+        tmm.dn = 0;
+    }
+#endif
     {
         static uint8_t qc_was;                          /* a generator's OCT+ layer shown or gone: the cards again */
         uint8_t qc = (uint8_t)gen_layer_on();
@@ -2651,6 +2660,9 @@ static void ui_input(void)
                 break;
 #endif
             if ((fm1_in.buttons & both) == both) {
+#if TESSERA_MIDI_ONLY
+                tmm.dn = 0;
+#endif
                 song.octave = 0;
                 ui.oct_t0 |= 2u;                        /* (OCT+ then neither a tap nor a sheet) */
                 oct_deferred = 0;
@@ -2658,6 +2670,12 @@ static void ui_input(void)
             } else if (b == B_OCTUP && page_sheet()) {
                 oct_deferred = 1;                       /* Stage, NOTES: OCT+ on release, held: the sheet */
                 ui.force = 1;
+#if TESSERA_MIDI_ONLY
+            } else if (b == B_OCTDN && ui.home && tm_master_dest()) {   /* (MASTER KNOB on: the octave when let
+                                                         * go, as held it may reset MASTER's value: ui.c) */
+                tmm.dn = 1;
+                tmm.dn_at = tmm.at;
+#endif
             } else {
                 song.octave += b == B_OCTDN ? (song.octave > -3 ? -1 : 0) : (song.octave < 3 ? 1 : 0);
                 notes_oct_say();

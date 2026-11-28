@@ -594,16 +594,21 @@ static void ui_message(const char *s) { ui_say(s, ""); }
  * (nothing moves unasked), ENERGY (the project's ENERGY LEVEL) or one of PERF's MACROs. The value is the project's,
  * not the pot's: after power-on, another destination, or the value changing elsewhere (its page, a project load, an
  * undo, the editor) the knob picks it up only once it passes it; until then a turn names the value and the way to it.
+ * On HOME, OCT- held and MASTER turned puts the value back to 0 (picked up again from there). While MASTER KNOB is on,
+ * HOME's OCT- therefore moves the octave when let go, and not at all after such a turn (ui_input.c).
  * A device setting, in the favorites (row 8 byte 24: MASTER_TAG | 1.. , any other byte OFF) */
 enum { TMM_OFF, TMM_ENERGY, TMM_MACRO1, TMM_N = TMM_MACRO1 + 4 };
 #define MASTER_SAVED (favorites.factory[8][24])
 #define MASTER_TAG 0xC8u
 #define TMM_MOVE 4u                                     /* the pot's steps (of ~1023) it moves before it counts */
+#define TMM_RESET 24u                                   /* .. with OCT- held, before the value goes to 0 */
 static const char *const TMM_NAME[TMM_N] = {"OFF", "ENERGY", "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4"};
 static struct {
     uint16_t at;                                        /* the pot where it last counted */
     int16_t wrote;                                      /* the value as the knob last saw it */
     uint8_t dest, caught;                               /* .. of this destination (0: none seen) */
+    uint8_t dn;                                         /* HOME's OCT- held: 1 its octave waiting, 2 used to reset */
+    uint16_t dn_at;                                     /* .. the pot when it went down */
 } tmm;
 static uint32_t tm_master_dest(void)
 {
@@ -614,6 +619,10 @@ static void tm_master_pick(uint32_t dest) { MASTER_SAVED = (uint8_t)(dest ? MAST
 static int32_t tm_master_value(uint32_t dest)
 {
     return dest == TMM_ENERGY ? tessera.en_level : tessera.macro[(dest - TMM_MACRO1) & 3u];
+}
+static void tm_master_set(uint32_t dest, int32_t v)
+{
+    tessera_param_set(0, dest == TMM_ENERGY ? TX_EN_LEVEL : TX_MACRO1 + dest - TMM_MACRO1, v);
 }
 /* the pot's place as the destination's value: its ends a little short of the pot's, ENERGY's middle held at 0 */
 static int32_t tm_master_map(uint32_t dest, uint32_t k10)
@@ -655,6 +664,20 @@ static void tm_master_tick(uint32_t k10)
         tmm.wrote = (int16_t)cur;
         tmm.caught = 0;
     }
+    if (tmm.dn) {                                       /* HOME's OCT- held: a turn puts the value back to 0 */
+        if (tmm.dn == 1u && (k10 > tmm.dn_at ? k10 - tmm.dn_at : tmm.dn_at - k10) >= TMM_RESET) {
+            char b[24];
+            tm_master_set(dest, 0);
+            tmm.wrote = (int16_t)tm_master_value(dest);
+            tmm.caught = 0;
+            tmm.dn = 2;
+            tm_master_words(b, dest, sizeof b);
+            ui_message(b);
+        }
+        if (tmm.dn == 2u)
+            tmm.at = (uint16_t)k10;                     /* (turning on while held: nothing more) */
+        return;
+    }
     if ((k10 > tmm.at ? k10 - tmm.at : tmm.at - k10) < TMM_MOVE)
         return;
     was = tm_master_map(dest, tmm.at);
@@ -672,7 +695,7 @@ static void tm_master_tick(uint32_t k10)
         tmm.caught = 1;
     }
     if (m != cur) {
-        tessera_param_set(0, dest == TMM_ENERGY ? TX_EN_LEVEL : TX_MACRO1 + dest - TMM_MACRO1, m);
+        tm_master_set(dest, m);
         tmm.wrote = (int16_t)tm_master_value(dest);
     }
 }
