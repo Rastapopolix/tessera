@@ -16,15 +16,35 @@
  * engine that maps the keys itself) ignores CHRD. Every source keeps the notes it started (kb_chord for a
  * key, mchord for a MIDI note) and its release ends exactly those, so CHRD / VOIC changed while it is held
  * leave nothing hanging. A note several sources hold sounds once and ends with the last of them. */
+/* Tessera MIDI (B3) has six-note chords (CHORD_MAX 6, for a six-voice polysynth) and more shapes after 5THS: 9TH 11TH
+ * 13TH MIN9 DIM AUG M7B5 6/9 (an 11th without its third, a 13th without its 11th). Older firmware, and the synth
+ * builds, play their root alone */
+#if TESSERA_MIDI_ONLY
+enum { CH_OFF, CH_DIA3, CH_DIA7, CH_MAJ, CH_MIN, CH_DOM7, CH_MAJ7, CH_MIN7, CH_SUS4, CH_POW,
+       CH_SUS2, CH_7SUS4, CH_ADD9, CH_MAJ6, CH_2NDS, CH_4THS, CH_5THS,
+       CH_9, CH_11, CH_13, CH_MIN9, CH_DIM, CH_AUG, CH_M7B5, CH_69, CH_N };   /* (saved: append only, before CH_N) */
+#define CHORD_MAX 6u
+#define CS_(a, b, c, d) {a, b, c, d, -1, -1}
+#define CH_STACKED(m) ((m) >= CH_2NDS && (m) <= CH_5THS)
+#define CH_SHAPE(m) ((m) > CH_5THS ? CHORD_SHAPE6[(m) - CH_9] : CHORD_SHAPE[(m) - CH_MAJ])
+static const int8_t CHORD_SHAPE6[CH_N - CH_9][CHORD_MAX] = {
+    {0, 4, 7, 10, 14, -1}, {0, 7, 10, 14, 17, -1}, {0, 4, 7, 10, 14, 21}, {0, 3, 7, 10, 14, -1},
+    {0, 3, 6, -1, -1, -1}, {0, 4, 8, -1, -1, -1}, {0, 3, 6, 10, -1, -1}, {0, 4, 7, 9, 14, -1},
+};
+#else
 enum { CH_OFF, CH_DIA3, CH_DIA7, CH_MAJ, CH_MIN, CH_DOM7, CH_MAJ7, CH_MIN7, CH_SUS4, CH_POW,
        CH_SUS2, CH_7SUS4, CH_ADD9, CH_MAJ6, CH_2NDS, CH_4THS, CH_5THS, CH_N };   /* (saved: append only, before CH_N) */
-enum { VC_CLOSE, VC_OPEN, VC_INV1, VC_INV2, VC_BASS };
 #define CHORD_MAX 4u
+#define CS_(a, b, c, d) {a, b, c, d}
+#define CH_STACKED(m) ((m) >= CH_2NDS)
+#define CH_SHAPE(m) CHORD_SHAPE[(m) - CH_MAJ]
+#endif
+enum { VC_CLOSE, VC_OPEN, VC_INV1, VC_INV2, VC_BASS };
 #define MCHORD_N 24u                     /* MIDI notes held as chords at once (more: their root alone) */
 
 static const int8_t CHORD_SHAPE[CH_MAJ6 + 1 - CH_MAJ][CHORD_MAX] = {
-    {0, 4, 7, -1}, {0, 3, 7, -1}, {0, 4, 7, 10}, {0, 4, 7, 11}, {0, 3, 7, 10}, {0, 5, 7, -1}, {0, 7, 12, -1},
-    {0, 2, 7, -1}, {0, 5, 7, 10}, {0, 4, 7, 14}, {0, 4, 7, 9},
+    CS_(0, 4, 7, -1), CS_(0, 3, 7, -1), CS_(0, 4, 7, 10), CS_(0, 4, 7, 11), CS_(0, 3, 7, 10), CS_(0, 5, 7, -1),
+    CS_(0, 7, 12, -1), CS_(0, 2, 7, -1), CS_(0, 5, 7, 10), CS_(0, 4, 7, 14), CS_(0, 4, 7, 9),
 };
 _Static_assert(sizeof N_CHRD / sizeof N_CHRD[0] == CH_N, "CHRD's names (params.c) and CH_* in step");
 
@@ -48,7 +68,7 @@ static uint32_t chord_stack(uint32_t mode, uint32_t *np)
 {
     static const uint8_t STEP[3] = {1, 3, 4};                   /* 2NDS 4THS 5THS */
     *np = mode == CH_DIA3 || mode == CH_2NDS ? 3u : 4u;
-    return mode < CH_MAJ ? 2u : mode >= CH_2NDS ? STEP[mode - CH_2NDS] : 0u;
+    return mode < CH_MAJ ? 2u : CH_STACKED(mode) ? STEP[mode - CH_2NDS] : 0u;
 }
 
 /* the tones of the chord (semitones above *root, ascending, iv[0] = 0) -> their number; a stack may move *root
@@ -61,8 +81,8 @@ static uint32_t chord_tones(const track_t *t, uint32_t mode, int32_t *root, int3
             n = cnt;
             for (i = 0; i < n; i++) iv[i] = (int32_t)(step * i);
         } else {
-            for (i = 0; i < CHORD_MAX && CHORD_SHAPE[mode - CH_MAJ][i] >= 0; i++) {
-                int32_t target = micro_pitch(t, *root) + CHORD_SHAPE[mode - CH_MAJ][i] * 10000;
+            for (i = 0; i < CHORD_MAX && CH_SHAPE(mode)[i] >= 0; i++) {
+                int32_t target = micro_pitch(t, *root) + CH_SHAPE(mode)[i] * 10000;
                 int32_t lo = 0, hi = 127;
                 while (lo < hi) {
                     int32_t mid = (lo + hi) / 2;
@@ -75,8 +95,8 @@ static uint32_t chord_tones(const track_t *t, uint32_t mode, int32_t *root, int3
         return n;
     }
     if (!step) {
-        for (i = 0; i < CHORD_MAX && CHORD_SHAPE[mode - CH_MAJ][i] >= 0; i++)
-            iv[n++] = CHORD_SHAPE[mode - CH_MAJ][i];
+        for (i = 0; i < CHORD_MAX && CH_SHAPE(mode)[i] >= 0; i++)
+            iv[n++] = CH_SHAPE(mode)[i];
         return n;
     }
     {
@@ -141,7 +161,11 @@ static uint32_t chord_make_as(const track_t *t, uint32_t mode, uint32_t root, ui
         break;
     case VC_BASS:                                       /* the root an octave down; a seventh drops its fifth */
         if (n == CHORD_MAX) {
+#if TESSERA_MIDI_ONLY
+            for (i = 2; i + 1u < n; i++) iv[i] = iv[i + 1u];
+#else
             iv[2] = iv[3];
+#endif
             n--;
         }
         for (i = n; i > 0; i--)
@@ -203,6 +227,19 @@ static void chord_name(char *b, uint32_t root, uint32_t mask)
     uint32_t s5 = (mask >> 8) & 1u, d7 = (mask >> 9) & 1u, m7 = (mask >> 10) & 1u, M7 = (mask >> 11) & 1u;
     const char *q, *x = "";
     str_cpy(b, N_NOTE[root % 12u], 12);
+#if TESSERA_MIDI_ONLY
+    uint32_t n9 = (mask >> 2) & 1u, n4 = (mask >> 5) & 1u;   /* (the 9th, the 11th: 6/9 9 11 13 m9) */
+    if (n9 && m7 && n4 && !mi && !ma) {
+        str_cpy(b, N_NOTE[root % 12u], 12);
+        str_cpy(b + str_len(b), "11", 12 - str_len(b));
+        return;
+    }
+    if (n9 && !b5 && !s5 && (ma != mi) && (m7 || (d7 && !M7))) {
+        str_cpy(b, N_NOTE[root % 12u], 12);
+        str_cpy(b + str_len(b), mi ? (m7 ? "m9" : "m6/9") : !m7 ? "6/9" : d7 ? "13" : "9", 12 - str_len(b));
+        return;
+    }
+#endif
     if (mi && !ma && b5 && !p5)
         q = d7 ? "dim7" : m7 ? "m7b5" : "dim";
     else if (ma && !mi && s5 && !p5)
