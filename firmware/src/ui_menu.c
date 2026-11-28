@@ -57,7 +57,11 @@ enum { MI_COLOR,
 #endif
        MI_CC_IN, MI_MIDI_LEARN,
 #if MELODEE_USB_AUDIO && !TESS_HOSTED
-       MI_USB, MI_USB_INPUT, MI_USB_VOLUME,
+       MI_USB,
+#if !TESSERA_MIDI_ONLY
+       MI_USB_INPUT,
+#endif
+       MI_USB_VOLUME,
 #endif
 #if MELODEE_USB_HOST
        MI_USB_HOST,
@@ -105,7 +109,11 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR",
 #endif
                                               "MIDI CC IN", "MIDI LEARN",
 #if MELODEE_USB_AUDIO && !TESS_HOSTED
-                                              "USB AUDIO", "USB OUTPUT", "USB VOLUME",
+                                              "USB AUDIO",
+#if !TESSERA_MIDI_ONLY
+                                              "USB OUTPUT",
+#endif
+                                              "USB VOLUME",
 #endif
 #if MELODEE_USB_HOST
                                               "USB HOST",
@@ -123,6 +131,8 @@ static uint8_t menu_cols;   /* Mono: the COLOR sheet open (KNOB 2 or OCT+ on COL
  * recording is off: UA_OFF_REC), OUT (the FM-1 records into the computer: UA_OFF_PLAY), OFF. The bits are what the
  * settings keep, unchanged since 1.3: the two middle settings swap places, so each saved choice still does the same. */
 static uint32_t mi_usb_swap(uint32_t v) { return v == 1u || v == 2u ? v ^ 3u : v; }
+/* Tessera MIDI: USB AUDIO is ON (the computer plays through the FM-1) or OFF; no recording device, nor USB OUTPUT:
+ * the FM-1 makes no sound of its own, and its click is added after the copy the computer gets (audio.c) */
 #endif
 
 static void hexs(char *b, uint32_t v)                /* v as 8 hex digits (the crash screen, ABOUT) */
@@ -592,9 +602,15 @@ static const char *menu_value(uint32_t i, char *b, uint32_t size)
     if (i == MI_LIGHTS) value = LIGHTS_NAME[settings_lights % LIGHTS_N];
     if (i == MI_NLIGHT) value = (const char *const[]){"OFF", "STEP", "ALL"}[NLIGHT_MODE];
 #if MELODEE_USB_AUDIO && !TESS_HOSTED
+#if !TESSERA_MIDI_ONLY
     if (i == MI_USB_INPUT) value = ua_tracks_want ? "4 TRACKS" : "STEREO";
+#endif
     if (i == MI_USB_VOLUME) { fmt_int(b, settings_usb_volume); str_cpy(b + str_len(b), "%", 2); value = b; }
+#if TESSERA_MIDI_ONLY
+    if (i == MI_USB) value = ua_off_want & UA_OFF_PLAY ? "OFF" : "ON";
+#else
     if (i == MI_USB) value = (const char *const[]){"In + Out", "In", "Out", "Off"}[mi_usb_swap(ua_off_want & 3u)];
+#endif
 #endif
     if (i == MI_HOLD) {                         /* "0.4 s" */
         str_cpy(b, "0.4 s", size);
@@ -903,10 +919,12 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
     }
 
 #if MELODEE_USB_AUDIO && !TESS_HOSTED
+#if !TESSERA_MIDI_ONLY
     if ((s != 0 || ok) && ui.menu == 1 && ui.menu_sel == MI_USB_INPUT) {
         ua_tracks_set(s > 0 ? 1 : s < 0 ? 0 : !ua_tracks_want, fm1_ms);
         ok = 0;
     }
+#endif
     if ((s != 0 || ok) && ui.menu == 1 && ui.menu_sel == MI_USB_VOLUME) {
         /* the computer's audio: KNOB 2 steps 5 %, OCT+ steps and wraps (apart from MASTER; saved when the menu closes) */
         int32_t v = (int32_t)settings_usb_volume;
@@ -916,10 +934,14 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
     }
     if ((s != 0 || ok) && ui.menu == 1 && ui.menu_sel == MI_USB) {
         /* KNOB 2 steps IN+OUT IN OUT OFF, OCT+ steps and wraps; the host gets it once it rests (main.c) */
+#if TESSERA_MIDI_ONLY
+        ua_off_set(UA_OFF_PLAY, s > 0 || (!s && (ua_off_want & UA_OFF_PLAY)), fm1_ms);   /* (KNOB 2 right ON) */
+#else
         uint32_t v = mi_usb_swap(ua_off_want & 3u);
         v = mi_usb_swap(s > 0 ? (v < 3u ? v + 1u : 3u) : s < 0 ? (v ? v - 1u : 0u) : (v + 1u) % 4u);
         ua_off_set(UA_OFF_PLAY, !(v & UA_OFF_PLAY), fm1_ms);
         ua_off_set(UA_OFF_REC, !(v & UA_OFF_REC), fm1_ms);
+#endif
         ok = 0;
     }
 #endif

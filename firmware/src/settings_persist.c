@@ -109,7 +109,7 @@ static int settings_import(persist_t *p, int n)
     uint8_t tracks = p->favorites.factory[15][26] == 0xA1u;
     if (usb.up) ua_tracks_set(tracks, fm1_ms);    /* live backup restore: re-enumerate before changing stride */
     else ua_tracks = ua_tracks_want = tracks;
-    ua_off = ua_off_want = (uint8_t)p->ext.usb_off;    /* (usb_start, after this, builds the configuration) */
+    ua_off = ua_off_want = (uint8_t)(p->ext.usb_off | UA_OFF_TM);   /* (usb_start, after this, builds the configuration) */
     {
         const uint8_t *u = p->favorites.factory[USB_VOLUME_ROW] + USB_VOLUME_BYTE;
         settings_usb_volume = u[0] == 'U' && u[1] == 'V' && u[2] == 1u && u[3] <= 100u ? u[3] : (uint8_t)UA_VOLUME_DEFAULT;
@@ -178,7 +178,7 @@ static void settings_export(persist_t *p)
 #endif
     memcpy(p->favorites.factory[1] + 28, SETTINGS_OWNER, sizeof SETTINGS_OWNER);
 #if MELODEE_USB_AUDIO
-    p->ext.usb_off = ua_off;
+    p->ext.usb_off = ua_off & ~UA_OFF_TM;             /* (TM's forced-off recording isn't saved: the synth build keeps its own) */
     p->favorites.factory[15][26] = ua_tracks ? 0xA1u : 0u; /* tagged; old/unknown bytes default to stereo */
     {
         uint8_t *u = p->favorites.factory[USB_VOLUME_ROW] + USB_VOLUME_BYTE;
