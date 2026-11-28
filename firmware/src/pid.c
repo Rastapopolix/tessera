@@ -103,7 +103,8 @@ _Static_assert(sizeof TX_N_CBY / sizeof TX_N_CBY[0] == TESS_CB_N, "CHORD MOVE BY
 #if TESS_CH_NOTES
 static const char *const TX_N_CHODEG[] = {"ST", "DEG"};
 #if TESSERA_MIDI_ONLY
-static const char *const TX_N_CHBASS[] = {"OFF", "-1 OCT", "-2 OCT"};
+static const char *const TX_N_CHSPR[] = {"OFF", "+1", "+2", "+3"};   /* (octaves: a column holds five letters) */
+static const char *const TX_N_CHBASS[] = {"OFF", "-1", "-2"};
 static const char *const TX_N_CHRR[] = {"OFF", "CHORD", "ROUND"};
 static const char *const TX_N_CHBCH[] = {"SAME", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                          "14", "15", "16"};
@@ -319,9 +320,9 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_CH_SLEN] = PD("STEPS", F_INT, 1, 16, 4),
 #endif
 #if TESSERA_MIDI_ONLY
-    [TX_CH_SPREAD] = PE("SPREAD", TX_N_GNRANGE, 0),
+    [TX_CH_SPREAD] = PE("SPREAD", TX_N_CHSPR, 0),
     [TX_CH_BASS] = PE("BASS", TX_N_CHBASS, 0),
-    [TX_CH_BASSCH] = PE("BASS CH", TX_N_CHBCH, 0),
+    [TX_CH_BASSCH] = PE("BASS", TX_N_CHBCH, 0),
     [TX_CH_RR] = PE("SPREAD", TX_N_CHRR, 0),
     [TX_CH_RRN] = PD("COUNT", F_INT, 2, 8, 6),
 #endif
