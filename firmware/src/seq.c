@@ -945,7 +945,7 @@ static void countin_note(track_t *t,uint32_t note,uint32_t vel)
     if(i<8u){cin_note[tr][i]=note;cin_vel[tr][i]=vel;if(i==cin_n[tr])cin_n[tr]++;}
 }
 static int seq_counting(void) { return cin_left != 0; }
-static int click_wanted(void) { return settings_click == CLICK_ON || (settings_click == CLICK_REC && song.rec); }
+static int click_wanted(void) { return !TESSERA_MIDI_ONLY && (settings_click == CLICK_ON || (settings_click == CLICK_REC && song.rec)); }   /* (Tessera MIDI: hidden, off) */
 /* Preview has its own bounded lifetime and never records; only KNOB 2's goes out, as a key's note (audition_midi). */
 static volatile uint8_t audition_request;
 static uint8_t audition_track, audition_count, audition_notes[12], audition_vel[12];
