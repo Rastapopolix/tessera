@@ -669,13 +669,18 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 }
 
 /* ------------------------------------------------------------ pages --- */
+#if TESSERA_MIDI_ONLY
+#define TXID_CH_BASSCH 0xBFu                             /* (tessera.h, after this: TX_CH_BASSCH; pid.c checks) */
+#endif
 enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE, FAM_ARP, FAM_SEQ, FAM_TRK,
        FAM_FX, FAM_COUNT };
 #define FAM_GEN FAM_ARP      /* Tessera: ARP's family holds the generators too (no new family: FAM_COUNT sized state) */
 enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK,   /* SC_TRK: the TRACKS page (ui_input.c tracks_edit) */
        SC_FM6, SC_FMOP, SC_DRUM, SC_DRUMHIT, SC_ORACLE,     /* FM6: its patch, functions; operator fm6_opsel;
                                                            * ORACLE: its patch (oracle_pages.c) */
-       SC_TMHOME, SC_TMKNOBS };                           /* Tessera MIDI: HOME's four knobs; HOME KNOBS, what each
+       SC_TMHOME, SC_TMKNOBS,
+       SC_TMTX };                                          /* Tessera MIDI: a page of Tessera's own settings, the track's
+                                                           * (its ids TX_*: pid.c page_tx) */                           /* Tessera MIDI: HOME's four knobs; HOME KNOBS, what each
                                                            * does (tmk_desc) */
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
        GR_MOD, GR_PATS, GR_SONG, GR_MOTION, GR_CHORD, GR_SLICES,
@@ -727,7 +732,7 @@ static const page_t PAGES[] = {
     {"SCL", FAM_SCL, SC_TRACK, GR_SCALE, {P_ROOT, 0xFF, P_QUANT, P_TRANS}}, /* K2: scale favorite */
     {"KEY", FAM_SCL, SC_GLOBAL, GR_KEYLINK, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: KEY LINK, a row of SCL's list */
     {"CHORD", FAM_SCL, SC_TRACK, GR_CHORD, {P_CHRD, P_VOIC, 0xFF, 0xFF}},   /* SCL again: the chord keys (chord.c);
-                                                                          * Tessera MIDI's SPREAD third (page_tx) */
+                                                                          * Tessera MIDI's SPREAD, BASS (page_tx) */
     {"MPC", FAM_SCL, SC_TRACK, GR_NONE, {P_MPCDEG, 0xFF, 0xFF, 0xFF}},   /* the degree of pad H02: a row of SCL's list
                                                                           * (QNT MPC only), not a page of its own */
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
@@ -818,6 +823,7 @@ static const page_t PAGES[] = {
     {"VELOCITY", FAM_GLO, SC_TRACK, GR_NONE, {P_MVMIN, P_MVMAX, P_MVCURVE, 0xFF}},
     {"PITCH", FAM_GLO, SC_TRACK, GR_NONE, {P_MDBL, P_MDVEL, P_MRLO, P_MRHI}},
     {"TIMING", FAM_GLO, SC_TRACK, GR_NONE, {P_MNUDGE, P_MCLKN, P_MSCURVE, 0xFF}},
+    {"CHANNELS", FAM_GLO, SC_TMTX, GR_NONE, {0xFF, 0xFF, TXID_CH_BASSCH, 0xFF}},   /* (TX_* ids: midi_out.c mo_route) */
     {"LOOPBACK", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the timing measured, MIDI OUT into MIDI IN
                                                                          * (midi_out.c lb_*, ui_mono.c mo_pic_loop) */
 #endif

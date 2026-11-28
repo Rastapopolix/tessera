@@ -102,6 +102,11 @@ static const char *const TX_N_CBY[] = {"-2 ST", "-1 ST", "+1 ST", "+2 ST", "+3 S
 _Static_assert(sizeof TX_N_CBY / sizeof TX_N_CBY[0] == TESS_CB_N, "CHORD MOVE BY: a name a move");
 #if TESS_CH_NOTES
 static const char *const TX_N_CHODEG[] = {"ST", "DEG"};
+#if TESSERA_MIDI_ONLY
+static const char *const TX_N_CHBASS[] = {"OFF", "-1 OCT", "-2 OCT"};
+static const char *const TX_N_CHBCH[] = {"SAME", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
+                                         "14", "15", "16"};
+#endif
 #endif
 static const char *const TX_N_BUSMODE[] = {"SUM", "MAX", "MIN", "DIFF"};   /* (cord.h CB_*) */
 static const char *const TX_N_BUSLAG[] = {"OFF", "10 ms", "20 ms", "50 ms", "100 ms", "200 ms", "500 ms", "1 s", "2 s",
@@ -314,6 +319,8 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
 #endif
 #if TESSERA_MIDI_ONLY
     [TX_CH_SPREAD] = PE("SPREAD", TX_N_GNRANGE, 0),
+    [TX_CH_BASS] = PE("BASS", TX_N_CHBASS, 0),
+    [TX_CH_BASSCH] = PE("BASS CH", TX_N_CHBCH, 0),
 #endif
 };
 
@@ -1043,6 +1050,12 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_CH_SPREAD, "CHORD SPREAD", "Opens a chord over 1 to 3 octaves more: its lowest note stays, its top note goes up "
                                      "them all, the notes between in proportion. After VOIC; OFF leaves the chord as VOIC "
                                      "makes it. SCL > CHORD."),
+    X_(TX_CH_BASS, "CHORD BASS", "Adds the chord's root 1 or 2 octaves down, below every other note: for a bass synth "
+                                 "on its own channel (BASS CH). Only a chord of two notes or more; a full six-note chord "
+                                 "gives up its fifth. OFF: no bass note. SCL > CHORD."),
+    X_(TX_CH_BASSCH, "BASS CHANNEL", "The MIDI channel BASS's note goes out on: SAME, the track's own, or 1 to 16. The "
+                                     "chords the track makes as it plays (keys, MIDI in, the CHORD generator); notes "
+                                     "recorded into steps go out as they are. FX > CHANNELS."),
 #endif
 #undef FC_KEY_TEXT
 #undef QD_MOVE_TEXT
@@ -1089,9 +1102,11 @@ const pid_entry_t *pid_find(uint32_t pid)
 }
 
 #if TESSERA_MIDI_ONLY
+_Static_assert(TXID_CH_BASSCH == TX_CH_BASSCH, "FX > CHANNELS: its ids (params.c)");
 static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc) */
 {
-    if (pg->graph == GR_CHORD && (slot & 3u) == 2u) return TX_CH_SPREAD;   /* (SCL > CHORD: SPREAD) */
+    if (pg->graph == GR_CHORD && (slot & 3u) >= 2u) return (slot & 1u) ? TX_CH_BASS : TX_CH_SPREAD;   /* (SCL > CHORD) */
+    if (pg->scope == SC_TMTX) return pg->id[slot & 3u];   /* (FX > CHANNELS) */
     return 0xFFu;
 }
 static const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **valp)

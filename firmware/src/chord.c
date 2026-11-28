@@ -11,7 +11,8 @@
  *   VOIC CLOSE (root position); OPEN (the second tone an octave up: 1-5-3); INV1 / INV2 (the lowest tone, then
  *        the next, an octave up); +OCT (the root an octave down added; a seventh drops its fifth); Tessera MIDI's
  *        DROP2 / DROP3 (the second / third tone from the top an octave down). At most CHORD_MAX notes, notes
- *        outside 0..127 left out. Tessera MIDI's SPREAD (TX_CH_SPREAD) then opens the voicing over 1..3 octaves.
+ *        outside 0..127 left out. Tessera MIDI's SPREAD (TX_CH_SPREAD) then opens the voicing over 1..3 octaves,
+ *        and its BASS (TX_CH_BASS) adds the root 1 or 2 octaves down, below the rest (on BASS CH: midi_out.c).
  * The key is mapped first (kb_map: QNT SNAP / WHITE, TRN, the octave), the chord is built on the note it gives.
  * MONO / LEGATO / UNISON parts play the chord's root only; a kit (the DRUM engine, SAMPLE PERC, slices: an
  * engine that maps the keys itself) ignores CHRD. Every source keeps the notes it started (kb_chord for a
@@ -46,6 +47,9 @@ enum { VC_CLOSE, VC_OPEN, VC_INV1, VC_INV2, VC_BASS, VC_DROP2, VC_DROP3 };   /* 
 enum { VC_CLOSE, VC_OPEN, VC_INV1, VC_INV2, VC_BASS };
 #endif
 #define MCHORD_N 24u                     /* MIDI notes held as chords at once (more: their root alone) */
+#if TESSERA_MIDI_ONLY
+static uint8_t chord_bass;               /* the last chord_make_as's BASS note + 1 (0: none) */
+#endif
 
 static const int8_t CHORD_SHAPE[CH_MAJ6 + 1 - CH_MAJ][CHORD_MAX] = {
     CS_(0, 4, 7, -1), CS_(0, 3, 7, -1), CS_(0, 4, 7, 10), CS_(0, 4, 7, 11), CS_(0, 3, 7, 10), CS_(0, 5, 7, -1),
@@ -134,6 +138,9 @@ static uint32_t chord_make_as(const track_t *t, uint32_t mode, uint32_t root, ui
     uint32_t n, i, j, m = 0;
     int32_t period = (int32_t)scale_note_period(t);
     uint16_t mask = 0;
+#if TESSERA_MIDI_ONLY
+    chord_bass = 0;
+#endif
     *rp = r;
     *maskp = 0;
     if (!mode || mode >= CH_N || chord_kit(t)) {
@@ -214,8 +221,40 @@ static uint32_t chord_make_as(const track_t *t, uint32_t mode, uint32_t root, ui
         out[0] = (uint8_t)clamp(r, 0, 127);
         return 1;
     }
+#if TESSERA_MIDI_ONLY
+    if (m > 1u && trk_index(t) < TESSERA_TRACKS && tessera.ch_bass[trk_index(t)]) {   /* BASS: the root, 1 or 2 octaves
+                                                         * down, below every note (full: the fifth, else the top, goes) */
+        x = r - period * (int32_t)tessera.ch_bass[trk_index(t)];
+        while (x >= (int32_t)out[0]) x -= period;
+        if (x >= 0) {
+            if (m == CHORD_MAX) {
+                for (j = 1; j + 1u < m && (micro_active(t) || (out[j] - r + 120) % 12 != 7); j++) ;
+                for (; j + 1u < m; j++) out[j] = out[j + 1u];
+                m--;
+            }
+            for (i = m; i > 0; i--) out[i] = out[i - 1u];
+            out[0] = (uint8_t)x;
+            m++;
+            chord_bass = (uint8_t)(x + 1);
+        }
+    }
+#endif
     return m;
 }
+
+#if TESSERA_MIDI_ONLY
+/* the chord a track plays now, for MIDI OUT (midi_out.c mo_route: CH SPREAD's CHORD a channel a note, BASS CH): its
+ * notes as they go out (ascending), the first BASS's when bass; set by chord_build and tessera.c tess_chord_play */
+static struct { uint8_t n, bass, note[CHORD_MAX]; } chord_out[NTRK];
+static void chord_out_set(uint32_t k, const uint8_t *out, uint32_t n, int bass, int32_t by)
+{
+    uint32_t i;
+    k %= NTRK;
+    chord_out[k].n = (uint8_t)(n > CHORD_MAX ? CHORD_MAX : n);
+    chord_out[k].bass = (uint8_t)(bass != 0);
+    for (i = 0; i < chord_out[k].n; i++) chord_out[k].note[i] = (uint8_t)clamp((int32_t)out[i] + by, 0, 127);
+}
+#endif
 
 /* chord_make_as with the track's CHRD (a CHORD generator passes its own: tessera.c tess_chord_play) */
 static uint32_t chord_make(const track_t *t, uint32_t root, uint8_t *out, int32_t *rp, uint16_t *maskp)
@@ -229,6 +268,9 @@ static uint32_t chord_build(track_t *t, uint32_t root, uint8_t *out)
     int32_t r;
     uint16_t mask;
     uint32_t m = chord_make(t, root, out, &r, &mask), i, k = trk_index(t);
+#if TESSERA_MIDI_ONLY
+    chord_out_set(k, out, m, chord_bass && m > 1u, 0);
+#endif
     if (m > 1u) {
         chord_last[k].root = (uint8_t)clamp(r, 0, 127);
         chord_last[k].mask = mask;

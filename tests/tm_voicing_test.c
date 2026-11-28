@@ -4,6 +4,7 @@
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 #include <stdio.h>
+#include <stdlib.h>
 
 #if !TESSERA_MIDI_ONLY || CHORD_MAX != 6
 #error "tm_voicing_test.c: build as Tessera MIDI (TESSERA_MIDI_ONLY=1)"
@@ -44,6 +45,137 @@ static void qualities(void)
     CHECK(!strcmp(notes, "36 48 52 58 62 69"), "13TH +OCT: %s", notes);
     trk[0].p[P_VOIC] = VC_CLOSE;
     CHECK(sizeof N_CHRD / sizeof N_CHRD[0] == CH_N && !strcmp(N_CHRD[CH_69], "6/9"), "CHRD's names: %u", (unsigned)CH_N);
+}
+
+/* MIDI OUT, as the USB side takes it: each event's status and note (velocity 0: an off) */
+#define LOG_MAX 4096u
+static uint32_t lg[LOG_MAX], ln;
+static int32_t blk_out[2u * CTL];
+static void drain(void) { for (; mo_r != mo_w; mo_r++) if (ln < LOG_MAX) lg[ln++] = midi_out_q[mo_r % MQ]; }
+static void blocks(uint32_t n) { while (n--) { mix_block(blk_out, CTL); drain(); } }
+static uint32_t st(uint32_t i) { return lg[i] >> 8 & 0xFFu; }
+static uint32_t d1(uint32_t i) { return lg[i] >> 16 & 0x7Fu; }
+static uint32_t d2(uint32_t i) { return lg[i] >> 24; }
+static int is_on(uint32_t i) { return (st(i) & 0xF0u) == 0x90u && d2(i); }
+static int is_off(uint32_t i) { return (st(i) & 0xF0u) == 0x80u || ((st(i) & 0xF0u) == 0x90u && !d2(i)); }
+static uint32_t ons(uint32_t ch, uint32_t note)  /* the ons of note on channel ch (0..15) */
+{
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < ln; i++) n += is_on(i) && (st(i) & 15u) == ch && d1(i) == note;
+    return n;
+}
+static uint32_t ons_all(void) { uint32_t n = 0; for (uint32_t i = 0; i < ln; i++) n += (uint32_t)is_on(i); return n; }
+static int balanced(void)                         /* every on ended by an off on its channel */
+{
+    static uint16_t on[16][128];
+    uint32_t c, k, n = 0;
+    memset(on, 0, sizeof on);
+    for (uint32_t i = 0; i < ln; i++) {
+        if (is_on(i)) on[st(i) & 15u][d1(i)]++;
+        else if (is_off(i) && on[st(i) & 15u][d1(i)]) on[st(i) & 15u][d1(i)]--;
+    }
+    for (c = 0; c < 16u; c++) for (k = 0; k < 128u; k++) n += on[c][k];
+    return !n;
+}
+static void midi_reset(void)
+{
+    blocks(400);
+    mo_r = mo_w = 0; mo_blk = 0; ln = 0; usb.config = 1;
+    settings_midi_out = MIDI_OUT_ALL;
+    song.g[G_ROUTE] = 0;
+    memset(tessera.midi_ch, 0, sizeof tessera.midi_ch);
+    memset(tessera.midi_tr, 0, sizeof tessera.midi_tr);
+}
+/* key k (its note kb_note) down on track 0, the blocks, up */
+static void key(uint32_t k, uint32_t note)
+{
+    kb_note[k] = (uint8_t)note;
+    key_on(k, &trk[0]);
+    blocks(400);
+    key_off(k, &trk[0]);
+    blocks(400);
+    if (getenv("VT_LOG")) {
+        printf("  key %u:", note);
+        for (uint32_t i = 0; i < ln; i++) printf(" %02x/%u/%u", st(i), d1(i), d2(i));
+        printf("  held %08x %08x\n", midi_out_held[0][1], midi_out_held[0][2]);
+    }
+}
+
+/* BASS (SCL > CHORD's KNOB 4) and BASS CH (FX > CHANNELS): the root below the chord, on its channel */
+static void bass(void)
+{
+    char notes[40], name[12];
+    trk[0].p[P_CHRD] = CH_MAJ7;
+    tessera.ch_bass[0] = 1;
+    vt_chord(CH_MAJ7, 60, notes, name);
+    CHECK(!strcmp(notes, "48 60 64 67 71") && !strcmp(name, "Cmaj7"), "BASS -1 OCT: %s (%s)", notes, name);
+    tessera.ch_bass[0] = 2;
+    vt_chord(CH_MAJ7, 60, notes, name);
+    CHECK(!strcmp(notes, "36 60 64 67 71"), "BASS -2 OCT: %s", notes);
+    trk[0].p[P_VOIC] = VC_DROP2;                        /* (below the dropped note too) */
+    tessera.ch_bass[0] = 1;
+    vt_chord(CH_MAJ7, 60, notes, name);
+    CHECK(!strcmp(notes, "48 55 60 64 71"), "BASS under DROP2: %s", notes);
+    trk[0].p[P_VOIC] = VC_CLOSE;
+    vt_chord(CH_13, 60, notes, name);                   /* (six notes: the fifth goes) */
+    CHECK(!strcmp(notes, "48 60 64 70 74 81"), "BASS on a six-note 13TH: %s", notes);
+    CHECK(vt_chord(CH_OFF, 60, notes, name) == 1u, "CHRD OFF: no bass, %s", notes);
+    trk[0].p[P_VOICE] = V_MONO;
+    CHECK(vt_chord(CH_MAJ7, 60, notes, name) == 1u, "MONO: no bass, %s", notes);
+    trk[0].p[P_VOICE] = V_POLY;
+
+    midi_reset();                                       /* the keys: the bass on BASS CH, the rest on the track's */
+    tessera.midi_ch[0] = 3;                             /* (channel 3: 2 here) */
+    tessera.ch_bassch[0] = 10;
+    key(5, 60);
+    CHECK(ons(9, 48) == 1u && ons(2, 60) == 1u && ons(2, 64) == 1u && ons(2, 71) == 1u && ons(2, 48) == 0u &&
+          ons_all() == 5u && balanced(), "a key: bass 48 on ch 10, the chord on ch 3, every off on its on's channel");
+    midi_reset();
+    tessera.midi_ch[0] = 3;
+    tessera.ch_bassch[0] = 0;                           /* SAME */
+    key(5, 60);
+    CHECK(ons(2, 48) == 1u && ons_all() == 5u && balanced(), "BASS CH SAME: the bass on the track's channel");
+    midi_reset();
+    tessera.ch_bass[0] = 0;
+    tessera.ch_bassch[0] = 10;
+    key(5, 60);
+    CHECK(ons_all() == 4u && ons(9, 48) == 0u && ons(9, 60) == 0u, "BASS OFF: nothing on BASS CH (%u)", ons_all());
+
+    midi_reset();                                       /* the CHORD generator */
+    tessera.midi_ch[0] = 1;
+    tessera.ch_bass[0] = 1;
+    tessera_param_set(0, TX_MODE, TESS_ENG_CHORD);
+    tessera.chord[0].hit = GEN_CH_BEAT;
+    song.g[G_BPM] = 120;
+    transport_req = 1;
+    blocks(44100u / CTL * 2u);
+    transport_req = 2;
+    blocks(64);
+    stop_transport();
+    blocks(64);
+    {
+        uint32_t lowc = 0, bassn = 0, others = 0;
+        for (uint32_t i = 0; i < ln; i++)
+            if (is_on(i)) { if ((st(i) & 15u) == 9u) bassn++, lowc += d1(i) < 48u; else others++; }
+        CHECK(bassn >= 4u && others >= 3u * bassn && lowc == bassn && balanced(),
+              "CHORD BEAT: a bass note a strike on ch 10 (%u), the chord on ch 1 (%u), balanced", bassn, others);
+    }
+    tessera_param_set(0, TX_MODE, TESS_ENG_OFF);
+    tessera.ch_bass[0] = 0;
+    tessera.ch_bassch[0] = 0;
+    trk[0].p[P_CHRD] = CH_OFF;
+    go_page(GR_CHORD);                                  /* the pages: KNOB 4 BASS, FX > CHANNELS' KNOB 3 BASS CH */
+    turn(EN_K4, 1);
+    CHECK(tessera.ch_bass[0] == 1u, "CHORD's KNOB 4: BASS -1 OCT");
+    tessera.ch_bass[0] = 0;
+    for (uint32_t i = 0; i < NPAGES; i++)
+        if (str_eq(PAGES[i].title, "CHANNELS")) { ui.home = 0; ui.page = (uint8_t)i; page_entered(); }
+    turn(EN_K3, 3);
+    CHECK(str_eq(cur_page()->title, "CHANNELS") && tessera.ch_bassch[0] == 3u, "CHANNELS' KNOB 3: BASS CH 3 (%u)",
+          tessera.ch_bassch[0]);
+    help_find(2);
+    CHECK(help.pid == PID_TESS(TX_CH_BASSCH), "its help: BASS CH's");
+    tessera.ch_bassch[0] = 0;
 }
 
 /* DROP2 / DROP3 (VOIC), SPREAD (SCL > CHORD's third knob, TX_CH_SPREAD) */
@@ -92,6 +224,7 @@ int main(void)
     trk[0].p[P_ROOT] = 0;
     qualities();
     voicings();
+    bass();
     printf(fails ? "tm voicing test: %d FAILED\n" : "tm voicing test: ok\n", fails);
     return fails != 0;
 }

@@ -570,6 +570,23 @@ static int8_t mo_micro[NTRK][128] TM_POOL;              /* each note played went
 static uint16_t mo_bend_v[NTRK] = {[0 ... NTRK - 1] = 8192};   /* the bend the track sent last */
 static uint8_t mo_bend_n[NTRK], mo_bend_keep, mo_bent;  /* the note it bends + 1; 1: a note follows this off (MONO);
                                                          * bit k: track k bent since its last flush */
+/* BASS CH (and CH SPREAD): a note may go out on a channel of its own, so each note keeps the one its on went out on, and
+ * its off (a flush, a note struck again) follows it there */
+static uint8_t mo_nch[NTRK][128] TM_POOL;
+#define MO_CH(k, n) mo_nch[k][(n) & 127u]
+#define MO_CH_RE(k, n, ch) mo_nch[k][(n) & 127u]
+/* the channel a POLY track's note goes out on: BASS's note on BASS CH (chord.c chord_out: the chord the track plays
+ * now), else the track's channel ch. MONO, LEGATO, UNISON and drum tracks: always ch */
+static uint32_t mo_route(const track_t *t, uint32_t k, uint32_t note, uint32_t ch)
+{
+    if (ch >= 16u || k >= TESSERA_TRACKS || trk_vmode(t) != V_POLY || drum_track(t)) return ch;
+    if (tessera.ch_bassch[k] && chord_out[k].bass && chord_out[k].n && chord_out[k].note[0] == note)
+        return tessera.ch_bassch[k] - 1u;
+    return ch;
+}
+#else
+#define MO_CH(k, n) midi_out_chan[k]
+#define MO_CH_RE(k, n, ch) ch
 #endif
 
 /* every note track k still has on goes off */
@@ -581,7 +598,8 @@ static void midi_out_flush(uint32_t k)
 #endif
     for (uint32_t w = 0; w < 4u; w++)
         for (uint32_t b = midi_out_held[k][w]; b; b &= b - 1u)
-            MFX_END(k, midi_out_chan[k], (uint32_t)((int32_t)(w * 32u + (uint32_t)__builtin_ctz(b)) + midi_out_tr[k]));
+            MFX_END(k, MO_CH(k, w * 32u + (uint32_t)__builtin_ctz(b)),
+                    (uint32_t)((int32_t)(w * 32u + (uint32_t)__builtin_ctz(b)) + midi_out_tr[k]));
     memset(midi_out_held[k], 0, sizeof midi_out_held[k]);
 #if TESSERA_MIDI_ONLY
     if (mo_bent >> (k % NTRK) & 1u && midi_out_chan[k] < 16u) {   /* (after the offs: the bend back, owed if need be) */
@@ -615,7 +633,7 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
     uint32_t dm = k < TESSERA_TRACKS && (drum_track(t) || tessera.mode[k] == TESS_ENG_GRIDS) ? tessera.midi_dmap[k] : 0u;
     int32_t tr = k < TESSERA_TRACKS ? tessera.midi_tr[k] : 0, s;
 #if TESSERA_MIDI_ONLY
-    uint32_t bend = 8192u;
+    uint32_t bend = 8192u, in = note & 127u, chn;
     note &= 127u;
     if (!vel) note = (uint32_t)((int32_t)note + mo_micro[k][note]) & 127u;   /* (where its on went) */
     else if (micro_active(t) || micro_chrom(t)) {     /* the nearest semitone, the rest as a bend (MONO) */
@@ -638,7 +656,7 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
         }
 #endif
         if (*w & bit)
-            MFX_OFF(k, midi_out_chan[k], (uint32_t)((int32_t)note + midi_out_tr[k]));
+            MFX_OFF(k, MO_CH(k, note), (uint32_t)((int32_t)note + midi_out_tr[k]));
         *w &= ~bit;
 #if TESSERA_MIDI_ONLY
         mo_bend_after = 0;
@@ -656,8 +674,10 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
     if (ch == MIDI_OUT_NONE || s < 0 || s > 127)  /* (OFF, or moved out of MIDI's range: nothing held to end later) */
         return;
     if (*w & bit)                                 /* sounding already: it starts again */
-        MFX_OFF(k, ch, (uint32_t)s);
+        MFX_OFF(k, MO_CH_RE(k, note, ch), (uint32_t)s);
 #if TESSERA_MIDI_ONLY
+    chn = mo_route(t, k, in, ch);                 /* (BASS CH: its own channel; its off follows it, MO_CH) */
+    mo_nch[k][note] = (uint8_t)chn;
     if (bend != mo_bend_v[k]) {                   /* (sent with the on, just before it: mfx_on) */
         mo_bend_want = bend + 1u;
         mo_bend_v[k] = (uint16_t)bend;
@@ -665,9 +685,11 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
     }
     mo_bend_n[k] = bend != 8192u ? (uint8_t)(s + 1) : 0u;
 #endif
-    MFX_ON(k, ch, (uint32_t)s, vel > 127u ? 127u : vel);
 #if TESSERA_MIDI_ONLY
+    MFX_ON(k, chn, (uint32_t)s, vel > 127u ? 127u : vel);
     mo_bend_want = 0;
+#else
+    MFX_ON(k, ch, (uint32_t)s, vel > 127u ? 127u : vel);
 #endif
     *w |= bit;
 }
@@ -855,6 +877,7 @@ static void midi_out_stop(void)
     midi_out_all_notes_off();
     for (k = 0; k < NTRK; k++)
         mo_ck_run_off(k);
+    memset(chord_out, 0, sizeof chord_out);            /* (the chords are over: BASS CH routes no note of them) */
 #endif
     if (midi_out_clk_live)
         MO_RT_OUT(0xFCu);
