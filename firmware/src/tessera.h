@@ -183,6 +183,21 @@ typedef struct {
     int8_t  note[TESS_AS_N];   /* a step's offset, -24..+24 semitones, or TESS_AS_REST */
     uint8_t fl[TESS_AS_N];     /* a step's ratchet, accent, gate (TESS_AS_*) */
 } tess_arp_t;
+/* Tessera MIDI's routing, a track's (FX > ROUTE, PROGRAM; midi_out.c mo_port, mo_route, mo_prog_tick). All 0: as
+ * before, the track's notes on its channel to every device */
+#define TESS_RT_PORTS 4u                            /* PORT: ALL, or one of the USB host's devices 1..4 */
+typedef struct {
+    uint8_t port;         /* 0 ALL (every device on the USB host; the computer as a device), else 1..4: DEV n only */
+    uint8_t sp_lo;        /* SPLIT: the notes LO..HI (as played) go out on sp_ch, */
+    uint8_t sp_hi;        /* 127 - HI (0: up to the top), */
+    uint8_t sp_ch;        /* 0 OFF, 1..16 */
+    uint8_t vl_at;        /* VEL LAYER: the notes played this hard and up (1..127, 0 OFF) go out on vl_ch (0 OFF) */
+    uint8_t vl_ch;
+    uint8_t prog;         /* PROGRAM: 0 OFF, else the Program Change + 1, sent at load and when set */
+    uint8_t bank_m;       /* BANK MSB / LSB (CC 0 / 32) before it: 0 OFF, else the value + 1 */
+    uint8_t bank_l;
+    uint8_t prog_s[3];    /* PROGRAM A, B, C: sent when the FORM goes to that section (0 OFF, else + 1) */
+} tess_rt_t;
 #endif
 
 /* Master Tessera Engine State */
@@ -322,6 +337,7 @@ typedef struct {
     uint8_t          dl_sel[TESSERA_TRACKS];     /* the lane LANE and LANE PLAY edit (the black keys), not saved */
     tess_arp_t       ar[TESSERA_TRACKS];         /* the arp's (above); the record's TSP_ARP */
     uint8_t          ar_sel[TESSERA_TRACKS];     /* the arp step ARP SEQ edits (its STEP), not saved */
+    tess_rt_t        rt[TESSERA_TRACKS];         /* the routing (above); the record's TSP_ROUTE */
 #endif
     /* ENERGY (energy.c; the ENERGY page), the project's, not a track's: its slow tide and its rests */
     uint8_t          en_arc;                     /* 0..100: how far the tide swings, 0 off */
@@ -663,6 +679,11 @@ enum {
     TX_AR_FAST = 0xCF,                              /* (0x2CF..0x2D8: the arp's, tessera.ar: ARP's RATE past 1/32, */
     TX_AR_OCTM, TX_AR_RESTART, TX_AR_SRC, TX_AR_LEN,   /* ARP+, */
     TX_AR_STEP, TX_AR_NOTE, TX_AR_RATCH, TX_AR_ACC, TX_AR_GATE,   /* ARP SEQ: the step tessera.ar_sel picks) */
+    TX_RT_PORT = 0xD9,                              /* (0x2D9..0x2E4: the routing, tessera.rt: FX > ROUTE's PORT, */
+    TX_RT_SPLO, TX_RT_SPHI, TX_RT_SPCH,             /* SPLIT, */
+    TX_RT_VLAT, TX_RT_VLCH,                         /* VEL LAYER (OCT- held), */
+    TX_RT_PROG, TX_RT_BANKM, TX_RT_BANKL,           /* FX > PROGRAM's, */
+    TX_RT_PROGA, TX_RT_PROGB, TX_RT_PROGC,          /* and its OCT- layer: a section's) */
 #endif
     TX_COUNT
 };
@@ -690,7 +711,8 @@ _Static_assert(TESS_GEN_FIT && TX_CH_OFS1 == 0xB7 && TX_CH_ODEG == 0xBB && TX_CH
 #if TESSERA_MIDI_ONLY
 _Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD && TX_CH_BASSCH == 0xBF && TX_CH_RRN == 0xC1 &&
                TX_DL_NOTE == 0xC2 && TX_DL_NUDGE == 0xCB && TX_ET_CELLA == 0xCC && TX_ET_CELLC == 0xCE &&
-               TX_AR_FAST == 0xCF && TX_AR_GATE == 0xD8, "parameter ids are stored: never renumbered");
+               TX_AR_FAST == 0xCF && TX_AR_GATE == 0xD8 && TX_RT_PORT == 0xD9 && TX_RT_PROGC == 0xE4,
+               "parameter ids are stored: never renumbered");
 enum { TESS_RR_OFF, TESS_RR_CHORD, TESS_RR_ROUND };   /* TX_CH_RR (saved: append only) */
 #define TESS_RR_DEF 6u                              /* TX_CH_RRN when 0: six channels (a six-voice synth, a voice a channel) */
 #define TESS_SQ_TYPE 31u                            /* tessera.ch_sq: the type's bits, the inversion's from bit 5 */

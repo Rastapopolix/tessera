@@ -55,6 +55,7 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
        TSP_CHSQI = 62,                                /* .. and MOVE BY STEPS' chord type and inversion a step */
        TSP_DLANE = 63,                                /* .. and the drum lanes: every track's 8, as tessera.dl */
        TSP_ARP = 64,                                  /* .. and the arp's own: every track's, as tessera.ar */
+       TSP_ROUTE = 65,                                /* .. and the routing: every track's, as tessera.rt (B5) */
 #endif
        TSP_PARTS };   /* (TSP_SUB: each track's SHAPE; none: EVEN;
                                               * TSP_MIDI: each track's MIDI OUT channel; none: AUTO; TSP_KEY: KEY LINK; none: OWN;
@@ -183,6 +184,7 @@ _Static_assert(TSP_CHOFS == 59 && TSP_CHSTEP == 60 && (2u + TESS_CH_SLEN) * TESS
 _Static_assert(TESS_CH_NOTES && TSP_TMVOX == 61 && 5u * TESSERA_TRACKS <= 255u, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_DLANE == 63 && sizeof tessera.dl == 640u, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_ARP == 64 && sizeof tessera.ar == 37u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
+_Static_assert(TSP_ROUTE == 65 && sizeof tessera.rt == 12u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_CHSQI == 62 && TESS_CH_SLEN * TESSERA_TRACKS <= 255u && CH_QMAX <= TESS_SQ_TYPE,
                "the parts' numbers are stored: never renumbered");
 #endif
@@ -836,6 +838,13 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
                 tsp_end(&w);
                 break;
             }
+        for (t = 0; t < sizeof tessera.rt; t++)        /* (the routing: only when a track has some) */
+            if ((&tessera.rt[0].port)[t]) {
+                tsp_begin(&w, TSP_ROUTE, 1);
+                tsp_bytes(&w, &tessera.rt[0].port, sizeof tessera.rt);
+                tsp_end(&w);
+                break;
+            }
 #endif
 #if TESS_GEN_FIT
         for (t = 0; t < TESSERA_TRACKS; t++)           /* (LANE, RANGE: only when one track has one) */
@@ -998,6 +1007,7 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_CHSQI, 127u, 0, TESS_CH_SLEN * TESSERA_TRACKS, TESS_CH_SLEN * TESSERA_TRACKS},   /* (a type past CH_N: AUTO) */
     {TSP_DLANE, 255u, 255u, 0, sizeof tessera.dl},  /* (any byte: each clamped as read) */
     {TSP_ARP, 255u, 255u, 0, sizeof tessera.ar},    /* (any byte: each clamped as read) */
+    {TSP_ROUTE, 255u, 255u, 0, sizeof tessera.rt},  /* (any byte: each clamped as read) */
 #endif
 #if TESS_GEN_FIT
     {TSP_GFIT, TESS_GN_LANES, TESS_GN_RANGE, TESSERA_TRACKS, 2u * TESSERA_TRACKS},   /* (LANE 0..8; RANGE 0..3) */
@@ -1463,6 +1473,13 @@ static void tsp_restore(const uint8_t *raw)
                 a->fl[b] = (uint8_t)((g >> TESS_AS_GSH & 7u) > TESS_AG_TIE ? g & (TESS_AS_RAT | TESS_AS_ACC) :
                                      g & (TESS_AS_RAT | TESS_AS_ACC | 7u << TESS_AS_GSH));
             }
+        }
+        c = tsp_seen.at[TSP_ROUTE] ? raw + tsp_seen.at[TSP_ROUTE] : 0;   /* (the routing; none: all 0, as before) */
+        for (t = 0; t < TESSERA_TRACKS; t++) {
+            static const uint8_t HI[12] = {TESS_RT_PORTS, 127, 127, 16, 127, 16, 128, 128, 128, 128, 128, 128};
+            uint8_t *r = &tessera.rt[t].port;
+            for (b = 0; b < sizeof tessera.rt[0]; b++)
+                r[b] = c && c[t * sizeof tessera.rt[0] + b] <= HI[b] ? c[t * sizeof tessera.rt[0] + b] : 0u;
         }
     }
 #endif

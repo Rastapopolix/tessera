@@ -144,9 +144,13 @@ static void tess_plugin_midi_out(uint32_t pkt);    /* the plugin only (platform/
 static uint32_t mo_kind(uint32_t pkt), mo_unsent(void);   /* midi_out.c: the send order, CC thinning */
 static int mo_cc_merge(uint32_t pkt, uint32_t from, uint32_t to);
 static void lb_sent(uint32_t pkt);                 /* midi_out.c: LOOPBACK times what goes out */
+static uint8_t mo_cab;                             /* midi_out.c: the USB host's devices the event is for (PORT) */
 #endif
 static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
 {
+#if TESSERA_MIDI_ONLY
+    if (!(pkt & 0xF0u)) pkt |= (uint32_t)mo_cab << 4;   /* (the cable bits: usb_host.c's devices, 0 all) */
+#endif
 #if CORE_OUT_HOOKS
     if (out_midi_hook)                              /* (a platform's own MIDI outs: Andamento's DIN / TRS) */
         out_midi_hook(pkt);

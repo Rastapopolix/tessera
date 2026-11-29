@@ -538,6 +538,7 @@ static void project_load(uint32_t slot)
         proj_cur = (uint8_t)(slot & 3u);
 #if TESSERA_MIDI_ONLY
         cord_mix_resend();                              /* (its LEVEL / PAN out as CC 7 / 10) */
+        mo_prog_reload();                               /* (each PROGRAM out again: midi_out.c) */
 #endif
         if (proj_ext >> proj_cur & 1u) ui_message("EXTRAS KEPT");   /* (another target's tracks 5.. or settings) */
 #if MELODEE_FLASH

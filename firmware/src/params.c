@@ -484,6 +484,8 @@ enum { TMK_GENA = 120, TMK_GENB, TMK_GENC, TMK_GATE, TMK_MAX = TMK_GATE };
 #define F_DLLEN (F_ECHOMS + 3)           /* .. its LEN: TRACK, else steps */
 #define F_DLOFF (F_ECHOMS + 4)           /* .. its EUCL: OFF, else hits */
 #define F_ARNOTE (F_ECHOMS + 5)          /* an arp step's NOTE: REST, else semitones */
+#define F_RTNOTE (F_ECHOMS + 6)          /* ROUTE's SPLIT LO / HI: the note */
+#define F_RTBANK (F_ECHOMS + 7)          /* PROGRAM's BANK: OFF, else the value - 1 (0..127) */
 static const uint8_t TMK_ASG[4] = {P_HK1, P_HK2, P_HK3, P_HK4};
 static const uint8_t TMK_VAL[4] = {P_HV1, P_HV2, P_HV3, P_HV4};
 static int16_t tmk_cell[4];
@@ -538,6 +540,11 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         fmt_int(val, v);
         return;
     }
+    if (d->fmt == F_RTBANK) {                          /* (BANK: OFF, else the CC's value 0..127) */
+        if (!v) { str_cpy(val, "OFF", 8); fmt_named = 1; return; }
+        fmt_int(val, v - 1);
+        return;
+    }
     if (d->fmt == F_ARNOTE) {                          /* (an arp step's NOTE: REST, else +-semitones) */
         if (v == -25) { str_cpy(val, "REST", 8); fmt_named = 1; return; }   /* (tessera.h TESS_AS_REST) */
         if (v > 0) str_cpy(val, "+", 2); else val[0] = 0;
@@ -545,7 +552,8 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         *unit = "st";
         return;
     }
-    if (d == &TP[P_MRLO] || d == &TP[P_MRHI] || d->fmt == F_DLNOTE) {   /* LOW, HIGH: the note, C-1 .. G9 */
+    if (d == &TP[P_MRLO] || d == &TP[P_MRHI] || d->fmt == F_DLNOTE || d->fmt == F_RTNOTE) {   /* LOW, HIGH: the note,
+                                                         * C-1 .. G9 */
         str_cpy(val, N_NOTE[v % 12], 6);
         fmt_int(val + str_len(val), v / 12 - 1);
         fmt_named = 1;
@@ -719,6 +727,13 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #define TXID_AR_NOTE 0xD5u
 #define TXID_AR_RATCH 0xD6u
 #define TXID_AR_ACC 0xD7u
+#define TXID_RT_PORT 0xD9u                               /* (the routing's: TX_RT_PORT ..) */
+#define TXID_RT_SPLO 0xDAu
+#define TXID_RT_SPHI 0xDBu
+#define TXID_RT_SPCH 0xDCu
+#define TXID_RT_PROG 0xDFu
+#define TXID_RT_BANKM 0xE0u
+#define TXID_RT_BANKL 0xE1u
 #endif
 enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE, FAM_ARP, FAM_SEQ, FAM_TRK,
        FAM_FX, FAM_COUNT };
@@ -873,6 +888,10 @@ static const page_t PAGES[] = {
     {"PITCH", FAM_GLO, SC_TRACK, GR_NONE, {P_MDBL, P_MDVEL, P_MRLO, P_MRHI}},
     {"TIMING", FAM_GLO, SC_TRACK, GR_NONE, {P_MNUDGE, P_MCLKN, P_MSCURVE, 0xFF}},
     {"CHANNELS", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CH_RR, TXID_CH_RRN, TXID_CH_BASSCH, 0xFF}},   /* (TX_* ids: midi_out.c mo_route) */
+    {"ROUTE", FAM_GLO, SC_TMTX, GR_NONE, {TXID_RT_PORT, TXID_RT_SPLO, TXID_RT_SPHI, TXID_RT_SPCH}},   /* PORT, SPLIT; OCT-
+                                                         * held: VEL AT, VEL CH (pid.c page_tx; midi_out.c mo_route) */
+    {"PROGRAM", FAM_GLO, SC_TMTX, GR_NONE, {TXID_RT_PROG, TXID_RT_BANKM, TXID_RT_BANKL, 0xFF}},   /* OCT- held: PROGRAM A,
+                                                         * B, C (midi_out.c mo_prog_tick, form_chain.c fc_pc_tick) */
     {"LOOPBACK", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the timing measured, MIDI OUT into MIDI IN
                                                                          * (midi_out.c lb_*, ui_mono.c mo_pic_loop) */
 #endif

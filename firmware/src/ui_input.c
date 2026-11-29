@@ -1027,7 +1027,7 @@ static void tm_knob_send(const track_t *t, uint32_t cc, uint32_t v)
     if (settings_midi_out == MIDI_OUT_OFF || ch == MIDI_OUT_NONE)
         return;
     fm1_irq_off();                                      /* (the queue is the audio interrupt's) */
-    midi_out_event(0x0Bu | (0xB0u | ch) << 8 | cc << 16 | v << 24);
+    midi_out_event(0x0Bu | mo_port(trk_index(t)) << 4 | (0xB0u | ch) << 8 | cc << 16 | v << 24);   /* (to its PORT) */
     fm1_irq_on();
 }
 #endif
@@ -1395,7 +1395,8 @@ static void edit_param(uint32_t slot, int32_t steps)
         return;
     }
     if (vp == &tmx_cell[slot & 3u]) {                   /* (a copy: params.c page_tx) */
-        if (dl_layer_on() || ar_layer_on()) oct_eat |= 2u, ui.oct_t0 |= 2u, oct_deferred = 0;   /* (LANE PLAY's, ARP SEQ's
+        if (dl_layer_on() || ar_layer_on() || rt_layer_on()) oct_eat |= 2u, ui.oct_t0 |= 2u, oct_deferred = 0;   /* (LANE
+                                                         * PLAY's, ARP SEQ's, ROUTE's, PROGRAM's
                                                          * layer: OCT- moves nothing) */
         tessera_param_set(song.sel % TESSERA_TRACKS, page_tx(pg, slot), v);
         return;

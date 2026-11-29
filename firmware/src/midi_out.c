@@ -36,6 +36,18 @@ static uint32_t midi_out_channel(const track_t *t)
 }
 
 #if TESSERA_MIDI_ONLY
+/* PORT (FX > ROUTE, tessera.rt): the USB host's devices a track's events go to, as usb.c's cable bits (bit n device
+ * n + 1; 0: every device, and the computer always has them all; usb_host.c). The events of the MIDI FX queue go with
+ * their track's (mo_cab, while each goes out); the CCs, programs and the mixer's with it too (mo_port, by hand); what
+ * goes out for no track (the offs owed, the panic, a STOP's All Notes Off) goes to all: an off a device never needed
+ * does no harm. The clock: CLOCK TO's devices (mo_clk_port, the device's setting) */
+static uint8_t mo_cab, mo_clk_port;
+static uint32_t mo_port(uint32_t k)
+{
+    if (k < TESSERA_TRACKS) return tessera.rt[k].port ? 1u << ((tessera.rt[k].port - 1u) & 3u) : 0u;
+    return k == NTRK ? mo_clk_port : 0u;
+}
+
 /* A note-off is never lost. The USB queue (usb.c midi_out_q, MQ 64) drops what does not fit, and in Tessera MIDI eight
  * tracks of chords put a step's offs and ons into it in one block, while a device on the host port takes a packet at a
  * time and may NAK for a while (Theo on tm2: PLAY|STOP left notes on a Digitone). So an off that does not fit is owed:
@@ -50,7 +62,15 @@ static uint16_t mo_owed_bend;                           /* a pitch bend back to 
 #define mo_owed_ano (mo_owed_cc[0] | mo_owed_cc[1] | mo_owed_cc[2] | mo_owed_bend)
 static int mo_room(void) { return !usb_midi_out_ready() || mo_w - mo_r < MQ; }   /* (nowhere to go: nothing owed) */
 
+static void mo_owed_drain1(void);
 static void mo_owed_drain(void)
+{
+    uint8_t cab = mo_cab;
+    mo_cab = 0;                                         /* (what is owed goes to every device) */
+    mo_owed_drain1();
+    mo_cab = cab;
+}
+static void mo_owed_drain1(void)
 {
     uint32_t c, w;
     for (c = 0; c < 16u && mo_owed_n; c++)
@@ -234,6 +254,14 @@ static void mfx_send(uint32_t ch, uint32_t note, uint32_t vel)
     else if (ch & MO_KCC) midi_out_event(0x0Bu | (0xB0u | (ch & 15u)) << 8 | note << 16 | vel << 24);
     else midi_out_send(ch, note, vel);
 }
+static void mfx_send_k(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel)   /* track k's event (k NTRK: the
+                                                         * clock's): to its devices */
+{
+    uint8_t cab = mo_cab;
+    mo_cab = (uint8_t)mo_port(k);
+    mfx_send(ch, note, vel);
+    mo_cab = cab;
+}
 static uint32_t mfx_rnd(void) { static uint32_t x = 0x2545F491u; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return x; }
 static uint32_t mfx_ms(uint32_t ms) { return ms * 441u / 10u; }   /* (44.1 kHz) */
 static uint16_t mfx_late_ms(uint32_t late) { late = (late * 10u + 440u) / 441u; return (uint16_t)(late > 65535u ? 65535u : late); }
@@ -243,7 +271,7 @@ static uint32_t mfx_strum(int32_t v)                    /* STRUM: 0 off, else GL
 static void mfx_put(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel, uint32_t late)
 {
     uint32_t i, j;
-    if (!late) { mfx_send(ch, note, vel); return; }
+    if (!late) { mfx_send_k(k, ch, note, vel); return; }
     if (mfx_n >= MFX_Q) {                               /* full: an off (a bend, the clock's) goes now, an on (a CC)
                                                          * is lost */
         if (ch & MO_KCC || (vel && !(ch & (0x80u | MO_RT)))) return;
@@ -252,7 +280,7 @@ static void mfx_put(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel, uint32
                 if (mfx_q[i].ch != ch || mfx_q[i].note != note || !mfx_q[i].vel) mfx_q[j++] = mfx_q[i];
             mfx_n = j;
         }
-        mfx_send(ch, note, vel);
+        mfx_send_k(k, ch, note, vel);
         return;
     }
     i = mfx_n++;
@@ -458,7 +486,7 @@ static void mfx_tick(uint32_t n)
     }
     mfx_now += n;
     for (i = 0, j = 0; i < mfx_n; i++) {                /* due: out, in the order they were queued */
-        if ((int32_t)(mfx_now - mfx_q[i].due) >= 0) mfx_send(mfx_q[i].ch, mfx_q[i].note, mfx_q[i].vel);
+        if ((int32_t)(mfx_now - mfx_q[i].due) >= 0) mfx_send_k(mfx_q[i].k, mfx_q[i].ch, mfx_q[i].note, mfx_q[i].vel);
         else mfx_q[j++] = mfx_q[i];
     }
     mfx_n = j;
@@ -538,6 +566,43 @@ static void tm_env_tick(track_t *t, uint32_t k, uint32_t n)
     t->m_env = v >> 9;
 }
 
+/* PROGRAM (FX > PROGRAM, tessera.rt): BANK (CC 0), SUB (CC 32) and the Program Change on the track's channel, to its
+ * PORT: once a project loaded (mo_prog_reload: at once) and each time one of them is set (once the knob rests 300 ms,
+ * so turning it through the programs does not send them all), MIDI OUT not OFF, a muted track too. A section's
+ * (PROGRAM A, B, C): form_chain.c fc_pc_tick */
+#define MO_PG_WAIT 413u                                 /* blocks: 300 ms */
+static uint32_t mo_pg_want[NTRK], mo_pg_was[NTRK];      /* PROG | BANK << 8 | SUB << 16 | channel + 1 << 24 | PORT << 29
+                                                         * (0: none) */
+static uint16_t mo_pg_at[NTRK];
+static void mo_prog_send(uint32_t k, uint32_t ch, uint32_t prog)   /* prog: 1..128 */
+{
+    const tess_rt_t *r = &tessera.rt[k % TESSERA_TRACKS];
+    uint32_t c = mo_port(k) << 4;
+    if (r->bank_m) midi_out_event(0x0Bu | c | (0xB0u | ch) << 8 | (uint32_t)(r->bank_m - 1u) << 24);
+    if (r->bank_l) midi_out_event(0x0Bu | c | (0xB0u | ch) << 8 | 32u << 16 | (uint32_t)(r->bank_l - 1u) << 24);
+    midi_out_event(0x0Cu | c | (0xC0u | ch) << 8 | (prog - 1u) << 16);
+}
+static void mo_prog_reload(void)                        /* (project.c project_load) each PROGRAM out again, at once */
+{
+    for (uint32_t k = 0; k < NTRK; k++) {
+        mo_pg_was[k] = 0;
+        mo_pg_at[k] = (uint16_t)(tm_blocks - MO_PG_WAIT);
+    }
+}
+static void mo_prog_tick(uint32_t k, uint32_t ch)
+{
+    const tess_rt_t *r = &tessera.rt[k];
+    uint32_t want = r->prog && ch < 16u ? r->prog | (uint32_t)r->bank_m << 8 | (uint32_t)r->bank_l << 16 | (ch + 1u) << 24 |
+                                          (uint32_t)r->port << 29 : 0u;
+    if (want != mo_pg_want[k]) {                        /* (set now: it waits for the knob to rest) */
+        mo_pg_at[k] = tm_blocks;
+        mo_pg_want[k] = want;
+    }
+    if (!want || want == mo_pg_was[k] || (uint16_t)(tm_blocks - mo_pg_at[k]) < MO_PG_WAIT) return;
+    mo_pg_was[k] = want;
+    mo_prog_send(k, ch, r->prog);
+}
+
 static void tm_mod_tick(uint32_t n)                     /* (mix.c mix_block, each block) */
 {
     uint32_t k, j;
@@ -547,6 +612,7 @@ static void tm_mod_tick(uint32_t n)                     /* (mix.c mix_block, eac
         uint32_t ch = midi_out_channel(t);
         track_lfo_tick(t);
         tm_env_tick(t, k, n);
+        if (k < TESSERA_TRACKS && settings_midi_out != MIDI_OUT_OFF) mo_prog_tick(k, ch);
         if (settings_midi_out == MIDI_OUT_OFF || ch == MIDI_OUT_NONE || t->p[P_MUTE]) continue;
         for (j = 0; j < 2u; j++) {
             int32_t depth = t->p[j ? P_LDEPTH : P_EDEPTH], src, v;
@@ -595,13 +661,19 @@ static int mo_spread(const track_t *t, uint32_t k)     /* 1: SPREAD spreads the 
 {
     return k < TESSERA_TRACKS && tessera.ch_rr[k] && trk_vmode(t) == V_POLY && !drum_track(t);
 }
-/* the channel a POLY track's note goes out on (ch: the track's): BASS's note on BASS CH (chord.c chord_out: the chord
+/* the channel a note goes out on (ch: the track's): ROUTE's VEL LAYER (played at VEL AT or harder: VEL CH), else its
+ * SPLIT (LO..HI: SPLIT's channel), any track but a drum track's; then a POLY track's: BASS's note on BASS CH (chord.c chord_out: the chord
  * the track plays now); SPREAD CHORD: the chord's i-th note on ch + i (BASS on its own channel not counted), a note
  * outside the chord on ch; ROUND: the next of COUNT channels with none of the track's notes on it, else the next.
  * MONO, LEGATO, UNISON and drum tracks: always ch */
-static uint32_t mo_route(const track_t *t, uint32_t k, uint32_t note, uint32_t ch)
+static uint32_t mo_route(const track_t *t, uint32_t k, uint32_t note, uint32_t vel, uint32_t ch)
 {
     uint32_t n, i, j, used = 0;
+    if (ch < 16u && k < TESSERA_TRACKS && !drum_track(t)) {   /* ROUTE: VEL LAYER over SPLIT (the note as played) */
+        const tess_rt_t *r = &tessera.rt[k];
+        if (r->vl_at && r->vl_ch && vel >= r->vl_at) return r->vl_ch - 1u;
+        if (r->sp_ch && note >= r->sp_lo && note <= 127u - r->sp_hi) return r->sp_ch - 1u;
+    }
     if (ch < 16u && (n = dl_lane(t, k, note)) < TESS_DL_N && tessera.dl[k][n].ch)   /* (a drum lane's CH) */
         return tessera.dl[k][n].ch - 1u;
     if (ch >= 16u || k >= TESSERA_TRACKS || trk_vmode(t) != V_POLY || drum_track(t)) return ch;
@@ -730,7 +802,7 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
     if (*w & bit)                                 /* sounding already: it starts again */
         MFX_OFF(k, MO_CH_RE(k, note, ch), (uint32_t)s);
 #if TESSERA_MIDI_ONLY
-    chn = mo_route(t, k, in, ch);                 /* (BASS CH, SPREAD: its own channel; its off follows it, MO_CH) */
+    chn = mo_route(t, k, in, vel, ch);            /* (ROUTE, BASS CH, SPREAD: its own channel; its off follows it, MO_CH) */
     mo_nch[k][note] = (uint8_t)chn;
     if (mo_spread(t, k) && chn < 16u) {           /* SPREAD: the bend of the note's channel, before it (mfx_on) */
         if (bend != mo_chb[chn]) mo_bend_want = bend + 1u, mo_chb[chn] = (uint16_t)bend;

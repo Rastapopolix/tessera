@@ -120,6 +120,9 @@ static const char *const TX_N_ARGATE[] = {"AUTO", "10%", "25%", "50%", "75%", "1
 static const char *const TX_N_CHBCH[] = {"SAME", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                          "14", "15", "16"};
 static const char *const TX_N_ETCELL[] = {"AUTO", "IN", "OUT", "FADE"};   /* (entries.c ET_G_*) */
+static const char *const TX_N_RTPORT[] = {"ALL", "DEV 1", "DEV 2", "DEV 3", "DEV 4"};   /* (tessera.h TESS_RT_PORTS) */
+static const char *const TX_N_RTCH[] = {"OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
+                                        "14", "15", "16"};
 #endif
 #endif
 static const char *const TX_N_BUSMODE[] = {"SUM", "MAX", "MIN", "DIFF"};   /* (cord.h CB_*) */
@@ -356,6 +359,18 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_AR_SRC] = PE("FROM", TX_N_ARSRC, 0),
     [TX_AR_LEN] = PD("LEN", F_DLOFF, 0, TESS_AS_N, 0),
     [TX_AR_STEP] = PD("STEP", F_INT, 1, TESS_AS_N, 1),
+    [TX_RT_PORT] = PE("PORT", TX_N_RTPORT, 0),
+    [TX_RT_SPLO] = PD("LO", F_RTNOTE, 0, 127, 0),
+    [TX_RT_SPHI] = PD("HI", F_RTNOTE, 0, 127, 127),
+    [TX_RT_SPCH] = PE("SPLIT", TX_N_RTCH, 0),
+    [TX_RT_VLAT] = PD("VEL AT", F_DLOFF, 0, 127, 0),
+    [TX_RT_VLCH] = PE("VEL CH", TX_N_RTCH, 0),
+    [TX_RT_PROG] = PD("PROG", F_DLOFF, 0, 128, 0),
+    [TX_RT_BANKM] = PD("BANK", F_RTBANK, 0, 128, 0),
+    [TX_RT_BANKL] = PD("SUB", F_RTBANK, 0, 128, 0),
+    [TX_RT_PROGA] = PD("A", F_DLOFF, 0, 128, 0),
+    [TX_RT_PROGB] = PD("B", F_DLOFF, 0, 128, 0),
+    [TX_RT_PROGC] = PD("C", F_DLOFF, 0, 128, 0),
     [TX_AR_NOTE] = PD("NOTE", F_ARNOTE, TESS_AS_REST, 24, 0),
     [TX_AR_RATCH] = PE("RATCH", TX_N_ARRAT, 0),
     [TX_AR_ACC] = PE("ACC", TX_N_ARACC, 0),
@@ -1175,6 +1190,28 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                       "ratchet, accent and gate; a rest leaves a gap and the note waits. OFF: none. ARP+, "
                                       "ARP SEQ with OCT- held."),
     X_(TX_AR_STEP, "ARP STEP", "Which of the arp's steps ARP SEQ edits."),
+    X_(TX_RT_PORT, "PORT", "Where the track's MIDI goes with the USB HOST on and several devices on the hub: ALL, to every "
+                           "device; DEV 1 to DEV 4, to that device only (ABOUT lists them by name). The computer, with the "
+                           "FM-1 as a USB device, gets every track. FX > ROUTE."),
+    X_(TX_RT_SPLO, "SPLIT LOW", "The lowest note (as played) of the SPLIT's range. FX > ROUTE."),
+    X_(TX_RT_SPHI, "SPLIT HIGH", "The highest note (as played) of the SPLIT's range. FX > ROUTE."),
+    X_(TX_RT_SPCH, "SPLIT CHANNEL", "The notes from LOW to HIGH go out on this channel instead of the track's, the rest on "
+                                    "the track's: a bass on one synth and chords on another from one part. OFF: no split. "
+                                    "FX > ROUTE."),
+    X_(TX_RT_VLAT, "VELOCITY LAYER", "Notes played this hard or harder (1 to 127) go out on VEL CH instead: a second sound "
+                                     "for the loud notes. Over the SPLIT. OFF: none. FX > ROUTE, OCT- held."),
+    X_(TX_RT_VLCH, "VELOCITY LAYER CHANNEL", "The channel of the VELOCITY LAYER's notes. OFF: none. FX > ROUTE, OCT- held."),
+    X_(TX_RT_PROG, "PROGRAM", "A Program Change (1 to 128) the track sends on its channel when the project loads and when "
+                              "set, after its BANK: the sound or pattern the gear should play. OFF: none. FX > PROGRAM."),
+    X_(TX_RT_BANKM, "BANK", "Bank Select (CC 0, 0 to 127) sent before the PROGRAM. OFF: none. FX > PROGRAM."),
+    X_(TX_RT_BANKL, "SUB BANK", "Bank Select's fine part (CC 32, 0 to 127) sent before the PROGRAM. OFF: none. FX > "
+                                "PROGRAM."),
+    X_(TX_RT_PROGA, "PROGRAM A", "The Program Change the track sends when the FORM goes to an A section (with the BANK). "
+                                 "OFF: none, or SECTION PC's. FX > PROGRAM, OCT- held."),
+    X_(TX_RT_PROGB, "PROGRAM B", "The Program Change the track sends when the FORM goes to a B section. OFF: none, or "
+                                 "SECTION PC's. FX > PROGRAM, OCT- held."),
+    X_(TX_RT_PROGC, "PROGRAM C", "The Program Change the track sends when the FORM goes to a C section. OFF: none, or "
+                                 "SECTION PC's. FX > PROGRAM, OCT- held."),
     X_(TX_AR_NOTE, "ARP STEP NOTE", "The step's offset, -24 to +24 semitones, added to the arp's note; all the way left: "
                                     "REST. ARP SEQ."),
     X_(TX_AR_RATCH, "ARP STEP RATCHET", "Plays the step's note 1 to 4 times in equal parts of it. ARP SEQ."),
@@ -1233,7 +1270,10 @@ _Static_assert(TXID_DL_NOTE == TX_DL_NOTE && TXID_DL_DIV == TX_DL_DIV && TXID_DL
                TXID_DL_RATCH == TX_DL_RATCH, "SEQ > LANE, LANE PLAY: their ids (params.c)");
 _Static_assert(TXID_AR_OCTM == TX_AR_OCTM && TXID_AR_LEN == TX_AR_LEN && TXID_AR_STEP == TX_AR_STEP &&
                TXID_AR_ACC == TX_AR_ACC, "ARP+, ARP SEQ: their ids (params.c)");
-static int dl_layer_on(void), ar_layer_on(void);    /* (ui_graph.c) */
+static int dl_layer_on(void), ar_layer_on(void), rt_layer_on(void);   /* (ui_graph.c) */
+_Static_assert(TXID_RT_PORT == TX_RT_PORT && TXID_RT_SPCH == TX_RT_SPCH && TXID_RT_PROG == TX_RT_PROG &&
+               TXID_RT_BANKL == TX_RT_BANKL && TXID_RT_SPLO == TX_RT_SPLO && TXID_RT_SPHI == TX_RT_SPHI &&
+               TXID_RT_BANKM == TX_RT_BANKM, "ROUTE, PROGRAM: their ids (params.c)");
 static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc) */
 {
     if (pg->scope == SC_TMTX && pg->id[0] == TX_AR_STEP && ar_layer_on())   /* (ARP SEQ, OCT- held: LEN, GATE) */
@@ -1242,6 +1282,10 @@ static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_des
         return TX_AR_FAST;                              /* (ARP's RATE past 1/32: FAST, ui_input.c edit_param) */
     if (pg->scope == SC_TMTX && pg->id[0] == TX_DL_EUCL && dl_layer_on())   /* (LANE PLAY, OCT- held: COND, NUDGE) */
         return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_DL_NUDGE : TX_DL_COND;
+    if (pg->scope == SC_TMTX && rt_layer_on()) {        /* (ROUTE, OCT- held: VEL AT, VEL CH; PROGRAM: A, B, C) */
+        if (pg->id[0] == TX_RT_PORT) return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_RT_VLCH : TX_RT_VLAT;
+        return (slot & 3u) > 2u ? 0xFFu : TX_RT_PROGA + (slot & 3u);
+    }
     if (pg->graph == GR_CHORD && (slot & 3u) >= 2u) return (slot & 1u) ? TX_CH_BASS : TX_CH_SPREAD;   /* (SCL > CHORD) */
     if (pg->scope == SC_TMTX) return pg->id[slot & 3u];   /* (FX > CHANNELS) */
     return 0xFFu;

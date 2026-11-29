@@ -977,7 +977,7 @@ static void cord_mix_tick(void)
             if (cord_mix_was[k][j] == -1) { cord_mix_was[k][j] = (int16_t)v[j]; continue; }   /* (boot: as it is) */
             if (v[j] == cord_mix_was[k][j] || ch == MIDI_OUT_NONE) continue;
             cord_mix_was[k][j] = (int16_t)v[j];
-            midi_out_event(0x0Bu | (0xB0u | ch) << 8 | (j ? 10u : 7u) << 16 | (uint32_t)v[j] << 24);
+            midi_out_event(0x0Bu | mo_port(k) << 4 | (0xB0u | ch) << 8 | (j ? 10u : 7u) << 16 | (uint32_t)v[j] << 24);
             return;                                     /* (one CC a block: a project load's 16 go out over 16) */
         }
     }
@@ -1014,7 +1014,12 @@ static __attribute__((noinline)) void cord_cc_tick(void)
         if ((uint32_t)v == cord_cc_was[i]) continue;
         cord_cc_was[i] = (uint8_t)v;
         cord_cc_at[i] = (uint16_t)cord_blocks;
+#if TESSERA_MIDI_ONLY
+        midi_out_event(0x0Bu | mo_port(c->dst_trk % NTRK) << 4 | (0xB0u | ch) << 8 | (uint32_t)cord_ccn[i] << 16 |
+                       (uint32_t)v << 24);   /* (to the track's PORT) */
+#else
         midi_out_event(0x0Bu | (0xB0u | ch) << 8 | (uint32_t)cord_ccn[i] << 16 | (uint32_t)v << 24);
+#endif
     }
 }
 

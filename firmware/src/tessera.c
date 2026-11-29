@@ -3630,6 +3630,10 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
     case TX_AR_FAST: case TX_AR_OCTM: case TX_AR_RESTART: case TX_AR_SRC: case TX_AR_LEN:
         return (&tessera.ar[tr].fast)[x - TX_AR_FAST];
     case TX_AR_STEP: return tessera.ar_sel[tr] % TESS_AS_N + 1;
+    case TX_RT_SPHI: return 127 - (int32_t)tessera.rt[tr].sp_hi;
+    case TX_RT_PORT: case TX_RT_SPLO: case TX_RT_SPCH: case TX_RT_VLAT: case TX_RT_VLCH: case TX_RT_PROG:
+    case TX_RT_BANKM: case TX_RT_BANKL: case TX_RT_PROGA: case TX_RT_PROGB: case TX_RT_PROGC:
+        return (&tessera.rt[tr].port)[x - TX_RT_PORT];
     case TX_AR_NOTE: return tessera.ar[tr].note[tessera.ar_sel[tr] % TESS_AS_N];
     case TX_AR_RATCH: case TX_AR_ACC: case TX_AR_GATE: {   /* (the step picked: its fl, tessera.h TESS_AS_*) */
         uint32_t f = tessera.ar[tr].fl[tessera.ar_sel[tr] % TESS_AS_N];
@@ -3885,6 +3889,13 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
         return;
     }
     case TX_AR_STEP: tessera.ar_sel[tr] = (uint8_t)(tess_clampi(v, 1, TESS_AS_N) - 1); return;
+    case TX_RT_SPHI: tessera.rt[tr].sp_hi = (uint8_t)(127 - tess_clampi(v, 0, 127)); return;
+    case TX_RT_PORT: case TX_RT_SPLO: case TX_RT_SPCH: case TX_RT_VLAT: case TX_RT_VLCH: case TX_RT_PROG:
+    case TX_RT_BANKM: case TX_RT_BANKL: case TX_RT_PROGA: case TX_RT_PROGB: case TX_RT_PROGC: {
+        static const uint8_t HI[12] = {TESS_RT_PORTS, 127, 127, 16, 127, 16, 128, 128, 128, 128, 128, 128};
+        (&tessera.rt[tr].port)[x - TX_RT_PORT] = (uint8_t)tess_clampi(v, 0, HI[x - TX_RT_PORT]);
+        return;
+    }
     case TX_AR_NOTE: tessera.ar[tr].note[tessera.ar_sel[tr] % TESS_AS_N] = (int8_t)tess_clampi(v, TESS_AS_REST, 24); return;
     case TX_AR_RATCH: case TX_AR_ACC: case TX_AR_GATE: {
         uint8_t *f = &tessera.ar[tr].fl[tessera.ar_sel[tr] % TESS_AS_N];
