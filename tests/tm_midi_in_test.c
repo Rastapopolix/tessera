@@ -83,6 +83,27 @@ int main(void)
         settings_in_out = 0;
         p.magic = PERSIST_MAGIC; settings_import(&p, (int)sizeof p);
         mcheck("NOTES THRU ON saved and back", settings_in_out == 1u);
+        /* NOTES OUT (#1112): its own byte; settings from the standard build, whatever its NOTES OUT, come up ALL */
+        memset(&p, 0, sizeof p);
+        for (uint32_t v = 0; v < 3u; v++) {
+            p.favorites.factory[15][30] = (uint8_t)(v << 5);
+            p.favorites.factory[8][17] = 0;
+            p.magic = PERSIST_MAGIC; settings_import(&p, (int)sizeof p);
+            if (settings_midi_out != MIDI_OUT_ALL) break;
+            if (v == 2u) mcheck("NOTES OUT: the standard build's KEYS / ALL / OFF all come up ALL", 1);
+        }
+        if (settings_midi_out != MIDI_OUT_ALL) mcheck("NOTES OUT: the standard build's KEYS / ALL / OFF all come up ALL", 0);
+        for (uint32_t v = 0; v < 3u; v++) {
+            settings_midi_out = (uint8_t)v;
+            p.favorites.factory[15][30] = 2u << 5;      /* (the standard build's OFF, kept as it is) */
+            settings_export(&p);
+            settings_midi_out = 9;
+            p.magic = PERSIST_MAGIC; settings_import(&p, (int)sizeof p);
+            mcheck(v == 0u ? "NOTES OUT KEYS saved and back" : v == 1u ? "NOTES OUT ALL saved and back"
+                                                                     : "NOTES OUT OFF saved and back", settings_midi_out == v);
+            mcheck("  the standard build's NOTES OUT bits kept", ((p.favorites.factory[15][30] >> 5) & 3u) == 2u);
+        }
+        settings_midi_out = MIDI_OUT_ALL;
     }
     printf("%s\n", mfails ? "FAILED" : "all ok");
     return mfails != 0;

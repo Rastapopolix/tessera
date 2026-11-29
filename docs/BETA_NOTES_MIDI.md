@@ -12,7 +12,7 @@ the steps, what you expected and what happened).
 - 32 mods instead of 16, and no voice limit: any track can send full chords.
 - The 8-track features: the ATLAS genre banks, GEN LANE and RANGE, CHORD USER qualities, chord chops, FOLLOW KICK, ENTRIES across 8 tracks, DROP.
 - SLOPE (a rise and fall LFO) and Program Change in.
-- The buttons: FX opens ECHO, FEEL, VELOCITY, PITCH and TIMING (the MIDI FX), MIDI OUT (each track's channel and transpose), MIDI IN, then LOOPBACK. EDIT opens VOICE (POLY or MONO, PRIO, ALLOC, MUTE). SAVE opens PROJECT; hold SAVE to quick-save. The sound and effect pages are gone.
+- The buttons: FX opens ECHO, FEEL, VELOCITY, PITCH, TIMING and CHANNELS (the MIDI FX), MIDI OUT (each track's channel and transpose), MIDI IN, then LOOPBACK. EDIT opens VOICE (POLY or MONO, PRIO, ALLOC, MUTE). SAVE opens PROJECT; hold SAVE to quick-save. The sound and effect pages are gone.
 - Where a sound's name was, a track shows its MIDI channel (CH 3, or OFF); HOME shows what plays each track (STEP, TURING ..).
 - NOTES OUT is ALL: the sequencer's notes go out, not only the keys.
 
@@ -45,6 +45,18 @@ the steps, what you expected and what happened).
 - Steadier timing: clock first, then note offs, ons and CCs; CCs thinned when the cable is busy; a repeated note waits 1.5 ms after its off; a smoother clock in; Song Position before START; ECHO's synced TIME follows the tempo (or set it in ms).
 - FX > LOOPBACK measures the timing: cable MIDI out back into MIDI in and leave the page open.
 
+## New in tm5
+- Fixed: NOTES OUT could come up KEYS (only the keys went out) on a unit set to ALL in the standard build. It now starts at ALL and keeps what you choose in MENU > NOTES OUT.
+- Fixed: settings were not saved once a note had played.
+- Drum lanes: each of a drum track's 8 lanes can have its own NOTE, channel and NUDGE, CHANCE and COND, and its own LEN, DIV, EUCL (with ROT) and RATCH. SEQ > LANE and LANE PLAY (hold OCT- for COND and NUDGE); a black key picks the lane. All at 0: the grid plays as before.
+- Chords: up to 6 notes, and 9TH, 11TH, 13TH, MIN9, DIM, AUG, M7B5 and 6/9. VOIC adds DROP2 and DROP3; SCL > CHORD adds SPREAD (+1 to +3 octaves) and BASS (the root 1 or 2 octaves below).
+- FX > CHANNELS: SPREAD sends a POLY track's notes over 2 to 8 channels (by chord or one after another), for polysynths with a voice per channel; BASS gives the bass note its own channel.
+- Per step on the CHORD generator's STEPS page: a chord type and an inversion (hold OCT-, KNOB 2 and 3; with MOVE BY STEPS).
+- CHRD USER: the keys play your CHORD USER chords, one a key.
+- STRUM CURVE (FX > TIMING): the strum speeds up (below 0) or slows down (above 0).
+- PRESETS picks tracks 1-4 or 5-8 on MIDI OUT and MIDI IN too. Tracks 5-8 show their channel in the header.
+- USB AUDIO is just ON or OFF (the computer playing through the FM-1).
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
@@ -60,3 +72,6 @@ the steps, what you expected and what happened).
 - Microtonal on a MONO track into a synth with the same bend range.
 - The click while recording, and USB audio from a computer or iPad together with MIDI.
 - NUDGE against your other gear, and FX > LOOPBACK: send us its figures.
+- Drum lanes into a drum machine: a lane on its own note and channel, polymeter lengths, EUCL.
+- Six-note chords and channel SPREAD into a polysynth with a voice per channel.
+- Known: copying a track does not copy its lane settings; a negative NUDGE on a lane with its own LEN or DIV plays on time.

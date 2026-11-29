@@ -329,16 +329,23 @@ static uint32_t mfx_range(const track_t *t, uint32_t n)
  * stopped as the knobs are; the clock out waits as long, so the gear it drives stays with the notes. Every NUDGE 0
  * or more: nothing waits */
 static uint32_t mo_delay;                               /* samples */
+static int8_t mo_dl_ms;                                 /* the drum lane's NUDGE of the note going out (drum_lanes.c) */
 static uint32_t mo_delay_now(void)
 {
-    int32_t m = 0;
+    int32_t m = 0, x, l;
     for (uint32_t k = 0; k < NTRK; k++)
-        if (trk[k].p[P_MNUDGE] < m && midi_out_channel(&trk[k]) != MIDI_OUT_NONE) m = trk[k].p[P_MNUDGE];
-    return mfx_ms((uint32_t)-clamp(m, -20, 0));
+        if (midi_out_channel(&trk[k]) != MIDI_OUT_NONE) {
+            x = trk[k].p[P_MNUDGE];
+            if (k < TESSERA_TRACKS && drum_track(&trk[k]))   /* (a drum lane early: its track's NUDGE and its own) */
+                for (l = 0; l < (int32_t)TESS_DL_N; l++)
+                    if (trk[k].p[P_MNUDGE] + tessera.dl[k][l].nudge < x) x = trk[k].p[P_MNUDGE] + tessera.dl[k][l].nudge;
+            if (x < m) m = x;
+        }
+    return mfx_ms((uint32_t)-clamp(m, -20 - TESS_DL_MS, 0));
 }
-static uint32_t mo_lead(uint32_t k)                     /* track k's: the wait and its NUDGE, samples */
+static uint32_t mo_lead(uint32_t k)                     /* track k's: the wait and its NUDGE (a drum lane's too), samples */
 {
-    int32_t v = (int32_t)mo_delay + clamp(trk[k % NTRK].p[P_MNUDGE], -20, 20) * 441 / 10;
+    int32_t v = (int32_t)mo_delay + (clamp(trk[k % NTRK].p[P_MNUDGE], -20, 20) + mo_dl_ms) * 441 / 10;
     return v > 0 ? (uint32_t)v : 0u;
 }
 static void mo_rt(uint32_t status)                      /* the clock out's (START, a pulse, STOP, Song Position), as
@@ -573,6 +580,7 @@ static uint8_t mo_bend_n[NTRK], mo_bend_keep, mo_bent;  /* the note it bends + 1
 /* BASS CH (and CH SPREAD): a note may go out on a channel of its own, so each note keeps the one its on went out on, and
  * its off (a flush, a note struck again) follows it there */
 static uint8_t mo_nch[NTRK][128] TM_POOL;
+static uint8_t mo_dln[TESSERA_TRACKS][TESS_DL_N];      /* each drum lane's note as its last on went out + 1 (0: none) */
 #define MO_CH(k, n) mo_nch[k][(n) & 127u]
 #define MO_CH_RE(k, n, ch) mo_nch[k][(n) & 127u]
 static uint8_t mo_rr[NTRK];                            /* ROUND: the channel to try first, from the track's */
@@ -589,6 +597,8 @@ static int mo_spread(const track_t *t, uint32_t k)     /* 1: SPREAD spreads the 
 static uint32_t mo_route(const track_t *t, uint32_t k, uint32_t note, uint32_t ch)
 {
     uint32_t n, i, j, used = 0;
+    if (ch < 16u && (n = dl_lane(t, k, note)) < TESS_DL_N && tessera.dl[k][n].ch)   /* (a drum lane's CH) */
+        return tessera.dl[k][n].ch - 1u;
     if (ch >= 16u || k >= TESSERA_TRACKS || trk_vmode(t) != V_POLY || drum_track(t)) return ch;
     j = tessera.ch_bassch[k] && chord_out[k].bass;      /* (the bass not counted below) */
     if (j && chord_out[k].n && chord_out[k].note[0] == note) return tessera.ch_bassch[k] - 1u;
@@ -664,6 +674,7 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
     int32_t tr = k < TESSERA_TRACKS ? tessera.midi_tr[k] : 0, s;
 #if TESSERA_MIDI_ONLY
     uint32_t bend = 8192u, in = note & 127u, chn;
+    int8_t dlms = 0;
     note &= 127u;
     if (!vel) note = (uint32_t)((int32_t)note + mo_micro[k][note]) & 127u;   /* (where its on went) */
     else if (micro_active(t) || micro_chrom(t)) {     /* the nearest semitone, the rest as a bend (MONO) */
@@ -676,6 +687,14 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
     } else mo_micro[k][note] = 0;
 #endif
     note = midi_out_map(vel ? dm : midi_out_dm[k], note & 127u);
+#if TESSERA_MIDI_ONLY
+    if ((chn = dl_lane(t, k, in)) < TESS_DL_N) {     /* a drum lane: its NOTE (its off: the note its on went as) */
+        if (vel && tessera.dl[k][chn].note) note = tessera.dl[k][chn].note;
+        else if (!vel && mo_dln[k][chn]) note = mo_dln[k][chn] - 1u;
+        if (vel) mo_dln[k][chn] = (uint8_t)(note + 1u);
+        if (vel) dlms = tessera.dl[k][chn].nudge;
+    }
+#endif
     bit = 1u << (note & 31u);
     w = &midi_out_held[k][(note >> 5) & 3u];
     if (!vel) {
@@ -719,8 +738,10 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
     mo_bend_n[k] = bend != 8192u && !mo_spread(t, k) ? (uint8_t)(s + 1) : 0u;   /* (SPREAD: centred at the flush) */
 #endif
 #if TESSERA_MIDI_ONLY
+    mo_dl_ms = dlms;                              /* (a drum lane's NUDGE: mo_lead) */
     MFX_ON(k, chn, (uint32_t)s, vel > 127u ? 127u : vel);
     mo_bend_want = 0;
+    mo_dl_ms = 0;
 #else
     MFX_ON(k, ch, (uint32_t)s, vel > 127u ? 127u : vel);
 #endif

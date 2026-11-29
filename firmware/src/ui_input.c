@@ -322,9 +322,15 @@ static void ui_leds(void)
     k = oct_leds();
     led_put(nl, panel.btn[B_OCTDN], (int)(k & 1u));
     led_put(nl, panel.btn[B_OCTUP], (int)(k >> 1));
-    play = !pattern_keys_on() && !(name_on() && !ui.menu) && !ui.layer && !grid_on() && !awake_entry_on() && !land_calm();
+    play = !pattern_keys_on() && !(name_on() && !ui.menu) && !ui.layer && !grid_on() && !awake_entry_on() && !land_calm() &&
+           !dl_keys_on();
     c = pattern_keys_on() ? pattern_leds(&pdim, &pbr) : name_on() && !ui.menu ? name_leds() : ui.layer || mixer_live() ? layer_leds() :
-        grid_on() ? grid_leds() : awake_entry_on() ? awake_leds() : fm1_in.notes & ~kb_layer;   /* the patterns, NAME's keys, the map, the grid, the keys held */
+        grid_on() ? grid_leds() : awake_entry_on() ? awake_leds() :
+        dl_keys_on() ? 0u : fm1_in.notes & ~kb_layer;   /* the patterns, NAME's keys, the map, the grid, the keys held */
+#if TESSERA_MIDI_ONLY
+    if (dl_keys_on() && !pattern_keys_on() && !ui.layer)   /* (SEQ > LANE: the lanes' keys, the one picked lit) */
+        for (k = 0; k < 27u; k++) if (key_black(k) && key_place(k) == ui.lane % NLANE) c |= 1u << k;
+#endif
 #if MELODEE_SLICE
     if (!ui.layer && !ui.menu && !name_on() && slice_page_on())
         c |= slice_leds();                              /* SLICES: and the keys of the selected slice */
@@ -1382,6 +1388,7 @@ static void edit_param(uint32_t slot, int32_t steps)
         return;
     }
     if (vp == &tmx_cell[slot & 3u]) {                   /* (a copy: params.c page_tx) */
+        if (dl_layer_on()) oct_eat |= 2u, ui.oct_t0 |= 2u, oct_deferred = 0;   /* (LANE PLAY's layer: OCT- moves nothing) */
         tessera_param_set(song.sel % TESSERA_TRACKS, page_tx(pg, slot), v);
         return;
     }
@@ -2150,6 +2157,19 @@ static void chord_user_keys(uint32_t pressed)
 
 /* GRIDS, OCT- held on GEN: a black key picks the fourth part's sound, the drum grid's lane of that key (TOM, CLAP, OPEN
  * HAT, RIM, BELL; the kick, snare and closed hat are the other three parts) */
+#if TESSERA_MIDI_ONLY
+/* SEQ > LANE, LANE PLAY: black key 1..8 picks lane 1..8 (the grid's too: ui.lane), said by its name */
+static void dl_keys(uint32_t pressed)
+{
+    for (uint32_t k = 0; k < 27u; k++)
+        if ((pressed >> k & 1u) && key_black(k) && key_place(k) < NLANE) {
+            ui.lane = (uint8_t)key_place(k);
+            ui_message(drum_lane_name(TSEL, ui.lane));
+            ui.force = 1;
+        }
+    tessera.dl_sel[song.sel % TESSERA_TRACKS] = (uint8_t)(ui.lane % TESS_DL_N);
+}
+#endif
 static void grids_part4_keys(uint32_t pressed)
 {
     for (uint32_t k = 0; k < 27u; k++) {
@@ -2845,6 +2865,11 @@ static void ui_input(void)
     } else if (gr_layer_on()) {                        /* GRIDS, OCT- held: the fourth part's sound */
         grids_part4_keys(notes);
         seq_midi_events(0);
+#if TESSERA_MIDI_ONLY
+    } else if (dl_keys_on()) {                         /* SEQ > LANE, LANE PLAY: a black key picks the lane */
+        dl_keys(notes);
+        seq_midi_events(0);
+#endif
     } else if (song.grid) {
         if (!seq_erase_active(TSEL)) grid_keys(notes);
         else seq_midi_events(0);

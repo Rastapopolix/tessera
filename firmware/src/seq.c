@@ -991,11 +991,17 @@ static __attribute__((noinline)) void audition_tick(uint32_t n)
 }
 /* -------------------------------------------------------- sequencer --- */
 static void seq_sub_clear(void);                    /* (seq_sub.c, below) */
+#if TESSERA_MIDI_ONLY
+static void dl_clear(void);                         /* (drum_lanes.c, below) */
+#endif
 static void seq_dir_seek(track_t *t, uint32_t len, uint32_t k);   /* (seq_dir.c, below) */
 static void seq_start(void)
 {
     tessera_ensure_init();
     seq_sub_clear();
+#if TESSERA_MIDI_ONLY
+    dl_clear();
+#endif
     organic_play();                                 /* (SLOTH and OCHD from each track's SEED: a piece replays) */
     energy_play();                                  /* (ENERGY's tide and rests too) */
     fchain_play();                                  /* (form chaining's draws: a piece replays) */
@@ -1086,6 +1092,7 @@ static void seq_release(track_t *t)
 #include "seq_strum.c"                             /* STRUM: a CHORD strike's notes a few ms apart */
 #include "seq_sub.c"                               /* SUB: a step's notes again within it (RATCH) */
 #include "seq_dir.c"                               /* DIR: the order a STEP pattern plays its steps in */
+#include "drum_lanes.c"                            /* Tessera MIDI's drum lanes: each lane its own NOTE .. LEN, EUCL */
 
 /* Map a quantized onset back to the compact tempo-relative event format. The
  * inverse swung pair calculation is constant-time, even at a 64-step boundary. */
@@ -1175,6 +1182,9 @@ static void seq_stop(void)
         trk[i].rh_n = 0;                           /* a recorded note held over the stop: as far as it got */
     }
     seq_sub_clear();
+#if TESSERA_MIDI_ONLY
+    dl_clear();
+#endif
     chain_stop();
     for (i = 0; i < NTRK; i++) if (trk[i].pattern_next < NPAT) pattern_switch(&trk[i], trk[i].pattern_next);
     motion_end();
@@ -1223,7 +1233,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         sk |= ((skip >> i) & 1u) << m;
     }
     for (i = 0; i < NLANE; i++)
-        if ((s->hit >> i) & 1u) {
+        if (((s->hit >> i) & 1u) && dl_grid_hit(t, i)) {   /* (a drum lane's own COND, CHANCE; a FREE lane: drum_lanes.c) */
             nn[m] = DRUM_LANE_NOTE[i];
             vv[m] = HV((s->acc >> i) & 1u ? 127u : vel);
             sk |= ((skip >> (8u + i)) & 1u) << m;
@@ -1380,6 +1390,7 @@ static void seq_grid_tick(track_t *t, uint32_t n)
                     for (uint32_t q = 0; q < sv.n && q < 4u; q++) sv.note[q] = (uint8_t)clamp((int32_t)sv.note[q] + key, 0, 127);
                 }
                 seq_nudge_step(t, s, step_gate(s) ? span : period, span, skip);   /* (SUB: its NUDGE, RATCH) */
+                dl_track_step(t, span);             /* (the drum lanes playing on their own: drum_lanes.c) */
                 if (tr_idx < TESSERA_TRACKS) {
                     tessera.hit[tr_idx] = t->seq_n != 0;   /* (TWEAK 2's LOGIC on another track reads it) */
                     if (t->seq_n) tessera_hold_hit(tr_idx);   /* (FOLLOW HOLD on this track: a sample) */
@@ -1387,6 +1398,7 @@ static void seq_grid_tick(track_t *t, uint32_t n)
             }
         }
     }
+    dl_tick(t, n);                                  /* (the drum lanes: drum_lanes.c) */
 }
 
 /* Split at pattern boundaries so raw playback follows bank changes and fires

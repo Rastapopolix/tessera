@@ -459,9 +459,10 @@ static void mo_head(void)
     if (ui.msg_t && ui.msg[0] && (int32_t)str_len(ui.msg) * 6 + 2 > 96 - MO_BATT_W - 2)
         bat = -1;                                       /* (a message too long beside it: for as long as it shows) */
     right = bat >= 0 ? 96 - MO_BATT_W - 2 : 94;         /* (the title and the engine end here) */
-#if CORE_TRACKS > 4
+#if CORE_TRACKS > 4 && !TESSERA_MIDI_ONLY
     if (UI_BASE && !(ui.msg_t && ui.msg[0]))            /* tracks 5..8 (8 tracks): their bank, inverted, before the */
-        right -= mo_tw("5-8") + 4;                      /* dots (1..4: nothing, as the FM-1) */
+        right -= mo_tw("5-8") + 4;                      /* dots (1..4: nothing, as the FM-1; Tessera MIDI: a line over
+                                                         * the dots, below, so the title and channel keep their room) */
 #endif
 #if TESSERA_MIDI_ONLY
     sound_name(TSEL, sub);                              /* (no engine: the selected track's channel) */
@@ -480,12 +481,29 @@ static void mo_head(void)
         mo_text(hn, 1, 1, MO_INK);
     } else {
         str_cpy(t, mo_title(pg), sizeof t);
+#if TESSERA_MIDI_ONLY
+        if (dl_page(pg)) {                              /* (SEQ > LANE, LANE PLAY: the lane's two letters first, "SD LANE") */
+            str_cpy(t, drum_lane_abbr(TSEL, tessera.dl_sel[song.sel % TESSERA_TRACKS]), 4);
+            str_cpy(t + str_len(t), " ", 2);
+            str_cpy(t + str_len(t), pg->title, sizeof t - 3u);
+        }
+#endif
         if (pg->fam == FAM_GEN && pg->graph == GR_STEPS && song.sel < TESSERA_TRACKS) {
             str_cpy(t + str_len(t), "/", 2);
             str_cpy(t + str_len(t), TX_N_MODE[tessera.mode[song.sel] % TESS_ENG_COUNT], 8);   /* (pid.c) */
             if (mo_tw(t) > room)                        /* (beside the position: the MODE alone, GEN is the tab) */
                 str_cpy(t, TX_N_MODE[tessera.mode[song.sel] % TESS_ENG_COUNT], 8);
         }
+#if TESSERA_MIDI_ONLY
+        if (bat >= 0 && str_len(t) > (uint32_t)room / 6u && at[0]) {   /* (Tessera MIDI: the position gives way */
+            room = right - mo_tw(sub) - 4;              /* first, then the channel: tracks 5..8's bank takes room too) */
+            at[0] = 0;
+        }
+        if (bat >= 0 && str_len(t) > (uint32_t)room / 6u) {
+            room = right;
+            sub[0] = 0;
+        }
+#else
         if (bat >= 0 && str_len(t) > (uint32_t)room / 6u) {   /* (beside the battery the title first: the engine gives */
             room = right - (at[0] ? mo_tw(at) + 1 : 0);       /* way, then the position) */
             sub[0] = 0;
@@ -494,6 +512,7 @@ static void mo_head(void)
             room = right;
             at[0] = 0;
         }
+#endif
         if (str_len(t) > (uint32_t)room / 6u)
             MO_HOOK_CUT(t, "title");
         t[room / 6] = 0;                                /* (room before the position and the engine) */
@@ -512,7 +531,10 @@ static void mo_head(void)
         MO_HOOK_PLACE(at);
     }
     mo_textr(sub, right, 1, MO_DIM);
-#if CORE_TRACKS > 4
+#if TESSERA_MIDI_ONLY
+    if (UI_BASE)                                        /* tracks 5..8: a line over their four dots */
+        mo_hl(97, 0, 23, MO_INK);
+#elif CORE_TRACKS > 4
     if (UI_BASE && !(ui.msg_t && ui.msg[0]))
         mo_inv("5-8", right + 3, 1);
 #endif
