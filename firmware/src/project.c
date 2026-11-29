@@ -433,6 +433,9 @@ static const uint8_t GLO_KEPT[4] = {G_CLOCK, G_TUNE, G_MIDI, G_ROUTE};
 static int glo_kept(uint32_t i)                   /* (G_PPQN too: the device's, saved apart, settings_ppqn) */
 {
     if (i == G_PPQN) return 1;
+#if TESSERA_MIDI_ONLY
+    if (i >= G_THRU && i <= G_THRUCH) return 1;     /* (THRU: settings_thru) */
+#endif
     for (uint32_t k = 0; k < 4u; k++)
         if (GLO_KEPT[k] == i) return 1;
     return 0;
@@ -652,6 +655,10 @@ static void glo_restore(void)                     /* power-on: the device's as l
     for (k = 0; k < 4u; k++)
         song.g[GLO_KEPT[k]] = (int16_t)clamp(settings_glo[k], GP[GLO_KEPT[k]].min, GP[GLO_KEPT[k]].max);
     song.g[G_PPQN] = (int16_t)clamp(settings_ppqn, GP[G_PPQN].min, GP[G_PPQN].max);
+#if TESSERA_MIDI_ONLY
+    for (k = 0; k < 4u; k++)
+        song.g[G_THRU + k] = (int16_t)clamp(settings_thru[k], GP[G_THRU + k].min, GP[G_THRU + k].max);
+#endif
 }
 /* main loop: a kept value changed (a knob, the editor, a project load): saved 1.5 s after the last change, stopped */
 static void glo_poll(void)
@@ -670,6 +677,14 @@ static void glo_poll(void)
         dirty = 1;
         t = fm1_ms;
     }
+#if TESSERA_MIDI_ONLY
+    for (k = 0; k < 4u; k++)
+        if (song.g[G_THRU + k] != settings_thru[k]) {
+            settings_thru[k] = (uint8_t)song.g[G_THRU + k];
+            dirty = 1;
+            t = fm1_ms;
+        }
+#endif
     if (dirty && fm1_ms - t > 1500u && !song.playing && !seq_counting() && !momentary.active) {
         dirty = 0;
         settings_save();

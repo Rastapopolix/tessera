@@ -612,6 +612,19 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
         "MIDI clock pulses per beat, for the clock the FM-1 follows and CLOCK OUT. 24 is the MIDI standard; 48 for a "
         "clock that plays twice as fast; 4, 8 or 12 for gear that sends or expects fewer. MIDI IN, OCT- held: KNOB 4."),
     G_(G_MIDI, 0, "MIDI INPUT", "Which MIDI input plays the tracks: USB or TRS."),
+#if TESSERA_MIDI_ONLY
+    G_(G_THRU, PID_F_DEVICE, "MIDI THRU", "What comes in on MIDI IN goes out again: TRACK, through the track that hears "
+                                          "it (its channel, TRANSPOSE, MIDI FX and PORT: playing a synth from a keyboard "
+                                          "through the FM-1); RAW, as it came, on its channel or CH's, to every device "
+                                          "but the one it came from; OFF, nothing (a computer that sends the notes back). "
+                                          "GLO > THRU."),
+    G_(G_THRUFROM, PID_F_DEVICE, "THRU FROM", "Which input THRU passes on: ALL, USB (a computer), TRS, or one device on "
+                                              "the USB HOST. GLO > THRU."),
+    G_(G_THRUPASS, PID_F_DEVICE, "THRU PASS", "What THRU passes on: NOTES; +CC, notes and controllers (the pedal too); "
+                                              "+BEND, also pitch bend and pressure; ALL, also Program Change. GLO > THRU."),
+    G_(G_THRUCH, PID_F_DEVICE, "THRU CHANNEL", "RAW THRU onto one channel, 1 to 16: a keyboard on any channel plays one "
+                                               "synth. AS IN: each on its own. GLO > THRU."),
+#endif
     G_(G_DRUMCH, PID_F_DEVICE, "DRUM MIDI CHANNEL", "The MIDI channel the first drum track listens to and sends on (MIDI OUT). "
                                                     "OFF (the default): it follows ROUT like the other tracks. 10 is General MIDI's drum channel."),
     G_(G_ROUTE, 0, "MIDI ROUTING",

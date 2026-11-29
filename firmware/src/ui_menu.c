@@ -53,7 +53,7 @@ enum { MI_COLOR,
        MI_CLOCK_OUT,
 #endif
 #if TESSERA_MIDI_ONLY
-       MI_THRU,
+       MI_CLOCK_TO,
 #endif
        MI_CC_IN, MI_MIDI_LEARN,
 #if MELODEE_USB_AUDIO && !TESS_HOSTED
@@ -105,7 +105,7 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR",
                                               "CLOCK OUT",
 #endif
 #if TESSERA_MIDI_ONLY
-                                              "NOTES THRU",
+                                              "CLOCK TO",
 #endif
                                               "MIDI CC IN", "MIDI LEARN",
 #if MELODEE_USB_AUDIO && !TESS_HOSTED
@@ -571,7 +571,8 @@ static const char *menu_value(uint32_t i, char *b, uint32_t size)
     if (i == MI_CLOCK_OUT) value = settings_clock_out ? "ON" : "OFF";
 #endif
 #if TESSERA_MIDI_ONLY
-    if (i == MI_THRU) value = settings_in_out ? "ON" : "OFF";
+    if (i == MI_CLOCK_TO)                               /* (the USB host's devices: midi_out.c mo_clk_port) */
+        value = (const char *const[]){"ALL", "DEV 1", "DEV 2", "DEV 3", "DEV 4"}[mo_clk_port ? __builtin_ctz(mo_clk_port) + 1 : 0];
 #endif
     if (i == MI_CC_IN) value = settings_cc_off ? "OFF" : "ON";
     if (i == MI_MIDI_LEARN && mlearn_ask) return "FORGET? OCT+";   /* (KNOB 2 left: OCT+ forgets them all) */
@@ -1020,9 +1021,11 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
     }
 #endif
 #if TESSERA_MIDI_ONLY
-    if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_THRU) {       /* KNOB 2 right ON, left OFF; OCT+ toggles */
-        settings_in_out = (uint8_t)(s > 0 ? 1u : s < 0 ? 0u : !settings_in_out);
-        ui.force = 1; ok = 0;                          /* (notes already sent still send their note-offs) */
+    if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_CLOCK_TO) {   /* KNOB 2 ALL, DEV 1..4; OCT+ the next */
+        uint32_t v = mo_clk_port ? (uint32_t)__builtin_ctz(mo_clk_port) + 1u : 0u;
+        v = s > 0 ? (v < 4u ? v + 1u : 4u) : s < 0 ? (v ? v - 1u : 0u) : (v + 1u) % 5u;
+        mo_clk_port = (uint8_t)(v ? 1u << (v - 1u) : 0u);   /* (saved with the menu: settings_save) */
+        ui.force = 1; ok = 0;
     }
 #endif
     if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_CC_IN) {      /* KNOB 2 right ON, left OFF; OCT+ toggles */

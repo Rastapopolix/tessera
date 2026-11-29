@@ -48,6 +48,22 @@ static uint32_t mo_port(uint32_t k)
     return k == NTRK ? mo_clk_port : 0u;
 }
 
+/* THRU (midi_control.c): TRACK's controllers, bend, pressure, programs on the track's channel to its PORT; RAW's */
+static void midi_thru_track(const track_t *t, uint32_t st, uint32_t d1, uint32_t d2)   /* (TRACK: not a note) */
+{
+    uint32_t ch = midi_out_channel(t);
+    if (!thru_track() || !thru_pass(st) || ch == MIDI_OUT_NONE || settings_midi_out == MIDI_OUT_OFF) return;
+    midi_out_event(st >> 4 | mo_port(trk_index(t)) << 4 | (st | ch) << 8 | d1 << 16 | d2 << 24);
+}
+static void midi_thru_raw(uint32_t pkt)                 /* (seq.c, each channel message as it comes) */
+{
+    uint32_t st = pkt >> 8 & 0xF0u, ch = pkt >> 8 & 15u, c = 0;
+    if (song.g[G_THRU] != THRU_RAW || !thru_from() || !thru_pass(st) || settings_midi_out == MIDI_OUT_OFF) return;
+    if (mi_dev >= 3u) c = 15u & ~(1u << (mi_dev - 3u)); /* (not back to the device it came from) */
+    if (song.g[G_THRUCH] > 0) ch = (uint32_t)song.g[G_THRUCH] - 1u;
+    midi_out_event((pkt & 0xFFFF0000u) | st >> 4 | c << 4 | (st | ch) << 8);
+}
+
 /* A note-off is never lost. The USB queue (usb.c midi_out_q, MQ 64) drops what does not fit, and in Tessera MIDI eight
  * tracks of chords put a step's offs and ons into it in one block, while a device on the host port takes a packet at a
  * time and may NAK for a while (Theo on tm2: PLAY|STOP left notes on a Digitone). So an off that does not fit is owed:

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Tessera MIDI: notes from MIDI IN go out again, on the channel of the track they play, moved by its TRANSPOSE
  * (MIDI_ONLY.md "Live keys and MIDI in"). ROUT SEL: any channel plays the selected track (T6 here); ROUT CH1-8: channel
- * k plays track k. Each note-on gets its note-off; NOTES THRU OFF sends none, and is saved. Built as Tessera MIDI by tests/run_tests.sh */
+ * k plays track k. Each note-on gets its note-off; THRU OFF sends none; THRU and CLOCK TO are saved. Built as Tessera MIDI by tests/run_tests.sh */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 #include <stdio.h>
@@ -61,28 +61,46 @@ int main(void)
     drain();
     mcheck("CH1-8: its note-off follows", offs == 1u);
 
-    settings_in_out = 0;                                /* NOTES THRU OFF: the track plays, nothing goes out */
+    song.g[G_THRU] = THRU_OFF;                          /* THRU OFF: the track plays, nothing goes out */
     mo_r = mo_w; ons = offs = 0;
     in_note(2, 64, 90);
     drain();
-    mcheck("NOTES THRU OFF: nothing out", ons == 0u && (live_held[2][2] & 1u));
-    settings_in_out = 1;                                /* (ON again while held: the off still goes out) */
+    mcheck("THRU OFF: nothing out", ons == 0u && (live_held[2][2] & 1u));
+    song.g[G_THRU] = THRU_TRACK;                        /* (TRACK again while held: the off still goes out) */
     in_note(2, 64, 0);
     drain();
-    mcheck("NOTES THRU OFF, a note held: no note-on later", ons == 0u);
+    mcheck("THRU OFF, a note held: no note-on later", ons == 0u);
     {
         persist_t p;                                    /* the setting saved and back (settings_persist.c) */
         memset(&p, 0, sizeof p);
-        settings_in_out = 0;
+        settings_thru[0] = THRU_OFF; settings_thru[2] = 3; settings_thru[3] = 16;
         settings_export(&p);
-        settings_in_out = 1;
+        memset(settings_thru, 0, sizeof settings_thru);
         p.magic = PERSIST_MAGIC; settings_import(&p, (int)sizeof p);
-        mcheck("NOTES THRU OFF saved and back", settings_in_out == 0u);
-        settings_in_out = 1;
+        mcheck("THRU OFF, PASS ALL, CH 16 saved and back; older firmware's NOTES THRU byte OFF",
+               settings_thru[0] == THRU_OFF && settings_thru[2] == 3u && settings_thru[3] == 16u &&
+               p.favorites.factory[8][16] == IN_OUT_OFF_TAG);
+        settings_thru[0] = THRU_RAW; settings_thru[2] = 0; settings_thru[3] = 0;
         settings_export(&p);
-        settings_in_out = 0;
+        settings_thru[0] = THRU_OFF;
         p.magic = PERSIST_MAGIC; settings_import(&p, (int)sizeof p);
-        mcheck("NOTES THRU ON saved and back", settings_in_out == 1u);
+        mcheck("THRU RAW saved and back", settings_thru[0] == THRU_RAW);
+        memset(&p, 0, sizeof p);                        /* settings from before THRU: NOTES THRU's byte decides */
+        p.favorites.factory[8][16] = IN_OUT_OFF_TAG;
+        p.magic = PERSIST_MAGIC; settings_import(&p, (int)sizeof p);
+        mcheck("  from older firmware: NOTES THRU OFF -> THRU OFF", settings_thru[0] == THRU_OFF && !settings_thru[1]);
+        memset(&p, 0, sizeof p);
+        p.magic = PERSIST_MAGIC; settings_import(&p, (int)sizeof p);
+        mcheck("  from older firmware: NOTES THRU ON (or never set) -> THRU TRACK", settings_thru[0] == THRU_TRACK);
+        mo_clk_port = 1u << 3;
+        settings_export(&p);
+        mo_clk_port = 0;
+        p.magic = PERSIST_MAGIC; settings_import(&p, (int)sizeof p);
+        mcheck("CLOCK TO DEV 4 saved and back", mo_clk_port == 8u);
+        mo_clk_port = 0;
+        settings_export(&p);
+        settings_import(&p, (int)sizeof p);
+        settings_thru[0] = THRU_TRACK;
         /* NOTES OUT (#1112): its own byte; settings from the standard build, whatever its NOTES OUT, come up ALL */
         memset(&p, 0, sizeof p);
         for (uint32_t v = 0; v < 3u; v++) {

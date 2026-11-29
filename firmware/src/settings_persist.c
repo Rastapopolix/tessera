@@ -62,6 +62,14 @@ static int16_t settings_glo[4];                     /* ext.glo: project.c GLO_KE
 #define PPQN_TAG 0xC5u                             /* GRAIN row byte 2: byte 3 holds G_PPQN */
 #define PPQN_MAX 4u                                /* (params.c N_PPQN: 24 48 4 8 12; glo_restore clamps again) */
 static int16_t settings_ppqn;                      /* G_PPQN as last used (project.c glo_restore, glo_poll) */
+#if TESSERA_MIDI_ONLY
+/* Tessera MIDI's THRU (G_THRU .. G_THRUCH) and CLOCK TO (midi_out.c mo_clk_port), the device's: favorites.factory[8]
+ * byte 18 THRU_TAG, bytes 19..22 the four, byte 23 CLKTO_TAG | 0..4 (ALL, DEV 1..4). Untagged: THRU TRACK (NOTES THRU
+ * OFF before, byte 16: OFF), ALL, NOTES, AS IN; the clock to all. Byte 16 stays written for older firmware */
+#define THRU_TAG 0x7Eu
+#define CLKTO_TAG 0xD0u
+static uint8_t settings_thru[4] = {THRU_TRACK, 0, 0, 0};
+#endif
 /* Retired DIGITAL row, outside all live preset/settings bits. Kept by older
  * Melodee builds along with the other favorites; no layout or magic change. */
 static const uint8_t SETTINGS_OWNER[4] = {'M', 'D', 'S', 1};
@@ -133,6 +141,15 @@ static int settings_import(persist_t *p, int n)
     settings_knob_swap = p->favorites.factory[15][25] == KNOB_SWAP_TAG;
 #if TESSERA_MIDI_ONLY
     settings_in_out = p->favorites.factory[8][16] != IN_OUT_OFF_TAG;
+    {
+        static const uint8_t HI[4] = {THRU_RAW, 6, 3, 16};
+        const uint8_t *u = p->favorites.factory[8];
+        for (uint32_t k = 0; k < 4u; k++)
+            settings_thru[k] = (uint8_t)(u[18] == THRU_TAG && u[19 + k] <= HI[k] ? u[19 + k] :
+                                         k ? 0u : settings_in_out ? THRU_TRACK : THRU_OFF);
+        mo_clk_port = (uint8_t)((u[23] & 0xF0u) == CLKTO_TAG && (u[23] & 15u) && (u[23] & 15u) <= 4u ?
+                                1u << ((u[23] & 15u) - 1u) : 0u);
+    }
 #endif
     settings.magic = SETTINGS_MAGIC;
     settings.palette = palette_from_stored(p->palette);
@@ -221,7 +238,10 @@ static void settings_export(persist_t *p)
                                              (settings_batt_off != 0u) << 5 | (settings_mute_q % 3u) << 6);
     p->favorites.factory[15][25] = settings_knob_swap ? KNOB_SWAP_TAG : 0u;
 #if TESSERA_MIDI_ONLY
-    p->favorites.factory[8][16] = settings_in_out ? 0u : IN_OUT_OFF_TAG;
+    p->favorites.factory[8][16] = settings_thru[0] == THRU_TRACK ? 0u : IN_OUT_OFF_TAG;   /* (older firmware's NOTES THRU) */
+    p->favorites.factory[8][18] = THRU_TAG;
+    for (uint32_t k = 0; k < 4u; k++) p->favorites.factory[8][19 + k] = settings_thru[k];
+    p->favorites.factory[8][23] = (uint8_t)(CLKTO_TAG | (mo_clk_port ? (uint32_t)__builtin_ctz(mo_clk_port) + 1u : 0u));
 #endif
     p->ext.usb_off=(p->ext.usb_off&3u)|(settings_budget!=VOICE_BUDGET_DEFAULT?WORK_BUDGET_TAG|((uint32_t)settings_budget<<8):0u);
     p->ext.boot = settings_boot;

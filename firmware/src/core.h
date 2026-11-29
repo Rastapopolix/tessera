@@ -374,8 +374,20 @@ static int param_reserved(uint32_t id) { (void)id; return 0; }
 static int param_reserved(uint32_t id)
 { return (id>=P_RESERVED33 && id<=P_RESERVED36) || (id>=P_RESERVED45 && id<=P_RESERVED48); }
 #endif
+#if TESSERA_MIDI_ONLY
+/* MIDI IN > THRU (Tessera MIDI, midi_control.c midi_thru_*): four retired global slots, the device's (as CLK and ROUT:
+ * project.c glo_kept, saved apart, settings_thru); older firmware reads them from a project as nothing */
+#define G_THRU G_RESERVED5                 /* OFF, TRACK (as NOTES THRU was: through the track that hears it), RAW */
+#define G_THRUFROM G_RESERVED6             /* where from: ALL, USB, TRS, DEV 1..4 (the USB host's) */
+#define G_THRUPASS G_RESERVED7             /* what: NOTES, +CC, +BEND (and pressure), ALL (and Program Change) */
+#define G_THRUCH G_RESERVED8               /* RAW: AS IN, or onto channel 1..16 */
+enum { THRU_OFF, THRU_TRACK, THRU_RAW };
+static int global_reserved(uint32_t id)
+{ return (id>=G_RESERVED9 && id<=G_RESERVED11) || (id>=G_RESERVED24 && id<=G_RESERVED26); }
+#else
 static int global_reserved(uint32_t id)
 { return (id>=G_RESERVED5 && id<=G_RESERVED11) || (id>=G_RESERVED24 && id<=G_RESERVED26); }
+#endif
 
 /* stored parameters of an older layout -> today's P_* order. A store keeps np = the P_COUNT it was
  * written with; common parameters are only ever added just before P_E0, so the first np - 8 are

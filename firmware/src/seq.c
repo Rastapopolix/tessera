@@ -1631,6 +1631,11 @@ static void events_block(uint32_t n)
         mi_r++;midi_dispatch_left--;
 #if TESSERA_MIDI_ONLY
         if (lb_rx(pkt, time)) continue;                /* (LOOPBACK's page open: what comes back is timed, midi_out.c) */
+        mi_dev = (uint8_t)(source == 2u ? 2u : 1u);    /* (its input, for THRU's FROM: USB, TRS, or the host's device) */
+#if MELODEE_USB_HOST
+        if (source != 2u && uh.on && (pkt >> 4 & 15u)) mi_dev = (uint8_t)(2u + (pkt >> 4 & 15u));
+#endif
+        if (status < 0xF0u) midi_thru_raw(pkt);        /* (THRU RAW: as it came) */
 #endif
         if (status == 0xF2u) {
             if (selected_clock == source) midi_clock_position(d1 | d2 << 7);

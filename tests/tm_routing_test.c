@@ -38,6 +38,7 @@ static int find(uint32_t s, int32_t a, uint32_t from)  /* the first event of sta
     for (uint32_t i = from; i < ln; i++) if (st(i) == s && (a < 0 || d1(i) == (uint32_t)a)) return (int)i;
     return -1;
 }
+#define EVP(s, a, b) ((0x0Fu & ((s) >> 4)) | (uint32_t)(s) << 8 | (uint32_t)(a) << 16 | (uint32_t)(b) << 24)
 static uint32_t count(uint32_t s) { uint32_t n = 0; for (uint32_t i = 0; i < ln; i++) n += st(i) == s; return n; }
 
 /* the project now, into proj_wire_u, and read back as a load */
@@ -240,7 +241,60 @@ static void sections(void)
     tessera.sec_pc = 0;
 }
 
-/* 6: saved (TSP_ROUTE) and read back; all 0: no part */
+/* 6: THRU: TRACK (notes as ever; with PASS, controllers and bend on the track's channel, to its PORT), RAW (as it came,
+ * CH, not back to the device it came from), FROM */
+static void in_ev(uint32_t pkt, uint32_t src) { midi_enqueue(pkt, src); halves(1); }
+static void thru(void)
+{
+    int i;
+    reset();
+    song.g[G_ROUTE] = 0;                                /* (CH1-8: channel k + 1 plays track k) */
+    CHECK(song.g[G_THRU] == THRU_TRACK && !song.g[G_THRUFROM] && !song.g[G_THRUPASS] && !song.g[G_THRUCH],
+          "THRU's defaults: TRACK, from ALL, NOTES, AS IN");
+    tessera.midi_ch[1] = 6; tessera.rt[1].port = 3;     /* T2 out on 6, to DEV 3 */
+    in_ev(EVP(0x91, 60, 100), 1); in_ev(EVP(0xB1, 74, 33), 1); in_ev(EVP(0x81, 60, 0), 1);
+    i = find(0x95, 60, 0);
+    CHECK(i >= 0 && cab((uint32_t)i) == 4u && find(0xB5, 74, 0) < 0, "TRACK: the note on T2's channel 6 to DEV 3; NOTES: no CC");
+    ln = 0;
+    song.g[G_THRUPASS] = 1;
+    in_ev(EVP(0xB1, 74, 33), 1); in_ev(EVP(0xE1, 0, 80), 1);
+    i = find(0xB5, 74, 0);
+    CHECK(i >= 0 && d2((uint32_t)i) == 33u && cab((uint32_t)i) == 4u && find(0xE5, -1, 0) < 0,
+          "  +CC: the CC on 6 to DEV 3, the bend not");
+    song.g[G_THRUPASS] = 2; ln = 0;
+    in_ev(EVP(0xE1, 0, 80), 1);
+    CHECK(find(0xE5, -1, 0) >= 0, "  +BEND: the bend too");
+    ln = 0;
+    song.g[G_THRUFROM] = 2;                             /* TRS only */
+    in_ev(EVP(0x91, 62, 100), 1); in_ev(EVP(0x81, 62, 0), 1);
+    CHECK(find(0x95, 62, 0) < 0, "  FROM TRS: a note from USB not passed on");
+    in_ev(EVP(0x91, 63, 100), 2); in_ev(EVP(0x81, 63, 0), 2);
+    CHECK(find(0x95, 63, 0) >= 0, "  .. one from TRS passed on");
+    song.g[G_THRUFROM] = 0; ln = 0;
+    song.g[G_THRU] = THRU_RAW; song.g[G_THRUPASS] = 0;
+    in_ev(EVP(0x93, 64, 90), 1); in_ev(EVP(0x83, 64, 0), 1); in_ev(EVP(0xB3, 1, 9), 1);
+    i = find(0x93, 64, 0);
+    CHECK(i >= 0 && !cab((uint32_t)i) && find(0x97, 64, 0) < 0 && find(0x83, 64, 0) >= 0 && find(0xB3, 1, 0) < 0,
+          "RAW: the note as it came (channel 4, not T4's), to all; NOTES: no CC");
+    ln = 0;
+    song.g[G_THRUCH] = 10;
+    in_ev(EVP(0x93, 65, 90), 1); in_ev(EVP(0x83, 65, 0), 1);
+    CHECK(find(0x99, 65, 0) >= 0 && find(0x89, 65, 0) >= 0 && find(0x93, 65, 0) < 0, "  CH 10: onto channel 10");
+    ln = 0;
+    mi_dev = 4u;                                        /* (an event from the host's DEV 2: as seq.c reads it) */
+    midi_thru_raw(EVP(0x93, 66, 90));
+    halves(1);
+    i = find(0x99, 66, 0);
+    CHECK(i >= 0 && cab((uint32_t)i) == (15u & ~2u), "  from DEV 2: to every device but DEV 2 (%d)", i >= 0 ? (int)cab((uint32_t)i) : -1);
+    ln = 0;
+    song.g[G_THRU] = THRU_OFF;
+    in_ev(EVP(0x93, 67, 90), 1); in_ev(EVP(0x83, 67, 0), 1);
+    CHECK(!ln, "OFF: nothing");
+    song.g[G_THRU] = THRU_TRACK; song.g[G_THRUCH] = 0; song.g[G_ROUTE] = 0;
+    tessera.midi_ch[1] = 0;
+}
+
+/* 7: saved (TSP_ROUTE) and read back; all 0: no part */
 static void saved(void)
 {
     static uint8_t rec[TSP_MAX];
@@ -265,7 +319,7 @@ static void saved(void)
     memset(tessera.rt, 0, sizeof tessera.rt);
 }
 
-/* 7: the pages: ROUTE and PROGRAM in the FX walk, their knobs, their OCT- layers, every new label speaks */
+/* 8: the pages: ROUTE and PROGRAM in the FX walk, their knobs, their OCT- layers, every new label speaks */
 static int go(const char *title)
 {
     for (uint32_t i = 0; i < NPAGES; i++)
@@ -325,6 +379,7 @@ int main(void)
     split();
     program();
     sections();
+    thru();
     saved();
     pages();
     printf(fails ? "tm routing test: %d FAILED\n" : "tm routing test: ok\n", fails);

@@ -324,10 +324,21 @@ static const param_desc_t GP[G_COUNT] = {
     [G_CLOCK] = PE("CLK", N_CLOCK, 0),
     [G_TUNE] = PD("TUNE", F_INT, -50, 50, 0),
     [G_PPQN] = PE("PPQN", N_PPQN, 0),
+#if TESSERA_MIDI_ONLY
+    [G_THRU] = {"THRU", F_ENUM, 0, 2, THRU_TRACK, (const char *const []){"OFF", "TRACK", "RAW"}, 0},
+    [G_THRUFROM] = {"FROM", F_ENUM, 0, 6, 0, (const char *const []){"ALL", "USB", "TRS", "DEV 1", "DEV 2", "DEV 3", "DEV 4"}, 0},
+    [G_THRUPASS] = {"PASS", F_ENUM, 0, 3, 0, (const char *const []){"NOTES", "+CC", "+BEND", "ALL"}, 0},
+#else
     [G_RESERVED5] = PD("", F_INT, 0, 127, 0),
     [G_RESERVED6] = PD("", F_INT, 0, 127, 0),
     [G_RESERVED7] = PD("", F_INT, 0, 127, 0),
+#endif
+#if TESSERA_MIDI_ONLY
+    [G_THRUCH] = {"CH", F_ENUM, 0, 16, 0, (const char *const []){"AS IN", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10",
+                                                                 "11", "12", "13", "14", "15", "16"}, 0},
+#else
     [G_RESERVED8] = PD("", F_INT, 0, 127, 0),
+#endif
     [G_RESERVED9] = PD("", F_INT, 0, 127, 0),
     [G_RESERVED10] = PD("", F_INT, 0, 127, 0),
     [G_RESERVED11] = PD("", F_INT, 0, 127, 0),
@@ -882,6 +893,7 @@ static const page_t PAGES[] = {
                                                                                    * (ui_mono.c mo_pic_midiin) */
     {"MIDI OUT", FAM_GLO, SC_GLOBAL, GR_MIDICH, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: KNOB k track k's channel (midi_out.c) */
 #if TESSERA_MIDI_ONLY
+    {"THRU", FAM_GLO, SC_GLOBAL, GR_NONE, {G_THRU, G_THRUFROM, G_THRUPASS, G_THRUCH}},   /* MIDI IN out again (midi_control.c) */
     {"ECHO", FAM_GLO, SC_TRACK, GR_NONE, {P_MECHO, P_METIME, P_MEFADE, P_MEPIT}},   /* Tessera MIDI: the FX button's */
     {"FEEL", FAM_GLO, SC_TRACK, GR_NONE, {P_MSTRUM, P_MSDIR, P_MVEL, P_MHUMAN}},  /* (ui.c tm_midi_pages) */
     {"VELOCITY", FAM_GLO, SC_TRACK, GR_NONE, {P_MVMIN, P_MVMAX, P_MVCURVE, 0xFF}},
