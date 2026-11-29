@@ -1026,7 +1026,10 @@ static void settings_poll(void)
         return;
 #ifdef FM1_IRQ_TARGET
     /* Live preference edits queue their flash save until audio is idle. */
+#if !TESSERA_MIDI_ONLY                             /* (Tessera MIDI: no sound, and its voices never end: mix_block runs no
+                                                    * envelope, so this would wait for good, #1110; stopped is enough) */
     for(uint32_t k=0;k<NPART;k++)for(uint32_t i=0;i<NVOICE;i++)if(trk[k].v[i].active)return;
+#endif
 #if MELODEE_USB_AUDIO
     if(ua.play_alt || ua.cap_alt)return;
 #endif
