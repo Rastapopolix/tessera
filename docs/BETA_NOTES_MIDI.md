@@ -16,11 +16,6 @@ the steps, what you expected and what happened).
 - Where a sound's name was, a track shows its MIDI channel (CH 3, or OFF); HOME shows what plays each track (STEP, TURING ..).
 - NOTES OUT is ALL: the sequencer's notes go out, not only the keys.
 
-## Left out, to make room (next test build)
-- GENERATE is not in Tessera MIDI (it never had a page here).
-- Sounds sent as SysEx (DX7 voices and banks, Tessera presets) are ignored: Tessera MIDI has no presets.
-- The web editor's preset, sample and audio statistics views don't work with Tessera MIDI; projects, steps and the rest do.
-
 ## New in tm3
 - MIDI FX, on FX: the ECHO page repeats each note (up to 8, TIME 1/32 to 1/4), each FADE % softer and PITCH semitones apart.
 - The FEEL page: STRUM spreads a chord's notes (up to 100 ms, DIR up, down or random); VEL sends every note at one velocity (0: as played); HUMAN plays notes a little late and softer or harder, at random.
@@ -28,11 +23,6 @@ the steps, what you expected and what happened).
 - LFO CC (in place of LFO DEST): the track's LFO as a CC, swinging around BASE. ENV and LFO now also work as mod sources.
 - MIXER: LEVEL goes out as CC 7 and PAN as CC 10 when you move them.
 - MODS lists only destinations that do something over MIDI (no filter, shape, pitch ..).
-
-## ENTRIES: arrange by hand
-- The ENTRIES page shows a grid: each track has a cell for the FORM's sections A, B and C. AUTO (the letter): ENTRIES decides. IN (filled): the track always plays there. OUT (an empty box): never. FADE (half filled): it plays, fading in and out.
-- Hold OCT- on ENTRIES to set the selected track: KNOB 1 its ROLE, KNOB 2, 3 and 4 its A, B and C cells. Its row is outlined. Select another track to set its row.
-- The grid works with ENTRIES at 0 too. Leave every cell on AUTO and nothing changes.
 
 ## Chords, a step further
 - CHORDS (a CHORD track with PROG USER, on SEQ after GEN): your progression a chord at a time. KNOB 1 the chord, 2 its root, 3 its type (AUTO or any CHRD type), 4 how many chords. Turn 2 or 3 on + to add one; hold OCT+ to copy or delete one.
@@ -62,6 +52,17 @@ the steps, what you expected and what happened).
 - PRESETS picks tracks 1-4 or 5-8 on MIDI OUT and MIDI IN too. Tracks 5-8 show their channel in the header.
 - USB AUDIO is just ON or OFF (the computer playing through the FM-1).
 
+## New in tm6
+- The arp: turn RATE past 1/32 for FAST, 10 to 60 notes a second whatever the tempo (GATE at the top ties the notes, so a LEGATO synth slides). New modes SHUF, CONV, DIVG, THUMB and PINKY; OCT up to 8.
+- ARP+ page: OCT MODE (UP, BOUNCE, EACH), RESTART (on a new chord or on the bar), FROM (the arp plays another track's notes, such as a CHORD track's chord), LEN (the arp's own steps).
+- ARP SEQ page: up to 16 arp steps, each a note offset or a rest, a ratchet and an accent (hold OCT- for LEN and the step's GATE). All off: the arp plays as before.
+- ENTRIES, arrange by hand: the page shows a grid, a cell for each track in the FORM's sections A, B and C. AUTO: ENTRIES decides; IN: the track always plays there; OUT: never; FADE: it plays, fading in and out.
+- Hold OCT- on ENTRIES to set the selected track: KNOB 1 its ROLE, KNOB 2, 3 and 4 its A, B and C cells. Every cell on AUTO: nothing changes.
+- A step's chord TYPE and INV now play whatever MOVE BY is set to; channel SPREAD by CHORD spreads a step's chord too.
+- The long-form pages go smallest to biggest: ENTRIES, CHAIN, PIECE, then LANDSCAPE. LANDSCAPE's bridges always reach the land.
+- Fixed: a project with ENTRIES ROLE TURNS on tracks 1 to 4 saved but would not load (TURNS is for tracks 5 to 8; 1 to 4 now stop at ANCHOR).
+- Left out, to make room for what comes next: GENERATE; sounds sent as SysEx (DX7 voices and banks, Tessera presets) are ignored; the web editor's preset, sample and audio statistics views don't answer (projects, steps and the rest work).
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
@@ -79,4 +80,6 @@ the steps, what you expected and what happened).
 - NUDGE against your other gear, and FX > LOOPBACK: send us its figures.
 - Drum lanes into a drum machine: a lane on its own note and channel, polymeter lengths, EUCL.
 - Six-note chords and channel SPREAD into a polysynth with a voice per channel.
+- The FAST arp into a MONO or LEGATO synth, and with an external clock; the arp FROM a CHORD track.
+- ENTRIES' grid: set a track IN for A and OUT for B, and check it follows the FORM.
 - Known: copying a track does not copy its lane settings; a negative NUDGE on a lane with its own LEN or DIV plays on time.
