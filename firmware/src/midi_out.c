@@ -116,7 +116,11 @@ static uint32_t mo_blk;                                 /* mo_w after the last b
 static uint32_t mo_unsent(void)                         /* the first event not on its way yet */
 {
 #if defined(MELODEE_USB_HOST) && MELODEE_USB_HOST
+#if UH_MULTI
+    if (uh.on) return uh_unsent();                      /* (each device's packet waits for its ACK, its place passed) */
+#else
     if (uh.on) return mo_r + uh.tx_count;               /* (a host's packet waits for its ACK: those slots are its) */
+#endif
 #endif
     return mo_r;
 }
@@ -134,7 +138,8 @@ static uint32_t mo_kind(uint32_t pkt)                   /* 0 the clock .. 4 a co
 static int mo_cc_merge(uint32_t pkt, uint32_t from, uint32_t to)   /* the same CC waiting in [from, to): the new value */
 {
     for (uint32_t i = to; i-- != from;)
-        if (mo_kind(midi_out_q[i % MQ]) == 4u && (midi_out_q[i % MQ] & 0x7FFF00u) == (pkt & 0x7FFF00u)) {
+        if (mo_kind(midi_out_q[i % MQ]) == 4u && (midi_out_q[i % MQ] & 0x7FFFF0u) == (pkt & 0x7FFFF0u)) {   /* (and
+                                                         * its devices, the cable bits) */
             midi_out_q[i % MQ] = pkt;
             return 1;
         }
