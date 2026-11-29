@@ -331,9 +331,9 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_CH_RRN] = PD("COUNT", F_INT, 2, 8, 6),
     [TX_DL_NOTE] = PD("NOTE", F_DLNOTE, 0, 127, 0),
     [TX_DL_CH] = PE("CH", TX_N_CHBCH, 0),
-    [TX_DL_LEN] = {"LEN", F_INT, 0, 64, 0, 0, "STEP"},
+    [TX_DL_LEN] = PD("LEN", F_DLLEN, 0, 64, 0),
     [TX_DL_DIV] = PE("DIV", TX_N_DLDIV, 0),
-    [TX_DL_EUCL] = PD("EUCL", F_INT, 0, 64, 0),
+    [TX_DL_EUCL] = PD("EUCL", F_DLOFF, 0, 64, 0),
     [TX_DL_ROT] = PD("ROT", F_INT, 0, 63, 0),
     [TX_DL_CHANCE] = {"CHANCE", F_INT, 0, 100, 100, 0, "%"},
     [TX_DL_RATCH] = PE("RATCH", TX_N_DLRAT, 0),
@@ -1168,8 +1168,13 @@ const pid_entry_t *pid_find(uint32_t pid)
 #if TESSERA_MIDI_ONLY
 _Static_assert(TXID_CH_BASSCH == TX_CH_BASSCH && TXID_CH_RR == TX_CH_RR && TXID_CH_RRN == TX_CH_RRN,
                "FX > CHANNELS: its ids (params.c)");
+_Static_assert(TXID_DL_NOTE == TX_DL_NOTE && TXID_DL_DIV == TX_DL_DIV && TXID_DL_EUCL == TX_DL_EUCL &&
+               TXID_DL_RATCH == TX_DL_RATCH, "SEQ > LANE, LANE PLAY: their ids (params.c)");
+static int dl_layer_on(void);                        /* (ui_graph.c) */
 static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc) */
 {
+    if (pg->scope == SC_TMTX && pg->id[0] == TX_DL_EUCL && dl_layer_on())   /* (LANE PLAY, OCT- held: COND, NUDGE) */
+        return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_DL_NUDGE : TX_DL_COND;
     if (pg->graph == GR_CHORD && (slot & 3u) >= 2u) return (slot & 1u) ? TX_CH_BASS : TX_CH_SPREAD;   /* (SCL > CHORD) */
     if (pg->scope == SC_TMTX) return pg->id[slot & 3u];   /* (FX > CHANNELS) */
     return 0xFFu;

@@ -472,6 +472,8 @@ static uint8_t fmt_named;        /* the last param_format was a name (F_ENUM, ev
 enum { TMK_GENA = 120, TMK_GENB, TMK_GENC, TMK_GATE, TMK_MAX = TMK_GATE };
 #define F_TMKNOB (F_ECHOMS + 1)          /* what a knob does: CC n, GEN A..C, GATE */
 #define F_DLNOTE (F_ECHOMS + 2)          /* a drum lane's NOTE: AUTO, else the note (drum_lanes.c) */
+#define F_DLLEN (F_ECHOMS + 3)           /* .. its LEN: TRACK, else steps */
+#define F_DLOFF (F_ECHOMS + 4)           /* .. its EUCL: OFF, else hits */
 static const uint8_t TMK_ASG[4] = {P_HK1, P_HK2, P_HK3, P_HK4};
 static const uint8_t TMK_VAL[4] = {P_HV1, P_HV2, P_HV3, P_HV4};
 static int16_t tmk_cell[4];
@@ -516,9 +518,14 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         fmt_named = 1;
         return;
     }
-    if (d->fmt == F_DLNOTE && !v) {                    /* (a drum lane's NOTE 0: the DRUM MAP's) */
-        str_cpy(val, "AUTO", 8);
+    if ((d->fmt == F_DLNOTE || d->fmt == F_DLLEN || d->fmt == F_DLOFF) && !v) {   /* (a drum lane's NOTE 0: the DRUM
+                                                         * MAP's; LEN 0: the track's; EUCL 0: the grid) */
+        str_cpy(val, d->fmt == F_DLNOTE ? "AUTO" : d->fmt == F_DLLEN ? "TRACK" : "OFF", 8);
         fmt_named = 1;
+        return;
+    }
+    if (d->fmt == F_DLLEN || d->fmt == F_DLOFF) {
+        fmt_int(val, v);
         return;
     }
     if (d == &TP[P_MRLO] || d == &TP[P_MRHI] || d->fmt == F_DLNOTE) {   /* LOW, HIGH: the note, C-1 .. G9 */
@@ -679,6 +686,14 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #define TXID_CH_BASSCH 0xBFu                             /* (tessera.h, after this: TX_CH_BASSCH ..; pid.c checks) */
 #define TXID_CH_RR 0xC0u
 #define TXID_CH_RRN 0xC1u
+#define TXID_DL_NOTE 0xC2u                               /* (a drum lane's: TX_DL_NOTE ..) */
+#define TXID_DL_CH 0xC3u
+#define TXID_DL_LEN 0xC4u
+#define TXID_DL_DIV 0xC5u
+#define TXID_DL_EUCL 0xC6u
+#define TXID_DL_ROT 0xC7u
+#define TXID_DL_CHANCE 0xC8u
+#define TXID_DL_RATCH 0xC9u
 #endif
 enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE, FAM_ARP, FAM_SEQ, FAM_TRK,
        FAM_FX, FAM_COUNT };
@@ -850,6 +865,12 @@ static const page_t PAGES[] = {
 #endif
     {"NOTES", FAM_SEQ, SC_STEP, GR_ROLL, {0, 1, 2, 3}},   /* (STEP, ARP: right after GEN, Theo 2026-10-31) */
     {"DRUM HIT",FAM_SEQ,SC_DRUMHIT,GR_DRUMHIT,{0,1,2,3}},   /* (a DRUM track: beside NOTES, its grid) */
+#if TESSERA_MIDI_ONLY
+    {"LANE", FAM_SEQ, SC_TMTX, GR_NONE, {TXID_DL_NOTE, TXID_DL_CH, TXID_DL_LEN, TXID_DL_DIV}},   /* a DRUM track's lane, the
+                                                         * black keys pick it (drum_lanes.c, dl_page) */
+    {"LANE PLAY", FAM_SEQ, SC_TMTX, GR_NONE, {TXID_DL_EUCL, TXID_DL_ROT, TXID_DL_CHANCE, TXID_DL_RATCH}},   /* OCT- held:
+                                                         * COND, NUDGE (pid.c page_tx) */
+#endif
     {"EVOLVE", FAM_GEN, SC_TRACK, GR_EVOLVE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: LOCK EVERY AMOUNT SEED (tessera_evolve_knob) */
     {"FORM", FAM_GEN, SC_TRACK, GR_FORM, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: FORM CONTRAST CLEAR (tessera_form_knob) */
     {"TWEAK", FAM_GEN, SC_TRACK, GR_TWEAK, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: SHIFT DROP HUMAN FOLLOW (tessera_tweak_knob) */
@@ -973,6 +994,10 @@ static uint32_t page_id(const page_t *pg, uint32_t slot)
 /* Tessera MIDI: a page's column that is one of Tessera's own settings (TX_*, the selected track's), else 0xFF (pid.c
  * page_tx). page_desc shows a copy of it (tmx_cell), ui_input.c edit_param writes it back */
 static uint32_t page_tx(const page_t *pg, uint32_t slot);
+#if TESSERA_MIDI_ONLY
+/* SEQ > LANE, LANE PLAY: a drum lane's pages (the lane tessera.dl_sel, ui.lane, picks) */
+static int dl_page(const page_t *pg) { return pg->scope == SC_TMTX && (pg->id[0] == TXID_DL_NOTE || pg->id[0] == TXID_DL_EUCL); }
+#endif
 static const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **valp);   /* (pid.c) */
 static int16_t tmx_cell[4];
 #endif
@@ -984,6 +1009,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         return tmk_desc(pg, slot, valp);
     if ((id = page_tx(pg, slot)) != 0xFFu)
         return page_tx_desc(id, slot, valp);
+    if (pg->scope == SC_TMTX) { *valp = 0; return 0; }   /* (an empty column: none of the track's own) */
     id = page_id(pg, slot);
 #endif
     if (pg->scope == SC_ORACLE)

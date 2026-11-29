@@ -98,6 +98,14 @@ static int tm_layer_on(void)
     return !ui.home && !ui.menu && !ui.confirm && song.sel < TESSERA_TRACKS && cur_page()->graph == GR_TIMING &&
            oct_dn_only();
 }
+#if TESSERA_MIDI_ONLY
+/* LANE PLAY with OCT- held: KNOB 1 the lane's COND, KNOB 2 its NUDGE (pid.c page_tx) */
+static int dl_layer_on(void)
+{
+    return !ui.home && !ui.menu && !ui.confirm && cur_page()->scope == SC_TMTX && cur_page()->id[0] == TXID_DL_EUCL &&
+           oct_dn_only();
+}
+#endif
 /* the MIDI OUT page with OCT- held: KNOB k is track k's TRANSPOSE (midi_out.c; each track's SOUND and DRUM MAP: the
  * MIDI OUT sheet, ui_popup.c) */
 static int midi_layer_on(void)
@@ -205,7 +213,7 @@ static int gen_layer_on(void)
     return quad_cols_on() || cs_layer_on() || ch_layer_on() || gr_layer_on() || an_layer_on() || sd_layer_on() ||
            sv_layer_on() || ev_layer_on() || tw_layer_on() || fm_layer_on() || en_layer_on() || tm_layer_on() ||
 #if TESSERA_MIDI_ONLY
-           chs_layer_on() ||
+           chs_layer_on() || dl_layer_on() ||
 #endif
            midi_layer_on() || chain_layer_on() || entries_layer_on() || piece_layer();
 }
