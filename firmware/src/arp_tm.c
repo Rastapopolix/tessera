@@ -3,7 +3,7 @@
 /* Tessera MIDI's arp (B3b; included by seq.c in place of its arp_step: the synth builds keep theirs). The ARP page's
  * MODE RATE OCT GATE and ARP 2's SWG PROB HOLD ORD as ever, and the track's tessera.ar (tessera.h tess_arp_t), all 0
  * as before:
- *   MODE past RND1: SHUF (a new shuffle each pass), CONV (outside in), DIV (inside out), THUMB (the first note of the
+ *   MODE past RND1: SHUF (a new shuffle each pass), CONV (outside in), DIVG (inside out), THUMB (the first note of the
  *   order between each of the others), PINKY (the last). OCT up to 8, in OCT MODE's order.
  *   FAST: a rate in Hz, whatever the tempo (in units each block, so an external clock too). Its notes last at least
  *   ARP_GMIN (an on and its off in different halves: one USB packet is a note of no length to most synths) and leave
@@ -108,7 +108,7 @@ static uint32_t arp_pick(const track_t *t, uint32_t tr, uint32_t len, uint32_t i
         }
         return arp_once[tr][k];
     case 10: return (k & 1u) ? len - 1u - k / 2u : k / 2u;               /* CONV: the ends in to the middle */
-    case 11: k = len - 1u - k; return (k & 1u) ? len - 1u - k / 2u : k / 2u;   /* DIV: CONV backwards */
+    case 11: k = len - 1u - k; return (k & 1u) ? len - 1u - k / 2u : k / 2u;   /* DIVG: CONV backwards */
     case 12: if (len < 2u) return 0; k = ix % cyc; return (k & 1u) ? 1u + k / 2u : 0u;           /* THUMB */
     case 13: if (len < 2u) return 0; k = ix % cyc; return (k & 1u) ? k / 2u : len - 1u;          /* PINKY */
     default: return k;

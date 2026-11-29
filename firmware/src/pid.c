@@ -420,7 +420,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     T_(P_AMODE, "ARP MODE",
         "The arpeggio: UP, DN down, UPDN up then down, DNUP down then up, RND a new random note each step, RND1 one "
         "random order kept until the held notes change, ORD as the keys were pressed, REPEAT the last note, SHUF a new "
-        "order each time round, CONV from the outside in, DIV from the middle out, THUMB the first note between each of "
+        "order each time round, CONV from the outside in, DIVG from the middle out, THUMB the first note between each of "
         "the others, PINKY the last; OFF: none."),
     T_(P_ARATE, "ARP RATE", "How often the arpeggiator plays a note. Past 1/32: FAST, 10 to 60 notes a second."),
     T_(P_AOCT, "ARP OCTAVES", "How many octaves the arpeggio climbs through, 1 to 8 (in ARP+'s OCT MODE)."),
@@ -1219,9 +1219,15 @@ _Static_assert(TXID_CH_BASSCH == TX_CH_BASSCH && TXID_CH_RR == TX_CH_RR && TXID_
                "FX > CHANNELS: its ids (params.c)");
 _Static_assert(TXID_DL_NOTE == TX_DL_NOTE && TXID_DL_DIV == TX_DL_DIV && TXID_DL_EUCL == TX_DL_EUCL &&
                TXID_DL_RATCH == TX_DL_RATCH, "SEQ > LANE, LANE PLAY: their ids (params.c)");
-static int dl_layer_on(void);                        /* (ui_graph.c) */
+_Static_assert(TXID_AR_OCTM == TX_AR_OCTM && TXID_AR_LEN == TX_AR_LEN && TXID_AR_STEP == TX_AR_STEP &&
+               TXID_AR_ACC == TX_AR_ACC, "ARP+, ARP SEQ: their ids (params.c)");
+static int dl_layer_on(void), ar_layer_on(void);    /* (ui_graph.c) */
 static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc) */
 {
+    if (pg->scope == SC_TMTX && pg->id[0] == TX_AR_STEP && ar_layer_on())   /* (ARP SEQ, OCT- held: LEN, GATE) */
+        return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_AR_GATE : TX_AR_LEN;
+    if (pg->graph == GR_ARP && (slot & 3u) == 1u && song.sel < TESSERA_TRACKS && tessera.ar[song.sel].fast)
+        return TX_AR_FAST;                              /* (ARP's RATE past 1/32: FAST, ui_input.c edit_param) */
     if (pg->scope == SC_TMTX && pg->id[0] == TX_DL_EUCL && dl_layer_on())   /* (LANE PLAY, OCT- held: COND, NUDGE) */
         return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_DL_NUDGE : TX_DL_COND;
     if (pg->graph == GR_CHORD && (slot & 3u) >= 2u) return (slot & 1u) ? TX_CH_BASS : TX_CH_SPREAD;   /* (SCL > CHORD) */

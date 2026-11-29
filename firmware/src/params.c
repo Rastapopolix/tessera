@@ -13,7 +13,7 @@ static const char *const N_LWAVE[] = {"SIN", "TRI", "SAW", "SQR", "S&H",
 #endif
 };
 #if TESSERA_MIDI_ONLY                                   /* (arp_tm.c: SHUF CONV DIV THUMB PINKY; older firmware: RND1) */
-static const char *const N_AMODE[] = {"OFF", "UP", "DN", "UPDN", "RND", "ORD", "REPEAT", "DNUP", "RND1", "SHUF", "CONV", "DIV",
+static const char *const N_AMODE[] = {"OFF", "UP", "DN", "UPDN", "RND", "ORD", "REPEAT", "DNUP", "RND1", "SHUF", "CONV", "DIVG",
                                       "THUMB", "PINKY"};
 #else
 static const char *const N_AMODE[] = {"OFF", "UP", "DN", "UPDN", "RND", "ORD", "REPEAT", "DNUP", "RND1"};
@@ -711,6 +711,14 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #define TXID_DL_ROT 0xC7u
 #define TXID_DL_CHANCE 0xC8u
 #define TXID_DL_RATCH 0xC9u
+#define TXID_AR_OCTM 0xD0u                               /* (the arp's: TX_AR_OCTM ..) */
+#define TXID_AR_RESTART 0xD1u
+#define TXID_AR_SRC 0xD2u
+#define TXID_AR_LEN 0xD3u
+#define TXID_AR_STEP 0xD4u
+#define TXID_AR_NOTE 0xD5u
+#define TXID_AR_RATCH 0xD6u
+#define TXID_AR_ACC 0xD7u
 #endif
 enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE, FAM_ARP, FAM_SEQ, FAM_TRK,
        FAM_FX, FAM_COUNT };
@@ -898,6 +906,11 @@ static const page_t PAGES[] = {
     {"ENERGY", FAM_GEN, SC_TRACK, GR_ENERGY, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: the project's ARC RESTS (energy.c) */
     {"ARP", FAM_GEN, SC_TRACK, GR_ARP, {P_AMODE, P_ARATE, P_AOCT, P_AGATE}},
     {"ARP 2", FAM_GEN, SC_TRACK, GR_NONE, {P_ASWING, P_APROB, P_AHOLD, P_AORDER}},
+#if TESSERA_MIDI_ONLY                                   /* (after ARP 2: ui.c arp2_page takes the first) */
+    {"ARP+", FAM_GEN, SC_TMTX, GR_NONE, {TXID_AR_OCTM, TXID_AR_RESTART, TXID_AR_SRC, TXID_AR_LEN}},   /* the arp's own */
+    {"ARP SEQ", FAM_GEN, SC_TMTX, GR_NONE, {TXID_AR_STEP, TXID_AR_NOTE, TXID_AR_RATCH, TXID_AR_ACC}},   /* its steps;
+                                                         * OCT- held: LEN, the step's GATE (pid.c page_tx) */
+#endif
     {"PATTERN", FAM_SEQ, SC_TRACK, GR_STEPS, {P_SLEN, P_SDIV, P_SSWING, P_SGATE}},
     {"TEMPO", FAM_SEQ, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_TRK_RECQ, 0xFF}},   /* the project's: saved with it; QNT: the
                                                                                   * selected track's (TIMING's, folded in) */
@@ -1014,6 +1027,8 @@ static uint32_t page_tx(const page_t *pg, uint32_t slot);
 #if TESSERA_MIDI_ONLY
 /* SEQ > LANE, LANE PLAY: a drum lane's pages (the lane tessera.dl_sel, ui.lane, picks) */
 static int dl_page(const page_t *pg) { return pg->scope == SC_TMTX && (pg->id[0] == TXID_DL_NOTE || pg->id[0] == TXID_DL_EUCL); }
+/* ARP+, ARP SEQ: the arp's pages (an ARP track's, beside ARP) */
+static int ar_page(const page_t *pg) { return pg->scope == SC_TMTX && (pg->id[0] == TXID_AR_OCTM || pg->id[0] == TXID_AR_STEP); }
 #endif
 static const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **valp);   /* (pid.c) */
 static int16_t tmx_cell[4];

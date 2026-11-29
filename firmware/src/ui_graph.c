@@ -105,6 +105,12 @@ static int dl_layer_on(void)
     return !ui.home && !ui.menu && !ui.confirm && cur_page()->scope == SC_TMTX && cur_page()->id[0] == TXID_DL_EUCL &&
            oct_dn_only();
 }
+/* ARP SEQ with OCT- held: KNOB 1 the arp's LEN, KNOB 2 the step's GATE (pid.c page_tx) */
+static int ar_layer_on(void)
+{
+    return !ui.home && !ui.menu && !ui.confirm && cur_page()->scope == SC_TMTX && cur_page()->id[0] == TXID_AR_STEP &&
+           oct_dn_only();
+}
 #endif
 /* the MIDI OUT page with OCT- held: KNOB k is track k's TRANSPOSE (midi_out.c; each track's SOUND and DRUM MAP: the
  * MIDI OUT sheet, ui_popup.c) */
