@@ -3634,6 +3634,12 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
     case TX_RT_PORT: case TX_RT_SPLO: case TX_RT_SPCH: case TX_RT_VLAT: case TX_RT_VLCH: case TX_RT_PROG:
     case TX_RT_BANKM: case TX_RT_BANKL: case TX_RT_PROGA: case TX_RT_PROGB: case TX_RT_PROGC:
         return (&tessera.rt[tr].port)[x - TX_RT_PORT];
+    case TX_CR_OUT: return tessera.cr_sel % TESS_CR_OUTS + 1;   /* (crow's: the project's, whichever track) */
+    case TX_CR_MODE: case TX_CR_SRC: case TX_CR_SLEW: case TX_CR_RANGE:
+        return (&tessera.crow.o[tessera.cr_sel % TESS_CR_OUTS].mode)[x - TX_CR_MODE];
+    case TX_CR_TR: return tessera.crow.o[tessera.cr_sel % TESS_CR_OUTS].tr;
+    case TX_CR_REF: return 60 + tessera.crow.ref;
+    case TX_CR_IN1: case TX_CR_IN2: return tessera.crow.in[x - TX_CR_IN1];
     case TX_AR_NOTE: return tessera.ar[tr].note[tessera.ar_sel[tr] % TESS_AS_N];
     case TX_AR_RATCH: case TX_AR_ACC: case TX_AR_GATE: {   /* (the step picked: its fl, tessera.h TESS_AS_*) */
         uint32_t f = tessera.ar[tr].fl[tessera.ar_sel[tr] % TESS_AS_N];
@@ -3896,6 +3902,19 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
         (&tessera.rt[tr].port)[x - TX_RT_PORT] = (uint8_t)tess_clampi(v, 0, HI[x - TX_RT_PORT]);
         return;
     }
+    case TX_CR_OUT: tessera.cr_sel = (uint8_t)(tess_clampi(v, 1, TESS_CR_OUTS) - 1); return;
+    case TX_CR_MODE: case TX_CR_SRC: case TX_CR_SLEW: case TX_CR_RANGE: case TX_CR_TR: {
+        tess_crout_t *c = &tessera.crow.o[tessera.cr_sel % TESS_CR_OUTS];
+        if (x == TX_CR_MODE) c->mode = (uint8_t)tess_clampi(v, 0, CR_MODES - 1);
+        else if (x == TX_CR_SRC) c->src = (uint8_t)tess_clampi(v, 0, c->mode == CR_MOD ? 31 : c->mode == CR_CLOCK ? 4 : NTRK - 1);
+        else if (x == TX_CR_SLEW) c->slew = (uint8_t)tess_clampi(v, 0, 100);
+        else if (x == TX_CR_RANGE) c->range = (uint8_t)tess_clampi(v, 0, CR_RANGES - 1);
+        else c->tr = (int8_t)tess_clampi(v, -24, 24);
+        if (x == TX_CR_MODE) c->src = (uint8_t)tess_clampi(c->src, 0, c->mode == CR_MOD ? 31 : c->mode == CR_CLOCK ? 4 : NTRK - 1);
+        return;
+    }
+    case TX_CR_REF: tessera.crow.ref = (int8_t)(tess_clampi(v, 0, 127) - 60); return;
+    case TX_CR_IN1: case TX_CR_IN2: tessera.crow.in[x - TX_CR_IN1] = (uint8_t)tess_clampi(v, 0, CR_INS - 1); return;
     case TX_AR_NOTE: tessera.ar[tr].note[tessera.ar_sel[tr] % TESS_AS_N] = (int8_t)tess_clampi(v, TESS_AS_REST, 24); return;
     case TX_AR_RATCH: case TX_AR_ACC: case TX_AR_GATE: {
         uint8_t *f = &tessera.ar[tr].fl[tessera.ar_sel[tr] % TESS_AS_N];

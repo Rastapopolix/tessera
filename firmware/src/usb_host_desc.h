@@ -16,6 +16,13 @@
 #define UH_MS_DIAG 0
 #endif
 #endif
+#ifndef UH_CDC                    /* a USB serial (CDC-ACM) device's data pair too: crow (Tessera MIDI; usb_host.c) */
+#if defined(TESSERA_MIDI_ONLY) && TESSERA_MIDI_ONLY
+#define UH_CDC 1
+#else
+#define UH_CDC 0
+#endif
+#endif
 
 typedef struct {
     uint8_t found;               /* a usable endpoint of a MIDI streaming interface was found */
@@ -28,6 +35,10 @@ typedef struct {
     uint8_t out_ep;              /* the OUT endpoint of the same interface, 0 = none */
     uint8_t out_type, out_interval;
     uint16_t out_mps;
+#if UH_CDC
+    uint8_t c_in, c_out, c_mps;  /* the first CDC data interface's bulk IN / OUT (0: none) and the OUT's size; a MIDI
+                                  * interface wins (found), so nothing that played before is taken as serial */
+#endif
 } uh_midi_t;
 
 /* The configuration descriptor walked as it arrives, one EP0 packet at a time, so its length is not bounded by a
@@ -38,6 +49,9 @@ typedef struct {
     uint8_t hd[9];               /* the first bytes of the descriptor being read */
     uint8_t pos, len;            /* its bytes seen so far, its bLength */
     uint8_t cfg, in_midi, done;  /* done: nothing more to find (the next interface, or a zero-length descriptor) */
+#if UH_CDC
+    uint8_t in_cdc;              /* in a CDC data interface (class 0x0A) */
+#endif
     uint8_t if_cls, if_seen;     /* the first interface's class (Tessera: ABOUT's scan, for a device of class 0) */
 #if UH_MS_DIAG
     uint8_t ms, ms_proto, ms_n;  /* the first MIDI streaming interface as found, usable or not (ABOUT's scan):
@@ -74,6 +88,9 @@ static void uh_desc_one(uh_desc_t *w)
         m->iface = d[2];
         m->alt = d[3];
         w->in_midi = d[5] == 1u && d[6] == 3u && d[7] == 0u;
+#if UH_CDC
+        w->in_cdc = d[5] == 0x0Au && !m->c_in;
+#endif
 #if UH_MS_DIAG
         if (w->ms == 1u)
             w->ms = 2;
@@ -87,6 +104,16 @@ static void uh_desc_one(uh_desc_t *w)
         w->ms_mps[w->ms_n++] = (uint16_t)(d[4] | d[5] << 8);
 #endif
     }
+#if UH_CDC
+    if (d[1] == 5u && l >= 7u && w->in_cdc && (d[3] & 3u) == 2u) {   /* (a serial device's bulk pair, 8..64 bytes) */
+        uint32_t mps = (uint32_t)(d[4] | d[5] << 8) & 0x7FFu;
+        if (mps > 64u) mps = 64u;
+        if ((d[2] & 15u) && mps >= 8u && !(mps & (mps - 1u))) {
+            if (d[2] & 0x80u) m->c_in = d[2] & 15u;
+            else m->c_out = d[2] & 15u, m->c_mps = (uint8_t)mps;
+        }
+    }
+#endif
     if (d[1] == 5u && l >= 7u && w->in_midi) {
         uint8_t ea = d[2], type = d[3] & 3u;
         uint16_t mps = (uint16_t)(d[4] | d[5] << 8) & 0x7FFu;

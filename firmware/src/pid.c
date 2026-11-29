@@ -123,6 +123,9 @@ static const char *const TX_N_ETCELL[] = {"AUTO", "IN", "OUT", "FADE"};   /* (en
 static const char *const TX_N_RTPORT[] = {"ALL", "DEV 1", "DEV 2", "DEV 3", "DEV 4"};   /* (tessera.h TESS_RT_PORTS) */
 static const char *const TX_N_RTCH[] = {"OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                         "14", "15", "16"};
+static const char *const TX_N_CRMODE[] = {"OFF", "PITCH", "GATE", "TRIG", "ENV", "LFO", "MOD", "CLOCK", "RESET"};
+static const char *const TX_N_CRRANGE[] = {"AUTO", "5V BI", "0-10V", "0-5V"};   /* (tessera.h CR_R_*) */
+static const char *const TX_N_CRIN[] = {"OFF", "CV", "GATE", "CLOCK"};          /* (CR_IN_*) */
 #endif
 #endif
 static const char *const TX_N_BUSMODE[] = {"SUM", "MAX", "MIN", "DIFF"};   /* (cord.h CB_*) */
@@ -371,6 +374,15 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_RT_PROGA] = PD("A", F_DLOFF, 0, 128, 0),
     [TX_RT_PROGB] = PD("B", F_DLOFF, 0, 128, 0),
     [TX_RT_PROGC] = PD("C", F_DLOFF, 0, 128, 0),
+    [TX_CR_OUT] = PD("OUT", F_INT, 1, TESS_CR_OUTS, 1),
+    [TX_CR_MODE] = PE("MODE", TX_N_CRMODE, 0),
+    [TX_CR_SRC] = PD("FROM", F_CRSRC, 0, CORD_MAX - 1, 0),
+    [TX_CR_SLEW] = PD("SLEW", F_CRSLEW, 0, 100, 0),
+    [TX_CR_RANGE] = PE("RANGE", TX_N_CRRANGE, 0),
+    [TX_CR_TR] = {"TRANSP", F_INT, -24, 24, 0, 0, "st"},
+    [TX_CR_REF] = PD("REF", F_RTNOTE, 0, 127, 60),
+    [TX_CR_IN1] = PE("IN 1", TX_N_CRIN, 0),
+    [TX_CR_IN2] = PE("IN 2", TX_N_CRIN, 0),
     [TX_AR_NOTE] = PD("NOTE", F_ARNOTE, TESS_AS_REST, 24, 0),
     [TX_AR_RATCH] = PE("RATCH", TX_N_ARRAT, 0),
     [TX_AR_ACC] = PE("ACC", TX_N_ARACC, 0),
@@ -1225,6 +1237,28 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                  "SECTION PC's. FX > PROGRAM, OCT- held."),
     X_(TX_RT_PROGC, "PROGRAM C", "The Program Change the track sends when the FORM goes to a C section. OFF: none, or "
                                  "SECTION PC's. FX > PROGRAM, OCT- held."),
+    X_(TX_CR_OUT, "CROW OUTPUT", "Which of crow's four outputs FX > CROW sets. crow (monome) on the USB host's hub takes "
+                                 "lines of Lua over USB: the FM-1 plays its outputs and reads its inputs."),
+    X_(TX_CR_MODE, "CROW MODE", "What the output plays. PITCH: the track's latest note, 1 V an octave (REF 0 V). GATE: "
+                                "5 V while a note of the track sounds. TRIG: a short pulse at each of its notes. ENV, "
+                                "LFO: the track's envelope or LFO as a voltage. MOD: a mod's value. CLOCK: a pulse each "
+                                "division from PLAY. RESET: a pulse at PLAY. OFF: nothing (all OFF: nothing goes to "
+                                "crow). The first one set stops crow's own script. FX > CROW."),
+    X_(TX_CR_SRC, "CROW FROM", "PITCH to LFO: the track (T1 to T8). MOD: the mod (MOD 1 to 32). CLOCK: the division, "
+                               "1/4 to 1/32 or each clock pulse (PPQN). FX > CROW."),
+    X_(TX_CR_SLEW, "CROW SLEW", "PITCH: the glide to each note. ENV, LFO, MOD: the smoothing (at least 9 ms). OFF: none. "
+                                "FX > CROW."),
+    X_(TX_CR_RANGE, "CROW RANGE", "ENV, LFO, MOD: the voltage they span. AUTO: 0 to 5 V, or -5 to 5 V for a two-way "
+                                  "source (the LFO); 5V BI (-5 to 5 V), 0-10V, 0-5V. FX > CROW, OCT- held."),
+    X_(TX_CR_TR, "CROW TRANSPOSE", "PITCH: semitones added to the notes, -24 to 24 (the track's TRANSPOSE too). FX > "
+                                   "CROW, OCT- held."),
+    X_(TX_CR_REF, "CROW REFERENCE", "The note PITCH outputs play at 0 V, every output's (C4 by default). FX > CROW, OCT- "
+                                    "held."),
+    X_(TX_CR_IN1, "CROW INPUT 1", "What crow's input 1 does. CV: its voltage, 50 times a second, as the mod source CROW "
+                                  "1 (-5 to 5 V). GATE: 1 while it is above 1 V (into a track's CLOCK mod, each gate steps "
+                                  "the track). CLOCK: each rising edge a MIDI clock pulse from crow (MENU's clock in "
+                                  "follows it at its PPQN: 4 for sixteenths). OFF: none. FX > CROW IN."),
+    X_(TX_CR_IN2, "CROW INPUT 2", "As INPUT 1, for crow's input 2 (the mod source CROW 2). FX > CROW IN."),
     X_(TX_AR_NOTE, "ARP STEP NOTE", "The step's offset, -24 to +24 semitones, added to the arp's note; all the way left: "
                                     "REST. ARP SEQ."),
     X_(TX_AR_RATCH, "ARP STEP RATCHET", "Plays the step's note 1 to 4 times in equal parts of it. ARP SEQ."),
@@ -1287,6 +1321,9 @@ static int dl_layer_on(void), ar_layer_on(void), rt_layer_on(void);   /* (ui_gra
 _Static_assert(TXID_RT_PORT == TX_RT_PORT && TXID_RT_SPCH == TX_RT_SPCH && TXID_RT_PROG == TX_RT_PROG &&
                TXID_RT_BANKL == TX_RT_BANKL && TXID_RT_SPLO == TX_RT_SPLO && TXID_RT_SPHI == TX_RT_SPHI &&
                TXID_RT_BANKM == TX_RT_BANKM, "ROUTE, PROGRAM: their ids (params.c)");
+_Static_assert(TXID_CR_OUT == TX_CR_OUT && TXID_CR_MODE == TX_CR_MODE && TXID_CR_SRC == TX_CR_SRC &&
+               TXID_CR_SLEW == TX_CR_SLEW && TXID_CR_IN1 == TX_CR_IN1 && TXID_CR_IN2 == TX_CR_IN2,
+               "CROW, CROW IN: their ids (params.c)");
 static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc) */
 {
     if (pg->scope == SC_TMTX && pg->id[0] == TX_AR_STEP && ar_layer_on())   /* (ARP SEQ, OCT- held: LEN, GATE) */
@@ -1295,7 +1332,9 @@ static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_des
         return TX_AR_FAST;                              /* (ARP's RATE past 1/32: FAST, ui_input.c edit_param) */
     if (pg->scope == SC_TMTX && pg->id[0] == TX_DL_EUCL && dl_layer_on())   /* (LANE+, OCT- held: COND, NUDGE) */
         return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_DL_NUDGE : TX_DL_COND;
-    if (pg->scope == SC_TMTX && rt_layer_on()) {        /* (ROUTE, OCT- held: VEL AT, VEL CH; PROGRAM: A, B, C) */
+    if (pg->scope == SC_TMTX && rt_layer_on()) {        /* (ROUTE, OCT- held: VEL AT, VEL CH; PROGRAM: A, B, C; CROW:
+                                                         * OUT, RANGE, TRANSPOSE, REF) */
+        if (pg->id[0] == TX_CR_OUT) return (slot & 3u) ? TX_CR_RANGE + (slot & 3u) - 1u : TX_CR_OUT;
         if (pg->id[0] == TX_RT_PORT) return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_RT_VLCH : TX_RT_VLAT;
         return (slot & 3u) > 2u ? 0xFFu : TX_RT_PROGA + (slot & 3u);
     }

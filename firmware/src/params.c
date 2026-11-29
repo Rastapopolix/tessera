@@ -497,6 +497,9 @@ enum { TMK_GENA = 120, TMK_GENB, TMK_GENC, TMK_GATE, TMK_MAX = TMK_GATE };
 #define F_ARNOTE (F_ECHOMS + 5)          /* an arp step's NOTE: REST, else semitones */
 #define F_RTNOTE (F_ECHOMS + 6)          /* ROUTE's SPLIT LO / HI: the note */
 #define F_RTBANK (F_ECHOMS + 7)          /* PROGRAM's BANK: OFF, else the value - 1 (0..127) */
+#define F_CRSRC (F_ECHOMS + 8)           /* FX > CROW's SOURCE: a track, a mod or a division, as its MODE says (crow.c) */
+#define F_CRSLEW (F_ECHOMS + 9)          /* .. its SLEW: OFF, else SMOOTH's times */
+static uint32_t crow_src_kind(void);     /* crow.c: 0 none, 1 a track, 2 a mod, 3 a division */
 static const uint8_t TMK_ASG[4] = {P_HK1, P_HK2, P_HK3, P_HK4};
 static const uint8_t TMK_VAL[4] = {P_HV1, P_HV2, P_HV3, P_HV4};
 static int16_t tmk_cell[4];
@@ -536,7 +539,20 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         fmt_named = 1;
         return;
     }
-    if ((d == &TP[P_MSTRUM] || d == &TP[P_MSMOOTH]) && !v) {   /* (STRUM 0: the notes together; SMOOTH 0: none) */
+    if (d->fmt == F_CRSRC) {                           /* (crow's SOURCE: T1, MOD 1, 1/16, as its MODE has it) */
+        static const char *const DIV[5] = {"1/4", "1/8", "1/16", "1/32", "PPQN"};
+        uint32_t k = crow_src_kind();
+        fmt_named = 1;
+        if (!k) str_cpy(val, "--", 8);
+        else if (k == 3u) str_cpy(val, DIV[v % 5], 8);
+        else {
+            str_cpy(val, k == 1u ? "T" : "MOD", 8);
+            fmt_int(val + str_len(val), v + 1);
+        }
+        return;
+    }
+    if ((d == &TP[P_MSTRUM] || d == &TP[P_MSMOOTH] || d->fmt == F_CRSLEW) && !v) {   /* (STRUM 0: the notes together;
+                                                         * SMOOTH 0, crow's SLEW 0: none) */
         str_cpy(val, "OFF", 8);
         fmt_named = 1;
         return;
@@ -596,6 +612,9 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         }
         *unit = "%";
         break;
+#if TESSERA_MIDI_ONLY
+    case F_CRSLEW:
+#endif
     case F_TIME: {
         uint32_t ms10 = time_ms_x10((uint32_t)v);
         if (ms10 < 100u) {
@@ -745,6 +764,12 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #define TXID_RT_PROG 0xDFu
 #define TXID_RT_BANKM 0xE0u
 #define TXID_RT_BANKL 0xE1u
+#define TXID_CR_OUT 0xE5u                                /* (crow's: TX_CR_OUT ..) */
+#define TXID_CR_MODE 0xE6u
+#define TXID_CR_SRC 0xE7u
+#define TXID_CR_SLEW 0xE8u
+#define TXID_CR_IN1 0xECu
+#define TXID_CR_IN2 0xEDu
 #endif
 enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE, FAM_ARP, FAM_SEQ, FAM_TRK,
        FAM_FX, FAM_COUNT };
@@ -906,6 +931,9 @@ static const page_t PAGES[] = {
                                                          * held: VEL AT, VEL CH (pid.c page_tx; midi_out.c mo_route) */
     {"PROGRAM", FAM_GLO, SC_TMTX, GR_NONE, {TXID_RT_PROG, TXID_RT_BANKM, TXID_RT_BANKL, 0xFF}},   /* OCT- held: PROGRAM A,
                                                          * B, C (midi_out.c mo_prog_tick, form_chain.c fc_pc_tick) */
+    {"CROW", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CR_OUT, TXID_CR_MODE, TXID_CR_SRC, TXID_CR_SLEW}},   /* crow's outputs (the
+                                                         * project's; OCT- held: RANGE, TRANSPOSE, REF: pid.c page_tx) */
+    {"CROW IN", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CR_IN1, TXID_CR_IN2, 0xFF, 0xFF}},   /* its inputs (crow.c) */
     {"LOOPBACK", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the timing measured, MIDI OUT into MIDI IN
                                                                          * (midi_out.c lb_*, ui_mono.c mo_pic_loop) */
 #endif

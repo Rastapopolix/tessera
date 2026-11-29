@@ -541,19 +541,24 @@ static int32_t tm_slew(int32_t *s, int32_t v, const track_t *t, uint32_t n)
     return (*s + 32768) >> 16;
 }
 
+static void crow_note(uint32_t k, uint32_t note, uint32_t on, uint32_t held);   /* crow.c */
+static void crow_tick(void), crow_start(void), crow_stop(void), crow_clock(uint32_t n, uint32_t beat);
 static void tm_gate(const track_t *t, uint32_t note, uint32_t on)   /* (voice.c trk_note_on / trk_note_off; note
                                                                       * past 127, off: all, trk_all_off) */
 {
-    uint32_t k = trk_index(t) % NTRK, bit = 1u << (note & 31u), *w = &tm_held[k][(note >> 5) & 3u];
+    uint32_t k = trk_index(t) % NTRK, bit = 1u << (note & 31u), *w = &tm_held[k][(note >> 5) & 3u], held;
     if (note > 127u) memset(tm_held[k], 0, sizeof tm_held[k]);
     else if (on) {
         *w |= bit;
         tm_stage[k] = TM_ATK;
+        crow_note(k, note, 1, 1);                       /* (crow's PITCH, GATE, TRIG of the track) */
         return;
     }
     *w &= ~bit;
-    if (!(tm_held[k][0] | tm_held[k][1] | tm_held[k][2] | tm_held[k][3]) && tm_stage[k] != TM_IDLE)
+    held = (tm_held[k][0] | tm_held[k][1] | tm_held[k][2] | tm_held[k][3]) != 0u;
+    if (!held && tm_stage[k] != TM_IDLE)
         tm_stage[k] = TM_REL;
+    crow_note(k, note, 0, held);
 }
 
 static void tm_env_tick(track_t *t, uint32_t k, uint32_t n)
@@ -647,6 +652,7 @@ static void tm_mod_tick(uint32_t n)                     /* (mix.c mix_block, eac
         }
     }
     tm_peak = 0;
+    crow_tick();                                        /* (crow's lines: crow.c) */
 }
 #else
 #define MFX_ON(k, ch, note, vel) midi_out_send(ch, note, vel)
@@ -1006,6 +1012,7 @@ static void midi_out_start(void)
     cord_mix_resend();
     mo_delay = mo_delay_now();                          /* (NUDGE's wait, kept to STOP) */
     mo_ckpos = 0; mo_ckfirst = 1;
+    crow_start();
 #endif
     midi_out_clk = ~0u;
     midi_out_clk_live = (uint8_t)midi_out_clock_on();
@@ -1026,6 +1033,7 @@ static void midi_out_stop(void)
     midi_out_all_notes_off();
     for (k = 0; k < NTRK; k++)
         mo_ck_run_off(k);
+    crow_stop();                                        /* (crow's gates low) */
     memset(chord_out, 0, sizeof chord_out);            /* (the chords are over: BASS CH routes no note of them) */
 #endif
     if (midi_out_clk_live)
@@ -1047,6 +1055,7 @@ static void midi_out_panic(void)
     mo_owed_cc[0] = mo_owed_cc[1] = mo_owed_cc[2] = 0xFFFFu;   /* (121 centres the bends too) */
     mo_owed_drain();
     cord_mix_resend();
+    crow_stop();
 }
 
 /* MONITOR (GLO > MONITOR, ui_mono.c mo_pic_mon): while the page is open, the last MON_N events in (as they came, before
@@ -1140,8 +1149,10 @@ static int lb_val(uint32_t r, char *b, uint32_t size)   /* row r's figure, "4.2 
 static void midi_out_clock(uint32_t n, uint32_t beat)
 {
 #if TESSERA_MIDI_ONLY
-    if (song.playing && beat)
+    if (song.playing && beat) {
         mo_clock_notes(n, beat);
+        crow_clock(n, beat);                            /* (crow's CLOCK and RESET outputs) */
+    }
 #endif
     if (!midi_out_clk_live || !song.playing || !beat)
         return;
