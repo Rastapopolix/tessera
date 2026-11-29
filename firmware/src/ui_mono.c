@@ -486,6 +486,16 @@ static void mo_head(void)
             if (mo_tw(t) > room)                        /* (beside the position: the MODE alone, GEN is the tab) */
                 str_cpy(t, TX_N_MODE[tessera.mode[song.sel] % TESS_ENG_COUNT], 8);
         }
+#if TESSERA_MIDI_ONLY
+        if (bat >= 0 && str_len(t) > (uint32_t)room / 6u && at[0]) {   /* (Tessera MIDI: the position gives way */
+            room = right - mo_tw(sub) - 4;              /* first, then the channel: tracks 5..8's bank takes room too) */
+            at[0] = 0;
+        }
+        if (bat >= 0 && str_len(t) > (uint32_t)room / 6u) {
+            room = right;
+            sub[0] = 0;
+        }
+#else
         if (bat >= 0 && str_len(t) > (uint32_t)room / 6u) {   /* (beside the battery the title first: the engine gives */
             room = right - (at[0] ? mo_tw(at) + 1 : 0);       /* way, then the position) */
             sub[0] = 0;
@@ -494,6 +504,7 @@ static void mo_head(void)
             room = right;
             at[0] = 0;
         }
+#endif
         if (str_len(t) > (uint32_t)room / 6u)
             MO_HOOK_CUT(t, "title");
         t[room / 6] = 0;                                /* (room before the position and the engine) */
