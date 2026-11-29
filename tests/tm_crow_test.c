@@ -233,9 +233,10 @@ static void inputs(void)
     tessera.crow.in[0] = CR_IN_CLOCK; blocks(2, 1);
     CHECK(has("input[1].mode('change',1,0.1,'rising')\n"), "  CLOCK: rising edges asked");
     w = mi_w;
-    crow_in((const uint8_t *)"^^change(1,1)\n\r^^change(1,0)\n\r^^change(1,1)\n\r", 45);
+    crow_in((const uint8_t *)"^^change(1,1)\n\r^^change(1,1)\n\r", 30);
+    CHECK(!crow_src(0), "  CLOCK: CROW 1 stays 0 (its pulses go to the clock in)");
     CHECK(mi_w - w == 2u && (midi_in_q[w % MQ] >> 8 & 0xFFu) == 0xF8u && (midi_in_q[w % MQ] >> 4 & 15u) == 1u,
-          "  two rising edges: two MIDI clock pulses from crow's device (%u)", mi_w - w);
+          "  two rising edges (crow says only those): two MIDI clock pulses from crow's device (%u)", mi_w - w);
     tessera.crow.in[0] = tessera.crow.in[1] = 0; blocks(2, 1);
     CHECK(has("input[1].mode('none')\n") && has("input[2].mode('none')\n"), "  OFF: the inputs let go");
 }

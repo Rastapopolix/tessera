@@ -12,8 +12,9 @@
  *   MOD    a mod's value (1..32, as the mod moves its destination: a CC mod's too)
  *   CLOCK  a pulse each 1/4 .. 1/32 or PPQN pulse from PLAY (as CLOCK NOTES)     RESET  a pulse at PLAY
  * ENV, LFO and MOD in RANGE: AUTO (0..5 V one way, -5..5 V two-way), -5..5, 0..10, 0..5 V; sent at most every 12
- * blocks (~9 ms) when changed, crow's slew at least that long so it is smooth. The notes, gates, ENV and LFO go out
- * the track's NUDGE late, as its MIDI (midi_out.c mo_lead); the clock as the clock out (mo_delay).
+ * blocks (~9 ms) when changed, crow's slew at least that long so it is smooth. PITCH, GATE and TRIG go out the
+ * track's NUDGE late, as its MIDI notes (midi_out.c mo_lead); CLOCK and RESET as the clock out (mo_delay); ENV, LFO
+ * and MOD as they are now (not nudged).
  * FX > CROW IN: each input OFF, STREAM (a value 50 times a second: the mod source CROW 1 / 2, -5..5 V as -1..1), GATE
  * (its level, both edges: the source 1 while above 1 V; into a track's CLOCK mod it steps the track) or CLOCK (each
  * rising edge a MIDI clock pulse from crow's device: MENU's clock in follows it at its PPQN; 4 for sixteenths).
@@ -318,7 +319,7 @@ static int32_t crow_src(uint32_t i)
 {
     i &= 1u;
     if (tessera.crow.in[i] == CR_IN_STREAM) return clamp(cr.in_mv[i] * 32767 / 5000, -32767, 32767);
-    return cr.in_hi[i] ? 32767 : 0;
+    return tessera.crow.in[i] == CR_IN_GATE && cr.in_hi[i] ? 32767 : 0;   /* (CLOCK: its pulses go to the clock in) */
 }
 
 /* ----------------------------------------------- crow's replies in --- */
@@ -342,9 +343,9 @@ static void cr_parse(const char *l)                     /* one of crow's lines: 
     if (ch > 1u || l[i + 1] != ',') return;
     if (st) { cr.in_mv[ch] = (int16_t)clamp(cr_num(l + i + 2), -10000, 10000); return; }
     st = l[i + 2] == '1';
-    if (st && !cr.in_hi[ch] && tessera.crow.in[ch] == CR_IN_CLOCK && uh_crow)
+    if (tessera.crow.in[ch] != CR_IN_CLOCK) cr.in_hi[ch] = (uint8_t)st;   /* (GATE: both edges come) */
+    else if (st && uh_crow)                             /* (CLOCK: crow says only the rising ones, each a pulse) */
         midi_enqueue(0x0Fu | 0xF8u << 8 | (uint32_t)uh_crow << 4, 1u);   /* (a clock pulse from crow's device) */
-    cr.in_hi[ch] = (uint8_t)st;
 }
 /* TIMER5: crow's text as it came (its lines end "\n\r"); anything else it says (an error, "^^ready()") is left */
 static void crow_in(const uint8_t *b, uint32_t n)
