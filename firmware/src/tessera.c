@@ -1719,8 +1719,9 @@ static void tess_chord_play(track_t *t, uint32_t tr, uint32_t gate)
         vel = (uint32_t)(v < 1 ? 1 : v > 127 ? 127 : v);
     }
 #if TESSERA_MIDI_ONLY
-    {   /* MOVE BY STEPS: the strike's step may have a chord type and an inversion of its own (0: as the chord is) */
-        uint32_t sq = tessera.ch_by[tr] == TESS_CB_STEPS && g->hit != GEN_CH_HOLD ?
+    {   /* STEPS: the strike's step may have a chord type and an inversion of its own (0: as the chord is), whatever
+         * MOVE BY says (its transpose: MOVE BY STEPS only, tess_chord_move) */
+        uint32_t sq = g->hit != GEN_CH_HOLD ?
                       tessera.ch_sq[tr][tessera.ch_at[tr] % TESS_CH_SLEN] : 0u, q = sq & TESS_SQ_TYPE;
         n = tess_chord_build(t, g->deg, q && q <= CH_QMAX ? q : gen_chord_quality(g, g->idx), out, &r, &mask);
         if (tess_chord_when(tr, g)) n = tess_chord_move(t, tr, g, out, n);

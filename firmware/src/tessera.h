@@ -275,7 +275,7 @@ typedef struct {
     /* FX > CHANNELS' SPREAD (TESS_RR_*) over ch_rrn channels (2..8, 0: TESS_RR_DEF) from the track's: CHORD a channel a
      * chord note, ROUND each new note on the next free one (a polysynth with a voice a channel) */
     uint8_t          ch_rr[TESSERA_TRACKS], ch_rrn[TESSERA_TRACKS];
-    /* MOVE BY STEPS' chord type and inversion a step (the STEPS page, OCT- held): the low 5 bits a CHRD (chord.c CH_*;
+    /* STEPS' chord type and inversion a step (the STEPS page, OCT- held; whatever MOVE BY says): the low 5 bits a CHRD (chord.c CH_*;
      * 0 AUTO: the chord's own), TESS_SQ_INV the times its lowest note goes up an octave (0..3). The record's TSP_CHSQI */
     uint8_t          ch_sq[TESSERA_TRACKS][TESS_CH_SLEN];
 #endif
