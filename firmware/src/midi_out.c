@@ -262,9 +262,11 @@ static uint8_t mo_bend_after;                           /* the next mfx_off ends
  * note its status - 0x80 (MO_RT); (bit 5) a CC, note its number, vel its value */
 #define MO_RT 0x40u
 #define MO_KCC 0x20u
+#define MO_KAT 0x10u                                    /* (bit 4) channel pressure, vel its value (a mod onto PRESS) */
 static void mfx_send(uint32_t ch, uint32_t note, uint32_t vel)
 {
     if (ch & 0x80u) mo_bend_out(ch, note | vel << 7);
+    else if (ch & MO_KAT) midi_out_event(0x0Du | (0xD0u | (ch & 15u)) << 8 | vel << 16);
     else if (ch & MO_RT) midi_out_event((note == 0x72u ? 0x03u : 0x0Fu) | (0x80u | note) << 8);   /* (Song Position:
                                                          * a three-byte message, here always the top) */
     else if (ch & MO_KCC) midi_out_event(0x0Bu | (0xB0u | (ch & 15u)) << 8 | note << 16 | vel << 24);
@@ -290,8 +292,8 @@ static void mfx_put(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel, uint32
     if (!late) { mfx_send_k(k, ch, note, vel); return; }
     if (mfx_n >= MFX_Q) {                               /* full: an off (a bend, the clock's) goes now, an on (a CC)
                                                          * is lost */
-        if (ch & MO_KCC || (vel && !(ch & (0x80u | MO_RT)))) return;
-        if (!(ch & 0xE0u)) {                            /* (an off: its on still waiting goes too, never after it) */
+        if (ch & (MO_KCC | MO_KAT) || (vel && !(ch & (0x80u | MO_RT)))) return;
+        if (!(ch & 0xF0u)) {                            /* (an off: its on still waiting goes too, never after it) */
             for (i = 0, j = 0; i < mfx_n; i++)
                 if (mfx_q[i].ch != ch || mfx_q[i].note != note || !mfx_q[i].vel) mfx_q[j++] = mfx_q[i];
             mfx_n = j;
@@ -458,7 +460,7 @@ static void mfx_purge(uint32_t k)
     mfx_npend[k] = 0;
     for (i = 0; i < mfx_n; i++) {
         if (mfx_q[i].k != k) { mfx_q[j++] = mfx_q[i]; continue; }
-        if (!mfx_q[i].vel && !(mfx_q[i].ch & 0xE0u)) midi_out_send(mfx_q[i].ch, mfx_q[i].note, 0);   /* (a bend dropped:
+        if (!mfx_q[i].vel && !(mfx_q[i].ch & 0xF0u)) midi_out_send(mfx_q[i].ch, mfx_q[i].note, 0);   /* (a bend dropped:
                                                          * midi_out_flush centres it) */
     }
     mfx_n = j;

@@ -1027,7 +1027,7 @@ static void tm_knob_send(const track_t *t, uint32_t cc, uint32_t v)
     if (settings_midi_out == MIDI_OUT_OFF || ch == MIDI_OUT_NONE)
         return;
     fm1_irq_off();                                      /* (the queue is the audio interrupt's) */
-    midi_out_event(0x0Bu | mo_port(trk_index(t)) << 4 | (0xB0u | ch) << 8 | cc << 16 | v << 24);   /* (to its PORT) */
+    mfx_put(trk_index(t), MO_KCC | ch, cc, v, mo_lead(trk_index(t)));   /* (to its PORT, as late as its NUDGE) */
     fm1_irq_on();
 }
 #endif
@@ -1051,6 +1051,12 @@ static void edit_param(uint32_t slot, int32_t steps)
             oct_eat |= 1u;                              /* (OCT- held: a HOLD mod's clock; its release no Back) */
             return;
         }
+#if TESSERA_MIDI_ONLY
+        if ((slot == 1u || slot == 3u) && oct_dn_only() && (slot == 1u ? cu_cct_knob(steps) : cu_cch_knob(steps))) {
+            oct_eat |= 1u;                              /* (OCT- held: a CC mod's TYPE, its channel) */
+            return;
+        }
+#endif
         if (slot == 3u && oct_dn_only() && cu_thresh_knob(steps)) {
             oct_eat |= 1u;                              /* (OCT- held: a GATE's threshold; its release no Back) */
             return;

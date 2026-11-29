@@ -16,14 +16,15 @@ static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL "); } else printf("ok   "); printf(__VA_ARGS__); printf("\n"); } while (0)
 
 #define LOG_MAX 16384u
-static uint32_t lg[LOG_MAX], ln;
+static uint32_t lg[LOG_MAX], lt[LOG_MAX], ln, nh;
 static int32_t blk_out[2u * CTL];
-static void drain(void) { for (; mo_r != mo_w; mo_r++) if (ln < LOG_MAX) lg[ln++] = midi_out_q[mo_r % MQ]; }
+static void drain(void) { for (; mo_r != mo_w; mo_r++) if (ln < LOG_MAX) lt[ln] = nh, lg[ln++] = midi_out_q[mo_r % MQ]; }
 static void halves(uint32_t n)
 {
     while (n--) {
         for (uint32_t b = 0; b < HALF_FRAMES; b += CTL) mix_block(blk_out, CTL);
         drain();
+        nh++;
     }
 }
 static uint32_t st(uint32_t i) { return lg[i] >> 8 & 0xFFu; }
@@ -294,7 +295,73 @@ static void thru(void)
     tessera.midi_ch[1] = 0;
 }
 
-/* 7: saved (TSP_ROUTE) and read back; all 0: no part */
+/* 7: the CC map: a CC mod's TYPE (CC, CC14, NRPN, BEND, PRESS), its own channel; NUDGE times it */
+static void ccmap(void)
+{
+    cord_t c = {0};
+    int i, j;
+    reset();
+    cord_clear();
+    c.dst = CD_CC; c.dst_trk = 1; c.offset = 100;       /* (a fixed mod: the top) */
+    cord_set(0, &c);
+    cord_cc_set(0, 74);
+    halves(20);
+    i = find(0xB1, 74, 0);
+    CHECK(i >= 0 && d2((uint32_t)i) == 127u && !cord_cct[0] && !cord_cch[0], "CC map all 0: CC 74 on T2's channel, as before");
+    ln = 0;
+    cord_cc_type(0, CCT_CC14);
+    CHECK(cord_cc_n14(0) == 31u, "  CC14: the number fits its range (74 -> 31)");
+    cord_cc_set14(0, 0);
+    CHECK(cord_cc_n14(0) == 1u, "  CC14 0 (Bank Select) taken as 1");
+    cord_cc_set14(0, 7);
+    halves(20);
+    i = find(0xB1, 7, 0); j = find(0xB1, 39, 0);
+    CHECK(i >= 0 && j > i && d2((uint32_t)i) == 127u && d2((uint32_t)j) == 127u, "  CC14 7: CC 7 then CC 39, 14 bits (127, 127)");
+    ln = 0;
+    cord_cc_type(0, CCT_NRPN);
+    cord_cc_set14(0, 1000);                             /* 7 << 7 | 104 */
+    cord_cch[0] = 12;
+    halves(20);
+    i = find(0xBB, 99, 0);
+    CHECK(i >= 0 && d2((uint32_t)i) == 7u && st((uint32_t)i + 1u) == 0xBBu && d1((uint32_t)i + 1u) == 98u &&
+          d2((uint32_t)i + 1u) == 104u && d1((uint32_t)i + 2u) == 6u && d2((uint32_t)i + 2u) == 127u &&
+          d1((uint32_t)i + 3u) == 38u && d2((uint32_t)i + 3u) == 127u, "  NRPN 1000 on its own channel 12: 99 98 6 38");
+    ln = 0;
+    cord_cc_type(0, CCT_BEND);
+    cord_cch[0] = 0;
+    halves(20);
+    i = find(0xE1, -1, 0);
+    CHECK(i >= 0 && d1((uint32_t)i) == 127u && d2((uint32_t)i) == 127u, "  BEND: pitch bend on T2's channel, the top");
+    ln = 0;
+    cord_cc_type(0, CCT_PRESS);
+    halves(20);
+    i = find(0xD1, -1, 0);
+    CHECK(i >= 0 && d1((uint32_t)i) == 127u, "  PRESS: channel pressure");
+    ln = 0;
+    cord_cc_type(0, CCT_CC);
+    cord_cc_set14(0, 74);
+    tessera.rt[1].port = 2;
+    halves(20);
+    i = find(0xB1, 74, 0);
+    CHECK(i >= 0 && cab((uint32_t)i) == 2u, "  to the track's PORT");
+    {                                                   /* NUDGE: +20 ms on T2 waits; 0 at once */
+        uint32_t t0, t1;
+        ln = 0; trk[1].p[P_MNUDGE] = 0;
+        c.offset = 40; cord_set(0, &c); t0 = nh; halves(30);
+        i = find(0xB1, 74, 0);
+        t0 = i >= 0 ? lt[i] - t0 : 999u;
+        ln = 0; trk[1].p[P_MNUDGE] = 20;
+        c.offset = 70; cord_set(0, &c); t1 = nh; halves(30);
+        j = find(0xB1, 74, 0);
+        t1 = j >= 0 ? lt[j] - t1 : 999u;
+        CHECK(i >= 0 && j >= 0 && t1 >= t0 + 6u, "  NUDGE +20 ms: the mod's CC 20 ms later (%u -> %u halves)", t0, t1);
+        trk[1].p[P_MNUDGE] = 0;
+    }
+    cord_clear();
+    CHECK(!cord_cct[0] && !cord_cch[0], "  cleared: CC on the track's channel again");
+}
+
+/* 8: saved (TSP_ROUTE) and read back; all 0: no part */
 static void saved(void)
 {
     static uint8_t rec[TSP_MAX];
@@ -316,10 +383,17 @@ static void saved(void)
     tessera.rt[2].prog = 9;
     CHECK(len && !rt_load(rec, len) && !tsp_seen.at[TSP_ROUTE] && !tessera.rt[2].prog,
           "all 0: no part saved, and a record without it reads as all 0");
+    cord_cct[5] = CCT_NRPN; cord_cnm[5] = 100; cord_cch[31] = 16;
+    len = rt_pack();
+    memcpy(rec, proj_wire_u.raw, len);
+    cord_cct[5] = cord_cnm[5] = cord_cch[31] = 0;
+    CHECK(len && !rt_load(rec, len) && tsp_seen.at[TSP_ROUTE] && cord_cct[5] == CCT_NRPN && cord_cnm[5] == 100u &&
+          cord_cch[31] == 16u && !tessera.rt[0].port, "  the CC map alone saved (a mod's TYPE NRPN and number, mod 32's channel)");
+    cord_cct[5] = cord_cnm[5] = cord_cch[31] = 0;
     memset(tessera.rt, 0, sizeof tessera.rt);
 }
 
-/* 8: the pages: ROUTE and PROGRAM in the FX walk, their knobs, their OCT- layers, every new label speaks */
+/* 9: the pages: ROUTE and PROGRAM in the FX walk, their knobs, their OCT- layers, every new label speaks */
 static int go(const char *title)
 {
     for (uint32_t i = 0; i < NPAGES; i++)
@@ -380,6 +454,7 @@ int main(void)
     program();
     sections();
     thru();
+    ccmap();
     saved();
     pages();
     printf(fails ? "tm routing test: %d FAILED\n" : "tm routing test: ok\n", fails);

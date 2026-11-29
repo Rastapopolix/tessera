@@ -393,6 +393,19 @@ static uint8_t cord_ccn[CORD_LIVE] = {[0 ... CORD_LIVE - 1] = 1}, cord_cc_was[CO
 static uint16_t cord_cc_at[CORD_LIVE];
 #if TESSERA_MIDI_ONLY
 static int32_t cord_cc_sm[CORD_LIVE] = {[0 ... CORD_LIVE - 1] = -1};   /* SMOOTH's (midi_out.c tm_slew) */
+/* Tessera MIDI's CC map (MODS, a CC mod, OCT- held: KNOB 2 TYPE, KNOB 3 its number, KNOB 4 its channel): what the mod
+ * sends, CC (7 bits, CC 0..119), CC14 (14 bits: CC n 1..31 its coarse part, n + 32 its fine), NRPN (14 bits: 99 98
+ * the number 0..16383, then 6 and 38), BEND (pitch bend, around the centre for a two-way source) or PRESS (channel
+ * pressure); on the track's channel or its own (1..16). Saved after the routing in TSP_ROUTE (project_tsp.c). All
+ * 0: a 7-bit CC on the track's channel, as before */
+enum { CCT_CC, CCT_CC14, CCT_NRPN, CCT_BEND, CCT_PRESS, CCT_N };
+static uint8_t cord_cct[CORD_MAX], cord_cch[CORD_MAX], cord_cnm[CORD_MAX];   /* TYPE, channel (0 the track's), NRPN's
+                                                         * number's high 7 bits (its low: cord_ccn) */
+static uint16_t cord_cc_w14[CORD_LIVE];                 /* the 14-bit value sent last */
+static uint32_t cord_cc_hi(uint32_t i)                  /* the number's highest for its TYPE */
+{
+    return cord_cct[i] == CCT_CC14 ? 31u : cord_cct[i] == CCT_NRPN ? 16383u : cord_cct[i] >= CCT_BEND ? 0u : 119u;
+}
 #endif
 uint32_t cord_cc_num(uint32_t i) { return i < CORD_LIVE ? cord_ccn[i] : 1u; }
 void cord_cc_set(uint32_t i, uint32_t n)
@@ -400,7 +413,31 @@ void cord_cc_set(uint32_t i, uint32_t n)
     if (i >= CORD_LIVE) return;
     cord_ccn[i] = (uint8_t)(n > 119u ? 119u : n);
     cord_cc_was[i] = 0xFF;                              /* (the new number: its value goes out at once) */
+#if TESSERA_MIDI_ONLY
+    cord_cc_w14[i] = 0xFFFFu;
+#endif
 }
+#if TESSERA_MIDI_ONLY
+static uint32_t cord_cc_n14(uint32_t i) { return cord_cct[i] == CCT_NRPN ? (uint32_t)cord_cnm[i] << 7 | (cord_ccn[i] & 127u) : cord_ccn[i]; }
+static void cord_cc_set14(uint32_t i, uint32_t n)       /* the number, its TYPE's range (NRPN: both halves) */
+{
+    if (i >= CORD_LIVE) return;
+    if (n > cord_cc_hi(i)) n = cord_cc_hi(i);
+    if (cord_cct[i] == CCT_CC14 && !n) n = 1;           /* (CC 0 is Bank Select) */
+    cord_ccn[i] = (uint8_t)(n & 127u);
+    cord_cnm[i] = (uint8_t)(cord_cct[i] == CCT_NRPN ? n >> 7 : 0u);
+    cord_cc_was[i] = 0xFF;
+    cord_cc_w14[i] = 0xFFFFu;
+}
+static void cord_cc_type(uint32_t i, uint32_t t)        /* TYPE t, the number kept where it fits */
+{
+    if (i >= CORD_LIVE || t >= CCT_N) return;
+    uint32_t n = cord_cc_n14(i);
+    cord_cct[i] = (uint8_t)t;
+    cord_cc_set14(i, n);
+    cord_cc_sm[i] = -1;                                 /* (SMOOTH from the new value: another scale) */
+}
+#endif
 /* per destination track, the cords that reach it (bit i: cords[i]): mask in the audio block, smask at the step.
  * envsrc: bit t, a cord reads track t's ENV (its voices report it only with mod.c active: mod_begin keeps it on) */
 static uint32_t cord_mask[NTRK], cord_smask[NTRK];
@@ -682,6 +719,12 @@ static void cord_reset(void)
     memset(cord_now, 0, sizeof cord_now);
     memset(cord_ccn, 1, sizeof cord_ccn);
     memset(cord_cc_was, 0xFF, sizeof cord_cc_was);
+#if TESSERA_MIDI_ONLY
+    memset(cord_cct, 0, sizeof cord_cct);
+    memset(cord_cch, 0, sizeof cord_cch);
+    memset(cord_cnm, 0, sizeof cord_cnm);
+    memset(cord_cc_w14, 0xFF, sizeof cord_cc_w14);
+#endif
 }
 void cord_clear(void)
 {
@@ -997,6 +1040,7 @@ static __attribute__((noinline)) void cord_cc_tick(void)
         uint32_t ch;
         int32_t s, v;
 #if TESSERA_MIDI_ONLY
+        uint32_t k, ty, n, lead;
         if (!(m & 1u)) continue;                        /* (SMOOTH eases it every block: midi_out.c tm_slew) */
 #else
         if (!(m & 1u) || (uint16_t)(cord_blocks - cord_cc_at[i]) < 12u) continue;
@@ -1005,19 +1049,43 @@ static __attribute__((noinline)) void cord_cc_tick(void)
         ch = midi_out_channel(t);
         if (ch == MIDI_OUT_NONE || t->p[P_MUTE]) continue;
         s = cord_share(c);
-        v = c->src && cord_bip(c) ? 64 + (s * 64 >> 15) : (s * 127 + 16384) >> 15;
-        v = v < 0 ? 0 : v > 127 ? 127 : v;
 #if TESSERA_MIDI_ONLY
+        k = c->dst_trk % NTRK;
+        ty = cord_cct[i];
+        if (ty == CCT_CC || ty == CCT_PRESS) {          /* 7 bits, as CC OUT always was */
+            v = c->src && cord_bip(c) ? 64 + (s * 64 >> 15) : (s * 127 + 16384) >> 15;
+            v = v < 0 ? 0 : v > 127 ? 127 : v;
+        } else {                                        /* 14 bits, 0..16383 (two-way: 8192 the centre) */
+            v = c->src && cord_bip(c) ? 8192 + (s * 8192 >> 15) : (s * 16383 + 16384) >> 15;
+            v = v < 0 ? 0 : v > 16383 ? 16383 : v;
+        }
         v = tm_slew(&cord_cc_sm[i], v, t, CTL);
         if ((uint16_t)(cord_blocks - cord_cc_at[i]) < 12u) continue;
-#endif
+        if (ty == CCT_CC || ty == CCT_PRESS ? (uint32_t)v == cord_cc_was[i] : (uint32_t)v == cord_cc_w14[i]) continue;
+        cord_cc_was[i] = (uint8_t)v;
+        cord_cc_w14[i] = (uint16_t)v;
+        cord_cc_at[i] = (uint16_t)cord_blocks;
+        if (cord_cch[i]) ch = cord_cch[i] - 1u;         /* (its own channel) */
+        lead = mo_lead(k);                              /* (NUDGE: with the track's notes, as ENV CC) */
+        n = cord_ccn[i];
+        if (ty == CCT_BEND) mfx_put(k, ch | 0x80u, (uint32_t)v & 127u, (uint32_t)v >> 7, lead);
+        else if (ty == CCT_PRESS) mfx_put(k, ch | MO_KAT, 0, (uint32_t)v, lead);
+        else if (ty == CCT_NRPN) {
+            mfx_put(k, ch | MO_KCC, 99, cord_cnm[i], lead);
+            mfx_put(k, ch | MO_KCC, 98, n & 127u, lead);
+            mfx_put(k, ch | MO_KCC, 6, (uint32_t)v >> 7, lead);
+            mfx_put(k, ch | MO_KCC, 38, (uint32_t)v & 127u, lead);
+        } else if (ty == CCT_CC14) {
+            mfx_put(k, ch | MO_KCC, n, (uint32_t)v >> 7, lead);
+            mfx_put(k, ch | MO_KCC, n + 32u, (uint32_t)v & 127u, lead);
+        } else
+            mfx_put(k, ch | MO_KCC, n, (uint32_t)v, lead);
+#else
+        v = c->src && cord_bip(c) ? 64 + (s * 64 >> 15) : (s * 127 + 16384) >> 15;
+        v = v < 0 ? 0 : v > 127 ? 127 : v;
         if ((uint32_t)v == cord_cc_was[i]) continue;
         cord_cc_was[i] = (uint8_t)v;
         cord_cc_at[i] = (uint16_t)cord_blocks;
-#if TESSERA_MIDI_ONLY
-        midi_out_event(0x0Bu | mo_port(c->dst_trk % NTRK) << 4 | (0xB0u | ch) << 8 | (uint32_t)cord_ccn[i] << 16 |
-                       (uint32_t)v << 24);   /* (to the track's PORT) */
-#else
         midi_out_event(0x0Bu | (0xB0u | ch) << 8 | (uint32_t)cord_ccn[i] << 16 | (uint32_t)v << 24);
 #endif
     }

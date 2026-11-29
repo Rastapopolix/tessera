@@ -185,6 +185,7 @@ _Static_assert(TESS_CH_NOTES && TSP_TMVOX == 61 && 5u * TESSERA_TRACKS <= 255u, 
 _Static_assert(TSP_DLANE == 63 && sizeof tessera.dl == 640u, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_ARP == 64 && sizeof tessera.ar == 37u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_ROUTE == 65 && sizeof tessera.rt == 12u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
+#define TSP_ROUTE_LEN (sizeof tessera.rt + 3u * CORD_MAX)  /* (the routing, then each mod's CC TYPE, channel, NRPN high) */
 _Static_assert(TSP_CHSQI == 62 && TESS_CH_SLEN * TESSERA_TRACKS <= 255u && CH_QMAX <= TESS_SQ_TYPE,
                "the parts' numbers are stored: never renumbered");
 #endif
@@ -838,10 +839,14 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
                 tsp_end(&w);
                 break;
             }
-        for (t = 0; t < sizeof tessera.rt; t++)        /* (the routing: only when a track has some) */
-            if ((&tessera.rt[0].port)[t]) {
+        for (t = 0; t < sizeof tessera.rt + CORD_MAX; t++)   /* (the routing and the CC map: only when one is set) */
+            if (t < sizeof tessera.rt ? (&tessera.rt[0].port)[t] : cord_cct[t - sizeof tessera.rt] |
+                                        cord_cch[t - sizeof tessera.rt] | cord_cnm[t - sizeof tessera.rt]) {
                 tsp_begin(&w, TSP_ROUTE, 1);
                 tsp_bytes(&w, &tessera.rt[0].port, sizeof tessera.rt);
+                tsp_bytes(&w, cord_cct, CORD_MAX);
+                tsp_bytes(&w, cord_cch, CORD_MAX);
+                tsp_bytes(&w, cord_cnm, CORD_MAX);
                 tsp_end(&w);
                 break;
             }
@@ -1007,7 +1012,7 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_CHSQI, 127u, 0, TESS_CH_SLEN * TESSERA_TRACKS, TESS_CH_SLEN * TESSERA_TRACKS},   /* (a type past CH_N: AUTO) */
     {TSP_DLANE, 255u, 255u, 0, sizeof tessera.dl},  /* (any byte: each clamped as read) */
     {TSP_ARP, 255u, 255u, 0, sizeof tessera.ar},    /* (any byte: each clamped as read) */
-    {TSP_ROUTE, 255u, 255u, 0, sizeof tessera.rt},  /* (any byte: each clamped as read) */
+    {TSP_ROUTE, 255u, 255u, 0, TSP_ROUTE_LEN},      /* (any byte: each clamped as read) */
 #endif
 #if TESS_GEN_FIT
     {TSP_GFIT, TESS_GN_LANES, TESS_GN_RANGE, TESSERA_TRACKS, 2u * TESSERA_TRACKS},   /* (LANE 0..8; RANGE 0..3) */
@@ -1480,6 +1485,12 @@ static void tsp_restore(const uint8_t *raw)
             uint8_t *r = &tessera.rt[t].port;
             for (b = 0; b < sizeof tessera.rt[0]; b++)
                 r[b] = c && c[t * sizeof tessera.rt[0] + b] <= HI[b] ? c[t * sizeof tessera.rt[0] + b] : 0u;
+        }
+        for (t = 0; t < CORD_MAX; t++) {                /* (the CC map; none: CC on the track's channel) */
+            const uint8_t *q = c ? c + sizeof tessera.rt : 0;
+            cord_cct[t] = (uint8_t)(q && q[t] < CCT_N ? q[t] : 0u);
+            cord_cch[t] = (uint8_t)(q && q[CORD_MAX + t] <= 16u ? q[CORD_MAX + t] : 0u);
+            cord_cnm[t] = (uint8_t)(q && q[2u * CORD_MAX + t] <= 127u && cord_cct[t] == CCT_NRPN ? q[2u * CORD_MAX + t] : 0u);
         }
     }
 #endif

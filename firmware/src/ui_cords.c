@@ -233,6 +233,15 @@ static const char *cu_fx_name(const cord_t *c, int mono)
     return b;
 }
 
+#if TESSERA_MIDI_ONLY
+/* a CC mod's TYPE and number as its row and messages say them (cord.c cord_cct) */
+static void cu_cc_text(char *b, uint32_t i)
+{
+    static const char *const T[CCT_N] = {"CC ", "CC14 ", "NRPN ", "BEND", "PRESS"};
+    str_cpy(b, T[cord_cct[i] % CCT_N], 8);
+    if (cord_cct[i] < CCT_BEND) fmt_int(b + str_len(b), (int32_t)cord_cc_n14(i));
+}
+#endif
 /* a destination's name: E1..E8 by the destination track's engine (as MOD names them); an effect's RTE, CHR by the
  * effect (cu_fx_name) */
 static const char *cu_dst_name(const cord_t *c)
@@ -240,9 +249,13 @@ static const char *cu_dst_name(const cord_t *c)
     const char *fx = cu_fx_name(c, 0);
     if (fx) return fx;
     if (c->dst == CD_CC && c >= cord_get(0) && c < cord_get(0) + CORD_LIVE) {   /* CC OUT: "CC 74", its number */
-        static char b[8];
+        static char b[TESSERA_MIDI_ONLY ? 12 : 8];
+#if TESSERA_MIDI_ONLY
+        cu_cc_text(b, (uint32_t)(c - cord_get(0)));     /* ("CC14 1", "NRPN 300", "BEND", "PRESS") */
+#else
         str_cpy(b, "CC ", sizeof b);
         fmt_int(b + 3, (int32_t)cord_cc_num((uint32_t)(c - cord_get(0))));
+#endif
         return b;
     }
     if (c->dst >= CD_E1 && c->dst <= CD_E8)
@@ -662,6 +675,9 @@ static void cu_clear(void)
     (void)cord_set(cord_ui_sel, &none);
     cord_vca_load(cord_vca_mask() & ~(1u << cord_ui_sel));
     cord_cc_set(cord_ui_sel, 1u);
+#if TESSERA_MIDI_ONLY
+    cord_cct[cord_ui_sel] = cord_cch[cord_ui_sel] = cord_cnm[cord_ui_sel] = 0;
+#endif
     ui_message("MOD CLEARED");
     ui.force = 1;
 }
@@ -686,14 +702,49 @@ static int cu_cc_knob(int32_t steps)
     const cord_t *c = cord_get(cord_ui_sel);
     char b[12];
     if (c->dst != CD_CC) return 0;
+#if TESSERA_MIDI_ONLY
+    if (cord_cct[cord_ui_sel] >= CCT_BEND) return 1;    /* (BEND, PRESS: no number) */
+    cord_cc_set14(cord_ui_sel, (uint32_t)clamp((int32_t)cord_cc_n14(cord_ui_sel) +
+                                               accel(EN_K1 + 2u, steps, (int32_t)cord_cc_hi(cord_ui_sel) + 1), 0,
+                                               (int32_t)cord_cc_hi(cord_ui_sel)));
+    cu_cc_text(b, cord_ui_sel);
+#else
     cord_cc_set(cord_ui_sel, (uint32_t)clamp((int32_t)cord_cc_num(cord_ui_sel) + accel(EN_K1 + 2u, steps, 120), 0, 119));
     str_cpy(b, "CC ", sizeof b);
     fmt_int(b + 3, (int32_t)cord_cc_num(cord_ui_sel));
+#endif
     ui_message(b);                                      /* (no ui.force: the row redraws by its signature, which
                                                          * holds the CC numbers; a whole frame flickered under the list) */
     return 1;
 }
 
+#if TESSERA_MIDI_ONLY
+/* OCT- held + KNOB 2 on a CC mod: its TYPE (CC CC14 NRPN BEND PRESS); + KNOB 4 (not a GATE mod: its threshold): its
+ * channel, the track's or 1..16 (cord.c cord_cct, cord_cch; ui_input.c: OCT-'s tap eaten) */
+static int cu_cct_knob(int32_t steps)
+{
+    char b[12];
+    if (cord_get(cord_ui_sel)->dst != CD_CC) return 0;
+    cord_cc_type(cord_ui_sel, (uint32_t)clamp((int32_t)cord_cct[cord_ui_sel] + (steps > 0 ? 1 : -1), 0, CCT_N - 1));
+    cu_cc_text(b, cord_ui_sel);
+    ui_message(b);
+    return 1;
+}
+static int cu_cch_knob(int32_t steps)
+{
+    cord_t c = *cord_get(cord_ui_sel);
+    char b[12];
+    if (c.dst != CD_CC || cord_gate(&c)) return 0;
+    cord_cch[cord_ui_sel] = (uint8_t)clamp((int32_t)cord_cch[cord_ui_sel] + (steps > 0 ? 1 : -1), 0, 16);
+    cord_cc_was[cord_ui_sel] = 0xFF;
+    cord_cc_w14[cord_ui_sel] = 0xFFFFu;
+    str_cpy(b, "CH ", sizeof b);
+    if (cord_cch[cord_ui_sel]) fmt_int(b + 3, cord_cch[cord_ui_sel]);
+    else str_cpy(b + 3, "TRACK", 6);
+    ui_message(b);
+    return 1;
+}
+#endif
 /* OCT- held + KNOB 1 on a HOLD mod: its clock, BAR (its destination track's) or T1 .. T4's notes (cord.c cord_hold_clk;
  * ui_input.c: OCT-'s tap eaten). Another mod: KNOB 1 its source, as without OCT- */
 static __attribute__((noinline)) int cu_hclk_knob(int32_t steps)
