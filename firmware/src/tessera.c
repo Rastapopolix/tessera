@@ -1105,13 +1105,23 @@ static void et_order_turn(uint32_t tr, int32_t dir)
 }
 
 /* the ENTRIES page (GLO), the project's: KNOB 1 ENTRIES, 2 DWELL, 3 STYLE, 4 FADE; OCT+ held (layer 1): KNOB k track
- * k's ROLE; OCT- held (layer 2): its ORDER (et_order_turn) */
+ * k's ROLE; OCT- held (layer 2): its ORDER (et_order_turn); Tessera MIDI's OCT- held (layer 3): the selected track's
+ * KNOB 1 ROLE, KNOB 2-4 its grid cells for A, B, C */
 void tessera_entries_knob(uint32_t k, int32_t s, int layer)
 {
     tessera_ensure_init();
     if (!s || k >= (layer ? (uint32_t)TESSERA_TRACKS : 4u)) return;   /* (a layer: k the track, 8 tracks: up to T8) */
+#if TESSERA_MIDI_ONLY
+    if (layer == 3 && (k > 3u || song.sel >= TESSERA_TRACKS)) return;
+#endif
     TESS_IRQ_OFF();
     if (layer == 2) et_order_turn(k, s);
+#if TESSERA_MIDI_ONLY
+    else if (layer == 3 && k)                         /* (the selected track's cells: KNOB 2-4 A, B, C; k the knob) */
+        tess_param_set_body(song.sel, TX_ET_CELLA + k - 1u,
+                            (int32_t)(tessera.et_grid[k - 1u] >> (2u * song.sel) & 3u) + (s > 0 ? 1 : -1));
+    else if (layer == 3) tess_param_set_body(song.sel, TX_ET_ROLE, (int32_t)tessera.et_role[song.sel] + (s > 0 ? 1 : -1));
+#endif
     else if (layer) tess_param_set_body(k, TX_ET_ROLE, (int32_t)tessera.et_role[k] + (s > 0 ? 1 : -1));
     else if (k == 0u) tess_param_set_body(0, TX_ET_AMOUNT, (int32_t)tessera.et_amount + s * 2);
     else if (k == 1u) tess_param_set_body(0, TX_ET_DWELL, (int32_t)tessera.et_dwell + s);
@@ -3606,6 +3616,7 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
     case TX_CH_BASSCH: return tessera.ch_bassch[tr];
     case TX_CH_RR: return tessera.ch_rr[tr];
     case TX_CH_RRN: return tessera.ch_rrn[tr] ? tessera.ch_rrn[tr] : (int32_t)TESS_RR_DEF;
+    case TX_ET_CELLA: case TX_ET_CELLB: case TX_ET_CELLC: return tessera.et_grid[x - TX_ET_CELLA] >> (2u * tr) & 3u;
 #endif
     case TX_ACC_LIMIT: return tessera.acc_limit[tr] ? tessera.acc_limit[tr] : (int32_t)TESS_ACC_LIMIT_DEF;
     case TX_FC_FORM: return tessera.fc_form;            /* (form chaining's: the project's, whichever track) */
@@ -3833,6 +3844,11 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
     case TX_CH_BASSCH: tessera.ch_bassch[tr] = (uint8_t)tess_clampi(v, 0, 16); return;
     case TX_CH_RR: tessera.ch_rr[tr] = (uint8_t)tess_clampi(v, 0, TESS_RR_ROUND); return;
     case TX_CH_RRN: tessera.ch_rrn[tr] = (uint8_t)tess_clampi(v, 2, 8); return;
+    case TX_ET_CELLA: case TX_ET_CELLB: case TX_ET_CELLC: {   /* (ENTRIES' grid: two bits a track, AUTO..FADE) */
+        uint32_t s = x - TX_ET_CELLA, sh = 2u * tr;
+        tessera.et_grid[s] = (uint16_t)((tessera.et_grid[s] & ~(3u << sh)) | (uint32_t)tess_clampi(v, 0, 3) << sh);
+        return;
+    }
 #endif
     case TX_SUB_HUMAN: tessera.sub_human[tr] = (uint8_t)tess_clampi(v, 0, (int32_t)TESS_HUMAN_MS); return;
     case TX_ACC_LIMIT: tessera.acc_limit[tr] = (uint8_t)tess_clampi(v, 1, (int32_t)TESS_ACC_LIMIT); return;

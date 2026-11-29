@@ -563,8 +563,13 @@ static void help_find(uint32_t k)
     }
     if (pg->graph == GR_ENTRIES) {                     /* (the project's: ENTRIES, DWELL, STYLE, FADE; OCT- held the ROLEs) */
         if (entries_layer_on()) {
+#if TESSERA_MIDI_ONLY
+            help.pid = (uint16_t)PID_TESS(k ? TX_ET_CELLA + k - 1u : TX_ET_ROLE);   /* (the selected track's) */
+            help_tr = song.sel;
+#else
             help.pid = (uint16_t)PID_TESS(TX_ET_ROLE);
             help_tr = k;
+#endif
         } else
             help.pid = (uint16_t)PID_TESS(k == 3u ? TX_ET_FADE : k == 2u ? TX_ET_STYLE : k ? TX_ET_DWELL : TX_ET_AMOUNT);
         return;

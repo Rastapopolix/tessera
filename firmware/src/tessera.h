@@ -610,6 +610,9 @@ enum {
                                                      * CHANNELS' BASS CH, SAME or 1..16: midi_out.c mo_route) */
     TX_CH_RR, TX_CH_RRN,                            /* (0x2C0, 0x2C1: FX > CHANNELS' SPREAD, OFF / CHORD / ROUND, over
                                                      * COUNT 2..8 channels from the track's: midi_out.c mo_route) */
+    TX_ET_CELLA = 0xCC, TX_ET_CELLB, TX_ET_CELLC,   /* (0x2CC..0x2CE: ENTRIES' grid, the track's cell for FORM letter A,
+                                                     * B, C: AUTO IN OUT FADE, a view of tessera.et_grid (saved in
+                                                     * TSP_EGRID); Tessera MIDI. 0x2C2..0x2CB: tm/b4-drums' lanes) */
 #endif
     TX_COUNT
 };
@@ -635,8 +638,8 @@ _Static_assert(TESS_FLOURISH && TX_GN_LANE == 0xB5 && TX_GN_RANGE == 0xB6, "para
 _Static_assert(TESS_GEN_FIT && TX_CH_OFS1 == 0xB7 && TX_CH_ODEG == 0xBB && TX_CH_SLEN == 0xBC, "parameter ids are stored: never renumbered");
 #endif
 #if TESSERA_MIDI_ONLY
-_Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD && TX_CH_BASSCH == 0xBF && TX_CH_RRN == 0xC1,
-               "parameter ids are stored: never renumbered");
+_Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD && TX_CH_BASSCH == 0xBF && TX_CH_RRN == 0xC1 &&
+               TX_ET_CELLA == 0xCC && TX_ET_CELLC == 0xCE, "parameter ids are stored: never renumbered");
 enum { TESS_RR_OFF, TESS_RR_CHORD, TESS_RR_ROUND };   /* TX_CH_RR (saved: append only) */
 #define TESS_RR_DEF 6u                              /* TX_CH_RRN when 0: six channels (a six-voice synth, a voice a channel) */
 #define TESS_SQ_TYPE 31u                            /* tessera.ch_sq: the type's bits, the inversion's from bit 5 */

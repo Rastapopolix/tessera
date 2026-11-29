@@ -108,6 +108,7 @@ static const char *const TX_N_CHBASS[] = {"OFF", "-1", "-2"};
 static const char *const TX_N_CHRR[] = {"OFF", "CHORD", "ROUND"};
 static const char *const TX_N_CHBCH[] = {"SAME", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                          "14", "15", "16"};
+static const char *const TX_N_ETCELL[] = {"AUTO", "IN", "OUT", "FADE"};   /* (entries.c ET_G_*) */
 #endif
 #endif
 static const char *const TX_N_BUSMODE[] = {"SUM", "MAX", "MIN", "DIFF"};   /* (cord.h CB_*) */
@@ -325,6 +326,9 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_CH_BASSCH] = PE("BASS", TX_N_CHBCH, 0),
     [TX_CH_RR] = PE("SPREAD", TX_N_CHRR, 0),
     [TX_CH_RRN] = PD("COUNT", F_INT, 2, 8, 6),
+    [TX_ET_CELLA] = PE("A", TX_N_ETCELL, 0),
+    [TX_ET_CELLB] = PE("B", TX_N_ETCELL, 0),
+    [TX_ET_CELLC] = PE("C", TX_N_ETCELL, 0),
 #endif
 };
 
@@ -1078,6 +1082,13 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                    "on one channel; ECHO's repeats follow their note. OFF: one channel. FX > CHANNELS."),
     X_(TX_CH_RRN, "CHANNEL COUNT", "How many channels SPREAD uses, 2 to 8, from the track's own up (past 16: round to "
                                    "1). FX > CHANNELS."),
+#define ET_CELL_TEXT "AUTO: ENTRIES decides. IN: the track always plays there. OUT: never. FADE: it plays, fading in " \
+                     "over the section's first phrase and out over its last. GLO > ENTRIES with OCT- held, the "     \
+                     "selected track's"
+    X_(TX_ET_CELLA, "ENTRIES A", "What the track does in the FORM's A sections. " ET_CELL_TEXT ", KNOB 2."),
+    X_(TX_ET_CELLB, "ENTRIES B", "What the track does in the FORM's B sections. " ET_CELL_TEXT ", KNOB 3."),
+    X_(TX_ET_CELLC, "ENTRIES C", "What the track does in the FORM's C sections. " ET_CELL_TEXT ", KNOB 4."),
+#undef ET_CELL_TEXT
 #endif
 #undef FC_KEY_TEXT
 #undef QD_MOVE_TEXT
