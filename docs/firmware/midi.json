@@ -1,9 +1,9 @@
 {
-  "version": "3.7.7-tm6",
+  "version": "3.7.7-tm7",
   "product": "FM-1_837",
   "branch": "feat/tessera-midi",
-  "commit": "0b6493549a73e354de79c2278feb6ea05f7362bd",
-  "builtAt": "2026-11-29T10:23:22Z",
+  "commit": "2b26a573b54fb27829a51cbecd7f0f7d63f59c34",
+  "builtAt": "2026-11-29T18:41:38Z",
   "pkg": {
     "dual": "../../firmware/tessera-midi.fwsc",
     "single": "../../firmware/tessera-midi-1core.fwsc"
@@ -85,6 +85,19 @@
       ]
     ],
     [
+      "New in tm7",
+      [
+        "USB host: up to four MIDI devices at once on a powered hub (DEV 1 to 4). MENU > ABOUT shows each one's name and ID. A device can be plugged in or out while the others play.",
+        "FX > ROUTE (each track): PORT sends the track to ALL devices or one (DEV 1 to 4). SPLIT sends a note range on its own channel; hold OCT- for a velocity layer (notes that hard or harder on their own channel).",
+        "FX > PROGRAM: a Program Change with BANK and SUB, sent when a project loads and when you set it. Hold OCT- for a program for each FORM section A, B and C.",
+        "MENU > CLOCK TO: the clock, START and STOP to all devices or one.",
+        "GLO > THRU replaces NOTES THRU: OFF, TRACK (as before: through the track that hears it) or RAW (as it came, to the other devices). FROM picks where it comes from, PASS what passes (notes, CCs, bend, all), CH a new channel.",
+        "The CC map: on MODS, pick a CC mod and hold OCT-: TYPE (CC, 14-bit CC, NRPN, BEND, PRESSURE), its number and channel. Mods onto CCs and HOME's CC knobs now follow the track's NUDGE.",
+        "Learn: on MODS, a CC mod picked, hold OCT- and move a knob on your gear: the mod takes its CC and channel.",
+        "GLO > MONITOR: the last six MIDI events in and out."
+      ]
+    ],
+    [
       "Good to know",
       [
         "Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.",
@@ -108,6 +121,8 @@
         "Six-note chords and channel SPREAD into a polysynth with a voice per channel.",
         "The FAST arp into a MONO or LEGATO synth, and with an external clock; the arp FROM a CHORD track.",
         "ENTRIES' grid: set a track IN for A and OUT for B, and check it follows the FORM.",
+        "The USB host, in this order: your one device as before (the way the FM-1 talks to it changed); two devices, each track on its own PORT; plugging one in or out while the other plays; a fourth device.",
+        "Known: which device is DEV 1 to 4 is not kept after power-off (the hub's port order decides). Copying a track does not copy its routing yet.",
         "Known: copying a track does not copy its lane settings; a negative NUDGE on a lane with its own LEN or DIV plays on time."
       ]
     ]
