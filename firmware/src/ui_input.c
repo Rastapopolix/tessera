@@ -1366,7 +1366,7 @@ static void edit_param(uint32_t slot, int32_t steps)
         ui.act = steps > 0 ? (uint8_t)(slot + 1u) : ui.act == slot + 1u ? 0u : ui.act;   /* (OCT+ does it: act_do) */
         return;
     }
-    if (pg->graph == GR_USER) {                           /* KNOB 1 the slot */
+    if (!TESSERA_MIDI_ONLY && pg->graph == GR_USER) {     /* KNOB 1 the slot (Tessera MIDI: no USER, ui_slots.c) */
         if (slot == 0u)
             ui.uslot = (uint8_t)clamp((int32_t)ui.uslot + list_accel(EN_K1, steps, user_limit(), 0), 0, user_limit() - 1);
         return;
@@ -1485,7 +1485,7 @@ static void act_do(void)
         return;
     }
 #endif
-    if (cur_page()->graph == GR_USER) {                   /* 1 LOAD, 2 ERASE, 3 SAVE (the NAME screen first) */
+    if (!TESSERA_MIDI_ONLY && cur_page()->graph == GR_USER) {   /* 1 LOAD, 2 ERASE, 3 SAVE (the NAME screen first) */
         if (c > 1u)
             ui.act = 0;
         ui.uslot %= user_limit();
@@ -2226,14 +2226,18 @@ static void ui_confirm_accept(void)
     ui.force = 1;
     if(kind==CF_OLD_SETTINGS){settings_old_accept();settings_save();
     } else if(kind==CF_OLD_TEMPLATE){settings_old_accept();template_save();
+#if !TESSERA_MIDI_ONLY                                  /* (Tessera MIDI: no presets, ui_slots.c slot_kind) */
     } else if(kind==CF_IMPORT){preset_old_allow(1);sysex_commit();preset_old_allow(0);
     } else if(kind==CF_BULK_ERASE){bulk_erase();
+#endif
     } else if (kind == CF_OVR_PROJ) {                  /* overwrite: the NAME screen writes it */
         name_open(NK_PROJ_SAVE, ui.confirm_trk & 3u);
+#if !TESSERA_MIDI_ONLY
     } else if (kind == CF_OVR_USER) {
         name_open(NK_USER_SAVE, ui.confirm_trk);
     } else if (kind == CF_ERASE_USER) {
         user_ui_named(1u, ui.confirm_trk, 0);
+#endif
     } else if (kind == CF_ERASE_PROJ) {
         project_erase(ui.confirm_trk & 3u);
     } else if (kind == CF_CLEAR_MOTION) {

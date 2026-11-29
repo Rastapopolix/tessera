@@ -18,12 +18,16 @@ static uint32_t slot_kind(void)
     if (ui.home || ui.menu || ui.layer)
         return SK_NONE;
     pg = cur_page();
+    if (TESSERA_MIDI_ONLY)                             /* (no sounds: USER and FM6 STORE are not there, and no SysEx
+                                                         * import opens USER, usb.c) */
+        return pg->graph == GR_SLOTS ? SK_PROJECT : SK_NONE;
     return pg->graph == GR_SLOTS ? SK_PROJECT : pg->graph == GR_USER ? SK_USER : pg->graph == GR_FMSTORE ? SK_FM6 :
            SK_NONE;
 }
-static uint32_t slot_count(uint32_t k) { return k == SK_PROJECT ? (uint32_t)PROJ_TMPL + 1u : user_limit(); }
+static uint32_t slot_count(uint32_t k) { return TESSERA_MIDI_ONLY || k == SK_PROJECT ? (uint32_t)PROJ_TMPL + 1u : user_limit(); }
 static uint32_t slot_cur(uint32_t k)                    /* the row picked */
 {
+    if (TESSERA_MIDI_ONLY) k = SK_PROJECT;                    /* (Tessera MIDI: PROJECT's slots only, slot_kind) */
     switch (k) {
     case SK_PROJECT: return ui.proj_new ? (uint32_t)PROJ_TMPL : (uint32_t)song.g[G_SLOT] - 1u;
     case SK_USER: return ui.uslot % user_limit();
@@ -38,7 +42,7 @@ static uint32_t slot_boot(void)                         /* the row power-on load
 /* row r: its tag ("A", "T", "+", "U07", "F012"), its name, used (2: New song, always) */
 static int slot_row(uint32_t k, uint32_t r, char *tag, char *nm)
 {
-    if (k == SK_PROJECT) {
+    if (TESSERA_MIDI_ONLY || k == SK_PROJECT) {
         int used;
         if (r == (uint32_t)PROJ_TMPL) {
             str_cpy(tag, "+", 4);
@@ -62,7 +66,7 @@ static int slot_row(uint32_t k, uint32_t r, char *tag, char *nm)
 }
 static void slot_detail(uint32_t k, uint32_t r, int used, char *b)   /* the card's second line */
 {
-    if (k == SK_PROJECT)
+    if (TESSERA_MIDI_ONLY || k == SK_PROJECT)
         str_cpy(b, used == 2 ? "Starts empty" : r + 1u == (uint32_t)PROJ_TMPL ? (used ? "Saved as the template" : "No template")
                    : used ? "Saved" : "Empty", 24);
     else if (!used)
@@ -123,8 +127,8 @@ static void slot_enter(void)
     if (!k)
         return;
     r = slot_cur(k);
-    if(k==SK_USER && sx_import.count){sysex_import_name(nm);sheet_open("Import SysEx",nm,SHEET_IMPORT,NELEM(SHEET_IMPORT));return;}
-    if(k!=SK_PROJECT && bulk.on){sheet_open("Selected presets","USB SysEx / erase",SHEET_BULK,NELEM(SHEET_BULK));return;}
+    if(!TESSERA_MIDI_ONLY && k==SK_USER && sx_import.count){sysex_import_name(nm);sheet_open("Import SysEx",nm,SHEET_IMPORT,NELEM(SHEET_IMPORT));return;}
+    if(!TESSERA_MIDI_ONLY && k!=SK_PROJECT && bulk.on){sheet_open("Selected presets","USB SysEx / erase",SHEET_BULK,NELEM(SHEET_BULK));return;}
     used = slot_row(k, r, tag, nm);
     if (k == SK_PROJECT && r < 4u) {                    /* (the name as stored now, not the list's cached one) */
         used = project_name(r, nm);
@@ -142,11 +146,11 @@ static void slot_enter(void)
         sheet_open(t, used ? "saved" : "empty", SHEET_TEMPLATE, NELEM(SHEET_TEMPLATE));
     else if (k == SK_PROJECT)
         sheet_open(t, used ? "saved" : "empty", SHEET_PROJECT, NELEM(SHEET_PROJECT));
-    else if (k == SK_USER)
+    else if (!TESSERA_MIDI_ONLY && k == SK_USER)
         sheet_open(t, used ? "used" : "empty", SHEET_USER, NELEM(SHEET_USER));
-    else
+    else if (!TESSERA_MIDI_ONLY)
         sheet_open(t, used ? "used" : "empty", SHEET_STORE, NELEM(SHEET_STORE));
-    if (k == SK_USER && slv.save_page == ui.page + 1u)  /* (reached by SAVE: on Save here) */
+    if (!TESSERA_MIDI_ONLY && k == SK_USER && slv.save_page == ui.page + 1u)  /* (reached by SAVE: on Save here) */
         pop.sel = 1;
     slv.save_page = 0;
 }
