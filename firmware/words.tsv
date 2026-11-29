@@ -169,6 +169,8 @@ OPERATOR ON OFF	operator off
 FOLLOW FOLLOW	follow
 COND !FIRST	condition not first
 COND !FILL	condition not fill
+CONDITION !FIRST	condition not first
+CONDITION !FILL	condition not fill
 MACH	machine
 EP	E P
 PHYS	phys

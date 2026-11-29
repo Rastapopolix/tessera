@@ -480,6 +480,13 @@ static void mo_head(void)
         mo_text(hn, 1, 1, MO_INK);
     } else {
         str_cpy(t, mo_title(pg), sizeof t);
+#if TESSERA_MIDI_ONLY
+        if (dl_page(pg)) {                              /* (SEQ > LANE, LANE PLAY: the lane's two letters first, "SD LANE") */
+            str_cpy(t, drum_lane_abbr(TSEL, tessera.dl_sel[song.sel % TESSERA_TRACKS]), 4);
+            str_cpy(t + str_len(t), " ", 2);
+            str_cpy(t + str_len(t), pg->title, sizeof t - 3u);
+        }
+#endif
         if (pg->fam == FAM_GEN && pg->graph == GR_STEPS && song.sel < TESSERA_TRACKS) {
             str_cpy(t + str_len(t), "/", 2);
             str_cpy(t + str_len(t), TX_N_MODE[tessera.mode[song.sel] % TESS_ENG_COUNT], 8);   /* (pid.c) */

@@ -575,6 +575,12 @@ static void sp_screen(void)
             }
         return;
     }
+#if TESSERA_MIDI_ONLY
+    if (!ui.home && dl_page(cur_page())) {             /* (SEQ > LANE, LANE PLAY: the lane first, "SNARE LANE") */
+        sp_add(drum_lane_name(TSEL, tessera.dl_sel[song.sel % TESSERA_TRACKS]));
+        sp_add(" ");
+    }
+#endif
     sp_add(ui.home ? "HOME" : cur_page()->title);
     if (ui.home || (cur_page()->scope != SC_TRK && cur_page()->graph != GR_MIDICH &&
                     cur_page()->graph != GR_PATGRID && cur_page()->graph != GR_SONG)) {   /* (MIXER, MIDI OUT,

@@ -145,6 +145,25 @@ typedef struct {
     uint8_t  vel[16];     /* 4 bits per step */
 } tessera_sec_t;
 
+#if TESSERA_MIDI_ONLY
+/* Tessera MIDI's drum lanes (drum_lanes.c; SEQ > LANE, LANE PLAY): a drum track's 8 lanes, each its own. All 0: the
+ * lane plays the grid as ever (the track's length, division, the steps' chance, condition, ratchet, nudge) */
+#define TESS_DL_N 8u                                /* lanes a track (core.h NLANE) */
+#define TESS_DL_MS 20                               /* NUDGE: -20..+20 ms */
+typedef struct {
+    uint8_t note;         /* 0 AUTO (MIDI OUT's DRUM MAP), else the note sent, 1..127 */
+    uint8_t ch;           /* 0 the track's channel, else 1..16 */
+    uint8_t len;          /* 0 the track's LEN, else 1..64 steps (polymeter) */
+    uint8_t div;          /* 0 the track's DIV, else core.h N_DIV + 1 */
+    uint8_t eucl;         /* 0 the grid's hits, else this many hits spread evenly over LEN (Euclid), the grid kept */
+    uint8_t rot;          /* EUCL's rotation, 0..63 steps */
+    uint8_t skip;         /* 100 - CHANCE (0: always) */
+    uint8_t ratch;        /* 0 the step's RATCH, else x1..x8 */
+    uint8_t cond;         /* a condition (core.h SC_*) on top of the step's, 0 OFF */
+    int8_t  nudge;        /* ms, -TESS_DL_MS..+TESS_DL_MS, on top of the step's NUDGE */
+} tess_dlane_t;
+#endif
+
 /* Master Tessera Engine State */
 #define TESS_CH_SLEN 16u                            /* CHORD MOVE BY STEPS: its strikes at most */
 #define TESS_CH_SDEF 4u
@@ -278,6 +297,8 @@ typedef struct {
     /* MOVE BY STEPS' chord type and inversion a step (the STEPS page, OCT- held): the low 5 bits a CHRD (chord.c CH_*;
      * 0 AUTO: the chord's own), TESS_SQ_INV the times its lowest note goes up an octave (0..3). The record's TSP_CHSQI */
     uint8_t          ch_sq[TESSERA_TRACKS][TESS_CH_SLEN];
+    tess_dlane_t     dl[TESSERA_TRACKS][TESS_DL_N];   /* the drum lanes (above); the record's TSP_DLANE */
+    uint8_t          dl_sel[TESSERA_TRACKS];     /* the lane LANE and LANE PLAY edit (the black keys), not saved */
 #endif
     /* ENERGY (energy.c; the ENERGY page), the project's, not a track's: its slow tide and its rests */
     uint8_t          en_arc;                     /* 0..100: how far the tide swings, 0 off */
@@ -610,6 +631,9 @@ enum {
                                                      * CHANNELS' BASS CH, SAME or 1..16: midi_out.c mo_route) */
     TX_CH_RR, TX_CH_RRN,                            /* (0x2C0, 0x2C1: FX > CHANNELS' SPREAD, OFF / CHORD / ROUND, over
                                                      * COUNT 2..8 channels from the track's: midi_out.c mo_route) */
+    TX_DL_NOTE, TX_DL_CH, TX_DL_LEN, TX_DL_DIV,     /* (0x2C2..0x2CB: a drum lane's, the one tessera.dl_sel picks: */
+    TX_DL_EUCL, TX_DL_ROT, TX_DL_CHANCE, TX_DL_RATCH,   /* SEQ > LANE, LANE PLAY and its OCT- layer; drum_lanes.c) */
+    TX_DL_COND, TX_DL_NUDGE,
 #endif
     TX_COUNT
 };
@@ -635,8 +659,8 @@ _Static_assert(TESS_FLOURISH && TX_GN_LANE == 0xB5 && TX_GN_RANGE == 0xB6, "para
 _Static_assert(TESS_GEN_FIT && TX_CH_OFS1 == 0xB7 && TX_CH_ODEG == 0xBB && TX_CH_SLEN == 0xBC, "parameter ids are stored: never renumbered");
 #endif
 #if TESSERA_MIDI_ONLY
-_Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD && TX_CH_BASSCH == 0xBF && TX_CH_RRN == 0xC1,
-               "parameter ids are stored: never renumbered");
+_Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD && TX_CH_BASSCH == 0xBF && TX_CH_RRN == 0xC1 &&
+               TX_DL_NOTE == 0xC2 && TX_DL_NUDGE == 0xCB, "parameter ids are stored: never renumbered");
 enum { TESS_RR_OFF, TESS_RR_CHORD, TESS_RR_ROUND };   /* TX_CH_RR (saved: append only) */
 #define TESS_RR_DEF 6u                              /* TX_CH_RRN when 0: six channels (a six-voice synth, a voice a channel) */
 #define TESS_SQ_TYPE 31u                            /* tessera.ch_sq: the type's bits, the inversion's from bit 5 */
