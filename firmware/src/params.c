@@ -12,7 +12,12 @@ static const char *const N_LWAVE[] = {"SIN", "TRI", "SAW", "SQR", "S&H",
                                       "SLOPE", "EXP", "LOG",   /* (LW_SLOPE ..: core.h, voice.c lfo_slope) */
 #endif
 };
+#if TESSERA_MIDI_ONLY                                   /* (arp_tm.c: SHUF CONV DIV THUMB PINKY; older firmware: RND1) */
+static const char *const N_AMODE[] = {"OFF", "UP", "DN", "UPDN", "RND", "ORD", "REPEAT", "DNUP", "RND1", "SHUF", "CONV", "DIV",
+                                      "THUMB", "PINKY"};
+#else
 static const char *const N_AMODE[] = {"OFF", "UP", "DN", "UPDN", "RND", "ORD", "REPEAT", "DNUP", "RND1"};
+#endif
 static const char *const N_DIV[] = {"1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/2", "1/1", "2BAR", "4BAR"};
 /* N_DIV as the knobs and lists step through it: slowest to fastest, each triplet between its straight neighbours (the
  * stored values keep upstream's order, slow rates appended) */
@@ -219,7 +224,11 @@ static const param_desc_t TP[P_COUNT] = {
     [P_LD_AMP] = PD("AMP", F_PCT, 0, 127, 0),
     [P_AMODE] = PE("MODE", N_AMODE, 0),
     [P_ARATE] = PE("RATE", N_DIV, 2),
+#if TESSERA_MIDI_ONLY
+    [P_AOCT] = PD("OCT", F_INT, 1, 8, 1),                /* (older firmware: 4 at most) */
+#else
     [P_AOCT] = PD("OCT", F_INT, 1, 4, 1),
+#endif
     [P_AGATE] = PD("GATE", F_PCT, 1, 127, 64),
     [P_ASWING] = PD("SWG", F_PCT, 0, 100, 0),
     [P_APROB] = PD("PROB", F_PCT, 0, 127, 127),

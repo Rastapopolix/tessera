@@ -416,11 +416,21 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     T_(P_LD_SHP, "LFO TO SHAPE", "How far the LFO moves the engine's SHAPE."),
 #endif
     T_(P_LD_AMP, "LFO TO LEVEL", "How far the LFO moves the level (tremolo)."),
+#if TESSERA_MIDI_ONLY
+    T_(P_AMODE, "ARP MODE",
+        "The arpeggio: UP, DN down, UPDN up then down, DNUP down then up, RND a new random note each step, RND1 one "
+        "random order kept until the held notes change, ORD as the keys were pressed, REPEAT the last note, SHUF a new "
+        "order each time round, CONV from the outside in, DIV from the middle out, THUMB the first note between each of "
+        "the others, PINKY the last; OFF: none."),
+    T_(P_ARATE, "ARP RATE", "How often the arpeggiator plays a note. Past 1/32: FAST, 10 to 60 notes a second."),
+    T_(P_AOCT, "ARP OCTAVES", "How many octaves the arpeggio climbs through, 1 to 8 (in ARP+'s OCT MODE)."),
+#else
     T_(P_AMODE, "ARP MODE",
         "The arpeggio: UP, DN down, UPDN up then down, DNUP down then up, RND a new random note each step, RND1 one "
         "random order kept until the held notes change, ORD as the keys were pressed, REPEAT the last note; OFF: none."),
     T_(P_ARATE, "ARP RATE", "How often the arpeggiator plays a note."),
     T_(P_AOCT, "ARP OCTAVES", "How many octaves the arpeggio climbs through."),
+#endif
     T_(P_AGATE, "ARP GATE", "How long each arpeggio note lasts, as a share of its step."),
     T_(P_ASWING, "ARP SWING", "Delays every second arpeggio note, for a swung feel. ARP, OCT- held, KNOB 1."),
     T_(P_APROB, "ARP PROBABILITY", "The chance each arpeggio note plays. ARP, OCT- held, KNOB 2."),

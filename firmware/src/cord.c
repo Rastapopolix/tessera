@@ -137,7 +137,11 @@ static const cord_dest_t CORD_DESTS[CD_N] = {
     [CD_ORG_RATE] = S_(CD_ORG_RATE, TX_ORG_RATE, "SWRM RT", "SWARM's RATE: how fast the track's eight SWARM LFOs run"),
     [CD_ARATE] = Q_(CD_ARATE, P_ARATE, "ARP RTE", "ARP's RATE, stepped through the divisions"),
     [CD_AGATE] = Q_(CD_AGATE, P_AGATE, "ARP GTE", "ARP's GATE: how long its notes hold"),
+#if TESSERA_MIDI_ONLY
+    [CD_AOCT] = Q_(CD_AOCT, P_AOCT, "ARP OCT", "ARP's OCT: over how many octaves it runs, 1..8"),
+#else
     [CD_AOCT] = Q_(CD_AOCT, P_AOCT, "ARP OCT", "ARP's OCT: over how many octaves it runs, 1..4"),
+#endif
 #if TESS_LFO_SLOPE
     [CD_LFO_RST] = {CD_LFO_RST, CK_LRST, 0, PID_NONE, "LFO RST" CD_FULL("starts the track's LFO again from its cycle's start as the move rises past half: a gate (EOC, IN, GATE) fires a SLOPE, with TRIG ONCE an envelope")},
 #endif
