@@ -512,7 +512,8 @@ static void or_track_loaded(const track_t *t)
 {
     uint32_t tr = (uint32_t)(t - trk);
     uint8_t p[OR_N];
-    if (tr >= NTRK || t->eng_req != ENGI_ORACLE) return;
+    if (!MELODEE_ORACLE || tr >= NTRK || t->eng_req != ENGI_ORACLE) return;   /* (left out of the build, Tessera
+                                                         * MIDI: no track is on it, ENG_BUILT; nor OR_SOUNDS) */
     or_sound(t->preset, p);
     memcpy(or_patch[tr], p, OR_N);
     or_ready[tr] = 1;
