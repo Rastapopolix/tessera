@@ -1105,13 +1105,23 @@ static void et_order_turn(uint32_t tr, int32_t dir)
 }
 
 /* the ENTRIES page (GLO), the project's: KNOB 1 ENTRIES, 2 DWELL, 3 STYLE, 4 FADE; OCT+ held (layer 1): KNOB k track
- * k's ROLE; OCT- held (layer 2): its ORDER (et_order_turn) */
+ * k's ROLE; OCT- held (layer 2): its ORDER (et_order_turn); Tessera MIDI's OCT- held (layer 3): the selected track's
+ * KNOB 1 ROLE, KNOB 2-4 its grid cells for A, B, C */
 void tessera_entries_knob(uint32_t k, int32_t s, int layer)
 {
     tessera_ensure_init();
     if (!s || k >= (layer ? (uint32_t)TESSERA_TRACKS : 4u)) return;   /* (a layer: k the track, 8 tracks: up to T8) */
+#if TESSERA_MIDI_ONLY
+    if (layer == 3 && (k > 3u || song.sel >= TESSERA_TRACKS)) return;
+#endif
     TESS_IRQ_OFF();
     if (layer == 2) et_order_turn(k, s);
+#if TESSERA_MIDI_ONLY
+    else if (layer == 3 && k)                         /* (the selected track's cells: KNOB 2-4 A, B, C; k the knob) */
+        tess_param_set_body(song.sel, TX_ET_CELLA + k - 1u,
+                            (int32_t)(tessera.et_grid[k - 1u] >> (2u * song.sel) & 3u) + (s > 0 ? 1 : -1));
+    else if (layer == 3) tess_param_set_body(song.sel, TX_ET_ROLE, (int32_t)tessera.et_role[song.sel] + (s > 0 ? 1 : -1));
+#endif
     else if (layer) tess_param_set_body(k, TX_ET_ROLE, (int32_t)tessera.et_role[k] + (s > 0 ? 1 : -1));
     else if (k == 0u) tess_param_set_body(0, TX_ET_AMOUNT, (int32_t)tessera.et_amount + s * 2);
     else if (k == 1u) tess_param_set_body(0, TX_ET_DWELL, (int32_t)tessera.et_dwell + s);
@@ -1719,8 +1729,9 @@ static void tess_chord_play(track_t *t, uint32_t tr, uint32_t gate)
         vel = (uint32_t)(v < 1 ? 1 : v > 127 ? 127 : v);
     }
 #if TESSERA_MIDI_ONLY
-    {   /* MOVE BY STEPS: the strike's step may have a chord type and an inversion of its own (0: as the chord is) */
-        uint32_t sq = tessera.ch_by[tr] == TESS_CB_STEPS && g->hit != GEN_CH_HOLD ?
+    {   /* STEPS: the strike's step may have a chord type and an inversion of its own (0: as the chord is), whatever
+         * MOVE BY says (its transpose: MOVE BY STEPS only, tess_chord_move) */
+        uint32_t sq = g->hit != GEN_CH_HOLD ?
                       tessera.ch_sq[tr][tessera.ch_at[tr] % TESS_CH_SLEN] : 0u, q = sq & TESS_SQ_TYPE;
         n = tess_chord_build(t, g->deg, q && q <= CH_QMAX ? q : gen_chord_quality(g, g->idx), out, &r, &mask);
         if (tess_chord_when(tr, g)) n = tess_chord_move(t, tr, g, out, n);
@@ -3615,6 +3626,15 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
         const tess_dlane_t *d = &tessera.dl[tr][tessera.dl_sel[tr] % TESS_DL_N];
         return x == TX_DL_CHANCE ? 100 - (int32_t)d->skip : x == TX_DL_NUDGE ? d->nudge : (int32_t)(&d->note)[x - TX_DL_NOTE];
     }
+    case TX_ET_CELLA: case TX_ET_CELLB: case TX_ET_CELLC: return tessera.et_grid[x - TX_ET_CELLA] >> (2u * tr) & 3u;
+    case TX_AR_FAST: case TX_AR_OCTM: case TX_AR_RESTART: case TX_AR_SRC: case TX_AR_LEN:
+        return (&tessera.ar[tr].fast)[x - TX_AR_FAST];
+    case TX_AR_STEP: return tessera.ar_sel[tr] % TESS_AS_N + 1;
+    case TX_AR_NOTE: return tessera.ar[tr].note[tessera.ar_sel[tr] % TESS_AS_N];
+    case TX_AR_RATCH: case TX_AR_ACC: case TX_AR_GATE: {   /* (the step picked: its fl, tessera.h TESS_AS_*) */
+        uint32_t f = tessera.ar[tr].fl[tessera.ar_sel[tr] % TESS_AS_N];
+        return x == TX_AR_RATCH ? (int32_t)(f & TESS_AS_RAT) : x == TX_AR_ACC ? (int32_t)(f >> 2 & 1u) : (int32_t)(f >> TESS_AS_GSH & 7u);
+    }
 #endif
     case TX_ACC_LIMIT: return tessera.acc_limit[tr] ? tessera.acc_limit[tr] : (int32_t)TESS_ACC_LIMIT_DEF;
     case TX_FC_FORM: return tessera.fc_form;            /* (form chaining's: the project's, whichever track) */
@@ -3848,6 +3868,25 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
         if (x == TX_DL_NUDGE) d->nudge = (int8_t)tess_clampi(v, -TESS_DL_MS, TESS_DL_MS);
         else if (x == TX_DL_CHANCE) d->skip = (uint8_t)(100 - tess_clampi(v, 0, 100));
         else (&d->note)[x - TX_DL_NOTE] = (uint8_t)tess_clampi(v, 0, TESS_DL_HI[x - TX_DL_NOTE]);
+        return;
+    }
+    case TX_ET_CELLA: case TX_ET_CELLB: case TX_ET_CELLC: {   /* (ENTRIES' grid: two bits a track, AUTO..FADE) */
+        uint32_t s = x - TX_ET_CELLA, sh = 2u * tr;
+        tessera.et_grid[s] = (uint16_t)((tessera.et_grid[s] & ~(3u << sh)) | (uint32_t)tess_clampi(v, 0, 3) << sh);
+        return;
+    }
+    case TX_AR_FAST: case TX_AR_OCTM: case TX_AR_RESTART: case TX_AR_SRC: case TX_AR_LEN: {
+        static const uint8_t HI[5] = {TESS_AF_N, TESS_AO_EACH, TESS_AR_BAR, TESSERA_TRACKS, TESS_AS_N};
+        (&tessera.ar[tr].fast)[x - TX_AR_FAST] = (uint8_t)tess_clampi(v, 0, HI[x - TX_AR_FAST]);
+        return;
+    }
+    case TX_AR_STEP: tessera.ar_sel[tr] = (uint8_t)(tess_clampi(v, 1, TESS_AS_N) - 1); return;
+    case TX_AR_NOTE: tessera.ar[tr].note[tessera.ar_sel[tr] % TESS_AS_N] = (int8_t)tess_clampi(v, TESS_AS_REST, 24); return;
+    case TX_AR_RATCH: case TX_AR_ACC: case TX_AR_GATE: {
+        uint8_t *f = &tessera.ar[tr].fl[tessera.ar_sel[tr] % TESS_AS_N];
+        if (x == TX_AR_RATCH) *f = (uint8_t)((*f & ~TESS_AS_RAT) | (uint32_t)tess_clampi(v, 0, 3));
+        else if (x == TX_AR_ACC) *f = (uint8_t)((*f & ~TESS_AS_ACC) | (v > 0 ? TESS_AS_ACC : 0u));
+        else *f = (uint8_t)((*f & (TESS_AS_RAT | TESS_AS_ACC)) | (uint32_t)tess_clampi(v, 0, TESS_AG_TIE) << TESS_AS_GSH);
         return;
     }
 #endif

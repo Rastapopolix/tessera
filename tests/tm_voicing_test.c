@@ -315,11 +315,33 @@ static void voicings(void)
 }
 
 /* MOVE BY STEPS' type and inversion a step (the STEPS page, OCT- held): played strike by strike, turned, saved */
+/* two seconds of PLAY at 120 BPM on track 0 -> each strike's notes (got[i]: "48 51 55"), their number */
+static uint32_t strikes(char got[8][32])
+{
+    uint32_t i, n = 0, inrun = 0;
+    midi_reset();
+    tessera.midi_ch[0] = 1;
+    song.g[G_BPM] = 120;
+    transport_req = 1;
+    blocks(44100u / CTL * 2u);
+    transport_req = 2;
+    blocks(64);
+    stop_transport();
+    blocks(64);
+    memset(got, 0, 8 * 32);
+    for (i = 0; i < ln && n < 8u; i++) {                /* (a strike: the ons in a row) */
+        if (is_on(i)) {
+            sprintf(got[n] + strlen(got[n]), inrun ? " %u" : "%u", d1(i));
+            inrun = 1;
+        } else if (inrun) inrun = 0, n++;
+    }
+    return n;
+}
 static void step_types(void)
 {
     static uint8_t rec[TSP_MAX];
     char got[8][32];
-    uint32_t i, n = 0, len, inrun = 0;
+    uint32_t i, n = 0, len;
     midi_reset();
     tessera.midi_ch[0] = 1;
     trk[0].p[P_CHRD] = CH_OFF;
@@ -332,22 +354,22 @@ static void step_types(void)
     memset(tessera.ch_sq[0], 0, TESS_CH_SLEN);
     tessera.ch_sq[0][0] = CH_MIN7;                      /* step 1 a MIN7, step 2 the chord's own, INV1 */
     tessera.ch_sq[0][1] = 1u << TESS_SQ_INV;
-    song.g[G_BPM] = 120;
-    transport_req = 1;
-    blocks(44100u / CTL * 2u);
-    transport_req = 2;
-    blocks(64);
-    stop_transport();
-    blocks(64);
-    memset(got, 0, sizeof got);
-    for (i = 0; i < ln && n < 8u; i++) {                /* (a strike: the ons in a row) */
-        if (is_on(i)) {
-            sprintf(got[n] + strlen(got[n]), inrun ? " %u" : "%u", d1(i));
-            inrun = 1;
-        } else if (inrun) inrun = 0, n++;
-    }
+    tessera.ch_stp[0][1] = 2;                           /* (and step 2 up 2: MOVE BY STEPS) */
+    n = strikes(got);
+    CHECK(n >= 4u && !strcmp(got[0], "48 51 55 58") && !strcmp(got[1], "54 57 62") && !strcmp(got[2], "48 51 55 58") &&
+          balanced(), "MOVE BY STEPS: MIN7, then +2 and INV1, round: [%s] [%s] [%s]", got[0], got[1], got[2]);
+    tessera.ch_by[0] = TESS_CB_UP2;                     /* MOVE BY off STEPS (WHEN OFF): TYPE and INV still, no +2 */
+    tessera.ch_when[0] = 0;
+    n = strikes(got);
     CHECK(n >= 4u && !strcmp(got[0], "48 51 55 58") && !strcmp(got[1], "52 55 60") && !strcmp(got[2], "48 51 55 58") &&
-          balanced(), "STEPS: MIN7, then INV1, round: [%s] [%s] [%s]", got[0], got[1], got[2]);
+          balanced(), "MOVE BY +2 ST: the steps' TYPE and INV play, their transpose not: [%s] [%s] [%s]", got[0], got[1],
+          got[2]);
+    tessera.chord[0].hit = GEN_CH_HOLD;                 /* HOLD: one strike, as the chord is */
+    n = strikes(got);
+    CHECK(n >= 1u && !strcmp(got[0], "48 52 55"), "HOLD: no step's type, [%s]", got[0]);
+    tessera.chord[0].hit = GEN_CH_BEAT;
+    tessera.ch_by[0] = TESS_CB_STEPS;
+    tessera.ch_stp[0][1] = 0;
     /* the page, OCT- held: KNOB 2 the step's TYPE, KNOB 3 its INV */
     memset(tessera.ch_sq[0], 0, TESS_CH_SLEN);
     go_page(GR_CHSTEPS);
@@ -374,6 +396,30 @@ static void step_types(void)
     memset(tessera.ch_sq, 0, sizeof tessera.ch_sq);
     tessera_param_set(0, TX_MODE, TESS_ENG_OFF);
     tessera.ch_by[0] = 0;
+}
+
+/* CHANNELS' SPREAD CHORD on recorded steps: a step's notes as a chord, from the lowest up; a single note on the track's */
+static void step_spread(void)
+{
+    char got[8][32];
+    track_t *t = &trk[0];
+    tessera_param_set(0, TX_MODE, TESS_ENG_OFF);
+    t->p[P_CHRD] = CH_OFF;
+    memset(t->step, 0, sizeof t->step);
+    t->step[0].note[0] = 67, t->step[0].note[1] = 60, t->step[0].note[2] = 64, t->step[0].n = 3;   /* (unsorted) */
+    t->step[2].note[0] = 72, t->step[2].n = 1;
+    t->step[0].time = t->step[2].time = ST_NOTE;
+    t->step[0].vel = t->step[2].vel = 100;
+    t->p[P_SLEN] = 4; t->p[P_SGATE] = 64; t->p[P_AMODE] = 0;
+    tessera.ch_rr[0] = TESS_RR_CHORD;
+    tessera.ch_rrn[0] = 4;
+    strikes(got);                                       /* (track 0 on channel 1: 0 here) */
+    CHECK(chan_of(60) == 0u && chan_of(64) == 1u && chan_of(67) == 2u && chan_of(72) == 0u && balanced(),
+          "a step's chord over 4 channels: 60 64 67 on ch 1 2 3 (%u %u %u), a single note on ch 1 (%u)",
+          chan_of(60) + 1u, chan_of(64) + 1u, chan_of(67) + 1u, chan_of(72) + 1u);
+    tessera.ch_rr[0] = 0;
+    tessera.ch_rrn[0] = 0;
+    memset(t->step, 0, sizeof t->step);
 }
 
 /* CHRD USER, the palette: key by key in the scale, the track's CHORD USER chords in turn, an octave up each round */
@@ -453,6 +499,7 @@ int main(void)
     bass();
     spread();
     step_types();
+    step_spread();
     palette();
     saved();
     printf(fails ? "tm voicing test: %d FAILED\n" : "tm voicing test: ok\n", fails);

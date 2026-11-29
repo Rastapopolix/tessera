@@ -151,8 +151,9 @@ static const help_t HELP_PAGE[HP_COUNT] = {
     H_(HP_MX_OPEN, "MATRIX OPEN", "OCT+ opens that mod in MODS, to change it."),
     /* GEN, EVOLVE, FORM: the knobs that are no setting */
 #if TESSERA_MIDI_ONLY
-    H_(HP_CH_STYPE, "STEP CHORD TYPE", "The chord type this step's strike plays (with MOVE BY STEPS): AUTO the "
-                                       "chord's own, else any CHRD, 9TH or DIM say, on the same root. STEPS, OCT- held."),
+    H_(HP_CH_STYPE, "STEP CHORD TYPE", "The chord type this step's strike plays (any HIT but HOLD, whatever MOVE BY "
+                                       "says): AUTO the chord's own, else any CHRD, 9TH or DIM say, on the same root. "
+                                       "STEPS, OCT- held."),
     H_(HP_CH_SINV, "STEP INVERSION", "How many times this step's chord has its lowest note moved an octave up: ROOT none, "
                                      "INV1 to INV3. STEPS, OCT- held."),
 #endif
@@ -563,8 +564,13 @@ static void help_find(uint32_t k)
     }
     if (pg->graph == GR_ENTRIES) {                     /* (the project's: ENTRIES, DWELL, STYLE, FADE; OCT- held the ROLEs) */
         if (entries_layer_on()) {
+#if TESSERA_MIDI_ONLY
+            help.pid = (uint16_t)PID_TESS(k ? TX_ET_CELLA + k - 1u : TX_ET_ROLE);   /* (the selected track's) */
+            help_tr = song.sel;
+#else
             help.pid = (uint16_t)PID_TESS(TX_ET_ROLE);
             help_tr = k;
+#endif
         } else
             help.pid = (uint16_t)PID_TESS(k == 3u ? TX_ET_FADE : k == 2u ? TX_ET_STYLE : k ? TX_ET_DWELL : TX_ET_AMOUNT);
         return;

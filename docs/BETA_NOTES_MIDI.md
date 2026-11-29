@@ -24,6 +24,11 @@ the steps, what you expected and what happened).
 - MIXER: LEVEL goes out as CC 7 and PAN as CC 10 when you move them.
 - MODS lists only destinations that do something over MIDI (no filter, shape, pitch ..).
 
+## ENTRIES: arrange by hand
+- The ENTRIES page shows a grid: each track has a cell for the FORM's sections A, B and C. AUTO (the letter): ENTRIES decides. IN (filled): the track always plays there. OUT (an empty box): never. FADE (half filled): it plays, fading in and out.
+- Hold OCT- on ENTRIES to set the selected track: KNOB 1 its ROLE, KNOB 2, 3 and 4 its A, B and C cells. Its row is outlined. Select another track to set its row.
+- The grid works with ENTRIES at 0 too. Leave every cell on AUTO and nothing changes.
+
 ## Chords, a step further
 - CHORDS (a CHORD track with PROG USER, on SEQ after GEN): your progression a chord at a time. KNOB 1 the chord, 2 its root, 3 its type (AUTO or any CHRD type), 4 how many chords. Turn 2 or 3 on + to add one; hold OCT+ to copy or delete one.
 - Move by STEPS (the GEN sheet): every strike of a BEAT, OFFBEAT, DOUBLE, BUBBLE or STEP chord gets its own transpose. The STEPS page: KNOB 1 the step, 2 its transpose (-12 to 12), 3 how many steps (up to 16), 4 semitones or scale degrees. Older firmware opens such a project and plays +1 ST on the strikes MOVE WHEN picks.

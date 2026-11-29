@@ -477,12 +477,17 @@ static void seqm_set(uint32_t tr, int32_t v)
     }
 }
 #if TESS_CH_NOTES
-/* CHORDS: a CHORD track with PROG USER; STEPS: a CHORD track with MOVE BY STEPS */
+/* CHORDS: a CHORD track with PROG USER; STEPS: a CHORD track with MOVE BY STEPS (Tessera MIDI: any CHORD track, its
+ * steps' TYPE and INV play whatever MOVE BY says, their transposes with STEPS only) */
 static int ch_page_on(uint32_t graph)
 {
     uint32_t tr = song.sel;
     if (tr >= TESSERA_TRACKS || tessera.mode[tr] != TESS_ENG_CHORD) return 0;
+#if TESSERA_MIDI_ONLY
+    return graph == GR_CHCARDS ? tessera.chord[tr].prog == GEN_CH_USER : 1;
+#else
     return graph == GR_CHCARDS ? tessera.chord[tr].prog == GEN_CH_USER : tessera.ch_by[tr] == TESS_CB_STEPS;
+#endif
 }
 static uint8_t ch_card_cur, ch_step_cur;               /* the pages' cursors: a chord (its length: "+"), a step */
 static uint32_t ch_card_at(void)                       /* (kept to the track shown's) */
@@ -510,6 +515,9 @@ static int seqm_page_ok(uint32_t i)                     /* (the page shown stays
         ((p->graph == GR_EVOLVE || p->graph == GR_TIMING || p->graph == GR_TWEAK) && !m) ||
         (p->graph == GR_TWEAK && m == 1u);              /* (STEP: STEP EVOLVE; TIMING's SHAPE and HUMAN; TWEAK's
                                                          * HUMAN. ARP: TWEAK's SHIFT and HUMAN) */
+#if TESSERA_MIDI_ONLY
+    if (ar_page(p)) return m == 1u && song.sel < TESSERA_TRACKS;   /* (ARP+, ARP SEQ: an ARP track's) */
+#endif
     if (p->fam == FAM_ARP && p->graph == GR_NONE) return 0;   /* (ARP 2: ARP's OCT- layer, arp2_on) */
     if (p->fam == FAM_ARP && p->graph == GR_ARP) return m == 1u;
     if (p->fam == FAM_SEQ && p->graph == GR_ROLL) return m < 2u;

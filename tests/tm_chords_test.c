@@ -41,7 +41,8 @@ int main(void)
     ui_power_on();
     tessera_param_set(0, TX_MODE, TESS_ENG_CHORD);
     frame();
-    ccheck("CHORD, PROG POP: no CHORDS page, no STEPS page", !seq_to("CHORDS") && !seq_to("STEPS"));
+    ccheck("CHORD, PROG POP: no CHORDS page; STEPS (a step's TYPE, INV whatever MOVE BY says)",
+           !seq_to("CHORDS") && ch_page_on(GR_CHSTEPS));
 
     tessera_param_set(0, TX_CH_PROG, GEN_CH_USER);
     tessera_chord_user_key(0, 60, 1);                   /* C F G: I IV V in C */
@@ -143,7 +144,7 @@ int main(void)
 
     tessera_param_set(0, TX_CH_BY, TESS_CB_UP2);
     press(B_HOME);
-    ccheck("MOVE BY off STEPS: the page gone", !seq_to("STEPS"));
+    ccheck("MOVE BY off STEPS: the page stays, TRANS dim (its TYPE and INV still play)", ch_page_on(GR_CHSTEPS));
     tessera_param_set(0, TX_MODE, TESS_ENG_OFF);
     press(B_HOME);
     ccheck("not a CHORD track: neither page", !seq_to("CHORDS") && !seq_to("STEPS"));

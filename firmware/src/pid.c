@@ -110,8 +110,16 @@ static const char *const TX_N_DLRAT[] = {"STEP", "x1", "x2", "x3", "x4", "x5", "
 static const char *const TX_N_DLCOND[] = {"OFF", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "1:8",
                                           "8:8", "FILL", "!FILL", "FIRST", "!FIRST"};   /* (core.h SC_*) */
 static const char *const TX_N_CHRR[] = {"OFF", "CHORD", "ROUND"};
+static const char *const TX_N_ARFAST[] = {"OFF", "10HZ", "12HZ", "15HZ", "20HZ", "25HZ", "30HZ", "40HZ", "50HZ", "60HZ"};
+static const char *const TX_N_AROCT[] = {"UP", "BOUNCE", "EACH"};   /* (TESS_AO_*) */
+static const char *const TX_N_ARRST[] = {"OFF", "CHORD", "BAR"};    /* (TESS_AR_*) */
+static const char *const TX_N_ARSRC[] = {"KEYS", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"};
+static const char *const TX_N_ARRAT[] = {"x1", "x2", "x3", "x4"};
+static const char *const TX_N_ARACC[] = {"OFF", "ON"};
+static const char *const TX_N_ARGATE[] = {"AUTO", "10%", "25%", "50%", "75%", "100%", "TIE"};
 static const char *const TX_N_CHBCH[] = {"SAME", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                          "14", "15", "16"};
+static const char *const TX_N_ETCELL[] = {"AUTO", "IN", "OUT", "FADE"};   /* (entries.c ET_G_*) */
 #endif
 #endif
 static const char *const TX_N_BUSMODE[] = {"SUM", "MAX", "MIN", "DIFF"};   /* (cord.h CB_*) */
@@ -339,9 +347,24 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_DL_RATCH] = PE("RATCH", TX_N_DLRAT, 0),
     [TX_DL_COND] = PE("COND", TX_N_DLCOND, 0),
     [TX_DL_NUDGE] = {"NUDGE", F_INT, -TESS_DL_MS, TESS_DL_MS, 0, 0, "ms"},
+    [TX_ET_CELLA] = PE("A", TX_N_ETCELL, 0),
+    [TX_ET_CELLB] = PE("B", TX_N_ETCELL, 0),
+    [TX_ET_CELLC] = PE("C", TX_N_ETCELL, 0),
+    [TX_AR_FAST] = PE("FAST", TX_N_ARFAST, 0),
+    [TX_AR_OCTM] = PE("OCT MODE", TX_N_AROCT, 0),
+    [TX_AR_RESTART] = PE("RESTART", TX_N_ARRST, 0),
+    [TX_AR_SRC] = PE("FROM", TX_N_ARSRC, 0),
+    [TX_AR_LEN] = PD("LEN", F_DLOFF, 0, TESS_AS_N, 0),
+    [TX_AR_STEP] = PD("STEP", F_INT, 1, TESS_AS_N, 1),
+    [TX_AR_NOTE] = PD("NOTE", F_ARNOTE, TESS_AS_REST, 24, 0),
+    [TX_AR_RATCH] = PE("RATCH", TX_N_ARRAT, 0),
+    [TX_AR_ACC] = PE("ACC", TX_N_ARACC, 0),
+    [TX_AR_GATE] = PE("GATE", TX_N_ARGATE, 0),
 #endif
 };
 #if TESSERA_MIDI_ONLY
+_Static_assert(sizeof TX_N_ARFAST / sizeof TX_N_ARFAST[0] == TESS_AF_N + 1u && sizeof TX_N_ARSRC / sizeof TX_N_ARSRC[0] ==
+               TESSERA_TRACKS + 1u && sizeof TX_N_ARGATE / sizeof TX_N_ARGATE[0] == TESS_AG_TIE + 1u, "the arp's: a name a value");
 _Static_assert(sizeof TX_N_DLCOND / sizeof TX_N_DLCOND[0] == SC_COUNT && sizeof TX_N_DLDIV / sizeof TX_N_DLDIV[0] == 11u,
                "a drum lane's COND, DIV: a name a value");
 #endif
@@ -397,11 +420,21 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     T_(P_LD_SHP, "LFO TO SHAPE", "How far the LFO moves the engine's SHAPE."),
 #endif
     T_(P_LD_AMP, "LFO TO LEVEL", "How far the LFO moves the level (tremolo)."),
+#if TESSERA_MIDI_ONLY
+    T_(P_AMODE, "ARP MODE",
+        "The arpeggio: UP, DN down, UPDN up then down, DNUP down then up, RND a new random note each step, RND1 one "
+        "random order kept until the held notes change, ORD as the keys were pressed, REPEAT the last note, SHUF a new "
+        "order each time round, CONV from the outside in, DIVG from the middle out, THUMB the first note between each of "
+        "the others, PINKY the last; OFF: none."),
+    T_(P_ARATE, "ARP RATE", "How often the arpeggiator plays a note. Past 1/32: FAST, 10 to 60 notes a second."),
+    T_(P_AOCT, "ARP OCTAVES", "How many octaves the arpeggio climbs through, 1 to 8 (in ARP+'s OCT MODE)."),
+#else
     T_(P_AMODE, "ARP MODE",
         "The arpeggio: UP, DN down, UPDN up then down, DNUP down then up, RND a new random note each step, RND1 one "
         "random order kept until the held notes change, ORD as the keys were pressed, REPEAT the last note; OFF: none."),
     T_(P_ARATE, "ARP RATE", "How often the arpeggiator plays a note."),
     T_(P_AOCT, "ARP OCTAVES", "How many octaves the arpeggio climbs through."),
+#endif
     T_(P_AGATE, "ARP GATE", "How long each arpeggio note lasts, as a share of its step."),
     T_(P_ASWING, "ARP SWING", "Delays every second arpeggio note, for a swung feel. ARP, OCT- held, KNOB 1."),
     T_(P_APROB, "ARP PROBABILITY", "The chance each arpeggio note plays. ARP, OCT- held, KNOB 2."),
@@ -490,7 +523,8 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
         "One key plays a chord: in the scale (DIA3, DIA7; 2NDS, 4THS, 5THS stacked) or a fixed kind (MAJ, MIN, "
         "7ths, SUS4, POWER, SUS2, 7SUS4, ADD9, MAJ6, 9TH, 11TH, 13TH, MIN9, DIM, AUG, M7B5, 6/9: up to six notes); "
         "USER, a palette: key by key in the scale, the track's CHORD USER chords in turn, an octave up each time "
-        "round (none yet: DIA3). OFF plays one note."),
+        "round (none yet: DIA3; with QNT off, a key outside the scale plays the chord of the scale note below it). "
+        "OFF plays one note."),
     T_(P_VOIC, "CHORD VOICING",
         "How the chord's notes are spread: close, open, an inversion, with the root an octave down, or DROP2 / DROP3 "
         "(the second or third note from the top an octave down)."),
@@ -1090,8 +1124,8 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                      "chords the track makes as it plays (keys, MIDI in, the CHORD generator); notes "
                                      "recorded into steps go out as they are. FX > CHANNELS."),
     X_(TX_CH_RR, "CHANNEL SPREAD", "Spreads a POLY track's notes over COUNT channels from its own, for a synth with a "
-                                   "voice a channel: CHORD puts each note of a chord on the next channel up (the lowest "
-                                   "on the track's), ROUND each new note on the next channel with nothing playing. A "
+                                   "voice a channel: CHORD puts each note of a chord (played, or a step's) on the next "
+                                   "channel up (the lowest on the track's), ROUND each new note on the next channel with nothing playing. A "
                                    "microtonal scale then bends each note on its own channel. MONO tracks and kits stay "
                                    "on one channel; ECHO's repeats follow their note. OFF: one channel. FX > CHANNELS."),
     X_(TX_CH_RRN, "CHANNEL COUNT", "How many channels SPREAD uses, 2 to 8, from the track's own up (past 16: round to "
@@ -1120,6 +1154,33 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_DL_NUDGE, "LANE NUDGE", "Sends the lane's notes up to 20 ms late or early, on top of the step's NUDGE and the "
                                   "track's: a hat a little behind the beat, or a slow machine lined up. Early makes the "
                                   "others wait (as the track's NUDGE). SEQ > LANE PLAY, OCT- held."),
+#define ET_CELL_TEXT "AUTO: ENTRIES decides. IN: the track always plays there. OUT: never. FADE: it plays, fading in " \
+                     "over the section's first phrase and out over its last. GLO > ENTRIES with OCT- held, the "     \
+                     "selected track's"
+    X_(TX_ET_CELLA, "ENTRIES A", "What the track does in the FORM's A sections. " ET_CELL_TEXT ", KNOB 2."),
+    X_(TX_ET_CELLB, "ENTRIES B", "What the track does in the FORM's B sections. " ET_CELL_TEXT ", KNOB 3."),
+    X_(TX_ET_CELLC, "ENTRIES C", "What the track does in the FORM's C sections. " ET_CELL_TEXT ", KNOB 4."),
+#undef ET_CELL_TEXT
+    X_(TX_AR_FAST, "ARP FAST", "The arp at 10 to 60 notes a second, whatever the tempo: chords that buzz as one tone. "
+                               "Turn ARP's RATE past 1/32. At the top of GATE each note is tied to the next, so a LEGATO "
+                               "synth slides without starting its envelope again. OFF: RATE's division."),
+    X_(TX_AR_OCTM, "ARP OCTAVE MODE", "How the arp goes through its octaves: UP, all the notes an octave at a time, then "
+                                      "the next; BOUNCE, up and back down; EACH, each note through all its octaves before "
+                                      "the next. ARP+."),
+    X_(TX_AR_RESTART, "ARP RESTART", "When the arp's pattern (and its steps) starts again from the top: OFF, only at the "
+                                     "first key; CHORD, at each new note or chord; BAR, on each bar line. ARP+."),
+    X_(TX_AR_SRC, "ARP FROM", "What the arp plays: KEYS, the notes held (or from MIDI IN); T1 to T8, the notes that track "
+                              "plays, such as a CHORD track's chord (mute that track to hear only the arp). ARP+."),
+    X_(TX_AR_LEN, "ARP STEPS LENGTH", "The arp's own sequence, 1 to 16 steps: each arp note takes the next step's offset, "
+                                      "ratchet, accent and gate; a rest leaves a gap and the note waits. OFF: none. ARP+, "
+                                      "ARP SEQ with OCT- held."),
+    X_(TX_AR_STEP, "ARP STEP", "Which of the arp's steps ARP SEQ edits."),
+    X_(TX_AR_NOTE, "ARP STEP NOTE", "The step's offset, -24 to +24 semitones, added to the arp's note; all the way left: "
+                                    "REST. ARP SEQ."),
+    X_(TX_AR_RATCH, "ARP STEP RATCHET", "Plays the step's note 1 to 4 times in equal parts of it. ARP SEQ."),
+    X_(TX_AR_ACC, "ARP STEP ACCENT", "ON plays the step's note at full velocity. ARP SEQ."),
+    X_(TX_AR_GATE, "ARP STEP GATE", "The step's note length: AUTO, the arp's GATE; 10 to 100 % of the step; TIE, held "
+                                    "into the next note (a LEGATO synth slides). ARP SEQ, OCT- held."),
 #endif
 #undef FC_KEY_TEXT
 #undef QD_MOVE_TEXT
@@ -1170,9 +1231,15 @@ _Static_assert(TXID_CH_BASSCH == TX_CH_BASSCH && TXID_CH_RR == TX_CH_RR && TXID_
                "FX > CHANNELS: its ids (params.c)");
 _Static_assert(TXID_DL_NOTE == TX_DL_NOTE && TXID_DL_DIV == TX_DL_DIV && TXID_DL_EUCL == TX_DL_EUCL &&
                TXID_DL_RATCH == TX_DL_RATCH, "SEQ > LANE, LANE PLAY: their ids (params.c)");
-static int dl_layer_on(void);                        /* (ui_graph.c) */
+_Static_assert(TXID_AR_OCTM == TX_AR_OCTM && TXID_AR_LEN == TX_AR_LEN && TXID_AR_STEP == TX_AR_STEP &&
+               TXID_AR_ACC == TX_AR_ACC, "ARP+, ARP SEQ: their ids (params.c)");
+static int dl_layer_on(void), ar_layer_on(void);    /* (ui_graph.c) */
 static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc) */
 {
+    if (pg->scope == SC_TMTX && pg->id[0] == TX_AR_STEP && ar_layer_on())   /* (ARP SEQ, OCT- held: LEN, GATE) */
+        return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_AR_GATE : TX_AR_LEN;
+    if (pg->graph == GR_ARP && (slot & 3u) == 1u && song.sel < TESSERA_TRACKS && tessera.ar[song.sel].fast)
+        return TX_AR_FAST;                              /* (ARP's RATE past 1/32: FAST, ui_input.c edit_param) */
     if (pg->scope == SC_TMTX && pg->id[0] == TX_DL_EUCL && dl_layer_on())   /* (LANE PLAY, OCT- held: COND, NUDGE) */
         return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_DL_NUDGE : TX_DL_COND;
     if (pg->graph == GR_CHORD && (slot & 3u) >= 2u) return (slot & 1u) ? TX_CH_BASS : TX_CH_SPREAD;   /* (SCL > CHORD) */
