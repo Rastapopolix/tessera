@@ -3108,6 +3108,8 @@ static void mo_picture(void)
         mo_pic_env(t);
         return;
     }
+#if !TESSERA_MIDI_ONLY                                  /* (Tessera MIDI: no sound pages, midi_page_gone, so no
+                                                         * FM6 envelope or chart, filter curve, FX or SYSTEM) */
     if (pg->graph == GR_FMEG || pg->graph == GR_FMPEG) {
         mo_pic_dxenv();
         return;
@@ -3122,6 +3124,7 @@ static void mo_picture(void)
         mo_pic_phys(t);
         return;
     }
+#endif
 #endif
     if (pv_kind() == PV_CURVE || pv_kind() == PV_RINGS) {   /* the sound pages' pictures (ui_pages.c pv_pic) */
         int32_t cut, res;
@@ -3138,17 +3141,23 @@ static void mo_picture(void)
             }
         }
 #endif
+#if !TESSERA_MIDI_ONLY
         if (pic == 3u) { mo_pic_filter(cut, res, type); return; }
+#endif
 #if TESSERA_MIDI_ONLY
         if (pic == 5u && ar_page(pg) && pg->id[0] == TXID_AR_STEP) { mo_pic_arpseq(); return; }
 #endif
         if (pic == 5u) { mo_pic_arp(t); return; }
+#if !TESSERA_MIDI_ONLY
         if (pic == 9u) { mo_pic_fx(); return; }
+#endif
     }
+#if !TESSERA_MIDI_ONLY
     if (pg->scope == SC_GLOBAL && pg->graph == GR_NONE && pg->id[1] == G_INFO) {   /* SYSTEM: the voices, the CPU */
         mo_pic_system();
         return;
     }
+#endif
 #if TESSERA_MIDI_ONLY
     if (pg->scope == SC_GLOBAL && pg->graph == GR_NONE && str_eq(pg->title, "LOOPBACK")) {
         mo_pic_loop();
