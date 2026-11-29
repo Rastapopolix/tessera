@@ -132,7 +132,7 @@ static int sp_own(uint32_t k, char *b, uint32_t size)
         }
         return 1;
     }
-    if (g == GR_BROWSE) {                               /* KNOB 1 the list, 2 the sound, 3 its favourite */
+    if (!TESSERA_MIDI_ONLY && g == GR_BROWSE) {                               /* KNOB 1 the list, 2 the sound, 3 its favourite */
         uint32_t total, cur = preset_pos(&total), src, e;
         char tag[6], nm[16];
         if (k == 0u) {

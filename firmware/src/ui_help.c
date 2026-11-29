@@ -479,7 +479,7 @@ static void help_find(uint32_t k)
         help_named(HP_PATTERNS, "T1 ", k);
         return;
     }
-    if (pg->graph == GR_SONG || pg->graph == GR_BROWSE) {   /* (PRESETS as VOICE's Sound row: its own) */
+    if (pg->graph == GR_SONG || (!TESSERA_MIDI_ONLY && pg->graph == GR_BROWSE)) {   /* (PRESETS as VOICE's Sound row: its own) */
         help_hp(help_inner ? HP_LIST_SOUND : (pg->graph == GR_SONG ? HP_SONG_SECTION : HP_BROWSE_LIST) + k);
         return;
     }

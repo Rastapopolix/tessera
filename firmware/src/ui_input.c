@@ -69,7 +69,7 @@ static void notes_oct_say(void)                         /* (NOTES: no octave LED
 static int oct_enter_ok(void)                           /* OCT+ tapped would do something here (not the sheet: held) */
 {
     uint32_t g = ui.home ? GR_NONE : cur_page()->graph;
-    return list_on() || slot_kind() || motion_page() || g == GR_SCALE_PICKER || g == GR_BROWSE || g == GR_ROLL ||
+    return list_on() || slot_kind() || motion_page() || g == GR_SCALE_PICKER || (!TESSERA_MIDI_ONLY && g == GR_BROWSE) || g == GR_ROLL ||
            g == GR_CORDS || g == GR_MATRIX || pop.on || smap.on || ptc_on();
 }
 
@@ -1334,7 +1334,7 @@ static void edit_param(uint32_t slot, int32_t steps)
         scale_picker_mark(steps > 0);
         return;
     }
-    if (pg->graph == GR_BROWSE) {   /* the browser's two columns: KNOB 1 LIST (ALL FAV RECENT, the categories), 2 the
+    if (!TESSERA_MIDI_ONLY && pg->graph == GR_BROWSE) {   /* the browser's two columns: KNOB 1 LIST (ALL FAV RECENT, the categories), 2 the
                                      * sounds in it (as PRESETS); 3 FAV, 4 the next / previous engine */
         if (slot == 1u) {
             browse_turn(EN_K2, steps);
@@ -2915,7 +2915,7 @@ static void ui_input(void)
                                                          * track's twin: T2, T6) */
         track_select(s > 0 ? song.sel % 4u + 4u : song.sel % 4u);
 #endif
-    } else if (s && (ui.home || cur_page()->graph == GR_BROWSE)) {
+    } else if (!TESSERA_MIDI_ONLY && s && (ui.home || cur_page()->graph == GR_BROWSE)) {   /* (Tessera MIDI: HOME above) */
         /* PRESETS browses the selected part's sounds (all engines, then user presets) on HOME and the
          * PRESETS page only (never the steps); elsewhere (TRACKS too, where one records) a stray turn
          * would throw away the sound being edited */

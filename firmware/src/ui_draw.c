@@ -2016,7 +2016,7 @@ static void draw_confirm(void)
 static int own_screen(void)                             /* a page drawn whole by its own code, no cards or footer */
 {
     uint32_t g = cur_page()->graph;
-    return !ui.home && (g == GR_BROWSE || g == GR_PATGRID || g == GR_SONG || g == GR_SCALE_PICKER);
+    return !ui.home && ((!TESSERA_MIDI_ONLY && g == GR_BROWSE) || g == GR_PATGRID || g == GR_SONG || g == GR_SCALE_PICKER);
 }
 /* the foot has the page tabs, the header then no dots: the sound's strip (ui_pages.c pv_sound) on the pages pv_draw
  * draws with it, draw_foot's second row on the rest (not the notes', which end before it); not MIXER's, MOD's or
@@ -2055,7 +2055,7 @@ static void draw_page(void)
     } else if (!own_screen() && pv_kind()) {            /* the redesign's other pages (ui_pages.c) */
         pv_draw();
     } else if (own_screen()) {                          /* the browser, PATTERNS, SONG: screens of their own */
-        if (cur_page()->graph == GR_BROWSE)
+        if (!TESSERA_MIDI_ONLY && cur_page()->graph == GR_BROWSE)
             browser_draw();
         else if (cur_page()->graph == GR_SCALE_PICKER)
             scales_draw();

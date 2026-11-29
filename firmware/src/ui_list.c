@@ -240,7 +240,7 @@ static void list_enter(void)
         uint8_t from = ui.page;
         ui.page = (uint8_t)page_titled(rw->page);
         page_entered();
-        if (cur_page()->graph == GR_BROWSE) {
+        if ((!TESSERA_MIDI_ONLY && cur_page()->graph == GR_BROWSE)) {
             drill_to = 3;
             drill_pg = from;
         }
