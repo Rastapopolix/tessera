@@ -154,6 +154,12 @@ static int32_t land_sky0(int32_t x, uint32_t sec)
             c = (d - w) * 2;                            /* (banks sloping two cells a column) */
             if (c < hh) hh = c;
         }
+        if (land_kind() == 1u) {                        /* (the bridge's ends: land up to its deck, 5, three columns */
+            int32_t w, d = x - land_chan(h, 0, n, &w), a;   /*  past each end, sloping off one a column; under */
+            d = d < 0 ? -d : d;                         /*  the deck's last column 4: low land never leaves it hanging) */
+            a = d < 10 ? 0 : d == 10 ? 4 : d < 14 ? 5 : 18 - d;
+            if (hh < a) hh = a;
+        }
     }
     return hh > 15 ? 15 : hh;
 }
