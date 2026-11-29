@@ -876,6 +876,66 @@ static void test_endpoint_selection(void)
     puts("USB host: output-only synth, input-only controller, alternate boundaries, protocol/packet validation: OK");
 }
 
+/* #1110: a high-speed device (Elektron's Digitone in USB MIDI mode) running at full speed that lists its high-speed
+ * bulk size, 512: taken as 64. Sizes no full-speed bulk endpoint has stay out; ABOUT's MS line shows what was listed. */
+static void test_hs_sizes(void)
+{
+    static uint8_t d[] = {9,2,101,0,2,1,0,0x80,50,
+                          9,4,0,0,0,1,1,0,0, 9,0x24,1,0,1,9,0,1,1,
+                          9,4,1,0,2,1,3,0,0, 7,0x24,1,0,1,65,0, 6,0x24,2,1,1,0, 6,0x24,2,2,2,0,
+                          9,0x24,3,1,3,1,2,1,0, 9,0x24,3,2,4,1,1,1,0,
+                          9,5,0x01,2,0x00,0x02,0,0,0, 5,0x25,1,1,1,
+                          9,5,0x81,2,0x00,0x02,0,0,0, 5,0x25,1,1,3};
+    uh_midi_t m;
+    uh_desc_t w;
+    char b[24];
+    uint32_t i;
+    assert(sizeof d == 101);
+    uh_desc_start(&w, &m);
+    uh_desc_feed(&w, d, sizeof d);
+    assert(m.found && m.iface == 1 && m.in_ep == 1 && m.in_mps == 64 && m.out_ep == 1 && m.out_mps == 64);
+    assert(w.ms && !w.ms_proto && w.ms_n == 2 && w.ms_ea[0] == 0x01 && w.ms_type[0] == 2 && w.ms_mps[0] == 512);
+    d[78] = 0x01; d[92] = 0x01;                      /* 256: taken as 64 too */
+    assert(uh_parse_midi(d, sizeof d, &m) && m.in_mps == 64 && m.out_mps == 64);
+    d[77] = 100; d[78] = 0; d[91] = 100; d[92] = 0;  /* 100: no bulk endpoint's size */
+    assert(!uh_parse_midi(d, sizeof d, &m));
+    d[76] = 1; d[90] = 1;                            /* isochronous: never MIDI */
+    assert(!uh_parse_midi(d, sizeof d, &m));
+    d[76] = 3; d[79] = 1; d[90] = 3; d[93] = 1;      /* interrupt, 100: taken as 64 */
+    assert(uh_parse_midi(d, sizeof d, &m) && m.in_type == 3 && m.in_mps == 64 && m.out_mps == 64);
+    d[76] = 2; d[77] = 0; d[78] = 2; d[79] = 0; d[90] = 2; d[91] = 0; d[92] = 2; d[93] = 0;   /* back to 512 */
+    for (int via_hub = 0; via_hub < 2; via_hub++) {  /* enumerated and playing, direct and behind a hub */
+        connect(via_hub ? HUB : KBD);
+        dev[KBD].cfgd = d;
+        dev[KBD].cfglen = sizeof d;
+        dev[KBD].mps0 = 64;
+        host_on();
+        assert(enumerate() && uh.msg == UH_MSG_MIDI);
+        uh.msg = 0;
+        assert(uh.in_ep == 1 && uh.out_mps == 64);
+        push_packet(0x643C9009u);
+        poll_n(4);
+        assert(mi_w - mi_r == 1 && midi_in_q[mi_r % MQ] == 0x643C9009u);
+        mi_r = mi_w;
+        for (i = 0; uh_diag_line(i, b); i++)
+            assert(strlen(b) < sizeof b && strncmp(b, "MS ", 3));   /* (found: no MS line) */
+        uh.want = 0; uh_task(fm1_ms); uh.msg = 0;
+    }
+    for (int k = 0; k < 2; k++) {                    /* not usable: the MS line says what it lists */
+        if (k) d[34] = 2;                            /* MIDI 2.0 only */
+        else d[77] = d[91] = 100, d[78] = d[92] = 0;   /* bulk 100 */
+        connect(KBD);
+        dev[KBD].cfgd = d;
+        dev[KBD].cfglen = sizeof d;
+        host_on();
+        assert(!enumerate() && scan_has("ROOT FS NO MIDI 01"));
+        assert(scan_has(k ? "MS 2 OUT B512 IN B512" : "MS 0 OUT B100 IN B100"));
+        uh.want = 0; uh_task(fm1_ms); uh.msg = 0;
+        d[34] = 0; d[77] = d[91] = 0; d[78] = d[92] = 2;
+    }
+    puts("USB host: a high-speed device at full speed (bulk 512 as 64), sizes kept out, ABOUT's MS line: OK");
+}
+
 /* An audio interface with MIDI: IAD, audio control, two audio streaming interfaces of three formats with eight
  * rates each, then the MIDI streaming interface, then DFU. *midi_at = where the MIDI interface starts. */
 static uint16_t build_audio_cfg(uint8_t *d, uint32_t *midi_at)
@@ -1016,6 +1076,7 @@ int main(void)
     test_host_output(1);
     test_endpoint_selection();
     test_audio_midi_device();
+    test_hs_sizes();
     test_slow_hub();
     puts("USB host: all OK");
     return 0;

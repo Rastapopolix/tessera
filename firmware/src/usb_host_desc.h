@@ -32,6 +32,10 @@ typedef struct {
     uint8_t pos, len;            /* its bytes seen so far, its bLength */
     uint8_t cfg, in_midi, done;  /* done: nothing more to find (the next interface, or a zero-length descriptor) */
     uint8_t if_cls, if_seen;     /* the first interface's class (Tessera: ABOUT's scan, for a device of class 0) */
+    uint8_t ms, ms_proto, ms_n;  /* the first MIDI streaming interface as found, usable or not (ABOUT's scan):
+                                  * ms 1 while in it, 2 after; its protocol; its first two endpoints, as listed */
+    uint8_t ms_ea[2], ms_type[2];
+    uint16_t ms_mps[2];
 } uh_desc_t;
 
 static void uh_desc_start(uh_desc_t *w, uh_midi_t *m)
@@ -61,10 +65,27 @@ static void uh_desc_one(uh_desc_t *w)
         m->iface = d[2];
         m->alt = d[3];
         w->in_midi = d[5] == 1u && d[6] == 3u && d[7] == 0u;
-    } else if (d[1] == 5u && l >= 7u && w->in_midi) {
+        if (w->ms == 1u)
+            w->ms = 2;
+        if (!w->ms && d[5] == 1u && d[6] == 3u) {
+            w->ms = 1;
+            w->ms_proto = d[7];
+        }
+    } else if (d[1] == 5u && l >= 7u && w->ms == 1u && w->ms_n < 2u) {
+        w->ms_ea[w->ms_n] = d[2];
+        w->ms_type[w->ms_n] = d[3] & 3u;
+        w->ms_mps[w->ms_n++] = (uint16_t)(d[4] | d[5] << 8);
+    }
+    if (d[1] == 5u && l >= 7u && w->in_midi) {
         uint8_t ea = d[2], type = d[3] & 3u;
-        uint16_t mps = (uint16_t)(d[4] | d[5] << 8);
-        /* Full-speed USB-MIDI 1.0 events are four bytes. The buffers hold at most 64 bytes. */
+        uint16_t mps = (uint16_t)(d[4] | d[5] << 8) & 0x7FFu;
+        /* Full-speed USB-MIDI 1.0 events are four bytes. The buffers hold at most 64 bytes. A device made for high
+         * speed may list its high-speed size (bulk 512, #1110: Elektron's Digitone) when it runs at full speed,
+         * where no packet is longer than 64 bytes: such a size is taken as 64 */
+        if (type == 2u && (mps == 128u || mps == 256u || mps == 512u))
+            mps = 64u;
+        if (type == 3u && mps > 64u)
+            mps = 64u;
         if ((ea & 15u) && !(ea & 0x70u) && mps >= 4u && mps <= 64u &&
             ((type == 2u && (mps == 8u || mps == 16u || mps == 32u || mps == 64u)) ||
              (type == 3u && d[6]))) {

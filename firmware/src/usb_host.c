@@ -72,6 +72,9 @@ static struct {
     uint8_t err, err_csr, err_addr;                     /* the failed transfer behind the last failure (uh.err) */
     uint8_t res[UH_HUBS][UH_HUB_PORTS], cls[UH_HUBS][UH_HUB_PORTS];
     uint16_t st[UH_HUBS][UH_HUB_PORTS];
+    uint8_t ms, ms_proto, ms_n, ms_ea[2], ms_type[2];   /* the last probed device's MIDI streaming interface (#1110):
+                                                         * ms 1 when it had one, its protocol and first endpoints */
+    uint16_t ms_mps[2];
 } uh_dg;
 
 /* ------------------------------------------------ main loop: control --- */
@@ -206,6 +209,14 @@ static int uh_probe(uint8_t depth, uint8_t up, uh_midi_t *m)
         return UH_R_CFG;
     if (!uh.cls)                                        /* class 0: the first interface's */
         uh.cls = walk.if_cls;
+    if (walk.ms && !m->found) {                         /* (ABOUT's MS line: what its unusable MIDI interface lists) */
+        uh_dg.ms = 1;
+        uh_dg.ms_proto = walk.ms_proto;
+        uh_dg.ms_n = walk.ms_n;
+        memcpy(uh_dg.ms_ea, walk.ms_ea, sizeof uh_dg.ms_ea);
+        memcpy(uh_dg.ms_type, walk.ms_type, sizeof uh_dg.ms_type);
+        memcpy(uh_dg.ms_mps, walk.ms_mps, sizeof uh_dg.ms_mps);
+    }
     if (d8[4] == 9u) {                                  /* a hub */
         r = depth < UH_HUBS && !uh.hub[depth].addr ? uh_hub_probe(depth, up, addr, mps, c9[5], m) : UH_R_DEEP;
         uh.cls = 9;                                     /* (its ports' probes set it too) */
@@ -404,7 +415,9 @@ static int uh_res_text(char *d, uint32_t r, uint32_t cls)   /* the result, and t
  *   @0 SETUP NO REPLY     its address, stage and kind (NO REPLY, STALL, TIMEOUT)
  *   HUB 1: 4 PORTS        each hub, with its own port count (HUB 2 (P2): on hub 1's port 2), then its ports:
  *   P2 0103 NO MIDI 08    the port, wPortStatus in hex (1 connected, 2 enabled, 100 powered, 200 low speed, 400 high
- *                         speed), the result, the class. Ports not reached (a MIDI device was found before) left out. */
+ *                         speed), the result, the class. Ports not reached (a MIDI device was found before) left out.
+ *   MS 0 IN B100 OUT B100 a MIDI streaming interface that could not be used (#1110): its protocol, then its first two endpoints
+ *                         as listed: direction, B bulk / I interrupt / S isochronous, wMaxPacketSize in decimal */
 static int uh_diag_line(uint32_t i, char *b)
 {
     static const char *const LINE[] = {"NONE", "D-", "D+", "BOTH"};
@@ -470,6 +483,22 @@ static int uh_diag_line(uint32_t i, char *b)
                 d = uh_hex(d, uh_dg.st[h][p], 4);
                 return uh_res_text(uh_put(d, " "), uh_dg.res[h][p], uh_dg.cls[h][p]);
             }
+    }
+    if (uh_dg.ms && i == n++) {
+        d = uh_put(b, "MS ");
+        *d++ = (char)('0' + uh_dg.ms_proto % 10u);
+        for (h = 0; h < uh_dg.ms_n && h < 2u; h++) {
+            uint32_t v = uh_dg.ms_mps[h] & 0x7FFu, k = 100;   /* (999 at most: 22 chars) */
+            v = v > 999u ? 999u : v;
+            d = uh_put(d, uh_dg.ms_ea[h] & 0x80u ? " IN " : " OUT ");
+            *d++ = "CSBI"[uh_dg.ms_type[h] & 3u];
+            while (k > 1u && v < k)
+                k /= 10u;
+            for (; k; k /= 10u)
+                *d++ = (char)('0' + v / k % 10u);
+        }
+        *d = 0;
+        return 1;
     }
     return 0;
 }
