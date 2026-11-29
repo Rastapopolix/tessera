@@ -135,7 +135,7 @@ piece). The bottom row is **the sound**, how it sounds, in signal-flow order: SO
 | 1 | **SCALE** | SCALES, SCL, KEY, CHORD |
 | 2 | **GEN** | the generator, NOTES, ARP, PATTERN, MOTION |
 | 3 | **SHAPE** | EVOLVE, FORM, TWEAK, LENGTH, TIMING, ENERGY |
-| 4 | **PIECE** | PIECE, CHAIN, ENTRIES, LANDSCAPE, PATTERNS, SONG |
+| 4 | **PIECE** | ENTRIES, CHAIN, PIECE, LANDSCAPE, PATTERNS, SONG |
 | 5 | **SOUND** | PRESETS (the sound browser), the engine's own pages, then ENV |
 | 6 | **MOD** | MODS, MATRIX, the LFOs, ORGANIC |
 | 7 | **FX** | the effects |
@@ -146,7 +146,7 @@ Then SAVE, PLAY and REC in the slim row underneath.
 
 - **A press** opens the page you last used in that section. **Press again** to step to the next page; after the last
   it wraps to the first, as the FM-1's group buttons do. The section of the page on screen is lit.
-- **The footer's tabs** list the section's own pages, so PIECE shows PIECE, CHAIN and ENTRIES, not a mixed list. Click
+- **The footer's tabs** list the section's own pages, so PIECE shows ENTRIES, CHAIN and PIECE, not a mixed list. Click
   a tab for that page, an arrow for the page just past it, or turn the **mouse wheel over the tabs**. The page's place
   (for instance `2/3`) is shown at the header's left.
 - **Sideways scroll** (a trackpad swipe, a tilt wheel) steps the page too. It stops at the first and last page.
@@ -379,8 +379,8 @@ explains sources and destinations. In Cosmati:
 
 ## The long form: PIECE, ENTRIES and the song
 
-**PIECE** holds the shape over minutes: PIECE (a length and a shape), CHAIN (one form for the project), ENTRIES
-(which tracks play where), LANDSCAPE, PATTERNS and SONG. The ideas are in the manual's
+**PIECE** holds the shape over minutes: ENTRIES (which tracks play where), CHAIN (one form for the project), PIECE
+(a length and a shape), LANDSCAPE, PATTERNS and SONG. The ideas are in the manual's
 [PIECE](MANUAL.md#piece-a-length-and-a-shape) chapters; here is what the mouse adds.
 
 - **PATTERNS:** click a cell to queue that pattern on its track; click a track's number to select it.
@@ -631,7 +631,7 @@ Cosmati's pages are the FM-1's. For what a page's knobs do, the manual's chapter
 | **SOUND** | [Sounds](MANUAL.md#sounds) |
 | **MOD** | [MODS](MANUAL.md#mods-the-modulation-cords), [MATRIX](MANUAL.md#matrix), [ORGANIC](MANUAL.md#organic-tide-and-swarm) |
 | **SHAPE** | [EVOLVE](MANUAL.md#evolve), [FORM](MANUAL.md#form), [TWEAK](MANUAL.md#tweak), [LENGTH](MANUAL.md#length), [TIMING](MANUAL.md#timing), [ENERGY](MANUAL.md#energy) |
-| **PIECE, MIX** | [FORM, PIECE, CHAIN, ENTRIES, PERF, LANDSCAPE](MANUAL.md#form) |
+| **PIECE, MIX** | [FORM, ENTRIES, CHAIN, PIECE, PERF, LANDSCAPE](MANUAL.md#form) |
 | **SCALE** | [Harmony](MANUAL.md#harmony-one-key-chord-and-qnt-chrd) |
 | **SETUP** | [Menu and settings](MANUAL.md#menu-and-settings) |
 | Saving | [Saving and older projects](MANUAL.md#saving-and-older-projects) |

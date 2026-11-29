@@ -8,6 +8,7 @@ Found a problem? Open an issue: <https://github.com/Rastapopolix/tessera/issues>
 what you expected and what happened).
 
 ## New since 3.7.6
+- GLO's long-form pages now go from the smallest to the biggest: ENTRIES, CHAIN, PIECE, then LANDSCAPE (they were PIECE, CHAIN, ENTRIES). Only the order of the pages: projects and settings read the same.
 - GLO > SYSTEM shows CPU 1 CORE when the FM-1's second core has stopped (it then renders on one core until power-off, with about half the room); the screen reader says it too.
 - FM6's STORE page now comes last, after VOICE.
 - Thanks in ABOUT > CREDITS to u/dreaminganimal and @jfworld.
