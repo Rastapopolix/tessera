@@ -6,6 +6,23 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+/* the project now, into proj_wire_u, and read back as a load (was generate.c's gen_pack_now / gen_load: Tessera MIDI
+ * has no GENERATE) */
+static uint32_t rt_pack(void)
+{
+    project_capture(&proj_scratch);
+    proj_wire_gen++;
+    return tsp_pack(proj_wire_u.raw, &proj_scratch, 1);
+}
+static int rt_load(const uint8_t *raw, uint32_t len)   /* 0 loaded */
+{
+    if (!tsp_valid(raw, len)) return 1;
+    if (project_restore_runtime(&proj_scratch)) return 1;
+    tsp_restore(raw);
+    ui.force = 1;
+    return 0;
+}
+
 #if !TESSERA_MIDI_ONLY || CHORD_MAX != 6
 #error "tm_voicing_test.c: build as Tessera MIDI (TESSERA_MIDI_ONLY=1)"
 #endif
@@ -388,10 +405,10 @@ static void step_types(void)
     CHECK(tessera.ch_stp[0][0] == 1 && (tessera.ch_sq[0][0] & TESS_SQ_TYPE) == 4u, "OCT- up: KNOB 2 the transpose");
     tessera.ch_stp[0][0] = 0;
     tessera.ch_sq[3][15] = CH_69 | 3u << TESS_SQ_INV;
-    len = gen_pack_now();
+    len = rt_pack();
     memcpy(rec, proj_wire_u.raw, len);
     memset(tessera.ch_sq, 0, sizeof tessera.ch_sq);
-    CHECK(len && !gen_load(rec, len) && tessera.ch_sq[3][15] == (CH_69 | 3u << TESS_SQ_INV) &&
+    CHECK(len && !rt_load(rec, len) && tessera.ch_sq[3][15] == (CH_69 | 3u << TESS_SQ_INV) &&
           tessera.ch_sq[0][0] == (4u | 2u << TESS_SQ_INV), "saved and read back (TSP_CHSQI)");
     memset(tessera.ch_sq, 0, sizeof tessera.ch_sq);
     tessera_param_set(0, TX_MODE, TESS_ENG_OFF);
@@ -471,21 +488,21 @@ static void saved(void)
     uint32_t len;
     tessera.ch_spread[0] = 2, tessera.ch_bass[0] = 1, tessera.ch_bassch[0] = 16, tessera.ch_rr[0] = TESS_RR_ROUND;
     tessera.ch_rrn[6] = 8, tessera.ch_rr[6] = TESS_RR_CHORD;
-    len = gen_pack_now();
+    len = rt_pack();
     memcpy(rec, proj_wire_u.raw, len);
     memset(tessera.ch_spread, 0, sizeof tessera.ch_spread); memset(tessera.ch_bass, 0, sizeof tessera.ch_bass);
     memset(tessera.ch_bassch, 0, sizeof tessera.ch_bassch); memset(tessera.ch_rr, 0, sizeof tessera.ch_rr);
     memset(tessera.ch_rrn, 0, sizeof tessera.ch_rrn);
-    CHECK(len && !gen_load(rec, len) && tessera.ch_spread[0] == 2u && tessera.ch_bass[0] == 1u && tessera.ch_bassch[0] == 16u &&
+    CHECK(len && !rt_load(rec, len) && tessera.ch_spread[0] == 2u && tessera.ch_bass[0] == 1u && tessera.ch_bassch[0] == 16u &&
           tessera.ch_rr[0] == TESS_RR_ROUND && tessera.ch_rrn[6] == 8u && tessera.ch_rr[6] == TESS_RR_CHORD &&
           !tessera.ch_rrn[0] && !tessera.ch_spread[6], "saved and read back: T1's and T7's voices");
     memset(tessera.ch_spread, 0, sizeof tessera.ch_spread); memset(tessera.ch_bass, 0, sizeof tessera.ch_bass);
     memset(tessera.ch_bassch, 0, sizeof tessera.ch_bassch); memset(tessera.ch_rr, 0, sizeof tessera.ch_rr);
     memset(tessera.ch_rrn, 0, sizeof tessera.ch_rrn);
-    len = gen_pack_now();
+    len = rt_pack();
     memcpy(rec, proj_wire_u.raw, len);
     tessera.ch_bass[3] = 2;
-    CHECK(len && !gen_load(rec, len) && !tsp_seen.at[TSP_TMVOX] && !tessera.ch_bass[3],
+    CHECK(len && !rt_load(rec, len) && !tsp_seen.at[TSP_TMVOX] && !tessera.ch_bass[3],
           "all off: no part saved, and a record without it reads as all off");
 }
 

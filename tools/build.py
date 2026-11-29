@@ -260,7 +260,7 @@ def build_app(stub):
         os.environ.setdefault("MELODEE_USB_AUDIO", "1")   # (Tessera In: a computer or iPad plays through the FM-1)
         os.environ.setdefault("MELODEE_CDC", "0")
         flags += ["-DCORE_TRACKS=8", "-DTESS_LFO_SLOPE=1", "-DTESS_PC_IN=1", "-DMELODEE_VOICE_BUDGET=0",
-                  f"-DTESS_GENERATE={os.environ.get('TESSERA_MIDI_GENERATE', '1')}"]
+                  f"-DTESS_GENERATE={os.environ.get('TESSERA_MIDI_GENERATE', '0')}"]
         if os.environ.get("TESSERA_MIDI_HALF", "128") != "128":   # (a shorter half buffer: the MIDI out each 1.45 ms)
             flags += [f"-DHALF_FRAMES={int(os.environ['TESSERA_MIDI_HALF'])}"]
     for flag, v in (("MELODEE_FM6", "1"), ("MELODEE_PHYS", "0" if midi_only else "1"), ("MELODEE_ORACLE", "0" if midi_only else "1"),

@@ -293,7 +293,7 @@ static void fm1_main(void)
         uint32_t m = fm1_ms;
         fm1_wdt_feed();
 #if TESSERA_MIDI_ONLY && TESS_GENERATE
-        {   /* (measuring only, feat/tessera-midi: keeps GENERATE in the link until its FM-1 page calls it) */
+        {   /* (TESSERA_MIDI_GENERATE=1 only, measuring: keeps GENERATE in the link; Tessera MIDI has no GENERATE) */
             static volatile uint8_t gen_probe;
             static volatile uint32_t gen_arg[3];   /* (all runtime values: no style folded away) */
             if (gen_probe) { gen_probe = 0; generate(gen_arg[0], m, gen_arg[1], gen_arg[2]); }

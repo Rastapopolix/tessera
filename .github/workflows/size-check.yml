@@ -74,12 +74,12 @@ jobs:
           cd ../midi && ./build.sh 2>&1 | tee "$GITHUB_WORKSPACE/midi.log"
           python tools/flash_report.py build/melodee.elf --csv "$GITHUB_WORKSPACE/midi_symbols.csv" | tee "$GITHUB_WORKSPACE/midi_flash.md"
           cp build/tessera.fwsc "$GITHUB_WORKSPACE/tessera-midi.fwsc"   # (for trying on an FM-1)
-      - name: Build Tessera MIDI without GENERATE
+      - name: Build Tessera MIDI with GENERATE (TESSERA_MIDI_GENERATE=1, off by default)
         continue-on-error: true
         env:
           MELODEE_DUAL_CORE: '1'
           TESSERA_MIDI_ONLY: '1'
-          TESSERA_MIDI_GENERATE: '0'
+          TESSERA_MIDI_GENERATE: '1'
         run: |
           git worktree add --detach ../midi0 HEAD
           cd ../midi0 && ./build.sh 2>&1 | tee "$GITHUB_WORKSPACE/midi0.log"

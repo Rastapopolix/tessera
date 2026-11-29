@@ -6,6 +6,23 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+/* the project now, into proj_wire_u, and read back as a load (was generate.c's gen_pack_now / gen_load: Tessera MIDI
+ * has no GENERATE) */
+static uint32_t rt_pack(void)
+{
+    project_capture(&proj_scratch);
+    proj_wire_gen++;
+    return tsp_pack(proj_wire_u.raw, &proj_scratch, 1);
+}
+static int rt_load(const uint8_t *raw, uint32_t len)   /* 0 loaded */
+{
+    if (!tsp_valid(raw, len)) return 1;
+    if (project_restore_runtime(&proj_scratch)) return 1;
+    tsp_restore(raw);
+    ui.force = 1;
+    return 0;
+}
+
 #if !TESSERA_MIDI_ONLY
 #error "tm_drums_test.c: build as Tessera MIDI (TESSERA_MIDI_ONLY=1)"
 #endif
@@ -320,17 +337,17 @@ static void saved(void)
     uint32_t len;
     lanes_off();
     tessera.dl[0][3].note = 42; tessera.dl[0][3].nudge = -7; tessera.dl[7][7].eucl = 5; tessera.dl[7][7].skip = 40;
-    len = gen_pack_now();
+    len = rt_pack();
     memcpy(rec, proj_wire_u.raw, len);
     lanes_off();
-    CHECK(len && !gen_load(rec, len) && tessera.dl[0][3].note == 42u && tessera.dl[0][3].nudge == -7 &&
+    CHECK(len && !rt_load(rec, len) && tessera.dl[0][3].note == 42u && tessera.dl[0][3].nudge == -7 &&
           tessera.dl[7][7].eucl == 5u && tessera.dl[7][7].skip == 40u && !tessera.dl[0][0].note,
           "saved and read back: T1's hat, T8's bell");
     lanes_off();
-    len = gen_pack_now();
+    len = rt_pack();
     memcpy(rec, proj_wire_u.raw, len);
     tessera.dl[2][1].len = 9;
-    CHECK(len && !gen_load(rec, len) && !tsp_seen.at[TSP_DLANE] && !tessera.dl[2][1].len,
+    CHECK(len && !rt_load(rec, len) && !tsp_seen.at[TSP_DLANE] && !tessera.dl[2][1].len,
           "all 0: no part saved, and a record without it reads as all 0");
 }
 
