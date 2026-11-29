@@ -4,11 +4,11 @@
  * Copyright (C) 2026 Kerem Kilic (Ellic Studio)
  * Portions Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 #if defined(TESSERA_MIDI_ONLY) && TESSERA_MIDI_ONLY
-/* Tessera MIDI: NOTES OUT's KEYS (0) and ALL (1) swapped in the stored bits, so a fresh unit, and one coming from the
- * standard build, sends the sequencer's notes (ALL); the standard build reads the swap back as its default, KEYS */
-#define SP_MIDI_OUT(v) ((v) < 2u ? (v) ^ 1u : (v))
-#else
-#define SP_MIDI_OUT(v) (v)
+/* Tessera MIDI keeps NOTES OUT in a byte of its own (favorites.factory[8][17], NOTES_OUT_TAG | KEYS / ALL / OFF; any other
+ * byte ALL), so a fresh unit, and one coming from the standard build with any choice there, sends the sequencer's notes;
+ * the standard build's bits (row 15 byte 30) stay as it left them. (tm4 swapped KEYS and ALL in those bits instead: a
+ * unit set to ALL in the standard build came up KEYS, #1112) */
+#define NOTES_OUT_TAG 0xB0u
 #endif
 /* Shared PER5 layout: each feature updates only its own fields, preserving
  * the other feature's saved preferences when either is built independently.
@@ -35,6 +35,7 @@
  * stays as it was, so older firmware keeps the ink (on black).
  * favorites.factory[8][31]: tagged NOTE LIGHTS STEP or ALL (ui.c NLIGHT_SAVED); any other byte OFF.
  * favorites.factory[8][16]: tagged NOTES THRU OFF (Tessera MIDI, midi_control.c IN_OUT_OFF_TAG); any other byte ON.
+ * favorites.factory[8][17]: Tessera MIDI's NOTES OUT, NOTES_OUT_TAG | KEYS, ALL or OFF; any other byte ALL.
  * bold: no longer used (one font weight); kept as it was saved, unless it holds the HOLD setting (panel.c). */
 typedef struct {
     uint32_t magic, palette, lowcut, zoom;
@@ -118,7 +119,13 @@ static int settings_import(persist_t *p, int n)
     p->palette = palette_to_stored(palette_from_stored(p->palette));
     settings_screen=p->favorites.factory[15][27] < 8u ? p->favorites.factory[15][27] : 0u;
     settings_autosave = p->favorites.factory[15][28] != AUTOSAVE_OFF_TAG;
-    settings_midi_out = (uint8_t)SP_MIDI_OUT(((p->favorites.factory[15][30] >> 5) & 3u) % MIDI_OUT_N);   /* (midi_out.c) */
+#if TESSERA_MIDI_ONLY
+    settings_midi_out = (uint8_t)((p->favorites.factory[8][17] & 0xF0u) == NOTES_OUT_TAG &&
+                                  (p->favorites.factory[8][17] & 15u) < MIDI_OUT_N ? p->favorites.factory[8][17] & 15u
+                                                                                   : MIDI_OUT_ALL);
+#else
+    settings_midi_out = (uint8_t)(((p->favorites.factory[15][30] >> 5) & 3u) % MIDI_OUT_N);   /* (midi_out.c) */
+#endif
     settings_clock_out = (uint8_t)(p->favorites.factory[15][30] >> 7);
     settings_cc_off = (uint8_t)((p->favorites.factory[15][24] >> 4) & 1u);   /* (midi_cc.c) */
     settings_batt_off = (uint8_t)((p->favorites.factory[15][24] >> 5) & 1u);   /* (MENU BATTERY, core.h) */
@@ -201,9 +208,15 @@ static void settings_export(persist_t *p)
         u[0] = (uint8_t)m; u[1] = (uint8_t)(m >> 8);
     }
     p->favorites.factory[15][28] = settings_autosave ? 0u : AUTOSAVE_OFF_TAG;
+#if TESSERA_MIDI_ONLY
+    p->favorites.factory[8][17] = (uint8_t)(NOTES_OUT_TAG | settings_midi_out % MIDI_OUT_N);
+    p->favorites.factory[15][30] = (uint8_t)((p->favorites.factory[15][30] & 0x7Fu) |   /* (the standard build's NOTES */
+                                             (settings_clock_out != 0u) << 7);           /* OUT bits kept) */
+#else
     p->favorites.factory[15][30] = (uint8_t)((p->favorites.factory[15][30] & 0x1Fu) |
-                                             SP_MIDI_OUT(settings_midi_out) << 5 |
+                                             settings_midi_out << 5 |
                                              (settings_clock_out != 0u) << 7);
+#endif
     p->favorites.factory[15][24] = (uint8_t)((p->favorites.factory[15][24] & ~0xF0u) | (settings_cc_off != 0u) << 4 |
                                              (settings_batt_off != 0u) << 5 | (settings_mute_q % 3u) << 6);
     p->favorites.factory[15][25] = settings_knob_swap ? KNOB_SWAP_TAG : 0u;
