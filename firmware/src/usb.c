@@ -592,7 +592,7 @@ stall:
 static void sysex_byte(uint8_t b)
 {
     static const uint8_t UBOOT_KEY[6] = {0xF0, 0x22, 0x24, 0x35, 0x7D, 0xF7};
-#ifdef FM6_RX
+#if defined(FM6_RX) && !TESSERA_MIDI_ONLY             /* (Tessera MIDI: no sounds to take in) */
     fm6_sx_byte(b);                                    /* DX7 voices, banks, parameter changes (eng_fm6.c) */
 #endif
     if (b >= 0xF8u)
@@ -662,7 +662,7 @@ static void midi_in_event(uint32_t pkt)
         return;
     }
     if (st >= 0x80u && st < 0xF8u) {
-#ifdef FM6_RX
+#if defined(FM6_RX) && !TESSERA_MIDI_ONLY
         fm6_sx_byte((uint8_t)st);                       /* abort DX7 assembly across USB packets too */
 #endif
         usb.sx_on = 0;                                 /* channel/system common also ends SysEx */

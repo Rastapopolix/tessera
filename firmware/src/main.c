@@ -383,7 +383,9 @@ static void fm1_main(void)
                 fm1_enter_uboot();
             }
         }
+#if !TESSERA_MIDI_ONLY                                  /* (Tessera MIDI: no DX7 SysEx in, usb.c) */
         fm6_service();                                  /* DX7 SysEx for FM6, a pending FM6 settings save */
+#endif
         native_relink_service();                        /* after a project load: FM6 tracks back to their user slots */
 #if MELODEE_OTA
         ed_service();                                   /* web editor SysEx */

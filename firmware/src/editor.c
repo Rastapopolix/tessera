@@ -1139,7 +1139,7 @@ static void ed_service(void)
         return;
     }
 #endif
-    if(general_sysex_frame(p,n)){ota_frame_done();return;}
+    if(!TESSERA_MIDI_ONLY && general_sysex_frame(p,n)){ota_frame_done();return;}   /* (a preset in: Tessera MIDI has none) */
     if (n < 4u || p[0] != ED_HDR0 || p[1] != ED_HDR1 || p[2] != ED_HDR2)
         return;
     ed_w.last_ms = fm1_ms;                                 /* any request keeps WATCH alive */
