@@ -726,8 +726,8 @@ static void sections()   // Cosmati's section buttons (key words on): a section'
     tap(B_HOME);
     press_section(TESS_SEC_PIECE);
     std::string p1 = page_now(), t = tabs_now();
-    CHECK(p1 == "PIECE", "PIECE: its first page (%s)", p1.c_str());
-    CHECK(t.find("CHAIN|") != std::string::npos && t.find("ENTRIES|") != std::string::npos &&
+    CHECK(p1 == "ENTRIES", "PIECE: its first page (%s)", p1.c_str());
+    CHECK(t.find("CHAIN|") != std::string::npos && t.find("PIECE|") != std::string::npos &&
               t.find("MIXER|") == std::string::npos, "..its tabs PIECE's, not GLO's (%s)", t.c_str());
     CHECK(v.lit_buttons & TESS_BTN_SECTION(TESS_SEC_PIECE), "..PIECE lit");
     press_section(TESS_SEC_PIECE);

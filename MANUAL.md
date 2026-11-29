@@ -83,21 +83,21 @@ everything automatic starts switched off.
 
 ### The long-form layers together
 
-> **In short:** PIECE plans the whole piece, CHAIN sets the section, ENTRIES picks which tracks play, ENERGY sets how
-> busy they are, and each track's FORM and generator play the notes. SONG is separate: your written patterns in order.
+> **In short:** each track's FORM and generator play the notes, ENERGY sets how busy they are, ENTRIES picks which
+> tracks play, CHAIN sets the section, and PIECE plans the whole piece. SONG is separate: your written patterns in order.
 
-Six pages shape a piece over time. Five of them work as one system, from the slowest to the fastest; SONG runs beside
+Six pages shape a piece over time. Five of them work as one system, from the smallest to the biggest; SONG runs beside
 them. Every one starts OFF, and you can use any of them alone.
 
 <p align="center"><img src="assets/gallery/layers.svg" alt="PIECE steers CHAIN, ENTRIES and ENERGY; CHAIN sets the sections of the tracks that follow it and is ENTRIES' clock; ENTRIES takes tracks out and in; ENERGY thins and fills the generators; SONG runs beside them" width="640"></p>
 
 | Layer | Where | How often it changes | What it changes | What it listens to |
 |---|---|---|---|---|
-| [PIECE](#piece-a-length-and-a-shape) | GLO > PIECE | Over the whole piece, 1 minute to 4 hours | Nothing directly: it steers CHAIN, ENTRIES and ENERGY along its shape | The CHAIN's PHRASE (it counts in phrases) and the tempo |
-| [CHAIN](#chain-one-form-for-the-project) | GLO > CHAIN | On phrase lines (4, 8 or 16 bars) | The section (A, B, C) every following track plays, and the key in B and C | PIECE: bolder new sections near its top, A at its end |
-| [ENTRIES](#entries-tracks-out-and-back-in) | GLO > ENTRIES | On phrase lines | Which tracks play: it fades or cuts them out and back in | The CHAIN's phrases and sections, each track's ROLE, PIECE (how many out) |
-| [ENERGY](#energy) | ARP > ENERGY | A slow tide of 3 to 6 minutes, and rests | How many hits the generator tracks play and how loud; how much EVOLVE changes | PIECE (the tide becomes its shape), each track's DEPTH |
 | [FORM](#form) | ARP > FORM, each track | Every EVERY bars, or on the CHAIN's phrases | The track's own sections A, B and C | The CHAIN, while the track FOLLOWs it |
+| [ENERGY](#energy) | ARP > ENERGY | A slow tide of 3 to 6 minutes, and rests | How many hits the generator tracks play and how loud; how much EVOLVE changes | PIECE (the tide becomes its shape), each track's DEPTH |
+| [ENTRIES](#entries-tracks-out-and-back-in) | GLO > ENTRIES | On phrase lines | Which tracks play: it fades or cuts them out and back in | The CHAIN's phrases and sections, each track's ROLE, PIECE (how many out) |
+| [CHAIN](#chain-one-form-for-the-project) | GLO > CHAIN | On phrase lines (4, 8 or 16 bars) | The section (A, B, C) every following track plays, and the key in B and C | PIECE: bolder new sections near its top, A at its end |
+| [PIECE](#piece-a-length-and-a-shape) | GLO > PIECE | Over the whole piece, 1 minute to 4 hours | Nothing directly: it steers CHAIN, ENTRIES and ENERGY along its shape | The CHAIN's PHRASE (it counts in phrases) and the tempo |
 | SONG | SEQ > SONG | When a row has played its repeats | Which written pattern each track plays | Nothing above: it runs beside them |
 
 **Who wins where they meet:**
@@ -112,7 +112,7 @@ them. Every one starts OFF, and you can use any of them alone.
   PIECE; with ENERGY's ARC at 0 its tide stays flat.
 - **SONG and CHAIN** both start counting at PLAY but are not linked: SONG counts pattern repeats, CHAIN counts bars. To
   keep them in step, make each SONG row last a whole number of the CHAIN's phrases.
-- **Clocks.** CHAIN, ENTRIES and PIECE change on phrase lines. ENERGY's tide runs on its own slow clock unless a PIECE
+- **Clocks.** ENTRIES, CHAIN and PIECE change on phrase lines. ENERGY's tide runs on its own slow clock unless a PIECE
   sets it.
 
 **Build it up one layer at a time:**
@@ -254,7 +254,7 @@ SAVE to save the project. *See [Saving](#saving-and-older-projects).*
 | Have every track play in the same key and follow the chords | [Harmony](#harmony-one-key-chord-and-qnt-chrd): Key link and **QNT CHRD** |
 | Turn a line, the keys or MIDI IN into arpeggios of the chords | [HARM: a harmonizer](#harm-a-harmonizer): **QNT HARM**, or FOLLOW's **HOW HARM** |
 | Make the sound move on its own | [MODS](#mods-the-modulation-cords), or hold **FX** and turn a knob ([Mod shortcut](#mod-shortcut)) |
-| Make a piece that plays for an hour and has a beginning, middle and end | [PIECE](#piece-a-length-and-a-shape), [CHAIN](#chain-one-form-for-the-project), [ENTRIES](#entries-tracks-out-and-back-in), and the [recipe](RECIPES.md#a-piece-that-plays-itself-piece-chain-and-entries) |
+| Make a piece that plays for an hour and has a beginning, middle and end | [ENTRIES](#entries-tracks-out-and-back-in), [CHAIN](#chain-one-form-for-the-project), [PIECE](#piece-a-length-and-a-shape), and the [recipe](RECIPES.md#a-piece-that-plays-itself-piece-chain-and-entries) |
 | Do big moves live with one hand | [PERF](#perf-four-macros) macros and the [recipe](RECIPES.md#one-knob-for-a-big-build-perf-macros) |
 | Mute and unmute in time with the music | MENU > **MUTES** BAR or PHRASE ([recipe](RECIPES.md#drops-that-land-on-the-bar-mutes)) |
 | Play a drum fill | Set some steps' Condition to **FILL**, then hold **GLO** + **E4** ([Condition and FILL](#a-steps-condition-and-fill)) |
@@ -283,7 +283,7 @@ SAVE to save the project. *See [Saving](#saving-and-older-projects).*
 | **SEL** | SCALES, SCL, CHORD | Quick SET: a key sets ROOT; KNOB 1 to 4 set ROOT, SCL, CHRD, VOIC |
 | **EDIT** | The sound's EDIT pages (the map of them: Page map on the sound's sheet) | With OCT- / OCT+: undo / redo |
 | **FX** | The insert and send effects | The mod amount of any knob you turn |
-| **GLO** | MIXER, [PERF](#perf-four-macros), [PIECE](#piece-a-length-and-a-shape), [CHAIN](#chain-one-form-for-the-project), [ENTRIES](#entries-tracks-out-and-back-in), [LANDSCAPE](#landscape-rain-on-water), SYSTEM, MIDI IN, MIDI OUT | Quick SET: the black keys mute T1 to T4, the white keys solo while held, D4 holds the generators' line ([HOLD](#evolve)), E4 holds [FILL](#a-steps-condition-and-fill), KNOB 1 to 4 the levels, SELECT turns the tempo, F4 taps it, PRESETS browses the sounds; with PLAY, restart from the top |
+| **GLO** | MIXER, [PERF](#perf-four-macros), [ENTRIES](#entries-tracks-out-and-back-in), [CHAIN](#chain-one-form-for-the-project), [PIECE](#piece-a-length-and-a-shape), [LANDSCAPE](#landscape-rain-on-water), SYSTEM, MIDI IN, MIDI OUT | Quick SET: the black keys mute T1 to T4, the white keys solo while held, D4 holds the generators' line ([HOLD](#evolve)), E4 holds [FILL](#a-steps-condition-and-fill), KNOB 1 to 4 the levels, SELECT turns the tempo, F4 taps it, PRESETS browses the sounds; with PLAY, restart from the top |
 | **SAVE** | USER (ready to save the sound), PROJECT, PRESETS | Save the project to its slot (as SAVE + REC) |
 | **REC** | Records the selected track until REC again (see [Recording live](#recording-live)) | Capture or print the last bars (see [Print and keep](#print-and-keep)) |
 | **OCT+** | On HOME: octave up. Elsewhere Enter: the row, slot, note or mod under the cursor, the action picked; where there is nothing to enter, nothing (the sheet is a hold) | The page's sheet; a page without one says NO SHEET (its second knobs are on OCT- held: see [The GEN layer](#the-gen-layer)) |
@@ -1397,119 +1397,6 @@ FORM strings mutated phrases into a short song form of sections A, B and C, each
 - Until you set it, a track follows when its own FORM is OFF and keeps its own when it has one.
 - After a SKIP, the track catches up. It never skips twice running.
 
-### PIECE: a length and a shape
-
-<p><a href="https://youtu.be/qJ7HkkqsA9w"><img src="assets/guides/r-piece.png" width="240" alt="Video: A piece with a shape"></a></p> <!-- guide videos -->
-
-> **In short:** tell Tessera how long the piece should be and its shape (an arch, waves, a slow rise), and it steers
-> ENERGY, CHAIN and ENTRIES to follow it: an intro, a build, a peak and an ending, with nobody at the controls.
-
-**GLO > PIECE** plans the whole piece: how long it lasts, and the shape it takes, sparse to full and back. It adds no
-system of its own; it steers ENERGY, [CHAIN](#chain-one-form-for-the-project) and
-[ENTRIES](#entries-tracks-out-and-back-in) along the shape.
-
-<p align="center"><img src="assets/gallery/glo_piece.png" alt="PIECE page: knobs LNGT 20 MIN, SHP ARCH, PEAK 62%, END STOP above an arch curve with a line at the current place; 20:00 LEFT" width="240"></p>
-
-| Knob | Setting | What it does |
-|---|---|---|
-| 1 | **LENGTH** | FREE (the default: nothing planned, nothing changes), or 1 minute to 4 hours. |
-| 2 | **SHAPE** | The piece's shape (see below). |
-| 3 | **PEAK** (10–90 %) or **COUNT** (2–8) | PEAK: where ARCH, PLATEAU and VALLEY have their centre. COUNT: WAVES' swells, BUILDS' builds, STEPS' terraces. |
-| 4 | **END** | What happens at the end, on a phrase line (see below). |
-
-| SHAPE | How it goes |
-|---|---|
-| **ARCH** | Up to PEAK, down to the end. |
-| **RISE** | A build to the end. |
-| **FALL** | Starts full and dissolves. |
-| **PLATEAU** | Up, held round PEAK, down. |
-| **VALLEY** | Full, thin round PEAK, full. |
-| **WAVES** | COUNT swells. |
-| **BUILDS** | COUNT rises, each dropped at once. |
-| **STEPS** | The arch in COUNT terraces. |
-| **FLAT** | Steady. |
-| **USER** | Your own, from eight points (see below). |
-
-Every shape but RISE and FALL begins and ends sparse: an intro and an outro.
-
-| END | What happens |
-|---|---|
-| **STOP** | The tracks fade out, the tails ring, then it stops. |
-| **LOOP** | The same piece again from the top. |
-| **NEW** | New SEEDs: a new piece. |
-| **FREE** | It carries on, unplanned, until STOP. |
-
-**Drawing a USER shape.** With SHAPE at USER, hold **OCT-**. **KNOB 1** picks one of its eight points (drawn bigger on
-the shape), and **KNOB 2** sets its level (0–100 %). The eight sit evenly along the piece, and the shape stays in view
-while you draw it.
-
-**The picture** shows the shape, where the piece is while playing, and the time left.
-
-**Time, not bars.** The piece is counted in the time played since PLAY. A tempo change, a TEMPO mod or an outside clock
-that drifts never jumps it to another place in its shape. It lasts its LENGTH whatever the tempo; a faster tempo plays
-more bars.
-
-**What a set LENGTH steers:**
-
-- **ENERGY:** its tide is the shape (ARC is how far it swings, LEVEL sets its middle). RESTS' rests grow shorter in the
-  shape's upper half, and none comes at its top: the climax plays on.
-- **ENTRIES:** keeps out as many tracks as the shape is low, of the most ENTRIES allows, one change a phrase. So the
-  piece layers in, thins and fills, and layers out at its end. At ENTRIES 0 no track moves.
-- **CHAIN:** new sections depart further near the top (up to +20 CONTR). The last 15 % of the piece (12 phrases at
-  most) stays on A, its home.
-- **The ending:** in the last 5 %, the generators' notes are drawn more and more to the key's root and fifth (up to half
-  of them at the very end, a note at most two semitones away), so the piece resolves home.
-
-The piece comes from the tracks' SEEDs, so PLAY plays it again the same.
-
-### CHAIN: one form for the project
-
-<p><a href="https://youtu.be/PvcYgkPKN3E"><img src="assets/guides/r-chain.png" width="240" alt="Video: One form for all"></a></p> <!-- guide videos -->
-
-> **In short:** CHAIN makes all the tracks change section together, so the whole project moves from A to B at once,
-> like a band going into the chorus.
-
-**GLO > CHAIN** gives the whole project one FORM, so the tracks' sections line up. On each phrase line the CHAIN moves
-to its next letter, and every generator track that FOLLOWs moves to its own A, B or C at the same moment (made by its
-CONTR the first time, recalled after, varied by its DEVELOP). Phrases are counted in bars from PLAY, so a change always
-lands on a downbeat, whatever each track's DIV.
-
-<p align="center"><img src="assets/gallery/glo_chain.png" alt="CHAIN page: knobs FORM ABAC, PHRS 8 BAR, WNDR 30%, NOW C above blocks A B A C, C playing, for tracks T1 and T2" width="240"></p>
-
-| Knob | Setting | What it does |
-|---|---|---|
-| 1 | **FORM** | OFF, AB, ABAC, ABCB, AABA, ABCA or AABC. OFF (the default): every track as set, nothing changes. |
-| 2 | **PHRASE** | 4, 8 or 16 bars a phrase. |
-| 3 | **WANDER** (0–100 %) | 0 plays the FORM as written, round and round. Turned up, the next letter is more often chosen than read. |
-| 1 to 4, OCT- held | **REPEAT** (1 to 8 phrases) | How many phrases each place in the FORM plays. ABAC with A at 2 and C at 3 plays A A B A C C C, then again. |
-
-**The picture** shows the places as blocks as long as their repeats, the one playing filled with its phrases along the
-foot, and the tracks that follow.
-
-**WANDER keeps a shape:**
-
-- A is home, and comes back the longer the music is away.
-- A letter not heard yet comes only after a return to A.
-- A letter plays twice running only if the FORM has it twice (AABA).
-- A chosen letter plays its first place's REPEAT.
-- Each phrase further from A makes the next new section a little more different (up to +30 on its CONTR).
-- The choices come from the tracks' SEEDs, so PLAY plays the same piece again.
-
-**A following track:** its own EVERY waits (the CHAIN's phrases are its sections), and FLOURISH plays on the CHAIN's
-last beat.
-
-#### A key for each section
-
-SCL's last rows, **Key in B** and **Key in C** (KEY B, KEY C: −12 to +12 semitones, 0 the default), move the key while
-the CHAIN plays its B or C. For example, +5 takes B a fourth up, +7 a fifth, −2 a tone down. A is always the key as
-set.
-
-- Every track that follows the CHAIN moves, its scale with it, on the phrase line.
-- Melodic STEP tracks move too (unless set OWN). Drum tracks and OWN tracks never move.
-- A SKIP holds the track's key with its section.
-- ROOT and TRN stay as set, so STOP is back in A's key.
-- Saved with the project.
-
 ### ENTRIES: tracks out and back in
 
 <p><a href="https://youtu.be/7zB8198DHy4"><img src="assets/guides/r-entries.png" width="240" alt="Video: Tracks out and in"></a></p> <!-- guide videos -->
@@ -1517,7 +1404,7 @@ set.
 > **In short:** ENTRIES arranges the piece for you by taking tracks out and bringing them back in on phrase lines, in
 > a musical order (the bass comes in first, the melody leaves first). You can still mute and unmute by hand.
 
-**GLO > ENTRIES** lets tracks drop out and come back on the CHAIN's phrase lines, so a piece thins and fills over
+**GLO > ENTRIES** lets tracks drop out and come back on the [CHAIN](#chain-one-form-for-the-project)'s phrase lines, so a piece thins and fills over
 time without a hand on the mutes. It works on every track, STEP tracks too, with the CHAIN's FORM on or OFF (OFF:
 phrases of the CHAIN's PHRASE, a section every 4 phrases).
 
@@ -1590,6 +1477,119 @@ first.
 - While OCT- is held, the picture shows each track's ORDER in place of its role.
 - A project saved with two tracks on one number keeps them, and they take turns.
 - ORDER is saved with the project. A project from before it loads as AUTO.
+
+### CHAIN: one form for the project
+
+<p><a href="https://youtu.be/PvcYgkPKN3E"><img src="assets/guides/r-chain.png" width="240" alt="Video: One form for all"></a></p> <!-- guide videos -->
+
+> **In short:** CHAIN makes all the tracks change section together, so the whole project moves from A to B at once,
+> like a band going into the chorus.
+
+**GLO > CHAIN** gives the whole project one FORM, so the tracks' sections line up. On each phrase line the CHAIN moves
+to its next letter, and every generator track that FOLLOWs moves to its own A, B or C at the same moment (made by its
+CONTR the first time, recalled after, varied by its DEVELOP). Phrases are counted in bars from PLAY, so a change always
+lands on a downbeat, whatever each track's DIV.
+
+<p align="center"><img src="assets/gallery/glo_chain.png" alt="CHAIN page: knobs FORM ABAC, PHRS 8 BAR, WNDR 30%, NOW C above blocks A B A C, C playing, for tracks T1 and T2" width="240"></p>
+
+| Knob | Setting | What it does |
+|---|---|---|
+| 1 | **FORM** | OFF, AB, ABAC, ABCB, AABA, ABCA or AABC. OFF (the default): every track as set, nothing changes. |
+| 2 | **PHRASE** | 4, 8 or 16 bars a phrase. |
+| 3 | **WANDER** (0–100 %) | 0 plays the FORM as written, round and round. Turned up, the next letter is more often chosen than read. |
+| 1 to 4, OCT- held | **REPEAT** (1 to 8 phrases) | How many phrases each place in the FORM plays. ABAC with A at 2 and C at 3 plays A A B A C C C, then again. |
+
+**The picture** shows the places as blocks as long as their repeats, the one playing filled with its phrases along the
+foot, and the tracks that follow.
+
+**WANDER keeps a shape:**
+
+- A is home, and comes back the longer the music is away.
+- A letter not heard yet comes only after a return to A.
+- A letter plays twice running only if the FORM has it twice (AABA).
+- A chosen letter plays its first place's REPEAT.
+- Each phrase further from A makes the next new section a little more different (up to +30 on its CONTR).
+- The choices come from the tracks' SEEDs, so PLAY plays the same piece again.
+
+**A following track:** its own EVERY waits (the CHAIN's phrases are its sections), and FLOURISH plays on the CHAIN's
+last beat.
+
+#### A key for each section
+
+SCL's last rows, **Key in B** and **Key in C** (KEY B, KEY C: −12 to +12 semitones, 0 the default), move the key while
+the CHAIN plays its B or C. For example, +5 takes B a fourth up, +7 a fifth, −2 a tone down. A is always the key as
+set.
+
+- Every track that follows the CHAIN moves, its scale with it, on the phrase line.
+- Melodic STEP tracks move too (unless set OWN). Drum tracks and OWN tracks never move.
+- A SKIP holds the track's key with its section.
+- ROOT and TRN stay as set, so STOP is back in A's key.
+- Saved with the project.
+
+### PIECE: a length and a shape
+
+<p><a href="https://youtu.be/qJ7HkkqsA9w"><img src="assets/guides/r-piece.png" width="240" alt="Video: A piece with a shape"></a></p> <!-- guide videos -->
+
+> **In short:** tell Tessera how long the piece should be and its shape (an arch, waves, a slow rise), and it steers
+> ENERGY, CHAIN and ENTRIES to follow it: an intro, a build, a peak and an ending, with nobody at the controls.
+
+**GLO > PIECE** plans the whole piece: how long it lasts, and the shape it takes, sparse to full and back. It adds no
+system of its own; it steers ENERGY, [CHAIN](#chain-one-form-for-the-project) and
+[ENTRIES](#entries-tracks-out-and-back-in) along the shape.
+
+<p align="center"><img src="assets/gallery/glo_piece.png" alt="PIECE page: knobs LNGT 20 MIN, SHP ARCH, PEAK 62%, END STOP above an arch curve with a line at the current place; 20:00 LEFT" width="240"></p>
+
+| Knob | Setting | What it does |
+|---|---|---|
+| 1 | **LENGTH** | FREE (the default: nothing planned, nothing changes), or 1 minute to 4 hours. |
+| 2 | **SHAPE** | The piece's shape (see below). |
+| 3 | **PEAK** (10–90 %) or **COUNT** (2–8) | PEAK: where ARCH, PLATEAU and VALLEY have their centre. COUNT: WAVES' swells, BUILDS' builds, STEPS' terraces. |
+| 4 | **END** | What happens at the end, on a phrase line (see below). |
+
+| SHAPE | How it goes |
+|---|---|
+| **ARCH** | Up to PEAK, down to the end. |
+| **RISE** | A build to the end. |
+| **FALL** | Starts full and dissolves. |
+| **PLATEAU** | Up, held round PEAK, down. |
+| **VALLEY** | Full, thin round PEAK, full. |
+| **WAVES** | COUNT swells. |
+| **BUILDS** | COUNT rises, each dropped at once. |
+| **STEPS** | The arch in COUNT terraces. |
+| **FLAT** | Steady. |
+| **USER** | Your own, from eight points (see below). |
+
+Every shape but RISE and FALL begins and ends sparse: an intro and an outro.
+
+| END | What happens |
+|---|---|
+| **STOP** | The tracks fade out, the tails ring, then it stops. |
+| **LOOP** | The same piece again from the top. |
+| **NEW** | New SEEDs: a new piece. |
+| **FREE** | It carries on, unplanned, until STOP. |
+
+**Drawing a USER shape.** With SHAPE at USER, hold **OCT-**. **KNOB 1** picks one of its eight points (drawn bigger on
+the shape), and **KNOB 2** sets its level (0–100 %). The eight sit evenly along the piece, and the shape stays in view
+while you draw it.
+
+**The picture** shows the shape, where the piece is while playing, and the time left.
+
+**Time, not bars.** The piece is counted in the time played since PLAY. A tempo change, a TEMPO mod or an outside clock
+that drifts never jumps it to another place in its shape. It lasts its LENGTH whatever the tempo; a faster tempo plays
+more bars.
+
+**What a set LENGTH steers:**
+
+- **ENERGY:** its tide is the shape (ARC is how far it swings, LEVEL sets its middle). RESTS' rests grow shorter in the
+  shape's upper half, and none comes at its top: the climax plays on.
+- **ENTRIES:** keeps out as many tracks as the shape is low, of the most ENTRIES allows, one change a phrase. So the
+  piece layers in, thins and fills, and layers out at its end. At ENTRIES 0 no track moves.
+- **CHAIN:** new sections depart further near the top (up to +20 CONTR). The last 15 % of the piece (12 phrases at
+  most) stays on A, its home.
+- **The ending:** in the last 5 %, the generators' notes are drawn more and more to the key's root and fifth (up to half
+  of them at the very end, a note at most two semitones away), so the piece resolves home.
+
+The piece comes from the tracks' SEEDs, so PLAY plays it again the same.
 
 ### LANDSCAPE: rain on water
 
@@ -3443,7 +3443,7 @@ The **GEN layer** is the second set of knobs under OCT- held, and the **GEN shee
 **Generator**. Something that writes notes for you, in your scale and at the track's DIV. Tessera has thirteen.
 Every generator is also a mod source.
 
-**GLO** (global). The button for the whole project: MIXER, PERF, PIECE, CHAIN, ENTRIES, LANDSCAPE, SYSTEM (voice
+**GLO** (global). The button for the whole project: MIXER, PERF, ENTRIES, CHAIN, PIECE, LANDSCAPE, SYSTEM (voice
 BUDGET, CPU, tuning), MIDI IN (input, DRUM channel, ROUT, clock source), MIDI OUT. Held, it gives the performance keys
 (mutes, solos, FILL, levels, tempo); on MIXER, PERF and LANDSCAPE the keys are those without holding it.
 
@@ -3589,7 +3589,7 @@ steps; **PATTERNS** picks which plays, and **SONG** lines them up.
 
 **PERF**. GLO > PERF: four macro knobs, and MOD DEPTH on its sheet. [MANUAL](#perf-four-macros)
 
-**PHRASE**. A group of bars (4, 8 or 16, the CHAIN's PHRASE). CHAIN, ENTRIES and PIECE change on phrase lines.
+**PHRASE**. A group of bars (4, 8 or 16, the CHAIN's PHRASE). ENTRIES, CHAIN and PIECE change on phrase lines.
 
 **PHYS**. The engine for physical models: bars and bells, plucked and bowed strings, drum heads.
 
