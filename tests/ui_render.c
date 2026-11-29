@@ -2244,7 +2244,7 @@ static void setup(int s)
     }
     case S_SCL_PEEK: lys.snd = 0; brw.on = 0; go_title("ENV"); ui.layer = LAYER_SCL; break;
     case S_SCL_ACTIVE: go_home(); ui.layer = LAYER_SCL; TSEL->p[P_ROOT] = 3; TSEL->p[P_SCALE] = 2; ui.hot_col = 1; ui.hot_t = 30; break;
-    case S_LAYER_HINT: go_page(GR_LAND); ui.msg_t = 0; layer_tap(LAYER_GLO); break;   /* (to PIECE: the hint) */
+    case S_LAYER_HINT: go_page(GR_LAND); ui.msg_t = 0; layer_tap(LAYER_GLO); break;   /* (the hint) */
     /* NAME (ui_name.c): USER SAVE prefilled; a letter cycling (RS: S, R next); 123 on a project; an empty project name
      * (the placeholder); 12 of the widest letters, the cursor past them; playing (OCT+ dim) */
     case S_NAME_USER: song.playing = 0; go_page(GR_USER); ui.uslot = 6; name_open(NK_USER_SAVE, 6); break;

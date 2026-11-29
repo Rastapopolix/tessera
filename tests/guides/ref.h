@@ -137,7 +137,7 @@ static const gstep_t G_PIECE[] = {
     {0, 0, 0, 0, 0, "PIECE plans a whole piece: how long it lasts, and its shape"},
     {3500, 6500, 200, "GLO", "OPEN MIXER", "Tap GLO: MIXER"},
     {10000, 13000, 200, "GLO", "PERF", "Tap GLO again: PERF"},
-    {16500, 19500, 200, "GLO", "PIECE", "Once more: PIECE"},
+    {16500, 19500, 1500, "SELECT", "PIECE", "Turn SELECT: on to PIECE", 3},
     {23000, 26000, 5000, "KNOB 1", "LENGTH UP", "Turn KNOB 1, LENGTH: from FREE, 1 minute, up to 4 hours", 40},
     {33500, 35000, 4000, "KNOB 1", "FREE", "Back down to FREE for now: nothing planned", -60},
     {43000, 45000, 7000, "KNOB 2", "SHAPES", "Turn KNOB 2, SHAPE: ARCH, RISE, FALL, PLATEAU, VALLEY, WAVES...", 5},

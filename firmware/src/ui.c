@@ -749,7 +749,7 @@ static uint32_t fam_pages(uint32_t fam, uint8_t *pg);
 /* A front end's own section buttons (Cosmati's shell, tess_core_key_words on; tess_core.h TESS_SEC_*): the pages
  * grouped by what they do, not by the FM-1 button they share. GEN: the generator, NOTES, ARP, PATTERN, MOTION; SOUND:
  * PRESETS (the sound browser, SAVE's too: Theo 2026-11-27), the engine's pages, then ENV's; MOD: LFO's family (MODS, MATRIX, LFOs, ORGANIC); FX; SHAPE: EVOLVE .. ENERGY; PIECE:
- * PIECE, CHAIN, ENTRIES, LANDSCAPE, PATTERNS, SONG; MIX: MIXER, PERF; SCALE: SCL's family; SETUP: TEMPO, SYSTEM, MIDI
+ * ENTRIES, CHAIN, PIECE, LANDSCAPE, PATTERNS, SONG; MIX: MIXER, PERF; SCALE: SCL's family; SETUP: TEMPO, SYSTEM, MIDI
  * IN / OUT. HOME and SAVE stay the FM-1's. While on, a section's pages are the footer's tabs and what SELECT turns
  * (fam_pages of FAM_CS + the section); the page list, its families and the FM-1's buttons are unchanged */
 enum { UI_SEC_GEN, UI_SEC_SOUND, UI_SEC_MOD, UI_SEC_FX, UI_SEC_SHAPE, UI_SEC_PIECE, UI_SEC_MIX, UI_SEC_SCALE,

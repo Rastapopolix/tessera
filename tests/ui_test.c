@@ -1375,8 +1375,9 @@ static int test_page_order(void)
         if (str_eq(MI_NAME[i], "NOTES OUT")) menu |= 1;
         if (str_eq(MI_NAME[i], "MIDI OUT")) menu |= 2;
     }
-    return check("pages: DRUM HIT right after NOTES, GLO: MIXER first, then PERF; LANDSCAPE after ENTRIES, before SYSTEM; menu row NOTES OUT",
-                 hit == notes + 1u && entries + 1u == glob && glob + 1u == sysp &&
+    return check("pages: DRUM HIT right after NOTES, GLO: MIXER first, then PERF; the long form ENTRIES, CHAIN, PIECE, LANDSCAPE, then SYSTEM; menu row NOTES OUT",
+                 hit == notes + 1u && str_eq(PAGES[entries + 1u].title, "CHAIN") &&
+                 str_eq(PAGES[entries + 2u].title, "PIECE") && entries + 3u == glob && glob + 1u == sysp &&
                  PAGES[glo1].graph == GR_TRK && glo1 + 1u == perf && menu == 1);
 }
 static int test_cords_page(void)
@@ -4593,7 +4594,7 @@ static int test_product_ux(void)
         press(B_GLO);
         ok &= cur_page()->graph == GR_TRK;            /* (one more: back to MIXER) */
     }
-    bad += check("GLO cycles MIXER > PERF > PIECE > CHAIN > ENTRIES > LANDSCAPE > SYSTEM > MIDI IN > MIDI OUT > MIXER (this look's visible pages)", ok);
+    bad += check("GLO cycles MIXER > PERF > ENTRIES > CHAIN > PIECE > LANDSCAPE > SYSTEM > MIDI IN > MIDI OUT > MIXER (this look's visible pages)", ok);
     go_title("PIECE");                            /* the planner: LENGTH, SHAPE, PEAK / COUNT, END; USER, OCT- held: a
                                                    * point (KNOB 1), its level (KNOB 2) */
     turn(EN_K1, 2); turn(EN_K2, 5); turn(EN_K3, 1); turn(EN_K4, 1);
@@ -5932,11 +5933,11 @@ static int test_tempo_select(void)
     int bad = 0, ok;
     ui_power_on();
     stop_transport();
-    go_title("PIECE");
+    go_title("ENTRIES");
     turn(EN_SELECT, 1);
     ok = song.g[G_BPM] == 120 && str_eq(cur_page()->title, "CHAIN");
     turn(EN_SELECT, 1);
-    ok &= str_eq(cur_page()->title, "ENTRIES");
+    ok &= str_eq(cur_page()->title, "PIECE");
     turn(EN_SELECT, 1);
     ok &= str_eq(cur_page()->title, "SYSTEM");
     turn(EN_SELECT, 1);
@@ -5949,7 +5950,7 @@ static int test_tempo_select(void)
     ok &= str_eq(cur_page()->title, "MIDI IN");
     go_title("MIXER");
     turn(EN_SELECT, -1);
-    bad += check("SELECT on GLO: PIECE -> CHAIN -> ENTRIES -> SYSTEM -> MIDI IN -> MIDI OUT, stops at both ends; the BPM untouched",
+    bad += check("SELECT on GLO: ENTRIES -> CHAIN -> PIECE -> SYSTEM -> MIDI IN -> MIDI OUT, stops at both ends; the BPM untouched",
                  ok && str_eq(cur_page()->title, "MIXER") && song.g[G_BPM] == 120);
     go_title("NOTES");
     cursor_set(4);
@@ -6607,13 +6608,13 @@ static int test_quick_layers(void)
         ok &= !flash && !ui.home && (LB[i] == B_GLO ? cur_page()->graph == GR_TRK :
                                      LB[i] == B_SCL ? cur_page()->fam == FAM_SCL : str_eq(cur_page()->title, "EDIT 1"));
         if (LB[i] == B_GLO) {                     /* MIXER, PERF: the keys are GLO's already, no hint;
-                                                   * PIECE: the hint (LANDSCAPE moved after ENTRIES, still no hint there) */
+                                                   * ENTRIES: the hint (LANDSCAPE, further on, still no hint there) */
             uint32_t n, m = MELODEE_LOOK ? 2u : 1u;   /* (PERF: the Mono look's) */
             hint &= !msg_is(HINT[i]);
             for (n = 1; n <= m; n++) {
                 frames(400);                      /* (past the double tap) */
                 press(B_GLO);
-                hint &= n < m ? !msg_is(HINT[i]) : msg_is(HINT[i]) && str_eq(cur_page()->title, "PIECE");
+                hint &= n < m ? !msg_is(HINT[i]) : msg_is(HINT[i]) && str_eq(cur_page()->title, "ENTRIES");
             }
         } else {
             hint &= msg_is(HINT[i]);
