@@ -2595,7 +2595,11 @@ static void mo_pic_arp(const track_t *t)
 {
     static const uint8_t DEF[3] = {48, 52, 55};
     uint8_t base[16], seq[16];
+#if TESSERA_MIDI_ONLY
+    uint32_t nb = t->nheld ? t->nheld : 3u, n = 0, i, j, oct = (uint32_t)clamp(t->p[P_AOCT], 1, 8), mode = (uint32_t)t->p[P_AMODE];
+#else
     uint32_t nb = t->nheld ? t->nheld : 3u, n = 0, o, i, j, oct = (uint32_t)clamp(t->p[P_AOCT], 1, 4), mode = (uint32_t)t->p[P_AMODE];
+#endif
     int32_t lo = 127, hi = 0, w, bw;
     char b[32];
     if (nb > 16u) nb = 16u;
@@ -2603,6 +2607,18 @@ static void mo_pic_arp(const track_t *t)
     if (mode != 5u)                                     /* (ORD: as played; the others from the lowest) */
         for (i = 1; i < nb; i++)
             for (j = i; j > 0 && base[j - 1] > base[j]; j--) { uint8_t x = base[j]; base[j] = base[j - 1]; base[j - 1] = x; }
+#if TESSERA_MIDI_ONLY
+    {   /* (Tessera MIDI: the arp's own list, OCT to 8 in OCT MODE's order, and its MODE's order: arp_tm.c; the random
+         * ones as one of their orders) */
+        uint8_t full[ARP_LMAX];
+        uint32_t len = arp_list(t, song.sel, base, nb, full), cyc = len > 1u && (mode == 3u || mode == 7u || mode == 12u ||
+                       mode == 13u) ? 2u * len - 2u : len;
+        for (n = 0; n < cyc && n < 16u; n++)
+            seq[n] = full[mode == 4u || mode == 8u || mode == 9u ? n : arp_pick(t, song.sel, len, n, mode)];
+        if (mode == 4u || mode == 8u || mode == 9u)
+            for (i = n; i > 1u; i--) { j = (i * 7u + 3u) % i; uint8_t x = seq[i - 1u]; seq[i - 1u] = seq[j]; seq[j] = x; }
+    }
+#else
     for (o = 0; o < oct; o++)
         for (i = 0; i < nb && n < 16u; i++) seq[n++] = (uint8_t)clamp(base[i] + 12 * (int32_t)o, 0, 127);
     if (mode == 2u || mode == 7u)                       /* DN; DNUP from the top */
@@ -2615,6 +2631,7 @@ static void mo_pic_arp(const track_t *t)
         for (i = n; i > 1u; i--) { j = (i * 5u + 1u) % i; uint8_t x = seq[i - 1u]; seq[i - 1u] = seq[j]; seq[j] = x; }
         for (i = 0, j = n; i < j && n < 16u; i++) seq[n++] = seq[i];
     }
+#endif
     for (i = 0; i < n; i++) { lo = seq[i] < lo ? seq[i] : lo; hi = seq[i] > hi ? seq[i] : hi; }
     w = n ? 116 / (int32_t)n : 116;
     bw = w - 1 < 10 ? w - 1 : 10;
@@ -2634,6 +2651,30 @@ static void mo_pic_arp(const track_t *t)
     fmt_int(b + 1, (int32_t)oct);
     mo_textr(b, 118, 56, MO_DIM);
 }
+#if TESSERA_MIDI_ONLY
+/* ARP SEQ: the arp's steps, a block a step at its offset's height (+24 at the top, -24 at the bottom), a REST a line
+ * at the foot, an accent a tick above; the step being edited in ink, the rest dim; past LEN a dot. STEP and LEN above */
+static void mo_pic_arpseq(void)
+{
+    const tess_arp_t *a = &tessera.ar[song.sel % TESSERA_TRACKS];
+    uint32_t sel = tessera.ar_sel[song.sel % TESSERA_TRACKS] % TESS_AS_N, i;
+    char b[16];
+    for (i = 0; i < TESS_AS_N; i++) {
+        int32_t x = 2 + 7 * (int32_t)i, y = 83 - a->note[i] * 15 / 24;
+        uint16_t c = i == sel ? MO_INK : MO_DIM;
+        if (a->len && i >= a->len) { mo_px(x + 2, 99, c); continue; }
+        if (a->note[i] == TESS_AS_REST) { mo_hl(x, 99, 5, c); continue; }
+        mo_fill(x, y, 5, 3, c);
+        if (a->fl[i] & TESS_AS_ACC) mo_hl(x, y - 3, 5, c);
+        if (a->fl[i] & TESS_AS_RAT) mo_hl(x + 1, y + 4, (int32_t)(a->fl[i] & TESS_AS_RAT) + 1, c);   /* (RATCH: its count) */
+    }
+    str_cpy(b, "STEP ", 6);
+    fmt_int(b + 5, (int32_t)sel + 1);
+    mo_text(b, 2, 56, MO_INK);
+    if (a->len) { str_cpy(b, "LEN ", 5); fmt_int(b + 4, a->len); } else str_cpy(b, "LEN OFF", 8);
+    mo_textr(b, 118, 56, a->len ? MO_INK : MO_DIM);
+}
+#endif
 /* FX: what the effect does (its hint), its wave (moved by MIX, CHAOS: dim when OFF or dry), and a foot; the send
  * pages: where the signal goes, in words. DRIVE: one cycle of a half-scale sine through fx_drive's own curve (DRV
  * its gain into the soft clip, FOLD the blend into the triangle folder, the make-up gain after), so DRV rounds the
@@ -3098,6 +3139,9 @@ static void mo_picture(void)
         }
 #endif
         if (pic == 3u) { mo_pic_filter(cut, res, type); return; }
+#if TESSERA_MIDI_ONLY
+        if (pic == 5u && ar_page(pg) && pg->id[0] == TXID_AR_STEP) { mo_pic_arpseq(); return; }
+#endif
         if (pic == 5u) { mo_pic_arp(t); return; }
         if (pic == 9u) { mo_pic_fx(); return; }
     }

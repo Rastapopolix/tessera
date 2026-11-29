@@ -213,9 +213,27 @@ static uint32_t midi_map(const track_t *t, uint32_t note)
 /* bit tr: track tr's HOLD chord was stopped by the external transport (seq_stop): it waits for Start / Continue or a
  * new key. Any other latched chord plays on at the local tempo while the transport is stopped, as held keys do */
 static uint8_t arp_wait;
+#if TESSERA_MIDI_ONLY
+static uint8_t ar_spos[NTRK];                   /* arp_tm.c: the arp step next */
+static uint32_t ar_skip[NTRK];                  /* .. the rests since the note order began (arp_idx counts them too:
+                                                 * SWG alternates on every step) */
+static void arp_restart(track_t *t, uint32_t tr)   /* the order and the arp steps from the top (not the time) */
+{
+    t->arp_idx = 0xFFFFFFFFu;
+    ar_skip[tr] = 0;
+    ar_spos[tr] = 0;
+}
+#endif
 static void arp_add(track_t *t, uint32_t note)
 {
     uint32_t i;
+#if TESSERA_MIDI_ONLY
+    uint32_t tr = trk_index(t);
+    if (tr < TESSERA_TRACKS && tessera.ar[tr].restart == TESS_AR_CHORD && t->nheld && t->arp_phys) {
+        for (i = 0; i < t->nheld && t->held[i] != note; i++) {}
+        if (i == t->nheld) arp_restart(t, tr);          /* RESTART CHORD: a new note, the order from the top */
+    }
+#endif
     arp_wait &= (uint8_t)~(1u << trk_index(t));
     if (t->p[P_AHOLD] && t->arp_phys == 0u)
         t->nheld = 0;                               /* new chord replaces the latched one */
@@ -228,6 +246,9 @@ static void arp_add(track_t *t, uint32_t note)
     if (t->nheld == 1u) {
         t->arp_pos = 0xFFFFFFF;                     /* fire on this block */
         t->arp_idx = 0xFFFFFFFFu;
+#if TESSERA_MIDI_ONLY
+        arp_restart(t, trk_index(t));
+#endif
     }
 }
 
@@ -340,6 +361,7 @@ static uint32_t arp_rand(const track_t *t, uint32_t salt)
     uint32_t tr = trk_index(t);
     return tr < TESSERA_TRACKS ? seq_hum_draw(tr, arp_draws[tr]++, salt) : rng();
 }
+#if !TESSERA_MIDI_ONLY
 /* RND1's order: one shuffle of the note list from the track's SEED and the notes themselves, kept while they stay the
  * same (a held note added or let go, OCT, ORDER or the SEED turned: a new one). The same notes on the same SEED
  * shuffle the same way, so PLAY replays it. */
@@ -365,7 +387,11 @@ static void arp_shuffle_once(const track_t *t, uint32_t *list, uint32_t len)
     for (i = 0; i < len; i++) tmp[i] = list[arp_once[tr][i]];
     for (i = 0; i < len; i++) list[i] = tmp[i];
 }
+#endif
 static void cap_gen(const track_t *t, uint32_t note, uint32_t vel, uint32_t dur);
+#if TESSERA_MIDI_ONLY
+#include "arp_tm.c"                                 /* Tessera MIDI's arp: FAST, the arp steps, more MODEs, FROM */
+#else
 static void arp_step(track_t *t, uint32_t n, uint32_t gate_n)
 {
     uint32_t period, cnt, list[64], len = 0, i, j, o;
@@ -471,6 +497,7 @@ static void arp_step(track_t *t, uint32_t n, uint32_t gate_n)
     }
 }
 
+#endif
 static void arp_tick(track_t *t, uint32_t n) { arp_step(t, n, n); }
 
 /* -------------------------------------------------------- note input --- */
@@ -1504,6 +1531,9 @@ static void seq_advance(uint32_t n)
         beat_pos -= beat;
         beat_n = (beat_n + 1u) & 3u;
         if (!beat_n) bar_n++;
+#if TESSERA_MIDI_ONLY
+        if (!beat_n) ar_bar = 0xFFFFFFFFu;         /* (arp_tm.c: RESTART BAR) */
+#endif
         if(song.playing && click_wanted())click_req=beat_n?1:2;
     }
 }

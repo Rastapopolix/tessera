@@ -3627,6 +3627,14 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
         return x == TX_DL_CHANCE ? 100 - (int32_t)d->skip : x == TX_DL_NUDGE ? d->nudge : (int32_t)(&d->note)[x - TX_DL_NOTE];
     }
     case TX_ET_CELLA: case TX_ET_CELLB: case TX_ET_CELLC: return tessera.et_grid[x - TX_ET_CELLA] >> (2u * tr) & 3u;
+    case TX_AR_FAST: case TX_AR_OCTM: case TX_AR_RESTART: case TX_AR_SRC: case TX_AR_LEN:
+        return (&tessera.ar[tr].fast)[x - TX_AR_FAST];
+    case TX_AR_STEP: return tessera.ar_sel[tr] % TESS_AS_N + 1;
+    case TX_AR_NOTE: return tessera.ar[tr].note[tessera.ar_sel[tr] % TESS_AS_N];
+    case TX_AR_RATCH: case TX_AR_ACC: case TX_AR_GATE: {   /* (the step picked: its fl, tessera.h TESS_AS_*) */
+        uint32_t f = tessera.ar[tr].fl[tessera.ar_sel[tr] % TESS_AS_N];
+        return x == TX_AR_RATCH ? (int32_t)(f & TESS_AS_RAT) : x == TX_AR_ACC ? (int32_t)(f >> 2 & 1u) : (int32_t)(f >> TESS_AS_GSH & 7u);
+    }
 #endif
     case TX_ACC_LIMIT: return tessera.acc_limit[tr] ? tessera.acc_limit[tr] : (int32_t)TESS_ACC_LIMIT_DEF;
     case TX_FC_FORM: return tessera.fc_form;            /* (form chaining's: the project's, whichever track) */
@@ -3865,6 +3873,20 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
     case TX_ET_CELLA: case TX_ET_CELLB: case TX_ET_CELLC: {   /* (ENTRIES' grid: two bits a track, AUTO..FADE) */
         uint32_t s = x - TX_ET_CELLA, sh = 2u * tr;
         tessera.et_grid[s] = (uint16_t)((tessera.et_grid[s] & ~(3u << sh)) | (uint32_t)tess_clampi(v, 0, 3) << sh);
+        return;
+    }
+    case TX_AR_FAST: case TX_AR_OCTM: case TX_AR_RESTART: case TX_AR_SRC: case TX_AR_LEN: {
+        static const uint8_t HI[5] = {TESS_AF_N, TESS_AO_EACH, TESS_AR_BAR, TESSERA_TRACKS, TESS_AS_N};
+        (&tessera.ar[tr].fast)[x - TX_AR_FAST] = (uint8_t)tess_clampi(v, 0, HI[x - TX_AR_FAST]);
+        return;
+    }
+    case TX_AR_STEP: tessera.ar_sel[tr] = (uint8_t)(tess_clampi(v, 1, TESS_AS_N) - 1); return;
+    case TX_AR_NOTE: tessera.ar[tr].note[tessera.ar_sel[tr] % TESS_AS_N] = (int8_t)tess_clampi(v, TESS_AS_REST, 24); return;
+    case TX_AR_RATCH: case TX_AR_ACC: case TX_AR_GATE: {
+        uint8_t *f = &tessera.ar[tr].fl[tessera.ar_sel[tr] % TESS_AS_N];
+        if (x == TX_AR_RATCH) *f = (uint8_t)((*f & ~TESS_AS_RAT) | (uint32_t)tess_clampi(v, 0, 3));
+        else if (x == TX_AR_ACC) *f = (uint8_t)((*f & ~TESS_AS_ACC) | (v > 0 ? TESS_AS_ACC : 0u));
+        else *f = (uint8_t)((*f & (TESS_AS_RAT | TESS_AS_ACC)) | (uint32_t)tess_clampi(v, 0, TESS_AG_TIE) << TESS_AS_GSH);
         return;
     }
 #endif

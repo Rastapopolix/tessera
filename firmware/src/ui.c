@@ -515,6 +515,9 @@ static int seqm_page_ok(uint32_t i)                     /* (the page shown stays
         ((p->graph == GR_EVOLVE || p->graph == GR_TIMING || p->graph == GR_TWEAK) && !m) ||
         (p->graph == GR_TWEAK && m == 1u);              /* (STEP: STEP EVOLVE; TIMING's SHAPE and HUMAN; TWEAK's
                                                          * HUMAN. ARP: TWEAK's SHIFT and HUMAN) */
+#if TESSERA_MIDI_ONLY
+    if (ar_page(p)) return m == 1u && song.sel < TESSERA_TRACKS;   /* (ARP+, ARP SEQ: an ARP track's) */
+#endif
     if (p->fam == FAM_ARP && p->graph == GR_NONE) return 0;   /* (ARP 2: ARP's OCT- layer, arp2_on) */
     if (p->fam == FAM_ARP && p->graph == GR_ARP) return m == 1u;
     if (p->fam == FAM_SEQ && p->graph == GR_ROLL) return m < 2u;
