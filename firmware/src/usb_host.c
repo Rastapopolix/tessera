@@ -72,9 +72,11 @@ static struct {
     uint8_t err, err_csr, err_addr;                     /* the failed transfer behind the last failure (uh.err) */
     uint8_t res[UH_HUBS][UH_HUB_PORTS], cls[UH_HUBS][UH_HUB_PORTS];
     uint16_t st[UH_HUBS][UH_HUB_PORTS];
+#if UH_MS_DIAG
     uint8_t ms, ms_proto, ms_n, ms_ea[2], ms_type[2];   /* the last probed device's MIDI streaming interface (#1110):
                                                          * ms 1 when it had one, its protocol and first endpoints */
     uint16_t ms_mps[2];
+#endif
 } uh_dg;
 
 /* ------------------------------------------------ main loop: control --- */
@@ -209,6 +211,7 @@ static int uh_probe(uint8_t depth, uint8_t up, uh_midi_t *m)
         return UH_R_CFG;
     if (!uh.cls)                                        /* class 0: the first interface's */
         uh.cls = walk.if_cls;
+#if UH_MS_DIAG
     if (walk.ms && !m->found) {                         /* (ABOUT's MS line: what its unusable MIDI interface lists) */
         uh_dg.ms = 1;
         uh_dg.ms_proto = walk.ms_proto;
@@ -217,6 +220,7 @@ static int uh_probe(uint8_t depth, uint8_t up, uh_midi_t *m)
         memcpy(uh_dg.ms_type, walk.ms_type, sizeof uh_dg.ms_type);
         memcpy(uh_dg.ms_mps, walk.ms_mps, sizeof uh_dg.ms_mps);
     }
+#endif
     if (d8[4] == 9u) {                                  /* a hub */
         r = depth < UH_HUBS && !uh.hub[depth].addr ? uh_hub_probe(depth, up, addr, mps, c9[5], m) : UH_R_DEEP;
         uh.cls = 9;                                     /* (its ports' probes set it too) */
@@ -416,7 +420,7 @@ static int uh_res_text(char *d, uint32_t r, uint32_t cls)   /* the result, and t
  *   HUB 1: 4 PORTS        each hub, with its own port count (HUB 2 (P2): on hub 1's port 2), then its ports:
  *   P2 0103 NO MIDI 08    the port, wPortStatus in hex (1 connected, 2 enabled, 100 powered, 200 low speed, 400 high
  *                         speed), the result, the class. Ports not reached (a MIDI device was found before) left out.
- *   MS 0 IN B100 OUT B100 a MIDI streaming interface that could not be used (#1110): its protocol, then its first two endpoints
+ *   MS 0 IN B100 OUT B100 (Tessera MIDI) a MIDI streaming interface that could not be used (#1110): its protocol, then its first two endpoints
  *                         as listed: direction, B bulk / I interrupt / S isochronous, wMaxPacketSize in decimal */
 static int uh_diag_line(uint32_t i, char *b)
 {
@@ -484,6 +488,7 @@ static int uh_diag_line(uint32_t i, char *b)
                 return uh_res_text(uh_put(d, " "), uh_dg.res[h][p], uh_dg.cls[h][p]);
             }
     }
+#if UH_MS_DIAG
     if (uh_dg.ms && i == n++) {
         d = uh_put(b, "MS ");
         *d++ = (char)('0' + uh_dg.ms_proto % 10u);
@@ -500,6 +505,7 @@ static int uh_diag_line(uint32_t i, char *b)
         *d = 0;
         return 1;
     }
+#endif
     return 0;
 }
 

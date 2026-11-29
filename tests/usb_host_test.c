@@ -8,6 +8,7 @@
  * the controller: the register sequences come from the AC79 SDK's USB0 host code and need a bench.
  * melodee-tess: from upstream keremimo/melodee c14912b; MIDI out is midi_out.c's queue (midi_out_event), a lost
  * device raises midi_in_overflow. */
+#define UH_MS_DIAG 1                                   /* (ABOUT's MS line, Tessera MIDI's: tested here too) */
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
