@@ -98,7 +98,7 @@ A dorian, 70 BPM. An ambient dub: slow, with room for the echoes.
 
 ## The 3.3 demos: the long form
 
-Each one sets the three GLO pages of 3.3 (**PIECE**, **CHAIN**, **ENTRIES**). A planned piece begins sparse and layers
+Each one sets the three GLO pages of 3.3 (**ENTRIES**, **CHAIN**, **PIECE**). A planned piece begins sparse and layers
 in, so give it a minute; the PIECE page shows where it is. In the CHAIN, a generator track that FOLLOWs plays its own A,
 B and C sections (how new B and C are is its FORM CONTRAST; how much a return of A varies, its DEVELOP); a melodic STEP
 track follows only KEY B and KEY C. Drum tracks never change key. `demo_projects form N SECS` prints how demo N unfolds:

@@ -62,7 +62,7 @@ void tess_core_key_words(int on);
  * (pressed: the section's page last used there, again its next, after the last the first), and lit in
  * tess_view_t.lit_buttons while one of its pages shows. The footer's tabs and SELECT then turn through the shown
  * page's section. GEN: the generator, NOTES, ARP, PATTERN, MOTION; SOUND: the engine's pages, ENV; MOD: MODS, MATRIX,
- * the LFOs, ORGANIC; FX; SHAPE: EVOLVE, FORM, TWEAK, LENGTH, TIMING, ENERGY; PIECE: PIECE, CHAIN, ENTRIES, LANDSCAPE,
+ * the LFOs, ORGANIC; FX; SHAPE: EVOLVE, FORM, TWEAK, LENGTH, TIMING, ENERGY; PIECE: ENTRIES, CHAIN, PIECE, LANDSCAPE,
  * PATTERNS, SONG; MIX: MIXER, PERF; SCALE: SCALES, SCL, KEY, CHORD; SETUP: TEMPO, SYSTEM, MIDI IN, MIDI OUT */
 enum { TESS_SEC_GEN, TESS_SEC_SOUND, TESS_SEC_MOD, TESS_SEC_FX, TESS_SEC_SHAPE, TESS_SEC_PIECE, TESS_SEC_MIX,
        TESS_SEC_SCALE, TESS_SEC_SETUP, TESS_SEC_N };
