@@ -3726,6 +3726,10 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
     tessera_morph_t *m = &tessera.morph[tr];
     uint32_t eng = 0;
     int i = tess_px(x);
+#if TESSERA_TRACKS > 4
+    if (x == TX_ET_ROLE && tr < 4u && v > ET_ANCHOR)   /* (TURNS is a track 5..8's: tracks 1..4 stop at ANCHOR, as */
+        v = ET_ANCHOR;                                  /* their roles' part, TSP_ENTRY, reads them; it refused 6) */
+#endif
     if (i >= 0 && TESS_PX[i].hi) {
         ((uint8_t *)&tessera)[TESS_PX[i].off + tr] = (uint8_t)tess_clampi(v, TESS_PX[i].lo, TESS_PX[i].hi);
         return;

@@ -993,11 +993,11 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
                                                                                     * and offsets + 12, 0..24) */
 #endif
 #if TESSERA_MIDI_ONLY
-    {TSP_TMVOX, 8u, 16u, 4u * TESSERA_TRACKS, 5u * TESSERA_TRACKS},
-    {TSP_CHSQI, 127u, 0, TESS_CH_SLEN * TESSERA_TRACKS, TESS_CH_SLEN * TESSERA_TRACKS},
-    {TSP_DLANE, 255u, 255u, 0, sizeof tessera.dl},
-    {TSP_ARP, 255u, 255u, 0, sizeof tessera.ar},     /* (any byte: each clamped as read) */   /* (any byte: each clamped as read) */   /* (a type past CH_N: AUTO) */   /* (SPREAD 0..3, BASS 0..2, CH SPREAD 0..2, COUNT
-                                                                      * 0 or 2..8: clamped as read; BASS CH 0..16) */
+    {TSP_TMVOX, 8u, 16u, 4u * TESSERA_TRACKS, 5u * TESSERA_TRACKS},   /* (SPREAD 0..3, BASS 0..2, CH SPREAD 0..2,
+                                                                      * COUNT 0 or 2..8: clamped as read; BASS CH 0..16) */
+    {TSP_CHSQI, 127u, 0, TESS_CH_SLEN * TESSERA_TRACKS, TESS_CH_SLEN * TESSERA_TRACKS},   /* (a type past CH_N: AUTO) */
+    {TSP_DLANE, 255u, 255u, 0, sizeof tessera.dl},  /* (any byte: each clamped as read) */
+    {TSP_ARP, 255u, 255u, 0, sizeof tessera.ar},    /* (any byte: each clamped as read) */
 #endif
 #if TESS_GEN_FIT
     {TSP_GFIT, TESS_GN_LANES, TESS_GN_RANGE, TESSERA_TRACKS, 2u * TESSERA_TRACKS},   /* (LANE 0..8; RANGE 0..3) */
