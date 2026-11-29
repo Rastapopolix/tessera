@@ -395,3 +395,11 @@ SEC PC	section program change
 INV+	inversion up
 INV-	inversion down
 OCT+	octave up
+# Tessera MIDI's routing (B5): the USB host's devices, the CC map, MONITOR's lines
+DEV #	device #
+OUT#	out to device #
+D#	device #
+CC14 #	fourteen bit C C #
+NRPN #	N R P N #
+PAT	poly aftertouch
+SPP	song position
