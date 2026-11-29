@@ -1635,6 +1635,7 @@ static void events_block(uint32_t n)
 #if MELODEE_USB_HOST
         if (source != 2u && uh.on && (pkt >> 4 & 15u)) mi_dev = (uint8_t)(2u + (pkt >> 4 & 15u));
 #endif
+        mon_add(pkt, mi_dev);                          /* (MONITOR's page open: what came, from where) */
         if (status < 0xF0u) midi_thru_raw(pkt);        /* (THRU RAW: as it came) */
 #endif
         if (status == 0xF2u) {

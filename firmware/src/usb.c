@@ -145,6 +145,7 @@ static uint32_t mo_kind(uint32_t pkt), mo_unsent(void);   /* midi_out.c: the sen
 static int mo_cc_merge(uint32_t pkt, uint32_t from, uint32_t to);
 static void lb_sent(uint32_t pkt);                 /* midi_out.c: LOOPBACK times what goes out */
 static uint8_t mo_cab;                             /* midi_out.c: the USB host's devices the event is for (PORT) */
+static void mon_out(uint32_t pkt);                 /* midi_out.c: MONITOR's */
 #endif
 static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
 {
@@ -165,6 +166,7 @@ static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
         mo_w++;
 #if TESSERA_MIDI_ONLY
         lb_sent(pkt);
+        mon_out(pkt);
 #endif
     }
 #if TESSERA_MIDI_ONLY

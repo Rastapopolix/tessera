@@ -1049,6 +1049,20 @@ static void midi_out_panic(void)
     cord_mix_resend();
 }
 
+/* MONITOR (GLO > MONITOR, ui_mono.c mo_pic_mon): while the page is open, the last MON_N events in (as they came, before
+ * anything plays them: seq.c, with their input) and out (as queued: usb.c midi_out_event, with their devices), the
+ * clock's pulses left out (START, STOP and the rest shown). Leaving the page and coming back starts afresh */
+#define MON_N 6u
+static struct { uint32_t seen, pkt[MON_N]; uint8_t from[MON_N], w; } mon;   /* from: 0 out, 1 USB, 2 TRS, 3..6 DEV 1..4 */
+static int mon_on(void) { return mon.seen && fm1_ms - mon.seen < 600u; }
+static void mon_add(uint32_t pkt, uint32_t from)
+{
+    if (!mon_on() || (pkt >> 8 & 0xFFu) == 0xF8u) return;
+    mon.pkt[mon.w % MON_N] = pkt;
+    mon.from[mon.w++ % MON_N] = (uint8_t)from;
+}
+static void mon_out(uint32_t pkt) { mon_add(pkt, 0); }   /* (usb.c midi_out_event) */
+
 /* LOOPBACK (FX > LOOPBACK, ui_mono.c mo_pic_loop): with the FM-1's MIDI out cabled into its MIDI in, the timing of
  * what comes back. While the page is open, each note on and clock pulse sent is timed as the block that made it was
  * played (usb.c midi_out_event); each one back (seq.c, as it came in: the TRS or USB poll's time) is matched to it,

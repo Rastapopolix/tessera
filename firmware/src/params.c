@@ -894,6 +894,8 @@ static const page_t PAGES[] = {
     {"MIDI OUT", FAM_GLO, SC_GLOBAL, GR_MIDICH, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: KNOB k track k's channel (midi_out.c) */
 #if TESSERA_MIDI_ONLY
     {"THRU", FAM_GLO, SC_GLOBAL, GR_NONE, {G_THRU, G_THRUFROM, G_THRUPASS, G_THRUCH}},   /* MIDI IN out again (midi_control.c) */
+    {"MONITOR", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the last MIDI in and out (midi_out.c mon,
+                                                                       * ui_mono.c mo_pic_mon) */
     {"ECHO", FAM_GLO, SC_TRACK, GR_NONE, {P_MECHO, P_METIME, P_MEFADE, P_MEPIT}},   /* Tessera MIDI: the FX button's */
     {"FEEL", FAM_GLO, SC_TRACK, GR_NONE, {P_MSTRUM, P_MSDIR, P_MVEL, P_MHUMAN}},  /* (ui.c tm_midi_pages) */
     {"VELOCITY", FAM_GLO, SC_TRACK, GR_NONE, {P_MVMIN, P_MVMAX, P_MVCURVE, 0xFF}},

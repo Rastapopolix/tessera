@@ -34,6 +34,10 @@ static int thru_pass(uint32_t st)                       /* st: the status's kind
 }
 static int thru_track(void) { return song.g[G_THRU] == THRU_TRACK && thru_from(); }
 static void midi_thru_track(const track_t *t, uint32_t st, uint32_t d1, uint32_t d2);   /* (midi_out.c) */
+/* MODS' learn (ui_cords.c cu_learn_tick): with a CC mod picked and OCT- held, the next CC that comes is taken (it plays
+ * nothing) as the mod's number and channel: move a knob on the gear it should play */
+static volatile uint8_t cu_learn_on;
+static volatile int16_t cu_learn_got = -1;             /* the CC taken, its number | channel << 8 (-1: none) */
 #endif
 /* A note's owner, a nibble per note (two notes a byte): bits 0..2 track + 1, bit 3 key released, held by its
  * channel's pedal. mn_get / mn_set speak the byte form: track + 1, MIDI_PEDAL_NOTE */
@@ -455,6 +459,12 @@ void tessera_pc_in(uint32_t n);                    /* (form_chain.c: a DAW's Pro
 /* Keep the occasional controller/panic dispatch outside the hot rendering loop. */
 static void __attribute__((noinline)) midi_event(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 {
+#if TESSERA_MIDI_ONLY
+    if (st == 0xB0u && cu_learn_on && d1 < 120u) {     /* (MODS learning: midi_control.c cu_learn_*) */
+        cu_learn_got = (int16_t)(d1 | ch << 8);
+        return;
+    }
+#endif
     if (st == 0xB0u && mlearn_receive(d1, d2)) return;   /* (a learned CC, any channel: midi_learn.c) */
     track_t *t = midi_track(ch);
     /* Controllers retain channel state even outside ROUT, but only mapped/owned tracks receive them.

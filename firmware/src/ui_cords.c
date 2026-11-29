@@ -520,11 +520,35 @@ static void cu_leds(void)
 
 /* every frame on MODS, before the rows: the picked mod sampled (mscope.c; off MODS not), and while OCT- is held
  * the scope under its row, drawn when a column came in */
+#if TESSERA_MIDI_ONLY
+/* each frame on MODS: OCT- held on a CC mod (not BEND, PRESS) learns, a CC that came sets its number (CC14 keeps its
+ * type for 1..31; else a plain CC) and its channel (midi_control.c cu_learn_on) */
+static void cu_learn_tick(int held)
+{
+    int32_t g = cu_learn_got;
+    char b[20];
+    cu_learn_on = (uint8_t)(held && cord_get(cord_ui_sel)->dst == CD_CC && cord_cct[cord_ui_sel] < CCT_BEND);
+    if (g < 0) return;
+    cu_learn_got = -1;
+    if (!cu_learn_on) return;
+    if (cord_cct[cord_ui_sel] != CCT_CC14 || (g & 127) > 31 || !(g & 127)) cord_cc_type(cord_ui_sel, CCT_CC);
+    cord_cc_set14(cord_ui_sel, (uint32_t)g & 127u);
+    cord_cch[cord_ui_sel] = (uint8_t)((g >> 8 & 15) + 1);
+    str_cpy(b, "LEARNED ", sizeof b);
+    cu_cc_text(b + str_len(b), cord_ui_sel);
+    str_cpy(b + str_len(b), " CH", 4);
+    fmt_int(b + str_len(b), cord_cch[cord_ui_sel]);
+    ui_message(b);
+}
+#endif
 static void cu_scope_draw(int held)                     /* held: OCT- held, nothing over the page (ui_pages.c) */
 {
     static uint32_t was;
     const cord_t *c = cord_get(cord_ui_sel);
     uint32_t key;
+#if TESSERA_MIDI_ONLY
+    cu_learn_tick(held);
+#endif
     mscope_take(cord_ui_sel);
     cu_scope = (uint8_t)(MELODEE_LOOK && held);
     cu_thr_t -= (uint8_t)(cu_thr_t != 0u);

@@ -626,6 +626,11 @@ static void sp_screen(void)
             sp_add(LB_ROW[lb.n[0] || lb.n[1] ? k : 5u + k]);
             if ((lb.n[0] || lb.n[1]) && lb_val(k, b, sizeof b)) { sp_add(" "); sp_add(b); }
         }
+    if (!ui.home && cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "MONITOR")) {   /* (the newest, as it
+                                                         * opens; none: waiting) */
+        sp_add(". ");
+        sp_add(mon_line(0, b) ? b : "WAITING FOR MIDI");
+    }
     if (ui.home && tm_master_off_neutral()) {           /* (MASTER KNOB's value off 0: the header's M) */
         sp_add(". MASTER ");
         tm_master_words(b, tm_master_dest(), sizeof b);

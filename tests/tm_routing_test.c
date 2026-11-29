@@ -442,6 +442,43 @@ static void pages(void)
           "  OCT- held: PROGRAM A 1, B 2, C 3");
     octdn(0);
     memset(tessera.rt, 0, sizeof tessera.rt);
+    {                                                   /* MONITOR: the newest in and out, as lines */
+        char l[28];
+        CHECK(go("MONITOR"), "MONITOR shown");
+        frame();
+        CHECK(!mon_line(0, l), "  nothing yet: WAITING FOR MIDI");
+        in_ev(EVP(0x92, 60, 100), 2);                   /* (a note from TRS: THRU TRACK sends it on T3's channel) */
+        frame();
+        CHECK(mon_line(1, l) && !strcmp(l, "TRS CH3 ON C4 100") && mon_line(0, l) && !strcmp(l, "OUT CH3 ON C4 100"),
+              "  in from TRS, then out: \"TRS CH3 ON C4 100\", \"OUT CH3 ON C4 100\"");
+        tessera.rt[2].port = 2;
+        in_ev(EVP(0x82, 60, 0), 2);
+        frame();
+        CHECK(mon_line(0, l) && !strcmp(l, "OUT2 CH3 OFF C4"), "  out to DEV 2 only: \"OUT2 CH3 OFF C4\" (%s)", l);
+        tessera.rt[2].port = 0;
+        midi_out_event(EVP(0xB0, 74, 64)); halves(1); frame();
+        CHECK(mon_line(0, l) && !strcmp(l, "OUT CH1 CC74 64"), "  a CC: \"OUT CH1 CC74 64\"");
+        midi_out_event(EVP(0xF8, 0, 0)); midi_out_event(EVP(0xFA, 0, 0)); halves(1); frame();
+        CHECK(mon_line(0, l) && !strcmp(l, "OUT START"), "  START shown, the clock's pulses not");
+    }
+    {                                                   /* MODS: a CC mod picked, OCT- held, a CC in learns it */
+        cord_t c = {0};
+        cord_clear();
+        c.dst = CD_CC; c.dst_trk = 0; c.offset = 30;
+        cord_set(0, &c);
+        CHECK(go("MODS"), "MODS shown");
+        cord_ui_sel = 0;
+        octdn(1);
+        in_ev(EVP(0xB4, 21, 99), 1);
+        frame();
+        CHECK(cord_cc_n14(0) == 21u && cord_cch[0] == 5u && !cord_cct[0], "  OCT- held, CC 21 in on channel 5: learned (%u %u)",
+              cord_cc_n14(0), cord_cch[0]);
+        octdn(0);
+        in_ev(EVP(0xB4, 22, 99), 1);
+        frame();
+        CHECK(cord_cc_n14(0) == 21u, "  OCT- let go: a CC in learns nothing");
+        cord_clear();
+    }
     ui.home = 1; frame();
 }
 

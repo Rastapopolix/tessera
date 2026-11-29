@@ -2460,6 +2460,54 @@ static void mo_pic_loop(void)
         mo_textr(b, 118, 52 + (int32_t)r * 11, on ? MO_INK : MO_DIM);
     }
 }
+/* GLO > MONITOR (midi_out.c mon): the i-th newest event as a line, "TRS CH3 ON C4 100", "OUT2 CH1 CC74 64" (in: its
+ * input, USB TRS D1..D4; out: OUT, or OUT and its devices); 0 none */
+static int mon_line(uint32_t i, char *b)
+{
+    static const char *const SRC[7] = {"OUT", "USB", "TRS", "D1", "D2", "D3", "D4"};
+    uint32_t p, s, d1, d2, k, c;
+    if (i >= MON_N || i >= mon.w) return 0;
+    k = (uint32_t)(uint8_t)(mon.w - 1u - i) % MON_N;
+    p = mon.pkt[k]; s = p >> 8 & 0xFFu; d1 = p >> 16 & 0x7Fu; d2 = p >> 24 & 0x7Fu;
+    str_cpy(b, SRC[mon.from[k] % 7u], 4);
+    if (!mon.from[k])                                   /* (out to some devices only: their numbers) */
+        for (c = p >> 4 & 15u, k = 0; c; c >>= 1, k++) if (c & 1u) { char n[2] = {(char)('1' + k), 0}; str_cpy(b + str_len(b), n, 2); }
+    if (s >= 0xF0u) {
+        str_cpy(b + str_len(b), s == 0xFAu ? " START" : s == 0xFBu ? " CONTINUE" : s == 0xFCu ? " STOP" : s == 0xF2u ? " SPP" :
+                                " SYSTEM", 10);
+        return 1;
+    }
+    str_cpy(b + str_len(b), " CH", 4);
+    fmt_int(b + str_len(b), (int32_t)(s & 15u) + 1);
+    switch (s & 0xF0u) {
+    case 0x90u: if (d2) { str_cpy(b + str_len(b), " ON ", 5); break; } /* fall through: velocity 0, an off */
+    case 0x80u: str_cpy(b + str_len(b), " OFF ", 6); break;
+    case 0xA0u: str_cpy(b + str_len(b), " PAT ", 6); break;
+    case 0xB0u: str_cpy(b + str_len(b), " CC", 4); fmt_int(b + str_len(b), (int32_t)d1); str_cpy(b + str_len(b), " ", 2);
+                fmt_int(b + str_len(b), (int32_t)d2); return 1;
+    case 0xC0u: str_cpy(b + str_len(b), " PC ", 5); fmt_int(b + str_len(b), (int32_t)d1 + 1); return 1;
+    case 0xD0u: str_cpy(b + str_len(b), " PRESS ", 8); fmt_int(b + str_len(b), (int32_t)d1); return 1;
+    default: str_cpy(b + str_len(b), " BEND ", 7); fmt_int(b + str_len(b), (int32_t)(d1 | d2 << 7) - 8192); return 1;
+    }
+    str_cpy(b + str_len(b), N_NOTE[d1 % 12u], 3);       /* (a note, its octave: C4 = 60) */
+    fmt_int(b + str_len(b), (int32_t)d1 / 12 - 1);
+    if ((s & 0xF0u) != 0x80u && d2) { str_cpy(b + str_len(b), " ", 2); fmt_int(b + str_len(b), (int32_t)d2); }
+    return 1;
+}
+/* MONITOR: the newest event at the top; none yet: what it waits for. Drawn, it keeps watching */
+static void mo_pic_mon(void)
+{
+    uint32_t r;
+    char b[28];
+    if (fm1_ms - mon.seen >= 600u) mon.w = 0;           /* (opened again: afresh) */
+    mon.seen = fm1_ms ? fm1_ms : 1u;
+    if (!mon.w) {
+        mo_text("WAITING FOR MIDI", 2, 60, MO_DIM);
+        return;
+    }
+    for (r = 0; mon_line(r, b); r++)
+        mo_text(b, 2, 42 + (int32_t)r * 11, r ? MO_DIM : MO_INK);
+}
 #endif
 #include "ui_land.c"                                    /* LANDSCAPE: rain on water */
 static void mo_stage_wave(int32_t top, int32_t h, uint16_t c);
@@ -3163,6 +3211,10 @@ static void mo_picture(void)
         mo_pic_loop();
         return;
     }
+    if (pg->scope == SC_GLOBAL && pg->graph == GR_NONE && str_eq(pg->title, "MONITOR")) {
+        mo_pic_mon();
+        return;
+    }
 #endif
     if (pg->scope == SC_GLOBAL && pg->graph == GR_NONE && pg->id[0] == G_MIDI) {   /* MIDI IN: the channels */
         mo_pic_midiin();
@@ -3350,6 +3402,9 @@ static uint32_t mo_signature(void)
     if (cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "LOOPBACK"))   /* (5 a second: the figures, and the
                                                          * page drawn keeps LOOPBACK measuring, mo_pic_loop) */
         h = (h ^ fm1_ms / 200u ^ lb.n[0] << 8 ^ lb.n[1] << 20) * 16777619u;
+    if (cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "MONITOR"))   /* (each new event, and twice a second:
+                                                         * the page drawn keeps MONITOR watching, mo_pic_mon) */
+        h = (h ^ fm1_ms / 500u ^ (uint32_t)mon.w << 12) * 16777619u;
 #endif
     if (cur_page()->scope == SC_GLOBAL && cur_page()->id[1] == G_INFO)   /* SYSTEM: the voices, the CPU */
         h = (h ^ voices_busy() ^ voice_budget() << 6 ^ song.cpu_q8 << 12 ^ song.cpu_peak_q8 << 22 ^
