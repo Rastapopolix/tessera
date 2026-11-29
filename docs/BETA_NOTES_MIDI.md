@@ -16,6 +16,11 @@ the steps, what you expected and what happened).
 - Where a sound's name was, a track shows its MIDI channel (CH 3, or OFF); HOME shows what plays each track (STEP, TURING ..).
 - NOTES OUT is ALL: the sequencer's notes go out, not only the keys.
 
+## Left out, to make room (next test build)
+- GENERATE is not in Tessera MIDI (it never had a page here).
+- Sounds sent as SysEx (DX7 voices and banks, Tessera presets) are ignored: Tessera MIDI has no presets.
+- The web editor's preset, sample and audio statistics views don't work with Tessera MIDI; projects, steps and the rest do.
+
 ## New in tm3
 - MIDI FX, on FX: the ECHO page repeats each note (up to 8, TIME 1/32 to 1/4), each FADE % softer and PITCH semitones apart.
 - The FEEL page: STRUM spreads a chord's notes (up to 100 ms, DIR up, down or random); VEL sends every note at one velocity (0: as played); HUMAN plays notes a little late and softer or harder, at random.
