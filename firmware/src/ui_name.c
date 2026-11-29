@@ -125,7 +125,7 @@ static void name_open(uint32_t kind, uint32_t slot)
 /* SAVE > USER / PROJECT, EDIT: rename the selected slot */
 static void name_rename(void)
 {
-    int user = cur_page()->graph == GR_USER;
+    int user = !TESSERA_MIDI_ONLY && cur_page()->graph == GR_USER;   /* (Tessera MIDI: no USER, ui_slots.c) */
     uint32_t k = user ? ui.uslot : (uint32_t)song.g[G_SLOT] - 1u;
     if (!user && song.g[G_SLOT] == PROJ_TMPL)
         return;                                       /* (the template has no name) */

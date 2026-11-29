@@ -69,7 +69,7 @@ static void notes_oct_say(void)                         /* (NOTES: no octave LED
 static int oct_enter_ok(void)                           /* OCT+ tapped would do something here (not the sheet: held) */
 {
     uint32_t g = ui.home ? GR_NONE : cur_page()->graph;
-    return list_on() || slot_kind() || motion_page() || g == GR_SCALE_PICKER || g == GR_BROWSE || g == GR_ROLL ||
+    return list_on() || slot_kind() || motion_page() || g == GR_SCALE_PICKER || (!TESSERA_MIDI_ONLY && g == GR_BROWSE) || g == GR_ROLL ||
            g == GR_CORDS || g == GR_MATRIX || pop.on || smap.on || ptc_on();
 }
 
@@ -1334,7 +1334,7 @@ static void edit_param(uint32_t slot, int32_t steps)
         scale_picker_mark(steps > 0);
         return;
     }
-    if (pg->graph == GR_BROWSE) {   /* the browser's two columns: KNOB 1 LIST (ALL FAV RECENT, the categories), 2 the
+    if (!TESSERA_MIDI_ONLY && pg->graph == GR_BROWSE) {   /* the browser's two columns: KNOB 1 LIST (ALL FAV RECENT, the categories), 2 the
                                      * sounds in it (as PRESETS); 3 FAV, 4 the next / previous engine */
         if (slot == 1u) {
             browse_turn(EN_K2, steps);
@@ -1366,7 +1366,7 @@ static void edit_param(uint32_t slot, int32_t steps)
         ui.act = steps > 0 ? (uint8_t)(slot + 1u) : ui.act == slot + 1u ? 0u : ui.act;   /* (OCT+ does it: act_do) */
         return;
     }
-    if (pg->graph == GR_USER) {                           /* KNOB 1 the slot */
+    if (!TESSERA_MIDI_ONLY && pg->graph == GR_USER) {     /* KNOB 1 the slot (Tessera MIDI: no USER, ui_slots.c) */
         if (slot == 0u)
             ui.uslot = (uint8_t)clamp((int32_t)ui.uslot + list_accel(EN_K1, steps, user_limit(), 0), 0, user_limit() - 1);
         return;
@@ -1406,6 +1406,7 @@ static void edit_param(uint32_t slot, int32_t steps)
         return;
     }
 #endif
+#if !TESSERA_MIDI_ONLY   /* (Tessera MIDI: no FM6, ORACLE or engine page, midi_page_gone) */
     if (pg->scope == SC_FM6 || pg->scope == SC_FMOP) {   /* (a copy of FM6's value: written back there) */
         uint8_t old[MO_NATIVE_N];
         uint32_t f = motion_guard();
@@ -1424,6 +1425,7 @@ static void edit_param(uint32_t slot, int32_t steps)
         motion_unguard(f);
         return;
     }
+#endif
     if (pg->scope == SC_GLOBAL && pg->id[slot] == G_BOOT) {   /* BOOT: the device's (settings), saved */
         settings_boot = (uint8_t)v;
         settings_save();
@@ -1468,6 +1470,7 @@ static void act_do(void)
         return;
     }
 #endif
+#if !TESSERA_MIDI_ONLY   /* (Tessera MIDI: no FM6, ORACLE or engine page, midi_page_gone) */
     if (cur_page()->graph == GR_FMSTORE) {                /* FM6: 1 STORE (into fm6_bslot), 2 SEND, 3 INIT */
         if (c == 1u) {
             if (transport_busy()) ui_message("STOP TO SAVE");
@@ -1481,7 +1484,8 @@ static void act_do(void)
         ui.act = 0;
         return;
     }
-    if (cur_page()->graph == GR_USER) {                   /* 1 LOAD, 2 ERASE, 3 SAVE (the NAME screen first) */
+#endif
+    if (!TESSERA_MIDI_ONLY && cur_page()->graph == GR_USER) {   /* 1 LOAD, 2 ERASE, 3 SAVE (the NAME screen first) */
         if (c > 1u)
             ui.act = 0;
         ui.uslot %= user_limit();
@@ -2222,14 +2226,18 @@ static void ui_confirm_accept(void)
     ui.force = 1;
     if(kind==CF_OLD_SETTINGS){settings_old_accept();settings_save();
     } else if(kind==CF_OLD_TEMPLATE){settings_old_accept();template_save();
+#if !TESSERA_MIDI_ONLY                                  /* (Tessera MIDI: no presets, ui_slots.c slot_kind) */
     } else if(kind==CF_IMPORT){preset_old_allow(1);sysex_commit();preset_old_allow(0);
     } else if(kind==CF_BULK_ERASE){bulk_erase();
+#endif
     } else if (kind == CF_OVR_PROJ) {                  /* overwrite: the NAME screen writes it */
         name_open(NK_PROJ_SAVE, ui.confirm_trk & 3u);
+#if !TESSERA_MIDI_ONLY
     } else if (kind == CF_OVR_USER) {
         name_open(NK_USER_SAVE, ui.confirm_trk);
     } else if (kind == CF_ERASE_USER) {
         user_ui_named(1u, ui.confirm_trk, 0);
+#endif
     } else if (kind == CF_ERASE_PROJ) {
         project_erase(ui.confirm_trk & 3u);
     } else if (kind == CF_CLEAR_MOTION) {
@@ -2907,7 +2915,7 @@ static void ui_input(void)
                                                          * track's twin: T2, T6) */
         track_select(s > 0 ? song.sel % 4u + 4u : song.sel % 4u);
 #endif
-    } else if (s && (ui.home || cur_page()->graph == GR_BROWSE)) {
+    } else if (!TESSERA_MIDI_ONLY && s && (ui.home || cur_page()->graph == GR_BROWSE)) {   /* (Tessera MIDI: HOME above) */
         /* PRESETS browses the selected part's sounds (all engines, then user presets) on HOME and the
          * PRESETS page only (never the steps); elsewhere (TRACKS too, where one records) a stray turn
          * would throw away the sound being edited */
@@ -2918,7 +2926,7 @@ static void ui_input(void)
     } else if (s && sec_on()) {                         /* an engine in sections: the next / previous one (FM6's
                                                          * operators are sections: ui_sections.c) */
         sec_turn(s);
-    } else if (s && !ui.home && cur_page()->scope == SC_FMOP) {   /* FM6's operator pages: the operator */
+    } else if (s && !ui.home && !TESSERA_MIDI_ONLY && cur_page()->scope == SC_FMOP) {   /* FM6's operator pages: the operator */
         fm6_opsel = (uint8_t)clamp((int32_t)fm6_opsel + (s > 0 ? 1 : -1), 0, 5);
         ui.force = 1;
     }

@@ -9,6 +9,23 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+/* the project now, into proj_wire_u, and read back as a load (was generate.c's gen_pack_now / gen_load: Tessera MIDI
+ * has no GENERATE) */
+static uint32_t rt_pack(void)
+{
+    project_capture(&proj_scratch);
+    proj_wire_gen++;
+    return tsp_pack(proj_wire_u.raw, &proj_scratch, 1);
+}
+static int rt_load(const uint8_t *raw, uint32_t len)   /* 0 loaded */
+{
+    if (!tsp_valid(raw, len)) return 1;
+    if (project_restore_runtime(&proj_scratch)) return 1;
+    tsp_restore(raw);
+    ui.force = 1;
+    return 0;
+}
+
 #if !TESSERA_MIDI_ONLY
 #error "tm_arp_test.c: build as Tessera MIDI (TESSERA_MIDI_ONLY=1)"
 #endif
@@ -455,19 +472,19 @@ static void saved(void)
     tessera.ar[0].fl[3] = 3u | TESS_AS_ACC | TESS_AG_TIE << TESS_AS_GSH;
     tessera.ar[7].src = 3; tessera.ar[7].octm = TESS_AO_EACH; tessera.ar[7].restart = TESS_AR_BAR;
     trk[0].p[P_AMODE] = 13; trk[0].p[P_AOCT] = 8;
-    len = gen_pack_now();
+    len = rt_pack();
     memcpy(rec, proj_wire_u.raw, len);
     memset(tessera.ar, 0, sizeof tessera.ar); trk[0].p[P_AMODE] = 1; trk[0].p[P_AOCT] = 1;
-    CHECK(len && !gen_load(rec, len) && tessera.ar[0].fast == 8u && tessera.ar[0].len == 5u &&
+    CHECK(len && !rt_load(rec, len) && tessera.ar[0].fast == 8u && tessera.ar[0].len == 5u &&
           tessera.ar[0].note[1] == TESS_AS_REST && tessera.ar[0].note[2] == -24 &&
           tessera.ar[0].fl[3] == (3u | TESS_AS_ACC | TESS_AG_TIE << TESS_AS_GSH) && tessera.ar[7].src == 3u &&
           tessera.ar[7].octm == TESS_AO_EACH && tessera.ar[7].restart == TESS_AR_BAR && !tessera.ar[1].len &&
           trk[0].p[P_AMODE] == 13 && trk[0].p[P_AOCT] == 8, "saved and read back: T1's FAST and steps, T8's FROM, MODE PINKY, OCT 8");
     memset(tessera.ar, 0, sizeof tessera.ar);
-    len = gen_pack_now();
+    len = rt_pack();
     memcpy(rec, proj_wire_u.raw, len);
     tessera.ar[2].len = 9;
-    CHECK(len && !gen_load(rec, len) && !tsp_seen.at[TSP_ARP] && !tessera.ar[2].len,
+    CHECK(len && !rt_load(rec, len) && !tsp_seen.at[TSP_ARP] && !tessera.ar[2].len,
           "all 0: no part saved, and a record without it reads as all 0");
     setup();
 }

@@ -169,7 +169,10 @@ def main(path):
     # tanh(i / 128), i = 0..1024, in RAM: the 909 kit's saturation (gen_909_tables.py x0x_tanh_tab) and ORACLE's
     # (the Prophet's P5_TANH until it was retired, 2026-10-22)
     tanh = arr("DSP_TANH", "float", [f"{math.tanh(i / 128):.9e}f" for i in range(1025)])
-    tanh[0] = tanh[0].replace(" =", ' __attribute__((section(".dsp_tables"))) =')
+    tanh[0] = tanh[0].replace(" =", ' __attribute__((section(DSP_TANH_SECT))) =')
+    L += ["#if defined(TESSERA_MIDI_ONLY) && TESSERA_MIDI_ONLY   /* (no ORACLE, no 909: an input section of its own,",
+          " * so the link drops it; else it shares .dsp_tables with TANH_Q15 and stays) */",
+          '#define DSP_TANH_SECT ".dsp_tables.tanh"', "#else", '#define DSP_TANH_SECT ".dsp_tables"', "#endif"]
     L += tanh
     # level: 0 = off, else dB = (v - 112) / 2  (112 = 0 dB, 127 = +7.5 dB)
     db = [None] + [(v - 112) / 2 for v in range(1, 128)]

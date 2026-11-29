@@ -479,7 +479,7 @@ static void help_find(uint32_t k)
         help_named(HP_PATTERNS, "T1 ", k);
         return;
     }
-    if (pg->graph == GR_SONG || pg->graph == GR_BROWSE) {   /* (PRESETS as VOICE's Sound row: its own) */
+    if (pg->graph == GR_SONG || (!TESSERA_MIDI_ONLY && pg->graph == GR_BROWSE)) {   /* (PRESETS as VOICE's Sound row: its own) */
         help_hp(help_inner ? HP_LIST_SOUND : (pg->graph == GR_SONG ? HP_SONG_SECTION : HP_BROWSE_LIST) + k);
         return;
     }
@@ -491,14 +491,14 @@ static void help_find(uint32_t k)
         help_hp(HP_SCALE_FAV);
         return;
     }
-    if ((pg->scope == SC_FM6 || pg->scope == SC_FMOP) && pg->graph != GR_FMSTORE) {   /* (FM6's patch, functions) */
+    if (!TESSERA_MIDI_ONLY && (pg->scope == SC_FM6 || pg->scope == SC_FMOP) && pg->graph != GR_FMSTORE) {   /* (FM6's patch, functions) */
         uint32_t id = pg->id[k];
         if (id == 0xFFu) help_unused(k);
         else if (pg->scope == SC_FMOP) help_named(HP_FMOP + id % (FP_OP + 1u), "OP1 ", fm6_opsel % 6u);
         else help_hp(id >= FP_SIZE ? HP_FMFN + (id - FP_SIZE) % FM6_NFN : HP_FMVOICE + (id - FP_PR1) % (HP_FMFN - HP_FMVOICE));
         return;
     }
-    if (pg->scope == SC_ORACLE) {                       /* ORACLE's patch (oracle_pages.c views) */
+    if (!TESSERA_MIDI_ONLY && pg->scope == SC_ORACLE) {                       /* ORACLE's patch (oracle_pages.c views) */
         if (pg->id[k] >= OV_COUNT) help_unused(k);
         else help_hp(HP_ORACLE + pg->id[k]);
         return;

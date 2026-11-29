@@ -448,7 +448,8 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
             voice_room(t, 0);
         return v;
     }
-    if (t->engine == ENGI_DRUM) {
+    if (!TESSERA_MIDI_ONLY && t->engine == ENGI_DRUM) {   /* (Tessera MIDI: drum_note_on never runs, so no lane
+                                                         * has an owner and drum_reuse finds none; nor the 909) */
         voice_t *v = drum_reuse(t, note);
         if (v)
             return voice_reuse(t, v);
