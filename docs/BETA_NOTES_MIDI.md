@@ -77,6 +77,7 @@ the steps, what you expected and what happened).
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
 - Back to the synths: choose the standard build in the installer.
+- A very long project saved in slot C or D can overwrite the official firmware's radio calibration. Tessera never uses it, but if you go back to the official firmware, its Bluetooth MIDI may not work as well.
 
 ## Please try
 - Tracks 5 to 8: select them, record into them, and check their notes go out on their channels.
