@@ -1241,6 +1241,15 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         }
 #undef HV
     if (cut) gate = gate * (100u - cut) / 100u;
+#if TESSERA_MIDI_ONLY
+    if (s->n > 1u) {                                /* (a step's chord: CHANNELS' SPREAD CHORD spreads it as one played
+                                                     * live, from the lowest note up: chord.c chord_out, midi_out.c) */
+        uint8_t c[4], x;
+        for (i = 0; i < s->n && i < 4u; i++)
+            for (c[i] = s->note[i], j = i; j > 0 && c[j - 1u] > c[j]; j--) x = c[j], c[j] = c[j - 1u], c[j - 1u] = x;
+        chord_out_set(trk_index(t), c, i, 0, 0);
+    }
+#endif
     t->slide_glide = (uint8_t)slide_in;
     if (!slide_in)
         seq_release(t);

@@ -151,8 +151,9 @@ static const help_t HELP_PAGE[HP_COUNT] = {
     H_(HP_MX_OPEN, "MATRIX OPEN", "OCT+ opens that mod in MODS, to change it."),
     /* GEN, EVOLVE, FORM: the knobs that are no setting */
 #if TESSERA_MIDI_ONLY
-    H_(HP_CH_STYPE, "STEP CHORD TYPE", "The chord type this step's strike plays (with MOVE BY STEPS): AUTO the "
-                                       "chord's own, else any CHRD, 9TH or DIM say, on the same root. STEPS, OCT- held."),
+    H_(HP_CH_STYPE, "STEP CHORD TYPE", "The chord type this step's strike plays (any HIT but HOLD, whatever MOVE BY "
+                                       "says): AUTO the chord's own, else any CHRD, 9TH or DIM say, on the same root. "
+                                       "STEPS, OCT- held."),
     H_(HP_CH_SINV, "STEP INVERSION", "How many times this step's chord has its lowest note moved an octave up: ROOT none, "
                                      "INV1 to INV3. STEPS, OCT- held."),
 #endif

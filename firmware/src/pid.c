@@ -494,7 +494,8 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
         "One key plays a chord: in the scale (DIA3, DIA7; 2NDS, 4THS, 5THS stacked) or a fixed kind (MAJ, MIN, "
         "7ths, SUS4, POWER, SUS2, 7SUS4, ADD9, MAJ6, 9TH, 11TH, 13TH, MIN9, DIM, AUG, M7B5, 6/9: up to six notes); "
         "USER, a palette: key by key in the scale, the track's CHORD USER chords in turn, an octave up each time "
-        "round (none yet: DIA3). OFF plays one note."),
+        "round (none yet: DIA3; with QNT off, a key outside the scale plays the chord of the scale note below it). "
+        "OFF plays one note."),
     T_(P_VOIC, "CHORD VOICING",
         "How the chord's notes are spread: close, open, an inversion, with the root an octave down, or DROP2 / DROP3 "
         "(the second or third note from the top an octave down)."),
@@ -1094,8 +1095,8 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                      "chords the track makes as it plays (keys, MIDI in, the CHORD generator); notes "
                                      "recorded into steps go out as they are. FX > CHANNELS."),
     X_(TX_CH_RR, "CHANNEL SPREAD", "Spreads a POLY track's notes over COUNT channels from its own, for a synth with a "
-                                   "voice a channel: CHORD puts each note of a chord on the next channel up (the lowest "
-                                   "on the track's), ROUND each new note on the next channel with nothing playing. A "
+                                   "voice a channel: CHORD puts each note of a chord (played, or a step's) on the next "
+                                   "channel up (the lowest on the track's), ROUND each new note on the next channel with nothing playing. A "
                                    "microtonal scale then bends each note on its own channel. MONO tracks and kits stay "
                                    "on one channel; ECHO's repeats follow their note. OFF: one channel. FX > CHANNELS."),
     X_(TX_CH_RRN, "CHANNEL COUNT", "How many channels SPREAD uses, 2 to 8, from the track's own up (past 16: round to "

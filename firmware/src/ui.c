@@ -477,12 +477,17 @@ static void seqm_set(uint32_t tr, int32_t v)
     }
 }
 #if TESS_CH_NOTES
-/* CHORDS: a CHORD track with PROG USER; STEPS: a CHORD track with MOVE BY STEPS */
+/* CHORDS: a CHORD track with PROG USER; STEPS: a CHORD track with MOVE BY STEPS (Tessera MIDI: any CHORD track, its
+ * steps' TYPE and INV play whatever MOVE BY says, their transposes with STEPS only) */
 static int ch_page_on(uint32_t graph)
 {
     uint32_t tr = song.sel;
     if (tr >= TESSERA_TRACKS || tessera.mode[tr] != TESS_ENG_CHORD) return 0;
+#if TESSERA_MIDI_ONLY
+    return graph == GR_CHCARDS ? tessera.chord[tr].prog == GEN_CH_USER : 1;
+#else
     return graph == GR_CHCARDS ? tessera.chord[tr].prog == GEN_CH_USER : tessera.ch_by[tr] == TESS_CB_STEPS;
+#endif
 }
 static uint8_t ch_card_cur, ch_step_cur;               /* the pages' cursors: a chord (its length: "+"), a step */
 static uint32_t ch_card_at(void)                       /* (kept to the track shown's) */

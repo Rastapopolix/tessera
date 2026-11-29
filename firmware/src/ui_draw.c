@@ -1783,7 +1783,12 @@ static void ch_steps_columns(void)
         return;
     }
 #endif
+#if TESSERA_MIDI_ONLY
+    draw_column(1, "TRANS", x ? v : "0", "", tessera.ch_by[tr] == TESS_CB_STEPS ? VAL(1u) : T_DIM, (x + 12) * 1000 / 24,
+                ICON_AUTO);                             /* (dim: plays with MOVE BY STEPS only) */
+#else
     draw_column(1, "TRANS", x ? v : "0", "", VAL(1u), (x + 12) * 1000 / 24, ICON_AUTO);
+#endif
     draw_column(2, "LEN", len, "", VAL(2u), (int32_t)(n - 1u) * 1000 / (TESS_CH_SLEN - 1), ICON_AUTO);
     draw_column(3, "IN", tessera.ch_odeg[tr] ? "DEG" : "ST", "", VAL(3u), tessera.ch_odeg[tr] * 1000, ICON_AUTO);
 }
