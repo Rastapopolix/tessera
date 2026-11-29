@@ -398,6 +398,30 @@ static void step_types(void)
     tessera.ch_by[0] = 0;
 }
 
+/* CHANNELS' SPREAD CHORD on recorded steps: a step's notes as a chord, from the lowest up; a single note on the track's */
+static void step_spread(void)
+{
+    char got[8][32];
+    track_t *t = &trk[0];
+    tessera_param_set(0, TX_MODE, TESS_ENG_OFF);
+    t->p[P_CHRD] = CH_OFF;
+    memset(t->step, 0, sizeof t->step);
+    t->step[0].note[0] = 67, t->step[0].note[1] = 60, t->step[0].note[2] = 64, t->step[0].n = 3;   /* (unsorted) */
+    t->step[2].note[0] = 72, t->step[2].n = 1;
+    t->step[0].time = t->step[2].time = ST_NOTE;
+    t->step[0].vel = t->step[2].vel = 100;
+    t->p[P_SLEN] = 4; t->p[P_SGATE] = 64; t->p[P_AMODE] = 0;
+    tessera.ch_rr[0] = TESS_RR_CHORD;
+    tessera.ch_rrn[0] = 4;
+    strikes(got);                                       /* (track 0 on channel 1: 0 here) */
+    CHECK(chan_of(60) == 0u && chan_of(64) == 1u && chan_of(67) == 2u && chan_of(72) == 0u && balanced(),
+          "a step's chord over 4 channels: 60 64 67 on ch 1 2 3 (%u %u %u), a single note on ch 1 (%u)",
+          chan_of(60) + 1u, chan_of(64) + 1u, chan_of(67) + 1u, chan_of(72) + 1u);
+    tessera.ch_rr[0] = 0;
+    tessera.ch_rrn[0] = 0;
+    memset(t->step, 0, sizeof t->step);
+}
+
 /* CHRD USER, the palette: key by key in the scale, the track's CHORD USER chords in turn, an octave up each round */
 static uint32_t pal_chord(uint32_t note, char *notes)
 {
@@ -475,6 +499,7 @@ int main(void)
     bass();
     spread();
     step_types();
+    step_spread();
     palette();
     saved();
     printf(fails ? "tm voicing test: %d FAILED\n" : "tm voicing test: ok\n", fails);

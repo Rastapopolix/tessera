@@ -1072,8 +1072,8 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                      "chords the track makes as it plays (keys, MIDI in, the CHORD generator); notes "
                                      "recorded into steps go out as they are. FX > CHANNELS."),
     X_(TX_CH_RR, "CHANNEL SPREAD", "Spreads a POLY track's notes over COUNT channels from its own, for a synth with a "
-                                   "voice a channel: CHORD puts each note of a chord on the next channel up (the lowest "
-                                   "on the track's), ROUND each new note on the next channel with nothing playing. A "
+                                   "voice a channel: CHORD puts each note of a chord (played, or a step's) on the next "
+                                   "channel up (the lowest on the track's), ROUND each new note on the next channel with nothing playing. A "
                                    "microtonal scale then bends each note on its own channel. MONO tracks and kits stay "
                                    "on one channel; ECHO's repeats follow their note. OFF: one channel. FX > CHANNELS."),
     X_(TX_CH_RRN, "CHANNEL COUNT", "How many channels SPREAD uses, 2 to 8, from the track's own up (past 16: round to "
