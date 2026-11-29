@@ -634,6 +634,9 @@ enum {
     TX_DL_NOTE, TX_DL_CH, TX_DL_LEN, TX_DL_DIV,     /* (0x2C2..0x2CB: a drum lane's, the one tessera.dl_sel picks: */
     TX_DL_EUCL, TX_DL_ROT, TX_DL_CHANCE, TX_DL_RATCH,   /* SEQ > LANE, LANE PLAY and its OCT- layer; drum_lanes.c) */
     TX_DL_COND, TX_DL_NUDGE,
+    TX_ET_CELLA = 0xCC, TX_ET_CELLB, TX_ET_CELLC,   /* (0x2CC..0x2CE: ENTRIES' grid, the track's cell for FORM letter A,
+                                                     * B, C: AUTO IN OUT FADE, a view of tessera.et_grid (saved in
+                                                     * TSP_EGRID); Tessera MIDI. 0x2C2..0x2CB: tm/b4-drums' lanes) */
 #endif
     TX_COUNT
 };
@@ -660,7 +663,8 @@ _Static_assert(TESS_GEN_FIT && TX_CH_OFS1 == 0xB7 && TX_CH_ODEG == 0xBB && TX_CH
 #endif
 #if TESSERA_MIDI_ONLY
 _Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD && TX_CH_BASSCH == 0xBF && TX_CH_RRN == 0xC1 &&
-               TX_DL_NOTE == 0xC2 && TX_DL_NUDGE == 0xCB, "parameter ids are stored: never renumbered");
+               TX_DL_NOTE == 0xC2 && TX_DL_NUDGE == 0xCB &&
+               TX_ET_CELLA == 0xCC && TX_ET_CELLC == 0xCE, "parameter ids are stored: never renumbered");
 enum { TESS_RR_OFF, TESS_RR_CHORD, TESS_RR_ROUND };   /* TX_CH_RR (saved: append only) */
 #define TESS_RR_DEF 6u                              /* TX_CH_RRN when 0: six channels (a six-voice synth, a voice a channel) */
 #define TESS_SQ_TYPE 31u                            /* tessera.ch_sq: the type's bits, the inversion's from bit 5 */

@@ -2175,7 +2175,8 @@ static void mo_pic_perf(void)
 /* ENTRIES, 8 tracks: the arrangement grid, tracks 1..4 on the left, 5..8 on the right: a track's number (dim while out
  * or muted, blinking before a change, its level under it), then its cells for FORM letters A, B, C (entries.c: AUTO
  * the letter, IN filled, OUT an empty box, FADE half filled); under them the letters' heads (the one playing bright;
- * a click there: the whole column). The ROLEs: OCT- held, as on the FM-1 */
+ * a click there: the whole column). The ROLEs: OCT- held, as on the FM-1 (Tessera MIDI: OCT- held, the selected
+ * track's ROLE and cells, its row outlined) */
 static void mo_pic_egrid(void)
 {
     static const char *const CELL[4] = {"AUTO", "IN", "OUT", "FADE"};
@@ -2196,6 +2197,10 @@ static void mo_pic_egrid(void)
         uint16_t ink = trk[k].p[P_MUTE] || (out >> k & 1u) || ((warn >> k & 1u) && blink) ? mo_tdim(k) : MO_TRK(k);
         mo_text(n, x0, y, ink);
         if (on && song.playing) mo_hl(x0, y + 8, 11 * entry_gain[k] / 32768, MO_TRK(k));
+#if TESSERA_MIDI_ONLY
+        if (k == song.sel && entries_layer_on())      /* (OCT- held: the row the knobs set, outlined) */
+            mo_box(x0 - 3, y - 2, 59, 11, MO_INK);
+#endif
         for (s = 0; s < ET_G_SECS; s++) {
             uint32_t c = tessera.et_grid[s] >> (2u * k) & 3u;
             int32_t x = x0 + 15 + (int32_t)s * 14;

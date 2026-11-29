@@ -1114,6 +1114,22 @@ static void draw_columns_(void)
         draw_column(3, "END", PL_END_NAME[tessera.pl_end % PL_ENDS], "", set ? VAL(3u) : T_DIM, (int32_t)tessera.pl_end * 333, ICON_AUTO);
         return;
     }
+#if TESSERA_MIDI_ONLY
+    if (cur_page()->graph == GR_ENTRIES && entries_layer_on() && song.sel < TESSERA_TRACKS) {   /* ENTRIES, OCT- held:
+                                                                                                  * the selected
+                                                                                                  * track's ROLE, A B C */
+        static const char *const CELL[4] = {"AUTO", "IN", "OUT", "FADE"};
+        static const char *const NM[3] = {"A", "B", "C"};
+        uint32_t tr = song.sel;
+        draw_column(0, "ROLE", ET_ROLE_NAME[tessera.et_role[tr] % ET_ROLES], "", VAL(0u), (int32_t)tessera.et_role[tr] * 200,
+                    ICON_AUTO);
+        for (uint32_t s = 0; s < 3u; s++) {
+            uint32_t c = tessera.et_grid[s] >> (2u * tr) & 3u;
+            draw_column(s + 1u, NM[s], CELL[c], "", VAL(s + 1u), (int32_t)c * 333, ICON_AUTO);
+        }
+        return;
+    }
+#endif
     if (cur_page()->graph == GR_ENTRIES && entries_layer_on()) {   /* ENTRIES, OCT- held: each track's ROLE */
         static const char *const NM[TESSERA_TRACKS] = {"ROLE 1", "ROLE 2", "ROLE 3", "ROLE 4"
 #if CORE_TRACKS > 4

@@ -1223,6 +1223,11 @@ static void edit_param(uint32_t slot, int32_t steps)
     if (pg->graph == GR_ENTRIES) {                  /* ENTRIES, the project's: ENTRIES 2 a detent, DWELL, STYLE, FADE a
                                                      * step; OCT- held: KNOB k track k's ROLE (ORDER: the sheet) */
         int layer = entries_layer_on();
+#if TESSERA_MIDI_ONLY
+        if (layer)                                      /* (Tessera MIDI: the selected track's ROLE, A, B, C) */
+            tessera_entries_knob(slot, steps, 3);
+        else
+#endif
         tessera_entries_knob(layer ? UI_BASE + slot : slot, slot == 0u && !layer ? accel(EN_K1 + slot, steps, 50) : steps,
                              layer);                    /* (OCT- held, 8 tracks: the selected track's bank) */
         if (layer)
