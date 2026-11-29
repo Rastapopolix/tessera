@@ -459,9 +459,10 @@ static void mo_head(void)
     if (ui.msg_t && ui.msg[0] && (int32_t)str_len(ui.msg) * 6 + 2 > 96 - MO_BATT_W - 2)
         bat = -1;                                       /* (a message too long beside it: for as long as it shows) */
     right = bat >= 0 ? 96 - MO_BATT_W - 2 : 94;         /* (the title and the engine end here) */
-#if CORE_TRACKS > 4
+#if CORE_TRACKS > 4 && !TESSERA_MIDI_ONLY
     if (UI_BASE && !(ui.msg_t && ui.msg[0]))            /* tracks 5..8 (8 tracks): their bank, inverted, before the */
-        right -= mo_tw("5-8") + 4;                      /* dots (1..4: nothing, as the FM-1) */
+        right -= mo_tw("5-8") + 4;                      /* dots (1..4: nothing, as the FM-1; Tessera MIDI: a line over
+                                                         * the dots, below, so the title and channel keep their room) */
 #endif
 #if TESSERA_MIDI_ONLY
     sound_name(TSEL, sub);                              /* (no engine: the selected track's channel) */
@@ -530,7 +531,10 @@ static void mo_head(void)
         MO_HOOK_PLACE(at);
     }
     mo_textr(sub, right, 1, MO_DIM);
-#if CORE_TRACKS > 4
+#if TESSERA_MIDI_ONLY
+    if (UI_BASE)                                        /* tracks 5..8: a line over their four dots */
+        mo_hl(97, 0, 23, MO_INK);
+#elif CORE_TRACKS > 4
     if (UI_BASE && !(ui.msg_t && ui.msg[0]))
         mo_inv("5-8", right + 3, 1);
 #endif
