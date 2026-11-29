@@ -43,7 +43,7 @@ the steps, what you expected and what happened).
 ## New in tm5
 - Fixed: NOTES OUT could come up KEYS (only the keys went out) on a unit set to ALL in the standard build. It now starts at ALL and keeps what you choose in MENU > NOTES OUT.
 - Fixed: settings were not saved once a note had played.
-- Drum lanes: each of a drum track's 8 lanes can have its own NOTE, channel and NUDGE, CHANCE and COND, and its own LEN, DIV, EUCL (with ROT) and RATCH. SEQ > LANE and LANE PLAY (hold OCT- for COND and NUDGE); a black key picks the lane. All at 0: the grid plays as before.
+- Drum lanes: each of a drum track's 8 lanes can have its own NOTE, channel and NUDGE, CHANCE and COND, and its own LEN, DIV, EUCL (with ROT) and RATCH. SEQ > LANE and LANE+ (hold OCT- for COND and NUDGE); a black key picks the lane. All at 0: the grid plays as before.
 - Chords: up to 6 notes, and 9TH, 11TH, 13TH, MIN9, DIM, AUG, M7B5 and 6/9. VOIC adds DROP2 and DROP3; SCL > CHORD adds SPREAD (+1 to +3 octaves) and BASS (the root 1 or 2 octaves below).
 - FX > CHANNELS: SPREAD sends a POLY track's notes over 2 to 8 channels (by chord or one after another), for polysynths with a voice per channel; BASS gives the bass note its own channel.
 - Per step on the CHORD generator's STEPS page: a chord type and an inversion (hold OCT-, KNOB 2 and 3; with MOVE BY STEPS).

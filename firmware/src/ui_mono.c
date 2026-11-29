@@ -482,7 +482,7 @@ static void mo_head(void)
     } else {
         str_cpy(t, mo_title(pg), sizeof t);
 #if TESSERA_MIDI_ONLY
-        if (dl_page(pg)) {                              /* (SEQ > LANE, LANE PLAY: the lane's two letters first, "SD LANE") */
+        if (dl_page(pg)) {                              /* (SEQ > LANE, LANE+: the lane's two letters first, "SD LANE") */
             str_cpy(t, drum_lane_abbr(TSEL, tessera.dl_sel[song.sel % TESSERA_TRACKS]), 4);
             str_cpy(t + str_len(t), " ", 2);
             str_cpy(t + str_len(t), pg->title, sizeof t - 3u);

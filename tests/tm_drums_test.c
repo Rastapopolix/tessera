@@ -278,7 +278,7 @@ static void shot(const char *name)
     fclose(f);
 }
 
-/* SEQ > LANE, LANE PLAY: on a drum track only; a black key picks the lane; the knobs edit it; OCT- held: COND, NUDGE */
+/* SEQ > LANE, LANE+: on a drum track only; a black key picks the lane; the knobs edit it; OCT- held: COND, NUDGE */
 static int dt_go(const char *title)
 {
     for (uint32_t i = 0; i < NPAGES; i++)
@@ -295,7 +295,7 @@ static void pages(void)
     CHECK(!seen, "a synth track: no lane pages");
     trk[0].eng_req = ENGI_DRUM;
     for (i = 0; i < NPAGES; i++) seen += dl_page(&PAGES[i]) && page_visible(i);
-    CHECK(seen == 2u, "a drum track: LANE and LANE PLAY (%u)", seen);
+    CHECK(seen == 2u, "a drum track: LANE and LANE+ (%u)", seen);
     ui.home = 1; frame();
     for (i = 0; i < 16u && !(!ui.home && dl_page(cur_page())); i++) press(B_SEQ);
     CHECK(!ui.home && str_eq(cur_page()->title, "LANE"), "SEQ tapped: LANE after DRUM HIT (%u taps)", i);
@@ -308,7 +308,7 @@ static void pages(void)
     turn(EN_K3, 5);                                    /* LEN: TRACK -> 5 */
     CHECK(tessera.dl[0][1].ch == 3u && tessera.dl[0][1].len == 5u && !tessera.dl[0][0].ch, "KNOB 2, 3: the snare's CH 3, LEN 5");
     shot("lane");
-    CHECK(dt_go("LANE PLAY"), "LANE PLAY shown");
+    CHECK(dt_go("LANE+"), "LANE+ shown");
     turn(EN_K1, 3);                                    /* EUCL 3 */
     turn(EN_K3, -20);                                  /* CHANCE down */
     CHECK(tessera.dl[0][1].eucl == 3u && tessera.dl[0][1].skip > 0u, "KNOB 1, 3: EUCL 3, CHANCE %u",
@@ -323,7 +323,7 @@ static void pages(void)
           tessera.dl[0][1].nudge);
     shot("lane_play_layer");
     fm1_in.buttons &= ~(1u << panel.btn[B_OCTDN]); frame(); frame();
-    CHECK(!ui.home && dl_page(cur_page()) && cur_page()->id[0] == TXID_DL_EUCL, "OCT- let go after the layer: still on LANE PLAY (no Back)");
+    CHECK(!ui.home && dl_page(cur_page()) && cur_page()->id[0] == TXID_DL_EUCL, "OCT- let go after the layer: still on LANE+ (no Back)");
     help_find(0);
     CHECK(help.pid == PID_TESS(TX_DL_EUCL), "let go: KNOB 1 EUCL again");
     lanes_off();

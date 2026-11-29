@@ -927,7 +927,7 @@ static const page_t PAGES[] = {
 #if TESSERA_MIDI_ONLY
     {"LANE", FAM_SEQ, SC_TMTX, GR_NONE, {TXID_DL_NOTE, TXID_DL_CH, TXID_DL_LEN, TXID_DL_DIV}},   /* a DRUM track's lane, the
                                                          * black keys pick it (drum_lanes.c, dl_page) */
-    {"LANE PLAY", FAM_SEQ, SC_TMTX, GR_NONE, {TXID_DL_EUCL, TXID_DL_ROT, TXID_DL_CHANCE, TXID_DL_RATCH}},   /* OCT- held:
+    {"LANE+", FAM_SEQ, SC_TMTX, GR_NONE, {TXID_DL_EUCL, TXID_DL_ROT, TXID_DL_CHANCE, TXID_DL_RATCH}},   /* OCT- held:
                                                          * COND, NUDGE (pid.c page_tx) */
 #endif
     {"EVOLVE", FAM_GEN, SC_TRACK, GR_EVOLVE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: LOCK EVERY AMOUNT SEED (tessera_evolve_knob) */
@@ -1059,7 +1059,7 @@ static uint32_t page_id(const page_t *pg, uint32_t slot)
  * page_tx). page_desc shows a copy of it (tmx_cell), ui_input.c edit_param writes it back */
 static uint32_t page_tx(const page_t *pg, uint32_t slot);
 #if TESSERA_MIDI_ONLY
-/* SEQ > LANE, LANE PLAY: a drum lane's pages (the lane tessera.dl_sel, ui.lane, picks) */
+/* SEQ > LANE, LANE+: a drum lane's pages (the lane tessera.dl_sel, ui.lane, picks) */
 static int dl_page(const page_t *pg) { return pg->scope == SC_TMTX && (pg->id[0] == TXID_DL_NOTE || pg->id[0] == TXID_DL_EUCL); }
 /* ARP+, ARP SEQ: the arp's pages (an ARP track's, beside ARP) */
 static int ar_page(const page_t *pg) { return pg->scope == SC_TMTX && (pg->id[0] == TXID_AR_OCTM || pg->id[0] == TXID_AR_STEP); }

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Theo Dainis (melodee-tess) */
 /* Tessera MIDI's drum lanes (B4; included by seq.c). A drum track (the DRUM engine's grid, a STEP track) has 8 lanes,
- * each with its own settings (tessera.h tess_dlane_t; SEQ > LANE, LANE PLAY): all 0, the lane is the grid as ever.
+ * each with its own settings (tessera.h tess_dlane_t; SEQ > LANE, LANE+): all 0, the lane is the grid as ever.
  *   NOTE, CH, NUDGE: MIDI OUT's (midi_out.c: the note, channel and lateness the lane's notes go out with; any drum
  *   note of the track, a generator's on a lane too).
  *   CHANCE, COND: on top of the step's, for every hit of the lane.

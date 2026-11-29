@@ -99,7 +99,7 @@ static int tm_layer_on(void)
            oct_dn_only();
 }
 #if TESSERA_MIDI_ONLY
-/* LANE PLAY with OCT- held: KNOB 1 the lane's COND, KNOB 2 its NUDGE (pid.c page_tx) */
+/* LANE+ with OCT- held: KNOB 1 the lane's COND, KNOB 2 its NUDGE (pid.c page_tx) */
 static int dl_layer_on(void)
 {
     return !ui.home && !ui.menu && !ui.confirm && cur_page()->scope == SC_TMTX && cur_page()->id[0] == TXID_DL_EUCL &&

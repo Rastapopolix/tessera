@@ -146,7 +146,7 @@ typedef struct {
 } tessera_sec_t;
 
 #if TESSERA_MIDI_ONLY
-/* Tessera MIDI's drum lanes (drum_lanes.c; SEQ > LANE, LANE PLAY): a drum track's 8 lanes, each its own. All 0: the
+/* Tessera MIDI's drum lanes (drum_lanes.c; SEQ > LANE, LANE+): a drum track's 8 lanes, each its own. All 0: the
  * lane plays the grid as ever (the track's length, division, the steps' chance, condition, ratchet, nudge) */
 #define TESS_DL_N 8u                                /* lanes a track (core.h NLANE) */
 #define TESS_DL_MS 20                               /* NUDGE: -20..+20 ms */
@@ -334,7 +334,7 @@ typedef struct {
      * 0 AUTO: the chord's own), TESS_SQ_INV the times its lowest note goes up an octave (0..3). The record's TSP_CHSQI */
     uint8_t          ch_sq[TESSERA_TRACKS][TESS_CH_SLEN];
     tess_dlane_t     dl[TESSERA_TRACKS][TESS_DL_N];   /* the drum lanes (above); the record's TSP_DLANE */
-    uint8_t          dl_sel[TESSERA_TRACKS];     /* the lane LANE and LANE PLAY edit (the black keys), not saved */
+    uint8_t          dl_sel[TESSERA_TRACKS];     /* the lane LANE and LANE+ edit (the black keys), not saved */
     tess_arp_t       ar[TESSERA_TRACKS];         /* the arp's (above); the record's TSP_ARP */
     uint8_t          ar_sel[TESSERA_TRACKS];     /* the arp step ARP SEQ edits (its STEP), not saved */
     tess_rt_t        rt[TESSERA_TRACKS];         /* the routing (above); the record's TSP_ROUTE */
@@ -671,7 +671,7 @@ enum {
     TX_CH_RR, TX_CH_RRN,                            /* (0x2C0, 0x2C1: FX > CHANNELS' SPREAD, OFF / CHORD / ROUND, over
                                                      * COUNT 2..8 channels from the track's: midi_out.c mo_route) */
     TX_DL_NOTE, TX_DL_CH, TX_DL_LEN, TX_DL_DIV,     /* (0x2C2..0x2CB: a drum lane's, the one tessera.dl_sel picks: */
-    TX_DL_EUCL, TX_DL_ROT, TX_DL_CHANCE, TX_DL_RATCH,   /* SEQ > LANE, LANE PLAY and its OCT- layer; drum_lanes.c) */
+    TX_DL_EUCL, TX_DL_ROT, TX_DL_CHANCE, TX_DL_RATCH,   /* SEQ > LANE, LANE+ and its OCT- layer; drum_lanes.c) */
     TX_DL_COND, TX_DL_NUDGE,
     TX_ET_CELLA = 0xCC, TX_ET_CELLB, TX_ET_CELLC,   /* (0x2CC..0x2CE: ENTRIES' grid, the track's cell for FORM letter A,
                                                      * B, C: AUTO IN OUT FADE, a view of tessera.et_grid (saved in

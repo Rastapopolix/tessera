@@ -1170,18 +1170,18 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                    "over a kick in 1/16. TRACK: the track's DIV and swing. SEQ > LANE."),
     X_(TX_DL_EUCL, "LANE EUCLID", "Plays this many hits spread as evenly as they go over the lane's length (a Euclidean "
                                   "rhythm) in place of the lane's hits on the grid, which stay as they were. 0: the grid. "
-                                  "SEQ > LANE PLAY."),
-    X_(TX_DL_ROT, "LANE ROTATE", "Turns the lane's Euclidean rhythm this many steps on. Only with EUCL. SEQ > LANE PLAY."),
+                                  "SEQ > LANE+."),
+    X_(TX_DL_ROT, "LANE ROTATE", "Turns the lane's Euclidean rhythm this many steps on. Only with EUCL. SEQ > LANE+."),
     X_(TX_DL_CHANCE, "LANE CHANCE", "The chance each hit of the lane plays, on top of the step's own CHANCE. 100: every "
-                                    "hit. SEQ > LANE PLAY."),
+                                    "hit. SEQ > LANE+."),
     X_(TX_DL_RATCH, "LANE RATCHET", "Plays each hit of the lane 1 to 8 times in equal parts of its step, in place of the "
-                                    "step's RATCH: rolls on the hats only. STEP: the step's own. SEQ > LANE PLAY."),
+                                    "step's RATCH: rolls on the hats only. STEP: the step's own. SEQ > LANE+."),
     X_(TX_DL_COND, "LANE CONDITION", "A condition the lane's hits must meet as well as the step's: 1:2 every other pass of "
                                      "the lane, FILL while FILL is held, FIRST the first pass. OFF: every pass. SEQ > LANE "
                                      "PLAY, OCT- held."),
     X_(TX_DL_NUDGE, "LANE NUDGE", "Sends the lane's notes up to 20 ms late or early, on top of the step's NUDGE and the "
                                   "track's: a hat a little behind the beat, or a slow machine lined up. Early makes the "
-                                  "others wait (as the track's NUDGE). SEQ > LANE PLAY, OCT- held."),
+                                  "others wait (as the track's NUDGE). SEQ > LANE+, OCT- held."),
 #define ET_CELL_TEXT "AUTO: ENTRIES decides. IN: the track always plays there. OUT: never. FADE: it plays, fading in " \
                      "over the section's first phrase and out over its last. GLO > ENTRIES with OCT- held, the "     \
                      "selected track's"
@@ -1280,7 +1280,7 @@ const pid_entry_t *pid_find(uint32_t pid)
 _Static_assert(TXID_CH_BASSCH == TX_CH_BASSCH && TXID_CH_RR == TX_CH_RR && TXID_CH_RRN == TX_CH_RRN,
                "FX > CHANNELS: its ids (params.c)");
 _Static_assert(TXID_DL_NOTE == TX_DL_NOTE && TXID_DL_DIV == TX_DL_DIV && TXID_DL_EUCL == TX_DL_EUCL &&
-               TXID_DL_RATCH == TX_DL_RATCH, "SEQ > LANE, LANE PLAY: their ids (params.c)");
+               TXID_DL_RATCH == TX_DL_RATCH, "SEQ > LANE, LANE+: their ids (params.c)");
 _Static_assert(TXID_AR_OCTM == TX_AR_OCTM && TXID_AR_LEN == TX_AR_LEN && TXID_AR_STEP == TX_AR_STEP &&
                TXID_AR_ACC == TX_AR_ACC, "ARP+, ARP SEQ: their ids (params.c)");
 static int dl_layer_on(void), ar_layer_on(void), rt_layer_on(void);   /* (ui_graph.c) */
@@ -1293,7 +1293,7 @@ static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_des
         return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_AR_GATE : TX_AR_LEN;
     if (pg->graph == GR_ARP && (slot & 3u) == 1u && song.sel < TESSERA_TRACKS && tessera.ar[song.sel].fast)
         return TX_AR_FAST;                              /* (ARP's RATE past 1/32: FAST, ui_input.c edit_param) */
-    if (pg->scope == SC_TMTX && pg->id[0] == TX_DL_EUCL && dl_layer_on())   /* (LANE PLAY, OCT- held: COND, NUDGE) */
+    if (pg->scope == SC_TMTX && pg->id[0] == TX_DL_EUCL && dl_layer_on())   /* (LANE+, OCT- held: COND, NUDGE) */
         return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_DL_NUDGE : TX_DL_COND;
     if (pg->scope == SC_TMTX && rt_layer_on()) {        /* (ROUTE, OCT- held: VEL AT, VEL CH; PROGRAM: A, B, C) */
         if (pg->id[0] == TX_RT_PORT) return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_RT_VLCH : TX_RT_VLAT;

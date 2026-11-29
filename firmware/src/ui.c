@@ -578,7 +578,7 @@ static int page_visible(uint32_t i)
         return 0;
     if(PAGES[i].scope==SC_DRUM || PAGES[i].scope==SC_DRUMHIT)return drum_track(TSEL);
 #if TESSERA_MIDI_ONLY
-    if (dl_page(&PAGES[i])) return drum_track(TSEL) && song.sel < TESSERA_TRACKS;   /* (SEQ > LANE, LANE PLAY) */
+    if (dl_page(&PAGES[i])) return drum_track(TSEL) && song.sel < TESSERA_TRACKS;   /* (SEQ > LANE, LANE+) */
 #endif
     if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] >= P_LN0 && PAGES[i].id[0] <= P_LN7)
         return drum_track(TSEL);

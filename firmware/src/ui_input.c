@@ -2177,7 +2177,7 @@ static void chord_user_keys(uint32_t pressed)
 /* GRIDS, OCT- held on GEN: a black key picks the fourth part's sound, the drum grid's lane of that key (TOM, CLAP, OPEN
  * HAT, RIM, BELL; the kick, snare and closed hat are the other three parts) */
 #if TESSERA_MIDI_ONLY
-/* SEQ > LANE, LANE PLAY: black key 1..8 picks lane 1..8 (the grid's too: ui.lane), said by its name */
+/* SEQ > LANE, LANE+: black key 1..8 picks lane 1..8 (the grid's too: ui.lane), said by its name */
 static void dl_keys(uint32_t pressed)
 {
     for (uint32_t k = 0; k < 27u; k++)
@@ -2889,7 +2889,7 @@ static void ui_input(void)
         grids_part4_keys(notes);
         seq_midi_events(0);
 #if TESSERA_MIDI_ONLY
-    } else if (dl_keys_on()) {                         /* SEQ > LANE, LANE PLAY: a black key picks the lane */
+    } else if (dl_keys_on()) {                         /* SEQ > LANE, LANE+: a black key picks the lane */
         dl_keys(notes);
         seq_midi_events(0);
 #endif

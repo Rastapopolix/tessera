@@ -58,7 +58,7 @@ static void name_close(void)
 }
 /* the keys: 2 = NAME's or AWAKE's (silent), 1 = the DRUM grid, 0 = notes (seq.c keyboard_block reads song.grid) */
 #if TESSERA_MIDI_ONLY
-#define dl_keys_on() (!ui.home && !ui.menu && !ui.confirm && dl_page(cur_page()))   /* (SEQ > LANE, LANE PLAY) */
+#define dl_keys_on() (!ui.home && !ui.menu && !ui.confirm && dl_page(cur_page()))   /* (SEQ > LANE, LANE+) */
 #else
 #define dl_keys_on() 0
 #endif
