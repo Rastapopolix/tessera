@@ -105,6 +105,10 @@ static const char *const TX_N_CHODEG[] = {"ST", "DEG"};
 #if TESSERA_MIDI_ONLY
 static const char *const TX_N_CHSPR[] = {"OFF", "+1", "+2", "+3"};   /* (octaves: a column holds five letters) */
 static const char *const TX_N_CHBASS[] = {"OFF", "-1", "-2"};
+static const char *const TX_N_DLDIV[] = {"TRACK", "1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/2", "1/1", "2BAR", "4BAR"};
+static const char *const TX_N_DLRAT[] = {"STEP", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8"};
+static const char *const TX_N_DLCOND[] = {"OFF", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "1:8",
+                                          "8:8", "FILL", "!FILL", "FIRST", "!FIRST"};   /* (core.h SC_*) */
 static const char *const TX_N_CHRR[] = {"OFF", "CHORD", "ROUND"};
 static const char *const TX_N_CHBCH[] = {"SAME", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                          "14", "15", "16"};
@@ -325,8 +329,22 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_CH_BASSCH] = PE("BASS", TX_N_CHBCH, 0),
     [TX_CH_RR] = PE("SPREAD", TX_N_CHRR, 0),
     [TX_CH_RRN] = PD("COUNT", F_INT, 2, 8, 6),
+    [TX_DL_NOTE] = PD("NOTE", F_DLNOTE, 0, 127, 0),
+    [TX_DL_CH] = PE("CH", TX_N_CHBCH, 0),
+    [TX_DL_LEN] = {"LEN", F_INT, 0, 64, 0, 0, "STEP"},
+    [TX_DL_DIV] = PE("DIV", TX_N_DLDIV, 0),
+    [TX_DL_EUCL] = PD("EUCL", F_INT, 0, 64, 0),
+    [TX_DL_ROT] = PD("ROT", F_INT, 0, 63, 0),
+    [TX_DL_CHANCE] = {"CHANCE", F_INT, 0, 100, 100, 0, "%"},
+    [TX_DL_RATCH] = PE("RATCH", TX_N_DLRAT, 0),
+    [TX_DL_COND] = PE("COND", TX_N_DLCOND, 0),
+    [TX_DL_NUDGE] = {"NUDGE", F_INT, -TESS_DL_MS, TESS_DL_MS, 0, 0, "ms"},
 #endif
 };
+#if TESSERA_MIDI_ONLY
+_Static_assert(sizeof TX_N_DLCOND / sizeof TX_N_DLCOND[0] == SC_COUNT && sizeof TX_N_DLDIV / sizeof TX_N_DLDIV[0] == 11u,
+               "a drum lane's COND, DIV: a name a value");
+#endif
 
 #if MELODEE_HELP_PACKED                          /* the texts stay here, tools/gen_help.py packs them */
 #define T_(p, n, h) {PID_TRACK(p), PID_F_TRACK, n}
@@ -1078,6 +1096,30 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                    "on one channel; ECHO's repeats follow their note. OFF: one channel. FX > CHANNELS."),
     X_(TX_CH_RRN, "CHANNEL COUNT", "How many channels SPREAD uses, 2 to 8, from the track's own up (past 16: round to "
                                    "1). FX > CHANNELS."),
+    X_(TX_DL_NOTE, "LANE NOTE", "The note a drum lane sends: AUTO, the track's DRUM MAP (GM: the kick 36, the snare 38 "
+                                ".. ROW: a row from 36), or any note, for a drum machine with its own map. The black keys "
+                                "pick the lane. SEQ > LANE."),
+    X_(TX_DL_CH, "LANE CHANNEL", "The MIDI channel a drum lane sends on: SAME, the track's, or 1 to 16, so one drum track "
+                                 "plays several machines. SEQ > LANE."),
+    X_(TX_DL_LEN, "LANE LENGTH", "A drum lane's own length, 1 to 64 steps, against the track's: a lane of 3 or 7 steps "
+                                 "drifts over a bar of 16 (polymeter). It reads the grid's steps from the first. 0: the "
+                                 "track's LEN. SEQ > LANE."),
+    X_(TX_DL_DIV, "LANE DIVISION", "A drum lane's own step length, 1/4 to 4 bars, against the track's DIV: hats in 1/32 "
+                                   "over a kick in 1/16. TRACK: the track's DIV and swing. SEQ > LANE."),
+    X_(TX_DL_EUCL, "LANE EUCLID", "Plays this many hits spread as evenly as they go over the lane's length (a Euclidean "
+                                  "rhythm) in place of the lane's hits on the grid, which stay as they were. 0: the grid. "
+                                  "SEQ > LANE PLAY."),
+    X_(TX_DL_ROT, "LANE ROTATE", "Turns the lane's Euclidean rhythm this many steps on. Only with EUCL. SEQ > LANE PLAY."),
+    X_(TX_DL_CHANCE, "LANE CHANCE", "The chance each hit of the lane plays, on top of the step's own CHANCE. 100: every "
+                                    "hit. SEQ > LANE PLAY."),
+    X_(TX_DL_RATCH, "LANE RATCHET", "Plays each hit of the lane 1 to 8 times in equal parts of its step, in place of the "
+                                    "step's RATCH: rolls on the hats only. STEP: the step's own. SEQ > LANE PLAY."),
+    X_(TX_DL_COND, "LANE CONDITION", "A condition the lane's hits must meet as well as the step's: 1:2 every other pass of "
+                                     "the lane, FILL while FILL is held, FIRST the first pass. OFF: every pass. SEQ > LANE "
+                                     "PLAY, OCT- held."),
+    X_(TX_DL_NUDGE, "LANE NUDGE", "Sends the lane's notes up to 20 ms late or early, on top of the step's NUDGE and the "
+                                  "track's: a hat a little behind the beat, or a slow machine lined up. Early makes the "
+                                  "others wait (as the track's NUDGE). SEQ > LANE PLAY, OCT- held."),
 #endif
 #undef FC_KEY_TEXT
 #undef QD_MOVE_TEXT
