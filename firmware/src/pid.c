@@ -110,6 +110,13 @@ static const char *const TX_N_DLRAT[] = {"STEP", "x1", "x2", "x3", "x4", "x5", "
 static const char *const TX_N_DLCOND[] = {"OFF", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "1:8",
                                           "8:8", "FILL", "!FILL", "FIRST", "!FIRST"};   /* (core.h SC_*) */
 static const char *const TX_N_CHRR[] = {"OFF", "CHORD", "ROUND"};
+static const char *const TX_N_ARFAST[] = {"OFF", "10HZ", "12HZ", "15HZ", "20HZ", "25HZ", "30HZ", "40HZ", "50HZ", "60HZ"};
+static const char *const TX_N_AROCT[] = {"UP", "BOUNCE", "EACH"};   /* (TESS_AO_*) */
+static const char *const TX_N_ARRST[] = {"OFF", "CHORD", "BAR"};    /* (TESS_AR_*) */
+static const char *const TX_N_ARSRC[] = {"KEYS", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"};
+static const char *const TX_N_ARRAT[] = {"x1", "x2", "x3", "x4"};
+static const char *const TX_N_ARACC[] = {"OFF", "ON"};
+static const char *const TX_N_ARGATE[] = {"AUTO", "10%", "25%", "50%", "75%", "100%", "TIE"};
 static const char *const TX_N_CHBCH[] = {"SAME", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                          "14", "15", "16"};
 #endif
@@ -339,9 +346,21 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_DL_RATCH] = PE("RATCH", TX_N_DLRAT, 0),
     [TX_DL_COND] = PE("COND", TX_N_DLCOND, 0),
     [TX_DL_NUDGE] = {"NUDGE", F_INT, -TESS_DL_MS, TESS_DL_MS, 0, 0, "ms"},
+    [TX_AR_FAST] = PE("FAST", TX_N_ARFAST, 0),
+    [TX_AR_OCTM] = PE("OCT MODE", TX_N_AROCT, 0),
+    [TX_AR_RESTART] = PE("RESTART", TX_N_ARRST, 0),
+    [TX_AR_SRC] = PE("FROM", TX_N_ARSRC, 0),
+    [TX_AR_LEN] = PD("LEN", F_DLOFF, 0, TESS_AS_N, 0),
+    [TX_AR_STEP] = PD("STEP", F_INT, 1, TESS_AS_N, 1),
+    [TX_AR_NOTE] = PD("NOTE", F_ARNOTE, TESS_AS_REST, 24, 0),
+    [TX_AR_RATCH] = PE("RATCH", TX_N_ARRAT, 0),
+    [TX_AR_ACC] = PE("ACC", TX_N_ARACC, 0),
+    [TX_AR_GATE] = PE("GATE", TX_N_ARGATE, 0),
 #endif
 };
 #if TESSERA_MIDI_ONLY
+_Static_assert(sizeof TX_N_ARFAST / sizeof TX_N_ARFAST[0] == TESS_AF_N + 1u && sizeof TX_N_ARSRC / sizeof TX_N_ARSRC[0] ==
+               TESSERA_TRACKS + 1u && sizeof TX_N_ARGATE / sizeof TX_N_ARGATE[0] == TESS_AG_TIE + 1u, "the arp's: a name a value");
 _Static_assert(sizeof TX_N_DLCOND / sizeof TX_N_DLCOND[0] == SC_COUNT && sizeof TX_N_DLDIV / sizeof TX_N_DLDIV[0] == 11u,
                "a drum lane's COND, DIV: a name a value");
 #endif
@@ -1120,6 +1139,26 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_DL_NUDGE, "LANE NUDGE", "Sends the lane's notes up to 20 ms late or early, on top of the step's NUDGE and the "
                                   "track's: a hat a little behind the beat, or a slow machine lined up. Early makes the "
                                   "others wait (as the track's NUDGE). SEQ > LANE PLAY, OCT- held."),
+    X_(TX_AR_FAST, "ARP FAST", "The arp at 10 to 60 notes a second, whatever the tempo: chords that buzz as one tone. "
+                               "Turn ARP's RATE past 1/32. At the top of GATE each note is tied to the next, so a LEGATO "
+                               "synth slides without starting its envelope again. OFF: RATE's division."),
+    X_(TX_AR_OCTM, "ARP OCTAVE MODE", "How the arp goes through its octaves: UP, all the notes an octave at a time, then "
+                                      "the next; BOUNCE, up and back down; EACH, each note through all its octaves before "
+                                      "the next. ARP+."),
+    X_(TX_AR_RESTART, "ARP RESTART", "When the arp's pattern (and its steps) starts again from the top: OFF, only at the "
+                                     "first key; CHORD, at each new note or chord; BAR, on each bar line. ARP+."),
+    X_(TX_AR_SRC, "ARP FROM", "What the arp plays: KEYS, the notes held (or from MIDI IN); T1 to T8, the notes that track "
+                              "plays, such as a CHORD track's chord (mute that track to hear only the arp). ARP+."),
+    X_(TX_AR_LEN, "ARP STEPS LENGTH", "The arp's own sequence, 1 to 16 steps: each arp note takes the next step's offset, "
+                                      "ratchet, accent and gate; a rest leaves a gap and the note waits. OFF: none. ARP+, "
+                                      "ARP SEQ with OCT- held."),
+    X_(TX_AR_STEP, "ARP STEP", "Which of the arp's steps ARP SEQ edits."),
+    X_(TX_AR_NOTE, "ARP STEP NOTE", "The step's offset, -24 to +24 semitones, added to the arp's note; all the way left: "
+                                    "REST. ARP SEQ."),
+    X_(TX_AR_RATCH, "ARP STEP RATCHET", "Plays the step's note 1 to 4 times in equal parts of it. ARP SEQ."),
+    X_(TX_AR_ACC, "ARP STEP ACCENT", "ON plays the step's note at full velocity. ARP SEQ."),
+    X_(TX_AR_GATE, "ARP STEP GATE", "The step's note length: AUTO, the arp's GATE; 10 to 100 % of the step; TIE, held "
+                                    "into the next note (a LEGATO synth slides). ARP SEQ, OCT- held."),
 #endif
 #undef FC_KEY_TEXT
 #undef QD_MOVE_TEXT

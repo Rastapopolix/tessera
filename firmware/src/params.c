@@ -474,6 +474,7 @@ enum { TMK_GENA = 120, TMK_GENB, TMK_GENC, TMK_GATE, TMK_MAX = TMK_GATE };
 #define F_DLNOTE (F_ECHOMS + 2)          /* a drum lane's NOTE: AUTO, else the note (drum_lanes.c) */
 #define F_DLLEN (F_ECHOMS + 3)           /* .. its LEN: TRACK, else steps */
 #define F_DLOFF (F_ECHOMS + 4)           /* .. its EUCL: OFF, else hits */
+#define F_ARNOTE (F_ECHOMS + 5)          /* an arp step's NOTE: REST, else semitones */
 static const uint8_t TMK_ASG[4] = {P_HK1, P_HK2, P_HK3, P_HK4};
 static const uint8_t TMK_VAL[4] = {P_HV1, P_HV2, P_HV3, P_HV4};
 static int16_t tmk_cell[4];
@@ -526,6 +527,13 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
     }
     if (d->fmt == F_DLLEN || d->fmt == F_DLOFF) {
         fmt_int(val, v);
+        return;
+    }
+    if (d->fmt == F_ARNOTE) {                          /* (an arp step's NOTE: REST, else +-semitones) */
+        if (v == -25) { str_cpy(val, "REST", 8); fmt_named = 1; return; }   /* (tessera.h TESS_AS_REST) */
+        if (v > 0) str_cpy(val, "+", 2); else val[0] = 0;
+        fmt_int(val + str_len(val), v);
+        *unit = "st";
         return;
     }
     if (d == &TP[P_MRLO] || d == &TP[P_MRHI] || d->fmt == F_DLNOTE) {   /* LOW, HIGH: the note, C-1 .. G9 */
