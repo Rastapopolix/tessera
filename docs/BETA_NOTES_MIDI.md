@@ -83,6 +83,12 @@ the steps, what you expected and what happened).
 - Fixed: with the USB host on, a device that is quiet while idle (a Digitone) was found but then not played, and the hub was lost (ABOUT: HUB FAIL); a device that keeps sending (an EP-40, crow) worked. A quiet device now gives the hub back to the others when they need it.
 - A long device name keeps the model: ABOUT shows DEV 1 DIGITONE (not ELEKTRON DIG).
 
+## New in tm10
+- Drum lanes on ATLAS: any track running ATLAS has SEQ > LANE now, not only the drum track. Give the kick, snare, hats and the fourth part each its own channel and note (a drum machine with a channel per pad, on tracks 5 to 8 too).
+- Extra pads X1 to X4: on SEQ > LANE, white keys 1 to 4 pick them. IN is a note in the steps beside the 8 lanes (a crash, another pad recorded from MIDI IN); it goes out as NOTE on CH. For gear with more than 8 pads (12 on an Analog Rytm, 10 on an EP-40).
+- DRUM HIT: KNOB 2 now picks the 8 lanes in the grid's order (KICK, SNARE, CLAP, HATCL, HATOP, TOM, RIM, BELL), not a synth kit's 16 sounds.
+- NEW > ROLES shows only the roles (DRUMS, BASS, CHORDS, LEAD, PAD), no sound names.
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
@@ -99,7 +105,7 @@ the steps, what you expected and what happened).
 - Microtonal on a MONO track into a synth with the same bend range.
 - The click while recording, and USB audio from a computer or iPad together with MIDI.
 - NUDGE against your other gear, and FX > LOOPBACK: send us its figures.
-- Drum lanes into a drum machine: a lane on its own note and channel, polymeter lengths, EUCL.
+- Drum lanes into a drum machine: a lane on its own note and channel, polymeter lengths, EUCL; ATLAS on tracks 5 to 8 with a channel a drum; an extra pad (X1) on a crash recorded from MIDI IN.
 - Six-note chords and channel SPREAD into a polysynth with a voice per channel.
 - The FAST arp into a MONO or LEGATO synth, and with an external clock; the arp FROM a CHORD track.
 - ENTRIES' grid: set a track IN for A and OUT for B, and check it follows the FORM.
