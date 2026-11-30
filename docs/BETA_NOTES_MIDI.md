@@ -79,6 +79,10 @@ the steps, what you expected and what happened).
 - FX > CROW IN: crow's two inputs as CV (the mod sources CROW 1 and CROW 2), GATE (steps a track through its CLOCK mod) or CLOCK (a clock in).
 - The drum lanes' second page is now LANE+ (its tab read LANY).
 
+## New in tm9
+- Fixed: with the USB host on, a device that is quiet while idle (a Digitone) was found but then not played, and the hub was lost (ABOUT: HUB FAIL); a device that keeps sending (an EP-40, crow) worked. A quiet device now gives the hub back to the others when they need it.
+- A long device name keeps the model: ABOUT shows DEV 1 DIGITONE (not ELEKTRON DIG).
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
@@ -100,6 +104,6 @@ the steps, what you expected and what happened).
 - The FAST arp into a MONO or LEGATO synth, and with an external clock; the arp FROM a CHORD track.
 - ENTRIES' grid: set a track IN for A and OUT for B, and check it follows the FORM.
 - crow: GATE then PITCH from a track into an oscillator (an octave is an octave), TRIG and CLOCK into a clocked module, ENV and LFO as smooth voltages, crow's inputs as CV and clock; crow together with a MIDI device on the hub, and unplugged and back while playing.
-- The USB host, in this order: your one device as before (the way the FM-1 talks to it changed); two devices, each track on its own PORT; plugging one in or out while the other plays; a fourth device.
+- The USB host, in this order: your one device as before (ABOUT's first line should read ROOT FS HUB 09, not HUB FAIL); two devices, each track on its own PORT; plugging one in or out while the other plays; a fourth device.
 - Known: which device is DEV 1 to 4 is not kept after power-off (the hub's port order decides). Copying a track does not copy its routing yet.
 - Known: copying a track does not copy its lane settings; a negative NUDGE on a lane with its own LEN or DIV plays on time.
