@@ -312,6 +312,32 @@ static void atlas_lanes(void)
     lanes_off();
 }
 
+/* DRUM HIT's KNOB 2: the 8 lanes in the grid's order (BD SD CP CH OH TM RS CB), not the kit's 16 sounds (the user on
+ * tm9) */
+static void hit_lanes(void)
+{
+    track_t *t = &trk[0];
+    uint32_t l, ok = drum_sound_count(t) == NLANE, n;
+    setup();
+    for (l = 0; l < NLANE; l++)
+        ok &= drum_sound_note(t, l) == DRUM_LANE_NOTE[l] && drum_sound_of(t, DRUM_LANE_NOTE[l]) == l &&
+              !strcmp(drum_sound_name(t, l), drum_lane_name(t, l));
+    CHECK(ok, "DRUM HIT: 8 sounds, each a lane, its note and name (KICK SNARE CLAP HATCL HATOP TOM RIM BELL)");
+    song.sel = 0;
+    ui.drum_sound = 0;
+    {
+        uint32_t i;
+        for (i = 0; i < NPAGES; i++)
+            if (str_eq(PAGES[i].title, "DRUM HIT")) { ui.home = 0; ui.page = (uint8_t)i; page_entered(); frame(); }
+    }
+    for (n = 0; n < NLANE + 2u; n++) {                 /* KNOB 2 right: the lanes one by one, then it stops */
+        if (ui.drum_sound != (n < NLANE ? n : NLANE - 1u)) break;
+        turn(EN_K2, 1);
+    }
+    CHECK(n == NLANE + 2u && ui.drum_sound == NLANE - 1u, "  KNOB 2 walks BD SD CP CH OH TM RS CB in order, then stays on CB");
+    ui.home = 1; frame();
+}
+
 static int dt_go(const char *title)
 {
     for (uint32_t i = 0; i < NPAGES; i++)
@@ -394,6 +420,7 @@ int main(void)
     chance_ratch_cond();
     nudge();
     atlas_lanes();
+    hit_lanes();
     params();
     pages();
     saved();
