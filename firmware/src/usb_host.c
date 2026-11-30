@@ -120,6 +120,7 @@ static struct {
 #endif
 #define UH_RX_MS 1u                                     /* an IN asked this long (ms, at least) may be called off */
 #define UH_NAME 12u
+#define UH_NAME_READ 32u                                /* (the product string read this long, then fitted: uh_name_fit) */
 typedef struct {
     uint8_t addr;                                       /* 0: a free slot */
     uint8_t at;                                         /* where: hub h + 1 << 4 | its port (0: the root port) */
@@ -307,11 +308,11 @@ static void uh_ep_send(uint32_t e, void *p, uint32_t n)
 }
 
 /* a string descriptor (UTF-16) as up to UH_NAME capitals and digits, the rest as single spaces ("Digitone" DIGITONE) */
-static void uh_name(char *nm, const uint8_t *sd, uint32_t n)
+static void uh_name(char *nm, const uint8_t *sd, uint32_t n)   /* (up to UH_NAME_READ) */
 {
     uint32_t i, k = 0, c;
     if (n > sd[0]) n = sd[0];
-    for (i = 2; i + 1u < n && k < UH_NAME; i += 2u) {
+    for (i = 2; i + 1u < n && k < UH_NAME_READ; i += 2u) {
         c = (uint32_t)(sd[i] | sd[i + 1] << 8);
         if (c >= 'a' && c <= 'z') c -= 32u;
         if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) c = ' ';
@@ -320,6 +321,25 @@ static void uh_name(char *nm, const uint8_t *sd, uint32_t n)
     }
     while (k && nm[k - 1] == ' ') k--;
     nm[k] = 0;
+}
+
+/* a name longer than UH_NAME loses its first words while it has more ("ELEKTRON DIGITONE": DIGITONE, the maker's name
+ * first, the model last), then is cut; into d (UH_NAME + 1) */
+static void uh_name_fit(char *d, const char *nm)
+{
+    uint32_t n = 0, k;
+    while (nm[n]) n++;
+    for (k = 0; n > UH_NAME && k < n && nm[k] != ' '; k++)
+        ;
+    if (n > UH_NAME && k < n) nm += k + 1u;             /* (one word less) */
+    for (n = 0; nm[n]; n++) ;
+    if (n > UH_NAME && nm[0]) {                         /* (still long and another word: again) */
+        for (k = 0; k < n && nm[k] != ' '; k++) ;
+        if (k < n) nm += k + 1u;
+    }
+    for (k = 0; nm[k] && k < UH_NAME; k++) d[k] = nm[k];
+    while (k && d[k - 1] == ' ') k--;
+    d[k] = 0;
 }
 
 static void uh_mo_tail(void)                            /* the queue's end: the place of the device furthest behind */
@@ -379,7 +399,7 @@ static uint32_t uh_dev_add(uint8_t addr, uint8_t at, const uh_midi_t *m, uint32_
     *d = (uh_dev_t){.addr = addr, .at = at, .in_ep = m->in_ep, .out_ep = m->out_ep, .id = id};
     d->out_mps = (uint8_t)(m->out_ep ? (m->out_mps < 64u ? m->out_mps : 64u) : 0u);
     d->rk = d->rk_end = mo_w;                           /* (what is queued already is not its) */
-    for (k = 0; nm[k] && k < UH_NAME; k++) d->name[k] = nm[k];
+    uh_name_fit(d->name, nm);
 #if UH_CDC
     d->cdc = (uint8_t)cdc;
     if (cdc) uh_crow = (uint8_t)e;
@@ -458,8 +478,8 @@ static void uh_dev_reap(void)                           /* main loop: the device
  * 1 taken */
 static int uh_dev_found(uint8_t addr, uint8_t mps, uint8_t at, const uh_midi_t *m, uint32_t cdc)
 {
-    uint8_t dd[18], sd[2 + 2 * UH_NAME];
-    char nm[UH_NAME + 1] = "";
+    uint8_t dd[18], sd[2 + 2 * UH_NAME_READ];
+    char nm[UH_NAME_READ + 1] = "";
     uint32_t id = 0;
     int r;
     if (uh_ctl(addr, 0x80, 6, 0x0100, 0, 18, dd, mps) >= 18) {   /* GET_DESCRIPTOR(device), whole */

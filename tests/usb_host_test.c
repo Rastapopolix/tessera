@@ -93,6 +93,9 @@ static void devices_init(void)
     }
     dev[KBD].name = "Digitone";
     dev[KBD2].name = "Ana-Synth 2!";
+    dev[KBD3].name = "Elektron Digitone";             /* (long: the maker's name dropped) */
+    dev[KBD4].name = "Teenage Engineering EP-40 Riddim";   /* (two words dropped) */
+    dev[KBD5].name = "Supercalifragilistic";          /* (one word: cut) */
     dev[CROW] = (dev_t_){.present = 1, .cls = 2, .mps0 = 64, .cfgd = crow_cfg, .cfglen = sizeof crow_cfg, .pid = 0x5740,
                          .name = "crow: telephone line"};
     dev[SERIAL] = dev[CROW];                            /* (another serial gadget: not crow, left alone) */
@@ -1051,6 +1054,7 @@ static void test_several(void)
     for (int k = 0; k < 40 && !uh_d[2].addr; k++) { assert(midi_track_emit(0x643C9029u)); tick_main(1); }
     a3 = dev[KBD3].addr;
     assert(uh_d[2].addr == a3 && a3 == 5 && uh.msg == UH_MSG_MIDI && got_n[a2] > 0 && !faddr_moves_busy);
+    assert(!strcmp(uh_d[2].name, "DIGITONE"));          /* ("Elektron Digitone": the model) */
     uh.msg = 0;
     pump(10);
     assert(mo_r == mo_w);
@@ -1081,6 +1085,8 @@ static void test_several(void)
     assert(enumerate());
     assert(uh_d[0].addr && uh_d[1].addr && uh_d[2].addr && uh_d[3].addr);
     assert(uh_d[0].at == 0x21 && uh_d[1].at == 0x22);  /* (hub 2's first: its port is hub 1's 1) */
+    assert(!strcmp(uh_d[0].name, "EP 40 RIDDIM") && !strcmp(uh_d[1].name, "SUPERCALIFRA"));   /* (two words dropped; one
+                                                         * word cut) */
     assert(dev[KBD5].addr && dev[KBD5].cfg);           /* (the fifth configured, given no slot) */
     got_clear();
     assert(midi_track_emit(0x643C9089u));               /* DEV 4 only: EP4 */
