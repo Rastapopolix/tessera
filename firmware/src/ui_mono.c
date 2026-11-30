@@ -330,6 +330,12 @@ static void mo_tab_name(char *t, const uint16_t *idx, uint32_t i)   /* tab i's f
     const char *s = mo_title(&PAGES[idx[i]]);
     char p[8] = "";
     uint32_t k = 0, j;
+#if TESSERA_MIDI_ONLY
+    static const char *const TAB[3][2] = {{"MIDI OUT", "MOUT"}, {"MIDI IN", "MIN"}, {"CROW IN", "CRIN"}};   /* (the FX
+                                                         * button's: not MIDI, MIDN, CRON) */
+    for (j = 0; j < 3u; j++)
+        if (str_eq(s, TAB[j][0])) { str_cpy(t, TAB[j][1], 5); return; }
+#endif
     for (; *s && k < 4u; s++)                           /* four letters, no spaces: LFO 2 -> LFO2 */
         if (*s != ' ') t[k++] = *s;
     t[k] = 0;
@@ -497,13 +503,20 @@ static void mo_head(void)
                 str_cpy(t, TX_N_MODE[tessera.mode[song.sel] % TESS_ENG_COUNT], 8);
         }
 #if TESSERA_MIDI_ONLY
-        if (bat >= 0 && str_len(t) > (uint32_t)room / 6u && at[0]) {   /* (Tessera MIDI: the position gives way */
+        if (page_nf() == FAM_FX) {                      /* (the FX button's 15: the channel gives way first, the
+                                                         * position stays on every one; their titles fit beside it) */
+            if (bat >= 0 && str_len(t) > (uint32_t)room / 6u && sub[0]) {
+                room = right - (at[0] ? mo_tw(at) + 1 : 0);
+                sub[0] = 0;
+            }
+        } else if (bat >= 0 && str_len(t) > (uint32_t)room / 6u && at[0]) {   /* (Tessera MIDI: the position gives way */
             room = right - mo_tw(sub) - 4;              /* first, then the channel: tracks 5..8's bank takes room too) */
             at[0] = 0;
         }
         if (bat >= 0 && str_len(t) > (uint32_t)room / 6u) {
             room = right;
             sub[0] = 0;
+            at[0] = 0;
         }
 #else
         if (bat >= 0 && str_len(t) > (uint32_t)room / 6u) {   /* (beside the battery the title first: the engine gives */
