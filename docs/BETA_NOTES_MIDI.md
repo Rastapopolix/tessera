@@ -73,6 +73,12 @@ the steps, what you expected and what happened).
 - Learn: on MODS, a CC mod picked, hold OCT- and move a knob on your gear: the mod takes its CC and channel.
 - GLO > MONITOR: the last six MIDI events in and out.
 
+## New in tm8
+- monome crow over USB host: plug crow (powered from your case) into the FM-1's powered hub and turn USB HOST on. MENU > ABOUT shows "DEV n CROW". Nothing is sent to crow until you set an output, so its own script keeps playing until then.
+- FX > CROW: crow's four outputs, each OFF, PITCH (1 V per octave from a reference note), GATE, TRIG, ENV, LFO, MOD, CLOCK or RESET, from a track, with SLEW. Hold OCT- for RANGE (5V BI, 0-10V, 0-5V), TRANSPOSE and the reference note. STOP and MIDI PANIC set the gates low. PITCH, GATE and TRIG follow the track's NUDGE.
+- FX > CROW IN: crow's two inputs as CV (the mod sources CROW 1 and CROW 2), GATE (steps a track through its CLOCK mod) or CLOCK (a clock in).
+- The drum lanes' second page is now LANE+ (its tab read LANY).
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
@@ -93,6 +99,7 @@ the steps, what you expected and what happened).
 - Six-note chords and channel SPREAD into a polysynth with a voice per channel.
 - The FAST arp into a MONO or LEGATO synth, and with an external clock; the arp FROM a CHORD track.
 - ENTRIES' grid: set a track IN for A and OUT for B, and check it follows the FORM.
+- crow: GATE then PITCH from a track into an oscillator (an octave is an octave), TRIG and CLOCK into a clocked module, ENV and LFO as smooth voltages, crow's inputs as CV and clock; crow together with a MIDI device on the hub, and unplugged and back while playing.
 - The USB host, in this order: your one device as before (the way the FM-1 talks to it changed); two devices, each track on its own PORT; plugging one in or out while the other plays; a fourth device.
 - Known: which device is DEV 1 to 4 is not kept after power-off (the hub's port order decides). Copying a track does not copy its routing yet.
 - Known: copying a track does not copy its lane settings; a negative NUDGE on a lane with its own LEN or DIV plays on time.
