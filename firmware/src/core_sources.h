@@ -54,6 +54,9 @@ static void TESSERA_NOTE_HOOK(track_t *t, uint32_t note, uint32_t vel);
 #include "pat_gen.c"
 #include "pid.c"
 #include "cord.c"
+#if TESSERA_MIDI_ONLY
+#include "crow.c"                                     /* crow over the USB host (Tessera MIDI) */
+#endif
 #include "mscope.c"
 #if MELODEE_SMF
 #include "smf.c"                                     /* a .mid of the notes played (Andamento) */

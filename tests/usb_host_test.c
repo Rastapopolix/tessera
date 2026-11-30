@@ -7,7 +7,7 @@
  * filter and the fault paths. It does not test
  * the controller: the register sequences come from the AC79 SDK's USB0 host code and need a bench.
  * melodee-tess: from upstream keremimo/melodee c14912b; MIDI out is midi_out.c's queue (midi_out_event), a lost
- * device raises midi_in_overflow. */
+ * device raises midi_in_overflow. Built with UH_CDC (Tessera MIDI's crow, a USB serial device) too: test_crow. */
 #define UH_MS_DIAG 1                                   /* (ABOUT's MS line, Tessera MIDI's: tested here too) */
 #include <assert.h>
 #include <stdint.h>
@@ -19,7 +19,8 @@
 #pragma GCC diagnostic pop
 
 /* ------------------------------------------------------- the devices --- */
-enum { KBD, HUB, STICK, HUB2, HUB3, KBD2, KBD3, KBD4, KBD5, NDEV };   /* (KBD2..5: more MIDI devices, UH_MULTI) */
+enum { KBD, HUB, STICK, HUB2, HUB3, KBD2, KBD3, KBD4, KBD5, CROW, SERIAL, NDEV };   /* (KBD2..5: more MIDI devices,
+                                                         * UH_MULTI; CROW, SERIAL: USB serial devices, UH_CDC) */
 typedef struct {
     uint8_t addr, cfg, alt, present, in_default;
     uint8_t cls, mps0;
@@ -34,6 +35,12 @@ typedef struct {
 } dev_t_;
 static dev_t_ dev[NDEV];
 static uint8_t kbd_cfg[128], stick_cfg[64], hub_cfg[32];
+/* crow as ST's virtual COM port lists it (CDC-ACM): the communications interface with its interrupt IN, then the data
+ * interface (0x0A) with bulk OUT 0x01 and IN 0x81, 64 bytes */
+static const uint8_t crow_cfg[] = {9, 2, 67, 0, 2, 1, 0, 0xC0, 50,
+                                   9, 4, 0, 0, 1, 2, 2, 1, 0, 5, 0x24, 0, 0x10, 1, 5, 0x24, 1, 0, 1, 4, 0x24, 2, 2,
+                                   5, 0x24, 6, 0, 1, 7, 5, 0x82, 3, 8, 0, 16,
+                                   9, 4, 1, 0, 2, 0x0A, 0, 0, 0, 7, 5, 0x01, 2, 64, 0, 0, 7, 5, 0x81, 2, 64, 0, 0};
 static uint16_t kbd_cfg_len;
 static int root;                        /* the device on the root port, -1 none */
 static dev_t_ *dflt;                    /* the device answering at address 0 */
@@ -86,6 +93,10 @@ static void devices_init(void)
     }
     dev[KBD].name = "Digitone";
     dev[KBD2].name = "Ana-Synth 2!";
+    dev[CROW] = (dev_t_){.present = 1, .cls = 2, .mps0 = 64, .cfgd = crow_cfg, .cfglen = sizeof crow_cfg, .pid = 0x5740,
+                         .name = "crow: telephone line"};
+    dev[SERIAL] = dev[CROW];                            /* (another serial gadget: not crow, left alone) */
+    dev[SERIAL].name = "USB Serial";
     root = -1;
     dflt = 0;
 }
@@ -1083,6 +1094,127 @@ static void test_several(void)
 }
 #endif
 
+#if UH_CDC
+/* ------------------------------------------------ crow (UH_CDC: USB serial) --- */
+static char ct_q[256], ct_in[256], ct_got[512];         /* crow.c's side: lines to send, text that came, what crow took */
+static uint32_t ct_qn, ct_inn, ct_gotn, ct_pkts, ct_bad;
+static int crow_wants(void) { return ct_qn != 0; }
+static uint32_t crow_take(uint8_t *b, uint32_t max)
+{
+    uint32_t n = ct_qn < max ? ct_qn : max;
+    memcpy(b, ct_q, n);
+    memmove(ct_q, ct_q + n, ct_qn - n);
+    ct_qn -= n;
+    return n;
+}
+static void crow_in(const uint8_t *b, uint32_t n)
+{
+    for (uint32_t i = 0; i < n && ct_inn + 1u < sizeof ct_in; i++) ct_in[ct_inn++] = (char)b[i];
+    ct_in[ct_inn] = 0;
+}
+static void ct_send(const char *t) { uint32_t n = (uint32_t)strlen(t); memcpy(ct_q + ct_qn, t, n); ct_qn += n; }
+static void ct_pump(int n)                              /* TIMER5's turns; what crow takes (ACKed) kept as text */
+{
+    while (n--) {
+        usb_poll();
+        deliver_rx();
+        for (uint32_t e = 1; e <= 4; e++)
+            if ((regs[e][17] & 1u) && !(regs[e][17] & 0x80u) && dev[CROW].addr && tx_at[e] == dev[CROW].addr) {
+                if (!ep_cnt[e] || ((const uint8_t *)ep_tadr[e])[ep_cnt[e] - 1u] != '\n' || ep_cnt[e] > 64u) ct_bad++;
+                memcpy(ct_got + ct_gotn, ep_tadr[e], ep_cnt[e]);
+                ct_gotn += ep_cnt[e];
+                ct_got[ct_gotn] = 0;
+                ct_pkts++;
+                regs[e][17] = 0;
+            } else if ((regs[e][17] & 1u) && !(regs[e][17] & 0x80u) && !no_ack[e]) {   /* (the others: as pump) */
+                const uint8_t *p = ep_tadr[e];
+                uint8_t a = tx_at[e];
+                for (uint32_t i = 0; i < ep_cnt[e]; i += 4u)
+                    if (got_n[a & 15u] < 64u)
+                        got[a & 15u][got_n[a & 15u]++] = (uint32_t)p[i] | (uint32_t)p[i + 1] << 8 |
+                                                         (uint32_t)p[i + 2] << 16 | (uint32_t)p[i + 3] << 24;
+                regs[e][17] = 0;
+            }
+    }
+}
+static void ct_reply(const char *t)                     /* crow says t (one IN packet) */
+{
+    uint8_t *q = rx_q[CROW][rx_head[CROW] % 8];
+    uint32_t n = (uint32_t)strlen(t);
+    memcpy(q, t, n);
+    rx_n[CROW][rx_head[CROW] % 8] = (uint8_t)n;
+    rx_head[CROW]++;
+}
+/* crow on the hub with a MIDI device: its serial pair found (a MIDI interface would win), a slot of its own kind
+ * named CROW, its OUT whole lines from crow.c, never the MIDI queue's; its IN to crow.c, never the MIDI ring; another
+ * serial gadget left alone; one crow at a time; unplugged: gone */
+static void test_crow(void)
+{
+    uh_midi_t m;
+    uint32_t s, kb, cs = 0, ca;
+    assert(!uh_parse_midi(crow_cfg, sizeof crow_cfg, &m) && m.c_in == 1 && m.c_out == 1 && m.c_mps == 64);
+    assert(uh_parse_midi(kbd_cfg, kbd_cfg_len, &m) && !m.c_in && !m.c_out);
+    connect(HUB);
+    dev[HUB].port_dev[1] = SERIAL + 1;                  /* port 1 a serial gadget, 2 crow, 3 the keyboard */
+    dev[HUB].port_dev[2] = CROW + 1;
+    host_on();
+    assert(enumerate() && uh.msg == UH_MSG_MIDI);
+    uh.msg = 0;
+    ca = dev[CROW].addr;
+    for (s = 0; s < UH_DEVS; s++) if (uh_d[s].addr == ca) cs = s + 1u;
+    kb = uh_d[0].addr == dev[KBD].addr ? 0u : 1u;
+    assert(cs && uh_crow == cs && uh_d[cs - 1u].cdc && !uh_d[kb].cdc && dev[CROW].cfg == 1 && !strcmp(uh_d[cs - 1u].name, "CROW"));
+    assert(dev[SERIAL].cfg == 1 && dev[SERIAL].addr);   /* (configured, then left: not crow) */
+    for (s = 0; s < UH_DEVS; s++) assert(!uh_d[s].addr || uh_d[s].addr != dev[SERIAL].addr);
+    {
+        char line[24] = "DEV 1 CROW";
+        line[4] = (char)('0' + cs);
+        assert(scan_has(line) && scan_has("  ID 1209:5740"));
+    }
+    assert(uh.out_mps == 64 && regs[cs][24] == 0x21 && regs[cs][26] == 0x21);   /* (crow's bulk pair on its endpoint) */
+    /* MIDI to every device: the keyboard gets it, crow nothing, and the queue does not wait for crow */
+    got_clear(); ct_gotn = ct_pkts = ct_bad = 0;
+    assert(midi_track_emit(0x643C9009u));
+    pump(20);
+    assert(mo_r == mo_w && got_n[dev[KBD].addr] == 1 && !got_n[ca] && !faddr_moves_busy);
+    /* crow.c's lines: on crow's turns, whole as crow.c gives them */
+    ct_send("crow.reset()\noutput[1].volts=5\n");
+    ct_pump(20);
+    assert(!ct_qn && !strcmp(ct_got, "crow.reset()\noutput[1].volts=5\n") && !ct_bad && !faddr_moves_busy);
+    /* crow NAKs (busy): the packet held and sent again, the keyboard plays on */
+    dev[CROW].nak_out = 1; ct_gotn = 0; got_clear();
+    ct_send("output[2].volts=1.5\n");
+    assert(midi_track_emit(0x643D9009u));
+    ct_pump(10);
+    assert(!ct_gotn && got_n[dev[KBD].addr] == 1 && (uh_d[cs - 1u].held || uh_d[cs - 1u].busy & 1u));
+    dev[CROW].nak_out = 0; ct_pump(10);
+    assert(!strcmp(ct_got, "output[2].volts=1.5\n") && !ct_bad);
+    /* crow says something: to crow.c, the MIDI ring untouched */
+    ct_inn = 0;
+    ct_reply("^^stream(1,2.5)\n\r");
+    ct_reply("^^change(2,1)\n\r");
+    ct_pump(20);
+    assert(!strcmp(ct_in, "^^stream(1,2.5)\n\r^^change(2,1)\n\r") && mi_w == mi_r);
+    /* unplugged from the hub: gone, the keyboard plays on */
+    dev[HUB].port_dev[2] = 0; dev[HUB].port_en[2] = 0; dev[HUB].port_chg[2] |= 1;
+    tick_main(30);
+    assert(!uh_crow && !uh_d[cs - 1u].addr && uh_d[kb].addr == dev[KBD].addr && uh.run);
+    /* plugged in again: its slot back */
+    dev[HUB].port_dev[2] = CROW + 1; dev[HUB].port_chg[2] |= 1;
+    tick_main(30);
+    assert(uh_crow == cs && uh_d[cs - 1u].cdc);
+    /* a second crow: one at a time (left alone) */
+    dev[SERIAL].name = "crow: telephone line";
+    dev[HUB].port_chg[1] |= 1;
+    tick_main(30);
+    for (s = 0; s < UH_DEVS; s++) assert(!uh_d[s].addr || uh_d[s].addr != dev[SERIAL].addr);
+    uh.want = 0; uh_task(fm1_ms); uh.msg = 0; midi_in_overflow = 0;
+    assert(!uh_crow);
+    puts("USB host (UH_CDC): crow found beside a keyboard, CROW, whole lines on its turns, NAK held, its text in, "
+         "another serial left, unplug and back, one crow: OK");
+}
+#endif
+
 static void test_host_output(int via_hub)
 {
 #if UH_MULTI
@@ -1373,6 +1505,9 @@ int main(void)
     test_slow_hub();
 #if UH_MULTI
     test_several();
+#endif
+#if UH_CDC
+    test_crow();
 #endif
     puts("USB host: all OK");
     return 0;

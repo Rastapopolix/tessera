@@ -189,6 +189,9 @@ static const char *const CORD_SRC_NAME[CS_N] = {"--", "LFO", "ENV", "VEL", "KEY"
 #if TESS_LFO_SLOPE
                                                 [CS_LFOQ] = "LFO 90", [CS_LFO2X] = "LFO X2",   /* (36-37 unbuilt: 0) */
 #endif
+#if TESSERA_MIDI_ONLY
+                                                [CS_CROW1] = "CROW 1", [CS_CROW2] = "CROW 2",
+#endif
                                                 };   /* (TIDE by speed: CS_TORPOR 1, CS_INERTIA 2, CS_APATHY 3) */
 const char *cord_src_name(uint32_t code) { return code < CS_N ? CORD_SRC_NAME[code] : 0; }
 
@@ -286,9 +289,15 @@ static int32_t cord_lfo_raw(const track_t *t)
 }
 /* track tr's source s now (Q15): mod.c's (ENV: the latest note's envelope, one block late; the LFO with its FADE),
  * the generator's or the STEP pattern's (GATE, NOTE; CV the generator's only) */
+#if TESSERA_MIDI_ONLY
+static int32_t crow_src(uint32_t i);                    /* crow.c: crow's input i */
+#endif
 static int32_t cord_src(uint32_t s, uint32_t tr)
 {
     const track_t *t = &trk[tr % NTRK];
+#if TESSERA_MIDI_ONLY
+    if (s == CS_CROW1 || s == CS_CROW2) return crow_src(s - CS_CROW1);
+#endif
     if (s == CS_GATE)                                   /* (a STEP track's: while its step's notes or its ARP's sound) */
         return tr < TESSERA_TRACKS && (tessera.mode[tr] != TESS_ENG_OFF ? tessera.active_gate[tr] : t->seq_n || t->arp_note) ?
                32767 : 0;
@@ -336,6 +345,9 @@ static int cord_bipolar(uint32_t s, uint32_t tr)
 #endif
 #if TESS_BUS_CD
     if (s == CS_BUSC || s == CS_BUSD) return 1;
+#endif
+#if TESSERA_MIDI_ONLY
+    if (s == CS_CROW1 || s == CS_CROW2) return 1;
 #endif
     return s == CS_NOTE || s == CS_DRIFT || (s >= CS_TORPOR && s < CS_MACRO1) || s == CS_LFO || (s >= CS_BUSA && s < CS_EOC) ||
            (s < CS_GATE && MS_BIPOLAR(s));             /* (CV: 0..1) */

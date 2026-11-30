@@ -403,3 +403,9 @@ CC14 #	fourteen bit C C #
 NRPN #	N R P N #
 PAT	poly aftertouch
 SPP	song position
+# Tessera MIDI's crow (monome's eurorack module): FX > CROW, CROW IN
+5V BI	5 volts both ways
+0-10V	0 to 10 volts
+0-5V	0 to 5 volts
+CV	C V
+MOD#	mod #

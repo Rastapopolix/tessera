@@ -56,6 +56,7 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
        TSP_DLANE = 63,                                /* .. and the drum lanes: every track's 8, as tessera.dl */
        TSP_ARP = 64,                                  /* .. and the arp's own: every track's, as tessera.ar */
        TSP_ROUTE = 65,                                /* .. and the routing: every track's, as tessera.rt (B5) */
+       TSP_CROW = 66,                                 /* .. and crow's outputs and inputs, the project's: tessera.crow */
 #endif
        TSP_PARTS };   /* (TSP_SUB: each track's SHAPE; none: EVEN;
                                               * TSP_MIDI: each track's MIDI OUT channel; none: AUTO; TSP_KEY: KEY LINK; none: OWN;
@@ -186,6 +187,7 @@ _Static_assert(TSP_DLANE == 63 && sizeof tessera.dl == 640u, "the parts' numbers
 _Static_assert(TSP_ARP == 64 && sizeof tessera.ar == 37u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_ROUTE == 65 && sizeof tessera.rt == 12u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 #define TSP_ROUTE_LEN (sizeof tessera.rt + 3u * CORD_MAX)  /* (the routing, then each mod's CC TYPE, channel, NRPN high) */
+_Static_assert(TSP_CROW == 66 && sizeof tessera.crow == 24u, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_CHSQI == 62 && TESS_CH_SLEN * TESSERA_TRACKS <= 255u && CH_QMAX <= TESS_SQ_TYPE,
                "the parts' numbers are stored: never renumbered");
 #endif
@@ -850,6 +852,13 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
                 tsp_end(&w);
                 break;
             }
+        for (t = 0; t < sizeof tessera.crow; t++)      /* (crow's: only when one is set) */
+            if (((const uint8_t *)&tessera.crow)[t]) {
+                tsp_begin(&w, TSP_CROW, 1);
+                tsp_bytes(&w, &tessera.crow, sizeof tessera.crow);
+                tsp_end(&w);
+                break;
+            }
 #endif
 #if TESS_GEN_FIT
         for (t = 0; t < TESSERA_TRACKS; t++)           /* (LANE, RANGE: only when one track has one) */
@@ -1013,6 +1022,7 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_DLANE, 255u, 255u, 0, sizeof tessera.dl},  /* (any byte: each clamped as read) */
     {TSP_ARP, 255u, 255u, 0, sizeof tessera.ar},    /* (any byte: each clamped as read) */
     {TSP_ROUTE, 255u, 255u, 0, TSP_ROUTE_LEN},      /* (any byte: each clamped as read) */
+    {TSP_CROW, 255u, 255u, 0, sizeof tessera.crow}, /* (any byte: each clamped as read) */
 #endif
 #if TESS_GEN_FIT
     {TSP_GFIT, TESS_GN_LANES, TESS_GN_RANGE, TESSERA_TRACKS, 2u * TESSERA_TRACKS},   /* (LANE 0..8; RANGE 0..3) */
@@ -1491,6 +1501,22 @@ static void tsp_restore(const uint8_t *raw)
             cord_cct[t] = (uint8_t)(q && q[t] < CCT_N ? q[t] : 0u);
             cord_cch[t] = (uint8_t)(q && q[CORD_MAX + t] <= 16u ? q[CORD_MAX + t] : 0u);
             cord_cnm[t] = (uint8_t)(q && q[2u * CORD_MAX + t] <= 127u && cord_cct[t] == CCT_NRPN ? q[2u * CORD_MAX + t] : 0u);
+        }
+        c = tsp_seen.at[TSP_CROW] ? raw + tsp_seen.at[TSP_CROW] : 0;   /* (crow's; none: all OFF, nothing to crow) */
+        memset(&tessera.crow, 0, sizeof tessera.crow);
+        if (c) {
+            for (t = 0; t < TESS_CR_OUTS; t++) {
+                const uint8_t *q = c + t * sizeof(tess_crout_t);
+                tess_crout_t *o = &tessera.crow.o[t];
+                o->mode = (uint8_t)(q[0] < CR_MODES ? q[0] : 0u);
+                o->src = (uint8_t)(q[1] < (o->mode == CR_MOD ? 32u : o->mode == CR_CLOCK ? 5u : (uint32_t)NTRK) ? q[1] : 0u);
+                o->slew = (uint8_t)(q[2] <= 100u ? q[2] : 0u);
+                o->range = (uint8_t)(q[3] < CR_RANGES ? q[3] : 0u);
+                o->tr = (int8_t)clamp((int8_t)q[4], -24, 24);
+            }
+            tessera.crow.ref = (int8_t)clamp((int8_t)c[20], -60, 67);
+            tessera.crow.in[0] = (uint8_t)(c[21] < CR_INS ? c[21] : 0u);
+            tessera.crow.in[1] = (uint8_t)(c[22] < CR_INS ? c[22] : 0u);
         }
     }
 #endif

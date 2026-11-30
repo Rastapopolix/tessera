@@ -111,11 +111,13 @@ static int ar_layer_on(void)
     return !ui.home && !ui.menu && !ui.confirm && cur_page()->scope == SC_TMTX && cur_page()->id[0] == TXID_AR_STEP &&
            oct_dn_only();
 }
-/* ROUTE with OCT- held: VEL AT, VEL CH; PROGRAM with OCT- held: PROGRAM A, B, C (pid.c page_tx) */
+/* ROUTE with OCT- held: VEL AT, VEL CH; PROGRAM with OCT- held: PROGRAM A, B, C; CROW: RANGE, TRANSPOSE, REF (pid.c
+ * page_tx) */
 static int rt_layer_on(void)
 {
     return !ui.home && !ui.menu && !ui.confirm && cur_page()->scope == SC_TMTX &&
-           (cur_page()->id[0] == TXID_RT_PORT || cur_page()->id[0] == TXID_RT_PROG) && oct_dn_only();
+           (cur_page()->id[0] == TXID_RT_PORT || cur_page()->id[0] == TXID_RT_PROG || cur_page()->id[0] == TXID_CR_OUT) &&
+           oct_dn_only();
 }
 #endif
 /* the MIDI OUT page with OCT- held: KNOB k is track k's TRANSPOSE (midi_out.c; each track's SOUND and DRUM MAP: the

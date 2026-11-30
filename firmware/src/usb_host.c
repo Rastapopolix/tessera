@@ -36,6 +36,9 @@
 #endif
 #endif
 
+#if UH_CDC && !UH_MULTI
+#error "UH_CDC (crow) needs UH_MULTI"
+#endif
 enum { S_DEVCTL = 15, S_TXTYPE = 24, S_TXINTERVAL = 25, S_RXTYPE = 26, S_RXINTERVAL = 27 };
 enum { UH_MSG_NONE, UH_MSG_ON, UH_MSG_OFF, UH_MSG_MIDI, UH_MSG_NOMIDI, UH_MSG_LOW, UH_MSG_LOST };
 #define UH_FIRST_ADDR 1u
@@ -121,8 +124,23 @@ typedef struct {
     uint32_t rk, rk_end, tx_ms;                         /* its place in the queue; past the OUT under way; when loaded */
     uint32_t id;                                        /* VID << 16 | PID */
     char name[UH_NAME + 1];                             /* its product string as capitals ("DIGITONE"), or "" */
+#if UH_CDC
+    uint8_t cdc;                                        /* crow (USB serial): its OUT from crow.c's lines, not the queue */
+#endif
 } uh_dev_t;
 static uh_dev_t uh_d[UH_DEVS];
+#if UH_CDC
+/* crow (monome's, USB serial: CDC-ACM) in a slot of its own kind, one at a time: its OUT packets are whole Lua lines
+ * (crow runs a chunk when a packet ends in a newline), from crow.c's text queue on its turns; what it says back goes
+ * to crow.c's line reader. The MIDI queue's readers and the cable bits leave it out */
+static uint8_t uh_crow;                                 /* crow's slot + 1 (0: none) */
+static int crow_wants(void);                            /* crow.c: a line waits */
+static uint32_t crow_take(uint8_t *b, uint32_t max);    /* crow.c: whole lines into b, up to max bytes */
+static void crow_in(const uint8_t *b, uint32_t n);      /* crow.c: crow's text, as it came */
+#define UH_MIDI_OUT(d) ((d).out_mps && !(d).cdc)
+#else
+#define UH_MIDI_OUT(d) ((d).out_mps)
+#endif
 static uint32_t uh_mid[UH_DEVS];                        /* the device each slot had last (VID:PID, 0 none) */
 static uint8_t uh_txb[UH_DEVS][64] __attribute__((aligned(4))), uh_rxb[UH_DEVS][68] __attribute__((aligned(4)));
 static uint8_t uh_cur = 0xFFu, uh_rr;                   /* the slot FADDR is set for (0xFF none); the next IN to ask */
@@ -300,7 +318,7 @@ static void uh_mo_tail(void)                            /* the queue's end: the 
 {
     uint32_t s, r = mo_w;
     for (s = 0; s < UH_DEVS; s++)
-        if (uh_d[s].addr && uh_d[s].out_mps && (int32_t)(uh_d[s].rk - r) < 0) r = uh_d[s].rk;
+        if (uh_d[s].addr && UH_MIDI_OUT(uh_d[s]) && (int32_t)(uh_d[s].rk - r) < 0) r = uh_d[s].rk;
     RING_PUBLISH();
     mo_r = r;
 }
@@ -310,7 +328,7 @@ static uint32_t uh_unsent(void)
 {
     uint32_t s, u = mo_r, x;
     for (s = 0; s < UH_DEVS; s++)
-        if (uh_d[s].addr && uh_d[s].out_mps) {
+        if (uh_d[s].addr && UH_MIDI_OUT(uh_d[s])) {
             x = uh_d[s].busy & 1u || uh_d[s].held ? uh_d[s].rk_end : uh_d[s].rk;
             if ((int32_t)(x - u) > 0) u = x;
         }
@@ -324,7 +342,7 @@ static void uh_any(void)                                /* the host's summary: r
     for (s = 0; s < UH_DEVS; s++)
         if (uh_d[s].addr) {
             run = 1;
-            if (uh_d[s].out_mps > out) out = uh_d[s].out_mps;
+            if (UH_MIDI_OUT(uh_d[s]) && uh_d[s].out_mps > out) out = uh_d[s].out_mps;
             if (!in) in = uh_d[s].in_ep;
         }
     uh.out_mps = (uint8_t)out;
@@ -338,7 +356,7 @@ static void uh_any(void)                                /* the host's summary: r
 
 /* a device configured at addr, at `at`, identity id: a slot (the one it had, else one never used, else any free) and
  * its endpoint started. Its slot + 1; 0: all four in use (it is left alone) */
-static uint32_t uh_dev_add(uint8_t addr, uint8_t at, const uh_midi_t *m, uint32_t id, const char *nm)
+static uint32_t uh_dev_add(uint8_t addr, uint8_t at, const uh_midi_t *m, uint32_t id, const char *nm, uint32_t cdc)
 {
     uint32_t s, k, e;
     uh_dev_t *d = 0;
@@ -354,6 +372,12 @@ static uint32_t uh_dev_add(uint8_t addr, uint8_t at, const uh_midi_t *m, uint32_
     d->out_mps = (uint8_t)(m->out_ep ? (m->out_mps < 64u ? m->out_mps : 64u) : 0u);
     d->rk = d->rk_end = mo_w;                           /* (what is queued already is not its) */
     for (k = 0; nm[k] && k < UH_NAME; k++) d->name[k] = nm[k];
+#if UH_CDC
+    d->cdc = (uint8_t)cdc;
+    if (cdc) uh_crow = (uint8_t)e;
+#else
+    (void)cdc;
+#endif
     uh_mid[s] = id;
     sie_wr(S_INDEX, e);
     uh_ep_bufs(e, uh_txb[s], uh_rxb[s]);
@@ -388,6 +412,9 @@ static void uh_dev_drop(uint32_t s)
     sie_wr(S_INDEX, s + 1u);
     if (uh_d[s].out_mps) sie_wr(S_TXCSR1, 0x08u);       /* (flushed: nothing more goes to its address) */
     if (uh_d[s].in_ep) sie_wr(S_RXCSR1, 0x10u);
+#if UH_CDC
+    if (uh_d[s].cdc) uh_crow = 0;
+#endif
     uh_d[s].addr = 0;
     uh_d[s].busy = uh_d[s].held = uh_d[s].dead = 0;
     uh_any();
@@ -418,8 +445,10 @@ static void uh_dev_reap(void)                           /* main loop: the device
         }
 }
 
-/* the device just configured at addr (uh_probe): its identity and name, then a slot */
-static void uh_dev_found(uint8_t addr, uint8_t mps, uint8_t at, const uh_midi_t *m)
+/* the device just configured at addr (uh_probe): its identity and name, then a slot. cdc: a serial device, taken only
+ * when it is crow (its product string "crow: telephone line"; its VID:PID is ST's, shared) and none is in use yet:
+ * 1 taken */
+static int uh_dev_found(uint8_t addr, uint8_t mps, uint8_t at, const uh_midi_t *m, uint32_t cdc)
 {
     uint8_t dd[18], sd[2 + 2 * UH_NAME];
     char nm[UH_NAME + 1] = "";
@@ -430,7 +459,14 @@ static void uh_dev_found(uint8_t addr, uint8_t mps, uint8_t at, const uh_midi_t 
         if (dd[15] && (r = uh_ctl(addr, 0x80, 6, (uint16_t)(0x0300u | dd[15]), 0x0409, sizeof sd, sd, mps)) > 2)
             uh_name(nm, sd, (uint32_t)r);               /* (its product string, US English) */
     }
-    (void)uh_dev_add(addr, at, m, id, nm);
+#if UH_CDC
+    if (cdc) {
+        uh_midi_t c = {.in_ep = m->c_in, .out_ep = m->c_out, .out_mps = m->c_mps};
+        if (uh_crow || nm[0] != 'C' || nm[1] != 'R' || nm[2] != 'O' || nm[3] != 'W') return 0;
+        return uh_dev_add(addr, at, &c, id, "CROW", 1) != 0;
+    }
+#endif
+    return uh_dev_add(addr, at, m, id, nm, cdc) != 0;
 }
 #endif
 
@@ -480,14 +516,23 @@ static int uh_probe(uint8_t depth, uint8_t up, uh_midi_t *m)
         uh.cls = 9;                                     /* (its ports' probes set it too) */
         return r;
     }
-    if (!m->found)
+    if (!m->found) {
+#if UH_CDC                                              /* (crow: its configuration, then its slot; CDC's line state
+                                                         * and coding are not needed: crow ignores both) */
+        if (m->c_in && m->c_out && !uh_crow && uh_ctl(addr, 0x00, 9, m->cfg, 0, 0, 0, mps) >= 0 &&
+            uh_dev_found(addr, mps, depth ? (uint8_t)(depth << 4 | up) : 0u, m, 1)) {
+            uh.dev = addr;
+            return UH_R_MIDI;
+        }
+#endif
         return UH_R_NOMIDI;
+    }
     if (uh_ctl(addr, 0x00, 9, m->cfg, 0, 0, 0, mps) < 0)   /* SET_CONFIGURATION */
         return UH_R_SETCFG;
     if (m->alt && uh_ctl(addr, 0x01, 11, m->alt, m->iface, 0, 0, mps) < 0)   /* SET_INTERFACE */
         return UH_R_SETCFG;
 #if UH_MULTI
-    uh_dev_found(addr, mps, depth ? (uint8_t)(depth << 4 | up) : 0u, m);   /* (started now: the others play on) */
+    uh_dev_found(addr, mps, depth ? (uint8_t)(depth << 4 | up) : 0u, m, 0);   /* (started now: the others play on) */
 #endif
     uh.dev = addr;
     return UH_R_MIDI;
@@ -845,6 +890,9 @@ static void uh_session_end(void)
 #if UH_MULTI
     for (uint32_t s = 0; s < UH_DEVS; s++)              /* (every device: their slots wait for them) */
         uh_d[s].addr = uh_d[s].busy = uh_d[s].held = uh_d[s].dead = 0;
+#if UH_CDC
+    uh_crow = 0;
+#endif
     uh_cur = 0xFFu;
     uh_lock = uh_locked = 0;
 #endif
@@ -1079,6 +1127,9 @@ static int uh_out_wants(uh_dev_t *d, uint32_t s)
 {
     uint32_t c;
     if (d->held) return 1;
+#if UH_CDC
+    if (d->cdc) return crow_wants();
+#endif
     while (d->rk != mo_w) {
         c = midi_out_q[d->rk % MQ] >> 4 & 15u;
         if (!c || c >> s & 1u) return 1;
@@ -1092,6 +1143,13 @@ static void uh_out_load(uh_dev_t *d, uint32_t s)
 {
     uint32_t n = 0, i = d->rk, p, c;
     uint8_t *b = uh_txb[s];
+#if UH_CDC
+    if (!d->held && d->cdc) {                           /* (crow: its lines, as many whole ones as fit) */
+        n = crow_take(b, d->out_mps);
+        d->tx_ms = fm1_ms;
+        uh_ep_send(s + 1u, b, n);
+    } else
+#endif
     if (!d->held) {
         while (i != mo_w && n + 4u <= d->out_mps) {
             RING_PUBLISH();
@@ -1141,15 +1199,21 @@ static void uh_mdone(uh_dev_t *d, uint32_t s)
             n = sie_rd(S_RXCOUNT1) | (sie_rd(S_RXCOUNT2) << 8);
             if (n > 64u) n = 64u;
             fm1_usb_rx_sync();
-#ifndef MELODEE_LOADER
-            if (MQ - (mi_w - mi_r) < EP1_ROOM) return;  /* ring too full: it waits, the turn with it */
+#if UH_CDC
+            if (d->cdc) crow_in(uh_rxb[s], n);          /* (crow's text: its line reader) */
+            else
 #endif
-            for (i = 0; i + 3u < n; i += 4u) {
-                p = uh_midi_ok((uint32_t)uh_rxb[s][i] | (uint32_t)uh_rxb[s][i + 1] << 8 |
-                               (uint32_t)uh_rxb[s][i + 2] << 16 | (uint32_t)uh_rxb[s][i + 3] << 24);
-                if (p) {
-                    midi_enqueue(p | (s + 1u) << 4, 1u);   /* (its device in the cable bits) */
-                    uh.events++;
+            {
+#ifndef MELODEE_LOADER
+                if (MQ - (mi_w - mi_r) < EP1_ROOM) return;   /* ring too full: it waits, the turn with it */
+#endif
+                for (i = 0; i + 3u < n; i += 4u) {
+                    p = uh_midi_ok((uint32_t)uh_rxb[s][i] | (uint32_t)uh_rxb[s][i + 1] << 8 |
+                                   (uint32_t)uh_rxb[s][i + 2] << 16 | (uint32_t)uh_rxb[s][i + 3] << 24);
+                    if (p) {
+                        midi_enqueue(p | (s + 1u) << 4, 1u);   /* (its device in the cable bits) */
+                        uh.events++;
+                    }
                 }
             }
             uh.pkts++;

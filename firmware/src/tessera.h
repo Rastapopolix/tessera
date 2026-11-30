@@ -198,6 +198,24 @@ typedef struct {
     uint8_t bank_l;
     uint8_t prog_s[3];    /* PROGRAM A, B, C: sent when the FORM goes to that section (0 OFF, else + 1) */
 } tess_rt_t;
+/* crow (crow.c; FX > CROW, CROW IN), the project's: all 0 as before, nothing sent to crow. Saved in TSP_CROW */
+#define TESS_CR_OUTS 4u
+enum { CR_OFF, CR_PITCH, CR_GATE, CR_TRIG, CR_ENV, CR_LFO, CR_MOD, CR_CLOCK, CR_RESET, CR_MODES };   /* (saved: append) */
+enum { CR_R_AUTO, CR_R_BI5, CR_R_UNI10, CR_R_UNI5, CR_RANGES };
+enum { CR_IN_OFF, CR_IN_STREAM, CR_IN_GATE, CR_IN_CLOCK, CR_INS };
+typedef struct {
+    uint8_t mode;         /* CR_*: what the output plays */
+    uint8_t src;          /* PITCH .. LFO: the track 0..7; MOD: the mod 0..31; CLOCK: 1/4 1/8 1/16 1/32 PPQN */
+    uint8_t slew;         /* 0..100 (SMOOTH's times): PITCH glides, ENV .. MOD at least ~9 ms */
+    uint8_t range;        /* CR_R_*: ENV, LFO, MOD */
+    int8_t  tr;           /* PITCH: TRANSPOSE, -24..24 semitones */
+} tess_crout_t;
+typedef struct {
+    tess_crout_t o[TESS_CR_OUTS];
+    int8_t  ref;          /* REF NOTE (0 V) - 60: C4 */
+    uint8_t in[2];        /* CR_IN_*: crow's inputs */
+    uint8_t rsv;
+} tess_crow_t;
 #endif
 
 /* Master Tessera Engine State */
@@ -338,6 +356,8 @@ typedef struct {
     tess_arp_t       ar[TESSERA_TRACKS];         /* the arp's (above); the record's TSP_ARP */
     uint8_t          ar_sel[TESSERA_TRACKS];     /* the arp step ARP SEQ edits (its STEP), not saved */
     tess_rt_t        rt[TESSERA_TRACKS];         /* the routing (above); the record's TSP_ROUTE */
+    tess_crow_t      crow;                       /* crow's outputs and inputs (above); TSP_CROW */
+    uint8_t          cr_sel;                     /* the output FX > CROW shows (its KNOB 1), not saved */
 #endif
     /* ENERGY (energy.c; the ENERGY page), the project's, not a track's: its slow tide and its rests */
     uint8_t          en_arc;                     /* 0..100: how far the tide swings, 0 off */
@@ -684,6 +704,10 @@ enum {
     TX_RT_VLAT, TX_RT_VLCH,                         /* VEL LAYER (OCT- held), */
     TX_RT_PROG, TX_RT_BANKM, TX_RT_BANKL,           /* FX > PROGRAM's, */
     TX_RT_PROGA, TX_RT_PROGB, TX_RT_PROGC,          /* and its OCT- layer: a section's) */
+    TX_CR_OUT = 0xE5,                               /* (0x2E5..0x2ED: crow, tessera.crow, the project's: FX > CROW's */
+    TX_CR_MODE, TX_CR_SRC, TX_CR_SLEW,              /* OUT (tessera.cr_sel, not saved), the output's MODE, SOURCE, SLEW, */
+    TX_CR_RANGE, TX_CR_TR, TX_CR_REF,               /* OCT- held: RANGE, TRANSPOSE, REF NOTE (everyone's); */
+    TX_CR_IN1, TX_CR_IN2,                           /* FX > CROW IN's two: crow.c) */
 #endif
     TX_COUNT
 };
@@ -711,8 +735,9 @@ _Static_assert(TESS_GEN_FIT && TX_CH_OFS1 == 0xB7 && TX_CH_ODEG == 0xBB && TX_CH
 #if TESSERA_MIDI_ONLY
 _Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD && TX_CH_BASSCH == 0xBF && TX_CH_RRN == 0xC1 &&
                TX_DL_NOTE == 0xC2 && TX_DL_NUDGE == 0xCB && TX_ET_CELLA == 0xCC && TX_ET_CELLC == 0xCE &&
-               TX_AR_FAST == 0xCF && TX_AR_GATE == 0xD8 && TX_RT_PORT == 0xD9 && TX_RT_PROGC == 0xE4,
-               "parameter ids are stored: never renumbered");
+               TX_AR_FAST == 0xCF && TX_AR_GATE == 0xD8 && TX_RT_PORT == 0xD9 && TX_RT_PROGC == 0xE4 &&
+               TX_CR_OUT == 0xE5 && TX_CR_IN2 == 0xED, "parameter ids are stored: never renumbered");
+_Static_assert(sizeof(tess_crow_t) == 24u, "TSP_CROW: its bytes");
 enum { TESS_RR_OFF, TESS_RR_CHORD, TESS_RR_ROUND };   /* TX_CH_RR (saved: append only) */
 #define TESS_RR_DEF 6u                              /* TX_CH_RRN when 0: six channels (a six-voice synth, a voice a channel) */
 #define TESS_SQ_TYPE 31u                            /* tessera.ch_sq: the type's bits, the inversion's from bit 5 */
