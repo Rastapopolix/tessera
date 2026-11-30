@@ -16,10 +16,33 @@ typedef struct {
 #endif
 } midi_channel_t;
 static midi_channel_t midi_ch[16];
+#if TESSERA_MIDI_ONLY
+/* GLO > THRU (Tessera MIDI; core.h G_THRU ..): MIDI IN out again. TRACK (as MENU > NOTES THRU was, the default): a note
+ * goes out as the keys' do (midi_out_key), on the channel of the track it plays, through its TRANSPOSE and MIDI FX and
+ * to its PORT; with PASS, a controller, bend, pressure or Program Change goes out on that track's channel and PORT.
+ * RAW (midi_thru_raw, seq.c, as each comes): as it came, on its own channel or CH's, to every device on the USB host but
+ * the one it came from. FROM: one input only (mi_dev). OFF where a DAW sends the FM-1's notes back (a loop). The clock
+ * is not passed on (CLOCK OUT). settings_in_out: NOTES THRU as older firmware saved it (settings_persist.c) */
+static uint8_t settings_in_out = 1;
+#define IN_OUT_OFF_TAG 0x1Fu
+static uint8_t mi_dev;                                  /* the event's input (seq.c): 1 USB, 2 TRS, 3..6 the host's DEV 1..4 */
+static int thru_from(void) { return !song.g[G_THRUFROM] || (uint32_t)song.g[G_THRUFROM] == mi_dev; }
+static int thru_pass(uint32_t st)                       /* st: the status's kind, 0x80 .. 0xE0 */
+{
+    uint32_t p = (uint32_t)song.g[G_THRUPASS];
+    return st <= 0x90u ? 1 : st == 0xB0u ? p >= 1u : st == 0xE0u || st == 0xD0u ? p >= 2u : p >= 3u;
+}
+static int thru_track(void) { return song.g[G_THRU] == THRU_TRACK && thru_from(); }
+static void midi_thru_track(const track_t *t, uint32_t st, uint32_t d1, uint32_t d2);   /* (midi_out.c) */
+/* MODS' learn (ui_cords.c cu_learn_tick): with a CC mod picked and OCT- held, the next CC that comes is taken (it plays
+ * nothing) as the mod's number and channel: move a knob on the gear it should play */
+static volatile uint8_t cu_learn_on;
+static volatile int16_t cu_learn_got = -1;             /* the CC taken, its number | channel << 8 (-1: none) */
+#endif
 /* A note's owner, a nibble per note (two notes a byte): bits 0..2 track + 1, bit 3 key released, held by its
  * channel's pedal. mn_get / mn_set speak the byte form: track + 1, MIDI_PEDAL_NOTE */
 #if CORE_TRACKS > 4
-static uint8_t midi_sel_on[16][128];               /* (8 tracks: track + 1 needs four bits, a byte per note) */
+static uint8_t midi_sel_on[16][128] TM_POOL;       /* (8 tracks: track + 1 needs four bits, a byte per note) */
 #else
 static uint8_t midi_sel_on[16][64];
 #endif
@@ -146,8 +169,12 @@ static void midi_release(uint32_t ch, uint32_t note)
             m->id = 0;
         }
         for (i = 0; i < n; i++) {
-            if (!midi_local_held(&trk[id - 1u], nn[i]))
+            if (!midi_local_held(&trk[id - 1u], nn[i])) {
+#if TESSERA_MIDI_ONLY                                     /* (NOTES THRU: the off even if it was switched OFF since) */
+                if (!midi_note_held(&trk[id - 1u], nn[i])) midi_out_key(&trk[id - 1u], nn[i], 0);
+#endif
                 input_off(&trk[id - 1u], nn[i]);  /* input_off also checks other MIDI owners */
+            }
         }
     }
 }
@@ -173,8 +200,12 @@ static int midi_play(track_t *t, uint32_t ch, uint32_t note, uint32_t vel)
     }
     for (i = 0; i < n; i++) {
         step_midi_edge(trk_index(t), nn[i], 1, ch, note);   /* (SEQ > STEP: the cursor step) */
-        if (!midi_note_held(t, nn[i]) && !midi_local_held(t, nn[i]))
+        if (!midi_note_held(t, nn[i]) && !midi_local_held(t, nn[i])) {
             input_on(t, nn[i], vel);
+#if TESSERA_MIDI_ONLY
+            if (thru_track()) midi_out_key(t, nn[i], vel);   /* (THRU TRACK) */
+#endif
+        }
     }
     if (n > 1u || nn[0] != note) {
         mchord_t *m = &mchord[f];
@@ -428,6 +459,12 @@ void tessera_pc_in(uint32_t n);                    /* (form_chain.c: a DAW's Pro
 /* Keep the occasional controller/panic dispatch outside the hot rendering loop. */
 static void __attribute__((noinline)) midi_event(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 {
+#if TESSERA_MIDI_ONLY
+    if (st == 0xB0u && cu_learn_on && d1 < 120u) {     /* (MODS learning: midi_control.c cu_learn_*) */
+        cu_learn_got = (int16_t)(d1 | ch << 8);
+        return;
+    }
+#endif
     if (st == 0xB0u && mlearn_receive(d1, d2)) return;   /* (a learned CC, any channel: midi_learn.c) */
     track_t *t = midi_track(ch);
     /* Controllers retain channel state even outside ROUT, but only mapped/owned tracks receive them.
@@ -447,12 +484,18 @@ static void __attribute__((noinline)) midi_event(uint32_t st, uint32_t ch, uint3
     } else if (st == 0xE0u) {
         midi_channel(ch)->bend = (int16_t)((int32_t)(d1 | (d2 << 7)) - 8192);
         midi_expression_channel(ch);
+#if TESSERA_MIDI_ONLY
+        if (t) midi_thru_track(t, st, d1, d2);
+#endif
     } else if (st == 0xB0u) {
 #if TESS_MPE
         if (d1 == 74u) { midi_ch[ch].sl = (uint8_t)d2; mpe_set(ch, -1, 1, d2); }   /* (MPE: slide) */
         else if (d1 == 121u) midi_ch[ch].at = midi_ch[ch].sl = 0;
 #endif
         if (t) mod_midi(t, st, d1, d2);
+#if TESSERA_MIDI_ONLY
+        if (t) midi_thru_track(t, st, d1, d2);
+#endif
         midi_control(ch, d1, d2);
     } else if (st == 0xD0u) {
 #if TESS_MPE
@@ -460,12 +503,23 @@ static void __attribute__((noinline)) midi_event(uint32_t st, uint32_t ch, uint3
         mpe_set(ch, -1, 0, d1);
 #endif
         if (t) mod_midi(t, st, d1, d2);
+#if TESSERA_MIDI_ONLY
+        if (t) midi_thru_track(t, st, d1, d2);
+#endif
     }
+#if TESSERA_MIDI_ONLY
+    else if (st == 0xA0u || st == 0xC0u) {
+        if (t) midi_thru_track(t, st, d1, d2);
+#if TESS_PC_IN
+        if (st == 0xC0u) tessera_pc_in(d1);
+#endif
+    }
+#endif
 #if TESS_MPE
     else if (st == 0xA0u)
         mpe_set(ch, (int32_t)d1, 0, d2);           /* (Poly AT: one key's pressure; a CLAP note's PRESSURE) */
 #endif
-#if TESS_PC_IN
+#if TESS_PC_IN && !TESSERA_MIDI_ONLY
     else if (st == 0xC0u)
         tessera_pc_in(d1);
 #endif

@@ -140,8 +140,18 @@ static int midi_enqueue(uint32_t pkt, uint32_t source)
 #ifdef TESS_PLUGIN_IO
 static void tess_plugin_midi_out(uint32_t pkt);    /* the plugin only (platform/plugin/tess_core.c): to the DAW */
 #endif
+#if TESSERA_MIDI_ONLY
+static uint32_t mo_kind(uint32_t pkt), mo_unsent(void);   /* midi_out.c: the send order, CC thinning */
+static int mo_cc_merge(uint32_t pkt, uint32_t from, uint32_t to);
+static void lb_sent(uint32_t pkt);                 /* midi_out.c: LOOPBACK times what goes out */
+static uint8_t mo_cab;                             /* midi_out.c: the USB host's devices the event is for (PORT) */
+static void mon_out(uint32_t pkt);                 /* midi_out.c: MONITOR's */
+#endif
 static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
 {
+#if TESSERA_MIDI_ONLY
+    if (!(pkt & 0xF0u)) pkt |= (uint32_t)mo_cab << 4;   /* (the cable bits: usb_host.c's devices, 0 all) */
+#endif
 #if CORE_OUT_HOOKS
     if (out_midi_hook)                              /* (a platform's own MIDI outs: Andamento's DIN / TRS) */
         out_midi_hook(pkt);
@@ -154,7 +164,15 @@ static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
         midi_out_q[mo_w % MQ] = pkt;
         RING_PUBLISH();
         mo_w++;
+#if TESSERA_MIDI_ONLY
+        lb_sent(pkt);
+        mon_out(pkt);
+#endif
     }
+#if TESSERA_MIDI_ONLY
+    else if (usb_midi_out_ready() && mo_kind(pkt) == 4u)   /* (full: a CC waiting takes the newest value, midi_out.c) */
+        mo_cc_merge(pkt, mo_unsent(), mo_w);
+#endif
 }
 
 /* ------------------------------------------------------- descriptors --- */
@@ -580,7 +598,7 @@ stall:
 static void sysex_byte(uint8_t b)
 {
     static const uint8_t UBOOT_KEY[6] = {0xF0, 0x22, 0x24, 0x35, 0x7D, 0xF7};
-#ifdef FM6_RX
+#if defined(FM6_RX) && !TESSERA_MIDI_ONLY             /* (Tessera MIDI: no sounds to take in) */
     fm6_sx_byte(b);                                    /* DX7 voices, banks, parameter changes (eng_fm6.c) */
 #endif
     if (b >= 0xF8u)
@@ -650,7 +668,7 @@ static void midi_in_event(uint32_t pkt)
         return;
     }
     if (st >= 0x80u && st < 0xF8u) {
-#ifdef FM6_RX
+#if defined(FM6_RX) && !TESSERA_MIDI_ONLY
         fm6_sx_byte((uint8_t)st);                       /* abort DX7 assembly across USB packets too */
 #endif
         usb.sx_on = 0;                                 /* channel/system common also ends SysEx */
@@ -790,6 +808,9 @@ static void ep1_tx(void)
         uint32_t pkt;
         RING_PUBLISH();                                 /* the audio ISR (producer) can preempt us: */
         pkt = midi_out_q[mo_r % MQ];                    /* slot read strictly between the index checks */
+#if TESSERA_MIDI_ONLY
+        pkt &= ~0xF0u;                                  /* (the host's devices in the cable bits: a computer, cable 0) */
+#endif
         ep1tx[n] = (uint8_t)pkt;
         ep1tx[n + 1] = (uint8_t)(pkt >> 8);
         ep1tx[n + 2] = (uint8_t)(pkt >> 16);

@@ -44,14 +44,24 @@ enum { MI_COLOR,
        MI_GAMMA,
 #endif
        MI_HOLD, MI_ACCEL, MI_TRACK_KNOB,
+#if TESSERA_MIDI_ONLY
+       MI_MASTER,
+#endif
        MI_MUTES, MI_CLICK, MI_CLICK_LEVEL, MI_COUNTIN, MI_PREVIEW, MI_ADD, MI_AUTOSAVE,
        MI_MIDI_OUT,
 #if !TESS_HOSTED
        MI_CLOCK_OUT,
 #endif
+#if TESSERA_MIDI_ONLY
+       MI_CLOCK_TO,
+#endif
        MI_CC_IN, MI_MIDI_LEARN,
 #if MELODEE_USB_AUDIO && !TESS_HOSTED
-       MI_USB, MI_USB_INPUT, MI_USB_VOLUME,
+       MI_USB,
+#if !TESSERA_MIDI_ONLY
+       MI_USB_INPUT,
+#endif
+       MI_USB_VOLUME,
 #endif
 #if MELODEE_USB_HOST
        MI_USB_HOST,
@@ -85,15 +95,25 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR",
                                               "PANEL GAMMA",
 #endif
                                               "HOLD", "KNOB ACCEL", "TRACK KNOB",
+#if TESSERA_MIDI_ONLY
+                                              "MASTER KNOB",
+#endif
                                               "MUTES", "AUDIO CLICK", "CLICK LEVEL", "COUNT-IN", "NOTE PREVIEW", "CHORD ENTRY",
                                               "AUTOSAVE",
                                               "NOTES OUT",
 #if !TESS_HOSTED
                                               "CLOCK OUT",
 #endif
+#if TESSERA_MIDI_ONLY
+                                              "CLOCK TO",
+#endif
                                               "MIDI CC IN", "MIDI LEARN",
 #if MELODEE_USB_AUDIO && !TESS_HOSTED
-                                              "USB AUDIO", "USB OUTPUT", "USB VOLUME",
+                                              "USB AUDIO",
+#if !TESSERA_MIDI_ONLY
+                                              "USB OUTPUT",
+#endif
+                                              "USB VOLUME",
 #endif
 #if MELODEE_USB_HOST
                                               "USB HOST",
@@ -111,6 +131,8 @@ static uint8_t menu_cols;   /* Mono: the COLOR sheet open (KNOB 2 or OCT+ on COL
  * recording is off: UA_OFF_REC), OUT (the FM-1 records into the computer: UA_OFF_PLAY), OFF. The bits are what the
  * settings keep, unchanged since 1.3: the two middle settings swap places, so each saved choice still does the same. */
 static uint32_t mi_usb_swap(uint32_t v) { return v == 1u || v == 2u ? v ^ 3u : v; }
+/* Tessera MIDI: USB AUDIO is ON (the computer plays through the FM-1) or OFF; no recording device, nor USB OUTPUT:
+ * the FM-1 makes no sound of its own, and its click is added after the copy the computer gets (audio.c) */
 #endif
 
 static void hexs(char *b, uint32_t v)                /* v as 8 hex digits (the crash screen, ABOUT) */
@@ -307,17 +329,26 @@ static int32_t menu_document(int32_t y, int draw)
 {
     uint32_t i;
 #if MELODEE_LOOK                                        /* (Mono: the name twice the size, the QR code under the tempo) */
+#if TESSERA_MIDI_ONLY
+#define ABOUT_MIDI_H 34                                 /* (Tessera MIDI: MIDI under the name, as on the splash) */
+#else
+#define ABOUT_MIDI_H 0
+#endif
     if (draw) {
         char d[16];
         mo_text_s("TESSERA", 3, (y + 4) / 2, 2, MO_INK);
-        mo_text("FOR THE FM-1", 3, (y + 38) / 2, MO_INK);
-        mo_text(MELODEE_VERSION, 3, (y + 58) / 2, MO_INK);
+#if TESSERA_MIDI_ONLY
+        mo_text_s("MIDI", 3, (y + 38) / 2, 2, MO_INK);
+#endif
+        mo_text("FOR THE FM-1", 3, (y + ABOUT_MIDI_H + 38) / 2, MO_INK);
+        mo_text(TESS_VERSION_SHOWN, 3, (y + ABOUT_MIDI_H + 58) / 2, MO_INK);
         mo_ascii(d, __DATE__, sizeof d);
-        mo_text(d, 3, (y + 76) / 2, MO_DIM);
+        mo_text(d, 3, (y + ABOUT_MIDI_H + 76) / 2, MO_DIM);
         draw_about_qr(158, y + 38);
     }
-    y += 124;
-    y = menu_text("TESSERA by Theo Dainis (Rastapopolix)", y, T_TEXT, draw);
+    y += 124 + ABOUT_MIDI_H;
+    y = menu_text(TESSERA_MIDI_ONLY ? "TESSERA MIDI by Theo Dainis (Rastapopolix)" : "TESSERA by Theo Dainis (Rastapopolix)", y,
+                  T_TEXT, draw);
     y = menu_text("Thanks: Inputsignwave", y, T_SEC, draw);
     y = menu_text("Based on MELODEE by Kerem Kilic", y, T_TEXT, draw);
     y = menu_text("(C) 2026 Kerem Kilic, Ellic Studio", y, T_SEC, draw);
@@ -329,7 +360,7 @@ static int32_t menu_document(int32_t y, int draw)
         int32_t x;                                    /* (docs/design: mock/r6_pages About) */
         cv_text(6, y + 4, &AF_L, "Tessera", T_THEME);
         cv_text(6, y + 36, &AF_M, "for the FM-1", T_THEME);
-        x = cv_text(6, y + 62, &AF_M, MELODEE_VERSION, T_TEXT);
+        x = cv_text(6, y + 62, &AF_M, TESS_VERSION_SHOWN, T_TEXT);
         cv_text(x + 8, y + 67, &AF_X, __DATE__, T_MID);
         draw_about_qr(158, y + 4);
         cv_text(6, y + 94, &AF_S, "TESSERA by Theo Dainis (Rastapopolix)", T_TEXT);
@@ -520,6 +551,9 @@ static const char *menu_value(uint32_t i, char *b, uint32_t size)
           i==MI_PREVIEW?(settings_preview?"ON":"OFF"):(settings_chord_add?"ADD":"HOLD");
     if (i == MI_ACCEL) value = PREF_BITS & PREF_ACCEL_OFF ? "OFF" : "ON";
     if (i == MI_TRACK_KNOB) value = settings_knob_swap ? "LEFT" : "RIGHT";
+#if TESSERA_MIDI_ONLY
+    if (i == MI_MASTER) value = TMM_NAME[tm_master_dest()];
+#endif
 #if MELODEE_LOOK
 #if MELODEE_LOOK
     if (i == MI_COLOR) value = pal_name(settings.palette);   /* (the screen reader says the ink too) */
@@ -535,6 +569,10 @@ static const char *menu_value(uint32_t i, char *b, uint32_t size)
     if (i == MI_MIDI_OUT) value = (const char *const[]){"KEYS", "ALL", "OFF"}[settings_midi_out % MIDI_OUT_N];
 #if !TESS_HOSTED
     if (i == MI_CLOCK_OUT) value = settings_clock_out ? "ON" : "OFF";
+#endif
+#if TESSERA_MIDI_ONLY
+    if (i == MI_CLOCK_TO)                               /* (the USB host's devices: midi_out.c mo_clk_port) */
+        value = (const char *const[]){"ALL", "DEV 1", "DEV 2", "DEV 3", "DEV 4"}[mo_clk_port ? __builtin_ctz(mo_clk_port) + 1 : 0];
 #endif
     if (i == MI_CC_IN) value = settings_cc_off ? "OFF" : "ON";
     if (i == MI_MIDI_LEARN && mlearn_ask) return "FORGET? OCT+";   /* (KNOB 2 left: OCT+ forgets them all) */
@@ -565,9 +603,15 @@ static const char *menu_value(uint32_t i, char *b, uint32_t size)
     if (i == MI_LIGHTS) value = LIGHTS_NAME[settings_lights % LIGHTS_N];
     if (i == MI_NLIGHT) value = (const char *const[]){"OFF", "STEP", "ALL"}[NLIGHT_MODE];
 #if MELODEE_USB_AUDIO && !TESS_HOSTED
+#if !TESSERA_MIDI_ONLY
     if (i == MI_USB_INPUT) value = ua_tracks_want ? "4 TRACKS" : "STEREO";
+#endif
     if (i == MI_USB_VOLUME) { fmt_int(b, settings_usb_volume); str_cpy(b + str_len(b), "%", 2); value = b; }
+#if TESSERA_MIDI_ONLY
+    if (i == MI_USB) value = ua_off_want & UA_OFF_PLAY ? "OFF" : "ON";
+#else
     if (i == MI_USB) value = (const char *const[]){"In + Out", "In", "Out", "Off"}[mi_usb_swap(ua_off_want & 3u)];
+#endif
 #endif
     if (i == MI_HOLD) {                         /* "0.4 s" */
         str_cpy(b, "0.4 s", size);
@@ -876,10 +920,12 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
     }
 
 #if MELODEE_USB_AUDIO && !TESS_HOSTED
+#if !TESSERA_MIDI_ONLY
     if ((s != 0 || ok) && ui.menu == 1 && ui.menu_sel == MI_USB_INPUT) {
         ua_tracks_set(s > 0 ? 1 : s < 0 ? 0 : !ua_tracks_want, fm1_ms);
         ok = 0;
     }
+#endif
     if ((s != 0 || ok) && ui.menu == 1 && ui.menu_sel == MI_USB_VOLUME) {
         /* the computer's audio: KNOB 2 steps 5 %, OCT+ steps and wraps (apart from MASTER; saved when the menu closes) */
         int32_t v = (int32_t)settings_usb_volume;
@@ -889,10 +935,14 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
     }
     if ((s != 0 || ok) && ui.menu == 1 && ui.menu_sel == MI_USB) {
         /* KNOB 2 steps IN+OUT IN OUT OFF, OCT+ steps and wraps; the host gets it once it rests (main.c) */
+#if TESSERA_MIDI_ONLY
+        ua_off_set(UA_OFF_PLAY, s > 0 || (!s && (ua_off_want & UA_OFF_PLAY)), fm1_ms);   /* (KNOB 2 right ON) */
+#else
         uint32_t v = mi_usb_swap(ua_off_want & 3u);
         v = mi_usb_swap(s > 0 ? (v < 3u ? v + 1u : 3u) : s < 0 ? (v ? v - 1u : 0u) : (v + 1u) % 4u);
         ua_off_set(UA_OFF_PLAY, !(v & UA_OFF_PLAY), fm1_ms);
         ua_off_set(UA_OFF_REC, !(v & UA_OFF_REC), fm1_ms);
+#endif
         ok = 0;
     }
 #endif
@@ -970,6 +1020,14 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
         ui.force = 1; ok = 0;                          /* (on: from the next PLAY; off: STOP goes out now) */
     }
 #endif
+#if TESSERA_MIDI_ONLY
+    if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_CLOCK_TO) {   /* KNOB 2 ALL, DEV 1..4; OCT+ the next */
+        uint32_t v = mo_clk_port ? (uint32_t)__builtin_ctz(mo_clk_port) + 1u : 0u;
+        v = s > 0 ? (v < 4u ? v + 1u : 4u) : s < 0 ? (v ? v - 1u : 0u) : (v + 1u) % 5u;
+        mo_clk_port = (uint8_t)(v ? 1u << (v - 1u) : 0u);   /* (saved with the menu: settings_save) */
+        ui.force = 1; ok = 0;
+    }
+#endif
     if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_CC_IN) {      /* KNOB 2 right ON, left OFF; OCT+ toggles */
         settings_cc_off = (uint8_t)(s > 0 ? 0u : s < 0 ? 1u : !settings_cc_off);
         ui.force = 1; ok = 0;                          /* (midi_cc.c: parameter CCs and NRPN) */
@@ -993,6 +1051,13 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
         gamma_put((gamma_get() + (s < 0 ? GAMMA_N - 1u : 1u)) % GAMMA_N);
         lcd_gamma_switch(gamma_get());                 /* (the panel black and on again: ui.force draws it all) */
         ui.force = 1; ok = 0;
+    }
+#endif
+#if TESSERA_MIDI_ONLY
+    if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_MASTER) {    /* KNOB 2 steps through them, OCT+ wraps */
+        uint32_t v = tm_master_dest();
+        tm_master_pick(s ? (uint32_t)clamp((int32_t)v + (s > 0 ? 1 : -1), 0, TMM_N - 1) : (v + 1u) % TMM_N);
+        ui.force = 1; ok = 0;                          /* (saved with the favorites) */
     }
 #endif
     if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_MUTES) {      /* KNOB 2 steps NOW BAR PHRASE, OCT+ wraps */

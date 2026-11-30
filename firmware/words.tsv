@@ -42,6 +42,10 @@ C64	C 64
 
 # bar	# bars
 #BAR	# bars
+#MS	# milliseconds
+#HZ	# hertz
+LIN	linear
+LOOPBACK	loop back
 1 oct	1 octave
 
 # oct	# octaves
@@ -134,6 +138,11 @@ DECY	decay
 DRV	drive
 DTN	detune
 DTUN	detune
+VCE	voice
+CP	clap
+EXP	exponential
+DNB	drum and bass
+DEG	degrees
 FB	feedback
 CONSTL	constellation
 MLVL	modulator level
@@ -161,6 +170,8 @@ OPERATOR ON OFF	operator off
 FOLLOW FOLLOW	follow
 COND !FIRST	condition not first
 COND !FILL	condition not fill
+CONDITION !FIRST	condition not first
+CONDITION !FILL	condition not fill
 MACH	machine
 EP	E P
 PHYS	phys
@@ -270,6 +281,9 @@ DN	down
 UPDN	up down
 DNUP	down up
 RND1	random once
+SHUF	shuffle
+CONV	converge
+DIVG	diverge
 
 
 # chords and forms
@@ -287,6 +301,10 @@ MAJ6	major sixth chord
 2NDS	stacked seconds
 4THS	stacked fourths
 5THS	stacked fifths
+MIN9	minor ninth
+M7B5	minor seventh, flat five
+DROP2	drop two
+DROP3	drop three
 AABA	A, A, B, A
 AABC	A, A, B, C
 ABAC	A, B, A, C
@@ -377,3 +395,17 @@ SEC PC	section program change
 INV+	inversion up
 INV-	inversion down
 OCT+	octave up
+# Tessera MIDI's routing (B5): the USB host's devices, the CC map, MONITOR's lines
+DEV #	device #
+OUT#	out to device #
+D#	device #
+CC14 #	fourteen bit C C #
+NRPN #	N R P N #
+PAT	poly aftertouch
+SPP	song position
+# Tessera MIDI's crow (monome's eurorack module): FX > CROW, CROW IN
+5V BI	5 volts both ways
+0-10V	0 to 10 volts
+0-5V	0 to 5 volts
+CV	C V
+MOD#	mod #

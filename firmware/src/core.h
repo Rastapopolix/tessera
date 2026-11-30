@@ -83,6 +83,9 @@ static int8_t fl_semi[NTRK];
 #endif
 /* CHORD MOVE BY NOTES (an 8-track build's): each of the chord's four notes moved by its own offset on the strikes MOVE
  * WHEN picks (tessera.c tess_chord_move), in semitones or scale degrees; saved in the record's TSP_CHOFS */
+#ifndef TESS_CH_CARDS
+#define TESS_CH_CARDS TESSERA_MIDI_ONLY   /* the CHORDS page: CHORD USER edited a chord at a time (Cosmati: GEN's cards) */
+#endif
 #ifndef TESS_CH_NOTES
 #define TESS_CH_NOTES TESS_GEN_FIT
 #endif
@@ -93,7 +96,9 @@ static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with th
 #endif
 #define NSTEP 64
 #define NPAT 8u
+#ifndef HALF_FRAMES                /* (Tessera MIDI's build may halve it: TESSERA_MIDI_HALF=64, BUILDING.md) */
 #define HALF_FRAMES 128          /* I2S half buffer: 2.9 ms at 44.1 kHz (a key waits 0..1 half, then plays 1 half later) */
+#endif
 /* SLICE retired. Keep its stored engine number reserved. */
 #ifdef MELODEE_SLICE
 #undef MELODEE_SLICE
@@ -107,6 +112,23 @@ static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with th
  * stays reserved and a project's track of it loads SID's INIT (project.c). Its code goes where nothing reaches it */
 /* CZ-1 and PROPHET: retired as engines 2026-10-22 (their IDs stay reserved), their stores and tones with the own
  * project format. The Prophet's engine came back as ORACLE (2026-10-29, ID 19): its own sounds, no factory bank */
+#ifndef TESSERA_MIDI_ONLY
+#define TESSERA_MIDI_ONLY 0      /* Tessera MIDI (tools/build.py): no sound; the sequencer, generators and MIDI only */
+#endif
+/* Tessera MIDI's per-note tables go in the pool: its static RAM is nearly full, and without voices and FX most of
+ * the pool is free. Zeroed at boot like .bss (main.c), so only for tables that start at 0 */
+#if TESSERA_MIDI_ONLY
+#define TM_POOL __attribute__((section(".pool")))
+#else
+#define TM_POOL
+#endif
+/* the version as the screen shows it (the splash, ABOUT): Tessera MIDI's marked, so a screenshot or a report says which
+ * firmware; MELODEE_VERSION itself (the editor's and the console's, the installer's) stays the plain number */
+#if TESSERA_MIDI_ONLY
+#define TESS_VERSION_SHOWN MELODEE_VERSION " MIDI"
+#else
+#define TESS_VERSION_SHOWN MELODEE_VERSION
+#endif
 #ifndef MELODEE_ORACLE
 #define MELODEE_ORACLE 1         /* ORACLE (eng_oracle.c): two oscillators, Poly-Mod, a 4-pole ladder (after the Prophet-5) */
 #endif
@@ -294,10 +316,78 @@ static int param_master_fx(uint32_t id){return id>=G_MFXTYPE && id<=G_MFX3CHAR;}
 #define G_DRLVL G_RESERVED25         /* (their meaning in a project from before 1.0: proj_drums_to_part) */
 #define G_DRREV G_RESERVED26
 
+#if TESSERA_MIDI_ONLY
+/* Tessera MIDI's MIDI FX (midi_out.c mfx_*): a track's, in the eight reserved slots, so they save with its
+ * parameters (no new save part). The standard build zeroes them on load: they are Tessera MIDI's only */
+#define P_MECHO P_RESERVED33     /* ECHO: repeats of each note, 0 OFF .. 8 */
+#define P_METIME P_RESERVED34    /* TIME: between them, a beat's 1/32 .. 1/4, then 10 .. 500 ms */
+#define P_MEFADE P_RESERVED35    /* FADE: each repeat this % softer (0: as loud; a project from before: 0) */
+#define P_MEPIT P_RESERVED36     /* PITCH: each repeat moves, semitones */
+#define P_MSTRUM P_RESERVED45    /* STRUM: ms between a chord's notes */
+#define P_MSDIR P_RESERVED46     /* DIR: UP, DOWN, RAND */
+#define P_MVEL P_RESERVED47      /* VEL: 0 as played, 1..127 every note's */
+#define P_MHUMAN P_RESERVED48    /* HUMAN: % of 20 ms late, and of 20 velocity either way, at random */
+/* ENV CC and LFO CC (voice.c tm_mod_tick): each a CC number, a DEPTH (0: none sent) and a BASE, in ENV DEST's and
+ * LFO DEST's slots (no sound to move). The standard build reads them as those depths */
+#define P_ECC P_ED_FLT           /* ENV CC: its CC number, 1..119 */
+#define P_EDEPTH P_ED_PIT        /* DEPTH: how far the envelope moves it, -64..63 (twice that in CC steps); 0 OFF */
+#define P_EBASE P_ED_SHP         /* BASE: the value with the envelope at 0 */
+#define P_LCC P_LD_PIT           /* LFO CC: the same for the track's LFO */
+#define P_LDEPTH P_LD_FLT
+#define P_LBASE P_LD_SHP
+/* VELOCITY and PITCH (midi_out.c mfx_on) and CC SMOOTH (tm_slew), in the retired OP ENV / OP LEVEL slots (params.c:
+ * inert in the standard build). Each one's off is the value those slots always held (0, or 127), so a project from
+ * before plays as it did */
+#define P_MVMIN P_FM1_ATK        /* LOW: the softest velocity, 1..127 */
+#define P_MVCURVE P_FM1_DEC      /* CURVE: LIN, SOFT, HARD */
+#define P_MVMAX P_FM1_LEVEL      /* HIGH: the hardest */
+#define P_MRLO P_FM1_REL         /* LOW: notes below it climb by octaves, 0..127 (0: none) */
+#define P_MRHI P_FM2_SUS         /* HIGH: notes above it fall by octaves (127: none) */
+#define P_MDBL P_FM2_ATK         /* DOUBLE: every note also this many semitones on, -24..24 (0: none) */
+#define P_MDVEL P_FM2_LEVEL      /* its VEL: % of the note's, 1..100 */
+#define P_MSMOOTH P_FM2_DEC      /* SMOOTH: the CCs ease to each new value this long (GLIDE's curve; 0: none) */
+/* BEND RANGE (midi_out.c, microtonal over MIDI): in a retired OP ENV slot (params.c: inert in the standard build); its
+ * 0, what that slot always held, is 2 semitones, the default of most synths */
+#define P_MBEND P_FM3_ATK        /* the pitch bend's range, -1..22: 1..24 semitones */
+/* HOME's four knobs (params.c tmk_*): what each does and a CC knob's value, in more of DIGITAL's retired operator
+ * envelope slots (on no page and inert in the standard build, which keeps them: 0..127). As above, what each slot
+ * always held means the default, so a project from before has each knob its default CC, at 64 */
+#define P_HK1 P_FM2_REL          /* KNOB 1..4: 0 the default CC, 1..119 CC n, 120.. TMK_GENA .. TMK_GATE */
+#define P_HK2 P_FM3_DEC
+#define P_HK3 P_FM3_REL
+#define P_HK4 P_FM4_ATK
+#define P_HV1 P_FM1_SUS          /* a CC knob's value, XOR TMK_XOR (those slots held 127: it reads 64) */
+#define P_HV2 P_FM3_SUS
+#define P_HV3 P_FM3_LEVEL
+#define P_HV4 P_FM4_SUS
+#define TMK_XOR 63
+/* TIMING (midi_out.c mo_nudge, mo_clock_notes), in the last two retired operator slots; 0, what they always held, is
+ * off. Older firmware reads them as nothing (inert), so a project using them plays there without them */
+#define P_MNUDGE P_FM4_DEC       /* NUDGE: everything the track sends this many ms later (-20..20; below 0: earlier) */
+#define P_MCLKN P_FM4_REL        /* CLOCK: the clock, run and reset as notes on the track's channel (TMC_*) */
+/* STRUM CURVE (midi_out.c mfx_tick), the last retired operator slot: 127, what it always held, is even; 27..227
+ * read -100..100 %: below, the gaps shrink (the strum speeds up), above, they grow (it slows down) */
+#define P_MSCURVE P_FM4_LEVEL
+enum { TMC_OFF, TMC_4, TMC_8, TMC_16, TMC_32, TMC_PPQN, TMC_N };
+static int param_reserved(uint32_t id) { (void)id; return 0; }
+#else
 static int param_reserved(uint32_t id)
 { return (id>=P_RESERVED33 && id<=P_RESERVED36) || (id>=P_RESERVED45 && id<=P_RESERVED48); }
+#endif
+#if TESSERA_MIDI_ONLY
+/* MIDI IN > THRU (Tessera MIDI, midi_control.c midi_thru_*): four retired global slots, the device's (as CLK and ROUT:
+ * project.c glo_kept, saved apart, settings_thru); older firmware reads them from a project as nothing */
+#define G_THRU G_RESERVED5                 /* OFF, TRACK (as NOTES THRU was: through the track that hears it), RAW */
+#define G_THRUFROM G_RESERVED6             /* where from: ALL, USB, TRS, DEV 1..4 (the USB host's) */
+#define G_THRUPASS G_RESERVED7             /* what: NOTES, +CC, +BEND (and pressure), ALL (and Program Change) */
+#define G_THRUCH G_RESERVED8               /* RAW: AS IN, or onto channel 1..16 */
+enum { THRU_OFF, THRU_TRACK, THRU_RAW };
+static int global_reserved(uint32_t id)
+{ return (id>=G_RESERVED9 && id<=G_RESERVED11) || (id>=G_RESERVED24 && id<=G_RESERVED26); }
+#else
 static int global_reserved(uint32_t id)
 { return (id>=G_RESERVED5 && id<=G_RESERVED11) || (id>=G_RESERVED24 && id<=G_RESERVED26); }
+#endif
 
 /* stored parameters of an older layout -> today's P_* order. A store keeps np = the P_COUNT it was
  * written with; common parameters are only ever added just before P_E0, so the first np - 8 are

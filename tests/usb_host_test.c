@@ -7,7 +7,8 @@
  * filter and the fault paths. It does not test
  * the controller: the register sequences come from the AC79 SDK's USB0 host code and need a bench.
  * melodee-tess: from upstream keremimo/melodee c14912b; MIDI out is midi_out.c's queue (midi_out_event), a lost
- * device raises midi_in_overflow. */
+ * device raises midi_in_overflow. Built with UH_CDC (Tessera MIDI's crow, a USB serial device) too: test_crow. */
+#define UH_MS_DIAG 1                                   /* (ABOUT's MS line, Tessera MIDI's: tested here too) */
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -18,7 +19,8 @@
 #pragma GCC diagnostic pop
 
 /* ------------------------------------------------------- the devices --- */
-enum { KBD, HUB, STICK, HUB2, HUB3, NDEV };
+enum { KBD, HUB, STICK, HUB2, HUB3, KBD2, KBD3, KBD4, KBD5, CROW, SERIAL, NDEV };   /* (KBD2..5: more MIDI devices,
+                                                         * UH_MULTI; CROW, SERIAL: USB serial devices, UH_CDC) */
 typedef struct {
     uint8_t addr, cfg, alt, present, in_default;
     uint8_t cls, mps0;
@@ -27,9 +29,18 @@ typedef struct {
     uint8_t ports;                      /* hub: downstream devices by port (1-based), 0 = empty */
     uint8_t port_dev[8], port_pow[8], port_en[8], port_chg[8], port_ls[8];
     uint32_t seen_set_cfg, seen_set_if, seen_probe;
+    uint16_t pid;                       /* (0: 1) */
+    const char *name;                   /* its product string (0: none, a stall) */
+    uint8_t nak_out;                    /* NAKs every OUT */
 } dev_t_;
 static dev_t_ dev[NDEV];
 static uint8_t kbd_cfg[128], stick_cfg[64], hub_cfg[32];
+/* crow as ST's virtual COM port lists it (CDC-ACM): the communications interface with its interrupt IN, then the data
+ * interface (0x0A) with bulk OUT 0x01 and IN 0x81, 64 bytes */
+static const uint8_t crow_cfg[] = {9, 2, 67, 0, 2, 1, 0, 0xC0, 50,
+                                   9, 4, 0, 0, 1, 2, 2, 1, 0, 5, 0x24, 0, 0x10, 1, 5, 0x24, 1, 0, 1, 4, 0x24, 2, 2,
+                                   5, 0x24, 6, 0, 1, 7, 5, 0x82, 3, 8, 0, 16,
+                                   9, 4, 1, 0, 2, 0x0A, 0, 0, 0, 7, 5, 0x01, 2, 64, 0, 0, 7, 5, 0x81, 2, 64, 0, 0};
 static uint16_t kbd_cfg_len;
 static int root;                        /* the device on the root port, -1 none */
 static dev_t_ *dflt;                    /* the device answering at address 0 */
@@ -76,15 +87,27 @@ static void devices_init(void)
     dev[HUB] = (dev_t_){.present = 1, .cls = 9, .mps0 = 64, .cfgd = hub_cfg, .cfglen = 25, .ports = 4};
     dev[STICK] = (dev_t_){.present = 1, .cls = 0, .mps0 = 8, .cfgd = stick_cfg, .cfglen = 32};
     dev[HUB2] = dev[HUB3] = dev[HUB];                   /* hubs behind the first */
+    for (int i = KBD2; i <= KBD5; i++) {                /* (more keyboards: their own identity and name) */
+        dev[i] = dev[KBD];
+        dev[i].pid = (uint16_t)(0x100 + i);
+    }
+    dev[KBD].name = "Digitone";
+    dev[KBD2].name = "Ana-Synth 2!";
+    dev[CROW] = (dev_t_){.present = 1, .cls = 2, .mps0 = 64, .cfgd = crow_cfg, .cfglen = sizeof crow_cfg, .pid = 0x5740,
+                         .name = "crow: telephone line"};
+    dev[SERIAL] = dev[CROW];                            /* (another serial gadget: not crow, left alone) */
+    dev[SERIAL].name = "USB Serial";
     root = -1;
     dflt = 0;
 }
 
 /* --------------------------------------------------- the SIE and bus --- */
-static uint8_t regs[4][32], common[16], index_reg, rsp[2048];
-static uint32_t rsp_len, rsp_pos, ep_cnt[4];
-static void *ep_radr[4];
-static void *ep_tadr[4];
+static uint8_t regs[5][32], common[16], index_reg, rsp[2048];
+static uint32_t rsp_len, rsp_pos, ep_cnt[5];
+static void *ep_radr[5];
+static void *ep_tadr[5];
+static uint8_t rx_at[5], tx_at[5];              /* FADDR when each host endpoint's IN / OUT was asked */
+static uint32_t faddr_moves_busy;               /* FADDR written while another address's transaction was under way */
 static uint32_t USB_CON0, line_state;
 static uint8_t bus_dead;                /* nothing answers (cable pulled) */
 static uint8_t ep0_timeout;             /* SETUP stays busy until the driver's deadline */
@@ -96,9 +119,9 @@ static uint32_t root_resets, host_attaches, port_resets[8];
 static uint32_t wire[512], wire_n;
 static dev_t_ *pend_dev;
 static uint8_t pend_addr;
-static uint8_t rx_q[8][64];
-static uint8_t rx_n[8];
-static uint32_t rx_head, rx_tail;
+static uint8_t rx_q[NDEV][8][64];                /* each device's IN packets waiting */
+static uint8_t rx_n[NDEV][8];
+static uint32_t rx_head[NDEV], rx_tail[NDEV];
 
 static dev_t_ *by_addr(uint8_t a)
 {
@@ -140,9 +163,16 @@ static int answer(dev_t_ *d, const uint8_t *s)
     ctl_requests++;
     if (rt == 0x80 && rq == 6 && (val >> 8) == 1) {
         d->seen_probe++;
-        uint8_t dd[18] = {18, 1, 0x00, 0x02, d->cls, 0, 0, d->mps0, 0x09, 0x12, 1, 0, 0, 1, 1, 2, 0, 1};
+        uint16_t pid = d->pid ? d->pid : 1u;
+        uint8_t dd[18] = {18, 1, 0x00, 0x02, d->cls, 0, 0, d->mps0, 0x09, 0x12, (uint8_t)pid, (uint8_t)(pid >> 8), 0, 1, 1, 2, 0, 1};
         memcpy(rsp, dd, 18);
         n = 18;
+    } else if (rt == 0x80 && rq == 6 && (val >> 8) == 3 && (val & 255) == 2 && d->name) {   /* iProduct, UTF-16 */
+        uint32_t k;
+        for (k = 0; d->name[k]; k++) { rsp[2 + 2 * k] = (uint8_t)d->name[k]; rsp[3 + 2 * k] = 0; }
+        rsp[0] = (uint8_t)(2 + 2 * k);
+        rsp[1] = 3;
+        n = rsp[0];
     } else if (rt == 0x80 && rq == 6 && (val >> 8) == 2) {
         memcpy(rsp, d->cfgd, d->cfglen);
         n = d->cfglen;
@@ -194,28 +224,48 @@ static int answer(dev_t_ *d, const uint8_t *s)
     return 1;
 }
 
-static void deliver_rx(void)            /* an IN request is pending on EP1 and the keyboard has something */
+static void deliver_rx(void)            /* an IN asked on a host endpoint: its device's next packet, or (a NAK limit
+                                         * set: UH_MULTI) NAKed past it */
 {
-    dev_t_ *d;
-    if (regs[1][20] & 1u || !(regs[1][20] & 0x20u))
-        return;
-    if (bus_dead) {
-        regs[1][20] = 0x04;
-        return;
+    for (uint32_t e = 1; e <= 4; e++) {
+        uint8_t *c = &regs[e][20];
+        dev_t_ *d;
+        int i;
+        if (*c & 1u || !(*c & 0x20u))
+            continue;
+        if (bus_dead) {
+            *c = 0x04;
+            continue;
+        }
+        d = by_addr(rx_at[e]);
+        i = d ? (int)(d - dev) : -1;
+        if (i < 0 || (i != KBD && i < KBD2) || rx_head[i] == rx_tail[i]) {
+            if (regs[e][27]) *c = 0x08;
+            continue;
+        }
+        memcpy(ep_radr[e], rx_q[i][rx_tail[i] % 8], rx_n[i][rx_tail[i] % 8]);
+        regs[e][22] = rx_n[i][rx_tail[i] % 8];
+        regs[e][23] = 0;
+        rx_tail[i]++;
+        *c = 1;
     }
-    d = by_addr(common[0]);
-    if (!d || d != &dev[KBD] || rx_head == rx_tail)
-        return;
-    memcpy(ep_radr[1], rx_q[rx_tail % 8], rx_n[rx_tail % 8]);
-    regs[1][22] = rx_n[rx_tail % 8];
-    regs[1][23] = 0;
-    rx_tail++;
-    regs[1][20] = 1;
+}
+
+static int busy_at(uint32_t e, uint8_t *addr)   /* host endpoint e has a transaction under way: its address */
+{
+    if ((regs[e][17] & 1u) && !(regs[e][17] & 0x80u)) { *addr = tx_at[e]; return 1; }
+    if ((regs[e][20] & 0x20u) && !(regs[e][20] & 0x0Du)) { *addr = rx_at[e]; return 1; }
+    return 0;
 }
 
 static void mock_write(uint32_t r, uint32_t v)
 {
-    if (r == 14) {
+    if (r == 0) {                                       /* FADDR: never while another address's transfer is under way */
+        uint8_t a;
+        for (uint32_t e = 1; e <= 4; e++)
+            if (busy_at(e, &a) && a != (uint8_t)v) faddr_moves_busy++;
+        common[0] = (uint8_t)v;
+    } else if (r == 14) {
         index_reg = (uint8_t)v;
     } else if (r == 1 && (v & 8u)) {                    /* POWER: bus reset */
         bus_reset();
@@ -257,20 +307,24 @@ static void mock_write(uint32_t r, uint32_t v)
         } else {
             regs[0][17] = (uint8_t)v;
         }
-    } else if (index_reg == 1 && r == 17) {
+    } else if (index_reg >= 1 && r == 17) {
+        dev_t_ *d = by_addr(common[0]);
         if (v & 0x40u) tx_toggle_clears++;
-        regs[1][17] = v & 1u ? 3u : 0u;               /* TXPKTRDY/FIFONotEmpty until an explicit ACK */
-    } else if (index_reg == 1 && r == 20) {
+        if (v & 1u) tx_at[index_reg] = common[0];
+        regs[index_reg][17] = v & 1u ? (d && d->nak_out ? 0x81u : 3u) : 0u;   /* TXPKTRDY/FIFONotEmpty until an explicit
+                                                         * ACK; a NAKing device: NAKed past the limit */
+    } else if (index_reg >= 1 && r == 20) {
         if (v == 0x20) {
-            regs[1][20] = 0x20;
+            regs[index_reg][20] = 0x20;
+            rx_at[index_reg] = common[0];
             deliver_rx();
         } else if (v == 0x10) {
-            regs[1][20] &= (uint8_t)~1u;
+            regs[index_reg][20] &= (uint8_t)~1u;
         } else if (v == 0x80) {
             rx_toggle_clears++;                         /* ClrDataTog with nothing else */
-            regs[1][20] = 0;
+            regs[index_reg][20] = 0;
         } else {
-            regs[1][20] = (uint8_t)v;
+            regs[index_reg][20] = (uint8_t)v;
         }
     } else {
         regs[index_reg][r] = (uint8_t)v;
@@ -301,6 +355,9 @@ static uint32_t mock_line(void) { return line_state; }
 static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 
 #define fm1_usb_ep_enable mock_enable
+#define fm1_usb_ep4_txbuf(p) mock_txbuf(4, p)
+#define fm1_usb_ep4_rxbuf(p) mock_rxbuf(4, p)
+#define fm1_usb_ep4_send(p, n) mock_send(4, p, n)
 #define fm1_usb_ep_txbuf mock_txbuf
 #define fm1_usb_ep_rxbuf mock_rxbuf
 #define fm1_usb_ep_send mock_send
@@ -324,8 +381,11 @@ static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 #define MELODEE_CDC 0
 #define MELODEE_OTA 0
 #define MELODEE_USB_HOST 1
+static void usb_poll(void);
+#define UH_LOCK_WAIT() (usb_poll(), deliver_rx(), fm1_ms++)   /* (TIMER5 runs while the main loop waits) */
 #include "../firmware/src/usb.c"
 
+#define IN1(p) ((p) | (UH_MULTI ? 0x10u : 0u))       /* an event in from device 1 (UH_MULTI: its cable bits) */
 static int midi_track_emit(uint32_t pkt)                /* upstream's name: 1 when the packet was queued */
 {
     uint32_t w = mo_w;
@@ -343,7 +403,9 @@ static void connect(int which)
     memset(common, 0, sizeof common);
     memset(regs, 0, sizeof regs);
     dflt = 0;
-    rx_head = rx_tail = 0;
+    memset(rx_head, 0, sizeof rx_head);
+    memset(rx_tail, 0, sizeof rx_tail);
+    faddr_moves_busy = 0;
     mi_r = mi_w = 0;
     mo_r = mo_w = 0;
     wire_n = 0;
@@ -377,16 +439,17 @@ static int enumerate(void)                              /* the main loop until r
     return uh.run;
 }
 
-static void push_packet(uint32_t pkt)
+static void push_to(int i, uint32_t pkt)                 /* device i sends pkt */
 {
-    uint8_t *q = rx_q[rx_head % 8];
+    uint8_t *q = rx_q[i][rx_head[i] % 8];
     q[0] = (uint8_t)pkt;
     q[1] = (uint8_t)(pkt >> 8);
     q[2] = (uint8_t)(pkt >> 16);
     q[3] = (uint8_t)(pkt >> 24);
-    rx_n[rx_head % 8] = 4;
-    rx_head++;
+    rx_n[i][rx_head[i] % 8] = 4;
+    rx_head[i]++;
 }
+static void push_packet(uint32_t pkt) { push_to(KBD, pkt); }
 
 static void poll_n(int n)
 {
@@ -452,11 +515,20 @@ static void test_keyboard(int via_hub)
         assert(dev[KBD].addr == 4);                    /* stable address per hub port */
         static const char *const scan[] = {"ROOT FS HUB 09", "TRY 1, LINE D+", "DEVCTL 40 POWER 00",
                                            "HUB 1: 4 PORTS", "P1 0103 NO MIDI 08",
-                                           "P2 0100 EMPTY", "P3 0103 MIDI 01"};
+                                           "P2 0100 EMPTY", "P3 0103 MIDI 01"
+#if UH_MULTI
+                                           , "P4 0100 EMPTY", "DEV 1 DIGITONE", "  ID 1209:0001"};
+        assert(scan_is(scan, 10));                      /* (every port: more devices; then the device found) */
+#else
+                                           };
         assert(scan_is(scan, 7));                       /* (port 4 not reached) */
+#endif
     } else {
         assert(dev[KBD].addr == 1 && scan_has("ROOT FS MIDI 01"));
     }
+#if UH_MULTI
+    usb_poll();                                         /* (the device's first turn sets FADDR) */
+#endif
     assert(common[0] == dev[KBD].addr);                 /* FADDR is the keyboard's for the endpoint */
     assert(regs[1][26] == (2 << 4 | 1));                /* RXTYPE: bulk, endpoint 1 */
     assert(regs[1][19] == 0xFF);
@@ -468,9 +540,9 @@ static void test_keyboard(int via_hub)
     push_packet(0x7F409119u);                           /* cable 1 note on ch1 */
     poll_n(8);
     assert(mi_w - mi_r == 3);
-    assert(midi_in_q[mi_r % MQ] == 0x643C9009u && midi_in_source[mi_r % MQ] == 1);
-    assert(midi_in_q[(mi_r + 1) % MQ] == 0x0000F80Fu);
-    assert(midi_in_q[(mi_r + 2) % MQ] == 0x7F409109u);  /* the cable bits are gone */
+    assert(midi_in_q[mi_r % MQ] == IN1(0x643C9009u) && midi_in_source[mi_r % MQ] == 1);
+    assert(midi_in_q[(mi_r + 1) % MQ] == IN1(0x0000F80Fu));
+    assert(midi_in_q[(mi_r + 2) % MQ] == IN1(0x7F409109u));  /* the cable bits are gone */
     assert(uh.pkts == 4 && uh.events == 3);
 
     /* a full ring holds the packet back instead of overflowing */
@@ -683,6 +755,23 @@ static void test_hub_synth_unplug(void)
     dev[KBD].present = 0;
     /* OUT errors while the root hub remains on the line. */
     for (uint32_t k = 0; k < UH_MAX_ERRORS; k++) { regs[1][17] = 4; usb_poll(); }
+#if UH_MULTI                                            /* the device dropped alone: the hub stays, no bus reset */
+    assert(uh_d[0].dead && uh.run && !uh.fault && line_state == 2);
+    uh_task(fm1_ms); assert(!uh.run && !uh_d[0].addr && uh.msg == UH_MSG_LOST && mo_r == mo_w && midi_in_overflow);
+    uh.msg = 0;
+    midi_in_overflow = 0;
+    for (int k = 0; k < 50; k++) { fm1_ms += 20; uh_task(fm1_ms); }   /* (its port's change: empty, nothing said) */
+    assert(!dev[HUB].port_chg[3] && !uh.msg && root_resets == 1 && host_attaches == 1);
+    idle_hub(3000);
+    dev[KBD].present = 1;
+    dev[HUB].port_dev[3] = KBD + 1;
+    dev[HUB].port_chg[3] |= 1;
+    assert(enumerate() && !uh.in_ep && uh.out_mps && uh.msg == UH_MSG_MIDI);
+    assert(root_resets == 1 && host_attaches == 1 && dev[KBD].addr == 4 && uh_d[0].addr == 4);
+    uh.want = 0; uh_task(fm1_ms); uh.msg = 0;
+    puts("USB host: unplugged OUT-only synth dropped alone, the hub kept; replug works: OK");
+    return;
+#endif
     assert(uh.fault && !uh.run && line_state == 2);
     uh_task(fm1_ms); assert(!uh.fault && uh.msg == UH_MSG_LOST && mo_r == mo_w);
     uh.msg = 0;
@@ -714,17 +803,26 @@ static void nested_setup(int kbd)
 
 static void test_nested_hub(void)
 {
+#if UH_MULTI                                            /* (every port of both, then the device) */
+    static const char *const scan[] = {"ROOT FS HUB 09", "TRY 1, LINE D+", "DEVCTL 40 POWER 00",
+                                       "HUB 1: 4 PORTS", "P1 0100 EMPTY", "P2 0103 HUB 09", "P3 0100 EMPTY",
+                                       "P4 0100 EMPTY", "HUB 2 (P2): 4 PORTS", "P1 0103 NO MIDI 08",
+                                       "P2 0103 HUB SKIPPED 09", "P3 0103 MIDI 01", "P4 0100 EMPTY",
+                                       "DEV 1 DIGITONE", "  ID 1209:0001"};
+#else
     static const char *const scan[] = {"ROOT FS HUB 09", "TRY 1, LINE D+", "DEVCTL 40 POWER 00",
                                        "HUB 1: 4 PORTS", "P1 0100 EMPTY", "P2 0103 HUB 09",
                                        "HUB 2 (P2): 4 PORTS", "P1 0103 NO MIDI 08", "P2 0103 HUB SKIPPED 09",
-                                       "P3 0103 MIDI 01"};
+                                       "P3 0103 MIDI 01"
+                                       };
+#endif
     nested_setup(1);
     assert(enumerate() && uh.msg == UH_MSG_MIDI);
     uh.msg = 0;
     assert(dev[HUB].addr == 1 && dev[HUB2].addr == 3 && dev[HUB2].cfg == 1 && !dev[HUB3].cfg);
     assert(uh.hub[0].addr == 1 && uh.hub[1].addr == 3 && uh.hub[1].up == 2);
     assert(dev[STICK].addr == 9 && dev[HUB3].addr == 10 && dev[KBD].addr == 11 && uh.dev == 11);
-    assert(scan_is(scan, 10));
+    assert(scan_is(scan, sizeof scan / sizeof scan[0]));
     push_packet(0x643C9009u);
     poll_n(4);
     assert(mi_w - mi_r == 1);
@@ -794,8 +892,335 @@ static void recover_host(void)
     assert(enumerate());
 }
 
+#if UH_MULTI
+/* ------------------------------------------- several devices (UH_MULTI) --- */
+static uint32_t got[16][64], got_n[16];                 /* what each address took, as ACKed */
+static uint8_t no_ack[5];                               /* a host endpoint whose OUT the device does not ACK yet */
+
+static void pump(int n)                                 /* TIMER5 polls; each OUT under way ACKed and kept */
+{
+    while (n--) {
+        usb_poll();
+        deliver_rx();
+        for (uint32_t e = 1; e <= 4; e++)
+            if ((regs[e][17] & 1u) && !(regs[e][17] & 0x80u) && !no_ack[e]) {
+                const uint8_t *p = ep_tadr[e];
+                uint8_t a = tx_at[e];
+                for (uint32_t i = 0; i < ep_cnt[e]; i += 4u)
+                    if (got_n[a & 15u] < 64u)
+                        got[a & 15u][got_n[a & 15u]++] = (uint32_t)p[i] | (uint32_t)p[i + 1] << 8 |
+                                                         (uint32_t)p[i + 2] << 16 | (uint32_t)p[i + 3] << 24;
+                regs[e][17] = 0;
+            }
+    }
+}
+static void got_clear(void) { memset(got_n, 0, sizeof got_n); }
+static void tick_main(int n)                            /* the main loop and TIMER5 together */
+{
+    while (n--) {
+        fm1_ms += 20;
+        uh_task(fm1_ms);
+        pump(8);
+    }
+}
+
+/* one device: its turns, a NAK past the limit keeps the packet, errors and a stall drop it (direct: the bus again) */
+static void test_host_output_multi(int via_hub)
+{
+    connect(via_hub ? HUB : KBD);
+    host_on(); assert(enumerate());
+    assert(usb_midi_out_ready() && !usb.config && uh_d[0].addr == dev[KBD].addr);
+    assert(regs[1][24] == 0x22 && regs[1][25] == UH_NAK_TX && regs[1][26] == 0x21 && regs[1][27] == UH_NAK_RX);
+    uint32_t first = mo_r, toggles = tx_toggle_clears;
+    for (uint32_t i = 0; i < MQ; i++)
+        assert(midi_track_emit(0x09u | (0x90u | (i & 15u)) << 8 | i << 16 | 93u << 24));
+    assert(!midi_track_emit(0x003c8008u));
+    usb_poll();
+    assert(ep_cnt[1] == 64 && mo_r == first && (regs[1][17] & 1u));
+    uint8_t pending[64]; memcpy(pending, ep_tadr[1], 64);
+    regs[1][17] = 0x81; usb_poll();                     /* NAKed past the limit: held; alone, its next turn at once:
+                                                         * the same FIFO and toggle again */
+    assert((regs[1][17] & 1u) && !uh_d[0].held && mo_r == first && !memcmp(pending, ep_tadr[1], 64) &&
+           tx_toggle_clears == toggles);
+    regs[1][17] = 0x04; usb_poll();                     /* a transient error: the same packet */
+    assert(mo_r == first && (regs[1][17] & 1u) && !memcmp(pending, ep_tadr[1], 64));
+    got_clear();
+    for (int k = 0; k < 40 && mo_r != mo_w; k++) pump(1);
+    assert(mo_r == mo_w && got_n[dev[KBD].addr] == MQ && !faddr_moves_busy);
+    for (uint32_t i = 0; i < MQ; i++)
+        assert(got[dev[KBD].addr][i] == (0x09u | (0x90u | (i & 15u)) << 8 | i << 16 | 93u << 24));
+    /* input goes on between the OUTs */
+    push_packet(0x643C9009u); pump(6);
+    assert(mi_w - mi_r == 1 && midi_in_q[mi_r % MQ] == IN1(0x643C9009u));
+    mi_r = mi_w;
+    /* a stall: dropped (direct: the bus reset and the device found again; behind the hub: alone, the hub kept) */
+    assert(midi_track_emit(0x643c9009u)); no_ack[1] = 1; usb_poll(); regs[1][17] = 0x20; usb_poll(); no_ack[1] = 0;
+    assert(uh_d[0].dead);
+    uh_task(fm1_ms);
+    if (!via_hub) {
+        assert(uh.fault); uh_task(fm1_ms);
+        assert(!uh.run && !uh.fault && uh.msg == UH_MSG_LOST && mo_r == mo_w && midi_in_overflow);
+        midi_in_overflow = 0; uh.msg = 0;
+        assert(enumerate() && uh_d[0].addr && root_resets == 2);
+    } else {
+        assert(!uh.run && !uh_d[0].addr && uh.msg == UH_MSG_LOST && mo_r == mo_w && root_resets == 1);
+        uh.msg = 0; midi_in_overflow = 0;
+        dev[HUB].port_chg[3] |= 1;                      /* (a real unplug and plug again would say so) */
+        tick_main(20);
+        assert(uh.run && uh_d[0].addr == 4 && uh.msg == UH_MSG_MIDI && root_resets == 1);
+        uh.msg = 0;
+    }
+    /* 500 ms without an ACK: dropped */
+    assert(midi_track_emit(0x643c9009u)); no_ack[1] = 1; usb_poll();
+    fm1_ms += 500; usb_poll(); no_ack[1] = 0;
+    assert(uh_d[0].dead);
+    uh.want = 0; uh_task(fm1_ms); uh.msg = 0; midi_in_overflow = 0;
+    assert(!uh.on && !uh.run);
+    printf("USB host OUT %s (several-device build): turns, NAK limit held and sent again, errors, drops: OK\n",
+           via_hub ? "behind a hub" : "direct");
+}
+
+/* devices on the hub at once: a slot each (its name, its endpoint), in and out apart, the queue kept for the slowest,
+ * one NAKing or dropped while the others play, hot-plug while playing, a slot kept for its device, a fifth left out */
+static void test_several(void)
+{
+    uint32_t a1, a2, a3;
+    connect(HUB);
+    dev[HUB].port_dev[1] = 0;
+    dev[HUB].port_dev[2] = KBD2 + 1;                    /* port 2 KBD2, port 3 the keyboard */
+    host_on();
+    assert(enumerate() && uh.msg == UH_MSG_MIDI);
+    uh.msg = 0;
+    a1 = dev[KBD2].addr; a2 = dev[KBD].addr;
+    assert(a1 == 3 && a2 == 4 && uh_d[0].addr == a1 && uh_d[1].addr == a2 && !uh_d[2].addr);
+    assert(!strcmp(uh_d[0].name, "ANA SYNTH 2") && !strcmp(uh_d[1].name, "DIGITONE"));
+    assert(uh_d[0].id == (0x1209u << 16 | (0x100u + KBD2)) && uh_d[1].id == (0x1209u << 16 | 1u));
+    assert(scan_has("DEV 1 ANA SYNTH 2") && scan_has("DEV 2 DIGITONE") && scan_has("  ID 1209:0001"));
+    assert(regs[1][26] == 0x21 && regs[2][26] == 0x21 && ep_radr[1] != ep_radr[2] && ep_tadr[1] != ep_tadr[2]);
+    /* in: each device's events, its slot + 1 in the cable bits */
+    push_to(KBD, 0x643C9009u);
+    push_to(KBD2, 0x403E9109u);
+    push_to(KBD, 0x0000F80Fu);
+    pump(30);
+    assert(mi_w - mi_r == 3 && !faddr_moves_busy);
+    {
+        int seen1 = 0, seen2 = 0;
+        for (uint32_t i = mi_r; i != mi_w; i++) {
+            uint32_t p = midi_in_q[i % MQ];
+            if (p == 0x403E9119u) seen1++;
+            if (p == 0x643C9029u || p == 0x0000F82Fu) seen2++;
+            assert(midi_in_source[i % MQ] == 1);
+        }
+        assert(seen1 == 1 && seen2 == 2);
+    }
+    mi_r = mi_w;
+    /* out: cable 0 to both, bit 0 to DEV 1 only, bit 1 to DEV 2 only, the cable 0 on the wire */
+    got_clear();
+    assert(midi_track_emit(0x643C9009u));
+    assert(midi_track_emit(0x643D9019u));
+    assert(midi_track_emit(0x643E9029u));
+    pump(20);
+    assert(mo_r == mo_w && !faddr_moves_busy);
+    assert(got_n[a1] == 2 && got[a1][0] == 0x643C9009u && got[a1][1] == 0x643D9009u);
+    assert(got_n[a2] == 2 && got[a2][0] == 0x643C9009u && got[a2][1] == 0x643E9009u);
+    /* the queue waits for the slowest: DEV 1 NAKs, DEV 2 plays on; then DEV 1 is dropped after 500 ms */
+    got_clear();
+    dev[KBD2].nak_out = 1;
+    for (uint32_t i = 0; i < 4; i++) assert(midi_track_emit(0x643C9009u + (i << 16)));
+    pump(20);
+    assert(got_n[a2] == 4 && !got_n[a1] && mo_r != mo_w && (uh_d[0].held || uh_d[0].busy & 1u) && !faddr_moves_busy);
+    fm1_ms += 500; pump(4);
+    assert(uh_d[0].dead);
+    tick_main(1);
+    assert(!uh_d[0].addr && uh_d[1].addr == a2 && uh.run && uh.msg == UH_MSG_LOST && mo_r == mo_w);
+    uh.msg = 0; midi_in_overflow = 0;
+    got_clear();
+    assert(midi_track_emit(0x643C9009u)); pump(10);
+    assert(got_n[a2] == 1);
+    /* a hot-plug while DEV 2 plays: a slot never used (3), DEV 2's notes go on during the enumeration */
+    dev[HUB].port_dev[4] = KBD3 + 1;
+    dev[HUB].port_chg[4] |= 1;
+    got_clear();
+    for (int k = 0; k < 40 && !uh_d[2].addr; k++) { assert(midi_track_emit(0x643C9029u)); tick_main(1); }
+    a3 = dev[KBD3].addr;
+    assert(uh_d[2].addr == a3 && a3 == 5 && uh.msg == UH_MSG_MIDI && got_n[a2] > 0 && !faddr_moves_busy);
+    uh.msg = 0;
+    pump(10);
+    assert(mo_r == mo_w);
+    /* DEV 1 plugged in again: its own slot back */
+    dev[KBD2].nak_out = 0;
+    dev[HUB].port_chg[2] |= 1;
+    tick_main(30);
+    assert(uh_d[0].addr == a1 && uh_d[0].id == (0x1209u << 16 | (0x100u + KBD2)) && !faddr_moves_busy);
+    uh.msg = 0;
+    /* one unplugged from the hub: dropped by its port's change, the others kept */
+    dev[HUB].port_dev[3] = 0;
+    dev[HUB].port_en[3] = 0;
+    dev[HUB].port_chg[3] |= 1;
+    tick_main(30);
+    assert(!uh_d[1].addr && uh_d[0].addr == a1 && uh_d[2].addr == a3 && uh.run);
+    uh.want = 0; uh_task(fm1_ms); uh.msg = 0; midi_in_overflow = 0;
+
+    /* five devices: four slots (EP1..EP4), the fifth left alone */
+    connect(HUB);
+    memset(dev[HUB].port_dev, 0, sizeof dev[HUB].port_dev);
+    dev[HUB].port_dev[1] = HUB2 + 1;
+    dev[HUB].port_dev[2] = KBD2 + 1;
+    dev[HUB].port_dev[3] = KBD + 1;
+    dev[HUB].port_dev[4] = KBD3 + 1;
+    dev[HUB2].port_dev[1] = KBD4 + 1;
+    dev[HUB2].port_dev[2] = KBD5 + 1;
+    host_on();
+    assert(enumerate());
+    assert(uh_d[0].addr && uh_d[1].addr && uh_d[2].addr && uh_d[3].addr);
+    assert(uh_d[0].at == 0x21 && uh_d[1].at == 0x22);  /* (hub 2's first: its port is hub 1's 1) */
+    assert(dev[KBD5].addr && dev[KBD5].cfg);           /* (the fifth configured, given no slot) */
+    got_clear();
+    assert(midi_track_emit(0x643C9089u));               /* DEV 4 only: EP4 */
+    pump(10);
+    assert(got_n[uh_d[3].addr] == 1 && got[uh_d[3].addr][0] == 0x643C9009u && ep_tadr[4] == uh_txb[3]);
+    for (uint32_t s = 0; s < 3; s++) assert(!got_n[uh_d[s].addr]);
+    push_to((int)(dev[KBD3].addr == uh_d[3].addr ? KBD3 : KBD), 0x643C9009u);
+    pump(30);
+    assert(!faddr_moves_busy);
+    /* the cable goes: all of them end, as with one */
+    bus_dead = 1; line_state = 0; pump(20);
+    assert(uh.fault);
+    uh_task(fm1_ms);
+    assert(!uh.run && !uh_d[0].addr && !uh_d[3].addr && uh.msg == UH_MSG_LOST);
+    bus_dead = 0;
+    uh.want = 0; uh_task(fm1_ms); uh.msg = 0; midi_in_overflow = 0;
+    puts("USB host (several-device build): 2..5 devices, names, in and out apart, NAK, drop, hot-plug, slots kept, EP4: OK");
+}
+#endif
+
+#if UH_CDC
+/* ------------------------------------------------ crow (UH_CDC: USB serial) --- */
+static char ct_q[256], ct_in[256], ct_got[512];         /* crow.c's side: lines to send, text that came, what crow took */
+static uint32_t ct_qn, ct_inn, ct_gotn, ct_pkts, ct_bad;
+static int crow_wants(void) { return ct_qn != 0; }
+static uint32_t crow_take(uint8_t *b, uint32_t max)
+{
+    uint32_t n = ct_qn < max ? ct_qn : max;
+    memcpy(b, ct_q, n);
+    memmove(ct_q, ct_q + n, ct_qn - n);
+    ct_qn -= n;
+    return n;
+}
+static void crow_in(const uint8_t *b, uint32_t n)
+{
+    for (uint32_t i = 0; i < n && ct_inn + 1u < sizeof ct_in; i++) ct_in[ct_inn++] = (char)b[i];
+    ct_in[ct_inn] = 0;
+}
+static void ct_send(const char *t) { uint32_t n = (uint32_t)strlen(t); memcpy(ct_q + ct_qn, t, n); ct_qn += n; }
+static void ct_pump(int n)                              /* TIMER5's turns; what crow takes (ACKed) kept as text */
+{
+    while (n--) {
+        usb_poll();
+        deliver_rx();
+        for (uint32_t e = 1; e <= 4; e++)
+            if ((regs[e][17] & 1u) && !(regs[e][17] & 0x80u) && dev[CROW].addr && tx_at[e] == dev[CROW].addr) {
+                if (!ep_cnt[e] || ((const uint8_t *)ep_tadr[e])[ep_cnt[e] - 1u] != '\n' || ep_cnt[e] > 64u) ct_bad++;
+                memcpy(ct_got + ct_gotn, ep_tadr[e], ep_cnt[e]);
+                ct_gotn += ep_cnt[e];
+                ct_got[ct_gotn] = 0;
+                ct_pkts++;
+                regs[e][17] = 0;
+            } else if ((regs[e][17] & 1u) && !(regs[e][17] & 0x80u) && !no_ack[e]) {   /* (the others: as pump) */
+                const uint8_t *p = ep_tadr[e];
+                uint8_t a = tx_at[e];
+                for (uint32_t i = 0; i < ep_cnt[e]; i += 4u)
+                    if (got_n[a & 15u] < 64u)
+                        got[a & 15u][got_n[a & 15u]++] = (uint32_t)p[i] | (uint32_t)p[i + 1] << 8 |
+                                                         (uint32_t)p[i + 2] << 16 | (uint32_t)p[i + 3] << 24;
+                regs[e][17] = 0;
+            }
+    }
+}
+static void ct_reply(const char *t)                     /* crow says t (one IN packet) */
+{
+    uint8_t *q = rx_q[CROW][rx_head[CROW] % 8];
+    uint32_t n = (uint32_t)strlen(t);
+    memcpy(q, t, n);
+    rx_n[CROW][rx_head[CROW] % 8] = (uint8_t)n;
+    rx_head[CROW]++;
+}
+/* crow on the hub with a MIDI device: its serial pair found (a MIDI interface would win), a slot of its own kind
+ * named CROW, its OUT whole lines from crow.c, never the MIDI queue's; its IN to crow.c, never the MIDI ring; another
+ * serial gadget left alone; one crow at a time; unplugged: gone */
+static void test_crow(void)
+{
+    uh_midi_t m;
+    uint32_t s, kb, cs = 0, ca;
+    assert(!uh_parse_midi(crow_cfg, sizeof crow_cfg, &m) && m.c_in == 1 && m.c_out == 1 && m.c_mps == 64);
+    assert(uh_parse_midi(kbd_cfg, kbd_cfg_len, &m) && !m.c_in && !m.c_out);
+    connect(HUB);
+    dev[HUB].port_dev[1] = SERIAL + 1;                  /* port 1 a serial gadget, 2 crow, 3 the keyboard */
+    dev[HUB].port_dev[2] = CROW + 1;
+    host_on();
+    assert(enumerate() && uh.msg == UH_MSG_MIDI);
+    uh.msg = 0;
+    ca = dev[CROW].addr;
+    for (s = 0; s < UH_DEVS; s++) if (uh_d[s].addr == ca) cs = s + 1u;
+    kb = uh_d[0].addr == dev[KBD].addr ? 0u : 1u;
+    assert(cs && uh_crow == cs && uh_d[cs - 1u].cdc && !uh_d[kb].cdc && dev[CROW].cfg == 1 && !strcmp(uh_d[cs - 1u].name, "CROW"));
+    assert(dev[SERIAL].cfg == 1 && dev[SERIAL].addr);   /* (configured, then left: not crow) */
+    for (s = 0; s < UH_DEVS; s++) assert(!uh_d[s].addr || uh_d[s].addr != dev[SERIAL].addr);
+    {
+        char line[24] = "DEV 1 CROW";
+        line[4] = (char)('0' + cs);
+        assert(scan_has(line) && scan_has("  ID 1209:5740"));
+    }
+    assert(uh.out_mps == 64 && regs[cs][24] == 0x21 && regs[cs][26] == 0x21);   /* (crow's bulk pair on its endpoint) */
+    /* MIDI to every device: the keyboard gets it, crow nothing, and the queue does not wait for crow */
+    got_clear(); ct_gotn = ct_pkts = ct_bad = 0;
+    assert(midi_track_emit(0x643C9009u));
+    pump(20);
+    assert(mo_r == mo_w && got_n[dev[KBD].addr] == 1 && !got_n[ca] && !faddr_moves_busy);
+    /* crow.c's lines: on crow's turns, whole as crow.c gives them */
+    ct_send("crow.reset()\noutput[1].volts=5\n");
+    ct_pump(20);
+    assert(!ct_qn && !strcmp(ct_got, "crow.reset()\noutput[1].volts=5\n") && !ct_bad && !faddr_moves_busy);
+    /* crow NAKs (busy): the packet held and sent again, the keyboard plays on */
+    dev[CROW].nak_out = 1; ct_gotn = 0; got_clear();
+    ct_send("output[2].volts=1.5\n");
+    assert(midi_track_emit(0x643D9009u));
+    ct_pump(10);
+    assert(!ct_gotn && got_n[dev[KBD].addr] == 1 && (uh_d[cs - 1u].held || uh_d[cs - 1u].busy & 1u));
+    dev[CROW].nak_out = 0; ct_pump(10);
+    assert(!strcmp(ct_got, "output[2].volts=1.5\n") && !ct_bad);
+    /* crow says something: to crow.c, the MIDI ring untouched */
+    ct_inn = 0;
+    ct_reply("^^stream(1,2.5)\n\r");
+    ct_reply("^^change(2,1)\n\r");
+    ct_pump(20);
+    assert(!strcmp(ct_in, "^^stream(1,2.5)\n\r^^change(2,1)\n\r") && mi_w == mi_r);
+    /* unplugged from the hub: gone, the keyboard plays on */
+    dev[HUB].port_dev[2] = 0; dev[HUB].port_en[2] = 0; dev[HUB].port_chg[2] |= 1;
+    tick_main(30);
+    assert(!uh_crow && !uh_d[cs - 1u].addr && uh_d[kb].addr == dev[KBD].addr && uh.run);
+    /* plugged in again: its slot back */
+    dev[HUB].port_dev[2] = CROW + 1; dev[HUB].port_chg[2] |= 1;
+    tick_main(30);
+    assert(uh_crow == cs && uh_d[cs - 1u].cdc);
+    /* a second crow: one at a time (left alone) */
+    dev[SERIAL].name = "crow: telephone line";
+    dev[HUB].port_chg[1] |= 1;
+    tick_main(30);
+    for (s = 0; s < UH_DEVS; s++) assert(!uh_d[s].addr || uh_d[s].addr != dev[SERIAL].addr);
+    uh.want = 0; uh_task(fm1_ms); uh.msg = 0; midi_in_overflow = 0;
+    assert(!uh_crow);
+    puts("USB host (UH_CDC): crow found beside a keyboard, CROW, whole lines on its turns, NAK held, its text in, "
+         "another serial left, unplug and back, one crow: OK");
+}
+#endif
+
 static void test_host_output(int via_hub)
 {
+#if UH_MULTI
+    test_host_output_multi(via_hub);
+    return;
+#endif
     connect(via_hub ? HUB : KBD);
     host_on(); assert(enumerate());
     assert(usb_midi_out_ready() && !usb.config);
@@ -874,6 +1299,66 @@ static void test_endpoint_selection(void)
     line_state = 0; poll_n(16); assert(!uh.run && uh.fault); /* idle output-only unplug still detected */
     uh.want = 0; uh_task(fm1_ms);
     puts("USB host: output-only synth, input-only controller, alternate boundaries, protocol/packet validation: OK");
+}
+
+/* #1110: a high-speed device (Elektron's Digitone in USB MIDI mode) running at full speed that lists its high-speed
+ * bulk size, 512: taken as 64. Sizes no full-speed bulk endpoint has stay out; ABOUT's MS line shows what was listed. */
+static void test_hs_sizes(void)
+{
+    static uint8_t d[] = {9,2,101,0,2,1,0,0x80,50,
+                          9,4,0,0,0,1,1,0,0, 9,0x24,1,0,1,9,0,1,1,
+                          9,4,1,0,2,1,3,0,0, 7,0x24,1,0,1,65,0, 6,0x24,2,1,1,0, 6,0x24,2,2,2,0,
+                          9,0x24,3,1,3,1,2,1,0, 9,0x24,3,2,4,1,1,1,0,
+                          9,5,0x01,2,0x00,0x02,0,0,0, 5,0x25,1,1,1,
+                          9,5,0x81,2,0x00,0x02,0,0,0, 5,0x25,1,1,3};
+    uh_midi_t m;
+    uh_desc_t w;
+    char b[24];
+    uint32_t i;
+    assert(sizeof d == 101);
+    uh_desc_start(&w, &m);
+    uh_desc_feed(&w, d, sizeof d);
+    assert(m.found && m.iface == 1 && m.in_ep == 1 && m.in_mps == 64 && m.out_ep == 1 && m.out_mps == 64);
+    assert(w.ms && !w.ms_proto && w.ms_n == 2 && w.ms_ea[0] == 0x01 && w.ms_type[0] == 2 && w.ms_mps[0] == 512);
+    d[78] = 0x01; d[92] = 0x01;                      /* 256: taken as 64 too */
+    assert(uh_parse_midi(d, sizeof d, &m) && m.in_mps == 64 && m.out_mps == 64);
+    d[77] = 100; d[78] = 0; d[91] = 100; d[92] = 0;  /* 100: no bulk endpoint's size */
+    assert(!uh_parse_midi(d, sizeof d, &m));
+    d[76] = 1; d[90] = 1;                            /* isochronous: never MIDI */
+    assert(!uh_parse_midi(d, sizeof d, &m));
+    d[76] = 3; d[79] = 1; d[90] = 3; d[93] = 1;      /* interrupt, 100: taken as 64 */
+    assert(uh_parse_midi(d, sizeof d, &m) && m.in_type == 3 && m.in_mps == 64 && m.out_mps == 64);
+    d[76] = 2; d[77] = 0; d[78] = 2; d[79] = 0; d[90] = 2; d[91] = 0; d[92] = 2; d[93] = 0;   /* back to 512 */
+    for (int via_hub = 0; via_hub < 2; via_hub++) {  /* enumerated and playing, direct and behind a hub */
+        connect(via_hub ? HUB : KBD);
+        dev[KBD].cfgd = d;
+        dev[KBD].cfglen = sizeof d;
+        dev[KBD].mps0 = 64;
+        host_on();
+        assert(enumerate() && uh.msg == UH_MSG_MIDI);
+        uh.msg = 0;
+        assert(uh.in_ep == 1 && uh.out_mps == 64);
+        push_packet(0x643C9009u);
+        poll_n(4);
+        assert(mi_w - mi_r == 1 && midi_in_q[mi_r % MQ] == IN1(0x643C9009u));
+        mi_r = mi_w;
+        for (i = 0; uh_diag_line(i, b); i++)
+            assert(strlen(b) < sizeof b && strncmp(b, "MS ", 3));   /* (found: no MS line) */
+        uh.want = 0; uh_task(fm1_ms); uh.msg = 0;
+    }
+    for (int k = 0; k < 2; k++) {                    /* not usable: the MS line says what it lists */
+        if (k) d[34] = 2;                            /* MIDI 2.0 only */
+        else d[77] = d[91] = 100, d[78] = d[92] = 0;   /* bulk 100 */
+        connect(KBD);
+        dev[KBD].cfgd = d;
+        dev[KBD].cfglen = sizeof d;
+        host_on();
+        assert(!enumerate() && scan_has("ROOT FS NO MIDI 01"));
+        assert(scan_has(k ? "MS 2 OUT B512 IN B512" : "MS 0 OUT B100 IN B100"));
+        uh.want = 0; uh_task(fm1_ms); uh.msg = 0;
+        d[34] = 0; d[77] = d[91] = 0; d[78] = d[92] = 2;
+    }
+    puts("USB host: a high-speed device at full speed (bulk 512 as 64), sizes kept out, ABOUT's MS line: OK");
 }
 
 /* An audio interface with MIDI: IAD, audio control, two audio streaming interfaces of three formats with eight
@@ -963,7 +1448,7 @@ static void test_audio_midi_device(void)
             assert(dev[KBD].cfg == 1 && dev[KBD].addr == uh.dev && uh.in_ep == 1 && uh.out_mps == 64);
             push_packet(0x643C9009u);
             poll_n(4);
-            assert(mi_w - mi_r == 1 && midi_in_q[mi_r % MQ] == 0x643C9009u);
+            assert(mi_w - mi_r == 1 && midi_in_q[mi_r % MQ] == IN1(0x643C9009u));
             mi_r = mi_w;
             uh.want = 0; uh_task(fm1_ms); uh.msg = 0;
         }
@@ -1016,7 +1501,14 @@ int main(void)
     test_host_output(1);
     test_endpoint_selection();
     test_audio_midi_device();
+    test_hs_sizes();
     test_slow_hub();
+#if UH_MULTI
+    test_several();
+#endif
+#if UH_CDC
+    test_crow();
+#endif
     puts("USB host: all OK");
     return 0;
 }

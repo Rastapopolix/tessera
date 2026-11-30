@@ -21,10 +21,11 @@
  * A swap moves two tracks whole and renumbers every reference to them, so the piece plays on as before. */
 
 #if CORE_TRACKS > 4
-#define TT_VER 7u                                        /* (2: the qualities and the grid's cells; 3: ATLAS's BANK;
+#define TT_VER 8u                                        /* (2: the qualities and the grid's cells; 3: ATLAS's BANK;
                                                          * 4: FLOURISH's WHERE, WHAT, HEAT; 5: CHORD HIT's chop;
                                                          * 6: the generator's LANE and RANGE; 7: CHORD MOVE BY
-                                                         * NOTES' IN and four offsets) */
+                                                         * NOTES' IN and four offsets; 8: BY STEPS' length
+                                                         * and 16 offsets) */
 #define TT_HEAD 9u                                       /* "TTK1", version, NTRK, the track, u16 body length */
 #define TT_CORD 9u                                       /* a mod's bytes */
 #define TT_MOT 5u                                        /* a motion event's bytes */
@@ -143,7 +144,7 @@ uint32_t tess_core_track_copy(uint32_t track, uint8_t *out, uint32_t cap)
         }
     out[pos++] = (uint8_t)(track < 4u && ((motion.on >> track) & 1u));
     motion_unguard(f);
-    TT_ROOM(GEN_CH_USER_N + 13u);
+    TT_ROOM(GEN_CH_USER_N + 14u + 16u);
     memcpy(out + pos, tessera.chord[track].uq, GEN_CH_USER_N);
     pos += GEN_CH_USER_N;
     out[pos++] = (uint8_t)tt_cells(track);
@@ -161,6 +162,13 @@ uint32_t tess_core_track_copy(uint32_t track, uint8_t *out, uint32_t cap)
 #else
     out[pos++] = 0u;
     for (uint32_t j = 0; j < 4u; j++) out[pos++] = 12u;
+#endif
+#if TESS_CH_NOTES
+    out[pos++] = tessera.ch_slen[track];
+    for (uint32_t j = 0; j < 16u; j++) out[pos++] = (uint8_t)(tessera.ch_stp[track][j] + 12);
+#else
+    out[pos++] = 0u;
+    for (uint32_t j = 0; j < 16u; j++) out[pos++] = 12u;
 #endif
 #undef TT_ROOM
     return pos;
@@ -210,7 +218,7 @@ static int tt_parse(const uint8_t *in, uint32_t len, tt_parts_t *q)
         if (p[0] >= NSTEP || p[1] >= P_COUNT || p[4] >= NPAT) return 0;
     if (p[0] > 1u) return 0;
     p++;
-    TT_NEED(GEN_CH_USER_N + 13u);
+    TT_NEED(GEN_CH_USER_N + 14u + 16u);
     q->more = p;
     for (i = 0; i < GEN_CH_USER_N; i++)
         if (p[i] >= CH_N) return 0;
@@ -220,7 +228,10 @@ static int tt_parse(const uint8_t *in, uint32_t len, tt_parts_t *q)
         p[GEN_CH_USER_N + 6u] > 8u || p[GEN_CH_USER_N + 7u] > 3u || p[GEN_CH_USER_N + 8u] > 1u) return 0;
     for (i = 9u; i < 13u; i++)
         if (p[GEN_CH_USER_N + i] > 24u) return 0;
-    p += GEN_CH_USER_N + 13u;
+    if (p[GEN_CH_USER_N + 13u] > 16u) return 0;
+    for (i = 14u; i < 30u; i++)
+        if (p[GEN_CH_USER_N + i] > 24u) return 0;
+    p += GEN_CH_USER_N + 14u + 16u;
 #undef TT_NEED
     return p == e;
 }
@@ -272,6 +283,9 @@ static void tt_paste_track(const tt_parts_t *q, uint32_t t)
 #if TESS_CH_NOTES
     tessera.ch_odeg[t] = q->more[GEN_CH_USER_N + 8u];
     for (i = 0; i < 4u; i++) tessera.ch_ofs[t][i] = (int8_t)((int32_t)q->more[GEN_CH_USER_N + 9u + i] - 12);
+    tessera.ch_slen[t] = q->more[GEN_CH_USER_N + 13u] > TESS_CH_SLEN ? TESS_CH_SLEN : q->more[GEN_CH_USER_N + 13u];
+    for (i = 0; i < TESS_CH_SLEN; i++)
+        tessera.ch_stp[t][i] = (int8_t)tess_clampi((int32_t)q->more[GEN_CH_USER_N + 14u + i] - 12, -12, 12);
 #endif
     tt_cords_off(t);
     for (i = at = 0; i < q->ncord; i++) {                /* (no free cord left: the rest left out) */
@@ -421,6 +435,17 @@ uint32_t tess_core_track_swap(uint32_t a, uint32_t b)
             uint8_t k = tessera.ch_odeg[a];
             tessera.ch_odeg[a] = tessera.ch_odeg[b], tessera.ch_odeg[b] = k;
             memcpy(o, tessera.ch_ofs[a], 4); memcpy(tessera.ch_ofs[a], tessera.ch_ofs[b], 4); memcpy(tessera.ch_ofs[b], o, 4);
+            k = tessera.ch_slen[a], tessera.ch_slen[a] = tessera.ch_slen[b], tessera.ch_slen[b] = k;
+            for (uint32_t j = 0; j < TESS_CH_SLEN; j++) {
+                int8_t v = tessera.ch_stp[a][j];
+                tessera.ch_stp[a][j] = tessera.ch_stp[b][j], tessera.ch_stp[b][j] = v;
+            }
+        }
+#endif
+#if TESSERA_MIDI_ONLY
+        {
+            uint8_t *f[5] = {tessera.ch_spread, tessera.ch_bass, tessera.ch_bassch, tessera.ch_rr, tessera.ch_rrn}, k;
+            for (uint32_t j = 0; j < 5u; j++) k = f[j][a], f[j][a] = f[j][b], f[j][b] = k;
         }
 #endif
         TESS_IRQ_ON();

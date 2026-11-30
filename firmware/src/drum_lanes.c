@@ -1,0 +1,178 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Theo Dainis (melodee-tess) */
+/* Tessera MIDI's drum lanes (B4; included by seq.c). A drum track (the DRUM engine's grid, a STEP track) has 8 lanes,
+ * each with its own settings (tessera.h tess_dlane_t; SEQ > LANE, LANE+): all 0, the lane is the grid as ever.
+ *   NOTE, CH, NUDGE: MIDI OUT's (midi_out.c: the note, channel and lateness the lane's notes go out with; any drum
+ *   note of the track, a generator's on a lane too).
+ *   CHANCE, COND: on top of the step's, for every hit of the lane.
+ *   LEN, DIV, EUCL, RATCH: the lane is FREE, played here instead of by the step (seq_step leaves its hits out): its own
+ *   playhead over LEN steps of the grid (from the first; TRACK: the track's LEN, the track's step then, DIR too), each
+ *   step DIV long (TRACK: in step with the track, its swing; else its own clock from the track's first step), the
+ *   grid's hit at the lane's step or EUCL's hits over LEN, rotated ROT, each RATCH times (STEP: the step's) in equal
+ *   parts of the step, from the step's NUDGE on (a NUDGE early plays on the step's line here). The step's CHANCE,
+ *   condition and accent apply to a grid hit; EUCL's hits have only the lane's.
+ * Notes go out through trk_note_on / trk_note_off as the grid's do (mutes, MIDI FX, the DRUM MAP), half a hit long. */
+#if TESSERA_MIDI_ONLY
+static int seq_cond_met(const track_t *t, const step_t *s);
+_Static_assert(TESS_DL_N == NLANE && __builtin_offsetof(tess_dlane_t, nudge) == TX_DL_NUDGE - TX_DL_NOTE,
+               "a drum lane's fields in its ids' order (tessera.c tessera_param_get)");
+
+/* the lane track k's note is (a drum track's lane note, eng_drum.c DRUM_LANE_NOTE), TESS_DL_N: none */
+static uint32_t dl_lane(const track_t *t, uint32_t k, uint32_t note)
+{
+    uint32_t l;
+    if (k >= TESSERA_TRACKS || !drum_track(t)) return TESS_DL_N;
+    for (l = 0; l < TESS_DL_N; l++)
+        if (DRUM_LANE_NOTE[l] == note) return l;
+    return TESS_DL_N;
+}
+static int dl_free(const tess_dlane_t *d) { return d->len || d->div || d->eucl || d->ratch; }
+static uint32_t dl_len(const track_t *t, const tess_dlane_t *d)
+{
+    return d->len ? d->len : t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u;
+}
+/* condition c (core.h SC_*) on pass `pass` of the lane: seq_cond_met's, with the lane's own pass */
+static int dl_cond(track_t *t, uint32_t c, uint32_t pass)
+{
+    step_t x;
+    uint32_t was = t->seq_pass;
+    int ok;
+    if (!c) return 1;
+    memset(&x, 0, sizeof x);
+    step_set_cond(&x, c);
+    t->seq_pass = pass;
+    ok = seq_cond_met(t, &x);
+    t->seq_pass = was;
+    return ok;
+}
+static int dl_chance(const tess_dlane_t *d) { return !d->skip || rng() % 100u >= d->skip; }
+
+/* seq_step: whether the grid plays lane l's hit now (not a FREE lane's; the lane's COND and CHANCE met) */
+static int dl_grid_hit(track_t *t, uint32_t l)
+{
+    uint32_t k = trk_index(t);
+    const tess_dlane_t *d;
+    if (k >= TESSERA_TRACKS || !drum_track(t)) return 1;
+    d = &tessera.dl[k][l % TESS_DL_N];
+    return !dl_free(d) && dl_cond(t, d->cond, t->seq_pass) && dl_chance(d);
+}
+
+/* a FREE lane as it plays (the pool: dl_clear at PLAY and STOP) */
+typedef struct {
+    uint32_t pos;                   /* DIV: samples into the lane's step */
+    uint32_t next, gap, gate, off;  /* to the next hit, between hits, each hit's length, to the sounding hit's off */
+    uint32_t pass;                  /* the lane's passes over its LEN */
+    uint8_t idx, left, vel, run;    /* its step; hits still to come; their velocity; 1: started since PLAY */
+} dl_run_t;
+static dl_run_t dl_run[TESSERA_TRACKS][TESS_DL_N] TM_POOL;
+static uint8_t dl_on[TESSERA_TRACKS];   /* bit l: lane l's note sounds (its off owed) */
+
+/* PLAY, STOP (seq_sub_clear): the notes sounding end, every lane from its top */
+static void dl_clear(void)
+{
+    uint32_t k, l;
+    for (k = 0; k < TESSERA_TRACKS; k++)
+        for (l = 0; l < TESS_DL_N; l++)
+            if (dl_on[k] >> l & 1u) trk_note_off(&trk[k], DRUM_LANE_NOTE[l]);
+    memset(dl_on, 0, sizeof dl_on);
+    memset(dl_run, 0, sizeof dl_run);
+}
+
+/* lane l's step idx starts, span samples long: its hits armed (none: nothing) */
+static void dl_fire(track_t *t, uint32_t k, uint32_t l, uint32_t idx, uint32_t pass, uint32_t span)
+{
+    const tess_dlane_t *d = &tessera.dl[k][l];
+    const step_t *s = &seq_steps(t)[idx % NSTEP];
+    dl_run_t *r = &dl_run[k][l];
+    uint32_t hits, hit;
+    r->left = 0;
+    if (d->eucl)
+        hit = (uint32_t)gen_euclid_hit((uint8_t)idx, (uint8_t)dl_len(t, d), d->eucl, d->rot);
+    else
+        hit = s->time == ST_NOTE && (s->hit >> l & 1u) && dl_cond(t, step_cond(s), pass) &&
+              (step_chance(s) >= 100u || rng() % 100u < step_chance(s));
+    if (!hit || !dl_cond(t, d->cond, pass) || !dl_chance(d)) return;
+    hits = d->ratch ? d->ratch : d->eucl ? 1u : step_ratch(s);
+    r->vel = (uint8_t)(step_accents(s) >> l & 1u ? 127u : s->vel ? s->vel : 96u);
+    r->left = (uint8_t)hits;
+    r->next = !d->eucl && step_nudge(s) > 0 ? (uint32_t)step_nudge(s) * span / 16u : 0u;
+    r->gap = span / hits;
+    r->gate = r->gap / 2u < SUB_GATE_MIN ? SUB_GATE_MIN : r->gap / 2u;
+}
+/* the lane's next step (its LEN; from 0 at its first) */
+static void dl_advance(const track_t *t, const tess_dlane_t *d, dl_run_t *r)
+{
+    if (!r->run) {
+        r->run = 1, r->idx = 0, r->pass = 0, r->pos = 0;
+        return;
+    }
+    if (++r->idx >= dl_len(t, d)) r->idx = 0, r->pass++;
+}
+
+/* the track steps (seq_grid_tick, a STEP track; span: the step's length): its FREE lanes of the track's DIV step with
+ * it, the others' first step starts with the track's */
+static void dl_track_step(track_t *t, uint32_t span)
+{
+    uint32_t k = trk_index(t), l;
+    if (k >= TESSERA_TRACKS || !drum_track(t)) return;
+    for (l = 0; l < TESS_DL_N; l++) {
+        const tess_dlane_t *d = &tessera.dl[k][l];
+        dl_run_t *r = &dl_run[k][l];
+        if (!dl_free(d) || (d->div && r->run)) continue;
+        if (d->div) {                               /* (its own clock from here: dl_tick) */
+            dl_advance(t, d, r);
+            dl_fire(t, k, l, 0, 0, step_samples(t, seq_div_samples(d->div - 1u), 0));
+        } else if (!d->len) {                       /* (the track's step, DIR and pass) */
+            r->run = 1;
+            dl_fire(t, k, l, t->seq_idx, t->seq_pass, span);
+        } else {
+            dl_advance(t, d, r);
+            dl_fire(t, k, l, r->idx, r->pass, span);
+        }
+    }
+}
+
+/* every block a track plays (seq_grid_tick, after its steps; n samples): DIV lanes' steps, then the hits due */
+static void dl_tick(track_t *t, uint32_t n)
+{
+    uint32_t k = trk_index(t), l;
+    if (k >= TESSERA_TRACKS) return;
+    for (l = 0; l < TESS_DL_N; l++) {
+        const tess_dlane_t *d = &tessera.dl[k][l];
+        dl_run_t *r = &dl_run[k][l];
+        if (d->div && r->run && drum_track(t) && tessera.mode[k] == TESS_ENG_OFF) {
+            uint32_t span = step_samples(t, seq_div_samples(d->div - 1u), r->idx);
+            r->pos += n;
+            if (r->pos >= span) {
+                r->pos -= span;
+                dl_advance(t, d, r);
+                dl_fire(t, k, l, r->idx, r->pass, step_samples(t, seq_div_samples(d->div - 1u), r->idx));
+            }
+        }
+        if (dl_on[k] >> l & 1u) {
+            if (r->off <= n) {
+                trk_note_off(t, DRUM_LANE_NOTE[l]);
+                dl_on[k] &= (uint8_t)~(1u << l);
+            } else r->off -= n;
+        }
+        while (r->left) {                           /* (r->next: samples into this block; past it, the next) */
+            uint32_t p = r->next;
+            if (p >= n) {
+                r->next -= n;
+                break;
+            }
+            if (dl_on[k] >> l & 1u) trk_note_off(t, DRUM_LANE_NOTE[l]);   /* (the hit before ends first) */
+            trk_note_on(t, DRUM_LANE_NOTE[l], r->vel);
+            dl_on[k] |= (uint8_t)(1u << l);
+            r->off = r->gate > n - p ? r->gate - (n - p) : 1u;
+            r->left--;
+            r->next = p + r->gap;
+        }
+    }
+}
+#else
+#define dl_grid_hit(t, l) 1
+#define dl_track_step(t, span) ((void)0)
+#define dl_tick(t, n) ((void)0)
+#define dl_clear() ((void)0)
+#endif

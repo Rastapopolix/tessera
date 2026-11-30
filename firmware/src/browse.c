@@ -394,7 +394,7 @@ static uint32_t preset_all_at(uint32_t n, uint32_t *k)
     list_scan(LM_ALL, 0xFFFFFFFFu, 0, n, &src, k, &total);
     return src;
 }
-static int browse_pending(void) { return brw.on && brw.trk == song.sel && brw.mode == list_mode(); }
+static int browse_pending(void) { return !TESSERA_MIDI_ONLY && brw.on && brw.trk == song.sel && brw.mode == list_mode(); }
 static void recent_loaded(void)                            /* after a browsing load: the sound joins RECENT */
 {
     uint32_t src, k;
@@ -428,7 +428,7 @@ static uint32_t browse_shown(uint32_t *k)
 static void browse_commit(void)                             /* load the pending sound now */
 {
     uint32_t total, n = brw.n, cur;
-    if (!brw.on)
+    if (TESSERA_MIDI_ONLY || !brw.on)                       /* (Tessera MIDI: never browsed, so never pending) */
         return;
     brw.on = 0;
     if (brw.trk != song.sel || brw.mode != list_mode())

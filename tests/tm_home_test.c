@@ -1,0 +1,350 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Tessera MIDI's HOME and panel (ui_input.c, ui.c): a HOME tap toggles the 1-4 and 5-8 views (from another page it
+ * goes HOME, held it opens the menu); HOME's knobs send CCs or turn the track's GEN knobs and GATE (EDIT > HOME
+ * KNOBS, saved with the project); MENU > MASTER KNOB picks up without a jump,
+ * and OCT- held + MASTER on HOME puts its value back to 0. The screen reader says them. Built as Tessera MIDI by
+ * tests/run_tests.sh */
+#define UI_TEST_NO_MAIN 1
+#include "ui_test.c"
+#include <stdio.h>
+static int mfails;
+static void mcheck(const char *what, int ok) { printf("%-66s %s\n", what, ok ? "ok" : "FAIL"); mfails += !ok; }
+static void reader(uint32_t cmd)
+{
+    const uint8_t f[5] = {ANN_H0, ANN_H1, ANN_H2, (uint8_t)cmd, 1};
+    ann_frame(f, cmd == ANN_HELLO ? 5u : 4u, fm1_ms);
+}
+static void said_clear(void) { host_said_n = 0; host_said[0] = 0; host_said_frames = 0; }
+static int said(const char *s) { return strstr(host_said, s) != 0; }
+static void settle(void) { uint32_t i; for (i = 0; i < 40u; i++) { if (!(i % 20u)) reader(ANN_HELLO); frame(); } }
+
+static void home_tap_test(void)
+{
+    ui_power_on();
+    reader(ANN_HELLO);
+    frame();
+    mcheck("power on: HOME, T1", ui.home && song.sel == 0);
+    said_clear();
+    press(B_HOME);
+    settle();
+    mcheck("HOME tap on HOME: the 5-8 view, T5", ui.home && song.sel == 4);
+    mcheck("... said (HOME. T5)", said("HOME. T5"));
+    press(B_HOME);
+    mcheck("again: back to T1", ui.home && song.sel == 0);
+    track_select(6);
+    press(B_HOME);
+    mcheck("T7: its twin T3", song.sel == 2);
+    open_family(FAM_ARP);
+    frame();
+    press(B_HOME);
+    mcheck("from another page: HOME, the track kept", ui.home && song.sel == 2);
+    hold(B_HOME);
+    mcheck("held: the menu, the track kept", ui.menu && song.sel == 2);
+    hold(B_HOME);
+    mcheck("held again: back, the track kept", !ui.menu && song.sel == 2);
+    go_title("MIDI OUT");
+    turn(EN_PRESET, 1);
+    mcheck("MIDI OUT: PRESETS right, the 5-8 bank (T7)", !ui.home && song.sel == 6);
+    turn(EN_PRESET, -1);
+    mcheck("... left, back to T3", song.sel == 2);
+    go_title("MIDI IN");
+    turn(EN_PRESET, 1);
+    mcheck("MIDI IN: PRESETS right, T7", song.sel == 6);
+    track_select(2);
+}
+
+/* the CCs out since the last call: the last one's channel, number and value, and how many */
+static int cc_ch, cc_num, cc_val, cc_n;
+static void drain(void)
+{
+    cc_n = 0;
+    for (; mo_r != mo_w; mo_r++) {
+        uint32_t e = midi_out_q[mo_r % MQ], st = (e >> 8) & 0xFFu;
+        if ((st & 0xF0u) != 0xB0u) continue;
+        cc_ch = (int)(st & 15u), cc_num = (int)((e >> 16) & 127u), cc_val = (int)(e >> 24), cc_n++;
+    }
+}
+static void home_knobs_test(void)
+{
+    track_t *t;
+    uint32_t k;
+    int was[4], moved = 0;
+    ui_power_on();
+    usb.config = 1;
+    settings_midi_out = MIDI_OUT_ALL;
+    reader(ANN_HELLO);
+    frame();
+    t = &trk[0];
+    mcheck("a new project: CC 74 71 73 72", tmk_what(t, 0) == 74 && tmk_what(t, 1) == 71 && tmk_what(t, 2) == 73 &&
+           tmk_what(t, 3) == 72);
+    mcheck("... each at 64", tmk_value(t, 0) == 64 && tmk_value(t, 3) == 64);
+    drain();
+    said_clear();
+    turn(EN_K1, 1);
+    drain();
+    mcheck("HOME KNOB 1: CC 74 at 65 on channel 1", cc_n == 1 && cc_ch == 0 && cc_num == 74 && cc_val == 65);
+    settle();
+    mcheck("... said", said("CC 74 65"));
+    for (k = 0; k < 200u; k++) turn(EN_K2, -1);
+    drain();
+    mcheck("KNOB 2 down to 0: CC 71 0, stored as 63", cc_num == 71 && cc_val == 0 && tmk_value(t, 1) == 0 &&
+           t->p[P_HV2] == TMK_XOR);
+    track_select(4);
+    turn(EN_K3, 1);
+    drain();
+    mcheck("T5's KNOB 3: CC 73 on channel 5, T1's kept", cc_ch == 4 && cc_num == 73 && cc_val == 65 &&
+           tmk_value(&trk[0], 2) == 64);
+    settings_midi_out = MIDI_OUT_OFF;
+    turn(EN_K3, 1);
+    drain();
+    mcheck("MIDI OUT OFF: nothing sent, the value moves", !cc_n && tmk_value(&trk[4], 2) == 66);
+    settings_midi_out = MIDI_OUT_ALL;
+    track_select(0);
+
+    /* HOME KNOBS: EDIT's second page */
+    open_family(FAM_EDIT);
+    if (!str_eq(cur_page()->title, "HOME KNOBS")) press(B_EDIT);
+    frame();
+    mcheck("EDIT: HOME KNOBS", !ui.home && str_eq(cur_page()->title, "HOME KNOBS"));
+    settle();
+    said_clear();
+    turn(EN_K1, 1);
+    settle();
+    mcheck("... a turn said: KNOB 1 CC 75", said("CC 75"));
+    mcheck("KNOB 1 there: CC 75", tmk_what(t, 0) == 75 && t->p[P_HK1] == 75);
+    for (k = 0; k < 300u; k++) turn(EN_K1, 1);
+    mcheck("... to the end: GATE", tmk_what(t, 0) == TMK_GATE);
+    turn(EN_K2, -1);
+    mcheck("KNOB 2 down from CC 71: CC 70", tmk_what(t, 1) == 70);
+    for (k = 0; k < 300u; k++) turn(EN_K2, -1);
+    mcheck("... to the start: CC 1, not 0", tmk_what(t, 1) == 1);
+    for (k = 0; k < 300u; k++) turn(EN_K3, 1);
+    turn(EN_K3, -1);
+    turn(EN_K3, -1);
+    turn(EN_K3, -1);
+    mcheck("KNOB 3: GEN A", tmk_what(t, 2) == TMK_GENA);
+    press(B_HOME);
+
+    /* GATE: the track's own */
+    was[0] = t->p[P_SGATE];
+    drain();
+    turn(EN_K1, -1);
+    drain();
+    mcheck("HOME KNOB 1 as GATE: the track's GATE, no CC", t->p[P_SGATE] < was[0] && !cc_n);
+    /* GEN A on a STEP track: GEN's KNOB 2 (LEN) */
+    was[1] = t->p[P_SLEN];
+    drain();
+    said_clear();
+    turn(EN_K3, -3);
+    drain();
+    mcheck("GEN A on a STEP track: GEN's LEN, no CC", t->p[P_SLEN] < was[1] && !cc_n && ui.home);
+    settle();
+    mcheck("... said as GEN's column", said("Len"));
+    /* GEN A on a generator track: its first knob */
+    seqm_set(0, 1u + TESS_ENG_EUCLID);
+    frame();
+    was[2] = tessera_euclid(0)->steps;
+    was[3] = tessera_euclid(0)->pulses;
+    for (k = 0; k < 3u; k++) turn(EN_K3, -1);
+    moved = tessera_euclid(0)->steps != was[2] || tessera_euclid(0)->pulses != was[3];
+    mcheck("GEN A on EUCLID: the generator's own knob", moved && ui.home && ui.page != tm_gen_page());
+    /* saved with the project, per track */
+    trk[6].p[P_HK2] = TMK_GENC;
+    trk[6].p[P_HV1] = 100 ^ TMK_XOR;
+    project_save(1);
+    for (k = 0; k < NTRK; k++) {                        /* (the RAM slot kept: the defaults put back by hand) */
+        trk[k].p[P_HK1] = trk[k].p[P_HK2] = trk[k].p[P_HK3] = trk[k].p[P_HK4] = 0;
+        trk[k].p[P_HV1] = trk[k].p[P_HV3] = 127;
+    }
+    project_load(1);
+    mcheck("the project loaded: each track's knobs and values back", tmk_what(&trk[0], 2) == TMK_GENA &&
+           tmk_what(&trk[0], 0) == TMK_GATE && tmk_what(&trk[6], 1) == TMK_GENC && tmk_value(&trk[6], 0) == 100 &&
+           tmk_value(&trk[4], 2) == 66);
+}
+
+/* HOME KNOBS beside the other settings in the retired operator slots (VELOCITY, PITCH, SMOOTH, BEND RANGE): none
+ * shares a slot, and each keeps its own value through a project's save and load */
+static void slots_test(void)
+{
+    static const uint8_t ID[] = {P_HK1, P_HK2, P_HK3, P_HK4, P_HV1, P_HV2, P_HV3, P_HV4,
+                                 P_MVMIN, P_MVCURVE, P_MVMAX, P_MRLO, P_MRHI, P_MDBL, P_MDVEL, P_MSMOOTH, P_MBEND};
+    static const int16_t SET[] = {11, 12, 121, 123, 10 ^ TMK_XOR, 20 ^ TMK_XOR, 30 ^ TMK_XOR, 40 ^ TMK_XOR,
+                                  21, 2, 101, 36, 96, -12, 55, 70, 11};
+    uint32_t i, j, shared = 0, ok = 1;
+    track_t *t;
+    ui_power_on();
+    t = &trk[2];
+    for (i = 0; i < NELEM(ID); i++)
+        for (j = 0; j < i; j++) shared += ID[i] == ID[j];
+    mcheck("HOME KNOBS, VELOCITY, PITCH, SMOOTH, BEND RANGE: no slot shared", !shared);
+    mcheck("a new track: HOME's defaults at 64 beside theirs off", tmk_what(t, 0) == 74 && tmk_what(t, 3) == 72 &&
+           tmk_value(t, 0) == 64 && tmk_value(t, 1) == 64 && tmk_value(t, 2) == 64 && tmk_value(t, 3) == 64 &&
+           t->p[P_MVMIN] == 1 && t->p[P_MVMAX] == 127 && t->p[P_MRHI] == 127 && !t->p[P_MDBL] &&
+           !t->p[P_MSMOOTH] && !t->p[P_MBEND]);
+    for (i = 0; i < NELEM(ID); i++) t->p[ID[i]] = SET[i];
+    project_save(2);
+    for (i = 0; i < NELEM(ID); i++) t->p[ID[i]] = track_desc(t, ID[i])->def;
+    project_load(2);
+    for (i = 0; i < NELEM(ID); i++)
+        if (t->p[ID[i]] != SET[i]) ok = 0, printf("slot %u: %d, not %d" "\n", i, t->p[ID[i]], SET[i]);
+    mcheck("... all set on T3, saved and loaded: each its own value", ok);
+    mcheck("... HOME reads them: CC11 CC12 GEN B GATE, 10 20 30 40", tmk_what(t, 0) == 11 && tmk_what(t, 1) == 12 &&
+           tmk_what(t, 2) == TMK_GENB && tmk_what(t, 3) == TMK_GATE && tmk_value(t, 0) == 10 &&
+           tmk_value(t, 1) == 20 && tmk_value(t, 2) == 30 && tmk_value(t, 3) == 40);
+}
+/* the pot moved to k10 in small steps, as a hand turns it */
+static void pot(uint32_t to)
+{
+    static uint32_t at;
+    static int seen;
+    if (!seen) at = to, seen = 1;
+    do {
+        at = at < to ? (to - at > 20u ? at + 20u : to) : (at - to > 20u ? at - 20u : to);
+        tm_master_tick(at);
+        frame();
+    } while (at != to);
+}
+static void master_test(void)
+{
+    uint32_t i, menu_row;
+    ui_power_on();
+    reader(ANN_HELLO);
+    frame();
+    mcheck("MASTER KNOB: OFF by default", tm_master_dest() == TMM_OFF);
+    pot(100);
+    pot(900);
+    mcheck("OFF: the pot changes nothing", !tessera.en_level && !tessera.macro[0] && !ui.msg_t);
+    /* picked in the menu */
+    hold(B_HOME);
+    for (i = 0; i < MI_COUNT && ui.menu_sel != MI_MASTER; i++) turn(EN_K1, 1);
+    menu_row = ui.menu_sel;
+    said_clear();
+    turn(EN_K2, 1);
+    settle();
+    mcheck("MENU > MASTER KNOB: KNOB 2 to ENERGY, said", menu_row == MI_MASTER && tm_master_dest() == TMM_ENERGY &&
+           said("Master Knob Energy") + said("MASTER KNOB ENERGY"));
+    hold(B_HOME);
+    press(B_HOME);
+    mcheck("... saved in the favorites' byte", favorites.factory[8][24] == MASTER_TAG + TMM_ENERGY);
+
+    /* pickup: the value stays until the pot passes it */
+    tessera.en_level = -40;
+    pot(900);                                           /* (where it stands when first seen: nothing) */
+    mcheck("first seen: the value kept", tessera.en_level == -40);
+    ui.msg_t = 0;
+    said_clear();
+    pot(800);
+    settle();
+    mcheck("above it: kept, a toast with the way to turn (down: <)", tessera.en_level == -40 &&
+           str_eq(ui.msg, "ENERGY -40 <"));
+    mcheck("... said with TURN LEFT", said("TURN LEFT") || said("Turn Left") || said("turn left"));
+    pot(500);
+    pot(100);
+    mcheck("past it: caught, the value follows", tessera.en_level < -75);
+    pot(1023);
+    mcheck("to the top: +100", tessera.en_level == 100);
+    pot(0);
+    mcheck("to the bottom: -100", tessera.en_level == -100);
+    pot(512);
+    mcheck("the middle: 0", tessera.en_level == 0);
+    pot(514);
+    mcheck("a step of noise: nothing", tessera.en_level == 0);
+
+    /* changed elsewhere: picked up again */
+    tessera.en_level = 60;
+    pot(540);
+    mcheck("changed elsewhere: the pot no longer moves it", tessera.en_level == 60);
+    pot(700);
+    mcheck("... below it still", tessera.en_level == 60);
+    pot(900);
+    mcheck("... passed: caught", tessera.en_level > 65);
+
+    /* HOME's M */
+    ui.msg_t = 0;
+    ui.force = 1;
+    press(B_HOME);
+    mcheck("off neutral: HOME marks it", ui.home && tm_master_off_neutral());
+    said_clear();
+    sp_screen();
+    mcheck("... the screen reader says MASTER ENERGY", strstr(sp_buf, "MASTER ENERGY +") != 0);
+    tessera.en_level = 0;
+    sp_screen();
+    mcheck("at 0: no marker, not said", !tm_master_off_neutral() && !strstr(sp_buf, "MASTER"));
+
+    /* a MACRO, and a new destination never jumps */
+    tm_master_pick(TMM_MACRO1 + 1);
+    tessera.macro[1] = 50;
+    pot(1000);
+    mcheck("another destination: nothing jumps", tessera.macro[1] == 50);
+    pot(900);
+    mcheck("MACRO 2 not caught yet", tessera.macro[1] == 50);
+    pot(300);
+    mcheck("... caught on the way down", tessera.macro[1] >= 25 && tessera.macro[1] <= 32);
+    mcheck("ENERGY left as it was", tessera.en_level == 0);
+    open_family(FAM_ARP);
+    for (i = 0; i < NPAGES && !(PAGES[i].graph == GR_PERF); i++) {}
+    ui.page = (uint8_t)i;
+    ui.home = 0;
+    ui.force = 1;
+    frame();
+    {
+        char b[48];
+        sp_knob(1, b, sizeof b);
+        mcheck("PERF: MACRO 2's column said as MASTER's", strstr(b, "MASTER") != 0);
+        sp_knob(0, b, sizeof b);
+        mcheck("... MACRO 1's not", !strstr(b, "MASTER"));
+    }
+    /* OCT- held on HOME and MASTER turned: back to 0 */
+    press(B_HOME);
+    if (!ui.home) press(B_HOME);
+    tm_master_pick(TMM_ENERGY);
+    song.octave = 0;
+    tessera.en_level = -40;
+    pot(600);
+    pot(600);
+    btn_down(B_OCTDN);
+    frame();
+    mcheck("MASTER on, HOME: OCT- down, the octave waits", song.octave == 0);
+    pot(610);
+    mcheck("... a nudge of the pot: nothing", tessera.en_level == -40);
+    ui.msg_t = 0;
+    said_clear();
+    pot(660);
+    settle();
+    mcheck("... turned: ENERGY 0, said", tessera.en_level == 0 && str_eq(ui.msg, "ENERGY 0") &&
+           (said("ENERGY 0") || said("Energy 0")));
+    pot(900);
+    mcheck("... turned on while held: stays 0", tessera.en_level == 0);
+    btn_up(B_OCTDN);
+    frame();
+    frame();
+    mcheck("let go: no octave shift", song.octave == 0);
+    pot(1000);
+    mcheck("not caught: 0 until the pot passes it", tessera.en_level == 0);
+    pot(200);
+    mcheck("passed 0: caught again", tessera.en_level < -30);
+    press(B_OCTDN);
+    mcheck("an OCT- tap: an octave down", song.octave == -1);
+    song.octave = 0;
+    tm_master_pick(TMM_OFF);
+    btn_down(B_OCTDN);
+    frame();
+    mcheck("MASTER KNOB OFF: OCT- moves the octave as it goes down", song.octave == -1);
+    btn_up(B_OCTDN);
+    frame();
+    mcheck("... once", song.octave == -1);
+    tm_master_pick(TMM_MACRO1 + 1);
+    tm_master_pick(TMM_OFF);
+    pot(1000);
+    mcheck("OFF again: nothing", tessera.macro[1] <= 32 && tessera.en_level < -30 && favorites.factory[8][24] == 0);
+}
+
+int main(void)
+{
+    home_tap_test();
+    home_knobs_test();
+    master_test();
+    slots_test();
+    printf("%s\n", mfails ? "TM HOME TEST FAILED" : "tm home test passed");
+    return mfails != 0;
+}

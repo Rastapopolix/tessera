@@ -213,9 +213,27 @@ static uint32_t midi_map(const track_t *t, uint32_t note)
 /* bit tr: track tr's HOLD chord was stopped by the external transport (seq_stop): it waits for Start / Continue or a
  * new key. Any other latched chord plays on at the local tempo while the transport is stopped, as held keys do */
 static uint8_t arp_wait;
+#if TESSERA_MIDI_ONLY
+static uint8_t ar_spos[NTRK];                   /* arp_tm.c: the arp step next */
+static uint32_t ar_skip[NTRK];                  /* .. the rests since the note order began (arp_idx counts them too:
+                                                 * SWG alternates on every step) */
+static void arp_restart(track_t *t, uint32_t tr)   /* the order and the arp steps from the top (not the time) */
+{
+    t->arp_idx = 0xFFFFFFFFu;
+    ar_skip[tr] = 0;
+    ar_spos[tr] = 0;
+}
+#endif
 static void arp_add(track_t *t, uint32_t note)
 {
     uint32_t i;
+#if TESSERA_MIDI_ONLY
+    uint32_t tr = trk_index(t);
+    if (tr < TESSERA_TRACKS && tessera.ar[tr].restart == TESS_AR_CHORD && t->nheld && t->arp_phys) {
+        for (i = 0; i < t->nheld && t->held[i] != note; i++) {}
+        if (i == t->nheld) arp_restart(t, tr);          /* RESTART CHORD: a new note, the order from the top */
+    }
+#endif
     arp_wait &= (uint8_t)~(1u << trk_index(t));
     if (t->p[P_AHOLD] && t->arp_phys == 0u)
         t->nheld = 0;                               /* new chord replaces the latched one */
@@ -228,6 +246,9 @@ static void arp_add(track_t *t, uint32_t note)
     if (t->nheld == 1u) {
         t->arp_pos = 0xFFFFFFF;                     /* fire on this block */
         t->arp_idx = 0xFFFFFFFFu;
+#if TESSERA_MIDI_ONLY
+        arp_restart(t, trk_index(t));
+#endif
     }
 }
 
@@ -340,6 +361,7 @@ static uint32_t arp_rand(const track_t *t, uint32_t salt)
     uint32_t tr = trk_index(t);
     return tr < TESSERA_TRACKS ? seq_hum_draw(tr, arp_draws[tr]++, salt) : rng();
 }
+#if !TESSERA_MIDI_ONLY
 /* RND1's order: one shuffle of the note list from the track's SEED and the notes themselves, kept while they stay the
  * same (a held note added or let go, OCT, ORDER or the SEED turned: a new one). The same notes on the same SEED
  * shuffle the same way, so PLAY replays it. */
@@ -365,7 +387,11 @@ static void arp_shuffle_once(const track_t *t, uint32_t *list, uint32_t len)
     for (i = 0; i < len; i++) tmp[i] = list[arp_once[tr][i]];
     for (i = 0; i < len; i++) list[i] = tmp[i];
 }
+#endif
 static void cap_gen(const track_t *t, uint32_t note, uint32_t vel, uint32_t dur);
+#if TESSERA_MIDI_ONLY
+#include "arp_tm.c"                                 /* Tessera MIDI's arp: FAST, the arp steps, more MODEs, FROM */
+#else
 static void arp_step(track_t *t, uint32_t n, uint32_t gate_n)
 {
     uint32_t period, cnt, list[64], len = 0, i, j, o;
@@ -471,6 +497,7 @@ static void arp_step(track_t *t, uint32_t n, uint32_t gate_n)
     }
 }
 
+#endif
 static void arp_tick(track_t *t, uint32_t n) { arp_step(t, n, n); }
 
 /* -------------------------------------------------------- note input --- */
@@ -991,11 +1018,17 @@ static __attribute__((noinline)) void audition_tick(uint32_t n)
 }
 /* -------------------------------------------------------- sequencer --- */
 static void seq_sub_clear(void);                    /* (seq_sub.c, below) */
+#if TESSERA_MIDI_ONLY
+static void dl_clear(void);                         /* (drum_lanes.c, below) */
+#endif
 static void seq_dir_seek(track_t *t, uint32_t len, uint32_t k);   /* (seq_dir.c, below) */
 static void seq_start(void)
 {
     tessera_ensure_init();
     seq_sub_clear();
+#if TESSERA_MIDI_ONLY
+    dl_clear();
+#endif
     organic_play();                                 /* (SLOTH and OCHD from each track's SEED: a piece replays) */
     energy_play();                                  /* (ENERGY's tide and rests too) */
     fchain_play();                                  /* (form chaining's draws: a piece replays) */
@@ -1086,6 +1119,7 @@ static void seq_release(track_t *t)
 #include "seq_strum.c"                             /* STRUM: a CHORD strike's notes a few ms apart */
 #include "seq_sub.c"                               /* SUB: a step's notes again within it (RATCH) */
 #include "seq_dir.c"                               /* DIR: the order a STEP pattern plays its steps in */
+#include "drum_lanes.c"                            /* Tessera MIDI's drum lanes: each lane its own NOTE .. LEN, EUCL */
 
 /* Map a quantized onset back to the compact tempo-relative event format. The
  * inverse swung pair calculation is constant-time, even at a 64-step boundary. */
@@ -1175,6 +1209,9 @@ static void seq_stop(void)
         trk[i].rh_n = 0;                           /* a recorded note held over the stop: as far as it got */
     }
     seq_sub_clear();
+#if TESSERA_MIDI_ONLY
+    dl_clear();
+#endif
     chain_stop();
     for (i = 0; i < NTRK; i++) if (trk[i].pattern_next < NPAT) pattern_switch(&trk[i], trk[i].pattern_next);
     motion_end();
@@ -1223,7 +1260,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         sk |= ((skip >> i) & 1u) << m;
     }
     for (i = 0; i < NLANE; i++)
-        if ((s->hit >> i) & 1u) {
+        if (((s->hit >> i) & 1u) && dl_grid_hit(t, i)) {   /* (a drum lane's own COND, CHANCE; a FREE lane: drum_lanes.c) */
             nn[m] = DRUM_LANE_NOTE[i];
             vv[m] = HV((s->acc >> i) & 1u ? 127u : vel);
             sk |= ((skip >> (8u + i)) & 1u) << m;
@@ -1231,6 +1268,15 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         }
 #undef HV
     if (cut) gate = gate * (100u - cut) / 100u;
+#if TESSERA_MIDI_ONLY
+    if (s->n > 1u) {                                /* (a step's chord: CHANNELS' SPREAD CHORD spreads it as one played
+                                                     * live, from the lowest note up: chord.c chord_out, midi_out.c) */
+        uint8_t c[4], x;
+        for (i = 0; i < s->n && i < 4u; i++)
+            for (c[i] = s->note[i], j = i; j > 0 && c[j - 1u] > c[j]; j--) x = c[j], c[j] = c[j - 1u], c[j - 1u] = x;
+        chord_out_set(trk_index(t), c, i, 0, 0);
+    }
+#endif
     t->slide_glide = (uint8_t)slide_in;
     if (!slide_in)
         seq_release(t);
@@ -1380,6 +1426,7 @@ static void seq_grid_tick(track_t *t, uint32_t n)
                     for (uint32_t q = 0; q < sv.n && q < 4u; q++) sv.note[q] = (uint8_t)clamp((int32_t)sv.note[q] + key, 0, 127);
                 }
                 seq_nudge_step(t, s, step_gate(s) ? span : period, span, skip);   /* (SUB: its NUDGE, RATCH) */
+                dl_track_step(t, span);             /* (the drum lanes playing on their own: drum_lanes.c) */
                 if (tr_idx < TESSERA_TRACKS) {
                     tessera.hit[tr_idx] = t->seq_n != 0;   /* (TWEAK 2's LOGIC on another track reads it) */
                     if (t->seq_n) tessera_hold_hit(tr_idx);   /* (FOLLOW HOLD on this track: a sample) */
@@ -1387,6 +1434,7 @@ static void seq_grid_tick(track_t *t, uint32_t n)
             }
         }
     }
+    dl_tick(t, n);                                  /* (the drum lanes: drum_lanes.c) */
 }
 
 /* Split at pattern boundaries so raw playback follows bank changes and fires
@@ -1483,6 +1531,9 @@ static void seq_advance(uint32_t n)
         beat_pos -= beat;
         beat_n = (beat_n + 1u) & 3u;
         if (!beat_n) bar_n++;
+#if TESSERA_MIDI_ONLY
+        if (!beat_n) ar_bar = 0xFFFFFFFFu;         /* (arp_tm.c: RESTART BAR) */
+#endif
         if(song.playing && click_wanted())click_req=beat_n?1:2;
     }
 }
@@ -1578,6 +1629,15 @@ static void events_block(uint32_t n)
         if (midi_render_timed && (int32_t)(time - midi_render_time) > 0)
             break;
         mi_r++;midi_dispatch_left--;
+#if TESSERA_MIDI_ONLY
+        if (lb_rx(pkt, time)) continue;                /* (LOOPBACK's page open: what comes back is timed, midi_out.c) */
+        mi_dev = (uint8_t)(source == 2u ? 2u : 1u);    /* (its input, for THRU's FROM: USB, TRS, or the host's device) */
+#if MELODEE_USB_HOST
+        if (source != 2u && uh.on && (pkt >> 4 & 15u)) mi_dev = (uint8_t)(2u + (pkt >> 4 & 15u));
+#endif
+        mon_add(pkt, mi_dev);                          /* (MONITOR's page open: what came, from where) */
+        if (status < 0xF0u) midi_thru_raw(pkt);        /* (THRU RAW: as it came) */
+#endif
         if (status == 0xF2u) {
             if (selected_clock == source) midi_clock_position(d1 | d2 << 7);
         } else if (status >= 0xF8u) {

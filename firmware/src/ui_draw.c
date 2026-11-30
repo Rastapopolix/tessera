@@ -189,7 +189,8 @@ static void head_chip_text(char *b)
         b[10] = (char)('1' + ui.ptc_dst % NPAT);
     } else if (ui.home) {                               /* Stage: the engine (a kit: its name, "909 KIT") */
         if (browse_pending()) { uint32_t kk, s = browse_shown(&kk); e = src_engine(s, kk); }
-        if (ENGINES[eng_idx(e)] == &ENG_DRUM && !browse_pending()) sound_name(TSEL, b);
+        if (TESSERA_MIDI_ONLY) sound_name(TSEL, b);   /* (Tessera MIDI: the track's channel) */
+        else if (ENGINES[eng_idx(e)] == &ENG_DRUM && !browse_pending()) sound_name(TSEL, b);
         else str_cpy(b, ENGINES[eng_idx(e)]->name, 16);
     } else if (sec_map_on()) {                          /* the map: the engine */
         str_cpy(b, ENGINES[e]->name, 16);
@@ -675,6 +676,10 @@ static void sound_name(const track_t *t, char *b)
 {
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
     b[0] = 0;
+#if TESSERA_MIDI_ONLY
+    tm_chan_name(t, b);                                 /* (no sound: where its notes go, ui_graph.c) */
+    return;
+#endif
     if(t->user_native && user_of(t)<USER_NONE)native_name(t->eng_req,user_of(t),b);
     else if (user_of(t) < UP_SLOTS)
         up_name(user_of(t), b);
@@ -1086,6 +1091,13 @@ static void draw_columns_(void)
                                                          * but turned, said and shown large (ui_mono.c mo_turn) */
         for (uint32_t k = 0; k < 4u; k++) {
             col_pct(k, PID_NONE, cord_src_name(CS_MACRO1 + k), tessera.macro[k], 1);
+#if TESSERA_MIDI_ONLY
+            if (tm_master_dest() == TMM_MACRO1 + k) {   /* (MASTER KNOB's: marked M) */
+                char v[8];
+                fmt_int(v, tessera.macro[k]);
+                draw_column(k, cord_src_name(CS_MACRO1 + k), v, "M", VAL(k), (int32_t)tessera.macro[k] * 10, ICON_AUTO);
+            }
+#endif
         }
         return;
     }
@@ -1102,6 +1114,22 @@ static void draw_columns_(void)
         draw_column(3, "END", PL_END_NAME[tessera.pl_end % PL_ENDS], "", set ? VAL(3u) : T_DIM, (int32_t)tessera.pl_end * 333, ICON_AUTO);
         return;
     }
+#if TESSERA_MIDI_ONLY
+    if (cur_page()->graph == GR_ENTRIES && entries_layer_on() && song.sel < TESSERA_TRACKS) {   /* ENTRIES, OCT- held:
+                                                                                                  * the selected
+                                                                                                  * track's ROLE, A B C */
+        static const char *const CELL[4] = {"AUTO", "IN", "OUT", "FADE"};
+        static const char *const NM[3] = {"A", "B", "C"};
+        uint32_t tr = song.sel;
+        draw_column(0, "ROLE", ET_ROLE_NAME[tessera.et_role[tr] % ET_ROLES], "", VAL(0u), (int32_t)tessera.et_role[tr] * 200,
+                    ICON_AUTO);
+        for (uint32_t s = 0; s < 3u; s++) {
+            uint32_t c = tessera.et_grid[s] >> (2u * tr) & 3u;
+            draw_column(s + 1u, NM[s], CELL[c], "", VAL(s + 1u), (int32_t)c * 333, ICON_AUTO);
+        }
+        return;
+    }
+#endif
     if (cur_page()->graph == GR_ENTRIES && entries_layer_on()) {   /* ENTRIES, OCT- held: each track's ROLE */
         static const char *const NM[TESSERA_TRACKS] = {"ROLE 1", "ROLE 2", "ROLE 3", "ROLE 4"
 #if CORE_TRACKS > 4
@@ -1192,7 +1220,8 @@ static void draw_columns_(void)
         col_pct(0, PID_NONE, "ARC", tessera.en_arc, 1);
         col_pct(1, PID_NONE, "RESTS", tessera.en_rests, 1);
         col_mods(PID_TESS(TX_EN_LEVEL));
-        draw_column(2, "LEVEL", w2, "", VAL(2u), (lv + 100) * 5, ICON_AUTO);
+        draw_column(2, "LEVEL", w2, TESSERA_MIDI_ONLY && TM_MASTER_ON_ENERGY() ? "M" : "", VAL(2u), (lv + 100) * 5,
+                    ICON_AUTO);
         draw_column(3, "REST", song.playing && energy_resting() ? w3 : "--", song.playing && energy_resting() ? "s" : "",
                     song.playing && energy_resting() ? T_TEXT : T_MID, -1, ICON_NONE);
         return;
@@ -1244,6 +1273,10 @@ static void draw_columns_(void)
         }
         return;
     }
+#if TESS_CH_NOTES
+    if (cur_page()->graph == GR_CHCARDS) { ch_cards_columns(); return; }
+    if (cur_page()->graph == GR_CHSTEPS) { ch_steps_columns(); return; }
+#endif
     if (cur_page()->graph == GR_TWEAK2) {
         static const char *const BRM[TESS_BR_COUNT] = {"COIN", "TGL", "LTCH"};
         static const char *const LGN[TESS_LG_COUNT] = {"OFF", "AND", "OR", "XOR", "NOT"};
@@ -1706,6 +1739,60 @@ static void draw_columns_(void)
                     d->fmt == F_ENUM && d->max < 2 ? -1 : RATIO(d, *vp), param_icon(d, *vp));
     }
 }
+#if TESS_CH_NOTES
+static void ch_cards_columns(void)
+{
+    static const char *const ROMAN[7] = {"I", "II", "III", "IV", "V", "VI", "VII"};
+    uint32_t tr = song.sel % TESSERA_TRACKS, n, at, q, d;
+    const gen_chord_t *g = &tessera.chord[tr];
+    const param_desc_t *chrd = param_desc_of(0, P_CHRD);
+    char a[8], len[4];
+    if (!ch_page_on(GR_CHCARDS)) return;
+    n = gen_chord_ulen(g), at = ch_card_at();
+    if (at < n) fmt_int(a, (int32_t)at + 1);
+    else str_cpy(a, "+", sizeof a);
+    fmt_int(len, (int32_t)n);
+    q = at < n ? g->uq[(at + g->rot) % n] : 0u;
+    d = at < n ? gen_chord_degree(g, at) : 0u;
+    draw_column(0, "CHORD", a, "", VAL(0u), (int32_t)at * 1000 / 7, ICON_AUTO);
+    draw_column(1, "ROOT", at < n ? ROMAN[d] : "ADD", "", VAL(1u), at < n ? (int32_t)d * 1000 / 6 : -1, ICON_AUTO);
+    draw_column(2, "TYPE", at >= n ? "ADD" : q && q <= CH_QMAX ? chrd->names[q] : "AUTO", "", VAL(2u),
+                at < n ? (int32_t)q * 1000 / (int32_t)CH_QMAX : -1, ICON_AUTO);
+    draw_column(3, "LEN", len, "", VAL(3u), (int32_t)(n - 1u) * 1000 / 7, ICON_AUTO);
+}
+static void ch_steps_columns(void)
+{
+    uint32_t tr = song.sel % TESSERA_TRACKS, n, at;
+    char s[4], v[6], len[4];
+    int32_t x;
+    if (!ch_page_on(GR_CHSTEPS)) return;
+    n = ch_steps_len(), at = ch_step_at();
+    x = tessera.ch_stp[tr][at];
+    fmt_int(s, (int32_t)at + 1);
+    v[0] = x < 0 ? '-' : '+';
+    fmt_int(v + 1, x < 0 ? -x : x);
+    fmt_int(len, (int32_t)n);
+    draw_column(0, "STEP", s, "", VAL(0u), (int32_t)at * 1000 / (TESS_CH_SLEN - 1), ICON_AUTO);
+#if TESSERA_MIDI_ONLY
+    if (chs_layer_on()) {                               /* (OCT- held: the step's TYPE and INV) */
+        static const char *const INV[4] = {"ROOT", "INV1", "INV2", "INV3"};
+        uint32_t q = tessera.ch_sq[tr][at] & TESS_SQ_TYPE, i = (uint32_t)tessera.ch_sq[tr][at] >> TESS_SQ_INV;
+        draw_column(1, "TYPE", q && q <= CH_QMAX ? N_CHRD[q] : "AUTO", "", VAL(1u), (int32_t)q * 1000 / CH_QMAX, ICON_AUTO);
+        draw_column(2, "INV", INV[i & 3u], "", VAL(2u), (int32_t)i * 1000 / 3, ICON_AUTO);
+        draw_column(3, "", "", "", T_DIM, -1, ICON_NONE);
+        return;
+    }
+#endif
+#if TESSERA_MIDI_ONLY
+    draw_column(1, "TRANS", x ? v : "0", "", tessera.ch_by[tr] == TESS_CB_STEPS ? VAL(1u) : T_DIM, (x + 12) * 1000 / 24,
+                ICON_AUTO);                             /* (dim: plays with MOVE BY STEPS only) */
+#else
+    draw_column(1, "TRANS", x ? v : "0", "", VAL(1u), (x + 12) * 1000 / 24, ICON_AUTO);
+#endif
+    draw_column(2, "LEN", len, "", VAL(2u), (int32_t)(n - 1u) * 1000 / (TESS_CH_SLEN - 1), ICON_AUTO);
+    draw_column(3, "IN", tessera.ch_odeg[tr] ? "DEG" : "ST", "", VAL(3u), tessera.ch_odeg[tr] * 1000, ICON_AUTO);
+}
+#endif
 static void draw_columns(void)
 {
     draw_columns_();
@@ -1813,7 +1900,7 @@ static void confirm_text(char *a, char *b)
         str_cpy(b + str_len(b), " rows replaced", 16);
         break;
     case CF_INIT_SOUND:
-        str_cpy(a, "INITIALIZE SOUND?", 24);
+        str_cpy(a, TESSERA_MIDI_ONLY ? "RESET THE SETTINGS?" : "INITIALIZE SOUND?", 24);
         break;
     case CF_DEL_PAT:                                    /* PATTERNS: the track's pattern, its notes and motion */
         str_cpy(a, "DELETE PATTERN 1?", 24);
@@ -1929,7 +2016,7 @@ static void draw_confirm(void)
 static int own_screen(void)                             /* a page drawn whole by its own code, no cards or footer */
 {
     uint32_t g = cur_page()->graph;
-    return !ui.home && (g == GR_BROWSE || g == GR_PATGRID || g == GR_SONG || g == GR_SCALE_PICKER);
+    return !ui.home && ((!TESSERA_MIDI_ONLY && g == GR_BROWSE) || g == GR_PATGRID || g == GR_SONG || g == GR_SCALE_PICKER);
 }
 /* the foot has the page tabs, the header then no dots: the sound's strip (ui_pages.c pv_sound) on the pages pv_draw
  * draws with it, draw_foot's second row on the rest (not the notes', which end before it); not MIXER's, MOD's or
@@ -1968,7 +2055,7 @@ static void draw_page(void)
     } else if (!own_screen() && pv_kind()) {            /* the redesign's other pages (ui_pages.c) */
         pv_draw();
     } else if (own_screen()) {                          /* the browser, PATTERNS, SONG: screens of their own */
-        if (cur_page()->graph == GR_BROWSE)
+        if (!TESSERA_MIDI_ONLY && cur_page()->graph == GR_BROWSE)
             browser_draw();
         else if (cur_page()->graph == GR_SCALE_PICKER)
             scales_draw();

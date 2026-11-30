@@ -189,6 +189,10 @@ enum {
     CS_LFO2X,                     /* .. at twice its rate, locked to it (a cycle starts with each of its), as CS_LFOQ.
                                    * Track sources; 36-37 BUS C, BUS D (claimed) */
 #endif
+#if TESSERA_MIDI_ONLY
+    CS_CROW1 = 40, CS_CROW2,      /* (Tessera MIDI) crow's inputs 1, 2 (crow.c: FX > CROW IN), the project's: CV -5..5 V
+                                   * as -1..1, GATE / CLOCK 0 / 1 */
+#endif
     CS_N
 };
 #if TESS_MPE && TESS_LFO_SLOPE

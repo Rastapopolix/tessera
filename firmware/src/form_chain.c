@@ -266,20 +266,37 @@ static void fc_track_step(const track_t *t, uint32_t tr)
  * a phrase line whose section is not the one last sent (or the first since PLAY), Program Change 0, 1 or 2 (A, B, C) on
  * the MIDI OUT channel of each track set ON, once a channel. The project's section, as the CHAIN page shows it (a
  * track's SKIP or OWN leave it alone). Nothing with FORM OFF, MIDI OUT OFF or the track's channel OFF; a muted track
- * still sends (its gear keeps the form while it rests) */
+ * still sends (its gear keeps the form while it rests). Tessera MIDI: a track's PROGRAM A, B or C (FX > PROGRAM, OCT-
+ * held) goes instead, with its BANK, to its PORT (midi_out.c mo_prog_send), SECTION PC or not */
 static void fc_pc_tick(void)
 {
     uint32_t b = bar_n, bars = fc_bars(), c, tr, ch, sent = 0;
+#if TESSERA_MIDI_ONLY
+    uint32_t any = tessera.sec_pc;
+    for (tr = 0; tr < TESSERA_TRACKS; tr++) any |= (uint32_t)(tessera.rt[tr].prog_s[0] | tessera.rt[tr].prog_s[1] | tessera.rt[tr].prog_s[2]);
+    if (!any || !tessera.fc_form || !song.playing || b % bars) return;
+#else
     if (!tessera.sec_pc || !tessera.fc_form || !song.playing || b % bars) return;
+#endif
     c = fc_letter_at(fc_at(b / bars)->pos);
     if (c + 1u == fchain.pc_sent) return;
     fchain.pc_sent = (uint8_t)(c + 1u);
     if (settings_midi_out == MIDI_OUT_OFF) return;
     for (tr = 0; tr < TESSERA_TRACKS; tr++) {
+#if TESSERA_MIDI_ONLY
+        if (c < 3u && tessera.rt[tr].prog_s[c] && (ch = midi_out_channel(&trk[tr])) != MIDI_OUT_NONE) {
+            mo_prog_send(tr, ch, tessera.rt[tr].prog_s[c]);
+            continue;
+        }
+#endif
         if (!(tessera.sec_pc >> tr & 1u) || (ch = midi_out_channel(&trk[tr])) == MIDI_OUT_NONE || (sent >> ch & 1u))
             continue;
         sent |= 1u << ch;
+#if TESSERA_MIDI_ONLY
+        midi_out_event(0x0Cu | mo_port(tr) << 4 | (0xC0u | ch) << 8 | c << 16);
+#else
         midi_out_event(0x0Cu | (0xC0u | ch) << 8 | c << 16);
+#endif
     }
 }
 

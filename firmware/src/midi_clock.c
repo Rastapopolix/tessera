@@ -9,6 +9,9 @@ static struct {
     uint16_t spot;                                  /* Song Position: 1/16 steps from the top */
     uint8_t mode, selected, have_pulse, tempo_valid, tempo_n, tempo_count, count_valid, spot_valid, seek_wait;
     uint8_t ppqn;                                   /* the pulses a beat the tempo was measured with */
+#if TESSERA_MIDI_ONLY
+    uint32_t smooth_time;                           /* the last pulse's time, smoothed (midi_clock_pulse) */
+#endif
 } midi_clock;
 
 /* G_PPQN: the clock's pulses a beat, in (here) and out (midi_out.c CLOCK OUT). 24 is MIDI's; 48 for a clock that
@@ -189,6 +192,21 @@ static __attribute__((noinline)) void midi_clock_pulse(uint32_t ms, uint32_t tim
     }
     if (!midi_clock.interval_time)
         midi_clock.interval_time = 60000u * MIDI_TICKS_PER_MS / ((uint32_t)song.g[G_BPM] * ppqn);
+#if TESSERA_MIDI_ONLY
+    {   /* A smoother clock in (Tessera MIDI): the steps follow the pulses' times smoothed, not as they came. Each pulse
+         * is expected one interval (the tempo as measured) after the last; it moves the time a quarter of the way to
+         * when it came, so a pulse's jitter (a computer's USB, a busy master) moves the steps a quarter as far. The
+         * phase still counts each pulse whole (midi_clock_advance: up to the next pulse at most): it cannot drift.
+         * A pulse half an interval or more out, one after others were lost, or the first: as it came */
+        uint32_t iv = midi_clock.interval_time, pred = midi_clock.smooth_time + iv;
+        int32_t d = (int32_t)(time - pred);
+        if (pulses == 1u && midi_clock.tempo_dt && ms - midi_clock.last_ms <= 500u && d < (int32_t)(iv / 2u) &&
+            d > -(int32_t)(iv / 2u))
+            midi_clock.smooth_time = pred + (uint32_t)(d / 4);
+        else
+            midi_clock.smooth_time = time;
+    }
+#endif
     midi_clock.last_ms = ms;
     midi_clock.last_time = time;
 }
@@ -198,7 +216,11 @@ static uint32_t midi_clock_advance(uint32_t now)
     uint32_t target, elapsed, offset, n, unit = midi_pulse_units();
     if (!midi_clock.have_pulse)
         return 0;
+#if TESSERA_MIDI_ONLY
+    elapsed = now - midi_clock.smooth_time;         /* (the pulses' times smoothed: midi_clock_pulse) */
+#else
     elapsed = now - midi_clock.last_time;
+#endif
     /* The render timeline can precede a freshly received pulse. */
     if ((int32_t)elapsed < 0)
         elapsed = 0;

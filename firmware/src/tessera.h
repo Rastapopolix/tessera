@@ -145,7 +145,82 @@ typedef struct {
     uint8_t  vel[16];     /* 4 bits per step */
 } tessera_sec_t;
 
+#if TESSERA_MIDI_ONLY
+/* Tessera MIDI's drum lanes (drum_lanes.c; SEQ > LANE, LANE+): a drum track's 8 lanes, each its own. All 0: the
+ * lane plays the grid as ever (the track's length, division, the steps' chance, condition, ratchet, nudge) */
+#define TESS_DL_N 8u                                /* lanes a track (core.h NLANE) */
+#define TESS_DL_MS 20                               /* NUDGE: -20..+20 ms */
+typedef struct {
+    uint8_t note;         /* 0 AUTO (MIDI OUT's DRUM MAP), else the note sent, 1..127 */
+    uint8_t ch;           /* 0 the track's channel, else 1..16 */
+    uint8_t len;          /* 0 the track's LEN, else 1..64 steps (polymeter) */
+    uint8_t div;          /* 0 the track's DIV, else core.h N_DIV + 1 */
+    uint8_t eucl;         /* 0 the grid's hits, else this many hits spread evenly over LEN (Euclid), the grid kept */
+    uint8_t rot;          /* EUCL's rotation, 0..63 steps */
+    uint8_t skip;         /* 100 - CHANCE (0: always) */
+    uint8_t ratch;        /* 0 the step's RATCH, else x1..x8 */
+    uint8_t cond;         /* a condition (core.h SC_*) on top of the step's, 0 OFF */
+    int8_t  nudge;        /* ms, -TESS_DL_MS..+TESS_DL_MS, on top of the step's NUDGE */
+} tess_dlane_t;
+
+/* Tessera MIDI's arp beyond the ARP page (seq.c arp_step; ARP's RATE past 1/32, ARP+, ARP SEQ). All 0: the arp
+ * plays as ever */
+#define TESS_AS_N 16u                               /* arp steps at most */
+#define TESS_AS_REST (-25)                          /* a step's NOTE: a rest (the arp's notes wait for the next step) */
+#define TESS_AF_N 9u                                /* FAST's rates: 10 12 15 20 25 30 40 50 60 Hz (seq.c ARP_FAST) */
+enum { TESS_AO_UP, TESS_AO_BOUNCE, TESS_AO_EACH };  /* OCT MODE (saved: append only) */
+enum { TESS_AR_OFF, TESS_AR_CHORD, TESS_AR_BAR };   /* RESTART (saved: append only) */
+#define TESS_AS_RAT 3u                              /* a step's fl: bits 0-1 its ratchet x1..x4, */
+#define TESS_AS_ACC 4u                              /* bit 2 its accent, */
+#define TESS_AS_GSH 3u                              /* bits 3-5 its gate: 0 GATE's, 1..5 10 25 50 75 100 %, 6 TIE */
+#define TESS_AG_TIE 6u
+typedef struct {
+    uint8_t fast;         /* 0 RATE's, else 1..TESS_AF_N: a rate in Hz, whatever the tempo */
+    uint8_t octm;         /* OCT's order, TESS_AO_*: octave after octave, up and back, each note through its octaves */
+    uint8_t restart;      /* TESS_AR_*: the pattern from its start at the first key only, at each new note, each bar */
+    uint8_t src;          /* 0 the keys and MIDI IN, else 1..8: that track's notes (a CHORD track's chord) */
+    uint8_t len;          /* the arp steps: 0 none, else 1..TESS_AS_N, the arp's notes run through them */
+    int8_t  note[TESS_AS_N];   /* a step's offset, -24..+24 semitones, or TESS_AS_REST */
+    uint8_t fl[TESS_AS_N];     /* a step's ratchet, accent, gate (TESS_AS_*) */
+} tess_arp_t;
+/* Tessera MIDI's routing, a track's (FX > ROUTE, PROGRAM; midi_out.c mo_port, mo_route, mo_prog_tick). All 0: as
+ * before, the track's notes on its channel to every device */
+#define TESS_RT_PORTS 4u                            /* PORT: ALL, or one of the USB host's devices 1..4 */
+typedef struct {
+    uint8_t port;         /* 0 ALL (every device on the USB host; the computer as a device), else 1..4: DEV n only */
+    uint8_t sp_lo;        /* SPLIT: the notes LO..HI (as played) go out on sp_ch, */
+    uint8_t sp_hi;        /* 127 - HI (0: up to the top), */
+    uint8_t sp_ch;        /* 0 OFF, 1..16 */
+    uint8_t vl_at;        /* VEL LAYER: the notes played this hard and up (1..127, 0 OFF) go out on vl_ch (0 OFF) */
+    uint8_t vl_ch;
+    uint8_t prog;         /* PROGRAM: 0 OFF, else the Program Change + 1, sent at load and when set */
+    uint8_t bank_m;       /* BANK MSB / LSB (CC 0 / 32) before it: 0 OFF, else the value + 1 */
+    uint8_t bank_l;
+    uint8_t prog_s[3];    /* PROGRAM A, B, C: sent when the FORM goes to that section (0 OFF, else + 1) */
+} tess_rt_t;
+/* crow (crow.c; FX > CROW, CROW IN), the project's: all 0 as before, nothing sent to crow. Saved in TSP_CROW */
+#define TESS_CR_OUTS 4u
+enum { CR_OFF, CR_PITCH, CR_GATE, CR_TRIG, CR_ENV, CR_LFO, CR_MOD, CR_CLOCK, CR_RESET, CR_MODES };   /* (saved: append) */
+enum { CR_R_AUTO, CR_R_BI5, CR_R_UNI10, CR_R_UNI5, CR_RANGES };
+enum { CR_IN_OFF, CR_IN_STREAM, CR_IN_GATE, CR_IN_CLOCK, CR_INS };
+typedef struct {
+    uint8_t mode;         /* CR_*: what the output plays */
+    uint8_t src;          /* PITCH .. LFO: the track 0..7; MOD: the mod 0..31; CLOCK: 1/4 1/8 1/16 1/32 PPQN */
+    uint8_t slew;         /* 0..100 (SMOOTH's times): PITCH glides, ENV .. MOD at least ~9 ms */
+    uint8_t range;        /* CR_R_*: ENV, LFO, MOD */
+    int8_t  tr;           /* PITCH: TRANSPOSE, -24..24 semitones */
+} tess_crout_t;
+typedef struct {
+    tess_crout_t o[TESS_CR_OUTS];
+    int8_t  ref;          /* REF NOTE (0 V) - 60: C4 */
+    uint8_t in[2];        /* CR_IN_*: crow's inputs */
+    uint8_t rsv;
+} tess_crow_t;
+#endif
+
 /* Master Tessera Engine State */
+#define TESS_CH_SLEN 16u                            /* CHORD MOVE BY STEPS: its strikes at most */
+#define TESS_CH_SDEF 4u
 typedef struct {
     uint8_t          mode[TESSERA_TRACKS];
     tessera_turing_t turing[TESSERA_TRACKS];
@@ -260,6 +335,29 @@ typedef struct {
      * the fourth's), in semitones or (ch_odeg) scale degrees. The record's TSP_CHOFS */
     int8_t           ch_ofs[TESSERA_TRACKS][4];  /* -12..12 */
     uint8_t          ch_odeg[TESSERA_TRACKS];    /* 0 semitones, 1 scale degrees */
+    /* MOVE BY STEPS: a transpose per strike, the whole chord, from PLAY on and round (ch_odeg its unit too). The
+     * record's TSP_CHSTEP. ch_at: the step the last strike played, ch_nx: the next one's (neither saved) */
+    uint8_t          ch_slen[TESSERA_TRACKS];    /* 1..TESS_CH_SLEN; 0: TESS_CH_SDEF */
+    int8_t           ch_stp[TESSERA_TRACKS][TESS_CH_SLEN];   /* -12..12 */
+    uint8_t          ch_at[TESSERA_TRACKS], ch_nx[TESSERA_TRACKS];
+#endif
+#if TESSERA_MIDI_ONLY
+    /* Tessera MIDI's voicing (SCL > CHORD; chord.c chord_make_as): SPREAD 0..3 octaves, 0 as VOIC leaves it; BASS the
+     * chord's root 1..2 octaves below it, 0 none; BASS CH its channel (FX > CHANNELS), 0 the track's, else 1..16 */
+    uint8_t          ch_spread[TESSERA_TRACKS], ch_bass[TESSERA_TRACKS], ch_bassch[TESSERA_TRACKS];
+    /* FX > CHANNELS' SPREAD (TESS_RR_*) over ch_rrn channels (2..8, 0: TESS_RR_DEF) from the track's: CHORD a channel a
+     * chord note, ROUND each new note on the next free one (a polysynth with a voice a channel) */
+    uint8_t          ch_rr[TESSERA_TRACKS], ch_rrn[TESSERA_TRACKS];
+    /* STEPS' chord type and inversion a step (the STEPS page, OCT- held; whatever MOVE BY says): the low 5 bits a CHRD (chord.c CH_*;
+     * 0 AUTO: the chord's own), TESS_SQ_INV the times its lowest note goes up an octave (0..3). The record's TSP_CHSQI */
+    uint8_t          ch_sq[TESSERA_TRACKS][TESS_CH_SLEN];
+    tess_dlane_t     dl[TESSERA_TRACKS][TESS_DL_N];   /* the drum lanes (above); the record's TSP_DLANE */
+    uint8_t          dl_sel[TESSERA_TRACKS];     /* the lane LANE and LANE+ edit (the black keys), not saved */
+    tess_arp_t       ar[TESSERA_TRACKS];         /* the arp's (above); the record's TSP_ARP */
+    uint8_t          ar_sel[TESSERA_TRACKS];     /* the arp step ARP SEQ edits (its STEP), not saved */
+    tess_rt_t        rt[TESSERA_TRACKS];         /* the routing (above); the record's TSP_ROUTE */
+    tess_crow_t      crow;                       /* crow's outputs and inputs (above); TSP_CROW */
+    uint8_t          cr_sel;                     /* the output FX > CROW shows (its KNOB 1), not saved */
 #endif
     /* ENERGY (energy.c; the ENERGY page), the project's, not a track's: its slow tide and its rests */
     uint8_t          en_arc;                     /* 0..100: how far the tide swings, 0 off */
@@ -584,6 +682,32 @@ enum {
 #if TESS_CH_NOTES
     TX_CH_OFS1, TX_CH_OFS2, TX_CH_OFS3, TX_CH_OFS4, /* (0x2B7..0x2BA: CHORD MOVE BY NOTES, each note's offset; */
     TX_CH_ODEG,                                     /* 0x2BB: in semitones or degrees; an 8-track build's) */
+    TX_CH_SLEN,                                     /* 0x2BC: CHORD MOVE BY STEPS' length, 1..16 strikes */
+#endif
+#if TESSERA_MIDI_ONLY
+    TX_CH_SPREAD,                                   /* (0x2BD: SCL > CHORD's SPREAD, 0..3 octaves: chord.c; Tessera MIDI) */
+    TX_CH_BASS, TX_CH_BASSCH,                       /* (0x2BE, 0x2BF: its BASS, OFF / 1 / 2 octaves down, and FX >
+                                                     * CHANNELS' BASS CH, SAME or 1..16: midi_out.c mo_route) */
+    TX_CH_RR, TX_CH_RRN,                            /* (0x2C0, 0x2C1: FX > CHANNELS' SPREAD, OFF / CHORD / ROUND, over
+                                                     * COUNT 2..8 channels from the track's: midi_out.c mo_route) */
+    TX_DL_NOTE, TX_DL_CH, TX_DL_LEN, TX_DL_DIV,     /* (0x2C2..0x2CB: a drum lane's, the one tessera.dl_sel picks: */
+    TX_DL_EUCL, TX_DL_ROT, TX_DL_CHANCE, TX_DL_RATCH,   /* SEQ > LANE, LANE+ and its OCT- layer; drum_lanes.c) */
+    TX_DL_COND, TX_DL_NUDGE,
+    TX_ET_CELLA = 0xCC, TX_ET_CELLB, TX_ET_CELLC,   /* (0x2CC..0x2CE: ENTRIES' grid, the track's cell for FORM letter A,
+                                                     * B, C: AUTO IN OUT FADE, a view of tessera.et_grid (saved in
+                                                     * TSP_EGRID); Tessera MIDI. 0x2C2..0x2CB: tm/b4-drums' lanes) */
+    TX_AR_FAST = 0xCF,                              /* (0x2CF..0x2D8: the arp's, tessera.ar: ARP's RATE past 1/32, */
+    TX_AR_OCTM, TX_AR_RESTART, TX_AR_SRC, TX_AR_LEN,   /* ARP+, */
+    TX_AR_STEP, TX_AR_NOTE, TX_AR_RATCH, TX_AR_ACC, TX_AR_GATE,   /* ARP SEQ: the step tessera.ar_sel picks) */
+    TX_RT_PORT = 0xD9,                              /* (0x2D9..0x2E4: the routing, tessera.rt: FX > ROUTE's PORT, */
+    TX_RT_SPLO, TX_RT_SPHI, TX_RT_SPCH,             /* SPLIT, */
+    TX_RT_VLAT, TX_RT_VLCH,                         /* VEL LAYER (OCT- held), */
+    TX_RT_PROG, TX_RT_BANKM, TX_RT_BANKL,           /* FX > PROGRAM's, */
+    TX_RT_PROGA, TX_RT_PROGB, TX_RT_PROGC,          /* and its OCT- layer: a section's) */
+    TX_CR_OUT = 0xE5,                               /* (0x2E5..0x2ED: crow, tessera.crow, the project's: FX > CROW's */
+    TX_CR_MODE, TX_CR_SRC, TX_CR_SLEW,              /* OUT (tessera.cr_sel, not saved), the output's MODE, SOURCE, SLEW, */
+    TX_CR_RANGE, TX_CR_TR, TX_CR_REF,               /* OCT- held: RANGE, TRANSPOSE, REF NOTE (everyone's); */
+    TX_CR_IN1, TX_CR_IN2,                           /* FX > CROW IN's two: crow.c) */
 #endif
     TX_COUNT
 };
@@ -606,7 +730,18 @@ _Static_assert(TESS_FLOURISH && TX_GN_LANE == 0xB5 && TX_GN_RANGE == 0xB6, "para
 #define TESS_GN_RANGE 3u                            /* TX_GN_RANGE 1..3 octaves */
 #endif
 #if TESS_CH_NOTES
-_Static_assert(TESS_GEN_FIT && TX_CH_OFS1 == 0xB7 && TX_CH_ODEG == 0xBB, "parameter ids are stored: never renumbered");
+_Static_assert(TESS_GEN_FIT && TX_CH_OFS1 == 0xB7 && TX_CH_ODEG == 0xBB && TX_CH_SLEN == 0xBC, "parameter ids are stored: never renumbered");
+#endif
+#if TESSERA_MIDI_ONLY
+_Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD && TX_CH_BASSCH == 0xBF && TX_CH_RRN == 0xC1 &&
+               TX_DL_NOTE == 0xC2 && TX_DL_NUDGE == 0xCB && TX_ET_CELLA == 0xCC && TX_ET_CELLC == 0xCE &&
+               TX_AR_FAST == 0xCF && TX_AR_GATE == 0xD8 && TX_RT_PORT == 0xD9 && TX_RT_PROGC == 0xE4 &&
+               TX_CR_OUT == 0xE5 && TX_CR_IN2 == 0xED, "parameter ids are stored: never renumbered");
+_Static_assert(sizeof(tess_crow_t) == 24u, "TSP_CROW: its bytes");
+enum { TESS_RR_OFF, TESS_RR_CHORD, TESS_RR_ROUND };   /* TX_CH_RR (saved: append only) */
+#define TESS_RR_DEF 6u                              /* TX_CH_RRN when 0: six channels (a six-voice synth, a voice a channel) */
+#define TESS_SQ_TYPE 31u                            /* tessera.ch_sq: the type's bits, the inversion's from bit 5 */
+#define TESS_SQ_INV 5u
 #endif
 /* TX_SEQ_DIR: the order a STEP pattern plays its steps in (seq_dir.c) */
 enum { SEQ_FWD, SEQ_BACK, SEQ_PEND, SEQ_FOLD, SEQ_RAND, SEQ_DRUNK, SEQ_DIRS };
@@ -623,6 +758,7 @@ enum { TESS_CB_DN2, TESS_CB_DN1, TESS_CB_UP1, TESS_CB_UP2, TESS_CB_UP3, TESS_CB_
 #if TESS_CH_NOTES
        TESS_CB_NOTES,                               /* (an 8-track build's: each note its own, ch_ofs; the record's
                                                      * CHMOVE part has +1 ST in its place, TSP_CHOFS the real one) */
+       TESS_CB_STEPS,                               /* (a transpose per strike, ch_stp; the same stand-in, TSP_CHSTEP) */
 #endif
        TESS_CB_N };
 /* TX_TW_FHOW: the source's note as it is, the nearest chord tone, mirrored, a bass, CANON 1..8 notes back, or counted
@@ -680,7 +816,15 @@ void tessera_constel_layer_knob(uint32_t k, int32_t s);   /* OCT- held on GEN in
 void tessera_grids_layer_knob(uint32_t k, int32_t s);      /* OCT- held on GEN in GRIDS: KICK, SNR, HAT (TOMS: the GEN sheet) */
 const char *tessera_grids_part4_name(uint32_t tr);         /* the fourth part's sound: TOM, CLAP, HATOP, RIM, BELL */
 int tessera_grids_part4_note(uint32_t tr, uint32_t note);  /* OCT- held on GEN in GRIDS, a key: note's sound picked (1) */
-uint32_t tessera_chord_user_key(uint32_t tr, uint32_t note, int first);   /* CHORD USER: a key's chord (0 full) */
+uint32_t tessera_chord_user_key(uint32_t tr, uint32_t note, int first);
+#if TESS_CH_NOTES
+enum { TESS_CC_ADD, TESS_CC_COPY, TESS_CC_DEL, TESS_CC_ROOT, TESS_CC_TYPE };
+int tessera_chord_card(uint32_t tr, uint32_t at, uint32_t op, int32_t d);
+void tessera_chord_step(uint32_t tr, uint32_t k, int32_t d);
+#if TESSERA_MIDI_ONLY
+void tessera_chord_sq(uint32_t tr, uint32_t k, uint32_t inv, int32_t d);   /* step k's type (inv 0) or inversion turned */
+#endif
+#endif   /* CHORD USER: a key's chord (0 full) */
 /* STEP EVOLVE (step_evolve.c): a STEP track's EVOLVE page evolves its written steps; they stay as written until kept */
 int tessera_step_on(uint32_t tr);                        /* a STEP track (no generator, no ARP): its EVOLVE page */
 const step_t *tessera_step_vary(track_t *t, const step_t *s, step_t *out);   /* seq.c: the step as it plays */

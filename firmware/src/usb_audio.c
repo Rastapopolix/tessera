@@ -12,9 +12,14 @@
 #define UA_OFF_PLAY 1u                          /* ua_off: functions left out of the configuration (saved as is): */
 #define UA_OFF_REC 2u                           /* playback (menu IN, "Tessera In"), recording (OUT, "Tessera Out") */
 #define UA_NO_IF 0xFFu
-static uint8_t ua_off;                          /* what the host is given (ua_cfg_build at usb_start) */
+#if TESSERA_MIDI_ONLY
+#define UA_OFF_TM UA_OFF_REC                    /* (no recording device: ui_menu.c) */
+#else
+#define UA_OFF_TM 0u
+#endif
+static uint8_t ua_off = UA_OFF_TM;              /* what the host is given (ua_cfg_build at usb_start) */
 static uint8_t ua_tracks, ua_tracks_want;       /* 0 stereo master (default), 1 four mono stems */
-static uint8_t ua_off_want;                     /* GLO > SYSTEM (ua_off_set); ua_off_apply makes it ua_off */
+static uint8_t ua_off_want = UA_OFF_TM;         /* GLO > SYSTEM (ua_off_set); ua_off_apply makes it ua_off */
 static uint32_t ua_off_ms;                      /* its last change */
 static uint8_t ua_if_play = UA_IF_PLAY, ua_if_cap = UA_IF_CAP, ua_nif = 6;   /* as sent (ua_cfg_build) */
 #define UA_DMA_PACKET ((UA_PACKET + 3u) & ~3u)
