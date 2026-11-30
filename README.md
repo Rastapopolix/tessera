@@ -113,7 +113,7 @@ When a beta is out, the installer offers it as **Beta**, with what is new. Found
 Do not unplug the FM-1 while it is writing. Tessera is experimental in every sense of the word: use it at your own risk. The installer
 page also has a way back to the official firmware, with a backup first: V15 or V16, whichever the FM-1 had before
 Tessera (its start-up part decides; the page says which one it needs). M-VAVE's own updater (M-UPGRADE 3.11 and
-later) works with Tessera 3.3 and later only: earlier Tessera reports an identity it refuses.
+later) works with Tessera 3.3 and later only: earlier Tessera reports an identity it refuses. Tessera can overwrite the official firmware's radio calibration when it saves user presets U33 to U64 (or, in Tessera MIDI, a very long project in slot C or D). Tessera never uses it, but back on the official firmware its Bluetooth MIDI may not work as well.
 
 ---
 
