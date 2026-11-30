@@ -97,8 +97,13 @@ static struct {
  * toggles: none is saved or restored), and TIMER5 (uh_poll) starts a transaction only when none of another device is
  * under way, writing FADDR when the next one is another device's. A device with an event for it goes first (its OUT,
  * and its IN with it: the same address); else the next device's IN is asked, as bulk (an interrupt endpoint's IN is
- * the same on the wire) with a NAK limit, so a quiet device hands the bus back within UH_NAK_RX frames. An OUT the
- * device NAKs past UH_NAK_TX frames hands it back too and goes again on its next turn (FIFO and toggle kept). The main
+ * the same on the wire). A quiet device's IN stays asked (as with one device) until something else needs the bus:
+ * another device's OUT or IN, or the main loop's control transfer; then, asked at least UH_RX_MS ago, it is called off
+ * (ReqPkt cleared, the FIFO flushed: a packet that came is read first) and the next turn starts. tm8 on the FM-1 (a
+ * Digitone, quiet while idle, with an EP-40): MUSB's NAK limit (RXINTERVAL on bulk) left the IN asked for good, the
+ * hub's control transfers then ran into it and the hub was lost, so the limit is not relied on (UH_NAK_RX / UH_NAK_TX
+ * 0: none, as the one-device code always had). An OUT the device NAKs past a NAK limit (if one is set) hands the bus
+ * back too and goes again on its next turn (FIFO and toggle kept). The main
  * loop's control transfers (a hot-plug's enumeration, the hub polls) take the SIE between turns (uh_sie_take), so the
  * devices already playing go on. A device that stalls, keeps failing, or takes no OUT for 500 ms is dropped alone
  * (uh_dev_reap); the others play on. Out: midi_out_q's events carry the devices each is for in their cable bits (4..7:
@@ -107,11 +112,13 @@ static struct {
  * device (VID:PID) while the host is on, so one plugged in again gets its number back */
 #define UH_DEVS 4u
 #ifndef UH_NAK_RX
-#define UH_NAK_RX 2u                                    /* RXINTERVAL / TXINTERVAL for bulk: a NAK limit of 2^(n-1) frames */
+#define UH_NAK_RX 0u                                    /* RXINTERVAL / TXINTERVAL for bulk: a NAK limit of 2^(n-1) frames;
+                                                         * 0 none (the FM-1 did not keep to one: tm8) */
 #endif
 #ifndef UH_NAK_TX
-#define UH_NAK_TX 4u
+#define UH_NAK_TX 0u
 #endif
+#define UH_RX_MS 1u                                     /* an IN asked this long (ms, at least) may be called off */
 #define UH_NAME 12u
 typedef struct {
     uint8_t addr;                                       /* 0: a free slot */
@@ -122,6 +129,7 @@ typedef struct {
     volatile uint8_t dead;                              /* TIMER5 -> main loop: drop it */
     uint8_t tx_err, rx_err;
     uint32_t rk, rk_end, tx_ms;                         /* its place in the queue; past the OUT under way; when loaded */
+    uint32_t rx_ms;                                     /* when its IN was asked */
     uint32_t id;                                        /* VID << 16 | PID */
     char name[UH_NAME + 1];                             /* its product string as capitals ("DIGITONE"), or "" */
 #if UH_CDC
@@ -1248,7 +1256,20 @@ static void uh_turn(uint32_t s, uint32_t out)
     if (d->in_ep) {                                     /* (its IN too: the same address) */
         sie_wr(S_RXCSR1, 0x20u);                        /* ReqPkt */
         d->busy |= 2u;
+        d->rx_ms = fm1_ms;
     }
+}
+
+/* another device than s wants the bus: an OUT waits for it, or it has an IN to ask */
+static int uh_others(uint32_t s)
+{
+    uint32_t k;
+    for (k = 0; k < UH_DEVS; k++) {
+        uh_dev_t *d = &uh_d[k];
+        if (k == s || !d->addr || d->dead) continue;
+        if (d->in_ep || (d->out_mps && uh_out_wants(d, k))) return 1;
+    }
+    return 0;
 }
 
 static void uh_poll(void)                               /* TIMER5: the devices' turns */
@@ -1270,12 +1291,18 @@ static void uh_poll(void)                               /* TIMER5: the devices' 
     uh_mo_tail();
     if (busy) {                                         /* (on the bus: only that device's OUT may join its IN) */
         s = uh_cur;
-        if (s < UH_DEVS && !uh_lock && uh_d[s].busy == 2u && uh_d[s].out_mps && !uh_d[s].dead &&
-            uh_out_wants(&uh_d[s], s)) {
+        if (s >= UH_DEVS || uh_d[s].busy != 2u || uh_d[s].dead) return;
+        if (!uh_lock && uh_d[s].out_mps && (!uh_d[s].held || !uh_others(s)) && uh_out_wants(&uh_d[s], s)) {   /* (one
+                                                         * NAKed: again, alone; else its next turn) */
             sie_wr(S_INDEX, s + 1u);
             uh_out_load(&uh_d[s], s);
+            return;
         }
-        return;
+        if (fm1_ms - uh_d[s].rx_ms < UH_RX_MS || (!uh_lock && !uh_others(s))) return;
+        sie_wr(S_INDEX, s + 1u);                        /* its IN, quiet: called off, the bus for the others */
+        sie_wr(S_RXCSR1, 0x10u);                        /* (ReqPkt cleared, the FIFO flushed) */
+        sie_wr(S_RXCSR1, 0);
+        uh_d[s].busy = 0;
     }
     if (uh_lock) {                                      /* the main loop's control transfer */
         uh_locked = 1;

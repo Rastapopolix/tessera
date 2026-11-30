@@ -107,7 +107,8 @@ static uint32_t rsp_len, rsp_pos, ep_cnt[5];
 static void *ep_radr[5];
 static void *ep_tadr[5];
 static uint8_t rx_at[5], tx_at[5];              /* FADDR when each host endpoint's IN / OUT was asked */
-static uint32_t faddr_moves_busy;               /* FADDR written while another address's transaction was under way */
+static uint32_t faddr_moves_busy;
+static uint8_t nak_limit;                       /* the model keeps to RXINTERVAL's NAK limit on bulk (the FM-1: no) */               /* FADDR written while another address's transaction was under way */
 static uint32_t USB_CON0, line_state;
 static uint8_t bus_dead;                /* nothing answers (cable pulled) */
 static uint8_t ep0_timeout;             /* SETUP stays busy until the driver's deadline */
@@ -240,7 +241,7 @@ static void deliver_rx(void)            /* an IN asked on a host endpoint: its d
         d = by_addr(rx_at[e]);
         i = d ? (int)(d - dev) : -1;
         if (i < 0 || (i != KBD && i < KBD2) || rx_head[i] == rx_tail[i]) {
-            if (regs[e][27]) *c = 0x08;
+            if (regs[e][27] && nak_limit) *c = 0x08;    /* (the FM-1 did not keep to it, tm8: off by default) */
             continue;
         }
         memcpy(ep_radr[e], rx_q[i][rx_tail[i] % 8], rx_n[i][rx_tail[i] % 8]);
@@ -318,8 +319,9 @@ static void mock_write(uint32_t r, uint32_t v)
             regs[index_reg][20] = 0x20;
             rx_at[index_reg] = common[0];
             deliver_rx();
-        } else if (v == 0x10) {
-            regs[index_reg][20] &= (uint8_t)~1u;
+        } else if (v == 0x10) {                         /* FlushFIFO: RxPktRdy gone, and ReqPkt written 0 (an IN asked
+                                                         * is called off) */
+            regs[index_reg][20] &= (uint8_t)~0x21u;
         } else if (v == 0x80) {
             rx_toggle_clears++;                         /* ClrDataTog with nothing else */
             regs[index_reg][20] = 0;
@@ -346,6 +348,7 @@ static void mock_send(uint32_t ep, void *p, uint32_t n) { ep_tadr[ep] = p; ep_cn
 static void mock_ep0_send(void *p, uint32_t n) { mock_send(0, p, n); }
 static void mock_ep0_buf(void *p) { ep_radr[0] = p; }
 static void mock_nop(void) {}
+static void mock_reset(void) { memset(regs[1], 0, 4u * sizeof regs[1]); }   /* (the SIE reset: nothing asked) */
 static void mock_off(void) { off_count++; USB_CON0 = 0; }
 static void mock_attach(void *p) { (void)p; }
 static void mock_host_attach(void *p) { host_attaches++; ep_radr[0] = p; USB_CON0 = 0x25; }
@@ -369,7 +372,7 @@ static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 #define fm1_usb_sie_wr_start mock_write
 #define fm1_usb_sie_rd_start mock_rd
 #define fm1_usb_sie_data mock_dt
-#define fm1_usb_reset mock_nop
+#define fm1_usb_reset mock_reset
 #define fm1_usb_off mock_off
 #define fm1_usb_attach mock_attach
 #define fm1_usb_host_attach mock_host_attach
@@ -382,7 +385,10 @@ static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 #define MELODEE_OTA 0
 #define MELODEE_USB_HOST 1
 static void usb_poll(void);
-#define UH_LOCK_WAIT() (usb_poll(), deliver_rx(), fm1_ms++)   /* (TIMER5 runs while the main loop waits) */
+#if defined(UH_MULTI) && UH_MULTI
+static void pump(int n);
+#define UH_LOCK_WAIT() pump(1)                         /* (TIMER5 runs while the main loop waits, the devices ACK) */
+#endif
 #include "../firmware/src/usb.c"
 
 #define IN1(p) ((p) | (UH_MULTI ? 0x10u : 0u))       /* an event in from device 1 (UH_MULTI: its cable bits) */
@@ -897,9 +903,10 @@ static void recover_host(void)
 static uint32_t got[16][64], got_n[16];                 /* what each address took, as ACKed */
 static uint8_t no_ack[5];                               /* a host endpoint whose OUT the device does not ACK yet */
 
-static void pump(int n)                                 /* TIMER5 polls; each OUT under way ACKed and kept */
+static void pump(int n)                                 /* TIMER5 polls (a ms each); each OUT under way ACKed and kept */
 {
     while (n--) {
+        fm1_ms++;
         usb_poll();
         deliver_rx();
         for (uint32_t e = 1; e <= 4; e++)
@@ -1113,9 +1120,11 @@ static void crow_in(const uint8_t *b, uint32_t n)
     ct_in[ct_inn] = 0;
 }
 static void ct_send(const char *t) { uint32_t n = (uint32_t)strlen(t); memcpy(ct_q + ct_qn, t, n); ct_qn += n; }
-static void ct_pump(int n)                              /* TIMER5's turns; what crow takes (ACKed) kept as text */
+static void ct_pump(int n)                              /* TIMER5's turns (a ms each); what crow takes (ACKed) kept as
+                                                         * text */
 {
     while (n--) {
+        fm1_ms++;
         usb_poll();
         deliver_rx();
         for (uint32_t e = 1; e <= 4; e++)
