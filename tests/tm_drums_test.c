@@ -279,6 +279,39 @@ static void shot(const char *name)
 }
 
 /* SEQ > LANE, LANE+: on a drum track only; a black key picks the lane; the knobs edit it; OCT- held: COND, NUDGE */
+/* lanes on an ATLAS track that is not a drum track (T5, the user's EP-40 on tracks 5..8, 2026-12-01): each part on its
+ * lane's channel (kick 5, snare 6, hat 7, the fourth part 8), its NOTE; the lane pages show; MODE OFF: neither */
+static void atlas_lanes(void)
+{
+    track_t *t = &trk[4];
+    uint32_t i, seen = 0, other = 0, k5, s6, h7, f8;
+    setup();
+    memset(t->step, 0, sizeof t->step);
+    t->eng_req = ENGI_FM6;
+    t->p[P_SLEN] = 16; t->p[P_SDIV] = 2;
+    tessera_param_set(4, TX_MODE, TESS_ENG_GRIDS);
+    tessera.midi_ch[4] = 5;                             /* (the track's own channel: 5) */
+    tessera.dl[4][0].ch = 5; tessera.dl[4][1].ch = 6; tessera.dl[4][3].ch = 7; tessera.dl[4][5].ch = 8;
+    tessera.dl[4][5].note = 50;                         /* (the fourth part, a tom, as 50) */
+    play(64);
+    k5 = ons(4, KICK); s6 = ons(5, SNARE); h7 = ons(6, HAT); f8 = ons(7, 50);
+    for (i = 0; i < ln; i++)
+        if (is_on(i) && (((st(i) & 15u) != 4u && d1(i) == KICK) || ((st(i) & 15u) != 5u && d1(i) == SNARE) ||
+                         ((st(i) & 15u) != 6u && d1(i) == HAT) || d1(i) == 45u)) other++;
+    CHECK(k5 && s6 && h7 && !other && balanced(),
+          "ATLAS on T5 (not a drum track): kick on 5, snare on 6, hats on 7, tom as 50 on 8 (%u %u %u %u; elsewhere %u)",
+          k5, s6, h7, f8, other);
+    song.sel = 4;
+    for (i = 0; i < NPAGES; i++) seen += dl_page(&PAGES[i]) && page_visible(i);
+    CHECK(seen == 2u, "  T5 ATLAS: LANE and LANE+ show (%u)", seen);
+    tessera_param_set(4, TX_MODE, TESS_ENG_OFF);
+    for (i = 0, seen = 0; i < NPAGES; i++) seen += dl_page(&PAGES[i]) && page_visible(i);
+    CHECK(!seen && dl_lane(t, 4, KICK) == TESS_DL_N, "  T5 MODE OFF: no lane pages, its lanes do nothing");
+    song.sel = 0;
+    memset(tessera.midi_ch, 0, sizeof tessera.midi_ch);
+    lanes_off();
+}
+
 static int dt_go(const char *title)
 {
     for (uint32_t i = 0; i < NPAGES; i++)
@@ -360,6 +393,7 @@ int main(void)
     euclid();
     chance_ratch_cond();
     nudge();
+    atlas_lanes();
     params();
     pages();
     saved();

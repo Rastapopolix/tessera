@@ -387,7 +387,7 @@ static uint32_t mo_delay_now(void)
     for (uint32_t k = 0; k < NTRK; k++)
         if (midi_out_channel(&trk[k]) != MIDI_OUT_NONE) {
             x = trk[k].p[P_MNUDGE];
-            if (k < TESSERA_TRACKS && drum_track(&trk[k]))   /* (a drum lane early: its track's NUDGE and its own) */
+            if (dl_track(&trk[k], k))               /* (a drum lane early: its track's NUDGE and its own) */
                 for (l = 0; l < (int32_t)TESS_DL_N; l++)
                     if (trk[k].p[P_MNUDGE] + tessera.dl[k][l].nudge < x) x = trk[k].p[P_MNUDGE] + tessera.dl[k][l].nudge;
             if (x < m) m = x;
@@ -693,13 +693,14 @@ static int mo_spread(const track_t *t, uint32_t k)     /* 1: SPREAD spreads the 
 static uint32_t mo_route(const track_t *t, uint32_t k, uint32_t note, uint32_t vel, uint32_t ch)
 {
     uint32_t n, i, j, used = 0;
-    if (ch < 16u && k < TESSERA_TRACKS && !drum_track(t)) {   /* ROUTE: VEL LAYER over SPLIT (the note as played) */
+    if (ch < 16u && (n = dl_lane(t, k, note)) < TESS_DL_N && tessera.dl[k][n].ch)   /* (a drum lane's CH) */
+        return tessera.dl[k][n].ch - 1u;
+    if (ch < 16u && k < TESSERA_TRACKS && !drum_track(t)) {   /* ROUTE: VEL LAYER over SPLIT (the note as played;
+                                                         * a lane's CH first) */
         const tess_rt_t *r = &tessera.rt[k];
         if (r->vl_at && r->vl_ch && vel >= r->vl_at) return r->vl_ch - 1u;
         if (r->sp_ch && note >= r->sp_lo && note <= 127u - r->sp_hi) return r->sp_ch - 1u;
     }
-    if (ch < 16u && (n = dl_lane(t, k, note)) < TESS_DL_N && tessera.dl[k][n].ch)   /* (a drum lane's CH) */
-        return tessera.dl[k][n].ch - 1u;
     if (ch >= 16u || k >= TESSERA_TRACKS || trk_vmode(t) != V_POLY || drum_track(t)) return ch;
     j = tessera.ch_bassch[k] && chord_out[k].bass;      /* (the bass not counted below) */
     if (j && chord_out[k].n && chord_out[k].note[0] == note) return tessera.ch_bassch[k] - 1u;
