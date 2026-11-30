@@ -162,6 +162,15 @@ typedef struct {
     uint8_t cond;         /* a condition (core.h SC_*) on top of the step's, 0 OFF */
     int8_t  nudge;        /* ms, -TESS_DL_MS..+TESS_DL_MS, on top of the step's NUDGE */
 } tess_dlane_t;
+/* the extra drum pads X1..X4 of a track with lanes (drum_lanes.c dx_pad; SEQ > LANE, a white key 1..4): a note the
+ * steps hold beside the lane hits (a crash, a Rytm's or an EP's other pads, recorded from MIDI IN) goes out as NOTE on
+ * CH. All 0: as before, the track's channel. The user, 2026-12-01 (12 pads on a Rytm, 10 on an EP-40) */
+#define TESS_DX_N 4u
+typedef struct {
+    uint8_t in;           /* the note it catches, 1..127; 0 OFF */
+    uint8_t note;         /* 0 AUTO (IN's), else the note sent */
+    uint8_t ch;           /* 0 the track's channel, else 1..16 */
+} tess_dxpad_t;
 
 /* Tessera MIDI's arp beyond the ARP page (seq.c arp_step; ARP's RATE past 1/32, ARP+, ARP SEQ). All 0: the arp
  * plays as ever */
@@ -352,7 +361,9 @@ typedef struct {
      * 0 AUTO: the chord's own), TESS_SQ_INV the times its lowest note goes up an octave (0..3). The record's TSP_CHSQI */
     uint8_t          ch_sq[TESSERA_TRACKS][TESS_CH_SLEN];
     tess_dlane_t     dl[TESSERA_TRACKS][TESS_DL_N];   /* the drum lanes (above); the record's TSP_DLANE */
-    uint8_t          dl_sel[TESSERA_TRACKS];     /* the lane LANE and LANE+ edit (the black keys), not saved */
+    uint8_t          dl_sel[TESSERA_TRACKS];     /* the lane LANE and LANE+ edit (the black keys; 8..11 the white keys'
+                                                  * X1..X4), not saved */
+    tess_dxpad_t     dx[TESSERA_TRACKS][TESS_DX_N];   /* the extra pads (above); the record's TSP_DXTRA */
     tess_arp_t       ar[TESSERA_TRACKS];         /* the arp's (above); the record's TSP_ARP */
     uint8_t          ar_sel[TESSERA_TRACKS];     /* the arp step ARP SEQ edits (its STEP), not saved */
     tess_rt_t        rt[TESSERA_TRACKS];         /* the routing (above); the record's TSP_ROUTE */
@@ -708,6 +719,8 @@ enum {
     TX_CR_MODE, TX_CR_SRC, TX_CR_SLEW,              /* OUT (tessera.cr_sel, not saved), the output's MODE, SOURCE, SLEW, */
     TX_CR_RANGE, TX_CR_TR, TX_CR_REF,               /* OCT- held: RANGE, TRANSPOSE, REF NOTE (everyone's); */
     TX_CR_IN1, TX_CR_IN2,                           /* FX > CROW IN's two: crow.c) */
+    TX_DX_IN = 0xEE,                                /* (0x2EE: SEQ > LANE on X1..X4, the extra pad's IN; its NOTE and CH
+                                                     * are TX_DL_NOTE's and TX_DL_CH's: tessera.dx) */
 #endif
     TX_COUNT
 };

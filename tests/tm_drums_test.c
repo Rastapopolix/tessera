@@ -312,6 +312,65 @@ static void atlas_lanes(void)
     lanes_off();
 }
 
+/* the extra pads X1..X4: a step's plain note (a crash) caught by IN, out as NOTE on CH, its off too; the white keys on
+ * LANE pick them, KNOB 1 NOTE, 2 CH, 3 IN; saved (TSP_DXTRA) */
+static uint32_t white_key(uint32_t place)               /* the key (0..26) of white key place p */
+{
+    for (uint32_t k = 0; k < 27u; k++) if (!key_black(k) && key_place(k) == place) return k;
+    return 0;
+}
+static void extra_pads(void)
+{
+    static uint8_t rec[TSP_MAX];
+    step_t *s;
+    uint32_t i, len;
+    setup();
+    hits(0, 0x0101u);                                  /* (kicks, and a crash on the first step) */
+    s = &trk[0].step[0];
+    s->note[0] = 49; s->n = 1;
+    play(16);
+    CHECK(ons(0, 49) == 1u && ons(0, KICK) == 2u, "X pads all OFF: the crash on the track's channel, as before");
+    tessera.dx[0][0] = (tess_dxpad_t){49, 60, 10};     /* X1: the crash as 60 on channel 10 */
+    play(16);
+    CHECK(ons(9, 60) == 1u && !ons(0, 49) && ons(0, KICK) == 2u && balanced(),
+          "X1 IN 49 NOTE 60 CH 10: the crash as 60 on 10, its off too; the kicks as before");
+    tessera.dx[0][0].note = 0;
+    play(16);
+    CHECK(ons(9, 49) == 1u, "  NOTE AUTO: as IN, 49 on 10");
+    tessera.dx[0][0] = (tess_dxpad_t){36, 70, 3};      /* (a lane's note: the lane keeps it) */
+    play(16);
+    CHECK(ons(0, KICK) == 2u && !ons(2, 70), "  IN on a lane's note (36): the lane keeps it");
+    memset(tessera.dx, 0, sizeof tessera.dx);
+    /* the pages: a white key picks X1..X4, LANE's KNOB 1 NOTE, 2 CH, 3 IN; LANE+ nothing */
+    song.sel = 0;
+    for (i = 0; i < NPAGES; i++)
+        if (str_eq(PAGES[i].title, "LANE")) { ui.home = 0; ui.page = (uint8_t)i; page_entered(); frame(); }
+    fm1_in.notes |= 1u << white_key(1); host_notes |= 1u << white_key(1); frame();
+    fm1_in.notes = 0; frame();
+    CHECK(tessera.dl_sel[0] == TESS_DL_N + 1u, "LANE: white key 2 picks X2 (%u)", tessera.dl_sel[0]);
+    turn(EN_K1, 62); turn(EN_K2, 11); turn(EN_K3, 51);
+    CHECK(tessera.dx[0][1].note == 62u && tessera.dx[0][1].ch == 11u && tessera.dx[0][1].in == 51u && !tessera.dx[0][0].in &&
+          !tessera.dl[0][1].note, "  KNOB 1 NOTE 62, 2 CH 11, 3 IN 51 (X2's; no lane touched)");
+    help_find(2);
+    CHECK(help.pid == PID_TESS(TX_DX_IN), "  KNOB 3's help: EXTRA PAD IN");
+    turn(EN_K4, 3);
+    CHECK(!tessera.dl[0][1].div, "  KNOB 4 nothing on an extra pad");
+    fm1_in.notes |= 1u << 1; host_notes |= 1u << 1; frame();   /* (a black key: back to a lane) */
+    fm1_in.notes = 0; frame();
+    CHECK(tessera.dl_sel[0] < TESS_DL_N, "  a black key: a lane again (%u)", tessera.dl_sel[0]);
+    len = (project_capture(&proj_scratch), proj_wire_gen++, tsp_pack(proj_wire_u.raw, &proj_scratch, 1));
+    memcpy(rec, proj_wire_u.raw, len);
+    memset(tessera.dx, 0, sizeof tessera.dx);
+    CHECK(len && tsp_valid(rec, len) && !project_restore_runtime(&proj_scratch) && (tsp_restore(rec), 1) &&
+          tessera.dx[0][1].in == 51u && tessera.dx[0][1].note == 62u && tessera.dx[0][1].ch == 11u && tsp_seen.at[TSP_DXTRA],
+          "saved and read back (TSP_DXTRA)");
+    memset(tessera.dx, 0, sizeof tessera.dx);
+    len = (project_capture(&proj_scratch), proj_wire_gen++, tsp_pack(proj_wire_u.raw, &proj_scratch, 1));
+    CHECK(len && tsp_valid(proj_wire_u.raw, len) && (tsp_restore(proj_wire_u.raw), 1) && !tsp_seen.at[TSP_DXTRA],
+          "  all OFF: no part");
+    ui.home = 1; frame();
+}
+
 /* DRUM HIT's KNOB 2: the 8 lanes in the grid's order (BD SD CP CH OH TM RS CB), not the kit's 16 sounds (the user on
  * tm9) */
 static void hit_lanes(void)
@@ -421,6 +480,7 @@ int main(void)
     nudge();
     atlas_lanes();
     hit_lanes();
+    extra_pads();
     params();
     pages();
     saved();

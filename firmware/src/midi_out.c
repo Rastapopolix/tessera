@@ -676,6 +676,7 @@ static uint8_t mo_bend_n[NTRK], mo_bend_keep, mo_bent;  /* the note it bends + 1
  * its off (a flush, a note struck again) follows it there */
 static uint8_t mo_nch[NTRK][128] TM_POOL;
 static uint8_t mo_dln[TESSERA_TRACKS][TESS_DL_N];      /* each drum lane's note as its last on went out + 1 (0: none) */
+static uint8_t mo_dxn[TESSERA_TRACKS][TESS_DX_N];      /* .. each extra pad's */
 #define MO_CH(k, n) mo_nch[k][(n) & 127u]
 #define MO_CH_RE(k, n, ch) mo_nch[k][(n) & 127u]
 static uint8_t mo_rr[NTRK];                            /* ROUND: the channel to try first, from the track's */
@@ -695,6 +696,8 @@ static uint32_t mo_route(const track_t *t, uint32_t k, uint32_t note, uint32_t v
     uint32_t n, i, j, used = 0;
     if (ch < 16u && (n = dl_lane(t, k, note)) < TESS_DL_N && tessera.dl[k][n].ch)   /* (a drum lane's CH) */
         return tessera.dl[k][n].ch - 1u;
+    if (ch < 16u && (n = dx_pad(t, k, note)) < TESS_DX_N && tessera.dx[k][n].ch)    /* (an extra pad's) */
+        return tessera.dx[k][n].ch - 1u;
     if (ch < 16u && k < TESSERA_TRACKS && !drum_track(t)) {   /* ROUTE: VEL LAYER over SPLIT (the note as played;
                                                          * a lane's CH first) */
         const tess_rt_t *r = &tessera.rt[k];
@@ -795,6 +798,10 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
         else if (!vel && mo_dln[k][chn]) note = mo_dln[k][chn] - 1u;
         if (vel) mo_dln[k][chn] = (uint8_t)(note + 1u);
         if (vel) dlms = tessera.dl[k][chn].nudge;
+    } else if ((chn = dx_pad(t, k, in)) < TESS_DX_N) {   /* an extra pad: its NOTE (its off: as its on went) */
+        if (vel && tessera.dx[k][chn].note) note = tessera.dx[k][chn].note;
+        else if (!vel && mo_dxn[k][chn]) note = mo_dxn[k][chn] - 1u;
+        if (vel) mo_dxn[k][chn] = (uint8_t)(note + 1u);
     }
 #endif
     bit = 1u << (note & 31u);

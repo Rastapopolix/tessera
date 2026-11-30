@@ -33,6 +33,15 @@ static uint32_t dl_lane(const track_t *t, uint32_t k, uint32_t note)
         if (DRUM_LANE_NOTE[l] == note) return l;
     return TESS_DL_N;
 }
+/* the extra pad (X1..X4) track k's note is, TESS_DX_N: none (a lane's note: its lane's, dl_lane) */
+static uint32_t dx_pad(const track_t *t, uint32_t k, uint32_t note)
+{
+    uint32_t x;
+    if (!dl_track(t, k) || dl_lane(t, k, note) < TESS_DL_N) return TESS_DX_N;
+    for (x = 0; x < TESS_DX_N; x++)
+        if (tessera.dx[k][x].in && tessera.dx[k][x].in == note) return x;
+    return TESS_DX_N;
+}
 static int dl_free(const tess_dlane_t *d) { return d->len || d->div || d->eucl || d->ratch; }
 static uint32_t dl_len(const track_t *t, const tess_dlane_t *d)
 {

@@ -497,6 +497,7 @@ enum { TMK_GENA = 120, TMK_GENB, TMK_GENC, TMK_GATE, TMK_MAX = TMK_GATE };
 #define F_ARNOTE (F_ECHOMS + 5)          /* an arp step's NOTE: REST, else semitones */
 #define F_RTNOTE (F_ECHOMS + 6)          /* ROUTE's SPLIT LO / HI: the note */
 #define F_RTBANK (F_ECHOMS + 7)          /* PROGRAM's BANK: OFF, else the value - 1 (0..127) */
+#define F_DXIN (F_ECHOMS + 8)            /* an extra pad's IN: OFF, else the note */
 #define F_CRSRC (F_ECHOMS + 8)           /* FX > CROW's SOURCE: a track, a mod or a division, as its MODE says (crow.c) */
 #define F_CRSLEW (F_ECHOMS + 9)          /* .. its SLEW: OFF, else SMOOTH's times */
 static uint32_t crow_src_kind(void);     /* crow.c: 0 none, 1 a track, 2 a mod, 3 a division */
@@ -557,6 +558,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         fmt_named = 1;
         return;
     }
+    if (d->fmt == F_DXIN && !v) { str_cpy(val, "OFF", 8); fmt_named = 1; return; }
     if ((d->fmt == F_DLNOTE || d->fmt == F_DLLEN || d->fmt == F_DLOFF) && !v) {   /* (a drum lane's NOTE 0: the DRUM
                                                          * MAP's; LEN 0: the track's; EUCL 0: the grid) */
         str_cpy(val, d->fmt == F_DLNOTE ? "AUTO" : d->fmt == F_DLLEN ? "TRACK" : "OFF", 8);
@@ -579,7 +581,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         *unit = "st";
         return;
     }
-    if (d == &TP[P_MRLO] || d == &TP[P_MRHI] || d->fmt == F_DLNOTE || d->fmt == F_RTNOTE) {   /* LOW, HIGH: the note,
+    if (d == &TP[P_MRLO] || d == &TP[P_MRHI] || d->fmt == F_DLNOTE || d->fmt == F_RTNOTE || d->fmt == F_DXIN) {   /* LOW, HIGH: the note,
                                                          * C-1 .. G9 */
         str_cpy(val, N_NOTE[v % 12], 6);
         fmt_int(val + str_len(val), v / 12 - 1);

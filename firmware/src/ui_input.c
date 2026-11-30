@@ -2177,16 +2177,26 @@ static void chord_user_keys(uint32_t pressed)
 /* GRIDS, OCT- held on GEN: a black key picks the fourth part's sound, the drum grid's lane of that key (TOM, CLAP, OPEN
  * HAT, RIM, BELL; the kick, snare and closed hat are the other three parts) */
 #if TESSERA_MIDI_ONLY
-/* SEQ > LANE, LANE+: black key 1..8 picks lane 1..8 (the grid's too: ui.lane), said by its name */
+/* SEQ > LANE, LANE+: black key 1..8 picks lane 1..8 (the grid's too: ui.lane), white key 1..4 the extra pad X1..X4
+ * (tessera.dx), said by its name */
 static void dl_keys(uint32_t pressed)
 {
-    for (uint32_t k = 0; k < 27u; k++)
-        if ((pressed >> k & 1u) && key_black(k) && key_place(k) < NLANE) {
+    uint8_t *sel = &tessera.dl_sel[song.sel % TESSERA_TRACKS];
+    for (uint32_t k = 0; k < 27u; k++) {
+        if (!(pressed >> k & 1u)) continue;
+        if (key_black(k) && key_place(k) < NLANE) {
             ui.lane = (uint8_t)key_place(k);
+            *sel = (uint8_t)(ui.lane % TESS_DL_N);
             ui_message(drum_lane_name(TSEL, ui.lane));
             ui.force = 1;
+        } else if (!key_black(k) && key_place(k) < TESS_DX_N) {
+            char m[8] = "EXTRA ";
+            m[6] = (char)('1' + key_place(k));
+            *sel = (uint8_t)(TESS_DL_N + key_place(k));
+            ui_message(m);
+            ui.force = 1;
         }
-    tessera.dl_sel[song.sel % TESSERA_TRACKS] = (uint8_t)(ui.lane % TESS_DL_N);
+    }
 }
 #endif
 static void grids_part4_keys(uint32_t pressed)

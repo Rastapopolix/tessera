@@ -3624,6 +3624,10 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
     case TX_DL_NOTE: case TX_DL_CH: case TX_DL_LEN: case TX_DL_DIV: case TX_DL_EUCL: case TX_DL_ROT: case TX_DL_CHANCE:
     case TX_DL_RATCH: case TX_DL_COND: case TX_DL_NUDGE: {   /* (the lane picked: drum_lanes.c) */
         const tess_dlane_t *d = &tessera.dl[tr][tessera.dl_sel[tr] % TESS_DL_N];
+        if (tessera.dl_sel[tr] >= TESS_DL_N) {          /* (X1..X4: NOTE, CH; the rest none) */
+            const tess_dxpad_t *p = &tessera.dx[tr][(tessera.dl_sel[tr] - TESS_DL_N) % TESS_DX_N];
+            return x == TX_DL_NOTE ? p->note : x == TX_DL_CH ? p->ch : x == TX_DL_CHANCE ? 100 : 0;
+        }
         return x == TX_DL_CHANCE ? 100 - (int32_t)d->skip : x == TX_DL_NUDGE ? d->nudge : (int32_t)(&d->note)[x - TX_DL_NOTE];
     }
     case TX_ET_CELLA: case TX_ET_CELLB: case TX_ET_CELLC: return tessera.et_grid[x - TX_ET_CELLA] >> (2u * tr) & 3u;
@@ -3640,6 +3644,7 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
     case TX_CR_TR: return tessera.crow.o[tessera.cr_sel % TESS_CR_OUTS].tr;
     case TX_CR_REF: return 60 + tessera.crow.ref;
     case TX_CR_IN1: case TX_CR_IN2: return tessera.crow.in[x - TX_CR_IN1];
+    case TX_DX_IN: return tessera.dl_sel[tr] >= TESS_DL_N ? tessera.dx[tr][(tessera.dl_sel[tr] - TESS_DL_N) % TESS_DX_N].in : 0;
     case TX_AR_NOTE: return tessera.ar[tr].note[tessera.ar_sel[tr] % TESS_AS_N];
     case TX_AR_RATCH: case TX_AR_ACC: case TX_AR_GATE: {   /* (the step picked: its fl, tessera.h TESS_AS_*) */
         uint32_t f = tessera.ar[tr].fl[tessera.ar_sel[tr] % TESS_AS_N];
@@ -3879,6 +3884,12 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
     case TX_DL_NOTE: case TX_DL_CH: case TX_DL_LEN: case TX_DL_DIV: case TX_DL_EUCL: case TX_DL_ROT: case TX_DL_CHANCE:
     case TX_DL_RATCH: case TX_DL_COND: case TX_DL_NUDGE: {
         tess_dlane_t *d = &tessera.dl[tr][tessera.dl_sel[tr] % TESS_DL_N];
+        if (tessera.dl_sel[tr] >= TESS_DL_N) {
+            tess_dxpad_t *p = &tessera.dx[tr][(tessera.dl_sel[tr] - TESS_DL_N) % TESS_DX_N];
+            if (x == TX_DL_NOTE) p->note = (uint8_t)tess_clampi(v, 0, 127);
+            else if (x == TX_DL_CH) p->ch = (uint8_t)tess_clampi(v, 0, 16);
+            return;
+        }
         if (x == TX_DL_NUDGE) d->nudge = (int8_t)tess_clampi(v, -TESS_DL_MS, TESS_DL_MS);
         else if (x == TX_DL_CHANCE) d->skip = (uint8_t)(100 - tess_clampi(v, 0, 100));
         else (&d->note)[x - TX_DL_NOTE] = (uint8_t)tess_clampi(v, 0, TESS_DL_HI[x - TX_DL_NOTE]);
@@ -3915,6 +3926,10 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
     }
     case TX_CR_REF: tessera.crow.ref = (int8_t)(tess_clampi(v, 0, 127) - 60); return;
     case TX_CR_IN1: case TX_CR_IN2: tessera.crow.in[x - TX_CR_IN1] = (uint8_t)tess_clampi(v, 0, CR_INS - 1); return;
+    case TX_DX_IN:
+        if (tessera.dl_sel[tr] >= TESS_DL_N)
+            tessera.dx[tr][(tessera.dl_sel[tr] - TESS_DL_N) % TESS_DX_N].in = (uint8_t)tess_clampi(v, 0, 127);
+        return;
     case TX_AR_NOTE: tessera.ar[tr].note[tessera.ar_sel[tr] % TESS_AS_N] = (int8_t)tess_clampi(v, TESS_AS_REST, 24); return;
     case TX_AR_RATCH: case TX_AR_ACC: case TX_AR_GATE: {
         uint8_t *f = &tessera.ar[tr].fl[tessera.ar_sel[tr] % TESS_AS_N];
