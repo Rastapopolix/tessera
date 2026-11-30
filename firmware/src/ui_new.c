@@ -246,7 +246,12 @@ static void mo_new(void)
                 else mo_text(b, x + 2, 12, MO_DIM);
                 mo_abbr(w, NR_NAME[nw.role[k]]);
                 mo_text(str_len(NR_NAME[nw.role[k]]) <= 4u ? NR_NAME[nw.role[k]] : w, x + 2, 26, on ? MO_INK : MO_DIM);
+#if TESSERA_MIDI_ONLY
+                (void)src; (void)kk; (void)nm; (void)tag;      /* (no sounds: the role alone, the user 2026-12-01) */
+                if (1) {
+#else
                 if (src == USER_NONE) {
+#endif
                     str_cpy(nm, nw.role[k] || !template_used() ? "--" : "TEMPLATE", sizeof nm);
                 } else {
                     entry_label(src, kk, tag, nm);
@@ -254,10 +259,12 @@ static void mo_new(void)
                     mo_cut(w, key, 4);
                     mo_text(w, x + 2, 66, MO_DIM);
                 }
+#if !TESSERA_MIDI_ONLY
                 mo_word(w, nm, 0);
                 mo_text(w, x + 2, 42, on ? MO_INK : MO_DIM);
                 mo_word(w, nm, 1);
                 mo_text(w, x + 2, 52, on ? MO_INK : MO_DIM);
+#endif
                 if (k)
                     mo_vl(x - 2, 12, 72, MO_DIM);
             }
