@@ -371,6 +371,29 @@ static void extra_pads(void)
     ui.home = 1; frame();
 }
 
+/* NEW > ROLES: PRESETS shows tracks 5..8 (the user on tm10: only 1..4 could take a role); KNOB k then sets track 4 + k;
+ * creating gives T6 the DRUM engine */
+static void new_roles(void)
+{
+    ui.home = 1; frame();
+    new_open();
+    frame();
+    press(B_OCTUP);                                    /* KEY -> ROLES */
+    CHECK(nw.on == 2 && !nw.base, "NEW: ROLES shows tracks 1..4 first");
+    turn(EN_K1, 1);
+    CHECK(nw.role[0] == NR_DRUMS && !nw.role[4], "  KNOB 1: T1 DRUMS");
+    turn(EN_PRESET, 1);
+    CHECK(nw.base == 4u, "  PRESETS right: tracks 5..8");
+    turn(EN_K2, 1);
+    CHECK(nw.role[5] == NR_DRUMS && !nw.role[1], "  KNOB 2: T6 DRUMS (not T2)");
+    turn(EN_PRESET, -1);
+    CHECK(!nw.base, "  PRESETS left: 1..4 again");
+    nw.role[0] = NR_KEEP;
+    press(B_OCTUP);                                    /* CREATE */
+    CHECK(!nw.on && drum_track(&trk[5]), "  created: T6 is a drum track");
+    ui.home = 1; frame();
+}
+
 /* DRUM HIT's KNOB 2: the 8 lanes in the grid's order (BD SD CP CH OH TM RS CB), not the kit's 16 sounds (the user on
  * tm9) */
 static void hit_lanes(void)
@@ -482,6 +505,7 @@ int main(void)
     hit_lanes();
     extra_pads();
     params();
+    new_roles();
     pages();
     saved();
     printf(fails ? "tm drums test: %d FAILED\n" : "tm drums test: ok\n", fails);
