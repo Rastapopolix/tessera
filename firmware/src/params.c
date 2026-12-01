@@ -63,6 +63,11 @@ static const char *const N_CLOCK[] = {"DAW", "USB", "TRS"};   /* (inside a DAW t
 static const char *const N_CLOCK[] = {"INT", "USB", "TRS"};
 #endif
 static const char *const N_MIDI_INPUT[] = {"USB", "TRS"};
+#if TESSERA_MIDI_ONLY
+/* the USB host's ports as PORT, CLOCK TO, THRU FROM and DEVICES name them: the name of the device in the port while it
+ * plays (up to 8 letters), else DEV n (usb_host.c uh_names, after a device comes, goes or moves) */
+static char tm_dev_nm[4][9] = {"DEV 1", "DEV 2", "DEV 3", "DEV 4"};
+#endif
 static const char *const N_PPQN[] = {"24", "48", "4", "8", "12"};   /* G_PPQN: 0 = 24, the MIDI standard (midi_clock.c PPQN) */
 #if CORE_TRACKS > 4   /* (8 tracks: a range reaches a track a channel, up to channel 16; seq.c midi_track) */
 static const char *const N_ROUTE[] = {"CH1-8", "SEL", "CH5-12", "CH9-16", "CH13-16"};
@@ -326,7 +331,8 @@ static const param_desc_t GP[G_COUNT] = {
     [G_PPQN] = PE("PPQN", N_PPQN, 0),
 #if TESSERA_MIDI_ONLY
     [G_THRU] = {"THRU", F_ENUM, 0, 2, THRU_TRACK, (const char *const []){"OFF", "TRACK", "RAW"}, 0},
-    [G_THRUFROM] = {"FROM", F_ENUM, 0, 6, 0, (const char *const []){"ALL", "USB", "TRS", "DEV 1", "DEV 2", "DEV 3", "DEV 4"}, 0},
+    [G_THRUFROM] = {"FROM", F_ENUM, 0, 6, 0, (const char *const []){"ALL", "USB", "TRS", tm_dev_nm[0], tm_dev_nm[1],
+                                                                   tm_dev_nm[2], tm_dev_nm[3]}, 0},
     [G_THRUPASS] = {"PASS", F_ENUM, 0, 3, 0, (const char *const []){"NOTES", "+CC", "+BEND", "ALL"}, 0},
 #else
     [G_RESERVED5] = PD("", F_INT, 0, 127, 0),
@@ -497,6 +503,7 @@ enum { TMK_GENA = 120, TMK_GENB, TMK_GENC, TMK_GATE, TMK_MAX = TMK_GATE };
 #define F_ARNOTE (F_ECHOMS + 5)          /* an arp step's NOTE: REST, else semitones */
 #define F_RTNOTE (F_ECHOMS + 6)          /* ROUTE's SPLIT LO / HI: the note */
 #define F_RTBANK (F_ECHOMS + 7)          /* PROGRAM's BANK: OFF, else the value - 1 (0..127) */
+#define F_DXIN (F_ECHOMS + 8)            /* an extra pad's IN: OFF, else the note */
 #define F_CRSRC (F_ECHOMS + 8)           /* FX > CROW's SOURCE: a track, a mod or a division, as its MODE says (crow.c) */
 #define F_CRSLEW (F_ECHOMS + 9)          /* .. its SLEW: OFF, else SMOOTH's times */
 static uint32_t crow_src_kind(void);     /* crow.c: 0 none, 1 a track, 2 a mod, 3 a division */
@@ -557,6 +564,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         fmt_named = 1;
         return;
     }
+    if (d->fmt == F_DXIN && !v) { str_cpy(val, "OFF", 8); fmt_named = 1; return; }
     if ((d->fmt == F_DLNOTE || d->fmt == F_DLLEN || d->fmt == F_DLOFF) && !v) {   /* (a drum lane's NOTE 0: the DRUM
                                                          * MAP's; LEN 0: the track's; EUCL 0: the grid) */
         str_cpy(val, d->fmt == F_DLNOTE ? "AUTO" : d->fmt == F_DLLEN ? "TRACK" : "OFF", 8);
@@ -579,7 +587,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         *unit = "st";
         return;
     }
-    if (d == &TP[P_MRLO] || d == &TP[P_MRHI] || d->fmt == F_DLNOTE || d->fmt == F_RTNOTE) {   /* LOW, HIGH: the note,
+    if (d == &TP[P_MRLO] || d == &TP[P_MRHI] || d->fmt == F_DLNOTE || d->fmt == F_RTNOTE || d->fmt == F_DXIN) {   /* LOW, HIGH: the note,
                                                          * C-1 .. G9 */
         str_cpy(val, N_NOTE[v % 12], 6);
         fmt_int(val + str_len(val), v / 12 - 1);
@@ -919,6 +927,8 @@ static const page_t PAGES[] = {
     {"MIDI OUT", FAM_GLO, SC_GLOBAL, GR_MIDICH, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: KNOB k track k's channel (midi_out.c) */
 #if TESSERA_MIDI_ONLY
     {"THRU", FAM_GLO, SC_GLOBAL, GR_NONE, {G_THRU, G_THRUFROM, G_THRUPASS, G_THRUCH}},   /* MIDI IN out again (midi_control.c) */
+    {"DEVICES", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the USB host's DEV 1..4: KNOB k port k's
+                                                         * device (midi_out.c tm_dev_knob, ui_mono.c mo_pic_devs) */
     {"MONITOR", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the last MIDI in and out (midi_out.c mon,
                                                                        * ui_mono.c mo_pic_mon) */
     {"ECHO", FAM_GLO, SC_TRACK, GR_NONE, {P_MECHO, P_METIME, P_MEFADE, P_MEPIT}},   /* Tessera MIDI: the FX button's */

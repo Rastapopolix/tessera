@@ -3,7 +3,7 @@
 /* Tessera MIDI's drum lanes (B4; included by seq.c). A drum track (the DRUM engine's grid, a STEP track) has 8 lanes,
  * each with its own settings (tessera.h tess_dlane_t; SEQ > LANE, LANE+): all 0, the lane is the grid as ever.
  *   NOTE, CH, NUDGE: MIDI OUT's (midi_out.c: the note, channel and lateness the lane's notes go out with; any drum
- *   note of the track, a generator's on a lane too).
+ *   note of the track, a generator's on a lane too). An ATLAS track that is not a drum track has these three only.
  *   CHANCE, COND: on top of the step's, for every hit of the lane.
  *   LEN, DIV, EUCL, RATCH: the lane is FREE, played here instead of by the step (seq_step leaves its hits out): its own
  *   playhead over LEN steps of the grid (from the first; TRACK: the track's LEN, the track's step then, DIR too), each
@@ -17,14 +17,30 @@ static int seq_cond_met(const track_t *t, const step_t *s);
 _Static_assert(TESS_DL_N == NLANE && __builtin_offsetof(tess_dlane_t, nudge) == TX_DL_NUDGE - TX_DL_NOTE,
                "a drum lane's fields in its ids' order (tessera.c tessera_param_get)");
 
-/* the lane track k's note is (a drum track's lane note, eng_drum.c DRUM_LANE_NOTE), TESS_DL_N: none */
+/* a track with lanes: a drum track, or any track whose MODE is ATLAS (its kick, snare, hat and fourth part are lane
+ * notes): there only MIDI OUT's NOTE, CH and NUDGE apply (no grid to play FREE, CHANCE or COND); SEQ > LANE and LANE+
+ * show for both (ui.c). The user, 2026-12-01: ATLAS on tracks 5..8 into an EP-40, each drum on its own channel */
+static int dl_track(const track_t *t, uint32_t k)
+{
+    return k < TESSERA_TRACKS && (drum_track(t) || tessera.mode[k] == TESS_ENG_GRIDS);
+}
+/* the lane track k's note is (a lane note, eng_drum.c DRUM_LANE_NOTE), TESS_DL_N: none */
 static uint32_t dl_lane(const track_t *t, uint32_t k, uint32_t note)
 {
     uint32_t l;
-    if (k >= TESSERA_TRACKS || !drum_track(t)) return TESS_DL_N;
+    if (!dl_track(t, k)) return TESS_DL_N;
     for (l = 0; l < TESS_DL_N; l++)
         if (DRUM_LANE_NOTE[l] == note) return l;
     return TESS_DL_N;
+}
+/* the extra pad (X1..X4) track k's note is, TESS_DX_N: none (a lane's note: its lane's, dl_lane) */
+static uint32_t dx_pad(const track_t *t, uint32_t k, uint32_t note)
+{
+    uint32_t x;
+    if (!dl_track(t, k) || dl_lane(t, k, note) < TESS_DL_N) return TESS_DX_N;
+    for (x = 0; x < TESS_DX_N; x++)
+        if (tessera.dx[k][x].in && tessera.dx[k][x].in == note) return x;
+    return TESS_DX_N;
 }
 static int dl_free(const tess_dlane_t *d) { return d->len || d->div || d->eucl || d->ratch; }
 static uint32_t dl_len(const track_t *t, const tess_dlane_t *d)

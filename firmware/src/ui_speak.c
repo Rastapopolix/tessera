@@ -577,7 +577,9 @@ static void sp_screen(void)
     }
 #if TESSERA_MIDI_ONLY
     if (!ui.home && dl_page(cur_page())) {             /* (SEQ > LANE, LANE+: the lane first, "SNARE LANE") */
-        sp_add(drum_lane_name(TSEL, tessera.dl_sel[song.sel % TESSERA_TRACKS]));
+        uint32_t sl = tessera.dl_sel[song.sel % TESSERA_TRACKS];
+        if (sl >= TESS_DL_N) { char m[8] = "EXTRA "; m[6] = (char)('1' + (sl - TESS_DL_N) % TESS_DX_N); sp_add(m); }
+        else sp_add(drum_lane_name(TSEL, sl));
         sp_add(" ");
     }
 #endif

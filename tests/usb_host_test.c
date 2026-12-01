@@ -93,6 +93,9 @@ static void devices_init(void)
     }
     dev[KBD].name = "Digitone";
     dev[KBD2].name = "Ana-Synth 2!";
+    dev[KBD3].name = "Elektron Digitone";             /* (long: the maker's name dropped) */
+    dev[KBD4].name = "Teenage Engineering EP-40 Riddim";   /* (two words dropped) */
+    dev[KBD5].name = "Supercalifragilistic";          /* (one word: cut) */
     dev[CROW] = (dev_t_){.present = 1, .cls = 2, .mps0 = 64, .cfgd = crow_cfg, .cfglen = sizeof crow_cfg, .pid = 0x5740,
                          .name = "crow: telephone line"};
     dev[SERIAL] = dev[CROW];                            /* (another serial gadget: not crow, left alone) */
@@ -107,7 +110,8 @@ static uint32_t rsp_len, rsp_pos, ep_cnt[5];
 static void *ep_radr[5];
 static void *ep_tadr[5];
 static uint8_t rx_at[5], tx_at[5];              /* FADDR when each host endpoint's IN / OUT was asked */
-static uint32_t faddr_moves_busy;               /* FADDR written while another address's transaction was under way */
+static uint32_t faddr_moves_busy;
+static uint8_t nak_limit;                       /* the model keeps to RXINTERVAL's NAK limit on bulk (the FM-1: no) */               /* FADDR written while another address's transaction was under way */
 static uint32_t USB_CON0, line_state;
 static uint8_t bus_dead;                /* nothing answers (cable pulled) */
 static uint8_t ep0_timeout;             /* SETUP stays busy until the driver's deadline */
@@ -240,7 +244,7 @@ static void deliver_rx(void)            /* an IN asked on a host endpoint: its d
         d = by_addr(rx_at[e]);
         i = d ? (int)(d - dev) : -1;
         if (i < 0 || (i != KBD && i < KBD2) || rx_head[i] == rx_tail[i]) {
-            if (regs[e][27]) *c = 0x08;
+            if (regs[e][27] && nak_limit) *c = 0x08;    /* (the FM-1 did not keep to it, tm8: off by default) */
             continue;
         }
         memcpy(ep_radr[e], rx_q[i][rx_tail[i] % 8], rx_n[i][rx_tail[i] % 8]);
@@ -318,8 +322,9 @@ static void mock_write(uint32_t r, uint32_t v)
             regs[index_reg][20] = 0x20;
             rx_at[index_reg] = common[0];
             deliver_rx();
-        } else if (v == 0x10) {
-            regs[index_reg][20] &= (uint8_t)~1u;
+        } else if (v == 0x10) {                         /* FlushFIFO: RxPktRdy gone, and ReqPkt written 0 (an IN asked
+                                                         * is called off) */
+            regs[index_reg][20] &= (uint8_t)~0x21u;
         } else if (v == 0x80) {
             rx_toggle_clears++;                         /* ClrDataTog with nothing else */
             regs[index_reg][20] = 0;
@@ -346,6 +351,7 @@ static void mock_send(uint32_t ep, void *p, uint32_t n) { ep_tadr[ep] = p; ep_cn
 static void mock_ep0_send(void *p, uint32_t n) { mock_send(0, p, n); }
 static void mock_ep0_buf(void *p) { ep_radr[0] = p; }
 static void mock_nop(void) {}
+static void mock_reset(void) { memset(regs[1], 0, 4u * sizeof regs[1]); }   /* (the SIE reset: nothing asked) */
 static void mock_off(void) { off_count++; USB_CON0 = 0; }
 static void mock_attach(void *p) { (void)p; }
 static void mock_host_attach(void *p) { host_attaches++; ep_radr[0] = p; USB_CON0 = 0x25; }
@@ -369,7 +375,7 @@ static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 #define fm1_usb_sie_wr_start mock_write
 #define fm1_usb_sie_rd_start mock_rd
 #define fm1_usb_sie_data mock_dt
-#define fm1_usb_reset mock_nop
+#define fm1_usb_reset mock_reset
 #define fm1_usb_off mock_off
 #define fm1_usb_attach mock_attach
 #define fm1_usb_host_attach mock_host_attach
@@ -382,7 +388,10 @@ static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 #define MELODEE_OTA 0
 #define MELODEE_USB_HOST 1
 static void usb_poll(void);
-#define UH_LOCK_WAIT() (usb_poll(), deliver_rx(), fm1_ms++)   /* (TIMER5 runs while the main loop waits) */
+#if defined(UH_MULTI) && UH_MULTI
+static void pump(int n);
+#define UH_LOCK_WAIT() pump(1)                         /* (TIMER5 runs while the main loop waits, the devices ACK) */
+#endif
 #include "../firmware/src/usb.c"
 
 #define IN1(p) ((p) | (UH_MULTI ? 0x10u : 0u))       /* an event in from device 1 (UH_MULTI: its cable bits) */
@@ -897,9 +906,10 @@ static void recover_host(void)
 static uint32_t got[16][64], got_n[16];                 /* what each address took, as ACKed */
 static uint8_t no_ack[5];                               /* a host endpoint whose OUT the device does not ACK yet */
 
-static void pump(int n)                                 /* TIMER5 polls; each OUT under way ACKed and kept */
+static void pump(int n)                                 /* TIMER5 polls (a ms each); each OUT under way ACKed and kept */
 {
     while (n--) {
+        fm1_ms++;
         usb_poll();
         deliver_rx();
         for (uint32_t e = 1; e <= 4; e++)
@@ -985,6 +995,7 @@ static void test_host_output_multi(int via_hub)
 static void test_several(void)
 {
     uint32_t a1, a2, a3;
+    memset(uh_mid, 0, sizeof uh_mid);                   /* (a unit that never had a device: no ports known) */
     connect(HUB);
     dev[HUB].port_dev[1] = 0;
     dev[HUB].port_dev[2] = KBD2 + 1;                    /* port 2 KBD2, port 3 the keyboard */
@@ -1037,31 +1048,82 @@ static void test_several(void)
     got_clear();
     assert(midi_track_emit(0x643C9009u)); pump(10);
     assert(got_n[a2] == 1);
-    /* a hot-plug while DEV 2 plays: a slot never used (3), DEV 2's notes go on during the enumeration */
+    /* a hot-plug while DEV 2 plays: the free slot (DEV 1's), a port never used (DEV 3); DEV 2's notes go on during the
+     * enumeration */
     dev[HUB].port_dev[4] = KBD3 + 1;
-    dev[HUB].port_chg[4] |= 1;
+    dev[HUB].port_dev[2] = 0;                           /* (DEV 1 off the hub meanwhile) */
     got_clear();
-    for (int k = 0; k < 40 && !uh_d[2].addr; k++) { assert(midi_track_emit(0x643C9029u)); tick_main(1); }
+    for (int k = 0; k < 40 && !uh_d[0].addr; k++) {
+        if (k == 1) dev[HUB].port_chg[4] |= 1;
+        assert(midi_track_emit(0x643C9029u));
+        tick_main(1);
+    }
     a3 = dev[KBD3].addr;
-    assert(uh_d[2].addr == a3 && a3 == 5 && uh.msg == UH_MSG_MIDI && got_n[a2] > 0 && !faddr_moves_busy);
+    assert(uh_d[0].addr == a3 && uh_d[0].lp == 2 && a3 == 5 && uh.msg == UH_MSG_MIDI && got_n[a2] > 0 && !faddr_moves_busy);
+    assert(!strcmp(uh_d[0].name, "DIGITONE"));          /* ("Elektron Digitone": the model) */
+    assert(scan_has("DEV 3 DIGITONE"));
     uh.msg = 0;
     pump(10);
     assert(mo_r == mo_w);
-    /* DEV 1 plugged in again: its own slot back */
+    /* DEV 1 plugged in again: its own port back (in the free slot) */
     dev[KBD2].nak_out = 0;
+    dev[HUB].port_dev[2] = KBD2 + 1;
     dev[HUB].port_chg[2] |= 1;
     tick_main(30);
-    assert(uh_d[0].addr == a1 && uh_d[0].id == (0x1209u << 16 | (0x100u + KBD2)) && !faddr_moves_busy);
+    assert(uh_d[2].addr == a1 && uh_d[2].lp == 0 && uh_d[2].id == (0x1209u << 16 | (0x100u + KBD2)) && !faddr_moves_busy);
     uh.msg = 0;
     /* one unplugged from the hub: dropped by its port's change, the others kept */
     dev[HUB].port_dev[3] = 0;
     dev[HUB].port_en[3] = 0;
     dev[HUB].port_chg[3] |= 1;
     tick_main(30);
-    assert(!uh_d[1].addr && uh_d[0].addr == a1 && uh_d[2].addr == a3 && uh.run);
+    assert(!uh_d[1].addr && uh_d[2].addr == a1 && uh_d[0].addr == a3 && uh.run);
     uh.want = 0; uh_task(fm1_ms); uh.msg = 0; midi_in_overflow = 0;
 
-    /* five devices: four slots (EP1..EP4), the fifth left alone */
+    /* the ports kept (the settings' uh_mid): the host on again with the hub's ports the other way round, the devices
+     * come in another order and still each has its DEV n; the cable bits are the port's, in and out */
+    assert(uh_mid[0] == (0x1209u << 16 | (0x100u + KBD2)) && uh_mid[1] == (0x1209u << 16 | 1u) &&
+           uh_mid[2] == (0x1209u << 16 | (0x100u + KBD3)) && !uh_mid[3]);
+    connect(HUB);
+    memset(dev[HUB].port_dev, 0, sizeof dev[HUB].port_dev);
+    dev[HUB].port_dev[1] = KBD + 1;                     /* (the keyboard, DEV 2, first now; then DEV 1) */
+    dev[HUB].port_dev[2] = KBD2 + 1;
+    host_on();
+    assert(enumerate());
+    a1 = dev[KBD2].addr; a2 = dev[KBD].addr;
+    assert(uh_d[0].addr == a2 && uh_d[0].lp == 1 && uh_d[1].addr == a1 && uh_d[1].lp == 0);
+    assert(scan_has("DEV 2 DIGITONE") && scan_has("DEV 1 ANA SYNTH 2"));
+    got_clear();
+    assert(midi_track_emit(0x643D9019u));               /* DEV 1 only: KBD2, in slot 1 */
+    assert(midi_track_emit(0x643E9029u));               /* DEV 2 only: the keyboard, in slot 0 */
+    pump(20);
+    assert(got_n[a1] == 1 && got[a1][0] == 0x643D9009u && got_n[a2] == 1 && got[a2][0] == 0x643E9009u);
+    mi_r = mi_w;
+    push_to(KBD, 0x643C9009u);
+    pump(30);
+    assert(mi_w - mi_r == 1 && midi_in_q[mi_r % MQ] == 0x643C9029u);   /* (in from DEV 2: its port in the cable bits) */
+    mi_r = mi_w;
+    /* FX > DEVICES: DEV 1 and DEV 2 swap, playing: at once, out and in */
+    uh_port_swap(0, 1);
+    assert(uh_d[0].lp == 0 && uh_d[1].lp == 1 && uh_mid[0] == (0x1209u << 16 | 1u));
+    got_clear();
+    assert(midi_track_emit(0x643D9019u));               /* DEV 1 now the keyboard */
+    pump(20);
+    assert(got_n[a2] == 1 && !got_n[a1]);
+    push_to(KBD, 0x643C9009u);
+    pump(30);
+    assert(mi_w - mi_r == 1 && midi_in_q[mi_r % MQ] == 0x643C9019u);
+    mi_r = mi_w;
+    /* forget: not a port whose device plays; DEV 3's (away) yes, and a new device takes the first free port */
+    uh_port_forget(0);
+    assert(uh_mid[0]);
+    uh_port_forget(2);
+    assert(!uh_mid[2]);
+    uh.want = 0; uh_task(fm1_ms); uh.msg = 0; midi_in_overflow = 0;
+    assert(uh_mid[0] && uh_mid[1]);                     /* (the host off: the ports stay theirs) */
+
+    /* five devices: four slots (EP1..EP4), the fifth left alone (a fresh unit: the ports in the slots' order) */
+    memset(uh_mid, 0, sizeof uh_mid);
     connect(HUB);
     memset(dev[HUB].port_dev, 0, sizeof dev[HUB].port_dev);
     dev[HUB].port_dev[1] = HUB2 + 1;
@@ -1074,6 +1136,8 @@ static void test_several(void)
     assert(enumerate());
     assert(uh_d[0].addr && uh_d[1].addr && uh_d[2].addr && uh_d[3].addr);
     assert(uh_d[0].at == 0x21 && uh_d[1].at == 0x22);  /* (hub 2's first: its port is hub 1's 1) */
+    assert(!strcmp(uh_d[0].name, "EP 40 RIDDIM") && !strcmp(uh_d[1].name, "SUPERCALIFRA"));   /* (two words dropped; one
+                                                         * word cut) */
     assert(dev[KBD5].addr && dev[KBD5].cfg);           /* (the fifth configured, given no slot) */
     got_clear();
     assert(midi_track_emit(0x643C9089u));               /* DEV 4 only: EP4 */
@@ -1113,9 +1177,11 @@ static void crow_in(const uint8_t *b, uint32_t n)
     ct_in[ct_inn] = 0;
 }
 static void ct_send(const char *t) { uint32_t n = (uint32_t)strlen(t); memcpy(ct_q + ct_qn, t, n); ct_qn += n; }
-static void ct_pump(int n)                              /* TIMER5's turns; what crow takes (ACKed) kept as text */
+static void ct_pump(int n)                              /* TIMER5's turns (a ms each); what crow takes (ACKed) kept as
+                                                         * text */
 {
     while (n--) {
+        fm1_ms++;
         usb_poll();
         deliver_rx();
         for (uint32_t e = 1; e <= 4; e++)

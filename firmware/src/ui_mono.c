@@ -330,6 +330,12 @@ static void mo_tab_name(char *t, const uint16_t *idx, uint32_t i)   /* tab i's f
     const char *s = mo_title(&PAGES[idx[i]]);
     char p[8] = "";
     uint32_t k = 0, j;
+#if TESSERA_MIDI_ONLY
+    static const char *const TAB[4][2] = {{"MIDI OUT", "MOUT"}, {"MIDI IN", "MIN"}, {"CROW IN", "CRIN"},
+                                          {"DEVICES", "DEVS"}};   /* (the FX button's: not MIDI, MIDN, CRON, DEVI) */
+    for (j = 0; j < 4u; j++)
+        if (str_eq(s, TAB[j][0])) { str_cpy(t, TAB[j][1], 5); return; }
+#endif
     for (; *s && k < 4u; s++)                           /* four letters, no spaces: LFO 2 -> LFO2 */
         if (*s != ' ') t[k++] = *s;
     t[k] = 0;
@@ -483,7 +489,9 @@ static void mo_head(void)
         str_cpy(t, mo_title(pg), sizeof t);
 #if TESSERA_MIDI_ONLY
         if (dl_page(pg)) {                              /* (SEQ > LANE, LANE+: the lane's two letters first, "SD LANE") */
-            str_cpy(t, drum_lane_abbr(TSEL, tessera.dl_sel[song.sel % TESSERA_TRACKS]), 4);
+            uint32_t sl = tessera.dl_sel[song.sel % TESSERA_TRACKS];
+            if (sl >= TESS_DL_N) t[0] = 'X', t[1] = (char)('1' + (sl - TESS_DL_N) % TESS_DX_N), t[2] = 0;   /* ("X1 LANE") */
+            else str_cpy(t, drum_lane_abbr(TSEL, sl), 4);
             str_cpy(t + str_len(t), " ", 2);
             str_cpy(t + str_len(t), pg->title, sizeof t - 3u);
         }
@@ -495,13 +503,20 @@ static void mo_head(void)
                 str_cpy(t, TX_N_MODE[tessera.mode[song.sel] % TESS_ENG_COUNT], 8);
         }
 #if TESSERA_MIDI_ONLY
-        if (bat >= 0 && str_len(t) > (uint32_t)room / 6u && at[0]) {   /* (Tessera MIDI: the position gives way */
+        if (page_nf() == FAM_FX) {                      /* (the FX button's 15: the channel gives way first, the
+                                                         * position stays on every one; their titles fit beside it) */
+            if (bat >= 0 && str_len(t) > (uint32_t)room / 6u && sub[0]) {
+                room = right - (at[0] ? mo_tw(at) + 1 : 0);
+                sub[0] = 0;
+            }
+        } else if (bat >= 0 && str_len(t) > (uint32_t)room / 6u && at[0]) {   /* (Tessera MIDI: the position gives way */
             room = right - mo_tw(sub) - 4;              /* first, then the channel: tracks 5..8's bank takes room too) */
             at[0] = 0;
         }
         if (bat >= 0 && str_len(t) > (uint32_t)room / 6u) {
             room = right;
             sub[0] = 0;
+            at[0] = 0;
         }
 #else
         if (bat >= 0 && str_len(t) > (uint32_t)room / 6u) {   /* (beside the battery the title first: the engine gives */
@@ -2286,6 +2301,11 @@ static void mo_pic_midich(void)
         if (ch == MIDI_OUT_NONE) str_cpy(b, "OFF", sizeof b);
         else fmt_int(b, (int32_t)ch + 1);
         if (tessera.midi_tr[k]) midi_tr_text(b + str_len(b), tessera.midi_tr[k]);
+        if (tessera.rt[k].port && ch != MIDI_OUT_NONE) {   /* (its PORT: the device's name, as far as it fits) */
+            str_cpy(b + str_len(b), " ", 2);
+            str_cpy(b + str_len(b), tm_dev_nm[(tessera.rt[k].port - 1u) & 3u], sizeof b - str_len(b));
+        }
+        b[7] = 0;                                       /* (seven letters in its column) */
         mo_text(b, x + 18, y, ch == MIDI_OUT_NONE ? mo_tdim(k) : MO_TRK(k));
     }
     if (0)
@@ -2495,6 +2515,25 @@ static int mon_line(uint32_t i, char *b)
     return 1;
 }
 /* MONITOR: the newest event at the top; none yet: what it waits for. Drawn, it keeps watching */
+/* FX > DEVICES: each port, DEV 1..4, its device: playing (its name, ink), away (its VID:PID, kept for it), none */
+static void mo_pic_devs(void)
+{
+    uint32_t p, id, st, k, away = 0;
+    char b[20];
+    for (p = 0; p < 4u; p++) {
+        st = tm_dev(p, &id);
+        b[0] = (char)('1' + p), b[1] = ' ';
+        if (st == 2u) str_cpy(b + 2, tm_dev_nm[p], sizeof b - 2u);
+        else if (st) {                                  /* "2 AWAY 1209:0001" */
+            str_cpy(b + 2, "AWAY ", 6);
+            for (k = 0; k < 9u; k++) b[7 + k] = k == 4u ? ':' : "0123456789ABCDEF"[id >> (28u - 4u * (k - (k > 4u))) & 15u];
+            b[16] = 0;
+            away = 1;
+        } else str_cpy(b + 2, "--", 3);
+        mo_text(b, 2, 42 + (int32_t)p * 11, st == 2u ? MO_INK : MO_DIM);
+    }
+    mo_text(away ? "OCT- + KNOB: FORGET" : "KNOB: PICK A DEVICE", 2, 90, MO_DIM);
+}
 static void mo_pic_mon(void)
 {
     uint32_t r;
@@ -3215,6 +3254,10 @@ static void mo_picture(void)
         mo_pic_mon();
         return;
     }
+    if (pg->scope == SC_GLOBAL && pg->graph == GR_NONE && str_eq(pg->title, "DEVICES")) {
+        mo_pic_devs();
+        return;
+    }
 #endif
     if (pg->scope == SC_GLOBAL && pg->graph == GR_NONE && pg->id[0] == G_MIDI) {   /* MIDI IN: the channels */
         mo_pic_midiin();
@@ -3405,6 +3448,12 @@ static uint32_t mo_signature(void)
     if (cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "MONITOR"))   /* (each new event, and twice a second:
                                                          * the page drawn keeps MONITOR watching, mo_pic_mon) */
         h = (h ^ fm1_ms / 500u ^ (uint32_t)mon.w << 12) * 16777619u;
+    if ((cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "DEVICES")) || cur_page()->graph == GR_MIDICH)
+        for (uint32_t k = 0; k < 4u; k++) {             /* (DEVICES, MIDI OUT: a device came, went or moved; the PORTs) */
+            uint32_t id, st = tm_dev(k, &id);
+            h = (h ^ id ^ st << 30 ^ (uint8_t)tm_dev_nm[k][0] << 8 ^ (uint32_t)tessera.rt[k].port << 16 ^
+                 (uint32_t)tessera.rt[(k + 4u) % TESSERA_TRACKS].port << 20) * 16777619u;
+        }
 #endif
     if (cur_page()->scope == SC_GLOBAL && cur_page()->id[1] == G_INFO)   /* SYSTEM: the voices, the CPU */
         h = (h ^ voices_busy() ^ voice_budget() << 6 ^ song.cpu_q8 << 12 ^ song.cpu_peak_q8 << 22 ^

@@ -482,6 +482,69 @@ static void pages(void)
     ui.home = 1; frame();
 }
 
+/* FX > DEVICES and the names (usb_host.c uh_mid, params.c tm_dev_nm): PORT, THRU FROM and CLOCK TO say the device's
+ * name; MIDI OUT's sheet has each track's PORT; with the USB host built: KNOB k picks port k's device (a swap), OCT-
+ * held forgets an away one, the ports kept in the settings */
+static void devices(void)
+{
+    char v[16];
+    const char *u;
+    uint32_t taps, seen = 0, id;
+    reset();
+    song.sel = 0;
+    ui.home = 1; frame();
+    for (taps = 0; taps < 16u; taps++) {
+        press(B_FX);
+        if (!ui.home && str_eq(cur_page()->title, "DEVICES")) seen = 1;
+    }
+    CHECK(seen, "FX tapped: DEVICES in its walk");
+    CHECK(go("DEVICES"), "DEVICES shown");
+    CHECK(tm_dev(0, &id) == 0u && !id, "  nothing known: DEV 1 none");
+    str_cpy(tm_dev_nm[1], "DIGITONE", sizeof tm_dev_nm[1]);   /* (as uh_names leaves it, the Digitone in DEV 2) */
+    param_format(pid_desc(PID_TESS(TX_RT_PORT), 0), 2, v, &u);
+    CHECK(!strcmp(v, "DIGIT"), "  PORT 2 named as its device, as far as a knob's value fits: %s", v);
+    param_format(&GP[G_THRUFROM], 4, v, &u);
+    CHECK(!strcmp(v, "DIGIT"), "  THRU FROM 4 too: %s", v);
+    CHECK(go("MIDI OUT"), "MIDI OUT shown");
+    page_sheet_open();
+    CHECK(pop.on == POP_SHEET && sr.n == 12u && sr.pid[0] == PID_TESS(TX_RT_PORT) && sr.tr[3] == 3u,
+          "  OCT+: its sheet starts with each track's PORT (%u rows)", sr.n);
+    sr_v(v, 0);
+    tessera.rt[0].port = 2;
+    sr_v(v, 1);
+    sr_turn(0, 1);
+    CHECK(tessera.rt[0].port == 3u, "  turned there: T1's PORT on (%u)", tessera.rt[0].port);
+    pop_close();
+    tessera.rt[0].port = 0;
+    str_cpy(tm_dev_nm[1], "DEV 2", sizeof tm_dev_nm[1]);
+#if MELODEE_USB_HOST && UH_MULTI
+    {
+        persist_t ps = {0};
+        memset(uh_mid, 0, sizeof uh_mid);
+        uh_mid[0] = 0x12090001u, uh_mid[1] = 0x12090102u;   /* (two known, both away) */
+        CHECK(go("DEVICES"), "DEVICES again (the USB host built)");
+        CHECK(tm_dev(0, &id) == 1u && id == 0x12090001u, "  DEV 1 known, away");
+        turn(EN_K1, 1);
+        CHECK(uh_mid[0] == 0x12090102u && uh_mid[1] == 0x12090001u, "  KNOB 1 a detent: DEV 1 and DEV 2 swap");
+        turn(EN_K1, 1);
+        CHECK(uh_mid[0] == 0 && uh_mid[1] == 0x12090102u && uh_mid[2] == 0x12090001u,
+              "  another: DEV 1 takes DEV 3's (none), DEV 2 back as it was (%08x %08x %08x)", uh_mid[0], uh_mid[1], uh_mid[2]);
+        turn(EN_K1, -2);
+        CHECK(uh_mid[0] == 0x12090001u && uh_mid[1] == 0x12090102u && !uh_mid[2], "  back two: as at first");
+        settings_export(&ps);
+        memset(uh_mid, 0, sizeof uh_mid);
+        CHECK(settings_import(&ps, (int)sizeof ps) && uh_mid[0] == 0x12090001u && uh_mid[1] == 0x12090102u && !uh_mid[3],
+              "  kept in the settings (favorites row 1)");
+        octdn(1);
+        turn(EN_K2, 1);
+        octdn(0);
+        CHECK(uh_mid[0] && !uh_mid[1], "  OCT- held, KNOB 2: DEV 2 forgotten");
+        memset(uh_mid, 0, sizeof uh_mid);
+    }
+#endif
+    ui.home = 1; frame();
+}
+
 int main(void)
 {
     ui_power_on();
@@ -494,6 +557,7 @@ int main(void)
     ccmap();
     saved();
     pages();
+    devices();
     printf(fails ? "tm routing test: %d FAILED\n" : "tm routing test: ok\n", fails);
     return fails != 0;
 }

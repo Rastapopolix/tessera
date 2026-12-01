@@ -120,7 +120,12 @@ static const char *const TX_N_ARGATE[] = {"AUTO", "10%", "25%", "50%", "75%", "1
 static const char *const TX_N_CHBCH[] = {"SAME", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                          "14", "15", "16"};
 static const char *const TX_N_ETCELL[] = {"AUTO", "IN", "OUT", "FADE"};   /* (entries.c ET_G_*) */
+#if TESSERA_MIDI_ONLY
+static const char *const TX_N_RTPORT[] = {"ALL", tm_dev_nm[0], tm_dev_nm[1], tm_dev_nm[2], tm_dev_nm[3]};   /* (tessera.h
+                                                         * TESS_RT_PORTS; the devices' names: params.c tm_dev_nm) */
+#else
 static const char *const TX_N_RTPORT[] = {"ALL", "DEV 1", "DEV 2", "DEV 3", "DEV 4"};   /* (tessera.h TESS_RT_PORTS) */
+#endif
 static const char *const TX_N_RTCH[] = {"OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                         "14", "15", "16"};
 static const char *const TX_N_CRMODE[] = {"OFF", "PITCH", "GATE", "TRIG", "ENV", "LFO", "MOD", "CLOCK", "RESET"};
@@ -383,6 +388,7 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_CR_REF] = PD("REF", F_RTNOTE, 0, 127, 60),
     [TX_CR_IN1] = PE("IN 1", TX_N_CRIN, 0),
     [TX_CR_IN2] = PE("IN 2", TX_N_CRIN, 0),
+    [TX_DX_IN] = PD("IN", F_DXIN, 0, 127, 0),
     [TX_AR_NOTE] = PD("NOTE", F_ARNOTE, TESS_AS_REST, 24, 0),
     [TX_AR_RATCH] = PE("RATCH", TX_N_ARRAT, 0),
     [TX_AR_ACC] = PE("ACC", TX_N_ARACC, 0),
@@ -1259,6 +1265,9 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                   "the track). CLOCK: each rising edge a MIDI clock pulse from crow (MENU's clock in "
                                   "follows it at its PPQN: 4 for sixteenths). OFF: none. FX > CROW IN."),
     X_(TX_CR_IN2, "CROW INPUT 2", "As INPUT 1, for crow's input 2 (the mod source CROW 2). FX > CROW IN."),
+    X_(TX_DX_IN, "EXTRA PAD IN", "On a drum or ATLAS track, an extra pad X1 to X4 (SEQ > LANE, white keys 1 to 4): the "
+                                 "note in the steps it catches, beside the 8 lanes (a crash, another pad recorded from "
+                                 "MIDI IN). It goes out as NOTE (AUTO: the same) on CH. OFF: none."),
     X_(TX_AR_NOTE, "ARP STEP NOTE", "The step's offset, -24 to +24 semitones, added to the arp's note; all the way left: "
                                     "REST. ARP SEQ."),
     X_(TX_AR_RATCH, "ARP STEP RATCHET", "Plays the step's note 1 to 4 times in equal parts of it. ARP SEQ."),
@@ -1318,6 +1327,7 @@ _Static_assert(TXID_DL_NOTE == TX_DL_NOTE && TXID_DL_DIV == TX_DL_DIV && TXID_DL
 _Static_assert(TXID_AR_OCTM == TX_AR_OCTM && TXID_AR_LEN == TX_AR_LEN && TXID_AR_STEP == TX_AR_STEP &&
                TXID_AR_ACC == TX_AR_ACC, "ARP+, ARP SEQ: their ids (params.c)");
 static int dl_layer_on(void), ar_layer_on(void), rt_layer_on(void);   /* (ui_graph.c) */
+static int dx_on(void) { return song.sel < TESSERA_TRACKS && tessera.dl_sel[song.sel] >= TESS_DL_N; }   /* (LANE on X1..X4) */
 _Static_assert(TXID_RT_PORT == TX_RT_PORT && TXID_RT_SPCH == TX_RT_SPCH && TXID_RT_PROG == TX_RT_PROG &&
                TXID_RT_BANKL == TX_RT_BANKL && TXID_RT_SPLO == TX_RT_SPLO && TXID_RT_SPHI == TX_RT_SPHI &&
                TXID_RT_BANKM == TX_RT_BANKM, "ROUTE, PROGRAM: their ids (params.c)");
@@ -1326,6 +1336,9 @@ _Static_assert(TXID_CR_OUT == TX_CR_OUT && TXID_CR_MODE == TX_CR_MODE && TXID_CR
                "CROW, CROW IN: their ids (params.c)");
 static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc) */
 {
+    if (pg->scope == SC_TMTX && (pg->id[0] == TX_DL_NOTE || pg->id[0] == TX_DL_EUCL) && dx_on())   /* (an extra pad:
+                                                         * LANE NOTE CH IN, LANE+ nothing) */
+        return pg->id[0] == TX_DL_NOTE && (slot & 3u) < 3u ? ((slot & 3u) == 2u ? TX_DX_IN : pg->id[slot & 3u]) : 0xFFu;
     if (pg->scope == SC_TMTX && pg->id[0] == TX_AR_STEP && ar_layer_on())   /* (ARP SEQ, OCT- held: LEN, GATE) */
         return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_AR_GATE : TX_AR_LEN;
     if (pg->graph == GR_ARP && (slot & 3u) == 1u && song.sel < TESSERA_TRACKS && tessera.ar[song.sel].fast)

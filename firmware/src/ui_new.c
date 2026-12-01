@@ -16,7 +16,15 @@ static struct {
     uint8_t on;                                     /* 0 closed, 1 KEY, 2 ROLES */
     uint8_t root, scale, role[NTRK];
     int16_t bpm;
+#if CORE_TRACKS > 4
+    uint8_t base;                                   /* ROLES: the four tracks shown, 0 (1..4) or 4 (5..8): PRESETS */
+#endif
 } nw;
+#if CORE_TRACKS > 4 && TESSERA_MIDI_ONLY
+#define NW_BASE nw.base
+#else
+#define NW_BASE 0u
+#endif
 static int new_on(void) { return nw.on != 0; }
 static void new_close(void) { if (nw.on) { nw.on = 0; ui.new_active=0; ui.force = 1; } }
 static void new_open(void)
@@ -107,9 +115,15 @@ static void new_input(uint32_t oct, int home_tap)
             else if (k == 1u) nw.scale = (uint8_t)clamp((int32_t)nw.scale + (s > 0 ? 1 : -1), 0, SCALE_TOTAL - 1);
             else if (k == 2u) nw.bpm = (int16_t)clamp(nw.bpm + accel(EN_K1 + k, s, GP[G_BPM].max - GP[G_BPM].min), GP[G_BPM].min, GP[G_BPM].max);
         } else {
-            nw.role[k] = (uint8_t)clamp((int32_t)nw.role[k] + (s > 0 ? 1 : -1), 0, NR_N - 1);
+            nw.role[NW_BASE + k] = (uint8_t)clamp((int32_t)nw.role[NW_BASE + k] + (s > 0 ? 1 : -1), 0, NR_N - 1);
         }
     }
+#if CORE_TRACKS > 4 && TESSERA_MIDI_ONLY
+    {                                                   /* ROLES: PRESETS right 5-8, left 1-4 (as on HOME) */
+        int32_t s = panel_enc(EN_PRESET);
+        if (s && nw.on == 2 && nw.base != (s > 0 ? 4u : 0u)) { nw.base = (uint8_t)(s > 0 ? 4u : 0u); ui.force = 1; }
+    }
+#endif
     if (home_tap)
         new_close();
     else if (oct & 2u) {
@@ -236,6 +250,40 @@ static void mo_new(void)
             str_cpy(b + str_len(b), " BPM  4/4", 10);
             mo_textc(b, 60, 84, MO_DIM);
         } else {
+#if TESSERA_MIDI_ONLY
+            for (k = 0; k < NTRK && k < 4u; k++) {     /* (8 tracks: the bank's four, PRESETS) */
+                uint32_t r = nw.role[NW_BASE + k], kk, src = r ? new_role_sound(r, &kk) : USER_NONE;
+                int hot = ui.hot_t && ui.hot_col == k, on = r != 0u;
+                int32_t x = 1 + 30 * (int32_t)k;
+                char nm[16], tag[6], w[8];
+                b[0] = 'T', b[1] = (char)('1' + NW_BASE + k), b[2] = 0;
+                if (hot) mo_inv(b, x + 2, 12), mo_box(x - 1, 10, 30, 76, MO_INK);
+                else mo_text(b, x + 2, 12, MO_DIM);
+                mo_abbr(w, NR_NAME[r]);
+                mo_text(str_len(NR_NAME[r]) <= 4u ? NR_NAME[r] : w, x + 2, 26, on ? MO_INK : MO_DIM);
+#if TESSERA_MIDI_ONLY
+                (void)src; (void)kk; (void)nm; (void)tag;      /* (no sounds: the role alone, the user 2026-12-01) */
+                if (1) {
+#else
+                if (src == USER_NONE) {
+#endif
+                    str_cpy(nm, r || !template_used() ? "--" : "TEMPLATE", sizeof nm);
+                } else {
+                    entry_label(src, kk, tag, nm);
+                    mo_ascii(key, ENGINES[eng_idx(src_engine(src, kk))]->name, sizeof key);
+                    mo_cut(w, key, 4);
+                    mo_text(w, x + 2, 66, MO_DIM);
+                }
+#if !TESSERA_MIDI_ONLY
+                mo_word(w, nm, 0);
+                mo_text(w, x + 2, 42, on ? MO_INK : MO_DIM);
+                mo_word(w, nm, 1);
+                mo_text(w, x + 2, 52, on ? MO_INK : MO_DIM);
+#endif
+                if (k)
+                    mo_vl(x - 2, 12, 72, MO_DIM);
+            }
+#else
             for (k = 0; k < NTRK; k++) {
                 uint32_t kk, src = nw.role[k] ? new_role_sound(nw.role[k], &kk) : USER_NONE;
                 int hot = ui.hot_t && ui.hot_col == k, on = nw.role[k] != 0u;
@@ -246,7 +294,12 @@ static void mo_new(void)
                 else mo_text(b, x + 2, 12, MO_DIM);
                 mo_abbr(w, NR_NAME[nw.role[k]]);
                 mo_text(str_len(NR_NAME[nw.role[k]]) <= 4u ? NR_NAME[nw.role[k]] : w, x + 2, 26, on ? MO_INK : MO_DIM);
+#if TESSERA_MIDI_ONLY
+                (void)src; (void)kk; (void)nm; (void)tag;      /* (no sounds: the role alone, the user 2026-12-01) */
+                if (1) {
+#else
                 if (src == USER_NONE) {
+#endif
                     str_cpy(nm, nw.role[k] || !template_used() ? "--" : "TEMPLATE", sizeof nm);
                 } else {
                     entry_label(src, kk, tag, nm);
@@ -254,13 +307,16 @@ static void mo_new(void)
                     mo_cut(w, key, 4);
                     mo_text(w, x + 2, 66, MO_DIM);
                 }
+#if !TESSERA_MIDI_ONLY
                 mo_word(w, nm, 0);
                 mo_text(w, x + 2, 42, on ? MO_INK : MO_DIM);
                 mo_word(w, nm, 1);
                 mo_text(w, x + 2, 52, on ? MO_INK : MO_DIM);
+#endif
                 if (k)
                     mo_vl(x - 2, 12, 72, MO_DIM);
             }
+#endif
         }
         mo_box(2, 107, 32, 11, MO_DIM);                 /* the keys */
         mo_textc("BACK", 18, 109, MO_INK);
@@ -286,6 +342,9 @@ static void new_draw(void)
     const char *unit;
     for (k = 0; k < NTRK; k++)
         s = s * 33u + nw.role[k];
+#if TESSERA_MIDI_ONLY
+    s = s * 5u + NW_BASE;
+#endif
     if (ui.force)
         lcd_fill(0, H_HEAD, 240, 240 - H_HEAD, T_BG);
     draw_head();

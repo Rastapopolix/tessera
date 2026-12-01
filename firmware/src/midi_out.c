@@ -48,6 +48,48 @@ static uint32_t mo_port(uint32_t k)
     return k == NTRK ? mo_clk_port : 0u;
 }
 
+/* FX > DEVICES (ui_mono.c mo_pic_devs): the USB host's ports (usb_host.c uh_mid, kept in the settings). Port p's
+ * device: 2 playing, 1 known and away, 0 none; *id its VID:PID */
+static uint32_t tm_dev(uint32_t p, uint32_t *id)
+{
+#if MELODEE_USB_HOST && UH_MULTI
+    *id = uh_mid[p & 3u];
+    return uh_port_slot(p & 3u) < UH_DEVS ? 2u : *id ? 1u : 0u;
+#else
+    (void)p;
+    *id = 0;
+    return 0;
+#endif
+}
+/* KNOB k: port k's device, picked from the four ports' as they were when the knob was first turned (a detent a port
+ * on or back: port k and that one swap, the others stay); OCT- held (forget): an away device's port free again */
+static void tm_dev_knob(uint32_t k, int32_t s, int forget)
+{
+#if MELODEE_USB_HOST && UH_MULTI
+    static uint32_t was[UH_DEVS], t;
+    static uint8_t knob = 0xFFu, at;
+    uint32_t p, q, want[UH_DEVS];
+    k &= 3u;
+    if (!s) return;
+    if (forget) { uh_port_forget(k); return; }
+    if (knob != k || fm1_ms - t > 1500u) {              /* (a new turn: from the ports as they are) */
+        memcpy(was, uh_mid, sizeof was);
+        knob = (uint8_t)k;
+        at = 0;
+    }
+    t = fm1_ms;
+    at = (uint8_t)(((int32_t)at + s % (int32_t)UH_DEVS + (int32_t)UH_DEVS) % (int32_t)UH_DEVS);
+    memcpy(want, was, sizeof want);
+    want[k] = was[(k + at) % UH_DEVS], want[(k + at) % UH_DEVS] = was[k];
+    for (p = 0; p < UH_DEVS; p++)                       /* (the ports into that order, a swap at a time) */
+        if (uh_mid[p] != want[p])
+            for (q = p + 1u; q < UH_DEVS; q++)
+                if (uh_mid[q] == want[p]) { uh_port_swap(p, q); break; }
+#else
+    (void)k; (void)s; (void)forget;
+#endif
+}
+
 /* THRU (midi_control.c): TRACK's controllers, bend, pressure, programs on the track's channel to its PORT; RAW's */
 static void midi_thru_track(const track_t *t, uint32_t st, uint32_t d1, uint32_t d2)   /* (TRACK: not a note) */
 {
@@ -387,7 +429,7 @@ static uint32_t mo_delay_now(void)
     for (uint32_t k = 0; k < NTRK; k++)
         if (midi_out_channel(&trk[k]) != MIDI_OUT_NONE) {
             x = trk[k].p[P_MNUDGE];
-            if (k < TESSERA_TRACKS && drum_track(&trk[k]))   /* (a drum lane early: its track's NUDGE and its own) */
+            if (dl_track(&trk[k], k))               /* (a drum lane early: its track's NUDGE and its own) */
                 for (l = 0; l < (int32_t)TESS_DL_N; l++)
                     if (trk[k].p[P_MNUDGE] + tessera.dl[k][l].nudge < x) x = trk[k].p[P_MNUDGE] + tessera.dl[k][l].nudge;
             if (x < m) m = x;
@@ -676,6 +718,7 @@ static uint8_t mo_bend_n[NTRK], mo_bend_keep, mo_bent;  /* the note it bends + 1
  * its off (a flush, a note struck again) follows it there */
 static uint8_t mo_nch[NTRK][128] TM_POOL;
 static uint8_t mo_dln[TESSERA_TRACKS][TESS_DL_N];      /* each drum lane's note as its last on went out + 1 (0: none) */
+static uint8_t mo_dxn[TESSERA_TRACKS][TESS_DX_N];      /* .. each extra pad's */
 #define MO_CH(k, n) mo_nch[k][(n) & 127u]
 #define MO_CH_RE(k, n, ch) mo_nch[k][(n) & 127u]
 static uint8_t mo_rr[NTRK];                            /* ROUND: the channel to try first, from the track's */
@@ -693,13 +736,16 @@ static int mo_spread(const track_t *t, uint32_t k)     /* 1: SPREAD spreads the 
 static uint32_t mo_route(const track_t *t, uint32_t k, uint32_t note, uint32_t vel, uint32_t ch)
 {
     uint32_t n, i, j, used = 0;
-    if (ch < 16u && k < TESSERA_TRACKS && !drum_track(t)) {   /* ROUTE: VEL LAYER over SPLIT (the note as played) */
+    if (ch < 16u && (n = dl_lane(t, k, note)) < TESS_DL_N && tessera.dl[k][n].ch)   /* (a drum lane's CH) */
+        return tessera.dl[k][n].ch - 1u;
+    if (ch < 16u && (n = dx_pad(t, k, note)) < TESS_DX_N && tessera.dx[k][n].ch)    /* (an extra pad's) */
+        return tessera.dx[k][n].ch - 1u;
+    if (ch < 16u && k < TESSERA_TRACKS && !drum_track(t)) {   /* ROUTE: VEL LAYER over SPLIT (the note as played;
+                                                         * a lane's CH first) */
         const tess_rt_t *r = &tessera.rt[k];
         if (r->vl_at && r->vl_ch && vel >= r->vl_at) return r->vl_ch - 1u;
         if (r->sp_ch && note >= r->sp_lo && note <= 127u - r->sp_hi) return r->sp_ch - 1u;
     }
-    if (ch < 16u && (n = dl_lane(t, k, note)) < TESS_DL_N && tessera.dl[k][n].ch)   /* (a drum lane's CH) */
-        return tessera.dl[k][n].ch - 1u;
     if (ch >= 16u || k >= TESSERA_TRACKS || trk_vmode(t) != V_POLY || drum_track(t)) return ch;
     j = tessera.ch_bassch[k] && chord_out[k].bass;      /* (the bass not counted below) */
     if (j && chord_out[k].n && chord_out[k].note[0] == note) return tessera.ch_bassch[k] - 1u;
@@ -794,6 +840,10 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
         else if (!vel && mo_dln[k][chn]) note = mo_dln[k][chn] - 1u;
         if (vel) mo_dln[k][chn] = (uint8_t)(note + 1u);
         if (vel) dlms = tessera.dl[k][chn].nudge;
+    } else if ((chn = dx_pad(t, k, in)) < TESS_DX_N) {   /* an extra pad: its NOTE (its off: as its on went) */
+        if (vel && tessera.dx[k][chn].note) note = tessera.dx[k][chn].note;
+        else if (!vel && mo_dxn[k][chn]) note = mo_dxn[k][chn] - 1u;
+        if (vel) mo_dxn[k][chn] = (uint8_t)(note + 1u);
     }
 #endif
     bit = 1u << (note & 31u);

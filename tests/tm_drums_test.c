@@ -279,6 +279,147 @@ static void shot(const char *name)
 }
 
 /* SEQ > LANE, LANE+: on a drum track only; a black key picks the lane; the knobs edit it; OCT- held: COND, NUDGE */
+/* lanes on an ATLAS track that is not a drum track (T5, the user's EP-40 on tracks 5..8, 2026-12-01): each part on its
+ * lane's channel (kick 5, snare 6, hat 7, the fourth part 8), its NOTE; the lane pages show; MODE OFF: neither */
+static void atlas_lanes(void)
+{
+    track_t *t = &trk[4];
+    uint32_t i, seen = 0, other = 0, k5, s6, h7, f8;
+    setup();
+    memset(t->step, 0, sizeof t->step);
+    t->eng_req = ENGI_FM6;
+    t->p[P_SLEN] = 16; t->p[P_SDIV] = 2;
+    tessera_param_set(4, TX_MODE, TESS_ENG_GRIDS);
+    tessera.midi_ch[4] = 5;                             /* (the track's own channel: 5) */
+    tessera.dl[4][0].ch = 5; tessera.dl[4][1].ch = 6; tessera.dl[4][3].ch = 7; tessera.dl[4][5].ch = 8;
+    tessera.dl[4][5].note = 50;                         /* (the fourth part, a tom, as 50) */
+    play(64);
+    k5 = ons(4, KICK); s6 = ons(5, SNARE); h7 = ons(6, HAT); f8 = ons(7, 50);
+    for (i = 0; i < ln; i++)
+        if (is_on(i) && (((st(i) & 15u) != 4u && d1(i) == KICK) || ((st(i) & 15u) != 5u && d1(i) == SNARE) ||
+                         ((st(i) & 15u) != 6u && d1(i) == HAT) || d1(i) == 45u)) other++;
+    CHECK(k5 && s6 && h7 && !other && balanced(),
+          "ATLAS on T5 (not a drum track): kick on 5, snare on 6, hats on 7, tom as 50 on 8 (%u %u %u %u; elsewhere %u)",
+          k5, s6, h7, f8, other);
+    song.sel = 4;
+    for (i = 0; i < NPAGES; i++) seen += dl_page(&PAGES[i]) && page_visible(i);
+    CHECK(seen == 2u, "  T5 ATLAS: LANE and LANE+ show (%u)", seen);
+    tessera_param_set(4, TX_MODE, TESS_ENG_OFF);
+    for (i = 0, seen = 0; i < NPAGES; i++) seen += dl_page(&PAGES[i]) && page_visible(i);
+    CHECK(!seen && dl_lane(t, 4, KICK) == TESS_DL_N, "  T5 MODE OFF: no lane pages, its lanes do nothing");
+    song.sel = 0;
+    memset(tessera.midi_ch, 0, sizeof tessera.midi_ch);
+    lanes_off();
+}
+
+/* the extra pads X1..X4: a step's plain note (a crash) caught by IN, out as NOTE on CH, its off too; the white keys on
+ * LANE pick them, KNOB 1 NOTE, 2 CH, 3 IN; saved (TSP_DXTRA) */
+static uint32_t white_key(uint32_t place)               /* the key (0..26) of white key place p */
+{
+    for (uint32_t k = 0; k < 27u; k++) if (!key_black(k) && key_place(k) == place) return k;
+    return 0;
+}
+static void extra_pads(void)
+{
+    static uint8_t rec[TSP_MAX];
+    step_t *s;
+    uint32_t i, len;
+    setup();
+    hits(0, 0x0101u);                                  /* (kicks, and a crash on the first step) */
+    s = &trk[0].step[0];
+    s->note[0] = 49; s->n = 1;
+    play(16);
+    CHECK(ons(0, 49) == 1u && ons(0, KICK) == 2u, "X pads all OFF: the crash on the track's channel, as before");
+    tessera.dx[0][0] = (tess_dxpad_t){49, 60, 10};     /* X1: the crash as 60 on channel 10 */
+    play(16);
+    CHECK(ons(9, 60) == 1u && !ons(0, 49) && ons(0, KICK) == 2u && balanced(),
+          "X1 IN 49 NOTE 60 CH 10: the crash as 60 on 10, its off too; the kicks as before");
+    tessera.dx[0][0].note = 0;
+    play(16);
+    CHECK(ons(9, 49) == 1u, "  NOTE AUTO: as IN, 49 on 10");
+    tessera.dx[0][0] = (tess_dxpad_t){36, 70, 3};      /* (a lane's note: the lane keeps it) */
+    play(16);
+    CHECK(ons(0, KICK) == 2u && !ons(2, 70), "  IN on a lane's note (36): the lane keeps it");
+    memset(tessera.dx, 0, sizeof tessera.dx);
+    /* the pages: a white key picks X1..X4, LANE's KNOB 1 NOTE, 2 CH, 3 IN; LANE+ nothing */
+    song.sel = 0;
+    for (i = 0; i < NPAGES; i++)
+        if (str_eq(PAGES[i].title, "LANE")) { ui.home = 0; ui.page = (uint8_t)i; page_entered(); frame(); }
+    fm1_in.notes |= 1u << white_key(1); host_notes |= 1u << white_key(1); frame();
+    fm1_in.notes = 0; frame();
+    CHECK(tessera.dl_sel[0] == TESS_DL_N + 1u, "LANE: white key 2 picks X2 (%u)", tessera.dl_sel[0]);
+    turn(EN_K1, 62); turn(EN_K2, 11); turn(EN_K3, 51);
+    CHECK(tessera.dx[0][1].note == 62u && tessera.dx[0][1].ch == 11u && tessera.dx[0][1].in == 51u && !tessera.dx[0][0].in &&
+          !tessera.dl[0][1].note, "  KNOB 1 NOTE 62, 2 CH 11, 3 IN 51 (X2's; no lane touched)");
+    help_find(2);
+    CHECK(help.pid == PID_TESS(TX_DX_IN), "  KNOB 3's help: EXTRA PAD IN");
+    turn(EN_K4, 3);
+    CHECK(!tessera.dl[0][1].div, "  KNOB 4 nothing on an extra pad");
+    fm1_in.notes |= 1u << 1; host_notes |= 1u << 1; frame();   /* (a black key: back to a lane) */
+    fm1_in.notes = 0; frame();
+    CHECK(tessera.dl_sel[0] < TESS_DL_N, "  a black key: a lane again (%u)", tessera.dl_sel[0]);
+    len = (project_capture(&proj_scratch), proj_wire_gen++, tsp_pack(proj_wire_u.raw, &proj_scratch, 1));
+    memcpy(rec, proj_wire_u.raw, len);
+    memset(tessera.dx, 0, sizeof tessera.dx);
+    CHECK(len && tsp_valid(rec, len) && !project_restore_runtime(&proj_scratch) && (tsp_restore(rec), 1) &&
+          tessera.dx[0][1].in == 51u && tessera.dx[0][1].note == 62u && tessera.dx[0][1].ch == 11u && tsp_seen.at[TSP_DXTRA],
+          "saved and read back (TSP_DXTRA)");
+    memset(tessera.dx, 0, sizeof tessera.dx);
+    len = (project_capture(&proj_scratch), proj_wire_gen++, tsp_pack(proj_wire_u.raw, &proj_scratch, 1));
+    CHECK(len && tsp_valid(proj_wire_u.raw, len) && (tsp_restore(proj_wire_u.raw), 1) && !tsp_seen.at[TSP_DXTRA],
+          "  all OFF: no part");
+    ui.home = 1; frame();
+}
+
+/* NEW > ROLES: PRESETS shows tracks 5..8 (the user on tm10: only 1..4 could take a role); KNOB k then sets track 4 + k;
+ * creating gives T6 the DRUM engine */
+static void new_roles(void)
+{
+    ui.home = 1; frame();
+    new_open();
+    frame();
+    press(B_OCTUP);                                    /* KEY -> ROLES */
+    CHECK(nw.on == 2 && !nw.base, "NEW: ROLES shows tracks 1..4 first");
+    turn(EN_K1, 1);
+    CHECK(nw.role[0] == NR_DRUMS && !nw.role[4], "  KNOB 1: T1 DRUMS");
+    turn(EN_PRESET, 1);
+    CHECK(nw.base == 4u, "  PRESETS right: tracks 5..8");
+    turn(EN_K2, 1);
+    CHECK(nw.role[5] == NR_DRUMS && !nw.role[1], "  KNOB 2: T6 DRUMS (not T2)");
+    turn(EN_PRESET, -1);
+    CHECK(!nw.base, "  PRESETS left: 1..4 again");
+    nw.role[0] = NR_KEEP;
+    press(B_OCTUP);                                    /* CREATE */
+    CHECK(!nw.on && drum_track(&trk[5]), "  created: T6 is a drum track");
+    ui.home = 1; frame();
+}
+
+/* DRUM HIT's KNOB 2: the 8 lanes in the grid's order (BD SD CP CH OH TM RS CB), not the kit's 16 sounds (the user on
+ * tm9) */
+static void hit_lanes(void)
+{
+    track_t *t = &trk[0];
+    uint32_t l, ok = drum_sound_count(t) == NLANE, n;
+    setup();
+    for (l = 0; l < NLANE; l++)
+        ok &= drum_sound_note(t, l) == DRUM_LANE_NOTE[l] && drum_sound_of(t, DRUM_LANE_NOTE[l]) == l &&
+              !strcmp(drum_sound_name(t, l), drum_lane_name(t, l));
+    CHECK(ok, "DRUM HIT: 8 sounds, each a lane, its note and name (KICK SNARE CLAP HATCL HATOP TOM RIM BELL)");
+    song.sel = 0;
+    ui.drum_sound = 0;
+    {
+        uint32_t i;
+        for (i = 0; i < NPAGES; i++)
+            if (str_eq(PAGES[i].title, "DRUM HIT")) { ui.home = 0; ui.page = (uint8_t)i; page_entered(); frame(); }
+    }
+    for (n = 0; n < NLANE + 2u; n++) {                 /* KNOB 2 right: the lanes one by one, then it stops */
+        if (ui.drum_sound != (n < NLANE ? n : NLANE - 1u)) break;
+        turn(EN_K2, 1);
+    }
+    CHECK(n == NLANE + 2u && ui.drum_sound == NLANE - 1u, "  KNOB 2 walks BD SD CP CH OH TM RS CB in order, then stays on CB");
+    ui.home = 1; frame();
+}
+
 static int dt_go(const char *title)
 {
     for (uint32_t i = 0; i < NPAGES; i++)
@@ -360,7 +501,11 @@ int main(void)
     euclid();
     chance_ratch_cond();
     nudge();
+    atlas_lanes();
+    hit_lanes();
+    extra_pads();
     params();
+    new_roles();
     pages();
     saved();
     printf(fails ? "tm drums test: %d FAILED\n" : "tm drums test: ok\n", fails);

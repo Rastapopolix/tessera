@@ -97,22 +97,33 @@ static struct {
  * toggles: none is saved or restored), and TIMER5 (uh_poll) starts a transaction only when none of another device is
  * under way, writing FADDR when the next one is another device's. A device with an event for it goes first (its OUT,
  * and its IN with it: the same address); else the next device's IN is asked, as bulk (an interrupt endpoint's IN is
- * the same on the wire) with a NAK limit, so a quiet device hands the bus back within UH_NAK_RX frames. An OUT the
- * device NAKs past UH_NAK_TX frames hands it back too and goes again on its next turn (FIFO and toggle kept). The main
+ * the same on the wire). A quiet device's IN stays asked (as with one device) until something else needs the bus:
+ * another device's OUT or IN, or the main loop's control transfer; then, asked at least UH_RX_MS ago, it is called off
+ * (ReqPkt cleared, the FIFO flushed: a packet that came is read first) and the next turn starts. tm8 on the FM-1 (a
+ * Digitone, quiet while idle, with an EP-40): MUSB's NAK limit (RXINTERVAL on bulk) left the IN asked for good, the
+ * hub's control transfers then ran into it and the hub was lost, so the limit is not relied on (UH_NAK_RX / UH_NAK_TX
+ * 0: none, as the one-device code always had). An OUT the device NAKs past a NAK limit (if one is set) hands the bus
+ * back too and goes again on its next turn (FIFO and toggle kept). The main
  * loop's control transfers (a hot-plug's enumeration, the hub polls) take the SIE between turns (uh_sie_take), so the
  * devices already playing go on. A device that stalls, keeps failing, or takes no OUT for 500 ms is dropped alone
  * (uh_dev_reap); the others play on. Out: midi_out_q's events carry the devices each is for in their cable bits (4..7:
  * bit s device s; 0 all: midi_out.c mo_port), each device reading the queue at its own place (rk); an event leaves the
- * queue once every device passed it. In: each event's cable bits are its device's slot + 1. A slot is kept for the
- * device (VID:PID) while the host is on, so one plugged in again gets its number back */
+ * queue once every device passed it. In: each event's cable bits are its device's port + 1. The ports (DEV 1..4, what
+ * PORT, CLOCK TO and THRU FROM name) are not the slots: port p is the device uh_mid[p] (VID:PID) names, kept in the
+ * device's settings (settings_persist.c), so a device has its number whichever hub port it is in and after power-off
+ * (norns' SYSTEM > DEVICES > MIDI); a new one takes a port never used, else one whose device is away. FX > DEVICES
+ * swaps two ports or forgets one (uh_port_swap, uh_port_forget) */
 #define UH_DEVS 4u
 #ifndef UH_NAK_RX
-#define UH_NAK_RX 2u                                    /* RXINTERVAL / TXINTERVAL for bulk: a NAK limit of 2^(n-1) frames */
+#define UH_NAK_RX 0u                                    /* RXINTERVAL / TXINTERVAL for bulk: a NAK limit of 2^(n-1) frames;
+                                                         * 0 none (the FM-1 did not keep to one: tm8) */
 #endif
 #ifndef UH_NAK_TX
-#define UH_NAK_TX 4u
+#define UH_NAK_TX 0u
 #endif
+#define UH_RX_MS 1u                                     /* an IN asked this long (ms, at least) may be called off */
 #define UH_NAME 12u
+#define UH_NAME_READ 32u                                /* (the product string read this long, then fitted: uh_name_fit) */
 typedef struct {
     uint8_t addr;                                       /* 0: a free slot */
     uint8_t at;                                         /* where: hub h + 1 << 4 | its port (0: the root port) */
@@ -122,7 +133,9 @@ typedef struct {
     volatile uint8_t dead;                              /* TIMER5 -> main loop: drop it */
     uint8_t tx_err, rx_err;
     uint32_t rk, rk_end, tx_ms;                         /* its place in the queue; past the OUT under way; when loaded */
+    uint32_t rx_ms;                                     /* when its IN was asked */
     uint32_t id;                                        /* VID << 16 | PID */
+    uint8_t lp;                                         /* its port (DEV lp + 1: the cable bits it takes, in and out) */
     char name[UH_NAME + 1];                             /* its product string as capitals ("DIGITONE"), or "" */
 #if UH_CDC
     uint8_t cdc;                                        /* crow (USB serial): its OUT from crow.c's lines, not the queue */
@@ -141,7 +154,7 @@ static void crow_in(const uint8_t *b, uint32_t n);      /* crow.c: crow's text, 
 #else
 #define UH_MIDI_OUT(d) ((d).out_mps)
 #endif
-static uint32_t uh_mid[UH_DEVS];                        /* the device each slot had last (VID:PID, 0 none) */
+static uint32_t uh_mid[UH_DEVS];                        /* each port's device (VID:PID, 0 none): the settings' */
 static uint8_t uh_txb[UH_DEVS][64] __attribute__((aligned(4))), uh_rxb[UH_DEVS][68] __attribute__((aligned(4)));
 static uint8_t uh_cur = 0xFFu, uh_rr;                   /* the slot FADDR is set for (0xFF none); the next IN to ask */
 static volatile uint8_t uh_lock, uh_locked;             /* main loop: wants the SIE; TIMER5: nothing under way */
@@ -299,11 +312,11 @@ static void uh_ep_send(uint32_t e, void *p, uint32_t n)
 }
 
 /* a string descriptor (UTF-16) as up to UH_NAME capitals and digits, the rest as single spaces ("Digitone" DIGITONE) */
-static void uh_name(char *nm, const uint8_t *sd, uint32_t n)
+static void uh_name(char *nm, const uint8_t *sd, uint32_t n)   /* (up to UH_NAME_READ) */
 {
     uint32_t i, k = 0, c;
     if (n > sd[0]) n = sd[0];
-    for (i = 2; i + 1u < n && k < UH_NAME; i += 2u) {
+    for (i = 2; i + 1u < n && k < UH_NAME_READ; i += 2u) {
         c = (uint32_t)(sd[i] | sd[i + 1] << 8);
         if (c >= 'a' && c <= 'z') c -= 32u;
         if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) c = ' ';
@@ -312,6 +325,25 @@ static void uh_name(char *nm, const uint8_t *sd, uint32_t n)
     }
     while (k && nm[k - 1] == ' ') k--;
     nm[k] = 0;
+}
+
+/* a name longer than UH_NAME loses its first words while it has more ("ELEKTRON DIGITONE": DIGITONE, the maker's name
+ * first, the model last), then is cut; into d (UH_NAME + 1) */
+static void uh_name_fit(char *d, const char *nm)
+{
+    uint32_t n = 0, k;
+    while (nm[n]) n++;
+    for (k = 0; n > UH_NAME && k < n && nm[k] != ' '; k++)
+        ;
+    if (n > UH_NAME && k < n) nm += k + 1u;             /* (one word less) */
+    for (n = 0; nm[n]; n++) ;
+    if (n > UH_NAME && nm[0]) {                         /* (still long and another word: again) */
+        for (k = 0; k < n && nm[k] != ' '; k++) ;
+        if (k < n) nm += k + 1u;
+    }
+    for (k = 0; nm[k] && k < UH_NAME; k++) d[k] = nm[k];
+    while (k && d[k - 1] == ' ') k--;
+    d[k] = 0;
 }
 
 static void uh_mo_tail(void)                            /* the queue's end: the place of the device furthest behind */
@@ -354,31 +386,74 @@ static void uh_any(void)                                /* the host's summary: r
     uh_mo_tail();
 }
 
-/* a device configured at addr, at `at`, identity id: a slot (the one it had, else one never used, else any free) and
- * its endpoint started. Its slot + 1; 0: all four in use (it is left alone) */
+/* the device in port p (DEV p + 1), playing: its slot; UH_DEVS none */
+static uint32_t uh_port_slot(uint32_t p)
+{
+    uint32_t s;
+    for (s = 0; s < UH_DEVS && !(uh_d[s].addr && uh_d[s].lp == p); s++) ;
+    return s;
+}
+/* the ports' names for the pages (params.c tm_dev_nm): the device's while it plays, up to 8 letters, else DEV n */
+static void uh_names(void)
+{
+#if defined(TESSERA_MIDI_ONLY) && TESSERA_MIDI_ONLY
+    uint32_t p, s, k;
+    for (p = 0; p < UH_DEVS; p++) {
+        char *b = tm_dev_nm[p];
+        s = uh_port_slot(p);
+        if (s < UH_DEVS && uh_d[s].name[0]) {
+            for (k = 0; k < 8u && uh_d[s].name[k]; k++) b[k] = uh_d[s].name[k];
+            while (k && b[k - 1] == ' ') k--;
+        } else {
+            for (k = 0; k < 4u; k++) b[k] = "DEV "[k];
+            b[k++] = (char)('1' + p);
+        }
+        b[k] = 0;
+    }
+#endif
+}
+/* FX > DEVICES: ports a and b swap their devices (those playing at once); a port whose device is away forgets it */
+static void uh_port_swap(uint32_t a, uint32_t b)
+{
+    uint32_t s, t;
+    a %= UH_DEVS, b %= UH_DEVS;
+    t = uh_mid[a], uh_mid[a] = uh_mid[b], uh_mid[b] = t;
+    for (s = 0; s < UH_DEVS; s++)
+        if (uh_d[s].addr) uh_d[s].lp = (uint8_t)(uh_d[s].lp == a ? b : uh_d[s].lp == b ? a : uh_d[s].lp);
+    uh_names();
+}
+static void uh_port_forget(uint32_t p)
+{
+    if (uh_port_slot(p % UH_DEVS) == UH_DEVS) uh_mid[p % UH_DEVS] = 0;
+}
+
+/* a device configured at addr, at `at`, identity id: a free slot and its endpoint started, and a port (the one it had,
+ * else one never used, else one whose device is away). Its slot + 1; 0: all four in use (it is left alone) */
 static uint32_t uh_dev_add(uint8_t addr, uint8_t at, const uh_midi_t *m, uint32_t id, const char *nm, uint32_t cdc)
 {
-    uint32_t s, k, e;
+    uint32_t s, k, e, p = UH_DEVS;
     uh_dev_t *d = 0;
-    for (k = 0; k < 3u && !d; k++)
-        for (s = 0; s < UH_DEVS && !d; s++)
-            if (!uh_d[s].addr && (k == 0u ? id && uh_mid[s] == id : k == 1u ? !uh_mid[s] : 1))
-                d = &uh_d[s];
+    for (s = 0; s < UH_DEVS && !d; s++)
+        if (!uh_d[s].addr) d = &uh_d[s];
     if (!d) return 0;
+    for (k = 0; k < 3u && p == UH_DEVS; k++)
+        for (s = 0; s < UH_DEVS && p == UH_DEVS; s++)
+            if (uh_port_slot(s) == UH_DEVS && (k == 0u ? id && uh_mid[s] == id : k == 1u ? !uh_mid[s] : 1)) p = s;
     s = (uint32_t)(d - uh_d);
     e = s + 1u;
     uh_sie_take();
-    *d = (uh_dev_t){.addr = addr, .at = at, .in_ep = m->in_ep, .out_ep = m->out_ep, .id = id};
+    *d = (uh_dev_t){.addr = addr, .at = at, .in_ep = m->in_ep, .out_ep = m->out_ep, .id = id, .lp = (uint8_t)p};
     d->out_mps = (uint8_t)(m->out_ep ? (m->out_mps < 64u ? m->out_mps : 64u) : 0u);
     d->rk = d->rk_end = mo_w;                           /* (what is queued already is not its) */
-    for (k = 0; nm[k] && k < UH_NAME; k++) d->name[k] = nm[k];
+    uh_name_fit(d->name, nm);
 #if UH_CDC
     d->cdc = (uint8_t)cdc;
     if (cdc) uh_crow = (uint8_t)e;
 #else
     (void)cdc;
 #endif
-    uh_mid[s] = id;
+    uh_mid[p] = id;
+    uh_names();
     sie_wr(S_INDEX, e);
     uh_ep_bufs(e, uh_txb[s], uh_rxb[s]);
     if (m->in_ep) {
@@ -417,6 +492,7 @@ static void uh_dev_drop(uint32_t s)
 #endif
     uh_d[s].addr = 0;
     uh_d[s].busy = uh_d[s].held = uh_d[s].dead = 0;
+    uh_names();
     uh_any();
     midi_in_overflow = 1;
     uh_sie_give();
@@ -450,8 +526,8 @@ static void uh_dev_reap(void)                           /* main loop: the device
  * 1 taken */
 static int uh_dev_found(uint8_t addr, uint8_t mps, uint8_t at, const uh_midi_t *m, uint32_t cdc)
 {
-    uint8_t dd[18], sd[2 + 2 * UH_NAME];
-    char nm[UH_NAME + 1] = "";
+    uint8_t dd[18], sd[2 + 2 * UH_NAME_READ];
+    char nm[UH_NAME_READ + 1] = "";
     uint32_t id = 0;
     int r;
     if (uh_ctl(addr, 0x80, 6, 0x0100, 0, 18, dd, mps) >= 18) {   /* GET_DESCRIPTOR(device), whole */
@@ -829,7 +905,7 @@ static int uh_diag_line(uint32_t i, char *b)
         if (!uh_d[h].addr) continue;
         if (i == n++) {
             d = uh_put(b, "DEV ");
-            *d++ = (char)('1' + h);
+            *d++ = (char)('1' + uh_d[h].lp);
             *d++ = ' ';
             uh_put(d, uh_d[h].name[0] ? uh_d[h].name : "MIDI");
             return 1;
@@ -890,6 +966,7 @@ static void uh_session_end(void)
 #if UH_MULTI
     for (uint32_t s = 0; s < UH_DEVS; s++)              /* (every device: their slots wait for them) */
         uh_d[s].addr = uh_d[s].busy = uh_d[s].held = uh_d[s].dead = 0;
+    uh_names();
 #if UH_CDC
     uh_crow = 0;
 #endif
@@ -1021,7 +1098,6 @@ static void uh_task(uint32_t now)
             uh.on = 1;
             uh.tries = 0;
 #if UH_MULTI
-            memset(uh_mid, 0, sizeof uh_mid);           /* (the slots kept for their devices while the host is on) */
 #endif
             uh_host_up();
             uh.retry_ms = now;
@@ -1126,13 +1202,14 @@ static void uh_fail(void)
 static int uh_out_wants(uh_dev_t *d, uint32_t s)
 {
     uint32_t c;
+    (void)s;                                            /* (its port, d->lp, picks its events) */
     if (d->held) return 1;
 #if UH_CDC
     if (d->cdc) return crow_wants();
 #endif
     while (d->rk != mo_w) {
         c = midi_out_q[d->rk % MQ] >> 4 & 15u;
-        if (!c || c >> s & 1u) return 1;
+        if (!c || c >> d->lp & 1u) return 1;
         d->rk++;
     }
     return 0;
@@ -1156,7 +1233,7 @@ static void uh_out_load(uh_dev_t *d, uint32_t s)
             p = midi_out_q[i % MQ];
             c = p >> 4 & 15u;
             i++;
-            if (c && !(c >> s & 1u)) continue;
+            if (c && !(c >> d->lp & 1u)) continue;
             p &= ~0xF0u;
             b[n] = (uint8_t)p;
             b[n + 1] = (uint8_t)(p >> 8);
@@ -1211,7 +1288,7 @@ static void uh_mdone(uh_dev_t *d, uint32_t s)
                     p = uh_midi_ok((uint32_t)uh_rxb[s][i] | (uint32_t)uh_rxb[s][i + 1] << 8 |
                                    (uint32_t)uh_rxb[s][i + 2] << 16 | (uint32_t)uh_rxb[s][i + 3] << 24);
                     if (p) {
-                        midi_enqueue(p | (s + 1u) << 4, 1u);   /* (its device in the cable bits) */
+                        midi_enqueue(p | (uh_d[s].lp + 1u) << 4, 1u);   /* (its port in the cable bits) */
                         uh.events++;
                     }
                 }
@@ -1248,7 +1325,20 @@ static void uh_turn(uint32_t s, uint32_t out)
     if (d->in_ep) {                                     /* (its IN too: the same address) */
         sie_wr(S_RXCSR1, 0x20u);                        /* ReqPkt */
         d->busy |= 2u;
+        d->rx_ms = fm1_ms;
     }
+}
+
+/* another device than s wants the bus: an OUT waits for it, or it has an IN to ask */
+static int uh_others(uint32_t s)
+{
+    uint32_t k;
+    for (k = 0; k < UH_DEVS; k++) {
+        uh_dev_t *d = &uh_d[k];
+        if (k == s || !d->addr || d->dead) continue;
+        if (d->in_ep || (d->out_mps && uh_out_wants(d, k))) return 1;
+    }
+    return 0;
 }
 
 static void uh_poll(void)                               /* TIMER5: the devices' turns */
@@ -1270,12 +1360,18 @@ static void uh_poll(void)                               /* TIMER5: the devices' 
     uh_mo_tail();
     if (busy) {                                         /* (on the bus: only that device's OUT may join its IN) */
         s = uh_cur;
-        if (s < UH_DEVS && !uh_lock && uh_d[s].busy == 2u && uh_d[s].out_mps && !uh_d[s].dead &&
-            uh_out_wants(&uh_d[s], s)) {
+        if (s >= UH_DEVS || uh_d[s].busy != 2u || uh_d[s].dead) return;
+        if (!uh_lock && uh_d[s].out_mps && (!uh_d[s].held || !uh_others(s)) && uh_out_wants(&uh_d[s], s)) {   /* (one
+                                                         * NAKed: again, alone; else its next turn) */
             sie_wr(S_INDEX, s + 1u);
             uh_out_load(&uh_d[s], s);
+            return;
         }
-        return;
+        if (fm1_ms - uh_d[s].rx_ms < UH_RX_MS || (!uh_lock && !uh_others(s))) return;
+        sie_wr(S_INDEX, s + 1u);                        /* its IN, quiet: called off, the bus for the others */
+        sie_wr(S_RXCSR1, 0x10u);                        /* (ReqPkt cleared, the FIFO flushed) */
+        sie_wr(S_RXCSR1, 0);
+        uh_d[s].busy = 0;
     }
     if (uh_lock) {                                      /* the main loop's control transfer */
         uh_locked = 1;
