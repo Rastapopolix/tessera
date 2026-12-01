@@ -1180,6 +1180,16 @@ static void edit_param(uint32_t slot, int32_t steps)
         ui.force = 1;
         return;
     }
+#if TESSERA_MIDI_ONLY
+    if (tm_devs_page()) {                           /* DEVICES: KNOB k port k's device, a port a detent; OCT- held: an
+                                                     * away device forgotten (midi_out.c tm_dev_knob) */
+        int forget = oct_dn_only();
+        tm_dev_knob(slot, steps, forget);
+        if (forget) oct_eat |= 1u;                      /* (its release is no OCT-) */
+        ui.force = 1;
+        return;
+    }
+#endif
     if (pg->graph == GR_MIDICH && midi_layer_on()) {   /* MIDI OUT, OCT- held: KNOB k track k's TRANSPOSE, a semitone a
                                                         * detent (SOUND, DRUM MAP: the MIDI OUT sheet) */
         if (slot < UI_NT)                               /* (8 tracks: the selected track's bank) */

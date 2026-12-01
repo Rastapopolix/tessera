@@ -48,6 +48,48 @@ static uint32_t mo_port(uint32_t k)
     return k == NTRK ? mo_clk_port : 0u;
 }
 
+/* FX > DEVICES (ui_mono.c mo_pic_devs): the USB host's ports (usb_host.c uh_mid, kept in the settings). Port p's
+ * device: 2 playing, 1 known and away, 0 none; *id its VID:PID */
+static uint32_t tm_dev(uint32_t p, uint32_t *id)
+{
+#if MELODEE_USB_HOST && UH_MULTI
+    *id = uh_mid[p & 3u];
+    return uh_port_slot(p & 3u) < UH_DEVS ? 2u : *id ? 1u : 0u;
+#else
+    (void)p;
+    *id = 0;
+    return 0;
+#endif
+}
+/* KNOB k: port k's device, picked from the four ports' as they were when the knob was first turned (a detent a port
+ * on or back: port k and that one swap, the others stay); OCT- held (forget): an away device's port free again */
+static void tm_dev_knob(uint32_t k, int32_t s, int forget)
+{
+#if MELODEE_USB_HOST && UH_MULTI
+    static uint32_t was[UH_DEVS], t;
+    static uint8_t knob = 0xFFu, at;
+    uint32_t p, q, want[UH_DEVS];
+    k &= 3u;
+    if (!s) return;
+    if (forget) { uh_port_forget(k); return; }
+    if (knob != k || fm1_ms - t > 1500u) {              /* (a new turn: from the ports as they are) */
+        memcpy(was, uh_mid, sizeof was);
+        knob = (uint8_t)k;
+        at = 0;
+    }
+    t = fm1_ms;
+    at = (uint8_t)(((int32_t)at + s % (int32_t)UH_DEVS + (int32_t)UH_DEVS) % (int32_t)UH_DEVS);
+    memcpy(want, was, sizeof want);
+    want[k] = was[(k + at) % UH_DEVS], want[(k + at) % UH_DEVS] = was[k];
+    for (p = 0; p < UH_DEVS; p++)                       /* (the ports into that order, a swap at a time) */
+        if (uh_mid[p] != want[p])
+            for (q = p + 1u; q < UH_DEVS; q++)
+                if (uh_mid[q] == want[p]) { uh_port_swap(p, q); break; }
+#else
+    (void)k; (void)s; (void)forget;
+#endif
+}
+
 /* THRU (midi_control.c): TRACK's controllers, bend, pressure, programs on the track's channel to its PORT; RAW's */
 static void midi_thru_track(const track_t *t, uint32_t st, uint32_t d1, uint32_t d2)   /* (TRACK: not a note) */
 {

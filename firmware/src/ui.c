@@ -402,16 +402,20 @@ static int arp_page(uint32_t i)
 }
 #if TESSERA_MIDI_ONLY
 /* the FX button's pages in Tessera MIDI (tm_midi_pages), in turn; their place in it + 1, 0: not one */
-#define TM_FX_N 15u
+#define TM_FX_N 16u
 static uint32_t tm_fx_at(uint32_t i)
 {
     static const char *const ORDER[TM_FX_N] = {"ECHO", "FEEL", "VELOCITY", "PITCH", "TIMING", "CHANNELS", "ROUTE",
-                                               "PROGRAM", "CROW", "CROW IN", "MIDI OUT", "MIDI IN", "THRU", "MONITOR",
-                                               "LOOPBACK"};
+                                               "PROGRAM", "CROW", "CROW IN", "DEVICES", "MIDI OUT", "MIDI IN", "THRU",
+                                               "MONITOR", "LOOPBACK"};
     uint32_t j;
     for (j = 0; i < NPAGES && j < TM_FX_N; j++)
         if (str_eq(PAGES[i].title, ORDER[j]) && PAGES[i].fam == FAM_GLO) return j + 1u;
     return 0;
+}
+static int tm_devs_page(void)                           /* FX > DEVICES open (its knobs, columns, picture) */
+{
+    return !ui.home && !ui.menu && cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "DEVICES");
 }
 static uint32_t tm_fx_pages(uint8_t *pg)
 {

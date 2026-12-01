@@ -1175,6 +1175,18 @@ static void draw_columns_(void)
         draw_column(3, "NOW", w3, "", T_DIM, -1, ICON_NONE);
         return;
     }
+#if TESSERA_MIDI_ONLY
+    if (tm_devs_page()) {                               /* DEVICES: each port's device (its name playing; AWAY) */
+        static const char *const NAME[4] = {"DEV 1", "DEV 2", "DEV 3", "DEV 4"};
+        for (uint32_t k = 0; k < 4u; k++) {
+            uint32_t id, st = tm_dev(k, &id);
+            char w[6];
+            str_cpy(w, tm_dev_nm[k], sizeof w);         /* (five letters, as any knob's name: the picture has more) */
+            draw_column(k, NAME[k], st == 2u ? w : st ? "AWAY" : "--", "", st == 2u ? VAL(k) : T_DIM, -1, ICON_NONE);
+        }
+        return;
+    }
+#endif
     if (cur_page()->graph == GR_MIDICH && midi_layer_on()) {   /* MIDI OUT, OCT- held: each track's TRANSPOSE */
         static const char *const NAME[TESSERA_TRACKS] = {"TRACK 1", "TRACK 2", "TRACK 3", "TRACK 4"
 #if CORE_TRACKS > 4
