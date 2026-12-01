@@ -69,6 +69,13 @@ static int16_t settings_ppqn;                      /* G_PPQN as last used (proje
 #define THRU_TAG 0x7Eu
 #define CLKTO_TAG 0xD0u
 static uint8_t settings_thru[4] = {THRU_TRACK, 0, 0, 0};
+#if MELODEE_USB_HOST && UH_MULTI
+/* the USB host's ports (usb_host.c uh_mid: DEV 1..4's devices, VID:PID): favorites.factory[1] (DIGITAL's, retired:
+ * no engine's stars) byte 8 DEVS_TAG, bytes 12..27 the four, low byte first. Untagged: none known (the devices take
+ * the ports as they come, as before). Older firmware keeps them with the favorites, unread */
+#define DEVS_TAG 0xD5u
+static uint32_t settings_devs[UH_DEVS];                 /* as last saved (project.c glo_poll: uh_mid changed) */
+#endif
 #endif
 /* Retired DIGITAL row, outside all live preset/settings bits. Kept by older
  * Melodee builds along with the other favorites; no layout or magic change. */
@@ -150,6 +157,14 @@ static int settings_import(persist_t *p, int n)
         mo_clk_port = (uint8_t)((u[23] & 0xF0u) == CLKTO_TAG && (u[23] & 15u) && (u[23] & 15u) <= 4u ?
                                 1u << ((u[23] & 15u) - 1u) : 0u);
     }
+#if MELODEE_USB_HOST && UH_MULTI
+    {
+        const uint8_t *u = p->favorites.factory[1];
+        for (uint32_t k = 0; k < UH_DEVS; k++)
+            uh_mid[k] = settings_devs[k] = u[8] != DEVS_TAG ? 0u : (uint32_t)u[12 + 4 * k] | (uint32_t)u[13 + 4 * k] << 8 |
+                                                              (uint32_t)u[14 + 4 * k] << 16 | (uint32_t)u[15 + 4 * k] << 24;
+    }
+#endif
 #endif
     settings.magic = SETTINGS_MAGIC;
     settings.palette = palette_from_stored(p->palette);
@@ -242,6 +257,13 @@ static void settings_export(persist_t *p)
     p->favorites.factory[8][18] = THRU_TAG;
     for (uint32_t k = 0; k < 4u; k++) p->favorites.factory[8][19 + k] = settings_thru[k];
     p->favorites.factory[8][23] = (uint8_t)(CLKTO_TAG | (mo_clk_port ? (uint32_t)__builtin_ctz(mo_clk_port) + 1u : 0u));
+#if MELODEE_USB_HOST && UH_MULTI
+    p->favorites.factory[1][8] = DEVS_TAG;
+    for (uint32_t k = 0; k < UH_DEVS; k++) {
+        settings_devs[k] = uh_mid[k];
+        for (uint32_t b = 0; b < 4u; b++) p->favorites.factory[1][12 + 4 * k + b] = (uint8_t)(uh_mid[k] >> 8 * b);
+    }
+#endif
 #endif
     p->ext.usb_off=(p->ext.usb_off&3u)|(settings_budget!=VOICE_BUDGET_DEFAULT?WORK_BUDGET_TAG|((uint32_t)settings_budget<<8):0u);
     p->ext.boot = settings_boot;

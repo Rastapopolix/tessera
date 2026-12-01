@@ -120,7 +120,12 @@ static const char *const TX_N_ARGATE[] = {"AUTO", "10%", "25%", "50%", "75%", "1
 static const char *const TX_N_CHBCH[] = {"SAME", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                          "14", "15", "16"};
 static const char *const TX_N_ETCELL[] = {"AUTO", "IN", "OUT", "FADE"};   /* (entries.c ET_G_*) */
+#if TESSERA_MIDI_ONLY
+static const char *const TX_N_RTPORT[] = {"ALL", tm_dev_nm[0], tm_dev_nm[1], tm_dev_nm[2], tm_dev_nm[3]};   /* (tessera.h
+                                                         * TESS_RT_PORTS; the devices' names: params.c tm_dev_nm) */
+#else
 static const char *const TX_N_RTPORT[] = {"ALL", "DEV 1", "DEV 2", "DEV 3", "DEV 4"};   /* (tessera.h TESS_RT_PORTS) */
+#endif
 static const char *const TX_N_RTCH[] = {"OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                         "14", "15", "16"};
 static const char *const TX_N_CRMODE[] = {"OFF", "PITCH", "GATE", "TRIG", "ENV", "LFO", "MOD", "CLOCK", "RESET"};

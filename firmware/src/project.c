@@ -684,6 +684,14 @@ static void glo_poll(void)
             dirty = 1;
             t = fm1_ms;
         }
+#if MELODEE_USB_HOST && UH_MULTI
+    if (memcmp(settings_devs, uh_mid, sizeof uh_mid)) {   /* (a new device took a port, DEVICES moved one: saved when
+                                                         * stopped, settings_store copies them) */
+        memcpy(settings_devs, uh_mid, sizeof uh_mid);
+        dirty = 1;
+        t = fm1_ms;
+    }
+#endif
 #endif
     if (dirty && fm1_ms - t > 1500u && !song.playing && !seq_counting() && !momentary.active) {
         dirty = 0;

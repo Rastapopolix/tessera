@@ -995,6 +995,7 @@ static void test_host_output_multi(int via_hub)
 static void test_several(void)
 {
     uint32_t a1, a2, a3;
+    memset(uh_mid, 0, sizeof uh_mid);                   /* (a unit that never had a device: no ports known) */
     connect(HUB);
     dev[HUB].port_dev[1] = 0;
     dev[HUB].port_dev[2] = KBD2 + 1;                    /* port 2 KBD2, port 3 the keyboard */
@@ -1047,32 +1048,82 @@ static void test_several(void)
     got_clear();
     assert(midi_track_emit(0x643C9009u)); pump(10);
     assert(got_n[a2] == 1);
-    /* a hot-plug while DEV 2 plays: a slot never used (3), DEV 2's notes go on during the enumeration */
+    /* a hot-plug while DEV 2 plays: the free slot (DEV 1's), a port never used (DEV 3); DEV 2's notes go on during the
+     * enumeration */
     dev[HUB].port_dev[4] = KBD3 + 1;
-    dev[HUB].port_chg[4] |= 1;
+    dev[HUB].port_dev[2] = 0;                           /* (DEV 1 off the hub meanwhile) */
     got_clear();
-    for (int k = 0; k < 40 && !uh_d[2].addr; k++) { assert(midi_track_emit(0x643C9029u)); tick_main(1); }
+    for (int k = 0; k < 40 && !uh_d[0].addr; k++) {
+        if (k == 1) dev[HUB].port_chg[4] |= 1;
+        assert(midi_track_emit(0x643C9029u));
+        tick_main(1);
+    }
     a3 = dev[KBD3].addr;
-    assert(uh_d[2].addr == a3 && a3 == 5 && uh.msg == UH_MSG_MIDI && got_n[a2] > 0 && !faddr_moves_busy);
-    assert(!strcmp(uh_d[2].name, "DIGITONE"));          /* ("Elektron Digitone": the model) */
+    assert(uh_d[0].addr == a3 && uh_d[0].lp == 2 && a3 == 5 && uh.msg == UH_MSG_MIDI && got_n[a2] > 0 && !faddr_moves_busy);
+    assert(!strcmp(uh_d[0].name, "DIGITONE"));          /* ("Elektron Digitone": the model) */
+    assert(scan_has("DEV 3 DIGITONE"));
     uh.msg = 0;
     pump(10);
     assert(mo_r == mo_w);
-    /* DEV 1 plugged in again: its own slot back */
+    /* DEV 1 plugged in again: its own port back (in the free slot) */
     dev[KBD2].nak_out = 0;
+    dev[HUB].port_dev[2] = KBD2 + 1;
     dev[HUB].port_chg[2] |= 1;
     tick_main(30);
-    assert(uh_d[0].addr == a1 && uh_d[0].id == (0x1209u << 16 | (0x100u + KBD2)) && !faddr_moves_busy);
+    assert(uh_d[2].addr == a1 && uh_d[2].lp == 0 && uh_d[2].id == (0x1209u << 16 | (0x100u + KBD2)) && !faddr_moves_busy);
     uh.msg = 0;
     /* one unplugged from the hub: dropped by its port's change, the others kept */
     dev[HUB].port_dev[3] = 0;
     dev[HUB].port_en[3] = 0;
     dev[HUB].port_chg[3] |= 1;
     tick_main(30);
-    assert(!uh_d[1].addr && uh_d[0].addr == a1 && uh_d[2].addr == a3 && uh.run);
+    assert(!uh_d[1].addr && uh_d[2].addr == a1 && uh_d[0].addr == a3 && uh.run);
     uh.want = 0; uh_task(fm1_ms); uh.msg = 0; midi_in_overflow = 0;
 
-    /* five devices: four slots (EP1..EP4), the fifth left alone */
+    /* the ports kept (the settings' uh_mid): the host on again with the hub's ports the other way round, the devices
+     * come in another order and still each has its DEV n; the cable bits are the port's, in and out */
+    assert(uh_mid[0] == (0x1209u << 16 | (0x100u + KBD2)) && uh_mid[1] == (0x1209u << 16 | 1u) &&
+           uh_mid[2] == (0x1209u << 16 | (0x100u + KBD3)) && !uh_mid[3]);
+    connect(HUB);
+    memset(dev[HUB].port_dev, 0, sizeof dev[HUB].port_dev);
+    dev[HUB].port_dev[1] = KBD + 1;                     /* (the keyboard, DEV 2, first now; then DEV 1) */
+    dev[HUB].port_dev[2] = KBD2 + 1;
+    host_on();
+    assert(enumerate());
+    a1 = dev[KBD2].addr; a2 = dev[KBD].addr;
+    assert(uh_d[0].addr == a2 && uh_d[0].lp == 1 && uh_d[1].addr == a1 && uh_d[1].lp == 0);
+    assert(scan_has("DEV 2 DIGITONE") && scan_has("DEV 1 ANA SYNTH 2"));
+    got_clear();
+    assert(midi_track_emit(0x643D9019u));               /* DEV 1 only: KBD2, in slot 1 */
+    assert(midi_track_emit(0x643E9029u));               /* DEV 2 only: the keyboard, in slot 0 */
+    pump(20);
+    assert(got_n[a1] == 1 && got[a1][0] == 0x643D9009u && got_n[a2] == 1 && got[a2][0] == 0x643E9009u);
+    mi_r = mi_w;
+    push_to(KBD, 0x643C9009u);
+    pump(30);
+    assert(mi_w - mi_r == 1 && midi_in_q[mi_r % MQ] == 0x643C9029u);   /* (in from DEV 2: its port in the cable bits) */
+    mi_r = mi_w;
+    /* FX > DEVICES: DEV 1 and DEV 2 swap, playing: at once, out and in */
+    uh_port_swap(0, 1);
+    assert(uh_d[0].lp == 0 && uh_d[1].lp == 1 && uh_mid[0] == (0x1209u << 16 | 1u));
+    got_clear();
+    assert(midi_track_emit(0x643D9019u));               /* DEV 1 now the keyboard */
+    pump(20);
+    assert(got_n[a2] == 1 && !got_n[a1]);
+    push_to(KBD, 0x643C9009u);
+    pump(30);
+    assert(mi_w - mi_r == 1 && midi_in_q[mi_r % MQ] == 0x643C9019u);
+    mi_r = mi_w;
+    /* forget: not a port whose device plays; DEV 3's (away) yes, and a new device takes the first free port */
+    uh_port_forget(0);
+    assert(uh_mid[0]);
+    uh_port_forget(2);
+    assert(!uh_mid[2]);
+    uh.want = 0; uh_task(fm1_ms); uh.msg = 0; midi_in_overflow = 0;
+    assert(uh_mid[0] && uh_mid[1]);                     /* (the host off: the ports stay theirs) */
+
+    /* five devices: four slots (EP1..EP4), the fifth left alone (a fresh unit: the ports in the slots' order) */
+    memset(uh_mid, 0, sizeof uh_mid);
     connect(HUB);
     memset(dev[HUB].port_dev, 0, sizeof dev[HUB].port_dev);
     dev[HUB].port_dev[1] = HUB2 + 1;

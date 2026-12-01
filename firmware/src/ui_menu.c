@@ -572,7 +572,7 @@ static const char *menu_value(uint32_t i, char *b, uint32_t size)
 #endif
 #if TESSERA_MIDI_ONLY
     if (i == MI_CLOCK_TO)                               /* (the USB host's devices: midi_out.c mo_clk_port) */
-        value = (const char *const[]){"ALL", "DEV 1", "DEV 2", "DEV 3", "DEV 4"}[mo_clk_port ? __builtin_ctz(mo_clk_port) + 1 : 0];
+        value = mo_clk_port ? tm_dev_nm[__builtin_ctz(mo_clk_port) & 3] : "ALL";   /* (the device's name: uh_names) */
 #endif
     if (i == MI_CC_IN) value = settings_cc_off ? "OFF" : "ON";
     if (i == MI_MIDI_LEARN && mlearn_ask) return "FORGET? OCT+";   /* (KNOB 2 left: OCT+ forgets them all) */
