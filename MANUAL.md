@@ -3146,6 +3146,8 @@ The web editor only reads the FM-1 until you tick **Edit the FM-1** (beside **Di
 nothing, and a change made in the editor before then is not sent (the editor says so and shows the FM-1's value again).
 Ticking it offers a **Complete backup** first. It is off again at every connection.
 
+**Going back to the official firmware:** Tessera can overwrite the official firmware's radio calibration when it saves user presets U33 to U64 (or, in Tessera MIDI, a very long project in slot C or D). Tessera never uses it, but back on the official firmware its Bluetooth MIDI may not work as well. Your music and settings are not affected.
+
 Each slot keeps its last two saves. If the newest is ever damaged, loading the slot (or power-on) brings back the
 one before and the screen says **OLD SAVE LOADED**: save it again to keep it, or restore a backup.
 

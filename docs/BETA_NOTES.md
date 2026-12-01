@@ -21,6 +21,7 @@ what you expected and what happened).
 - LIGHTS OFF: the keys on MIXER and PERF no longer blink to show what can be pressed; the mute, solo, FILL and HOLD states still light (hold GLO for the blinking map).
 
 ## Good to know
+- Tessera can overwrite the official firmware's radio calibration when it saves user presets U33 to U64. Tessera never uses it, but back on the official firmware its Bluetooth MIDI may not work as well.
 - Don't lower BUDGET to cure clicks: a small pool is full most of the time, and every new note then has to take a voice. Lower it for CPU.
 
 ## Please try
