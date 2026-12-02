@@ -10,10 +10,13 @@
  * CC's BASE and DEPTH (midi_out.c tm_mod_tick) too, the same way (tessera.sc_ex, TSP_SCENEX; a scene from before them
  * takes them as they are when first played). The white keys on the page jump to a scene (ui_input.c sc_keys); XFADE
  * is a mod source (cord.c CS_XFADE) and a HOME knob can be it (params.c TMK_XFADE).
+ * Cosmati and the Daisy (TESS_MIDI_FX): no HOME knobs; a scene holds every track's LEVEL, PAN and SEND 1..3 (sc_ex) and
+ * the project's four MACROs (sc_mc) instead, each track's and the MACROs the same way (TSP_SCENEC).
  *
- * Contexts: main loop only (scene_tick, from ui_input) */
-#if TESSERA_MIDI_ONLY
+ * Contexts: main loop only (scene_tick, from ui_input); Cosmati, the Daisy: each block (midi_out.c mfx_tick) */
+#if TESS_MIDI_FX
 static uint8_t sc_was_a, sc_was_b, sc_was_x;           /* A, B, XFADE at the last look (tessera.sc_seen) */
+#if TESSERA_MIDI_ONLY
 static uint8_t *sc_xfade(void) { return &tessera.sc_x; }   /* (params.c: a HOME knob on XFADE) */
 
 static uint32_t sc_get(const track_t *t, uint32_t k)    /* knob k's value now, 0..127; 0x80: none to hold */
@@ -33,18 +36,32 @@ static void sc_put(track_t *t, uint32_t k, uint32_t v)  /* knob k to v, its CC s
 }
 static const struct { uint8_t p; int8_t off; } SC_X[TESS_SCX_N] = {   /* a scene's other values: the parameter, + this */
     {P_LEVEL, 0}, {P_PAN, 64}, {P_EBASE, 0}, {P_EDEPTH, 64}, {P_LBASE, 0}, {P_LDEPTH, 64}};
+#define SC_XN TESS_SCX_N
+#define SC_NK 4u                                        /* (the HOME knobs, each track's) */
+#else
+static const struct { uint8_t p; int8_t off; } SC_X[] = {   /* Cosmati, the Daisy: the parameter, + this */
+    {P_LEVEL, 0}, {P_PAN, 64}, {P_FXSEND, 0}, {P_FXSEND2, 0}, {P_FXSEND3, 0}};
+#define SC_XN (sizeof SC_X / sizeof SC_X[0])
+_Static_assert(SC_XN <= TESS_SCX_N, "tessera.sc_ex: a track's values");
+#define SC_NK 0u                                        /* (no HOME knobs: the MACROs, the project's) */
+static uint32_t sc_get(const track_t *t, uint32_t k) { (void)t; (void)k; return 0x80u; }
+static void sc_put(track_t *t, uint32_t k, uint32_t v) { (void)t; (void)k; (void)v; }
+#endif
 static void sc_take_x(uint32_t s)                       /* the other values as they are into scene s */
 {
     for (uint32_t tr = 0; tr < TESSERA_TRACKS; tr++)
-        for (uint32_t j = 0; j < TESS_SCX_N; j++)
+        for (uint32_t j = 0; j < SC_XN; j++)
             tessera.sc_ex[s][tr][j] = (uint8_t)clamp(trk[tr].p[SC_X[j].p] + SC_X[j].off, 0, 127);
+#if !TESSERA_MIDI_ONLY
+    for (uint32_t k = 0; k < 4u; k++) tessera.sc_mc[s][k] = tessera.macro[k];
+#endif
     tessera.sc_xset |= (uint8_t)(1u << s);
 }
 static void sc_take(uint32_t s)                         /* the knobs as they are into scene s */
 {
     uint32_t tr, k, v;
     for (tr = 0; tr < TESSERA_TRACKS; tr++)
-        for (k = 0; k < 4u; k++)
+        for (k = 0; k < SC_NK; k++)
             if ((v = sc_get(&trk[tr], k)) < 0x80u) tessera.sc[s][tr][k] = (uint8_t)v;
     tessera.sc_set |= (uint8_t)(1u << s);
     sc_take_x(s);
@@ -56,11 +73,15 @@ static void sc_play(uint32_t a, uint32_t b, uint32_t x) /* the knobs at x betwee
     if (!(tessera.sc_xset >> a & 1u)) sc_take_x(a);    /* (a scene from before the other values: as they are) */
     if (!(tessera.sc_xset >> b & 1u)) sc_take_x(b);
     for (tr = 0; tr < TESSERA_TRACKS; tr++) {
-        for (k = 0; k < 4u; k++)
+        for (k = 0; k < SC_NK; k++)
             sc_put(&trk[tr], k, sc_mix(tessera.sc[a][tr][k], tessera.sc[b][tr][k], x));
-        for (k = 0; k < TESS_SCX_N; k++)
+        for (k = 0; k < SC_XN; k++)
             trk[tr].p[SC_X[k].p] = (int16_t)((int32_t)sc_mix(tessera.sc_ex[a][tr][k], tessera.sc_ex[b][tr][k], x) - SC_X[k].off);
     }
+#if !TESSERA_MIDI_ONLY
+    for (k = 0; k < 4u; k++)
+        tessera_param_set(0, TX_MACRO1 + k, (int32_t)sc_mix(tessera.sc_mc[a][k], tessera.sc_mc[b][k], x));
+#endif
 }
 /* each frame: a new A or B (first time: the knobs taken), a new XFADE played; resting at an end, that scene follows
  * the knobs */

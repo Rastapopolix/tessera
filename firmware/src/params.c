@@ -822,6 +822,9 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #define TXID_MD_SLIDE 0xF3u
 #define TXID_MD_FINE 0xF4u
 #define TXID_MD_GATE 0xF5u
+#define TXID_SC_A 0xEFu                                  /* (the scenes: TX_SC_A ..) */
+#define TXID_SC_B 0xF0u
+#define TXID_SC_X 0xF1u
 #endif
 #if TESSERA_MIDI_ONLY
 #define TXID_CH_BASSCH 0xBFu                             /* (tessera.h, after this: TX_CH_BASSCH ..; pid.c checks) */
@@ -847,9 +850,6 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #define TXID_CR_SLEW 0xE8u
 #define TXID_CR_IN1 0xECu
 #define TXID_CR_IN2 0xEDu
-#define TXID_SC_A 0xEFu                                  /* (the scenes: TX_SC_A ..) */
-#define TXID_SC_B 0xF0u
-#define TXID_SC_X 0xF1u
 #endif
 enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE, FAM_ARP, FAM_SEQ, FAM_TRK,
        FAM_FX, FAM_COUNT };
@@ -930,6 +930,8 @@ static const page_t PAGES[] = {
     {"PROG ABC", FAM_EDIT, SC_TMTX, GR_NONE, {TXID_RT_PROGA, TXID_RT_PROGA + 1u, TXID_RT_PROGA + 2u, 0xFF}},   /* (a FORM
                                                          * section's: form_chain.c fc_pc_tick) */
     {"MODULAR", FAM_EDIT, SC_TMTX, GR_NONE, {TXID_MD_ACC, TXID_MD_SLIDE, TXID_MD_GATE, 0xFF}},
+    {"SCENES", FAM_GLO, SC_TMTX, GR_NONE, {TXID_SC_A, TXID_SC_B, TXID_SC_X, 0xFF}},   /* A, B, XFADE: every track's mix
+                                                         * and the MACROs (scene.c), on every track */
 #endif
     {"DRUM SOUND",FAM_EDIT,SC_DRUM,GR_NONE,{0,1,2,3}},
     {"DRUM MIX",FAM_EDIT,SC_DRUM,GR_NONE,{0,4,255,255}},
