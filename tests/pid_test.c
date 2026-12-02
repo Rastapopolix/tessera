@@ -54,10 +54,20 @@ static int reference(FILE *f)
     static const char *const PART[3] = {"Track settings (one value per track)", "Global settings", "Tessera (one value per track)"};
     uint32_t part, i;
     char r[512], df[64];
+#if TESSERA_MIDI_ONLY
+    fprintf(f, "# Parameters: Tessera MIDI\n\nEvery setting of Tessera MIDI, the build for driving other gear (no sound of "
+               "its own, 8 tracks), with its number, generated from `firmware/src/pid.c` by `tests/pid_test.c` built as "
+               "Tessera MIDI (`PID_UPDATE=1 sh tests/run_tests.sh` rewrites it; the suite fails when it is out of date). "
+               "The numbers are the same as the standard build's ([PARAMETERS.md](PARAMETERS.md)); the MIDI pages' "
+               "settings are numbered 0x2BC and up. Some of Melodee's track numbers hold a MIDI setting here (ECHO, "
+               "STRUM ..): the name says which. The mods are as in the standard build, without the sound's "
+               "destinations, and with CROW 1, CROW 2 and XFADE as sources.\n");
+#else
     fprintf(f, "# Parameters\n\nEvery setting of Tessera with its number, generated from `firmware/src/pid.c` by "
                "`tests/pid_test.c` (`PID_UPDATE=1 sh tests/run_tests.sh` rewrites it; the suite fails when it is out of "
                "date). The numbers are fixed: mods and saved projects keep them.\n\nThe engine's eight (ENGINE 1 to 8) "
                "are named by the track's engine; their ranges here are the first track's default engine's.\n");
+#endif
     for (part = 0; part < 3u; part++) {
         fprintf(f, "\n## %s\n\n| ID | Name | Range | Default | What it does |\n| --- | --- | --- | --- | --- |\n", PART[part]);
         for (i = 0; i < pid_count(); i++) {
@@ -73,6 +83,7 @@ static int reference(FILE *f)
                     "");
         }
     }
+#if !TESSERA_MIDI_ONLY
     {                                                   /* the cords' (firmware/src/cord.c) */
         static const char *const KIND[] = {"each voice", "the audio block", "the LFO's depth", "the generator's step",
                                              "a MIDI CC out, each block", "the generator's clock, on the source's edges", "whether the track is heard, each block", "the sequencer's step (and the audio block)", "each note-on's velocity", "the send effects' block (every track's)", "another mod's move, each block", "the project's FILL, each block",
@@ -120,6 +131,7 @@ static int reference(FILE *f)
             if (d) fprintf(f, "| %s | %s | %s |\n", d->name, KIND[d->kind], d->full);
         }
     }
+#endif
     return 0;
 }
 
@@ -133,6 +145,12 @@ int main(int argc, char **argv)
 
     host_tracks_init();
     tessera_reset();
+#if TESSERA_MIDI_ONLY
+    /* Tessera MIDI: only its reference (docs/PARAMETERS_MIDI.md); the ids are checked in the standard build (the same
+     * table, fewer of it in use here) */
+    (void)golden; (void)update; (void)j; (void)ordered; (void)real; (void)unique; (void)sane; (void)helped;
+    (void)helped_x; (void)missing; (void)reach; (void)clamps; (void)what;
+#else
     for (i = 0; i < n; i++) {
         const pid_entry_t *e = pid_at(i);
         const param_desc_t *d = pid_desc(e->pid, 0);
@@ -252,6 +270,7 @@ int main(int argc, char **argv)
             check(what, !diffs);
         }
     }
+#endif
     {                                                   /* the reference, as the list: rewritten, or checked */
         const char *ref = argc > 2 ? argv[2] : "docs/PARAMETERS.md";
         char tmp[600];
@@ -269,7 +288,7 @@ int main(int argc, char **argv)
             same = a == b;
             fclose(f); fclose(g);
             remove(tmp);
-            check("docs/PARAMETERS.md up to date (PID_UPDATE=1 rewrites it)", same);
+            check("the reference up to date (PID_UPDATE=1 rewrites it)", same);
         } else
             check("docs/PARAMETERS.md opens", 0);
     }
