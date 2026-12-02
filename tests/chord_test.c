@@ -31,14 +31,28 @@ static void reset(void)
     trk[0].p[P_VOICE] = V_POLY; trk[0].p[P_SCALE] = 1; trk[0].p[P_ROOT] = 0;   /* C major, POLY */
     events_block(CTL);
 }
-/* the chord track 0 plays on note r: "n1 n2 n3 [n4]" compared with want (0-terminated) */
+/* the chord track 0 plays on note r: "n1 n2 n3 [n4]" compared with want (4 notes, or 0-terminated) */
 static int chord_is(uint32_t r, const uint8_t *want)
 {
     uint8_t out[CHORD_MAX];
-    uint32_t n = chord_build(&trk[0], r, out), i;
+    uint32_t n = chord_build(&trk[0], r, out), i, w = 0;
+    while (w < 4u && want[w]) w++;
+    if (n != w) return 0;
     for (i = 0; i < n; i++) if (want[i] != out[i]) return 0;
-    return i == CHORD_MAX || !want[i];
+    return 1;
 }
+#if TESS_CHORD6
+/* the same for up to six notes: "48 60 64 ..." */
+static int chord6_is(uint32_t r, const char *want)
+{
+    uint8_t out[CHORD_MAX];
+    uint32_t n = chord_build(&trk[0], r, out), i;
+    char b[40] = "";
+    for (i = 0; i < n; i++) snprintf(b + strlen(b), sizeof b - strlen(b), i ? " %u" : "%u", (unsigned)out[i]);
+    if (strcmp(b, want)) printf("  chord on %u: %s, want %s\n", (unsigned)r, b, want);
+    return !strcmp(b, want);
+}
+#endif
 static int name_is(uint32_t r, const char *want)
 {
     uint8_t out[CHORD_MAX];
@@ -140,11 +154,19 @@ static int shapes_voicings(void)
     t->p[P_CHRD] = CH_ADD9; bad += check("ADD9: C E G D5 (Cadd9)", chord_is(60, (const uint8_t[]){60, 64, 67, 74}) && name_is(60, "Cadd9"));
     t->p[P_CHRD] = CH_MAJ6; bad += check("MAJ6: C E G A (C6)", chord_is(60, (const uint8_t[]){60, 64, 67, 69}) && name_is(60, "C6"));
     t->p[P_CHRD] = CH_ADD9; t->p[P_VOIC] = VC_BASS;
+#if TESS_CHORD6
+    bad += check("+OCT of ADD9 (six notes at most): C3 C E G D5", chord6_is(60, "48 60 64 67 74") && name_is(60, "Cadd9"));
+#else
     bad += check("+OCT of ADD9: C3 C E D5 (the fifth dropped)", chord_is(60, (const uint8_t[]){48, 60, 64, 74}) && name_is(60, "Cadd9"));
+#endif
     t->p[P_CHRD] = CH_SUS2; t->p[P_VOIC] = VC_OPEN;
     bad += check("OPEN SUS2: C G D5 (1-5-9)", chord_is(60, (const uint8_t[]){60, 67, 74, 0}));
     t->p[P_VOIC] = VC_CLOSE;
+#if TESS_CHORD6
+    bad += check("CHRD's list ends with USER (the 8-track builds)", TP[P_CHRD].max == CH_PAL && CH_PAL == CH_69 + 1);
+#else
     bad += check("CHRD's list ends with 5THS", TP[P_CHRD].max == CH_5THS);
+#endif
     t->p[P_SCALE] = 1;                                 /* stacks (#852), C major */
     t->p[P_CHRD] = CH_2NDS; bad += check("2NDS on C4: C D E", chord_is(60, (const uint8_t[]){60, 62, 64, 0}));
     bad += check("2NDS on B3: B C D (in key, over the octave)", chord_is(59, (const uint8_t[]){59, 60, 62, 0}));
@@ -156,7 +178,11 @@ static int shapes_voicings(void)
     t->p[P_CHRD] = CH_4THS; bad += check("4THS on A3 in A minor: A D G C", chord_is(57, (const uint8_t[]){57, 62, 67, 72}));
     t->p[P_SCALE] = 1; t->p[P_ROOT] = 0;
     t->p[P_CHRD] = CH_4THS; t->p[P_VOIC] = VC_BASS;
+#if TESS_CHORD6
+    bad += check("+OCT of 4THS: C3 C F B E5 (six notes at most)", chord6_is(60, "48 60 65 71 76"));
+#else
     bad += check("+OCT of 4THS: C3 C F E5 (four tones: the third dropped)", chord_is(60, (const uint8_t[]){48, 60, 65, 76}));
+#endif
     t->p[P_VOIC] = VC_CLOSE;
     t->p[P_CHRD] = CH_MIN; t->p[P_SCALE] = 1;
     bad += check("a fixed shape ignores the scale (MIN on D# in C major: D# F# A#)", chord_is(63, (const uint8_t[]){63, 66, 70, 0}));
@@ -166,7 +192,11 @@ static int shapes_voicings(void)
     t->p[P_VOIC] = VC_INV2; bad += check("INV2: G C E", chord_is(60, (const uint8_t[]){67, 72, 76, 0}));
     t->p[P_VOIC] = VC_BASS; bad += check("+OCT: C3 C E G", chord_is(60, (const uint8_t[]){48, 60, 64, 67}));
     t->p[P_CHRD] = CH_MAJ7;
+#if TESS_CHORD6
+    bad += check("+OCT of a seventh: C3 C E G B (six notes at most)", chord6_is(60, "48 60 64 67 71"));
+#else
     bad += check("+OCT of a seventh: C3 C E B (the fifth dropped, 4 notes)", chord_is(60, (const uint8_t[]){48, 60, 64, 71}));
+#endif
     t->p[P_VOIC] = VC_OPEN; bad += check("OPEN seventh: C G B E", chord_is(60, (const uint8_t[]){60, 67, 71, 76}));
     t->p[P_VOIC] = VC_INV1; bad += check("INV1 seventh: E G B C", chord_is(60, (const uint8_t[]){64, 67, 71, 72}));
     t->p[P_VOIC] = VC_INV2; bad += check("INV2 seventh: G B C E", chord_is(60, (const uint8_t[]){67, 71, 72, 76}));
@@ -388,9 +418,60 @@ static int harm(void)
     return bad;
 }
 
+#if TESS_CHORD6
+/* the 8-track builds' chords (Tessera MIDI's, Cosmati's, the Daisy's): six notes, 9TH .. 6/9, DROP2 / DROP3, USER (the
+ * track's CHORD USER chords a key at a time), and STEPS' chord type and inversion a step, saved */
+static int chord6(void)
+{
+    int bad = 0;
+    uint32_t i;
+    track_t *t = &trk[0];
+    gen_chord_t *g = &tessera.chord[0];
+    reset();
+    t->p[P_CHRD] = CH_9; bad += check("9TH on C4: C E G Bb D5 (C9)", chord6_is(60, "60 64 67 70 74") && name_is(60, "C9"));
+    t->p[P_CHRD] = CH_13; bad += check("13TH: six notes (C13)", chord6_is(60, "60 64 67 70 74 81") && name_is(60, "C13"));
+    t->p[P_CHRD] = CH_M7B5; bad += check("M7B5: C Eb Gb Bb", chord6_is(60, "60 63 66 70"));
+    t->p[P_CHRD] = CH_MAJ7; t->p[P_VOIC] = VC_DROP2;
+    bad += check("DROP2 of MAJ7: G3 C E B", chord6_is(60, "55 60 64 71"));
+    t->p[P_VOIC] = VC_DROP3; bad += check("DROP3 of MAJ7: E3 C G B", chord6_is(60, "52 60 67 71"));
+    t->p[P_VOIC] = VC_CLOSE;
+    t->p[P_CHRD] = CH_13;
+    key_down(K_C4);
+    bad += check("a key plays all six notes of a 13TH (six voices)", ngated(t) == 6u && gate_note(t, 81));
+    key_up(K_C4);
+    events_block(CTL);
+    bad += check("  and its release ends all six", ngated(t) == 0u);
+    t->p[P_CHRD] = CH_PAL;
+    g->ulen = 0;
+    bad += check("USER with no CHORD USER chords: DIA3 on the key", chord6_is(62, "62 65 69"));
+    g->ulen = 2, g->rot = 0, g->user[0] = 3, g->uq[0] = CH_MAJ7, g->user[1] = 4, g->uq[1] = 0;
+    bad += check("USER: C3, the home root, plays the first chord (IV, MAJ7: F3 A C E)", chord6_is(48, "53 57 60 64"));
+    bad += check("USER: D3 the second (V, AUTO: G3 B D)", chord6_is(50, "55 59 62"));
+    bad += check("USER: E3 the first again, an octave up (F4 A C E)", chord6_is(52, "65 69 72 76"));
+    t->p[P_CHRD] = CH_OFF;
+    tessera_chord_sq(0, 1, 0, 3);                       /* (step 2: the third type, then INV2) */
+    tessera_chord_sq(0, 1, 1, 2);
+    bad += check("a step's type and inversion (STEPS, OCT- held)",
+                 (tessera.ch_sq[0][1] & TESS_SQ_TYPE) == 3u && tessera.ch_sq[0][1] >> TESS_SQ_INV == 2u);
+    tessera_chord_sq(0, 1, 0, 99);
+    bad += check("  a type at most the last before USER", (tessera.ch_sq[0][1] & TESS_SQ_TYPE) == CH_QMAX);
+    project_save(1);
+    tessera.ch_sq[0][1] = 0, g->ulen = 0;
+    project_load(1);
+    for (i = 0; i < 40u; i++) { events_block(CTL); frame(); }   /* (a load may finish in the audio ISR's blocks) */
+    bad += check("  saved with the project (TSP_CHSQI)", (tessera.ch_sq[0][1] & TESS_SQ_TYPE) == CH_QMAX &&
+                                                      tessera.ch_sq[0][1] >> TESS_SQ_INV == 2u);
+    tessera.ch_sq[0][1] = 0;
+    return bad;
+}
+#endif
+
 int main(void)
 {
     int bad = theory() + shapes_voicings() + keys() + arp_rec() + midi_in() + kits() + harm();
+#if TESS_CHORD6
+    bad += chord6();
+#endif
     printf("%s\n", bad ? "CHORD TEST FAILED" : "chord keys test passed");
     return bad != 0;
 }
