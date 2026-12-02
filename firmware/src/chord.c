@@ -18,7 +18,7 @@
  * engine that maps the keys itself) ignores CHRD. Every source keeps the notes it started (kb_chord for a
  * key, mchord for a MIDI note) and its release ends exactly those, so CHRD / VOIC changed while it is held
  * leave nothing hanging. A note several sources hold sounds once and ends with the last of them. */
-/* The 8-track builds (TESS_CHORD6: Tessera MIDI's B3, Cosmati, the Daisy) have six-note chords (CHORD_MAX 6, for a
+/* Tessera MIDI, Cosmati and the Daisy (TESS_CHORD6: Tessera MIDI's B3) have six-note chords (CHORD_MAX 6, for a
  * six-voice polysynth) and more shapes after 5THS: 9TH 11TH 13TH MIN9 DIM AUG M7B5 6/9 (an 11th without its third, a
  * 13th without its 11th), then USER, the palette: the keys play the track's CHORD USER chords (chord_pal). Older
  * firmware, and the FM-1 synth build, play their root alone */
@@ -288,7 +288,9 @@ static uint32_t chord_pal(const track_t *t, uint32_t note, uint32_t *mode)
     deg = g->user[slot] % 7u;
     for (x = r0; deg; )                                 /* (the chord's degree on the home octave) */
         if ((mask >> (uint32_t)(++x - r0) % 12u) & 1u) deg--;
+#if TESS_CH_QUAL                                        /* (a chord's own quality: an 8-track build's CHORD USER) */
     *mode = g->uq[slot] && g->uq[slot] <= CH_QMAX ? g->uq[slot] : CH_DIA3;
+#endif
     return (uint32_t)clamp(x + 12 * o, 0, 127);
 }
 #endif

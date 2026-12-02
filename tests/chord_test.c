@@ -419,8 +419,8 @@ static int harm(void)
 }
 
 #if TESS_CHORD6
-/* the 8-track builds' chords (Tessera MIDI's, Cosmati's, the Daisy's): six notes, 9TH .. 6/9, DROP2 / DROP3, USER (the
- * track's CHORD USER chords a key at a time), and STEPS' chord type and inversion a step, saved */
+/* Tessera MIDI's, Cosmati's and the Daisy's chords: six notes, 9TH .. 6/9, DROP2 / DROP3, USER (the track's CHORD USER
+ * chords a key at a time), and in the 8-track builds STEPS' chord type and inversion a step, saved */
 static int chord6(void)
 {
     int bad = 0;
@@ -444,11 +444,18 @@ static int chord6(void)
     t->p[P_CHRD] = CH_PAL;
     g->ulen = 0;
     bad += check("USER with no CHORD USER chords: DIA3 on the key", chord6_is(62, "62 65 69"));
-    g->ulen = 2, g->rot = 0, g->user[0] = 3, g->uq[0] = CH_MAJ7, g->user[1] = 4, g->uq[1] = 0;
+    g->ulen = 2, g->rot = 0, g->user[0] = 3, g->user[1] = 4;
+#if TESS_CH_QUAL                                        /* (a chord's own quality: the 8-track builds') */
+    g->uq[0] = CH_MAJ7, g->uq[1] = 0;
     bad += check("USER: C3, the home root, plays the first chord (IV, MAJ7: F3 A C E)", chord6_is(48, "53 57 60 64"));
-    bad += check("USER: D3 the second (V, AUTO: G3 B D)", chord6_is(50, "55 59 62"));
     bad += check("USER: E3 the first again, an octave up (F4 A C E)", chord6_is(52, "65 69 72 76"));
+#else
+    bad += check("USER: C3, the home root, plays the first chord (IV: F3 A C)", chord6_is(48, "53 57 60"));
+    bad += check("USER: E3 the first again, an octave up (F4 A C)", chord6_is(52, "65 69 72"));
+#endif
+    bad += check("USER: D3 the second (V, AUTO: G3 B D)", chord6_is(50, "55 59 62"));
     t->p[P_CHRD] = CH_OFF;
+#if TESS_CH_SQ
     tessera_chord_sq(0, 1, 0, 3);                       /* (step 2: the third type, then INV2) */
     tessera_chord_sq(0, 1, 1, 2);
     bad += check("a step's type and inversion (STEPS, OCT- held)",
@@ -462,6 +469,7 @@ static int chord6(void)
     bad += check("  saved with the project (TSP_CHSQI)", (tessera.ch_sq[0][1] & TESS_SQ_TYPE) == CH_QMAX &&
                                                       tessera.ch_sq[0][1] >> TESS_SQ_INV == 2u);
     tessera.ch_sq[0][1] = 0;
+#endif
     return bad;
 }
 #endif

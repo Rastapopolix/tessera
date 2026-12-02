@@ -374,7 +374,7 @@ typedef struct {
     uint8_t          md_gate[TESSERA_TRACKS];    /* GATE: 0 PLAYED, 1 TRIG, 2 HELD (midi_out.c mo_gate); TSP_MODX */
     tess_rt_t        rt[TESSERA_TRACKS];         /* the routing (above); the record's TSP_ROUTE */
 #endif
-#if TESS_CHORD6
+#if TESS_CH_SQ
     /* STEPS' chord type and inversion a step (the STEPS page, OCT- held; whatever MOVE BY says): the low 5 bits a CHRD (chord.c CH_*;
      * 0 AUTO: the chord's own), TESS_SQ_INV the times its lowest note goes up an octave (0..3). The record's TSP_CHSQI */
     uint8_t          ch_sq[TESSERA_TRACKS][TESS_CH_SLEN];
@@ -811,7 +811,7 @@ _Static_assert(sizeof(tess_crow_t) == 24u, "TSP_CROW: its bytes");
 #if TESS_ARP_X
 _Static_assert(TX_AR_FAST == 0xCF && TX_AR_GATE == 0xD8, "parameter ids are stored: never renumbered");
 #endif
-#if TESS_CHORD6
+#if TESS_CH_SQ
 #define TESS_SQ_TYPE 31u                            /* tessera.ch_sq: the type's bits, the inversion's from bit 5 */
 #define TESS_SQ_INV 5u
 #endif
@@ -899,7 +899,7 @@ uint32_t tessera_chord_user_key(uint32_t tr, uint32_t note, int first);
 enum { TESS_CC_ADD, TESS_CC_COPY, TESS_CC_DEL, TESS_CC_ROOT, TESS_CC_TYPE };
 int tessera_chord_card(uint32_t tr, uint32_t at, uint32_t op, int32_t d);
 void tessera_chord_step(uint32_t tr, uint32_t k, int32_t d);
-#if TESS_CHORD6
+#if TESS_CH_SQ
 void tessera_chord_sq(uint32_t tr, uint32_t k, uint32_t inv, int32_t d);   /* step k's type (inv 0) or inversion turned */
 #endif
 #endif   /* CHORD USER: a key's chord (0 full) */
