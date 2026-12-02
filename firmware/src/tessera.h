@@ -357,10 +357,11 @@ typedef struct {
     /* FX > CHANNELS' SPREAD (TESS_RR_*) over ch_rrn channels (2..8, 0: TESS_RR_DEF) from the track's: CHORD a channel a
      * chord note, ROUND each new note on the next free one (a polysynth with a voice a channel) */
     uint8_t          ch_rr[TESSERA_TRACKS], ch_rrn[TESSERA_TRACKS];
-    /* FX > ACCENT (midi_out.c mo_mdcc): a CC that says a step's accent, another its slide, 127 on the steps that have
+    /* FX > MODULAR (midi_out.c mo_mdcc): a CC that says a step's accent, another its slide, 127 on the steps that have
      * one, 0 on the rest, sent just before the note when it changes (a modular's accent or slide input through a
      * MIDI-to-CV module); 0 OFF, else the CC. The record's TSP_MODX */
     uint8_t          md_cc[TESSERA_TRACKS][2];
+    int8_t           md_fine[TESSERA_TRACKS];    /* FINE: cents, -50..50, as a pitch bend (midi_out.c mo_centre); TSP_MODX */
     /* STEPS' chord type and inversion a step (the STEPS page, OCT- held; whatever MOVE BY says): the low 5 bits a CHRD (chord.c CH_*;
      * 0 AUTO: the chord's own), TESS_SQ_INV the times its lowest note goes up an octave (0..3). The record's TSP_CHSQI */
     uint8_t          ch_sq[TESSERA_TRACKS][TESS_CH_SLEN];
@@ -725,7 +726,8 @@ enum {
     TX_CR_IN1, TX_CR_IN2,                           /* FX > CROW IN's two: crow.c) */
     TX_DX_IN = 0xEE,                                /* (0x2EE: SEQ > LANE on X1..X4, the extra pad's IN; its NOTE and CH
                                                      * are TX_DL_NOTE's and TX_DL_CH's: tessera.dx) */
-    TX_MD_ACC = 0xF2, TX_MD_SLIDE,                  /* (0x2F2..0x2F3: FX > ACCENT, the track's ACC CC, SLIDE CC: tessera.md_cc) */
+    TX_MD_ACC = 0xF2, TX_MD_SLIDE, TX_MD_FINE,      /* (0x2F2..0x2F4: FX > MODULAR, the track's ACC CC, SLIDE CC, FINE:
+                                                     * tessera.md_cc, md_fine) */
 #endif
     TX_COUNT
 };
@@ -754,7 +756,7 @@ _Static_assert(TESS_GEN_FIT && TX_CH_OFS1 == 0xB7 && TX_CH_ODEG == 0xBB && TX_CH
 _Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD && TX_CH_BASSCH == 0xBF && TX_CH_RRN == 0xC1 &&
                TX_DL_NOTE == 0xC2 && TX_DL_NUDGE == 0xCB && TX_ET_CELLA == 0xCC && TX_ET_CELLC == 0xCE &&
                TX_AR_FAST == 0xCF && TX_AR_GATE == 0xD8 && TX_RT_PORT == 0xD9 && TX_RT_PROGC == 0xE4 &&
-               TX_CR_OUT == 0xE5 && TX_CR_IN2 == 0xED && TX_MD_ACC == 0xF2 && TX_MD_SLIDE == 0xF3, "parameter ids are stored: never renumbered");
+               TX_CR_OUT == 0xE5 && TX_CR_IN2 == 0xED && TX_MD_ACC == 0xF2 && TX_MD_FINE == 0xF4, "parameter ids are stored: never renumbered");
 _Static_assert(sizeof(tess_crow_t) == 24u, "TSP_CROW: its bytes");
 enum { TESS_RR_OFF, TESS_RR_CHORD, TESS_RR_ROUND };   /* TX_CH_RR (saved: append only) */
 #define TESS_RR_DEF 6u                              /* TX_CH_RRN when 0: six channels (a six-voice synth, a voice a channel) */

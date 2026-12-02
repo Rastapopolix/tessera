@@ -411,7 +411,7 @@ static uint8_t tm_set_last;                             /* MIDI SETUP's page las
 static uint32_t tm_fx_at(uint32_t i)
 {
     static const char *const ORDER[TM_FX_N] = {"ECHO", "FEEL", "VELOCITY", "PITCH", "TIMING", "CHANNELS", "ROUTE",
-                                               "PROGRAM", "ACCENT", "DEVICES", "MIDI OUT", "MIDI IN", "THRU", "MONITOR",
+                                               "PROGRAM", "MODULAR", "DEVICES", "MIDI OUT", "MIDI IN", "THRU", "MONITOR",
                                                "LOOPBACK", "CROW", "CROW IN"};
     uint32_t j;
     for (j = 0; i < NPAGES && j < TM_FX_N; j++)

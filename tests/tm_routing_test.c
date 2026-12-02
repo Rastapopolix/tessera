@@ -547,7 +547,7 @@ static void devices(void)
     ui.home = 1; frame();
 }
 
-/* 11: FX > ACCENT: ACC CC and SLIDE CC before the notes, 127 on an accented (sliding) step, 0 elsewhere, each sent when it
+/* 11: FX > MODULAR: ACC CC and SLIDE CC before the notes, 127 on an accented (sliding) step, 0 elsewhere, each sent when it
  * changes; saved (TSP_MODX) */
 static void accent(void)
 {
@@ -572,6 +572,16 @@ static void accent(void)
     CHECK(len && !rt_load(proj_wire_u.raw, len) && tessera.md_cc[0][0] == 20u && tessera.md_cc[0][1] == 21u, "  saved and read back");
     tessera_param_set(0, TX_MD_ACC, 0);
     tessera_param_set(0, TX_MD_SLIDE, 0);
+    /* FINE: the track's notes go out with a bend off the centre, sent before the note */
+    reset();
+    tessera_param_set(0, TX_MD_FINE, 25);
+    key(0, 60, 100); key(0, 60, 0);
+    i = find(0xE0, -1, 0); j = find(0x90, 60, 0);
+    CHECK(i >= 0 && j > i && (d1((uint32_t)i) | d2((uint32_t)i) << 7) > 8192u, "  FINE 25 ct: a bend above the centre before the note (%d %d)", i, j);
+    len = rt_pack();
+    tessera.md_fine[0] = 0;
+    CHECK(len && !rt_load(proj_wire_u.raw, len) && tessera.md_fine[0] == 25, "  FINE saved and read back");
+    tessera_param_set(0, TX_MD_FINE, 0);
 }
 
 int main(void)
