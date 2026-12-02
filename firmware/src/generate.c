@@ -4576,13 +4576,17 @@ static uint32_t generate(uint32_t style, uint32_t seed, uint32_t variation, uint
 {
     uint32_t len, tr, playing = song.playing;
 #if MELODEE_EXT
-    uint32_t ext = 0;
+    uint32_t ext = 0, i;
+    static int16_t ext_fx[NTRK][sizeof MFX_ID];         /* (an EXT track's MIDI FX stay too) */
 #endif
     int16_t bpm = song.g[G_BPM];
     if (style >= generate_styles()) return 1;
 #if MELODEE_EXT
-    for (tr = 0; tr < NTRK; tr++) ext |= (uint32_t)(trk[tr].eng_req == ENGI_EXT) << tr;   /* (EXT tracks stay EXT: a
-                                                     * routing to the gear, not a sound; their notes roll) */
+    for (tr = 0; tr < NTRK; tr++) {
+        ext |= (uint32_t)(trk[tr].eng_req == ENGI_EXT) << tr;   /* (EXT tracks stay EXT: a routing to the gear, not a
+                                                     * sound; their notes roll) */
+        for (i = 0; i < sizeof MFX_ID; i++) ext_fx[tr][i] = trk[tr].p[MFX_ID[i]];
+    }
 #endif
     len = gen_pack_now();
     if (!len) return 1;
@@ -4603,7 +4607,10 @@ static uint32_t generate(uint32_t style, uint32_t seed, uint32_t variation, uint
     gen_alternates();                               /* (tracks 5..8: an 8-track build's) */
 #if MELODEE_EXT
     for (tr = 0; tr < NTRK; tr++)
-        if (ext >> tr & 1u) engine_load_of(&trk[tr], ENGI_EXT, 0);
+        if (ext >> tr & 1u) {
+            engine_load_of(&trk[tr], ENGI_EXT, 0);
+            for (i = 0; i < sizeof MFX_ID; i++) trk[tr].p[MFX_ID[i]] = ext_fx[tr][i];
+        }
 #endif
     if (flags & GEN_KEEP_TEMPO) song.g[G_BPM] = bpm;
     sync_reload = 1;

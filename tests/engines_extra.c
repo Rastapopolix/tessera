@@ -206,6 +206,75 @@ static void ext(void)
 #endif
 }
 
+/* an EXT track's MIDI FX (midi_out.c mfx_*, core.h P_MECHO ..): off on a new EXT track; ECHO and PITCH's DOUBLE on its
+ * notes, not on a PHASE track's whose slots hold the same values (its EG SPLIT's); their pages on the EXT track only;
+ * saved and loaded with negative values and past 127 kept */
+static void ext_fx(void)
+{
+    double pk = 0, ms = 0;
+    uint32_t i, rate = tess_core_rate(), na, nb, pages[2] = {0, 0}, ons[2] = {0, 0};
+    track_t *t = &trk[1], *u = &trk[2];
+    tess_core_boot();
+    tess_core_transport(0);
+    for (i = 0; i < NTRK; i++) trk[i].p[P_MUTE] = i != 1u && i != 2u;
+    engine_load_of(t, ENGI_PHASE, 0);
+    t->p[P_MVMAX] = 9;                            /* (PHASE's: EXT's VELOCITY HIGH starts over) */
+    engine_load_of(t, ENGI_EXT, 0);
+    engine_load_of(u, ENGI_PHASE, 0);
+#ifdef TESS_PLUGIN_IO
+    {
+        uint32_t pkt, fr;
+        play(rate / 8u, &pk, &ms);                /* (the loads' panic done) */
+        while (tess_core_midi_out(&pkt, &fr)) {}  /* (the ring empty: what the checks before sent) */
+    }
+#endif
+    check(t->p[P_METIME] == 5 && t->p[P_MVMAX] == 127 && t->p[P_MSCURVE] == 127 && t->p[P_MDVEL] == 100 && !t->p[P_MECHO],
+          "EXT FX: off on a new EXT track");
+    for (i = 0; i < NPAGES; i++) {
+        song.sel = 1; pages[0] += mfx_page(i) && page_visible(i);
+        song.sel = 2; pages[1] += mfx_page(i) && page_visible(i);
+    }
+    song.sel = 0;
+    if (pages[0] != 5u || pages[1]) printf("  pages %u %u\n", (unsigned)pages[0], (unsigned)pages[1]);
+    check(pages[0] == 5u && !pages[1], "EXT FX: ECHO, FEEL, VELOCITY, PITCH, TIMING on the EXT track only");
+    t->p[P_MECHO] = u->p[P_MECHO] = 2; t->p[P_METIME] = u->p[P_METIME] = 8;   /* (2 repeats 10 ms apart) */
+    t->p[P_MEPIT] = 4; t->p[P_MDBL] = -12;
+    midi_out_seq = 1;
+    trk_note_on(t, 60, 100);
+    trk_note_on(u, 67, 100);
+    midi_out_seq = 0;
+    play(rate / 4u, &pk, &ms);
+    trk_note_off(t, 60);
+    trk_note_off(u, 67);
+    play(rate / 4u, &pk, &ms);
+#ifdef TESS_PLUGIN_IO
+    {
+        uint32_t pkt, fr, want = 0, got = 0;
+        while (tess_core_midi_out(&pkt, &fr)) {
+            uint32_t ch = pkt >> 8 & 15u, n = pkt >> 16 & 0x7Fu;
+            if ((pkt >> 8 & 0xF0u) != 0x90u || !(pkt >> 24) || ch < 1u || ch > 2u) continue;
+            ons[ch - 1u]++;
+            if (ch == 1u) got |= (n == 60u) | (n == 64u) << 1 | (n == 68u) << 2 | (n == 48u) << 3 | (n == 52u) << 4 | (n == 56u) << 5;
+        }
+        want = 63u;
+        if (ons[0] != 6u || got != want || ons[1] != 1u)
+            printf("  ons %u %02X %u\n", (unsigned)ons[0], (unsigned)got, (unsigned)ons[1]);
+        check(ons[0] == 6u && got == want && ons[1] == 1u, "EXT FX: the EXT track's note, its DOUBLE and two echoes of each, "
+              "the PHASE track's alone");
+    }
+#endif
+    t->p[P_MEPIT] = -5; t->p[P_MNUDGE] = 7; t->p[P_MSCURVE] = 200; t->p[P_MDBL] = -24;
+    na = tess_core_save(tsp_a, sizeof tsp_a);
+    tess_core_boot();
+    nb = !tess_core_load(tsp_a, na) ? tess_core_save(tsp_b, sizeof tsp_b) : 0;
+    check(trk[1].p[P_MEPIT] == -5 && trk[1].p[P_MNUDGE] == 7 && trk[1].p[P_MSCURVE] == 200 && trk[1].p[P_MDBL] == -24 &&
+          trk[1].p[P_MECHO] == 2 && na && nb == na && !memcmp(tsp_a, tsp_b, na), "EXT FX: saved and loaded as they were");
+#if TESS_GENERATE
+    generate(0, 7, 50, 0);
+    check(trk[1].eng_req == ENGI_EXT && trk[1].p[P_MEPIT] == -5 && trk[1].p[P_MECHO] == 2, "EXT FX: GENERATE keeps them");
+#endif
+}
+
 int main(void)
 {
     printf("engines_extra: rate %u\n", (unsigned)tess_core_rate());
@@ -224,6 +293,7 @@ int main(void)
     one("DRUM SID KIT", 3, ENGI_DRUM, 2, 36);
     one("DRUM SID DIGI", 3, ENGI_DRUM, 3, 38);
     ext();
+    ext_fx();
     printf(fails ? "engines_extra: %d FAILED\n" : "engines_extra: all passed\n", fails);
     return fails != 0;
 }

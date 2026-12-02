@@ -181,6 +181,27 @@ static void fm6_freq_text(char *val, const char **unit, int coarse)
     }
 }
 
+#if TESS_MIDI_FX
+/* the MIDI FX' (core.h P_MECHO ..): Tessera MIDI's TP, Cosmati's and the Daisy's on an EXT track (mfx_ed) */
+#define TD_MECHO {"ECHO", F_ENUM, 0, 8, 0, (const char *const []){"OFF", "1", "2", "3", "4", "5", "6", "7", "8"}, 0}
+#define TD_METIME {"TIME", F_ENUM, 0, 19, 5, (const char *const []){"1/32", "16T", "1/16", "8T", "16D", "1/8", "8D", "1/4", \
+                   "10ms", "20ms", "30ms", "40ms", "50ms", "75ms", "100ms", "150ms", "200ms", "300ms", "400ms", "500ms"}, 0}
+                                                    /* (the ms free of the tempo: midi_out.c MFX_MS) */
+#define TD_MEFADE {"FADE", F_INT, 0, 100, 30, 0, "%"}
+#define TD_MEPIT PD("PITCH", F_SEMI, -12, 12, 0)
+#define TD_MSTRUM PD("STRUM", F_TIME, 0, 84, 0)    /* (0 OFF, then GLIDE's curve: 1 ms .. ~440 ms) */
+#define TD_MSDIR {"DIR", F_ENUM, 0, 2, 0, (const char *const []){"UP", "DOWN", "RAND"}, 0}
+#define TD_MVEL PD("VEL", F_INT, 0, 127, 0)
+#define TD_MHUMAN {"HUMAN", F_INT, 0, 100, 0, 0, "%"}
+#define TD_MVMIN PD("LOW", F_INT, 1, 127, 1)
+#define TD_MVCURVE {"CURVE", F_ENUM, 0, 2, 0, (const char *const []){"LIN", "SOFT", "HARD"}, 0}
+#define TD_MVMAX PD("HIGH", F_INT, 1, 127, 127)
+#define TD_MRLO PD("LOW", F_INT, 0, 127, 0)
+#define TD_MRHI PD("HIGH", F_INT, 0, 127, 127)
+#define TD_MDBL PD("DOUBLE", F_SEMI, -24, 24, 0)
+#define TD_MDVEL {"VEL", F_INT, 1, 100, 100, 0, "%"}
+#define TD_MSCURVE {"CURVE", F_INT, 27, 227, 127, 0, "%"}
+#endif
 static const param_desc_t TP[P_COUNT] = {
     [P_FXTYPE] = PE("FX", N_FX, 0),
     [P_FXMIX] = PD("MIX", F_PCT, 0, 127, 0),
@@ -252,12 +273,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_SSWING] = PD("SWG", F_PCT, 0, 100, 0),
     [P_SGATE] = PD("GATE", F_PCT, 1, 127, 64),
 #if TESSERA_MIDI_ONLY                                   /* (MIDI FX: core.h P_MECHO ..; midi_out.c) */
-    [P_MECHO] = {"ECHO", F_ENUM, 0, 8, 0, (const char *const []){"OFF", "1", "2", "3", "4", "5", "6", "7", "8"}, 0},
-    [P_METIME] = {"TIME", F_ENUM, 0, 19, 5, (const char *const []){"1/32", "16T", "1/16", "8T", "16D", "1/8", "8D", "1/4",
-                  "10ms", "20ms", "30ms", "40ms", "50ms", "75ms", "100ms", "150ms", "200ms", "300ms", "400ms", "500ms"}, 0},
-                                                    /* (the ms free of the tempo: midi_out.c MFX_MS) */
-    [P_MEFADE] = {"FADE", F_INT, 0, 100, 30, 0, "%"},
-    [P_MEPIT] = PD("PITCH", F_SEMI, -12, 12, 0),
+    [P_MECHO] = TD_MECHO, [P_METIME] = TD_METIME, [P_MEFADE] = TD_MEFADE, [P_MEPIT] = TD_MEPIT,
 #else
     [P_RESERVED33] = PD("", F_INT, 0, 127, 0),
     [P_RESERVED34] = PD("", F_INT, 0, 127, 0),
@@ -273,10 +289,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_PAN] = PD("PAN", F_BIPCT, -64, 63, 0),
     [P_MUTE] = PE("MUTE", N_ONOFF, 0),
 #if TESSERA_MIDI_ONLY
-    [P_MSTRUM] = PD("STRUM", F_TIME, 0, 84, 0),        /* (0 OFF, then GLIDE's curve: 1 ms .. ~440 ms) */
-    [P_MSDIR] = {"DIR", F_ENUM, 0, 2, 0, (const char *const []){"UP", "DOWN", "RAND"}, 0},
-    [P_MVEL] = PD("VEL", F_INT, 0, 127, 0),
-    [P_MHUMAN] = {"HUMAN", F_INT, 0, 100, 0, 0, "%"},
+    [P_MSTRUM] = TD_MSTRUM, [P_MSDIR] = TD_MSDIR, [P_MVEL] = TD_MVEL, [P_MHUMAN] = TD_MHUMAN,
 #else
     [P_RESERVED45] = PD("", F_INT, 0, 127, 0),
     [P_RESERVED46] = PD("", F_INT, 0, 127, 0),
@@ -295,16 +308,14 @@ static const param_desc_t TP[P_COUNT] = {
                 [P_FM##k##_REL] = PD("REL", F_TIME, 0, 127, 0), \
                 [P_FM##k##_LEVEL] = PD("LVL", F_PCT, 0, 127, 127)
 #if TESSERA_MIDI_ONLY                                   /* (VELOCITY, PITCH, SMOOTH: core.h P_MVMIN ..; BEND RANGE: P_MBEND) */
-    [P_MVMIN] = PD("LOW", F_INT, 1, 127, 1),
-    [P_MVCURVE] = {"CURVE", F_ENUM, 0, 2, 0, (const char *const []){"LIN", "SOFT", "HARD"}, 0},
+    [P_MVMIN] = TD_MVMIN, [P_MVCURVE] = TD_MVCURVE,
     [P_HV1] = PD("VALUE 1", F_INT, 0, 127, 127),   /* (HOME KNOBS: core.h P_HK1 ..; shown by tmk_desc) */
-    [P_MRLO] = PD("LOW", F_INT, 0, 127, 0),         /* (a note's name: param_format) */
-    [P_MVMAX] = PD("HIGH", F_INT, 1, 127, 127),
-    [P_MDBL] = PD("DOUBLE", F_SEMI, -24, 24, 0),
+    [P_MRLO] = TD_MRLO,                             /* (a note's name: param_format) */
+    [P_MVMAX] = TD_MVMAX, [P_MDBL] = TD_MDBL,
     [P_MSMOOTH] = PD("SMOOTH", F_TIME, 0, 100, 0),  /* (0 OFF) */
-    [P_MRHI] = PD("HIGH", F_INT, 0, 127, 127),
+    [P_MRHI] = TD_MRHI,
     [P_HK1] = PD("KNOB 1", F_INT, 0, 127, 0),
-    [P_MDVEL] = {"VEL", F_INT, 1, 100, 100, 0, "%"},
+    [P_MDVEL] = TD_MDVEL,
     [P_MBEND] = PD("BEND", F_INT, -1, 22, 0),        /* (reads 1..24 st: param_format) */
     [P_HK2] = PD("KNOB 2", F_INT, 0, 127, 0),
     [P_HV2] = PD("VALUE 2", F_INT, 0, 127, 127),
@@ -314,7 +325,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_HV4] = PD("VALUE 4", F_INT, 0, 127, 127),
     [P_MNUDGE] = {"NUDGE", F_INT, -20, 20, 0, 0, "ms"},   /* (TIMING: core.h P_MNUDGE, P_MCLKN) */
     [P_MCLKN] = {"CLOCK", F_ENUM, 0, TMC_N - 1, 0, (const char *const []){"OFF", "1/4", "1/8", "1/16", "1/32", "PPQN"}, 0},
-    [P_MSCURVE] = {"CURVE", F_INT, 27, 227, 127, 0, "%"},   /* (STRUM CURVE: 127 even, param_format) */
+    [P_MSCURVE] = TD_MSCURVE,                       /* (STRUM CURVE: 127 even, param_format) */
 #else
     FMOP(1), FMOP(2), FMOP(3), FMOP(4),
 #endif
@@ -385,6 +396,22 @@ static const param_desc_t GP[G_COUNT] = {
 
 };
 
+#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
+/* Cosmati's and the Daisy's MIDI FX, an EXT track's (core.h P_MECHO ..): in slots its engine leaves free, the reserved
+ * ones and the retired operators' (PHASE's EG SPLIT on a PHASE track: they are the engine's) */
+static const param_desc_t MFX_ED[] = {TD_MECHO, TD_METIME, TD_MEFADE, TD_MEPIT, TD_MSTRUM, TD_MSDIR, TD_MVEL, TD_MHUMAN,
+    TD_MVMIN, TD_MVCURVE, TD_MVMAX, TD_MRLO, TD_MRHI, TD_MDBL, TD_MDVEL, {"NUDGE", F_INT, 0, 20, 0, 0, "ms"}, TD_MSCURVE};
+static const uint8_t MFX_ID[] = {P_MECHO, P_METIME, P_MEFADE, P_MEPIT, P_MSTRUM, P_MSDIR, P_MVEL, P_MHUMAN, P_MVMIN,
+    P_MVCURVE, P_MVMAX, P_MRLO, P_MRHI, P_MDBL, P_MDVEL, P_MNUDGE, P_MSCURVE};   /* (NUDGE only later: nothing waits) */
+_Static_assert(sizeof MFX_ED / sizeof MFX_ED[0] == sizeof MFX_ID, "MFX_ED: one a slot");
+static const param_desc_t *mfx_ed(uint32_t id)
+{
+    for (uint32_t i = 0; i < sizeof MFX_ID; i++)
+        if (MFX_ID[i] == id) return &MFX_ED[i];
+    return 0;
+}
+#endif
+
 static const param_desc_t *global_desc(uint32_t id)
 {
     if(param_master_fx(id) && (id-G_MFXTYPE)%FX_PARAMS>=2u){
@@ -424,6 +451,9 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         degree.max = (int16_t)scale_count(t);
         return &degree;
     }
+#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
+    if (t->eng_req == ENGI_EXT && mfx_ed(id)) return mfx_ed(id);   /* an EXT track's MIDI FX */
+#endif
 #if MELODEE_PHASE
     if (t->eng_req == ENGI_PHASE && id >= P_FM1_ATK && id <= P_FM4_LEVEL)
         return &PHASE_ED[id - P_FM1_ATK];              /* PHASE's EG SPLIT envelopes (eng_phase.c) */
@@ -440,6 +470,9 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
  * only; range and default are the same): what the editor protocol, user presets and projects use */
 static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
 {
+#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
+    if (e == ENGI_EXT && mfx_ed(id)) return mfx_ed(id);   /* (an EXT track's MIDI FX: their ranges and defaults) */
+#endif
     return id >= P_E0 ? &ENGINES[e]->edit[id - P_E0] : &TP[id];
 }
 
@@ -604,6 +637,18 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         return;
     }
     if (d == &TP[P_MSCURVE]) {                         /* STRUM CURVE: -100..100 % (0: even) */
+        fmt_int(val, v - 127);
+        *unit = "%";
+        return;
+    }
+#elif TESS_MIDI_FX
+    if (d == mfx_ed(P_MRLO) || d == mfx_ed(P_MRHI)) {   /* (an EXT track's, as Tessera MIDI's above) */
+        str_cpy(val, N_NOTE[v % 12], 6);
+        fmt_int(val + str_len(val), v / 12 - 1);
+        fmt_named = 1;
+        return;
+    }
+    if (d == mfx_ed(P_MSCURVE)) {
         fmt_int(val, v - 127);
         *unit = "%";
         return;
@@ -855,6 +900,13 @@ static const page_t PAGES[] = {
                                                                           * (QNT MPC only), not a page of its own */
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E4, P_E5, P_E6, P_E7}},
+#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
+    {"ECHO", FAM_EDIT, SC_TRACK, GR_NONE, {P_MECHO, P_METIME, P_MEFADE, P_MEPIT}},   /* an EXT track's MIDI FX in place */
+    {"FEEL", FAM_EDIT, SC_TRACK, GR_NONE, {P_MSTRUM, P_MSDIR, P_MVEL, P_MHUMAN}},  /* of its sound (ui.c mfx_page) */
+    {"VELOCITY", FAM_EDIT, SC_TRACK, GR_NONE, {P_MVMIN, P_MVMAX, P_MVCURVE, 0xFF}},
+    {"PITCH", FAM_EDIT, SC_TRACK, GR_NONE, {P_MDBL, P_MDVEL, P_MRLO, P_MRHI}},
+    {"TIMING", FAM_EDIT, SC_TRACK, GR_NONE, {P_MNUDGE, P_MSCURVE, 0xFF, 0xFF}},   /* NUDGE, STRUM CURVE */
+#endif
     {"DRUM SOUND",FAM_EDIT,SC_DRUM,GR_NONE,{0,1,2,3}},
     {"DRUM MIX",FAM_EDIT,SC_DRUM,GR_NONE,{0,4,255,255}},
     /* FM6 only (page_visible): the patch as the DX7 has it, its operators (PRESETS picks one), the functions; its
