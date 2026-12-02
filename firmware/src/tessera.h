@@ -209,6 +209,7 @@ typedef struct {
 } tess_rt_t;
 /* crow (crow.c; FX > CROW, CROW IN), the project's: all 0 as before, nothing sent to crow. Saved in TSP_CROW */
 #define TESS_CR_OUTS 4u
+#define TESS_SC_N 8u                                /* the scenes (GLO > SCENES, scene.c) */
 enum { CR_OFF, CR_PITCH, CR_GATE, CR_TRIG, CR_ENV, CR_LFO, CR_MOD, CR_CLOCK, CR_RESET, CR_MODES };   /* (saved: append) */
 enum { CR_R_AUTO, CR_R_BI5, CR_R_UNI10, CR_R_UNI5, CR_RANGES };
 enum { CR_IN_OFF, CR_IN_STREAM, CR_IN_GATE, CR_IN_CLOCK, CR_INS };
@@ -368,6 +369,11 @@ typedef struct {
     uint8_t          ar_sel[TESSERA_TRACKS];     /* the arp step ARP SEQ edits (its STEP), not saved */
     tess_rt_t        rt[TESSERA_TRACKS];         /* the routing (above); the record's TSP_ROUTE */
     tess_crow_t      crow;                       /* crow's outputs and inputs (above); TSP_CROW */
+    /* the scenes (scene.c; GLO > SCENES), the project's: each track's four HOME knob values (a CC's value or GATE), A and
+     * B crossfaded by XFADE. sc_b holds B ^ 1 (all 0: A scene 1, B scene 2), sc_set a bit a scene stored. TSP_SCENE */
+    uint8_t          sc[TESS_SC_N][TESSERA_TRACKS][4];
+    uint8_t          sc_a, sc_b, sc_x, sc_set;
+    uint8_t          sc_seen;                    /* scene.c has looked since the project loaded (not saved) */
     uint8_t          cr_sel;                     /* the output FX > CROW shows (its KNOB 1), not saved */
 #endif
     /* ENERGY (energy.c; the ENERGY page), the project's, not a track's: its slow tide and its rests */
@@ -721,6 +727,7 @@ enum {
     TX_CR_IN1, TX_CR_IN2,                           /* FX > CROW IN's two: crow.c) */
     TX_DX_IN = 0xEE,                                /* (0x2EE: SEQ > LANE on X1..X4, the extra pad's IN; its NOTE and CH
                                                      * are TX_DL_NOTE's and TX_DL_CH's: tessera.dx) */
+    TX_SC_A = 0xEF, TX_SC_B, TX_SC_X,               /* (0x2EF..0x2F1: GLO > SCENES, the project's: A, B, XFADE; scene.c) */
 #endif
     TX_COUNT
 };
@@ -749,7 +756,8 @@ _Static_assert(TESS_GEN_FIT && TX_CH_OFS1 == 0xB7 && TX_CH_ODEG == 0xBB && TX_CH
 _Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD && TX_CH_BASSCH == 0xBF && TX_CH_RRN == 0xC1 &&
                TX_DL_NOTE == 0xC2 && TX_DL_NUDGE == 0xCB && TX_ET_CELLA == 0xCC && TX_ET_CELLC == 0xCE &&
                TX_AR_FAST == 0xCF && TX_AR_GATE == 0xD8 && TX_RT_PORT == 0xD9 && TX_RT_PROGC == 0xE4 &&
-               TX_CR_OUT == 0xE5 && TX_CR_IN2 == 0xED, "parameter ids are stored: never renumbered");
+               TX_CR_OUT == 0xE5 && TX_CR_IN2 == 0xED && TX_SC_A == 0xEF && TX_SC_X == 0xF1,
+               "parameter ids are stored: never renumbered");
 _Static_assert(sizeof(tess_crow_t) == 24u, "TSP_CROW: its bytes");
 enum { TESS_RR_OFF, TESS_RR_CHORD, TESS_RR_ROUND };   /* TX_CH_RR (saved: append only) */
 #define TESS_RR_DEF 6u                              /* TX_CH_RRN when 0: six channels (a six-voice synth, a voice a channel) */
