@@ -339,12 +339,26 @@ static void master_test(void)
     mcheck("OFF again: nothing", tessera.macro[1] <= 32 && tessera.en_level < -30 && favorites.factory[8][24] == 0);
 }
 
+/* HOME's activity (no sound: no waveform): each track's latest note, lit a few frames and while it sounds */
+static void activity_test(void)
+{
+    uint32_t i;
+    ui.home = 1; ui.menu = 0; song.sel = 2;
+    frame();
+    tm_gate(&trk[2], 64, 1);
+    mcheck("activity: a note on track 3 marks its column (the note, lit)", tm_act[2] == 65u && tm_act_t[2] == 6u);
+    for (i = 0; i < 20u; i++) frame();
+    mcheck("  drawn: the flash runs out, the note stays (dim once it ends)", tm_act_t[2] == 0u && tm_act[2] == 65u);
+    tm_gate(&trk[2], 64, 0);
+}
+
 int main(void)
 {
     home_tap_test();
     home_knobs_test();
     master_test();
     slots_test();
+    activity_test();
     printf("%s\n", mfails ? "TM HOME TEST FAILED" : "tm home test passed");
     return mfails != 0;
 }

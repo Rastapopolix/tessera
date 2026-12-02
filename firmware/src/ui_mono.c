@@ -3912,6 +3912,21 @@ static void mo_stage_head(void)
     }
     mo_head_line(9, hold);
 }
+#if TESSERA_MIDI_ONLY
+/* Tessera MIDI (no sound to draw): the shown tracks' notes, each under its column (1-4 or 5-8), a bar at the latest
+ * note's pitch (low at the bottom), c while it sounds or just started (a trigger's 10 ms still shows), dim after */
+static void mo_stage_wave(int32_t top, int32_t h, uint16_t c)
+{
+    for (uint32_t k = UI_BASE; k < UI_BASE + UI_NT; k++) {
+        uint32_t n = tm_act[k], f = tm_act_t[k];
+        int on = f || (tm_held[k][0] | tm_held[k][1] | tm_held[k][2] | tm_held[k][3]) != 0u;
+        if (!n) continue;
+        mo_fill((int32_t)(k - UI_BASE) * 30 + 3, top + h - 3 - (int32_t)((n - 1u) * (uint32_t)(h - 4) / 127u), 24, 2,
+                on ? c : MO_DIM);
+        if (f) tm_act_t[k] = (uint8_t)(f - 1u);
+    }
+}
+#else
 static void mo_stage_wave(int32_t top, int32_t h, uint16_t c)   /* the output, triggered on a rising zero crossing */
 {
     int16_t *snap = scope_snap;
@@ -3931,6 +3946,7 @@ static void mo_stage_wave(int32_t top, int32_t h, uint16_t c)   /* the output, t
         py = y;
     }
 }
+#endif
 #if CORE_TRACKS > 4
 #define MO_STAGE_WT 98                                  /* (8 tracks: the wave under the columns' numbers) */
 /* 8 tracks: each column's track number under it (T1..T4 or T5..T8: a one-ink palette tells the banks apart), the
