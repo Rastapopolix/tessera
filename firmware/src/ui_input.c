@@ -323,13 +323,17 @@ static void ui_leds(void)
     led_put(nl, panel.btn[B_OCTDN], (int)(k & 1u));
     led_put(nl, panel.btn[B_OCTUP], (int)(k >> 1));
     play = !pattern_keys_on() && !(name_on() && !ui.menu) && !ui.layer && !grid_on() && !awake_entry_on() && !land_calm() &&
-           !dl_keys_on();
+           !dl_keys_on() && !sc_keys_on();
     c = pattern_keys_on() ? pattern_leds(&pdim, &pbr) : name_on() && !ui.menu ? name_leds() : ui.layer || mixer_live() ? layer_leds() :
         grid_on() ? grid_leds() : awake_entry_on() ? awake_leds() :
-        dl_keys_on() ? 0u : fm1_in.notes & ~kb_layer;   /* the patterns, NAME's keys, the map, the grid, the keys held */
+        dl_keys_on() || sc_keys_on() ? 0u : fm1_in.notes & ~kb_layer;   /* the patterns, NAME's keys, the map, the grid, the keys held */
 #if TESSERA_MIDI_ONLY
     if (dl_keys_on() && !pattern_keys_on() && !ui.layer)   /* (SEQ > LANE: the lanes' keys, the one picked lit) */
         for (k = 0; k < 27u; k++) if (key_black(k) && key_place(k) == ui.lane % NLANE) c |= 1u << k;
+    if (sc_keys_on() && !pattern_keys_on() && !ui.layer)   /* (SCENES: A's and B's keys lit) */
+        for (k = 0; k < 27u; k++)
+            if (!key_black(k) && (key_place(k) == tessera.sc_a % TESS_SC_N || key_place(k) == (tessera.sc_b ^ 1u) % TESS_SC_N))
+                c |= 1u << k;
 #endif
 #if MELODEE_SLICE
     if (!ui.layer && !ui.menu && !name_on() && slice_page_on())
@@ -1418,6 +1422,7 @@ static void edit_param(uint32_t slot, int32_t steps)
         return;
     }
     if (pg->scope == SC_TMHOME && vp == &tmk_cell[slot & 3u]) {
+        if (tmk_what(TSEL, slot) == TMK_XFADE) { tessera.sc_x = (uint8_t)clamp(v, 0, 127); return; }   /* (scene.c plays it) */
         TSEL->p[TMK_VAL[slot & 3u]] = (int16_t)(v ^ TMK_XOR);
         tm_knob_send(TSEL, tmk_what(TSEL, slot), (uint32_t)v);
         return;
@@ -2209,6 +2214,25 @@ static void dl_keys(uint32_t pressed)
     }
 }
 #endif
+#if TESSERA_MIDI_ONLY
+/* GLO > SCENES: white key n jumps to scene n at once: XFADE to B's end if it is B, else to A's with n A (a scene not
+ * stored yet takes the knobs as they are: scene.c) */
+static void sc_keys(uint32_t pressed)
+{
+    for (uint32_t k = 0; k < 27u; k++) {
+        char m[8] = "SCENE ";
+        uint32_t n = key_place(k);
+        if (!(pressed >> k & 1u) || key_black(k) || n >= TESS_SC_N) continue;
+        if (n == (tessera.sc_b ^ 1u) % TESS_SC_N) tessera.sc_x = 127;
+        else tessera.sc_a = (uint8_t)n, tessera.sc_x = 0;
+        m[6] = (char)('1' + n);
+        ui_message(m);
+        ui.force = 1;
+    }
+}
+#else
+#define sc_keys(p) ((void)(p))
+#endif
 static void grids_part4_keys(uint32_t pressed)
 {
     for (uint32_t k = 0; k < 27u; k++) {
@@ -2915,6 +2939,9 @@ static void ui_input(void)
 #if TESSERA_MIDI_ONLY
     } else if (dl_keys_on()) {                         /* SEQ > LANE, LANE+: a black key picks the lane */
         dl_keys(notes);
+        seq_midi_events(0);
+    } else if (sc_keys_on()) {                         /* GLO > SCENES: a white key jumps to its scene */
+        sc_keys(notes);
         seq_midi_events(0);
 #endif
     } else if (song.grid) {

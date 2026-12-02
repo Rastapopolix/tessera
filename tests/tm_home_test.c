@@ -113,12 +113,15 @@ static void home_knobs_test(void)
     mcheck("... a turn said: KNOB 1 CC 75", said("CC 75"));
     mcheck("KNOB 1 there: CC 75", tmk_what(t, 0) == 75 && t->p[P_HK1] == 75);
     for (k = 0; k < 300u; k++) turn(EN_K1, 1);
-    mcheck("... to the end: GATE", tmk_what(t, 0) == TMK_GATE);
+    mcheck("... to the end: XFADE (GLO > SCENES)", tmk_what(t, 0) == TMK_XFADE);
+    turn(EN_K1, -1);
+    mcheck("... and GATE before it", tmk_what(t, 0) == TMK_GATE);
     turn(EN_K2, -1);
     mcheck("KNOB 2 down from CC 71: CC 70", tmk_what(t, 1) == 70);
     for (k = 0; k < 300u; k++) turn(EN_K2, -1);
     mcheck("... to the start: CC 1, not 0", tmk_what(t, 1) == 1);
     for (k = 0; k < 300u; k++) turn(EN_K3, 1);
+    turn(EN_K3, -1);
     turn(EN_K3, -1);
     turn(EN_K3, -1);
     turn(EN_K3, -1);

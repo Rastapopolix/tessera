@@ -59,10 +59,13 @@ static void name_close(void)
 /* the keys: 2 = NAME's or AWAKE's (silent), 1 = the DRUM grid, 0 = notes (seq.c keyboard_block reads song.grid) */
 #if TESSERA_MIDI_ONLY
 #define dl_keys_on() (!ui.home && !ui.menu && !ui.confirm && dl_page(cur_page()))   /* (SEQ > LANE, LANE+) */
+#define sc_keys_on() (!ui.home && !ui.menu && !ui.confirm && cur_page()->scope == SC_TMTX && \
+                      cur_page()->id[0] == TXID_SC_A)   /* (GLO > SCENES: the white keys the scenes, scene.c) */
 #else
 #define dl_keys_on() 0
+#define sc_keys_on() 0
 #endif
-static uint32_t keys_mode(void) { return name_on() || awake_entry_on() || ch_user_entry_on() || gr_layer_on() || dl_keys_on() ? 2u : (uint32_t)grid_on(); }   /* (AWAKE's
+static uint32_t keys_mode(void) { return name_on() || awake_entry_on() || ch_user_entry_on() || gr_layer_on() || dl_keys_on() || sc_keys_on() ? 2u : (uint32_t)grid_on(); }   /* (AWAKE's
                                                          * step entry, ui_awake.c: silent too) */
 
 static const char *nm_group(uint32_t p)                /* white key place p's characters */
