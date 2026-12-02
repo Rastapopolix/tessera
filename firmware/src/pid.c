@@ -1371,14 +1371,6 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                 "track's next note, a gate always open between notes (LEGATO or UNISON: the next note "
                                 "first, so the gear glides). FX > MODULAR."),
 #endif
-#if TESS_ARP_X
-    X_(TX_AR_NOTE, "ARP STEP NOTE", "The step's offset, -24 to +24 semitones, added to the arp's note; all the way left: "
-                                    "REST. ARP SEQ."),
-    X_(TX_AR_RATCH, "ARP STEP RATCHET", "Plays the step's note 1 to 4 times in equal parts of it. ARP SEQ."),
-    X_(TX_AR_ACC, "ARP STEP ACCENT", "ON plays the step's note at full velocity. ARP SEQ."),
-    X_(TX_AR_GATE, "ARP STEP GATE", "The step's note length: AUTO, the arp's GATE; 10 to 100 % of the step; TIE, held "
-                                    "into the next note (a LEGATO synth slides). ARP SEQ, OCT- held."),
-#endif
 #undef FC_KEY_TEXT
 #undef QD_MOVE_TEXT
 #undef QD_EVERY_TEXT
