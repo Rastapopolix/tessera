@@ -13,13 +13,15 @@
  *   nothing. A hit is lit (an accented one brighter), the playing step's column dim, a hit there bright.
  * - The overview (any other track selected): row y is track y + 1, column x step x of the page it plays (the selected
  *   track's: the panel's). A step track's notes are lit (a tie dim) and a press sets a note there (the last note
- *   played or set) or takes the whole note away; a drum track shows its steps with hits, a generator the steps it
- *   played a note on in its last pass (read only: select a drum track for its lanes). The playing step bright (dim when
- *   empty), a muted track all dim, past LEN dark.
+ *   played or set) or, at its release, takes the whole note away; a later pad of the row pressed while one is held
+ *   is the held note's last step (its length, ties between). A drum track shows its steps with hits, a generator the
+ *   steps it played a note on in its last pass (read only). A press on a row selects its track (Theo 2026-12-02): the
+ *   panel follows, and a drum track's row opens its lanes. The playing step bright (dim when empty), a muted track all
+ *   dim, past LEN dark.
  * Nothing is saved: no project or settings change.
  *
  * Contexts: TIMER5 (usb_host.c) takes the LED messages (grid_take) and hands the grid's bytes in (grid_in: key
- * presses into a small queue); grid_task (main loop) plays the presses and sends the rows that changed, at most
+ * presses and releases into a small queue); grid_task (main loop) plays the presses and sends the rows that changed, at most
  * every 10 ms. Each queue has one writer and one reader */
 #if TESSERA_MIDI_ONLY
 #if !(MELODEE_USB_HOST && UH_CDC)
@@ -32,13 +34,16 @@ static uint8_t uh_grid;                                 /* (no USB host here: th
 #define GD_NONE 16u                                     /* a level the grid may not have (sent again) */
 static uint8_t gd_q[GD_Q] TM_POOL;
 static volatile uint32_t gd_qw, gd_qr;
-static uint8_t gd_k[GD_K] TM_POOL;                      /* x | y << 4 of a press */
+#define GD_UP 0x80u                                     /* (a key's release) */
+static uint8_t gd_k[GD_K] TM_POOL;                      /* x | y << 4 of a press, | GD_UP its release */
 static volatile uint32_t gd_kw, gd_kr;
 static struct {
     uint8_t in[3], inn;                                 /* a message coming in: its bytes so far */
     uint8_t skip;                                       /* bytes still to come of a message that is not a key */
     uint8_t shown[8][16];                               /* the level each LED has (GD_NONE: not known) */
     uint16_t at[8];                                     /* each track's step at the last look (the overview) */
+    uint8_t hx, hy, hdel, hused;                        /* the overview's pad held (hy its row + 1, 0: none), its note taken away
+                                                         * at the release, a later pad pressed meanwhile (its length) */
     uint32_t ms;
 } gd TM_POOL;
 
@@ -56,7 +61,8 @@ static uint32_t grid_take(uint8_t *b, uint32_t max)     /* whole rows, as many a
     gd_qr = r;
     return n;
 }
-/* the grid's bytes: a key's press queued; its release and the system's answers passed over (their lengths, mext's) */
+/* the grid's bytes: a key's press and release queued (GD_UP: a release); the system's answers passed over (their
+ * lengths, mext's) */
 static void grid_in(const uint8_t *b, uint32_t n)
 {
     static const uint8_t SYS[16] = {2, 32, 3, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8};
@@ -71,8 +77,8 @@ static void grid_in(const uint8_t *b, uint32_t n)
         }
         if (gd.inn < 3u) continue;
         gd.inn = 0;
-        if (gd.in[0] == 0x21u && gd.in[1] < 16u && gd.in[2] < 8u && gd_kw - gd_kr < GD_K) {
-            gd_k[gd_kw % GD_K] = (uint8_t)(gd.in[1] | gd.in[2] << 4);
+        if (gd.in[1] < 16u && gd.in[2] < 8u && gd_kw - gd_kr < GD_K) {
+            gd_k[gd_kw % GD_K] = (uint8_t)(gd.in[1] | gd.in[2] << 4 | (gd.in[0] == 0x20u ? GD_UP : 0u));
             RING_PUBLISH();
             gd_kw++;
         }
@@ -118,18 +124,16 @@ static uint32_t gd_track(uint32_t x, uint32_t y)
     v = on == 2u ? (at ? 15u : 9u) : on ? 4u : at ? 3u : 0u;
     return t->p[P_MUTE] && v > 3u ? 3u : v;
 }
-/* an overview press: a step track's note at the step on (the last note played or set, as a mouse on NOTES does) or
- * off (the whole note, its ties too: step_delete) */
-static void gd_note(track_t *t, uint32_t i)
+/* an overview press on an empty step: a note there (the last note played or set, as a mouse on NOTES does); on a note
+ * or its tie: 1, the whole note goes at the release (step_delete) unless a later pad set its length meanwhile */
+static uint32_t gd_note(track_t *t, uint32_t i)
 {
     step_t *s = &t->step[i % NSTEP];
-    if (s->flags & SF_RECORDED) return;
-    if (step_on(s) || (s->time == ST_TIE && step_note_start(t, i) < NSTEP)) {
-        step_delete(t, i);
-        return;
-    }
+    if (s->flags & SF_RECORDED) return 0;
+    if (step_on(s) || (s->time == ST_TIE && step_note_start(t, i) < NSTEP)) return 1;
     step_clear(s);
     s->note[0] = last_note ? last_note : 60u, s->n = 1, s->time = ST_NOTE;
+    return 0;
 }
 /* the layout: the drum lanes while a drum track is selected, else the overview of the tracks */
 static void grid_task(uint32_t now)
@@ -140,7 +144,7 @@ static void grid_task(uint32_t now)
         memset(gd.shown, GD_NONE, sizeof gd.shown);
         gd_kr = gd_kw;
         gd_qw = gd_qr;                                  /* (what waited is for no one) */
-        gd.inn = gd.skip = 0;
+        gd.inn = gd.skip = gd.hy = 0;
         return;
     }
     lanes = (uint32_t)drum_track(TSEL);
@@ -149,23 +153,50 @@ static void grid_task(uint32_t now)
             gd.at[k] = trk[k].seq_idx;
             tm_played[k] &= (uint16_t)~(1u << ((trk[k].seq_idx + 1u) & 15u));
         }
-    while (gd_kr != gd_kw) {                            /* the presses */
+    while (gd_kr != gd_kw) {                            /* the presses and releases */
+        uint32_t up;
         RING_PUBLISH();
         k = gd_k[gd_kr % GD_K];
         gd_kr++;
+        up = k & GD_UP;
         x = k & 15u;
-        y = k >> 4;
+        y = (k >> 4) & 7u;
+        if (up) {                                       /* (the overview's held pad let go: a note taken away) */
+            if (x == gd.hx && y + 1u == gd.hy) {
+                t = &trk[y % NTRK];
+                if (gd.hdel && !gd.hused && !chain_busy()) step_delete(t, gd_page(t) * 16u + x);
+                gd.hy = 0;
+            }
+            continue;
+        }
         t = lanes ? TSEL : &trk[y % NTRK];
         i = gd_page(t) * 16u + x;
-        if (chain_busy() || i >= (uint32_t)t->p[P_SLEN]) continue;   /* (past LEN: no step there) */
+        if (chain_busy() || y >= NTRK || i >= (uint32_t)t->p[P_SLEN]) continue;   /* (past LEN: no step there) */
         if (lanes) {                                    /* the lane's hit at the step */
             if (notes_have_recording(t)) continue;
             grid_hit(t, i, y, 2);
             ui.lane = (uint8_t)y, cursor_set((int32_t)i);
-        } else if (y < NTRK && gd_steps(t, y)) {
-            gd_note(t, i);
-            if (t == TSEL) cursor_set((int32_t)i);
+            continue;
         }
+        if (gd_steps(t, y)) {                           /* a step track: with a pad of its row held, a later pad is
+                                                         * the held note's last step (step_note_resize), else a note
+                                                         * set (or, at the release, taken away) */
+            if (gd.hy == y + 1u && x > gd.hx) {
+                uint32_t h = gd_page(t) * 16u + gd.hx, st = step_note_start(t, h);
+                if (st < NSTEP && st <= h) step_note_resize(t, st, (int32_t)(i - st + 1u));
+                gd.hused = 1;
+            } else if (!gd.hy) {
+                gd.hdel = (uint8_t)gd_note(t, i);
+                gd.hx = (uint8_t)x, gd.hy = (uint8_t)(y + 1u), gd.hused = 0;
+            }
+        }
+        if (t != TSEL) {                                /* the row's track selected (a drum track's: its lanes),
+                                                         * on the page the grid shows */
+            track_select(y);
+            ui.bank = (uint8_t)(i / 16u);
+            if (drum_track(t)) gd.hy = 0, lanes = 1;
+        }
+        if (!lanes) cursor_set((int32_t)i);
     }
     if (now - gd.ms < GD_EVERY) return;
     gd.ms = now;
