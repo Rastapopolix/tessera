@@ -1600,7 +1600,11 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     memset(&drum_patch[t-trk],0,sizeof(drum_patch_t));
     for (i = 0; i < P_E0; i++)                        /* the rest of the sound to its defaults: a preset */
         if (!param_kept(i))                           /* sounds the same after any edit */
+#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
+            t->p[i] = param_desc_of(t->eng_req % NENGINES, i)->def;   /* (EXT: its MIDI FX off) */
+#else
             t->p[i] = TP[i].def;
+#endif
     const preset_t *pr = eng_preset(e, pi);
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = (int16_t)pr->e[i];
@@ -1624,11 +1628,6 @@ static void engine_load_of(track_t *t, uint32_t ei, uint32_t pi)
     uint32_t i;
     load_begin(t, UNDO_SOUND);
     fm1_irq_off();
-#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
-    if (ei % NENGINES == ENGI_EXT && t->eng_req != ENGI_EXT)   /* (to EXT: its MIDI FX off, the slots another
-                                                                * engine's until now) */
-        for (i = 0; i < sizeof MFX_ID; i++) t->p[MFX_ID[i]] = MFX_ED[i].def;
-#endif
     t->eng_req = (uint8_t)(ei % NENGINES);
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = e->edit[i].def;

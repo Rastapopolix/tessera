@@ -221,6 +221,13 @@ static void ext_fx(void)
     t->p[P_MVMAX] = 9;                            /* (PHASE's: EXT's VELOCITY HIGH starts over) */
     engine_load_of(t, ENGI_EXT, 0);
     engine_load_of(u, ENGI_PHASE, 0);
+#ifdef TESS_PLUGIN_IO
+    {
+        uint32_t pkt, fr;
+        play(rate / 8u, &pk, &ms);                /* (the loads' panic done) */
+        while (tess_core_midi_out(&pkt, &fr)) {}  /* (the ring empty: what the checks before sent) */
+    }
+#endif
     check(t->p[P_METIME] == 5 && t->p[P_MVMAX] == 127 && t->p[P_MSCURVE] == 127 && t->p[P_MDVEL] == 100 && !t->p[P_MECHO],
           "EXT FX: off on a new EXT track");
     for (i = 0; i < NPAGES; i++) {
