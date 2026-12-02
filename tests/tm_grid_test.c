@@ -1,0 +1,134 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Tessera MIDI's grid (grid.c): with none plugged in nothing is sent; a grid gets every LED at first, then only the
+ * half rows that changed, as whole level-row messages (0x1B x y, 8 levels two to a byte, the first high); the drum
+ * lanes: a hit lit, an accent and the playing step brighter, past LEN dark; a press (0x21 x y) toggles the lane's hit
+ * at the step of the page, a release and the system's answers passed over, a message split over packets put
+ * together; the selected drum track or else the first; no drum track: dark. Built as Tessera MIDI by
+ * tests/run_tests.sh (the USB side, the grid on the host: tests/usb_host_test.c, UH_CDC) */
+#define UI_TEST_NO_MAIN 1
+#include "ui_test.c"
+#include <stdio.h>
+
+#if !TESSERA_MIDI_ONLY
+#error "tm_grid_test.c: build as Tessera MIDI (TESSERA_MIDI_ONLY=1)"
+#endif
+
+static int fails;
+#define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL "); } else printf("ok   "); printf(__VA_ARGS__); printf("\n"); } while (0)
+
+static uint8_t led[8][16];                              /* the grid's LEDs as the messages set them */
+static uint32_t msgs, bad, now = 1000;
+static void take(void)                                  /* TIMER5's turns: packets of whole rows */
+{
+    uint8_t b[64];
+    uint32_t n, i, k;
+    while ((n = grid_take(b, sizeof b)) != 0) {
+        if (n % 7u) bad++;
+        for (i = 0; i + 7u <= n; i += 7u, msgs++) {
+            if (b[i] != 0x1Bu || b[i + 1] % 8u || b[i + 1] > 8u || b[i + 2] > 7u) { bad++; continue; }
+            for (k = 0; k < 8u; k++)
+                led[b[i + 2]][b[i + 1] + k] = (uint8_t)(k & 1u ? b[i + 3 + k / 2u] & 15u : b[i + 3 + k / 2u] >> 4);
+        }
+    }
+}
+static void tick(void) { now += 10; grid_task(now); take(); }
+static void say(const uint8_t *b, uint32_t n) { grid_in(b, n); }
+static void gpress(uint32_t x, uint32_t y) { uint8_t b[6] = {0x21, (uint8_t)x, (uint8_t)y, 0x20, (uint8_t)x, (uint8_t)y}; say(b, 6); }
+static uint32_t lit(void) { uint32_t n = 0; for (uint32_t y = 0; y < 8u; y++) for (uint32_t x = 0; x < 16u; x++) n += led[y][x] != 0; return n; }
+static int hit(const track_t *t, uint32_t i, uint32_t l) { return step_lanes(&t->step[i]) >> l & 1u; }
+
+static void setup(void)
+{
+    for (uint32_t k = 0; k < NTRK; k++) {
+        trk[k].eng_req = ENGI_FM6;
+        memset(trk[k].step, 0, sizeof trk[k].step);
+        trk[k].p[P_SLEN] = 16;
+    }
+    trk[2].eng_req = ENGI_DRUM;
+    song.sel = 2; ui.bank = 0; song.playing = 0;
+    for (uint32_t i = 0; i < 16u; i += 4u) trk[2].step[i].time = ST_NOTE, trk[2].step[i].hit = 1;   /* (kicks on 1 5 9 13) */
+    memset(led, 0xEE, sizeof led);
+    msgs = bad = 0;
+}
+
+int main(void)
+{
+    track_t *t = &trk[2];
+    ui_power_on();
+    setup();
+    uh_grid = 0;
+    tick(); tick();
+    CHECK(!msgs && !grid_wants(), "no grid: nothing sent");
+    uh_grid = 1;
+    tick();
+    CHECK(msgs == 16u && !bad, "a grid: every half row at first (%u)", msgs);
+    CHECK(led[0][0] == 9 && led[0][4] == 9 && led[0][12] == 9 && lit() == 4u, "kicks lit on lane 1, the rest dark (%u)", lit());
+    msgs = 0; tick();
+    CHECK(!msgs, "nothing changed: nothing sent");
+
+    gpress(2, 1);
+    msgs = 0; tick();
+    CHECK(hit(t, 2, 1) && !hit(t, 3, 1), "a press: lane 2's hit at step 3");
+    CHECK(msgs == 1u && led[1][2] == 9, "  its half row sent alone (%u)", msgs);
+    CHECK(ui.lane == 1 && ui.cursor == 2, "  the selected track: lane and cursor follow");
+    gpress(2, 1);
+    tick();
+    CHECK(!hit(t, 2, 1) && !led[1][2], "  pressed again: off");
+
+    {   /* a press split over two packets, after a system answer (/sys/size: 0x03 16 8) */
+        uint8_t a[4] = {0x03, 16, 8, 0x21}, b[2] = {5, 3};
+        say(a, 4); say(b, 2);
+        tick();
+        CHECK(hit(t, 5, 3) && led[3][5] == 9, "a press split over packets, after the system's answer");
+    }
+
+    t->step[4].acc = 1;
+    tick();
+    CHECK(led[0][4] == 15, "an accent brighter");
+    song.playing = 1; t->seq_idx = 8;
+    tick();
+    CHECK(led[0][8] == 15 && led[1][8] == 3 && led[7][8] == 3 && led[1][7] == 0, "the playing step: its column dim, its hit bright");
+    song.playing = 0;
+    tick();
+    CHECK(led[1][8] == 0 && led[0][8] == 9, "  stopped: as before");
+
+    t->p[P_SLEN] = 8;
+    tick();
+    CHECK(!led[0][8] && !led[0][12], "past LEN dark");
+    gpress(12, 0);
+    tick();
+    CHECK(t->step[12].hit == 1, "  a press past LEN: nothing (the step kept)");
+    t->p[P_SLEN] = 32;
+    ui.bank = 1;
+    tick();
+    CHECK(lit() == 0u, "the panel's page 2: steps 17..32 (empty)");
+    gpress(0, 6);
+    tick();
+    CHECK(hit(t, 16, 6) && led[6][0] == 9, "  a press there: step 17");
+    ui.bank = 0;
+    t->p[P_SLEN] = 16;
+
+    song.sel = 0;                                       /* (a synth track selected: the first drum track) */
+    tick();
+    CHECK(led[0][0] == 9 && lit() >= 4u, "a synth track selected: the drum track shown");
+    gpress(1, 0);
+    tick();
+    CHECK(hit(t, 1, 0) && ui.lane == 6, "  a press edits it, the panel left alone");
+    t->eng_req = ENGI_FM6;
+    tick();
+    CHECK(lit() == 0u, "no drum track: dark");
+    gpress(3, 3);
+    tick();
+    CHECK(!trk[0].step[3].time && !trk[2].step[3].hit, "  a press: nothing");
+    t->eng_req = ENGI_DRUM;
+    song.sel = 2;
+
+    uh_grid = 0;
+    tick();
+    uh_grid = 1;
+    msgs = 0;
+    tick();
+    CHECK(msgs == 16u && !bad, "unplugged and back: every half row again (%u)", msgs);
+    printf(fails ? "tm grid test: %d FAILED\n" : "tm grid test: ok\n", fails);
+    return fails != 0;
+}
