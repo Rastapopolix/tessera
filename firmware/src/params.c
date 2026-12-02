@@ -998,10 +998,6 @@ static const page_t PAGES[] = {
                                                         * solo, FILL, TAP (ui_input.c tracks_edit) */
     {"PERF", FAM_GLO, SC_GLOBAL, GR_PERF, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: MACRO 1..4, the project's cord sources
                                                                    * (cord.c CS_MACRO1; the Mono look only) */
-#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
-    {"SCENES", FAM_GLO, SC_TMTX, GR_NONE, {TXID_SC_A, TXID_SC_B, TXID_SC_X, 0xFF}},   /* A, B, XFADE: every track's mix
-                                                         * and the MACROs (scene.c), on every track */
-#endif
     {"ENTRIES", FAM_GLO, SC_GLOBAL, GR_ENTRIES, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: ENTRIES DWELL STYLE FADE; OCT+
                                                                            * held each track's ROLE (entries.c) */
     {"CHAIN", FAM_GLO, SC_GLOBAL, GR_CHAIN, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: the project's FORM PHRASE WANDER; OCT+
@@ -1010,6 +1006,10 @@ static const page_t PAGES[] = {
                                                                        * OCT- held USER's levels (planner.c) */
     {"LANDSCAPE", FAM_GLO, SC_GLOBAL, GR_LAND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: rain on water, played by the
                                                                          * music (ui_land.c; the Mono look only) */
+#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
+    {"SCENES", FAM_GLO, SC_TMTX, GR_NONE, {TXID_SC_A, TXID_SC_B, TXID_SC_X, 0xFF}},   /* A, B, XFADE: every track's mix
+                                                         * and the MACROs (scene.c), on every track */
+#endif
     {"SYSTEM", FAM_GLO, SC_GLOBAL, GR_NONE, {MELODEE_VOICE_BUDGET ? G_BUDGET : 0xFF, G_INFO, G_A4, G_TUNE}},   /* the voices and the CPU they cost,
                                                                                * the tuning (ui_mono.c mo_pic_system) */
     {"MIDI IN", FAM_GLO, SC_GLOBAL, GR_NONE, {G_MIDI, G_DRUMCH, G_ROUTE, G_CLOCK}},   /* what comes in: the port, DRUM's
