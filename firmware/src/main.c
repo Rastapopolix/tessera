@@ -292,6 +292,13 @@ static void fm1_main(void)
     for (;;) {
         uint32_t m = fm1_ms;
         fm1_wdt_feed();
+#if TESSERA_MIDI_ONLY && TESS_GENERATE
+        {   /* (TESSERA_MIDI_GENERATE=1 only, measuring: keeps GENERATE in the link; Tessera MIDI has no GENERATE) */
+            static volatile uint8_t gen_probe;
+            static volatile uint32_t gen_arg[3];   /* (all runtime values: no style folded away) */
+            if (gen_probe) { gen_probe = 0; generate(gen_arg[0], m, gen_arg[1], gen_arg[2]); }
+        }
+#endif
 #if MELODEE_USB_HOST
         uh_task(fm1_ms);                                /* before usb_retry: a host port is not retried as a device */
         if (uh.msg) {                                   /* (on / off is the menu's value, not a toast; literals,
@@ -303,6 +310,9 @@ static void fm1_main(void)
                 str_cpy(ui.msg2, "USB SCAN: ABOUT", sizeof ui.msg2);
             uh.msg = 0;
         }
+#if TESSERA_MIDI_ONLY && UH_CDC
+        grid_task(fm1_ms);                              /* (a grid's presses and LEDs: grid.c) */
+#endif
 #endif
         usb_retry(fm1_ms);
 #if MELODEE_USB_AUDIO
@@ -342,6 +352,9 @@ static void fm1_main(void)
                 k10 = (uint32_t)(knob / 16);
                 song.master_q12 = (k10 * k10) >> 8;            /* 0 .. ~4096 */
                 panel_out_master = (uint16_t)k10;              /* (editor.c ED_PANEL) */
+#if TESSERA_MIDI_ONLY
+                tm_master_tick(k10);                           /* (no sound: what MENU > MASTER KNOB picks, ui.c) */
+#endif
             }
         }
         {   /* OCT- + OCT+ held 5 s: enter UBOOT with RAM intact (debug / update); a countdown
@@ -373,7 +386,9 @@ static void fm1_main(void)
                 fm1_enter_uboot();
             }
         }
+#if !TESSERA_MIDI_ONLY                                  /* (Tessera MIDI: no DX7 SysEx in, usb.c) */
         fm6_service();                                  /* DX7 SysEx for FM6, a pending FM6 settings save */
+#endif
         native_relink_service();                        /* after a project load: FM6 tracks back to their user slots */
 #if MELODEE_OTA
         ed_service();                                   /* web editor SysEx */

@@ -19,7 +19,7 @@ You need the FM-1, a USB cable and Chrome or Edge on a computer.
    standard build; the single-core one is for the few FM-1s that crash with it.
 3. Don't unplug the FM-1 while it is writing.
 
-The installer can also take you back to the official firmware later, with a backup first.
+The installer can also take you back to the official firmware later, with a backup first. Tessera can overwrite the official firmware's radio calibration when it saves user presets U33 to U64 (or, in Tessera MIDI, a very long project in slot C or D). Tessera never uses it, but back on the official firmware its Bluetooth MIDI may not work as well.
 
 ## 2. Hear it
 

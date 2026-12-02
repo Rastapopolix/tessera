@@ -395,13 +395,18 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
     const param_desc_t *d;
     if (!ed_args_ok(cmd, a, na))
         return;
+#if TESSERA_MIDI_ONLY                              /* (no sounds: a preset, the engines' names, samples, user presets,
+                                                    * the audio statistics are not there; as an unknown command) */
+    if ((cmd >= ED_PRESET && cmd <= ED_UP_ERASE && cmd != ED_PROJECT) || cmd == ED_AUDIO_STATS)
+        return;
+#endif
     if(cmd==ED_SET || (cmd==ED_TRACK_PARAM && na==4u) || cmd==ED_FM6_PUT || (cmd==95u && na && a[0]>=1u && a[0]<=3u))momentary_restore();
     ed_begin(cmd);
 
     if (ed_ui_handle(cmd, a, na)) { ed_send(); return; }
     if (ed_backup_handle(cmd, a, na)) { ed_send(); return; }
     if (ed_fm6_handle(cmd, a, na)) { ed_send(); return; }
-    if (ed_native_handle(cmd, a, na)) { ed_send(); return; }
+    if (!TESSERA_MIDI_ONLY && ed_native_handle(cmd, a, na)) { ed_send(); return; }   /* (FM6 user banks: presets) */
     if (ed_tune_handle(cmd, a, na)) { ed_send(); return; }
     switch (cmd) {
 #if MELODEE_AUDIO_PROFILE || MELODEE_AUDIO_BENCH
@@ -476,7 +481,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         break;
     }
 #endif
-#if MELODEE_USB_AUDIO
+#if MELODEE_USB_AUDIO && !TESSERA_MIDI_ONLY                 /* (Tessera MIDI: ed_handle drops it) */
     case ED_AUDIO_STATS: {                         /* flags: 1 resets maxima, 2 voices, 4 cores, 8 memory, 16 part victims,
                                                     * 32 complete timing, 64 stack high-water marks */
         uint32_t snapshot[70] = {0}, k, count = na && (a[0] & 64u) ? 70u : na && (a[0] & 32u) ? 64u : na && (a[0] & 16u) ? 55u : na && (a[0] & 8u) ? 47u : na && (a[0] & 4u) ? 32u : na && (a[0] & 2u) ? 26u : 20u;
@@ -774,6 +779,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_step_reply(&seq_steps(TSEL)[a[0]]);
         break;
     }
+#if !TESSERA_MIDI_ONLY                                     /* (no presets: ed_handle) */
     case ED_PRESET:                                        /* engine, preset */
         if (na < 2u || a[0] >= NENGINES)
             return;
@@ -787,6 +793,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_b(TSEL->preset);
         ed_b(TSEL->preset >> 7);
         break;
+#endif
     case ED_PROJECT:                                       /* 0 = load, 1 = save, 2 = query; slot 0..3 */
         if (na < 2u || a[0] > 2u || a[1] >= 4u)
             return;
@@ -805,6 +812,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
             ed_str(nm, PROJ_NAME_LEN);
         }
         break;
+#if !TESSERA_MIDI_ONLY                                     /* (no names, samples or user presets: ed_handle) */
     case ED_NAMES: {                                       /* engine [, first lo, hi] -> preset names of an engine */
         const engine_t *en;
         uint32_t s0, n = 0, room;
@@ -943,6 +951,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_b(a[0]);
         ed_b(a[0] >= UP_SLOTS ? 1u : ed_flash_stop() || up_put(a[0], 0) ? 2u : 0u);
         break;
+#endif
     case ED_WATCH:                                         /* on -> on */
         if (na < 1u)
             return;
@@ -1139,7 +1148,7 @@ static void ed_service(void)
         return;
     }
 #endif
-    if(general_sysex_frame(p,n)){ota_frame_done();return;}
+    if(!TESSERA_MIDI_ONLY && general_sysex_frame(p,n)){ota_frame_done();return;}   /* (a preset in: Tessera MIDI has none) */
     if (n < 4u || p[0] != ED_HDR0 || p[1] != ED_HDR1 || p[2] != ED_HDR2)
         return;
     ed_w.last_ms = fm1_ms;                                 /* any request keeps WATCH alive */

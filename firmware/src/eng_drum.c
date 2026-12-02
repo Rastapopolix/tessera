@@ -69,6 +69,17 @@ static uint32_t drum909_ins(uint32_t note)
 }
 static const uint8_t DRUM_SOUND_NOTE[16]={36,38,41,45,50,37,39,42,46,49,51,64,61,60,75,70};
 static const char *const DRUM_SOUND_NAME[16]={"KICK","SNARE","TOM L","TOM M","TOM H","RIM","CLAP","HAT C","HAT O","CRASH","RIDE","CONGL","CONGM","CONGH","CLAVE","MARAC"};
+#if TESSERA_MIDI_ONLY
+/* Tessera MIDI has no kit to shape: DRUM HIT's KNOB 2 (ui.drum_sound) walks the 8 lanes, in the grid's order and
+ * names (BD SD CP CH OH TM RS CB), not the kit's 16 sounds (the user on tm9: KICK SNARE TOM L .. CONGL, out of
+ * the list's order) */
+static const uint8_t DRUM_LANE_NOTE[NLANE];
+static const char *drum_lane_name(const track_t *t, uint32_t l);
+static uint32_t drum_sound_count(const track_t *t){(void)t;return NLANE;}
+static uint32_t drum_sound_note(const track_t *t,uint32_t sound){(void)t;return DRUM_LANE_NOTE[sound%NLANE];}
+static const char *drum_sound_name(const track_t *t,uint32_t sound){return drum_lane_name(t,sound);}
+static uint32_t drum_sound_of(const track_t *t,uint32_t note){(void)t;return drum_lane(note)%NLANE;}
+#else
 static uint32_t drum_sound_count(const track_t *t){return drum_is909(t)?D9_NUM:16u;}
 static uint32_t drum_sound_note(const track_t *t,uint32_t sound){return !drum_is909(t) && sound==D9_RD?56u:DRUM_SOUND_NOTE[sound];}
 static const char *drum_sound_name(const track_t *t,uint32_t sound){return !drum_is909(t) && sound==D9_RD?"BELL":!drum_is909(t) && sound==D9_CR?"CYMB":DRUM_SOUND_NAME[sound];}
@@ -78,6 +89,7 @@ static uint32_t drum_sound_of(const track_t *t,uint32_t note)
     static const uint8_t map[DR_N]={D9_BD,D9_SD,D9_LT,D9_MT,D9_HT,11,12,13,D9_RS,14,D9_CP,15,D9_RD,D9_CR,D9_OH,D9_CH};
     int32_t st;uint32_t role=drum_gm(t->p,note,&st);return map[dr8_ins(note,role)];
 }
+#endif
 static const char *drum_character(uint32_t sound)
 {return sound==D9_SD?"SNAPPY":sound<=D9_HT?"ATTACK":"TONE";}
 static void drum808_values(const track_t *t,uint32_t sound,int16_t *p)
@@ -480,10 +492,15 @@ static const engine_t ENG_DRUM = {
     },
     .presets = DRUM_PRESETS,
     .npresets = NELEM(DRUM_PRESETS),
+#if TESSERA_MIDI_ONLY
+    .note_on = midi_only_note_on,
+    .render = midi_only_render,
+#else
     .note_on = drum_note_on,
     .render = drum_render,
     .amp = drum_amp,
     .block = drum_block,
+#endif
     .knob = {P_E1, P_E2, P_E3, P_E4},
     .poly = DV_NLANE,
 #if MELODEE_SID_KIT

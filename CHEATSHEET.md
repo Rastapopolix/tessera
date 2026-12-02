@@ -6,6 +6,11 @@ two-page version is [docs/cheatsheet/tessera-cheatsheet.pdf](docs/cheatsheet/tes
 **A + B**: hold A, then press or turn B. **Held**: about 0.7 s (the GLO and SEL layers: MENU > HOLD, 0.3 to 0.6 s);
 ARP, FX, LFO and OCT- on GEN work as soon as they are down. Page buttons act when let go. KNOB 1 to 4 are the four knobs from the left.
 
+**Tessera MIDI** (the build for driving other gear): FX opens the MIDI effects and routing (ECHO .. MODULAR), MENU >
+MIDI SETUP the devices, MIDI OUT / IN, THRU, MONITOR, LOOPBACK and crow; EDIT is VOICE; GLO adds SCENES; PRESETS on
+HOME picks tracks 1-4 or 5-8; hold STOP for MIDI PANIC. The sound pages are not there. See the manual's
+[Tessera MIDI](MANUAL.md#tessera-midi) chapter.
+
 ## Getting around
 
 | Do this | And this happens |
@@ -41,7 +46,7 @@ ARP, FX, LFO and OCT- on GEN work as soon as they are down. Page buttons act whe
 | **OCT+** held on an EDIT page, Page map | The map of the sound's pages: KNOB 1 across, KNOB 2 rows (on the page last used in each), OCT+ opens (OCT- there: the map again), OCT- or EDIT closes |
 | **PRESETS** on an EDIT page | The next / previous section (FM6: Algo, OP1 to OP6, Pitch, LFO, Ctrl, Store) |
 | **FX** | The insert and send effects |
-| **GLO** | MIXER, PERF (MACRO 1 to 4, the project's mod sources), PIECE (the piece's LENGTH, SHAPE, END), CHAIN (the project's FORM, PHRASE, WANDER), ENTRIES (tracks out and back in), LANDSCAPE (the music as rain on water), SYSTEM (BUDGET: the shared voices; CPU), MIDI IN, MIDI OUT |
+| **GLO** | MIXER, PERF (MACRO 1 to 4, the project's mod sources), ENTRIES (tracks out and back in), CHAIN (the project's FORM, PHRASE, WANDER), PIECE (the piece's LENGTH, SHAPE, END), LANDSCAPE (the music as rain on water), SYSTEM (BUDGET: the shared voices; CPU), MIDI IN, MIDI OUT |
 | On **MIXER**: **KNOB 1** to **4** / with **OCT-** held | Level / pan of track 1 to 4; on MIXER, PERF and LANDSCAPE the keys are GLO's without holding it |
 | **SAVE** | USER (save the sound), PROJECT, PRESETS |
 
@@ -137,12 +142,12 @@ ARP, FX, LFO and OCT- on GEN work as soon as they are down. Page buttons act whe
 | **OCT+** on a PROJECT slot | Load, Save here, Rename, Boot, Erase |
 | GLO > MIDI OUT: **OCT-** held, **KNOB 1** to **4** | Each track's MIDI OUT TRANSPOSE, a semitone a click |
 | GLO > MIDI OUT: **OCT+** held | Its sheet: each track's SOUND (OFF: MIDI only) and DRUM MAP (GM, ROW) |
-| GLO > PIECE, SHAPE USER: **OCT-** held, **KNOB 1** / **2** | Picks one of its eight points / sets its level |
-| GLO > CHAIN: **OCT-** held, **KNOB 1** to **4** | Each place's REPEAT, 1 to 8 phrases |
-| GLO > MIDI IN: **OCT-** held, **KNOB 4** | PPQN: the MIDI clock's pulses a beat, 24, 48, 4, 8 or 12 (in and CLOCK OUT) |
 | GLO > ENTRIES: **OCT-** held, **KNOB 1** to **4** | Each track's ROLE for ENTRIES: AUTO, BASS, RHYTHM, HARMONY, MELODY, ANCHOR |
 | GLO > ENTRIES: **OCT+** held | Its sheet: each track's ORDER: AUTO (by ROLE), 1ST to 4TH (in in that order, out the other way) |
 | GLO: a black key on a track ENTRIES took out | Brings it back now, left alone until the next section |
+| GLO > CHAIN: **OCT-** held, **KNOB 1** to **4** | Each place's REPEAT, 1 to 8 phrases |
+| GLO > PIECE, SHAPE USER: **OCT-** held, **KNOB 1** / **2** | Picks one of its eight points / sets its level |
+| GLO > MIDI IN: **OCT-** held, **KNOB 4** | PPQN: the MIDI clock's pulses a beat, 24, 48, 4, 8 or 12 (in and CLOCK OUT) |
 
 ## Generators
 

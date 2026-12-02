@@ -89,22 +89,38 @@ void tess_core_boot(void)
 #if TESS_HAS_POINTER
 _Static_assert(TESS_ZONES == UZ_MAX, "tess_core.h TESS_ZONES is ui_zones.c's UZ_MAX");
 _Static_assert(TESS_ZONE_ROLL == UZ_ROLL, "tess_core.h TESS_ZONE_ROLL is ui_zones.c's UZ_ROLL");
-enum { ZQ_STEP = 1, ZQ_DETENT, ZQ_PRESS, ZQ_RELEASE, ZQ_PAGE, ZQ_HELP, ZQ_EDIT, ZQ_PICK, ZQ_PICK_DONE, ZQ_SOUNDS };
+_Static_assert(TESS_ZONE_DROP == UZ_DROP, "tess_core.h TESS_ZONE_DROP is ui_zones.c's UZ_DROP");
+_Static_assert(TESS_ZONE_SEND == UZ_SEND, "tess_core.h TESS_ZONE_SEND is ui_zones.c's UZ_SEND");
+enum { ZQ_STEP = 1, ZQ_DETENT, ZQ_PRESS, ZQ_RELEASE, ZQ_PAGE, ZQ_HELP, ZQ_EDIT, ZQ_PICK, ZQ_PICK_DONE, ZQ_SOUNDS, ZQ_SECTION,
+       ZQ_FINE, ZQ_MAP, ZQ_SHEET };
 #define ZQ_N 256u
 static uint32_t zq[ZQ_N], zq_r, zq_w, zq_wait, zq_rows;   /* zq_rows: a list's row moves still to run */
 static uint32_t zone_btn, host_btn;                   /* held by a zone's click, and by the front end (physical bits) */
+#if TESS_HAS_POINTER
+/* SETUP's SETTINGS page (ui.c cs_pages): the menu's list shown as a page while the sections are on */
+static int cs_settings_on(void) { return ui_csec && !ui.home && cur_page()->graph == GR_SETTINGS; }
+#endif
 static void zq_put(uint32_t op, uint32_t arg, int32_t sign)
 {
     if (zq_w - zq_r < ZQ_N)
         zq[zq_w++ % ZQ_N] = op | (arg & 255u) << 8 | (sign < 0 ? 1u : 0u) << 16;
 }
+static uint8_t zq_fine;                                 /* (TESS_ZA_TURN_FINE: the detents never sped up) */
 static void zq_turn(int32_t role, int32_t n)          /* n detents of a knob (at most 64 at once) */
 {
     int32_t k, a = n < 0 ? -n : n;
     if (role < 0 || role >= (int32_t)NE)
         return;
     for (k = 0; k < a && k < 64; k++)
-        zq_put(ZQ_DETENT, (uint32_t)role, n);
+        zq_put(zq_fine ? ZQ_FINE : ZQ_DETENT, (uint32_t)role, n);
+}
+static void zq_turn_even(int32_t role, int32_t n)     /* (a picture's marker: its detents never sped up, so a drag
+                                                       * moves the value by the distance alone, never to its ends) */
+{
+    uint8_t was = zq_fine;
+    zq_fine = 1;
+    zq_turn(role, n);
+    zq_fine = was;
 }
 /* the mouse's help (TESS_ZA_HELP, TESS_BTN_HELP): knob k's card (0..3: KNOB 1..4), as ARP held + that knob opens it,
  * pinned (UZ_HELP_PIN) till help_unpin: a click */
@@ -150,7 +166,24 @@ static void zq_run(void)
     case ZQ_DETENT:
         tess_core_enc(arg, sg);
         break;
+    case ZQ_FINE:                                     /* a detent never sped up (TESS_ZA_TURN_FINE) */
+        ui.enc_t[arg % NE] = 0;
+        tess_core_enc(arg, sg);
+        break;
+    case ZQ_SECTION:                                  /* a section's button (ui.c cs_open): not over a menu, a dialog, a
+                                                       * picker (as the FM-1's buttons, which those take) */
+        menu_leave();                                 /* (the menu closes, however it opened, ABOUT too: the section opens) */
+        if (!ui.menu && !ui.confirm && !pop.on && !ui.layer) cs_open(arg);
+        ui.force = 1;
+        break;
+    case ZQ_MAP:                                      /* the page map: a section's page (arg: section * 16 + place); the
+                                                       * menu's list closed first (not HOME), not over a dialog, a picker */
+        menu_leave();
+        if (!ui.menu && !ui.confirm && !pop.on && !ui.layer) cs_go(arg >> 4, arg & 15u);
+        ui.force = 1;
+        break;
     case ZQ_PAGE:                                     /* a footer tab: the family's next page that way (SELECT's) */
+        menu_leave();
         page_scroll(sg);
         ui.force = 1;
         break;
@@ -169,6 +202,16 @@ static void zq_run(void)
     case ZQ_PICK_DONE:                                /* a row of that picker clicked: taken, the picker goes */
         if (pop.on == POP_PICK && uz_pick_pin)
             pop_close();
+        break;
+    case ZQ_SHEET:                                    /* MIDI OUT's track double-clicked: the page's sheet (each
+                                                       * track's SOUND, DRUM MAP, SECTION PC), as OCT+ held */
+        if (core_track_req < NTRK) {                  /* (the track asked for first: picking it closes a sheet) */
+            zq_put(ZQ_SHEET, 0, 1);
+            break;
+        }
+        if (!ui.menu && !ui.confirm && !pop.on && !ui.layer && !ui.home && page_sheet())
+            page_sheet_open();
+        ui.force = 1;
         break;
     case ZQ_SOUNDS:                                   /* HOME's track double-clicked: its sounds (SAVE > PRESETS) */
         if (!ui.menu && !ui.confirm && !pop.on && !ui.layer && page_titled("PRESETS") < NPAGES) {
@@ -243,6 +286,22 @@ static void zone_reset(int32_t role)
     if (d && vp && d->max > d->min && *vp != d->def)
         edit_param(c, (int32_t)d->def - *vp);
 }
+/* KNOB c+1's value put at f / 1000 of its range (a map's place clicked: ATLAS's X and Y), its parameter as a SLIDER's */
+static void zone_place(int32_t role, int32_t f)
+{
+    tess_zone_t k;
+    uint32_t pid, tr;
+    tess_param_t info;
+    if (role < EN_K1 || role > EN_K4)
+        return;
+    memset(&k, 0, sizeof k);
+    k.kind = TESS_ZONE_KNOB, k.role = role, k.vrole = -1;
+    if (!tess_core_zone_param(&k, &pid, &tr) || !tess_core_param_info(pid, tr, &info) || !info.settable ||
+        info.max <= info.min)
+        return;
+    f = f < 0 ? 0 : f > 1000 ? 1000 : f;
+    tess_core_param_set(pid, tr, info.min + ((info.max - info.min) * f + 500) / 1000);
+}
 /* KNOB c+1's value one of two (FREE / NOTE, BI / UNI, ON / OFF): the turn to the other, +1 or -1; 0 when it has more */
 static int32_t zone_two(int32_t role)
 {
@@ -307,7 +366,13 @@ static void core_mute_solo(uint32_t kind, uint32_t tr)
 }
 #endif
 /* CHORD USER's progression edited a card at a time (TESS_ZONE_CHORD): the selected track's, when its generator is
- * CHORD on PROG USER */
+ * CHORD on PROG USER (a turn: its root; a click: its quality, where the build keeps one; "+": a chord more; a
+ * right-click: the chord taken) */
+#if TESS_CH_QUAL
+/* a card's click: AUTO (the track's CHRD), then these, round */
+static const uint8_t CH_QUAL_CYCLE[] = {0, CH_MAJ, CH_MIN, CH_DOM7, CH_MAJ7, CH_MIN7, CH_SUS2, CH_SUS4, CH_7SUS4,
+                                        CH_ADD9, CH_MAJ6, CH_POW};
+#endif
 static void core_chord_user(int32_t slot, uint32_t action, int32_t n)
 {
     gen_chord_t *g;
@@ -323,21 +388,275 @@ static void core_chord_user(int32_t slot, uint32_t action, int32_t n)
         g->user[0] = 0, g->ulen = 1;
     if ((action == TESS_ZA_TURN || action == TESS_ZA_WHEEL) && (uint32_t)slot < len && n)
         g->user[slot] = (uint8_t)(((int32_t)g->user[slot] + n % 7 + 7) % 7);
-    else if (action == TESS_ZA_CLICK && (uint32_t)slot == len && len < GEN_CH_USER_N)
+    else if (action == TESS_ZA_CLICK && (uint32_t)slot == len && len < GEN_CH_USER_N) {
         g->user[len] = (uint8_t)((g->user[len - 1u] + 3u) % 7u), g->ulen = (uint8_t)(len + 1u);
-    else if (action == TESS_ZA_HELP && (uint32_t)slot < len && len > 1u) {
-        for (i = (uint32_t)slot; i + 1u < len; i++)
+#if TESS_CH_QUAL
+        g->uq[len] = 0;                                 /* (AUTO: the track's CHRD) */
+    } else if (action == TESS_ZA_CLICK && (uint32_t)slot < len) {   /* (a card: its quality, the next one, round */
+        for (i = 0; i < sizeof CH_QUAL_CYCLE && CH_QUAL_CYCLE[i] != g->uq[slot]; i++) ;   /* to AUTO) */
+        g->uq[slot] = CH_QUAL_CYCLE[(i + 1u) % sizeof CH_QUAL_CYCLE];
+#endif
+    } else if (action == TESS_ZA_HELP && (uint32_t)slot < len && len > 1u) {
+        for (i = (uint32_t)slot; i + 1u < len; i++) {
             g->user[i] = g->user[i + 1u];
+#if TESS_CH_QUAL
+            g->uq[i] = g->uq[i + 1u];
+#endif
+        }
         g->ulen = (uint8_t)(len - 1u);
     }
     TESS_IRQ_ON();
     ui.force = 1;
 }
 
+#if TESS_HAS_POINTER
+/* NOTES' SEND lane (TESS_ZONE_SEND, ui_mono.c mo_send_lane): step's MOTION event on the echo's send. CLICK: none there,
+ * one at 127; one there, gone. HELP: gone. TURN or WHEEL n: 4 a detent, from the track's own send where none was. The
+ * same rules as NOTES' keys: STOP TO EDIT while a chain plays or the track records */
+static void core_send_lane(int32_t step, uint32_t action, int32_t n)
+{
+    track_t *t = TSEL;
+    uint32_t id = send_lane_param();
+    int32_t v;
+    if (step < 0 || step >= NSTEP || trk_index(t) >= MOTION_TRACKS) return;
+    if (chain_busy() || live_rec_sel()) {
+        ui_message("STOP TO EDIT");
+        return;
+    }
+    v = send_lane_at(t, (uint32_t)step, id);
+    if (action == TESS_ZA_CLICK || action == TESS_ZA_DOUBLE) {
+        if (v >= 0) motion_delete_event(t, (uint32_t)step, id | 512u);
+        else if (motion_set_event(t, (uint32_t)step, id, 127) == 2) ui_message("MOTION FULL");
+    } else if (action == TESS_ZA_HELP) {
+        if (v >= 0) motion_delete_event(t, (uint32_t)step, id | 512u);
+    } else if ((action == TESS_ZA_TURN || action == TESS_ZA_WHEEL || action == TESS_ZA_TURN_FINE) && n) {
+        if (v < 0) v = clamp(motion_base_value(t, id), 0, 127);
+        v = clamp(v + n * (action == TESS_ZA_TURN_FINE ? 1 : 4), 0, 127);
+        if (motion_set_event(t, (uint32_t)step, id, (int16_t)v) == 2) ui_message("MOTION FULL");
+    }
+    ui.force = 1;
+}
+#endif
+#if TESSERA_TRACKS > 4
+/* ENTRIES' arrangement grid edited a cell at a time (TESS_ZONE_EGRID): a click the next kind (AUTO IN OUT FADE), a
+ * right-click AUTO; a letter's head the whole column, as its first track's cell goes */
+static void core_egrid(int32_t row, uint32_t action, int32_t n)
+{
+    uint32_t s = (uint32_t)(row & 0xFF) / 16u, tr = (uint32_t)row & 15u, c, g, k;
+    if (action == TESS_ZA_DUB && row >= 0 && (row & 0x100)) {   /* (a head's menu: the section a DROP, or a dub FORM
+                                                                  * for the piece; entries.c) */
+        s = (uint32_t)row & 0xFFu;
+        if (n == 0 && s < ET_G_SECS && (g = dub_drop_column()) != 0u) {
+            TESS_IRQ_OFF();
+            tessera.et_grid[s] = (uint16_t)g;
+            TESS_IRQ_ON();
+            ui_say("DROP", "THIS SECTION");
+        } else if (n > 0 && dub_form_apply((uint32_t)n - 1u)) {
+            ui_say("FORM", dub_form_name((uint32_t)n - 1u));
+        } else {
+            ui_say("NO BASS OR DRUMS", "");
+        }
+        ui.force = 1;
+        return;
+    }
+    if (action == TESS_ZA_DOUBLE) action = TESS_ZA_CLICK;   /* (quick clicks: each one the next) */
+    if (row < 0 || (action != TESS_ZA_CLICK && action != TESS_ZA_HELP)) return;
+    if (row & 0x100) s = (uint32_t)row & 0xFFu, tr = 0;
+    if (s >= ET_G_SECS || tr >= TESSERA_TRACKS) return;
+    g = tessera.et_grid[s];
+    c = action == TESS_ZA_HELP ? ET_G_AUTO : ((g >> (2u * tr) & 3u) + 1u) & 3u;
+    for (k = 0; k < TESSERA_TRACKS; k++)
+        if (k == tr || (row & 0x100))
+            g = (g & ~(3u << (2u * k))) | c << (2u * k);
+    TESS_IRQ_OFF();
+    tessera.et_grid[s] = (uint16_t)g;
+    TESS_IRQ_ON();
+    ui.force = 1;
+}
+#endif
+#if TESS_HAS_POINTER
+/* ---- LOCK, DICE, MUTATE (Cosmati audit G6). A lock: a parameter (its ID, its track) DICE and MUTATE leave alone, kept
+ * by the front end with its state (tess_core_locks). DICE: the page's values (its KNOB zones) rolled round their
+ * defaults, 40 % of their range either way; MUTATE: a track's sound (envelope, filter and pitch depths, LFO, ENGINE
+ * 1..8, FX 1's mix, rate and character, the FM6 operators on an FM6 track) nudged n % of each range either way. Either
+ * one can be put back once (n -1), until the next */
+#define LK_MAX 64u
+static struct { uint16_t pid; uint8_t trk; } lk[LK_MAX];
+static uint32_t lk_n;
+static struct { uint16_t pid; uint8_t trk; int16_t old; } dk[96];
+static uint32_t dk_n;
+static uint32_t dk_seed = 0x2545F491u;
+static int lk_at(uint32_t pid, uint32_t tr)
+{
+    uint32_t i;
+    for (i = 0; i < lk_n; i++)
+        if (lk[i].pid == pid && lk[i].trk == tr % NTRK)
+            return (int)i;
+    return -1;
+}
+static uint32_t dk_rand(uint32_t n)                     /* 0 .. n - 1 */
+{
+    dk_seed ^= fm1_ms * 2654435761u;
+    dk_seed ^= dk_seed << 13, dk_seed ^= dk_seed >> 17, dk_seed ^= dk_seed << 5;
+    return n ? dk_seed % n : 0u;
+}
+/* pid on track tr to v, kept for UNDO; 1 if it changed */
+static uint32_t dk_set(uint32_t pid, uint32_t tr, int32_t v)
+{
+    int32_t was = pid_get(pid, tr);
+    if (v == was || dk_n >= NELEM(dk) || !tess_core_param_set(pid, tr, v))
+        return 0;
+    dk[dk_n].pid = (uint16_t)pid, dk[dk_n].trk = (uint8_t)tr, dk[dk_n].old = (int16_t)was;
+    dk_n++;
+    return 1;
+}
+static void dk_say(const char *what, uint32_t n)
+{
+    char b[16];
+    fmt_int(b, (int32_t)n);
+    str_cpy(b + str_len(b), n == 1u ? " VALUE" : " VALUES", 8);
+    ui_say(what, b);
+    ui.force = 1;
+}
+static void dice_page(void)
+{
+    uint32_t i, pid, tr, n = 0;
+    tess_param_t in;
+    dk_n = 0;
+    for (i = 0; i < uz_n; i++) {
+        tess_zone_t z;
+        int32_t span, lo, hi;
+        if (uz[i].kind != TESS_ZONE_KNOB)
+            continue;
+        memset(&z, 0, sizeof z);
+        z.kind = uz[i].kind, z.group = uz[i].group, z.role = uz[i].role, z.vrole = uz[i].vrole, z.row = uz[i].row;
+        if (!tess_core_zone_param(&z, &pid, &tr) || !tess_core_param_info(pid, tr, &in) || !in.settable ||
+            !in.per_track || in.max <= in.min || pid == P_MUTE || pid == P_LEVEL || pid == P_SLEN || lk_at(pid, tr) >= 0)
+            continue;
+        span = (in.max - in.min) * 2 / 5;
+        lo = in.def - span < in.min ? in.min : in.def - span;
+        hi = in.def + span > in.max ? in.max : in.def + span;
+        n += dk_set(pid, tr, lo + (int32_t)dk_rand((uint32_t)(hi - lo + 1)));
+    }
+    dk_say("DICE: ", n);
+}
+static void mutate(uint32_t tr, int32_t pct)
+{
+    static const uint8_t SOUND[] = {P_ATK, P_DEC, P_SUS, P_REL, P_ED_FLT, P_ED_PIT, P_ED_SHP, P_LRATE, P_LD_PIT,
+                                    P_LD_FLT, P_LD_SHP, P_LD_AMP, P_DETUNE, P_SPRD, P_FXMIX, P_FXRATE, P_FXCHAR,
+                                    P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7,
+                                    P_FM1_ATK, P_FM1_DEC, P_FM1_SUS, P_FM1_REL, P_FM1_LEVEL,
+                                    P_FM2_ATK, P_FM2_DEC, P_FM2_SUS, P_FM2_REL, P_FM2_LEVEL,
+                                    P_FM3_ATK, P_FM3_DEC, P_FM3_SUS, P_FM3_REL, P_FM3_LEVEL,
+                                    P_FM4_ATK, P_FM4_DEC, P_FM4_SUS, P_FM4_REL, P_FM4_LEVEL};
+    uint32_t i, n = 0, fm = trk[tr].eng_req == ENGI_FM6;
+    tess_param_t in;
+    dk_n = 0;
+    for (i = 0; i < sizeof SOUND; i++) {
+        uint32_t pid = SOUND[i];
+        int32_t d, v;
+        if ((pid >= P_FM1_ATK && pid <= P_FM4_LEVEL && !fm) || lk_at(pid, tr) >= 0 ||
+            !tess_core_param_info(pid, tr, &in) || !in.settable || in.max <= in.min)
+            continue;
+        d = (in.max - in.min) * pct / 100;
+        if (d < 1)
+            d = 1;
+        v = pid_get(pid, tr) + (int32_t)dk_rand((uint32_t)(2 * d + 1)) - d;
+        n += dk_set(pid, tr, v < in.min ? in.min : v > in.max ? in.max : v);
+    }
+    dk_say("MUTATE: ", n);
+}
+static void dice_undo(void)
+{
+    uint32_t n = dk_n;
+    while (dk_n) {
+        dk_n--;
+        tess_core_param_set(dk[dk_n].pid, dk[dk_n].trk, dk[dk_n].old);
+    }
+    dk_say("PUT BACK: ", n);
+}
+uint32_t tess_core_locks(uint8_t *out, uint32_t cap)
+{
+    uint32_t i;
+    if (!out)
+        return lk_n * 3u;
+    for (i = 0; i < lk_n && i * 3u + 3u <= cap; i++)
+        out[i * 3u] = (uint8_t)lk[i].pid, out[i * 3u + 1u] = (uint8_t)(lk[i].pid >> 8), out[i * 3u + 2u] = lk[i].trk;
+    return i * 3u;
+}
+void tess_core_locks_load(const uint8_t *in, uint32_t len)
+{
+    uint32_t i;
+    lk_n = 0;
+    for (i = 0; in && i + 3u <= len && lk_n < LK_MAX; i += 3u)
+        if (in[i + 2u] < NTRK) {
+            lk[lk_n].pid = (uint16_t)(in[i] | (uint32_t)in[i + 1u] << 8), lk[lk_n].trk = in[i + 2u];
+            lk_n++;
+        }
+}
+#else
+uint32_t tess_core_locks(uint8_t *out, uint32_t cap) { (void)out, (void)cap; return 0; }
+void tess_core_locks_load(const uint8_t *in, uint32_t len) { (void)in, (void)len; }
+#endif
 void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
 {
 #if TESS_HAS_POINTER
     int32_t d, k;
+    if (action == TESS_ZA_DICE) {                     /* (DICE, MUTATE, put back: any zone, or none) */
+        if (n < 0)
+            dice_undo();
+        else if (n > 0)
+            mutate(z && z->kind == TESS_ZONE_TRACK && z->row >= 0 && z->row < (int32_t)NTRK ? (uint32_t)z->row : song.sel,
+                   n > 50 ? 50 : n);
+        else
+            dice_page();
+        return;
+    }
+    if (action == TESS_ZA_LOCK) {                     /* (a value's menu: LOCK, UNLOCK) */
+        uint32_t pid, tr;
+        int at;
+        if (!z || !tess_core_zone_param(z, &pid, &tr))
+            return;
+        at = lk_at(pid, tr);
+        if (at >= 0)
+            lk[at] = lk[--lk_n];
+        else if (lk_n < LK_MAX)
+            lk[lk_n].pid = (uint16_t)pid, lk[lk_n].trk = (uint8_t)(tr % NTRK), lk_n++;
+        ui_say(at >= 0 ? "UNLOCKED" : "LOCKED", "");
+        ui.force = 1;
+        return;
+    }
+    if (action == TESS_ZA_RANDOM) {                   /* (a value's menu: RANDOM) */
+        static uint32_t seed = 0x9E3779B9u;
+        uint32_t pid, tr;
+        tess_param_t info;
+        if (!tess_core_zone_param(z, &pid, &tr) || !tess_core_param_info(pid, tr, &info) || !info.settable ||
+            info.max <= info.min)
+            return;
+        seed ^= fm1_ms * 2654435761u;
+        seed ^= seed << 13, seed ^= seed >> 17, seed ^= seed << 5;
+        tess_core_param_set(pid, tr, info.min + (int32_t)(seed % (uint32_t)(info.max - info.min + 1)));
+        ui.force = 1;
+        return;
+    }
+    if (action == TESS_ZA_SET && !(z && z->kind == TESS_ZONE_POINT && (z->row & 0x1000))) {   /* (a SLIDER: its value
+                                                       * where the mouse is across it; a map: below) */
+        uint32_t pid, tr;
+        tess_param_t info;
+        if (!tess_core_zone_param(z, &pid, &tr) || !tess_core_param_info(pid, tr, &info) || !info.settable ||
+            info.max <= info.min)
+            return;
+        n = n < 0 ? 0 : n > 1000 ? 1000 : n;
+        tess_core_param_set(pid, tr, info.min + ((info.max - info.min) * n + 500) / 1000);
+        ui.force = 1;
+        return;
+    }
+    if (action == TESS_ZA_TURN_FINE) {                /* (as TURN, a detent at a time) */
+        zq_fine = 1;
+        tess_core_zone_do(z, TESS_ZA_TURN, n);
+        zq_fine = 0;
+        return;
+    }
     if (z && (action == TESS_ZA_CLICK || action == TESS_ZA_DOUBLE) && help_unpin())
         return;                                       /* a pinned help card: any click closes it, and does no more */
     if (z && action == TESS_ZA_DOUBLE && z->kind == TESS_ZONE_CELL && z->group == UZ_G_PIC && z->role == EN_K2 &&
@@ -346,13 +665,32 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
                                                        * its zone moved with it): kept, OK */
         return;
     }
+    if (action == TESS_ZA_DROP) {                     /* (a drag let go: wherever the screen is now) */
+        roll_drop();
+        return;
+    }
+    if (z && z->kind == TESS_ZONE_MAP) {              /* the page map (the front end's own, no zone of the screen's):
+                                                       * that section's page */
+        if (action == TESS_ZA_CLICK && z->role >= 0 && z->role < TESS_SEC_N && z->row >= 0 && z->row < 16)
+            zq_put(ZQ_MAP, (uint32_t)z->role * 16u + (uint32_t)z->row, 1);
+        return;
+    }
     if (!z || !zone_live(z))
         return;
-    if (z->kind == TESS_ZONE_ROLL) {                  /* NOTES' steps: the note at the mouse's place (ui_roll.c) */
-        if (action == TESS_ZA_WHEEL) roll_do(ROLL_GRAB, z->x, z->y, 0);
-        roll_do(action == TESS_ZA_CLICK ? ROLL_ADD : action == TESS_ZA_HELP ? ROLL_DEL : action == TESS_ZA_GRAB ?
-                ROLL_GRAB : action == TESS_ZA_TURN || action == TESS_ZA_WHEEL ? ROLL_MOVE : action ==
-                TESS_ZA_TURN_CHORD ? ROLL_MOVE_ALL : 0u, z->x, z->y, n);
+    if (z->kind == TESS_ZONE_ROLL) {                  /* NOTES' steps: the note at the mouse's place (ui_roll.c); a
+                                                       * DRUM track's grid (row bit 14) */
+        uint32_t op = action == TESS_ZA_CLICK ? ROLL_ADD : action == TESS_ZA_HELP ? ROLL_DEL : action == TESS_ZA_GRAB ?
+                      ROLL_GRAB : action == TESS_ZA_TURN || action == TESS_ZA_WHEEL ? ROLL_MOVE : action ==
+                      TESS_ZA_TURN_CHORD ? ROLL_MOVE_ALL : action == TESS_ZA_PAINT ? ROLL_PAINT : action ==
+                      TESS_ZA_LENGTH ? ROLL_LEN : action == TESS_ZA_VELOCITY ? ROLL_VEL : 0u;
+        int lanes = (z->row & 0x4000) != 0;
+        if (action == TESS_ZA_WHEEL) {
+            if (lanes) lane_do(ROLL_GRAB, z->x, z->y, 0);
+            else roll_do(ROLL_GRAB, z->x, z->y, 0);
+        }
+        if (lanes) lane_do(op, z->x, z->y, n);
+        else roll_do(op, z->x, z->y, n);
+        if (action == TESS_ZA_WHEEL) roll_drop();
         return;
     }
     if (action == TESS_ZA_HELP) {                     /* a value's column or a list's row: what it does */
@@ -365,8 +703,14 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
             zq_put(ZQ_HELP, (uint32_t)(z->vrole - EN_K1), 1);
         } else if (z->kind == TESS_ZONE_POINT && (z->row & 0x200) && zone_live(z)) {
             zq_turn(z->vrole, -1);                    /* (BOUNCE's picture: a right-click a ball less) */
+        } else if (z->kind == TESS_ZONE_SEND) {
+            core_send_lane(z->row, action, 0);        /* (NOTES' SEND lane: a right-click, the step's event gone) */
         } else if (z->kind == TESS_ZONE_CHORD) {
             core_chord_user(z->row, action, 0);       /* (CHORD USER's card: a right-click takes the chord) */
+#if TESSERA_TRACKS > 4
+        } else if (z->kind == TESS_ZONE_EGRID) {
+            core_egrid(z->row, action, n);            /* (ENTRIES' grid: a right-click, AUTO) */
+#endif
         } else if (z->kind == TESS_ZONE_MUTE && z->role == 1 && z->row >= 0 && z->row < (int32_t)NTRK) {
             help_unpin();                             /* MIXER's MUTE word: a right-click solos the track (again: */
             core_mute_solo(TESS_ZONE_SOLO, (uint32_t)z->row);   /* off), as a click mutes it */
@@ -391,6 +735,7 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
         action = z->kind == TESS_ZONE_POINT ? TESS_ZA_TURN_Y : TESS_ZA_TURN;
     }
     switch (z->kind) {
+    case TESS_ZONE_SLIDER:                            /* (TURN, WHEEL: as its knob) */
     case TESS_ZONE_KNOB:
         if (action == TESS_ZA_TURN) {
             zq_turn(z->role, n);
@@ -435,13 +780,36 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
             tess_core_track_select((uint32_t)z->row);
         if (action == TESS_ZA_DOUBLE && ui.home)
             zq_put(ZQ_SOUNDS, 0, 1);                  /* (HOME: a double-click, and its sounds) */
+        else if (action == TESS_ZA_DOUBLE && cur_page()->graph == GR_MIDICH)
+            zq_put(ZQ_SHEET, 0, 1);                   /* (MIDI OUT: and its sheet) */
         break;
     case TESS_ZONE_POINT:                             /* a picture's marker: left-right one knob, up-down another */
+        if ((z->row & 0x1000) && action == TESS_ZA_SET) {   /* (a map: the place clicked, n = across << 11 | down,
+                                                       * each 0..1000 of its knob's range) */
+            zone_place(z->role, n >> 11);
+            zone_place(z->vrole, (z->row & 2) ? n & 2047 : 1000 - (n & 2047));
+            ui.force = 1;
+            break;
+        }
+        if ((z->row & 0x400) && action == TESS_ZA_TURN)   /* (up-down only: CONSTELLATION's ship, its brackets) */
+            break;
+        if (z->row & 0x800) {                         /* (vrole the selected track's TX_* itself, on no knob's layer:
+                                                       * up a step more (row bit 1: less), a double-click its default) */
+            uint32_t id = PID_TESS((uint32_t)z->vrole);
+            tess_param_t pi;
+            if (z->vrole < 0 || !tess_core_param_info(id, song.sel, &pi)) break;
+            if (action == TESS_ZA_TURN_Y)
+                tess_core_param_set(id, song.sel, tess_core_param_get(id, song.sel) + ((z->row & 2) ? -n : n));
+            else if (action == TESS_ZA_DOUBLE)
+                tess_core_param_set(id, song.sel, pi.def);
+            ui.force = 1;
+            break;
+        }
         if (z->row & 0x200) {                         /* (a picture of one knob, BOUNCE's BALLS: a click one more,
                                                        * a right-click one less, the wheel or a drag up and down) */
-            if (action == TESS_ZA_CLICK || action == TESS_ZA_DOUBLE) zq_turn(z->vrole, 1);
-            else if (action == TESS_ZA_HELP) zq_turn(z->vrole, -1);
-            else if (action == TESS_ZA_TURN_Y) zq_turn(z->vrole, n);
+            if (action == TESS_ZA_CLICK || action == TESS_ZA_DOUBLE) zq_turn_even(z->vrole, 1);
+            else if (action == TESS_ZA_HELP) zq_turn_even(z->vrole, -1);
+            else if (action == TESS_ZA_TURN_Y) zq_turn_even(z->vrole, n);
             break;
         }
         if (z->row & 0x100) {                         /* (PIECE's SHAPE USER: point row & 7's level, up and down) */
@@ -454,11 +822,11 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
             zone_reset(z->role);
             zone_reset(z->vrole);
         } else if (action == TESS_ZA_TURN && z->role >= 0) {
-            zq_turn(z->role, (z->row & 1) ? -n : n);
+            zq_turn_even(z->role, (z->row & 1) ? -n : n);
         } else if (action == TESS_ZA_TURN_Y || action == TESS_ZA_TURN) {
-            if (z->vrole >= 0) zq_turn(z->vrole, (z->row & 2) ? -n : n);   /* (row bit 1: up turns it down, a
+            if (z->vrole >= 0) zq_turn_even(z->vrole, (z->row & 2) ? -n : n);   /* (row bit 1: up turns it down, a
                                                                              * picture drawn with its values downward) */
-            else if (z->role >= 0) zq_turn(z->role, (z->row & 1) ? -n : n);
+            else if (z->role >= 0) zq_turn_even(z->role, (z->row & 1) ? -n : n);
         }
         break;
     case TESS_ZONE_OP:                                /* FM6's chart: an operator picked, or its pages opened */
@@ -503,9 +871,17 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
         }
         core_mute_solo(z->kind, (uint32_t)z->row);
         break;
+    case TESS_ZONE_SEND:                              /* NOTES' SEND lane: a step's send, full, none, turned */
+        core_send_lane(z->row, action, n);
+        break;
     case TESS_ZONE_CHORD:                             /* CHORD USER's cards: a root turned, a chord added or taken */
         core_chord_user(z->row, action, n);
         break;
+#if TESSERA_TRACKS > 4
+    case TESS_ZONE_EGRID:                             /* ENTRIES' grid: a cell's next kind, or a column's */
+        core_egrid(z->row, action, n);
+        break;
+#endif
     case TESS_ZONE_SMAP:                              /* EDIT's map: the tile's page (its row and tile, then OCT+) */
         if (smap.on && (action == TESS_ZA_CLICK || action == TESS_ZA_DOUBLE) && z->row >= 0) {
             sec_build();
@@ -528,10 +904,12 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
         if (action == TESS_ZA_TURN)
             zq_turn(z->role, n);
         break;
-    case TESS_ZONE_LEVEL:                             /* MIXER's strips: a track's level, pan */
+    case TESS_ZONE_LEVEL:                             /* MIXER's strips: a track's level (role 0..2: FX SEND 1..3, the
+                                                       * inspector's), pan */
     case TESS_ZONE_PAN:
         if (z->row >= 0 && z->row < (int32_t)NTRK && (action == TESS_ZA_TURN || action == TESS_ZA_DOUBLE)) {
-            uint32_t p = z->kind == TESS_ZONE_LEVEL ? (uint32_t)P_LEVEL : (uint32_t)P_PAN;
+            uint32_t p = z->kind == TESS_ZONE_PAN ? (uint32_t)P_PAN : z->role >= 0 && z->role < (int)FX_SLOTS ?
+                         (uint32_t)P_FXSEND + (uint32_t)z->role : (uint32_t)P_LEVEL;
             const param_desc_t *pd = pid_desc(p, (uint32_t)z->row);
             int32_t v = action == TESS_ZA_DOUBLE ? pd->def : (int32_t)trk[z->row].p[p] + n;
             pid_set(p, (uint32_t)z->row, v < pd->min ? pd->min : v > pd->max ? pd->max : v);
@@ -539,18 +917,31 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
         }
         break;
     case TESS_ZONE_CELL:                              /* a place in a grid: its knobs turned to it, a detent each */
+        if (action == TESS_ZA_LINK) {                 /* (MATRIX: a cell dragged onto this one, ui_modsc.c) */
+            if (z->group == UZ_G_PIC && !ui.home && cur_page()->graph == GR_MATRIX)
+                mx_link((int32_t)mx_from + n, (int32_t)mx_to + (int8_t)(uint8_t)((uint16_t)z->row >> 8));
+            break;
+        }
+        if (action == TESS_ZA_CLICK && z->group == UZ_G_PIC && !ui.home && cur_page()->graph == GR_PERF &&
+            !strncmp(z->name, "MCR", 3) && z->name[3] >= '1' && z->name[3] <= '4') {
+            macro_mods((uint32_t)(z->name[3] - '1'));   /* (PERF: a MACRO's row, its mod in MODS) */
+            break;
+        }
         if (action == TESS_ZA_TURN) {
             zq_turn(z->role, n);
             break;
         }
         {
             int32_t turn[2] = {(int8_t)(uint8_t)((uint16_t)z->row & 0xFFu), (int8_t)(uint8_t)((uint16_t)z->row >> 8)};
-            int32_t role[2] = {z->role, z->vrole}, j;
+            int32_t role[2] = {z->role, z->vrole}, j, any = 0;
             for (j = 0; j < 2; j++)
                 for (k = 0, d = turn[j]; role[j] >= 0 && k < (d < 0 ? -d : d) && k < 64; k++)
-                    zq_put(ZQ_STEP, (uint32_t)role[j], d);
-            uz_begin(z->group);                       /* (its grid's cells go until it is drawn again: a second click
-                                                       * counts from there, not from the turns already on their way) */
+                    zq_put(ZQ_STEP, (uint32_t)role[j], d), any = 1;
+            if (any)                                  /* (its grid's cells go until it is drawn again: a second click
+                                                       * counts from there, not from the turns already on their way;
+                                                       * a cell already there turns nothing, and its grid stays, or
+                                                       * the next click would fall through to the knob's card) */
+                uz_begin(z->group);
             if (z->group == UZ_G_PIC && !ui.home && cur_page()->graph == GR_MATRIX)
                 zq_key(B_OCTUP);                      /* (MATRIX: and OPEN, the cell's mod in MODS) */
 
@@ -615,10 +1006,12 @@ void tess_core_away(void)
 void tess_core_key_words(int on)
 {
 #if TESS_HAS_POINTER
-    if ((uint8_t)(on != 0) != uz_key_words) {
-        uz_key_words = (uint8_t)(on != 0);
-        ui.force = 1;                                 /* (the hints again, in the other words) */
+    uint8_t words = (uint8_t)(on == 1), sec = (uint8_t)(on != 0);
+    if (words != uz_key_words || sec != ui_csec) {
+        uz_key_words = words;
+        ui.force = 1;                                 /* (the hints again, in the other words; the footer's tabs) */
     }
+    ui_csec = sec;                                    /* (the shell's own section buttons: ui.c cs_open) */
 #else
     (void)on;
 #endif
@@ -681,6 +1074,7 @@ static uint32_t ring_w, ring_r;
 
 #ifdef TESS_PLUGIN_IO
 static void tess_plugin_block(uint32_t frame);
+static uint8_t tess_plugin_clock;             /* tess_core_clock_out: CLOCK OUT's MIDI clock (the standalone app's) */
 #endif
 static void core_ms(void)
 {
@@ -735,7 +1129,7 @@ static void tess_plugin_block(uint32_t frame)
 {
     uint32_t k, t;
     song.g[G_CLOCK] = 0;                          /* the DAW is the clock: CLK stays INT (no MIDI clock reaches a */
-    settings_clock_out = 0;                       /* plugin, tess_core_midi), and no CLOCK OUT into the DAW */
+    settings_clock_out = tess_plugin_clock;       /* plugin, tess_core_midi), and CLOCK OUT only if the plugin asks */
     if (!tess_plugin_stems)
         return;
     for (k = 0; k < CTL; k++)
@@ -828,8 +1222,18 @@ void tess_core_buttons(uint32_t labels)
     {   /* Smalti's own buttons: SHIFT holds OCT- with no press (no edge: never BACK, never an octave; its release no
          * tap), the knobs' second layer; OCTAVE DOWN / UP step the keys' octave, on any page, as OCT- / OCT+ do on
          * Stage (both: back to 0) */
-        uint32_t ex = labels & (TESS_BTN_SHIFT | TESS_BTN_OCT_DOWN | TESS_BTN_OCT_UP | TESS_BTN_HELP),
+        uint32_t ex = labels & (TESS_BTN_SHIFT | TESS_BTN_OCT_DOWN | TESS_BTN_OCT_UP | TESS_BTN_HELP |
+                                TESS_BTN_SECTION(TESS_SEC_N) - TESS_BTN_SECTION(0)),
                  go = ex & ~host_extra;
+        _Static_assert(TESS_SEC_N == UI_SEC_N && TESS_SEC_SETUP == UI_SEC_SETUP && TESS_BTN_SECTION(TESS_SEC_N - 1) < (1ull << 32) &&
+                       TESS_BTN_SECTION(0) > TESS_BTN_POINTER, "the sections: ui.c's, bits above POINTER");
+        if ((labels >> B_HOME & 1u) && ui.menu == 1 && cs_settings_on())
+            menu_leave();                             /* (HOME on SETUP's SETTINGS: the list closes too, as HOME leaves) */
+        for (b = 0; b < TESS_SEC_N; b++)              /* a section's button: its pages (ui.c cs_open; a pinned card */
+            if (go & TESS_BTN_SECTION(b)) {           /* closes first) */
+                help_unpin();
+                zq_put(ZQ_SECTION, b, 1);
+            }
         if (go & TESS_BTN_HELP) {                     /* ?: KNOB 1's help card (turn another knob for its), or it closes */
             if (!help_unpin())
                 zq_put(ZQ_HELP, 0, 1);
@@ -1017,12 +1421,19 @@ static void key_legend(uint32_t k, char *sh, char *lg)
     if (l == LAYER_GLO) {
         static const char *const W[4] = {"ALL", "HLD", "FIL", "TAP"}, *const WL[4] = {"UNMUTE ALL", "HOLD (2X: LATCH)",
                                          "FILL (HELD)", "TAP TEMPO"};
-        a[0] = blk ? 'M' : 'S', a[1] = (char)('1' + UI_BASE + p), a[2] = 0;
+        uint32_t t = glo_key_trk(k);
+        a[0] = blk ? 'M' : 'S', a[1] = (char)('1' + t), a[2] = 0;
         b[0] = 'T', b[1] = a[1], b[2] = 0;
-        if (p < UI_NT && UI_BASE + p < NTRK)
+        if (t < NTRK)
             key_put(sh, lg, a, b, blk ? " MUTE" : " SOLO (HELD)");
         else if (!blk && p >= 4u && p < 8u)
             key_put(sh, lg, W[p - 4u], WL[p - 4u], 0);
+#if TESS_DUB
+        else if (blk && p == 4u)
+            key_put(sh, lg, "DRP", "DROP (NEXT BAR)", 0);
+        else if (!blk && (p == 12u || p == 13u))
+            key_put(sh, lg, p == 12u ? "THR" : "THF", p == 12u ? "THROW (HELD)" : "THROW+REPEAT", 0);
+#endif
         return;
     }
     if (l == LAYER_SCL) {
@@ -1079,6 +1490,35 @@ static void key_legend(uint32_t k, char *sh, char *lg)
         key_put(sh, lg, !d ? "R" : in ? "IN" : "-", b, !d ? " ROOT" : in ? " IN: TAKE OUT" : " OUT: ADD");
     }
 }
+
+/* the keys and the scale (Cosmati audit G10): where the keys play the selected track's notes, the ones that give no new
+ * note in its scale dim and the root's marked (tess_view_t.key_dim / key_root); the CHORD track's chord named */
+static void key_scale(tess_view_t *v)
+{
+    const track_t *t = TSEL;
+    const engine_t *e = ENGINES[eng_idx(t->eng_req)];
+    uint32_t k, n, mask, last = KB_SILENT, pcs = tessera_chord_pcs(), r = tessera_chord_root() % 12u;
+    v->key_dim = v->key_root = 0;
+    v->key_chord[0] = 0;
+    if (pcs)
+        chord_name(v->key_chord, r, ((pcs >> r) | (pcs << (12u - r))) & 0xFFFu);
+    for (k = 0; k < TESS_KEYS; k++)
+        if (v->key_short[k][0])
+            return;                                     /* (the keys have jobs on this page) */
+    if (name_on() || layer_held() || mixer_live() || pattern_keys_on() || awake_entry_on() || ch_user_entry_on() ||
+        gr_layer_on() || song.grid == 1u || uscale_edit() || micro_active(t) || (e->keys && e->keys(t, 0) >= 0))
+        return;
+    mask = scale_mask(t);
+    for (k = 0; k < TESS_KEYS; k++) {
+        n = kb_map(t, k);
+        if (n == KB_SILENT || n == last || !((mask >> ((n + 120u - (uint32_t)t->p[P_ROOT]) % 12u)) & 1u))
+            v->key_dim |= 1u << k;
+        else if ((n + 120u - (uint32_t)t->p[P_ROOT]) % 12u == 0u)
+            v->key_root |= 1u << k;
+        if (n != KB_SILENT)
+            last = n;
+    }
+}
 #endif
 void tess_core_view(tess_view_t *v)
 {
@@ -1091,6 +1531,10 @@ void tess_core_view(tess_view_t *v)
         v->screen[i] = 0;
 #endif
     v->lit_buttons = led_buttons(fm1_led);
+#if TESS_HAS_POINTER
+    if (ui_csec && !ui.home && cs_of(ui.page) < UI_SEC_N)   /* (the shown page's section) */
+        v->lit_buttons |= TESS_BTN_SECTION(cs_of(ui.page));
+#endif
     v->lit_keys = led_keys(fm1_led);
     v->dim_buttons = led_buttons(led_dim_plane());
     v->dim_keys = led_keys(led_dim_plane());
@@ -1108,9 +1552,33 @@ void tess_core_view(tess_view_t *v)
 #if TESS_HAS_POINTER
     for (i = 0; i < TESS_KEYS; i++)
         key_legend(i, v->key_short[i], v->key_long[i]);
+    key_scale(v);
+    {   /* the page map (G11): each section's pages by name, the one shown */
+        uint8_t pg[NPAGES];
+        uint32_t s, k, n;
+        v->map_sec = TESS_SEC_N, v->map_at = 0;
+        for (s = 0; s < TESS_SEC_N; s++) {
+            n = ui_csec ? cs_pages(s, pg) : 0u;
+            if (n > 16u) n = 16u;
+            v->map_n[s] = (uint8_t)n;
+            for (k = 0; k < n; k++) {
+#if MELODEE_LOOK
+                const char *t = mo_title(&PAGES[pg[k]]);
+#else
+                const char *t = PAGES[pg[k]].title;
+#endif
+                str_cpy(v->map_name[s][k], t, sizeof v->map_name[s][k]);
+                if (pg[k] == ui.page && !ui.home && !ui.menu) v->map_sec = (uint8_t)s, v->map_at = (uint8_t)k;
+            }
+        }
+    }
 #else
     for (i = 0; i < TESS_KEYS; i++)
         v->key_short[i][0] = v->key_long[i][0] = 0;
+    v->key_dim = v->key_root = 0;
+    v->key_chord[0] = 0;
+    memset(v->map_n, 0, sizeof v->map_n);
+    v->map_sec = TESS_SEC_N, v->map_at = 0;
 #endif
     v->screen_draws = (uint32_t)host_sent;
     v->playing = song.playing;
@@ -1148,6 +1616,28 @@ void tess_core_view(tess_view_t *v)
                     str_cpy(z->value, uz[i].value, sizeof z->value);
                 }
         v->zone_count = n;
+        for (i = 0; i < 4u; i++)                      /* KNOB 1..4: the value, and where the mods have it now */
+            v->knob_at[i] = v->knob_mod[i] = -1;
+        for (i = 0; i < n; i++) {
+            const tess_zone_t *z = &v->zones[i];
+            uint32_t pid, tr;
+            tess_param_t in;
+            int32_t at, sh;
+            if (z->kind != TESS_ZONE_KNOB || z->role < EN_K1 || z->role > EN_K4 || !tess_core_zone_param(z, &pid, &tr) ||
+                !tess_core_param_info(pid, tr, &in) || in.max <= in.min)
+                continue;
+            at = (pid_get(pid, tr) - in.min) * 1000 / (in.max - in.min);
+            v->knob_at[z->role - EN_K1] = (int16_t)clamp(at, 0, 1000);
+            if (cord_moves(pid, tr, &sh))
+                v->knob_mod[z->role - EN_K1] = (int16_t)clamp(at + (int32_t)(((int64_t)sh * 1000) >> 15), 0, 1000);
+        }
+        v->locked = 0;
+        for (i = 0; lk_n && i < n; i++) {             /* (a value LOCKed: its bit) */
+            uint32_t pid, tr;
+            if (tess_core_zone_param(&v->zones[i], &pid, &tr) && lk_at(pid, tr) >= 0)
+                v->locked |= (uint64_t)1u << i;
+        }
+        v->dice_back = dk_n ? 1u : 0u;
         v->typing = name_on() ? 1u : 0u;
         v->closable = !ui.confirm && (help.on || pop.on) ? 1u : 0u;
         v->sheet = page_sheet() != 0u;
@@ -1171,8 +1661,9 @@ void tess_core_tracks_view(tess_tracks_t *v, uint32_t w, uint32_t h)
     _Static_assert(TESS_TRACKS_W == T2_W_MAX && TESS_TRACKS_H == T2_H_MAX && TESS_TRACKS_ZONES == T2_ZONES,
                    "tess_core.h's TRACKS sizes are ui_tracks.c's");
     _Static_assert(TESS_ZONE_MUTE == T2_Z_MUTE && TESS_ZONE_SOLO == T2_Z_SOLO && TESS_ZONE_LEVEL == T2_Z_LEVEL &&
-                   TESS_ZONE_TRACK == UZ_TRACK, "tess_core.h's TRACKS zones are ui_tracks.c's");
+                   TESS_ZONE_PAN == T2_Z_PAN && TESS_ZONE_TRACK == UZ_TRACK, "tess_core.h's TRACKS zones are ui_tracks.c's");
     tracks_draw((int32_t)(w < 1u ? 1u : w), (int32_t)(h < 1u ? 1u : h), (fm1_ms / 250u) & 1u);
+    if (w >= TESS_TRACKS_W) t2_seen = 1, t2_seen_ms = fm1_ms;   /* (the large one: MIXER's strips there, ui.c mix_inspect) */
     v->w = (uint32_t)t2_w, v->h = (uint32_t)t2_h;
     for (i = 0; i < v->w * v->h; i++)                  /* (drawn as RGB565 already: no LCD byte order here) */
         v->screen[i] = t2_px[i];
@@ -1200,6 +1691,15 @@ void tess_core_tracks_view(tess_tracks_t *v, uint32_t w, uint32_t h)
     v->zone_count = 0;
 #endif
 }
+const char *tess_core_dub_form(uint32_t n)
+{
+#if TESSERA_TRACKS > 4
+    return dub_form_name(n);
+#else
+    (void)n;
+    return "";
+#endif
+}
 void tess_core_tracks_do(const tess_zone_t *z, uint32_t action, int32_t n)
 {
 #if TESS_SCR_COUNT > 1 && MELODEE_LOOK
@@ -1208,8 +1708,23 @@ void tess_core_tracks_do(const tess_zone_t *z, uint32_t action, int32_t n)
         core_tempo(action, n);
         return;
     }
+#if TESS_DUB
+    if (z && z->kind == TESS_ZONE_DROP) {             /* (the header's DROP: a click, as GLO's D#4) */
+        if (click && action != TESS_ZA_HELP) {
+            dub_drop_message(dub_drop_press());
+            ui.force = 1;
+        }
+        return;
+    }
+#endif
     if (tr >= NTRK)
         return;
+#if TESS_HAS_POINTER
+    if (z->kind == TESS_ZONE_TRACK && action == TESS_ZA_SOUND) {
+        browse_drop(n, tr);                           /* (a browser's sound dropped on the row: ui_browser.c) */
+        return;
+    }
+#endif
     if (z->kind == TESS_ZONE_TRACK && click) {
         tess_core_track_select(tr);
 #if TESS_HAS_POINTER
@@ -1218,9 +1733,14 @@ void tess_core_tracks_do(const tess_zone_t *z, uint32_t action, int32_t n)
 #endif
     } else if ((z->kind == TESS_ZONE_MUTE || z->kind == TESS_ZONE_SOLO) && click) {
         core_mute_solo(z->kind, tr);
-    } else if (z->kind == TESS_ZONE_LEVEL && !click && n) {
-        int32_t v = (trk[tr].p[P_LEVEL] & 127) + n;
-        pid_set(P_LEVEL, tr, v < 0 ? 0 : v > 127 ? 127 : v);
+    } else if (z->kind == TESS_ZONE_LEVEL || z->kind == TESS_ZONE_PAN) {   /* (the level, a send, PAN: turned; a
+                                                                            * double-click its default) */
+        uint32_t p = z->kind == TESS_ZONE_PAN ? (uint32_t)P_PAN : z->role >= 0 && z->role < (int)FX_SLOTS ?
+                     (uint32_t)P_FXSEND + (uint32_t)z->role : (uint32_t)P_LEVEL;
+        int32_t v = trk[tr].p[p] + n;
+        if (action == TESS_ZA_DOUBLE) v = TP[p].def;
+        else if (click || !n) return;
+        pid_set(p, tr, v < TP[p].min ? TP[p].min : v > TP[p].max ? TP[p].max : v);
     }
     ui.force = 1;
 #else
@@ -1358,6 +1878,16 @@ void tess_core_notes_off(void)
         midi_out_flush(k);
 }
 
+#ifdef TESS_PLUGIN_IO
+void tess_core_clock_out(int on)
+{
+    tess_plugin_clock = on != 0;
+    settings_clock_out = tess_plugin_clock;   /* (at once: a START in the next render already sends its clock) */
+}
+#else
+void tess_core_clock_out(int on) { (void)on; }
+#endif
+
 /* ---- parameters by central ID (pid.c) */
 uint32_t tess_core_param_count(void) { return pid_count(); }
 uint32_t tess_core_param_info(uint32_t pid, uint32_t track, tess_param_t *info)
@@ -1467,6 +1997,143 @@ uint32_t tess_core_param_text(uint32_t pid, uint32_t track, int32_t v, char *out
     return n;
 }
 
+/* ---- a value typed (Cosmati audit G1: Ctrl / Cmd-click a value, type it) */
+#if TESS_HAS_POINTER
+static void tt_norm(const char *s, char *d, uint32_t cap)   /* upper case, no spaces: "-6 dB" == "-6DB" */
+{
+    uint32_t n = 0;
+    for (; *s && n + 1u < cap; s++)
+        if (*s != ' ')
+            d[n++] = *s >= 'a' && *s <= 'z' ? (char)(*s - 32) : *s;
+    d[n] = 0;
+}
+static int tt_num(const char *s, int32_t *x1000)        /* a number at s's start (sign, digits, a point): x 1000 */
+{
+    int32_t v = 0, f = 0, fd = 1, neg = 0, any = 0;
+    if (*s == '+' || *s == '-') neg = *s++ == '-';
+    for (; *s >= '0' && *s <= '9'; s++) any = 1, v = v > 2000000 ? v : v * 10 + (*s - '0');
+    if (*s == '.')
+        for (s++; *s >= '0' && *s <= '9'; s++)
+            if (fd < 1000) any = 1, f = f * 10 + (*s - '0'), fd *= 10;
+    if (!any) return 0;
+    *x1000 = (v * 1000 + f * 1000 / fd) * (neg ? -1 : 1);
+    return 1;
+}
+#endif
+uint32_t tess_core_zone_param(const tess_zone_t *z, uint32_t *pid, uint32_t *track)
+{
+#if TESS_HAS_POINTER
+    if (!z || !zone_live(z))
+        return 0;
+    if ((z->kind == TESS_ZONE_LEVEL || z->kind == TESS_ZONE_PAN) && z->row >= 0 && z->row < (int32_t)NTRK) {
+        *pid = PID_TRACK(z->kind == TESS_ZONE_PAN ? P_PAN : z->role >= 0 && z->role < (int)FX_SLOTS ?
+                         (uint32_t)P_FXSEND + (uint32_t)z->role : (uint32_t)P_LEVEL);
+        *track = (uint32_t)z->row;
+        return 1;
+    }
+    if ((z->kind == TESS_ZONE_KNOB || z->kind == TESS_ZONE_SLIDER) && z->role >= EN_K1 && z->role <= EN_K4) {
+        uint8_t keep[sizeof help];                    /* (the help card's state as it was: only asked, not shown) */
+        uint32_t tr0 = help_tr, ok;
+        memcpy(keep, &help, sizeof help);
+        help_find((uint32_t)(z->role - EN_K1));
+        ok = help.pid != PID_NONE && pid_find(help.pid) != 0;
+        *pid = help.pid, *track = help_tr % NTRK;
+        memcpy(&help, keep, sizeof help);
+        help_tr = tr0;
+        return ok;
+    }
+#else
+    (void)z, (void)pid, (void)track;
+#endif
+    return 0;
+}
+/* the shown page's knobs for a host's controller (Cosmati audit G14): KNOB 1..4 as help_find has them (as
+ * tess_core_zone_param asks), then the same with OCT- held, the buttons only pretended while asking */
+uint32_t tess_core_page_knobs(uint32_t *pid, uint32_t *track, char *name, uint32_t cap)
+{
+    uint32_t k, n = 0;
+    for (k = 0; k < 8u; k++)
+        pid[k] = 0xFFFFu, track[k] = 0;
+    if (name && cap) name[0] = 0;
+#if TESS_HAS_POINTER
+    {
+        uint8_t keep[sizeof help];                    /* (the help card's state and the buttons as they were) */
+        uint32_t tr0 = help_tr, b0 = fm1_in.buttons, dn = 1u << panel.btn[B_OCTDN], up = 1u << panel.btn[B_OCTUP], l;
+        const page_t *pg;
+        int layer;
+        memcpy(keep, &help, sizeof help);
+        fm1_in.buttons = b0 & ~dn;
+        pg = ui.home ? stage_page() : cur_page();
+        if (name && cap) str_cpy(name, pg->title ? pg->title : "", cap);
+        layer = !ui.home && !ui.menu && !ui.confirm && oct_dn_page();
+        for (l = 0; l < (layer ? 2u : 1u); l++) {
+            fm1_in.buttons = l ? (b0 | dn) & ~up : b0 & ~dn;
+            for (k = 0; k < 4u; k++) {
+                uint32_t at = l * 4u + k, tr;
+                help_find(k);
+                if (help.pid == PID_NONE || !pid_find(help.pid))
+                    continue;
+                tr = help_tr % NTRK;
+                if (l && pid[k] == help.pid && track[k] == tr)
+                    continue;                         /* (the same knob both ways: once) */
+                pid[at] = help.pid, track[at] = tr, n++;
+            }
+        }
+        fm1_in.buttons = b0;
+        memcpy(&help, keep, sizeof help);
+        help_tr = tr0;
+    }
+#endif
+    return n;
+}
+uint32_t tess_core_zone_type(const tess_zone_t *z, const char *text)
+{
+#if TESS_HAS_POINTER
+    uint32_t pid, tr;
+    tess_param_t info;
+    char want[24], got[24], t[24];
+    int32_t v, best = 0, num, x, bd = -1;
+    int has_num;
+    if (z && text && z->kind == TESS_ZONE_CELL && !strcmp(z->name, "FIND")) {   /* the browser's FIND: the list keeps
+                                                                                 * the sounds named so (browse.c) */
+        uint32_t i;
+        if (ui.home || cur_page()->graph != GR_BROWSE)
+            return 1;
+        for (i = 0; text[i] && i + 1u < sizeof br_find; i++)
+            br_find[i] = text[i] >= 'a' && text[i] <= 'z' ? (char)(text[i] - 32) : text[i];
+        br_find[i] = 0;
+        brw.on = 0;                                   /* (a sound on its way: its place was in the list before) */
+        ui.force = 1;
+        return 0;
+    }
+    if (!text || !tess_core_zone_param(z, &pid, &tr) || !tess_core_param_info(pid, tr, &info) || !info.settable)
+        return 1;
+    tt_norm(text, want, sizeof want);
+    if (!want[0])
+        return 1;
+    has_num = tt_num(want, &num);
+    for (v = info.min; v <= info.max && v - info.min < 65536; v++) {   /* a name or a value as shown, else the nearest number */
+        tess_core_param_text(pid, tr, v, t, sizeof t);
+        tt_norm(t, got, sizeof got);
+        if (!strcmp(got, want)) {
+            bd = 0, best = v;
+            break;
+        }
+        if (has_num && tt_num(got, &x)) {
+            int32_t d = x > num ? x - num : num - x;
+            if (bd < 0 || d < bd) bd = d, best = v;
+        }
+    }
+    if (bd < 0 || !tess_core_param_set(pid, tr, best))
+        return 1;
+    ui.force = 1;
+    return 0;
+#else
+    (void)z, (void)text;
+    return 1;
+#endif
+}
+
 /* ---- the Mono look's ink (MENU > COLOR; the plugin's shell picker, as web/sim/sim.c web_ink) */
 uint32_t tess_core_ink(const char *name)
 {
@@ -1483,6 +2150,21 @@ uint32_t tess_core_ink(const char *name)
     (void)name;
 #endif
     return 0;
+}
+
+uint32_t tess_core_ground(int light)
+{
+#if MELODEE_LOOK
+    if ((uint8_t)(light != 0) != ux_ground) {
+        ux_ground = (uint8_t)(light != 0);
+        palette_set(settings.palette);
+        ui.force = 1;
+    }
+    return ux_ground;
+#else
+    (void)light;
+    return 0;
+#endif
 }
 
 uint32_t tess_core_ink_at(uint32_t i, const char **name, uint32_t rgb[4])
@@ -1617,3 +2299,4 @@ uint32_t tess_core_gen_last(uint32_t *style, uint32_t *seed, uint32_t *variation
     return 0;
 }
 #endif
+#include "tess_track.c"                                /* a track copied, pasted, moved */

@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Theo Dainis */
 /* The plugin window on Windows (gui.h): a child window of the host's, a timer at ~30 Hz, the panel drawn into a DIB.
- * OPEN / SAVE under the keys use the system's file dialogs; a .tsp or a backup dropped on the window opens too. */
+ * OPEN / SAVE under the keys use the system's file dialogs; a .tsp or a backup dropped on the window opens too. MIDI
+ * dragged off is an OLE drag of the clip's file (a DAW's track or Explorer takes a copy). */
 #include "gui.h"
 
 #include <memory>
@@ -13,16 +14,47 @@
 #include <windowsx.h>
 #include <commdlg.h>
 #include <shellapi.h>
+#include <ole2.h>
+#include <shlobj.h>
+#include <shobjidl.h>
 
 #include <string>
 #include <vector>
 
 #pragma comment(lib, "comdlg32.lib")
 #pragma comment(lib, "shell32.lib")
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "uuid.lib")
 
 namespace
 {
 const wchar_t *CLASS_NAME = L"TesseraPluginWindow";
+
+// the clip's drag (DoDragDrop): on while the left button is down, a drop when let go, Esc cancels; the system's cursors
+struct DropSource : IDropSource
+{
+    ULONG refs = 1;
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void **out) override
+    {
+        if (id == IID_IUnknown || id == IID_IDropSource)
+        {
+            *out = static_cast<IDropSource *>(this);
+            AddRef();
+            return S_OK;
+        }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++refs; }
+    ULONG STDMETHODCALLTYPE Release() override { return --refs; }   // (on the stack: the drag's own)
+    HRESULT STDMETHODCALLTYPE QueryContinueDrag(BOOL esc, DWORD keys) override
+    {
+        if (esc)
+            return DRAGDROP_S_CANCEL;
+        return keys & MK_LBUTTON ? S_OK : DRAGDROP_S_DROP;
+    }
+    HRESULT STDMETHODCALLTYPE GiveFeedback(DWORD) override { return DRAGDROP_S_USEDEFAULTCURSORS; }
+};
 extern "C" IMAGE_DOS_HEADER __ImageBase;   // this module (the class belongs to it, not to the host)
 
 class GuiWin32 : public Gui
@@ -83,6 +115,7 @@ class GuiWin32 : public Gui
         case WM_LBUTTONDOWN:
             SetCapture(h);
             SetFocus(h);
+            g->panel.set_mods((wp & MK_CONTROL) != 0, (wp & MK_SHIFT) != 0, GetKeyState(VK_MENU) < 0);   // (Ctrl: type a value, Shift: fine)
             g->input(g->panel.down(x, y));
             return 0;
         case WM_RBUTTONDOWN:   // a button or key latched
@@ -90,7 +123,9 @@ class GuiWin32 : public Gui
             g->input(g->panel.latch(x, y));
             return 0;
         case WM_MOUSEMOVE:
+            g->panel.set_mods((wp & MK_CONTROL) != 0, (wp & MK_SHIFT) != 0, GetKeyState(VK_MENU) < 0);
             g->input(g->panel.move(x, y));
+            g->drag_out();   // (MIDI dragged off: the clip's drag, until let go)
             return 0;
         case WM_LBUTTONUP:
             ReleaseCapture();
@@ -125,6 +160,10 @@ class GuiWin32 : public Gui
         case WM_CAPTURECHANGED:
             g->input(g->panel.up(0, 0));
             return 0;
+        case WM_SYSKEYDOWN:   // Alt+Up / Alt+Down: TRACK's move (panel.h shortcut); any other, the host's
+            if ((wp == VK_UP || wp == VK_DOWN) && GetKeyState(VK_CONTROL) >= 0 && g->panel.shortcut(wp == VK_UP ? '^' : '_'))
+                return 0;
+            break;
         case WM_KEYDOWN:
         case WM_KEYUP:
         {
@@ -135,6 +174,11 @@ class GuiWin32 : public Gui
                 g->files();
                 return 0;
             }
+            if (msg == WM_KEYDOWN && GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0 &&
+                (wp == 'C' || wp == 'V' || wp == 'R' || wp == 'M' || wp == 'B') &&
+                g->panel.shortcut((wp == 'V' || wp == 'R') && GetKeyState(VK_SHIFT) < 0 ? (char)(wp + 32) : (char)wp))
+                return 0;   // (TRACK: Ctrl+C copies, Ctrl+V pastes, Ctrl+Shift+V the sound alone; Ctrl+R DICE, + Shift MUTATE;
+                           // Ctrl+M the page map; Ctrl+B the sound browser)
             if (GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0)
                 break;
             int sc = (int)(lp >> 16 & 0xFF), code = sc;
@@ -176,12 +220,17 @@ class GuiWin32 : public Gui
             return 0;
         case WM_MOUSEWHEEL:
         {
-            POINT p{x, y};   // (screen coordinates)
+            // (WM_MOUSEWHEEL's point is on the screen, not in the window: from lp itself, not x and y, which are
+            // scaled to the panel's 1:1 pixels; scaled first, at a SIZE other than 100 the wheel turned whatever
+            // was under some other point, often SELECT's knob, Theo 2026-11-27, beta 12)
+            POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
             ScreenToClient(h, &p);
             p.x = g->at(p.x), p.y = g->at(p.y);
             g->wheel_acc += GET_WHEEL_DELTA_WPARAM(wp);   // (a touchpad's small deltas gathered into notches)
             int n = g->wheel_acc / WHEEL_DELTA;
             g->wheel_acc -= n * WHEEL_DELTA;
+            g->panel.set_mods((GET_KEYSTATE_WPARAM(wp) & MK_CONTROL) != 0, (GET_KEYSTATE_WPARAM(wp) & MK_SHIFT) != 0,
+                              GetKeyState(VK_MENU) < 0);
             if (n)
                 g->input(g->panel.wheel(p.x, p.y, n));
             return 0;
@@ -205,6 +254,41 @@ class GuiWin32 : public Gui
         return w;
     }
 
+    // MIDI dragged off (panel FILE_MIDI_DRAG): the clip as a file, the shell's data object for it (CF_HDROP and the rest
+    // a DAW or Explorer asks for), the system's drag until let go; the button let go after
+    void drag_out()
+    {
+        if (panel.peek_file_request() != Panel::FILE_MIDI_DRAG)
+            return;
+        panel.take_file_request();
+        std::string path, err = link->midi_drag_file(path);
+        ReleaseCapture();   // (the drag's own capture from here; WM_CAPTURECHANGED lets the panel's button go)
+        input(panel.up(-1, -1));
+        if (path.empty())
+        {
+            panel.note(err);
+            return;
+        }
+        HRESULT ole = OleInitialize(nullptr);   // (the host's thread: most have OLE on already, S_FALSE)
+        IShellItem *item = nullptr;
+        IDataObject *data = nullptr;
+        if (SUCCEEDED(SHCreateItemFromParsingName(wide(path).c_str(), nullptr, IID_PPV_ARGS(&item))) &&
+            SUCCEEDED(item->BindToHandler(nullptr, BHID_DataObject, IID_PPV_ARGS(&data))))
+        {
+            DropSource src;
+            DWORD effect = DROPEFFECT_NONE;
+            HRESULT r = DoDragDrop(data, &src, DROPEFFECT_COPY, &effect);
+            panel.note(r == DRAGDROP_S_DROP ? "CLIP DROPPED" : FAILED(r) ? "CANNOT DRAG THE CLIP" : "CLIP NOT DROPPED");
+        }
+        else
+            panel.note("CANNOT DRAG THE CLIP");
+        if (data) data->Release();
+        if (item) item->Release();
+        if (SUCCEEDED(ole))
+            OleUninitialize();
+        InvalidateRect(wnd, nullptr, FALSE);
+    }
+
     // OPEN or SAVE, if one was clicked: the system's dialog, then the instance opens or saves
     void files()
     {
@@ -223,8 +307,13 @@ class GuiWin32 : public Gui
         int req = panel.take_file_request();
         if (req == Panel::FILE_NONE)
             return;
-        if (req == Panel::FILE_MIDI)   // (no dialog: the clip goes to Documents/Tessera/MIDI)
+        if (req == Panel::FILE_MANUAL)   // (MANUAL in the menu: the manual's page in the browser)
         {
+            ShellExecuteW(nullptr, L"open", wide(Panel::manual_url()).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            return;
+        }
+        if (req == Panel::FILE_MIDI || req == Panel::FILE_MIDI_DRAG)   // (no dialog: the clip goes to Documents/Tessera/
+        {                                                                // MIDI)
             panel.note(link->export_midi());
             return;
         }

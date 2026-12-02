@@ -15,6 +15,9 @@
  * usage: tessera-zones-test [tracks.ppm] [mosaic.ppm] (the TRACKS page as a picture, and in MOSAIC) */
 #include <cstdio>
 #include <cstdlib>
+#include <cmath>
+#include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <string>
 
@@ -370,6 +373,210 @@ static void mixer()   // MIXER (GLO's first page): a strip's LEVEL, PAN, MUTE an
     CHECK(find_strip(TESS_ZONE_MUTE, "T2", "MUTE/SOLO") >= 0, "a right-click again: T2 not soloed");
     tap(B_HOME);
 }
+static void typed_values()   // G1: a value typed for its zone; a fine turn never sped up
+{
+    tap(B_HOME);
+    tap(B_FX);
+    int k = -1;
+    for (uint32_t i = 0; i < v.zone_count; i++)
+        if (v.zones[i].kind == TESS_ZONE_KNOB && v.zones[i].role == 4) { k = (int)i; break; }   // KNOB 2: FX MIX
+    CHECK(k >= 0, "FX: KNOB 2's zone");
+    if (k < 0) return;
+    tess_zone_t z = v.zones[k];
+    uint32_t pid = 0, tr = 0;
+    CHECK(tess_core_zone_param(&z, &pid, &tr) && tr == v.track, "its parameter (%x, T%u)", pid, tr + 1);
+    CHECK(!tess_core_zone_type(&z, "50 %"), "\"50 %\" typed: set");
+    run(10);
+    std::string a = v.zones[k].value;
+    CHECK(a == "50%", "..FX MIX shows 50%% (%s)", a.c_str());
+    CHECK(!tess_core_zone_type(&z, "33"), "\"33\" typed: the nearest shown");
+    run(10);
+    CHECK(std::string(v.zones[k].value) == "33%" || std::string(v.zones[k].value) == "32%" ||
+              std::string(v.zones[k].value) == "34%", "..%s", v.zones[k].value);
+    CHECK(tess_core_zone_type(&z, "LOUD"), "words that are no value: refused");
+    int32_t b = tess_core_param_get(pid, tr);
+    for (int i = 0; i < 6; i++) { tess_core_zone_do(&v.zones[k], TESS_ZA_TURN_FINE, 1); run(1); }
+    run(10);
+    CHECK(tess_core_param_get(pid, tr) == b + 6, "six fine detents, quickly: six steps (%d, was %d)",
+          tess_core_param_get(pid, tr), b);
+    tess_zone_t row = {};
+    row.kind = TESS_ZONE_ROW;
+    CHECK(!tess_core_zone_param(&row, &pid, &tr), "a zone that is no value: no parameter");
+    tap(B_HOME);
+}
+static int tfind_role(uint32_t kind, int track, int role)
+{
+    for (uint32_t i = 0; i < tv.zone_count; i++)
+        if (tv.zones[i].kind == kind && tv.zones[i].row == track && tv.zones[i].role == role) return (int)i;
+    return -1;
+}
+static void mixer8()   // MIXER on the TRACKS screen (Cosmati audit I1): a strip a track, its fader, PAN, sends, M, S
+{
+    if (tess_core_tracks() < 8) return;
+    tap(B_HOME);
+    for (int i = 0; i < 16 && find_strip(TESS_ZONE_PAN, "T1", "PAN") < 0; i++) tap(B_GLO);
+    tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+    int heads = 0, pans = 0;
+    for (uint32_t i = 0; i < tv.zone_count; i++) heads += tv.zones[i].kind == TESS_ZONE_TRACK, pans += tv.zones[i].kind == TESS_ZONE_PAN;
+    CHECK(heads == 8 && pans == 8 && tfind_role(TESS_ZONE_LEVEL, 7, 0) >= 0, "MIXER: 8 strips, each a PAN and a send (%d, %d)",
+          heads, pans);
+    {
+        int a = tfind(TESS_ZONE_TRACK, 0), b = tfind(TESS_ZONE_TRACK, 7);
+        CHECK(a >= 0 && b >= 0 && tv.zones[b].x > tv.zones[a].x + 400 && tv.zones[b].y == tv.zones[a].y,
+              "..side by side, T1 left, T8 right");
+    }
+    if (const char *o = std::getenv("MIXER_PPM"))   // (a look at it)
+        if (FILE *f = std::fopen(o, "wb"))
+        {
+            std::fprintf(f, "P6\n%u %u\n255\n", tv.w, tv.h);
+            for (uint32_t i = 0; i < tv.w * tv.h; i++)
+            {
+                uint16_t p = tv.screen[i];
+                unsigned char rgb[3] = {(unsigned char)((p >> 11 & 31) * 255 / 31), (unsigned char)((p >> 5 & 63) * 255 / 63),
+                                        (unsigned char)((p & 31) * 255 / 31)};
+                std::fwrite(rgb, 1, 3, f);
+            }
+            std::fclose(f);
+        }
+    uint32_t lvl = pid_named("LEVEL"), pan = pid_named("PAN"), mute = pid_named("MUTE");
+    int32_t l0 = tess_core_param_get(lvl, 5), p0 = tess_core_param_get(pan, 5);
+    tact(TESS_ZONE_LEVEL, 5, TESS_ZA_TURN, -10);
+    CHECK(tess_core_param_get(lvl, 5) == l0 - 10, "T6's fader dragged down 10 (%d, was %d)", tess_core_param_get(lvl, 5), l0);
+    tact(TESS_ZONE_LEVEL, 5, TESS_ZA_DOUBLE);
+    CHECK(tess_core_param_get(lvl, 5) == 104, "..a double-click: its default (%d)", tess_core_param_get(lvl, 5));
+    tact(TESS_ZONE_PAN, 5, TESS_ZA_TURN, 8);
+    CHECK(tess_core_param_get(pan, 5) == p0 + 8, "T6's PAN turned (%d)", tess_core_param_get(pan, 5));
+    tact(TESS_ZONE_PAN, 5, TESS_ZA_DOUBLE);
+    CHECK(tess_core_param_get(pan, 5) == 0, "..a double-click: centred");
+    {
+        int i = tfind_role(TESS_ZONE_LEVEL, 6, 0);
+        std::string s0 = i >= 0 ? tv.zones[i].value : "?";
+        if (i >= 0) { tess_zone_t z = tv.zones[i]; tess_core_tracks_do(&z, TESS_ZA_TURN, 20); run(10); }
+        tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+        i = tfind_role(TESS_ZONE_LEVEL, 6, 0);
+        CHECK(i >= 0 && s0 != tv.zones[i].value, "T7's send turned (%s -> %s)", s0.c_str(), i >= 0 ? tv.zones[i].value : "?");
+    }
+    int32_t m0 = tess_core_param_get(mute, 7);
+    tact(TESS_ZONE_MUTE, 7, TESS_ZA_CLICK);
+    CHECK(tess_core_param_get(mute, 7) != m0 && tval(TESS_ZONE_MUTE, 7) == "ON", "T8's M mutes it");
+    tact(TESS_ZONE_MUTE, 7, TESS_ZA_CLICK);
+    CHECK(tess_core_param_get(mute, 7) == m0, "..again: not");
+    tact(TESS_ZONE_TRACK, 5, TESS_ZA_CLICK);
+    run(10);
+    CHECK(tess_core_track() == 5, "a click on T6's head selects it (T%u)", tess_core_track() + 1);
+
+    // the FM-1 screen, the TRACKS screen shown: the selected track's inspector (its LEVEL, PAN, sends, M / S)
+    tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+    run(10);
+    CHECK(find_strip(TESS_ZONE_LEVEL, "T6", "LEVEL") >= 0 && find_strip(TESS_ZONE_LEVEL, "T5", "LEVEL") < 0 &&
+              find_strip(TESS_ZONE_PAN, "T6", "PAN") >= 0,
+          "EXPANDED: MIXER on the FM-1 screen is T6's inspector, no bank of strips");
+    if (const char *o = std::getenv("INSPECT_PPM"))   // (a look at it)
+        if (FILE *f = std::fopen(o, "wb"))
+        {
+            tess_screen_t sc;
+            tess_core_screen(&sc);
+            std::fprintf(f, "P6\n%u %u\n255\n", sc.w, sc.h);
+            for (uint32_t p = 0; p < sc.w * sc.h; p++)
+            {
+                uint16_t c = sc.pixels[p];
+                unsigned char rgb[3] = {(unsigned char)((c >> 11) << 3), (unsigned char)(((c >> 5) & 63) << 2),
+                                        (unsigned char)((c & 31) << 3)};
+                std::fwrite(rgb, 1, 3, f);
+            }
+            std::fclose(f);
+        }
+    {
+        int sn = find_strip(TESS_ZONE_LEVEL, "T6", "FX SEND");
+        if (sn < 0) sn = find_strip(TESS_ZONE_LEVEL, "T6", "SEND 1");
+        uint32_t send = pid_named("FX SEND");
+        int32_t s0 = send != 0xFFFFu ? tess_core_param_get(send, 5) : -1;
+        if (sn >= 0) act(sn, TESS_ZA_TURN, 5, 10);
+        CHECK(sn >= 0 && s0 >= 0 && tess_core_param_get(send, 5) == (s0 + 5 > 127 ? 127 : s0 + 5),
+              "..its send's bar turned (%d, was %d)", s0 >= 0 ? tess_core_param_get(send, 5) : -1, s0);
+        tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+        l0 = tess_core_param_get(lvl, 5);
+        tess_core_enc(3, 3);
+        run(10);
+        CHECK(tess_core_param_get(lvl, 5) > l0, "..KNOB 1 turns T6's level (%d, was %d)", tess_core_param_get(lvl, 5), l0);
+        tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+        p0 = tess_core_param_get(pan, 5);
+        tess_core_enc(4, -4);
+        run(10);
+        CHECK(tess_core_param_get(pan, 5) < p0, "..KNOB 2 its PAN (%d, was %d)", tess_core_param_get(pan, 5), p0);
+        int32_t l1 = tess_core_param_get(lvl, 1);
+        run(60);   // (the TRACKS screen no longer asked for: the strips again)
+        CHECK(find_strip(TESS_ZONE_LEVEL, "T5", "LEVEL") >= 0, "TRACKS gone: the bank's strips again");
+        (void)l1;
+    }
+    tess_core_track_select(0);
+    tap(B_HOME);
+    run(10);
+    tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+    pans = 0;
+    for (uint32_t i = 0; i < tv.zone_count; i++) pans += tv.zones[i].kind == TESS_ZONE_PAN;
+    CHECK(!pans, "HOME: the rows again (%d PAN zones)", pans);
+}
+static void drop_button()   // TRACKS's DROP (Tessadub in Cosmati, step 2): stopped, a click is at once; again, back
+{
+    if (tess_core_tracks() < 8) return;
+    tess_core_transport(0);
+    uint32_t role = pid_named("ROLE") != 0xFFFFu ? pid_named("ROLE") : pid_named("ENTRIES ROLE");
+    tess_core_param_set(role, 0, 5);   // (T1 ANCHOR: the one kept)
+    run(10);
+    tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+    CHECK(role != 0xFFFFu && tfind(TESS_ZONE_DROP, 0) >= 0 && tval(TESS_ZONE_DROP, 0) == "OFF", "TRACKS: a DROP button, OFF (%s)",
+          tval(TESS_ZONE_DROP, 0).c_str());
+    tact(TESS_ZONE_DROP, 0, TESS_ZA_CLICK);
+    CHECK(tval(TESS_ZONE_DROP, 0) == "ON", "  clicked, stopped: ON at once (%s)", tval(TESS_ZONE_DROP, 0).c_str());
+    tact(TESS_ZONE_DROP, 0, TESS_ZA_CLICK);
+    CHECK(tval(TESS_ZONE_DROP, 0) == "OFF", "  again: OFF (%s)", tval(TESS_ZONE_DROP, 0).c_str());
+    tess_core_param_set(role, 0, 0);
+}
+static void dub_forms()   // the dub FORMs (Tessadub step 3) by name, in the order panel.cpp's grid menu lists them
+{
+    if (tess_core_tracks() < 8) return;
+    static const char *const N[5] = {"VERSION", "SHOWCASE", "ROCKERS", "ROOTS", "STEPPERS"};
+    bool same = !tess_core_dub_form(5)[0];
+    for (uint32_t i = 0; same && i < 5u; i++) same = !std::strcmp(tess_core_dub_form(i), N[i]);
+    CHECK(same, "dub FORMs: VERSION SHOWCASE ROCKERS ROOTS STEPPERS, as the grid head's menu has them");
+}
+static void keys8()   // MIXER's keys with 8 tracks (Cosmati audit I2): the lower octave's mute / solo T1-T4, the upper's T5-T8
+{
+    tap(B_HOME);
+    for (int i = 0; i < 16 && find_strip(TESS_ZONE_PAN, "T1", "PAN") < 0; i++) tap(B_GLO);
+    uint32_t mute = pid_named("MUTE");
+    CHECK(!std::strcmp(v.key_short[1], "M1") && !std::strcmp(v.key_short[0], "S1") && !std::strcmp(v.key_short[13], "M5") &&
+              !std::strcmp(v.key_short[20], "M8") && !std::strcmp(v.key_short[14], "S5") && !std::strcmp(v.key_short[19], "S8"),
+          "keys: F#3 M1, F3 S1, F#4 M5, C#5 M8, G4 S5, C5 S8 (%s %s %s %s %s %s)", v.key_short[1], v.key_short[0],
+          v.key_short[13], v.key_short[20], v.key_short[14], v.key_short[19]);
+    CHECK(!std::strcmp(v.key_long[20], "T8 MUTE") && !std::strcmp(v.key_short[10], "DRP") && !std::strcmp(v.key_short[12], "TAP"),
+          "C#5 T8 MUTE (%s); D#4 DROP (%s), F4 still TAP (%s)", v.key_long[20], v.key_short[10], v.key_short[12]);
+    CHECK(!std::strcmp(v.key_short[21], "THR") && !std::strcmp(v.key_short[23], "THF") && !v.key_short[22][0],
+          "D5 THROW, E5 THROW + REPEAT, D#5 nothing (%s %s)", v.key_short[21], v.key_short[23]);
+    int32_t m0 = tess_core_param_get(mute, 4), m1 = tess_core_param_get(mute, 0);
+    tess_core_keys(1u << 13);   // F#4
+    run(5);
+    tess_core_keys(0);
+    run(40);
+    CHECK(tess_core_param_get(mute, 4) != m0 && tess_core_param_get(mute, 0) == m1, "F#4 mutes T5, not T1 (%d, %d)",
+          tess_core_param_get(mute, 4), tess_core_param_get(mute, 0));
+    tess_core_keys(1u << 13);
+    run(5);
+    tess_core_keys(0);
+    run(40);
+    CHECK(tess_core_param_get(mute, 4) == m0, "again: unmuted");
+    tess_core_track_select(4);
+    run(20);
+    tess_core_keys(1u << 19);   // C5 held: T8 soloed
+    run(20);
+    CHECK(find_strip(TESS_ZONE_MUTE, "T8", "SOLO") >= 0, "C5 held: T8 soloed");
+    tess_core_keys(0);
+    run(20);
+    CHECK(find_strip(TESS_ZONE_MUTE, "T8", "MUTE/SOLO") >= 0, "let go: not");
+    tess_core_track_select(0);
+    tap(B_HOME);
+}
 static void sheet_row(const char *label)   // the page's sheet (OCT+, tapped or held) and its row, double-clicked
 {
     tap(B_OCTUP);
@@ -420,16 +627,16 @@ static void smap()   // EDIT's sections map (Page map on the sound's sheet, T3's
 static void chord_user()   // CHORD USER on GEN: a card a chord; the wheel turns its root, "+" adds one, a right-click takes it
 {
     uint32_t mode = pid_named("GENERATOR MODE"), prog = pid_named("CHORD PROG");
-    int32_t was_mode = tess_core_param_get(mode, 3), was_prog = tess_core_param_get(prog, 3);
-    tess_core_track_select(3);
-    tess_core_param_set(mode, 3, 12);   // (CHORD)
-    tess_core_param_set(prog, 3, 7);    // (USER)
+    int32_t was_mode = tess_core_param_get(mode, 1), was_prog = tess_core_param_get(prog, 1);
+    tess_core_track_select(1);   // (T2: a synth, so a chord's quality is heard; T4's kit plays roots)
+    tess_core_param_set(mode, 1, 12);   // (CHORD)
+    tess_core_param_set(prog, 1, 7);    // (USER)
     run(20);
     tap(B_HOME);
     int i = -1;
     for (int k = 0; k < 6 && (i = find("CHORD 1", TESS_ZONE_CHORD)) < 0; k++) tap(B_SEQ);
-    CHECK(i >= 0, "GEN on a CHORD USER track: a zone a card (MODE %d PROG %d)", tess_core_param_get(mode, 3),
-          tess_core_param_get(prog, 3));
+    CHECK(i >= 0, "GEN on a CHORD USER track: a zone a card (MODE %d PROG %d)", tess_core_param_get(mode, 1),
+          tess_core_param_get(prog, 1));
     if (i >= 0)
     {
         int n0 = count(TESS_ZONE_CHORD);
@@ -462,13 +669,241 @@ static void chord_user()   // CHORD USER on GEN: a card a chord; the wheel turns
         act(find("CHORD 1", TESS_ZONE_CHORD), TESS_ZA_HELP);
         CHECK(count(TESS_ZONE_CHORD) == n1 - 1 || n1 - 1 == 8, "a right-click takes a chord (%d -> %d)", n1,
               count(TESS_ZONE_CHORD));
+        std::string q0 = v.zones[find("CHORD 1", TESS_ZONE_CHORD)].value;   // a click: its quality, the next one
+        std::string q1 = q0;
+        for (int k = 0; k < 3 && q1 == q0; k++)   // (AUTO may already be the first one's: maj on I)
+        {
+            act(find("CHORD 1", TESS_ZONE_CHORD), TESS_ZA_CLICK);
+            q1 = v.zones[find("CHORD 1", TESS_ZONE_CHORD)].value;
+        }
+        CHECK(q1 != q0, "a click gives the first chord a quality (%s -> %s)", q0.c_str(), q1.c_str());
+        static uint8_t rec[1 << 17];
+        uint32_t len = tess_core_save(rec, sizeof rec);
+        for (int k = 0; k < 3; k++) act(find("CHORD 1", TESS_ZONE_CHORD), TESS_ZA_CLICK);
+        std::string q2 = v.zones[find("CHORD 1", TESS_ZONE_CHORD)].value;
+        CHECK(len && q2 != q1, "three clicks more: another quality (%s)", q2.c_str());
+        tess_core_load(rec, len);
+        run(20);
+        int j = find("CHORD 1", TESS_ZONE_CHORD);
+        CHECK(j >= 0 && q1 == v.zones[j].value, "the project keeps the quality (%s -> %s)", q1.c_str(),
+              j >= 0 ? v.zones[j].value : "?");
+        int a = 0;   // round to AUTO: the track's own chord again
+        while (a++ < 12 && v.zones[find("CHORD 1", TESS_ZONE_CHORD)].value != q0)
+            act(find("CHORD 1", TESS_ZONE_CHORD), TESS_ZA_CLICK);
+        CHECK(v.zones[find("CHORD 1", TESS_ZONE_CHORD)].value == q0, "the clicks come round to AUTO (%d)", a);
     }
     else
         dump("chord user");
-    tess_core_param_set(mode, 3, was_mode);
-    tess_core_param_set(prog, 3, was_prog);
+    tess_core_param_set(mode, 1, was_mode);
+    tess_core_param_set(prog, 1, was_prog);
     tap(B_HOME);
     tess_core_track_select(0);
+    run(20);
+}
+static std::string page_now()   // the page shown: its footer tab's (row 0)
+{
+    for (uint32_t i = 0; i < v.zone_count; i++)
+        if (v.zones[i].kind == TESS_ZONE_TAB && v.zones[i].row == 0) return v.zones[i].value;
+    return "";
+}
+static std::string tabs_now()   // the footer's tabs' pages, in order
+{
+    std::string t;
+    for (uint32_t i = 0; i < v.zone_count; i++)
+        if (v.zones[i].kind == TESS_ZONE_TAB && v.zones[i].w > 6) t += std::string(v.zones[i].value) + "|";
+    return t;
+}
+static void press_section(int s)
+{
+    tess_core_buttons(TESS_BTN_SECTION(s) | TESS_BTN_POINTER);
+    run(5);
+    tess_core_buttons(0);
+    run(20);
+}
+static void sections()   // Cosmati's section buttons (key words on): a section's pages, its tabs, its light
+{
+    tess_core_key_words(1);
+    tap(B_HOME);
+    press_section(TESS_SEC_PIECE);
+    std::string p1 = page_now(), t = tabs_now();
+    CHECK(p1 == "ENTRIES", "PIECE: its first page (%s)", p1.c_str());
+    CHECK(t.find("CHAIN|") != std::string::npos && t.find("PIECE|") != std::string::npos &&
+              t.find("MIXER|") == std::string::npos, "..its tabs PIECE's, not GLO's (%s)", t.c_str());
+    CHECK(v.lit_buttons & TESS_BTN_SECTION(TESS_SEC_PIECE), "..PIECE lit");
+    press_section(TESS_SEC_PIECE);
+    CHECK(page_now() == "CHAIN", "PIECE again: the next (%s)", page_now().c_str());
+    press_section(TESS_SEC_SETUP);
+    t = tabs_now();
+    CHECK(page_now() == "SETTINGS" && t.find("SETTINGS|TEMPO|SYSTEM|") != std::string::npos,
+          "SETUP: SETTINGS first, the menu's list with SETUP's tabs (%s / %s)", page_now().c_str(), t.c_str());
+    bool rows = false;
+    for (uint32_t i = 0; i < v.zone_count; i++)
+        if (v.zones[i].kind == TESS_ZONE_ROW && !std::strcmp(v.zones[i].name, "GROUND")) rows = true;
+    CHECK(rows, "..the settings' rows (GROUND among them)");
+    press_section(TESS_SEC_SETUP);
+    CHECK(page_now() == "TEMPO", "SETUP again: TEMPO, the list closed (%s)", page_now().c_str());
+    t = tabs_now();
+    CHECK(t.find("SYSTEM|") != std::string::npos && t.find("PATTERNS|") == std::string::npos, "..with SYSTEM, MIDI (%s)",
+          t.c_str());
+    press_section(TESS_SEC_PIECE);
+    CHECK(page_now() == "CHAIN", "PIECE from elsewhere: the page last used there (%s)", page_now().c_str());
+    press_section(TESS_SEC_MIX);
+    CHECK(page_now() == "MIXER" && !(v.lit_buttons & TESS_BTN_SECTION(TESS_SEC_PIECE)) &&
+              (v.lit_buttons & TESS_BTN_SECTION(TESS_SEC_MIX)), "MIX: MIXER, MIX lit (%s)", page_now().c_str());
+    press_section(TESS_SEC_FX);
+    std::string f1 = page_now();
+    int n = 1;
+    for (; n < 12; n++)
+    {
+        press_section(TESS_SEC_FX);
+        if (page_now() == f1) break;
+    }
+    CHECK(f1 == "FX 1" && n > 2 && n < 12, "FX: round its pages and back to FX 1 (%d)", n);
+    tap(B_HOME);   // SOUND: the browser first (Theo 2026-11-27: it was only under SAVE), then the engine's pages
+    press_section(TESS_SEC_SOUND);
+    t = tabs_now();
+    CHECK(page_now() == "PRESETS" && t.rfind("PRESETS|", 0) == 0 && (v.lit_buttons & TESS_BTN_SECTION(TESS_SEC_SOUND)),
+          "SOUND: PRESETS first, its tab the first, SOUND lit (%s / %s)", page_now().c_str(), t.c_str());
+    press_section(TESS_SEC_SOUND);
+    CHECK(page_now() != "PRESETS" && page_now() != "USER" && !page_now().empty(), "SOUND again: the engine's page (%s)",
+          page_now().c_str());
+    tap(B_HOME);
+    tap(B_SAVE);   // (SAVE: USER first, the quick save's muscle memory; PRESETS still among its pages)
+    std::string sv = page_now();
+    bool reached = false;
+    for (int i = 0; i < 4 && !reached; i++) { tap(B_SAVE); reached = page_now() == "PRESETS"; }
+    CHECK(sv == "USER" && reached, "SAVE: USER first, PRESETS still in its round (%s)", sv.c_str());
+    tap(B_HOME);
+    {   // the page map's SOUND 0 (the panel's Ctrl+B, a TRACKS row's SOUNDS...): the browser from anywhere
+        press_section(TESS_SEC_PIECE);
+        tess_zone_t m{};
+        m.kind = TESS_ZONE_MAP, m.role = TESS_SEC_SOUND, m.row = 0;
+        tess_core_zone_do(&m, TESS_ZA_CLICK, 0);
+        run(20);
+        CHECK(page_now() == "PRESETS", "the map's SOUND 0: PRESETS (%s)", page_now().c_str());
+    }
+    tap(B_HOME);
+    CHECK(!(v.lit_buttons & (TESS_BTN_SECTION(TESS_SEC_N) - TESS_BTN_SECTION(0))), "HOME: no section lit");
+    tess_core_key_words(2);   // (an FM-1 on USB playing Cosmati: its OCT- / OCT+, the section buttons theirs still)
+    tap(B_HOME);
+    std::string seq;
+    for (int i = 0; i < 6; i++)   // (SETTINGS one of them since #1058; SETUP opens on its last page, TEMPO here)
+    {
+        press_section(TESS_SEC_SETUP);
+        seq += page_now() + " ";
+    }
+    t = tabs_now();
+    CHECK(seq == "TEMPO SYSTEM MIDI IN MIDI OUT SETTINGS TEMPO ", "FM-1 on USB: SETUP round its pages (%s)", seq.c_str());
+    CHECK(t.find("SYSTEM|") != std::string::npos && t.find("PATTERNS|") == std::string::npos &&
+              t.find("CHAIN|") == std::string::npos, "..its tabs SETUP's, not the FM-1 families' (%s)", t.c_str());
+    for (int i = 0; i < 6 && page_now() != "SETTINGS"; i++) press_section(TESS_SEC_SETUP);
+    tap(B_HOME);
+    CHECK(page_now() != "SETTINGS" && find("GROUND", TESS_ZONE_ROW) < 0, "HOME on SETTINGS: its list shut too (%s)",
+          page_now().c_str());
+    tap(B_HOME);
+    tess_core_key_words(0);
+    run(10);
+}
+static void menu_unlocked()   // the menu never locks (Theo 2026-11-27): however it opened (HOME held, or SETUP's
+{                              // SETTINGS), a section, a page button or HOME leaves it, ABOUT too; OK lit, no blink
+    tess_core_key_words(1);
+    tap(B_HOME);
+    auto open = [] { hold(B_HOME, 120); return find("GROUND", TESS_ZONE_ROW) >= 0; };
+    CHECK(open(), "HOME held: the menu");
+    bool steady = true;
+    for (int i = 0; i < 12; i++) { run(5); steady &= (v.lit_buttons >> B_OCTUP & 1u) != 0; }
+    CHECK(steady, "the menu: OK lit, steady (no press-me blink)");
+    press_section(TESS_SEC_PIECE);
+    CHECK(find("GROUND", TESS_ZONE_ROW) < 0 && (v.lit_buttons & TESS_BTN_SECTION(TESS_SEC_PIECE)),
+          "HOME-held menu: PIECE leaves it for a PIECE page (%s)",
+          page_now().c_str());
+    CHECK(open(), "HOME held again: the menu");
+    tap(B_FX);
+    CHECK(find("GROUND", TESS_ZONE_ROW) < 0 && page_now().rfind("FX", 0) == 0, "..FX leaves it for FX (%s)",
+          page_now().c_str());
+    CHECK(open(), "..and again");
+    tap(B_HOME);
+    CHECK(find("GROUND", TESS_ZONE_ROW) < 0, "..HOME tapped leaves it");
+    CHECK(open(), "..and again, for ABOUT");
+    for (int k = 0; k < 40 && find("ABOUT", TESS_ZONE_ROW) < 0; k++) {
+        int r = 0;
+        for (uint32_t i = 0; i < v.zone_count; i++) if (v.zones[i].kind == TESS_ZONE_ROW) r = (int)i;
+        act(r, TESS_ZA_WHEEL, -1, 20);
+    }
+    int a = find("ABOUT", TESS_ZONE_ROW);
+    CHECK(a >= 0, "the list's ABOUT row");
+    act(a, TESS_ZA_CLICK, 0, 30);
+    tap(B_OCTUP);
+    CHECK(find("ABOUT", TESS_ZONE_SCROLL) >= 0, "ABOUT open");
+    press_section(TESS_SEC_MIX);
+    CHECK(find("ABOUT", TESS_ZONE_SCROLL) < 0 && page_now() == "MIXER", "ABOUT: MIX leaves it for MIXER (%s)",
+          page_now().c_str());
+    tap(B_HOME);
+    tess_core_key_words(0);
+    run(10);
+}
+static void egrid()   // ENTRIES' arrangement grid (8 tracks): a cell a track and FORM letter; a click the next kind,
+{                     // a right-click AUTO, a letter's head the whole column
+    tap(B_HOME);
+    for (int k = 0; k < 16 && find("T1 SECTION A", TESS_ZONE_EGRID) < 0; k++) tap(B_GLO);
+    int i = find("T1 SECTION A", TESS_ZONE_EGRID);
+    CHECK(i >= 0 && count(TESS_ZONE_EGRID) == 8 * 3 + 6, "ENTRIES: a zone a cell, 8 tracks x A B C, and the heads (%d)",
+          count(TESS_ZONE_EGRID));
+    if (i < 0) { dump("entries"); tap(B_HOME); return; }
+    CHECK(!std::strcmp(v.zones[i].value, "AUTO"), "a cell starts AUTO (%s)", v.zones[i].value);
+    act(i, TESS_ZA_CLICK);
+    CHECK(!std::strcmp(v.zones[find("T1 SECTION A", TESS_ZONE_EGRID)].value, "IN"), "a click: IN");
+    act(find("T1 SECTION A", TESS_ZONE_EGRID), TESS_ZA_DOUBLE);   // (a quick second click: the next again)
+    CHECK(!std::strcmp(v.zones[find("T1 SECTION A", TESS_ZONE_EGRID)].value, "OUT"), "a quick second click: OUT");
+    act(find("T8 SECTION C", TESS_ZONE_EGRID), TESS_ZA_CLICK);
+    act(find("T8 SECTION C", TESS_ZONE_EGRID), TESS_ZA_CLICK);
+    act(find("T8 SECTION C", TESS_ZONE_EGRID), TESS_ZA_CLICK);
+    CHECK(!std::strcmp(v.zones[find("T8 SECTION C", TESS_ZONE_EGRID)].value, "FADE"), "three clicks: FADE (T8, C)");
+    if (const char *shot = std::getenv("EGRID_PPM"))   // (a picture of the grid, to look at)
+    {
+        tess_screen_t sc;
+        tess_core_screen(&sc);
+        if (FILE *f = std::fopen(shot, "wb"))
+        {
+            std::fprintf(f, "P6\n%u %u\n255\n", sc.w, sc.h);
+            for (uint32_t k = 0; k < sc.w * sc.h; k++)
+            {
+                uint16_t p = sc.pixels[k];
+                unsigned char rgb[3] = {(unsigned char)((p >> 11 & 31) * 255 / 31), (unsigned char)((p >> 5 & 63) * 255 / 63),
+                                        (unsigned char)((p & 31) * 255 / 31)};
+                std::fwrite(rgb, 1, 3, f);
+            }
+            std::fclose(f);
+        }
+    }
+    static uint8_t rec[1 << 17];
+    uint32_t len = tess_core_save(rec, sizeof rec);
+    act(find("T1 SECTION A", TESS_ZONE_EGRID), TESS_ZA_HELP);
+    CHECK(!std::strcmp(v.zones[find("T1 SECTION A", TESS_ZONE_EGRID)].value, "AUTO"), "a right-click: AUTO");
+    act(find("SECTION B", TESS_ZONE_EGRID), TESS_ZA_CLICK);
+    int all = 0;
+    for (int k = 1; k <= 8; k++)
+    {
+        char nm[16];
+        std::snprintf(nm, sizeof nm, "T%d SECTION B", k);
+        int j = find(nm, TESS_ZONE_EGRID);
+        all += j >= 0 && !std::strcmp(v.zones[j].value, "IN");
+    }
+    CHECK(all == 8, "B's head: every track IN in B (%d)", all);
+    act(find("SECTION B", TESS_ZONE_EGRID), TESS_ZA_HELP);
+    tess_core_load(rec, len);
+    run(20);
+    CHECK(!std::strcmp(v.zones[find("T1 SECTION A", TESS_ZONE_EGRID)].value, "OUT") &&
+              !std::strcmp(v.zones[find("T8 SECTION C", TESS_ZONE_EGRID)].value, "FADE") &&
+              !std::strcmp(v.zones[find("T2 SECTION B", TESS_ZONE_EGRID)].value, "AUTO"),
+          "the project keeps the grid");
+    for (int k = 0; k < 3; k++)   // (back to every cell AUTO)
+    {
+        char nm[16];
+        std::snprintf(nm, sizeof nm, "SECTION %c", 'A' + k);
+        act(find(nm, TESS_ZONE_EGRID), TESS_ZA_HELP);
+    }
+    tap(B_HOME);
     run(20);
 }
 static void hosted_words()   // inside a DAW the MIDI page's input is the DAW's, CLK's INT the DAW's (TESS_HOSTED)
@@ -842,15 +1277,16 @@ static void slot_tabs()   // a slot page (FM6's STORE): its family's tabs in the
                         }
                         std::fclose(f);
                     }
-                int next = -1;
-                for (uint32_t z = 0; z < v.zone_count; z++)
-                    if (v.zones[z].kind == TESS_ZONE_TAB && v.zones[z].row == 1) next = (int)z;
+                int next = -1;   // (the tab beside it: STORE is the EDIT pages' last, so the one before)
+                for (int side = 1; side >= -1 && next < 0; side -= 2)
+                    for (uint32_t z = 0; z < v.zone_count; z++)
+                        if (v.zones[z].kind == TESS_ZONE_TAB && v.zones[z].row == side) next = (int)z;
                 std::string want = next >= 0 ? v.zones[next].value : "";
                 act(next, TESS_ZA_CLICK, 0, 40);
                 int here = -1;
                 for (uint32_t z = 0; z < v.zone_count; z++)
                     if (v.zones[z].kind == TESS_ZONE_TAB && v.zones[z].row == 0) here = (int)z;
-                CHECK(next >= 0 && here >= 0 && want == v.zones[here].value, "from STORE, the next tab clicked: %s",
+                CHECK(next >= 0 && here >= 0 && want == v.zones[here].value, "from STORE, the tab beside it clicked: %s",
                       want.c_str());
                 break;
             }
@@ -924,6 +1360,24 @@ static void mouse2()   // the mouse, round 2: MODS, MATRIX, HOME's double-click,
     tap(B_HOME);
     int cell = reach(B_LFO, "T1>T1", TESS_ZONE_CELL, 16);
     CHECK(cell >= 0, "MATRIX: a cell a pair of tracks");
+    {   // G4: a cell dragged onto another: a new mod from the first's row (FROM) to the second's column (TO), opened in MODS
+        int from = find("T1>T1", TESS_ZONE_CELL), to = find("T1>T3", TESS_ZONE_CELL);
+        if (to < 0) to = find("T1>T2", TESS_ZONE_CELL);
+        CHECK(from >= 0 && to >= 0, "MATRIX: T1>T1 and a cell to its right");
+        if (from >= 0 && to >= 0)
+        {
+            std::string name = v.zones[to].name, was = v.zones[to].value;
+            int8_t n = (int8_t)(uint8_t)((uint16_t)v.zones[from].row & 0xFFu);
+            act(to, TESS_ZA_LINK, n, 40);
+            bool mods = find(name.c_str(), TESS_ZONE_CELL) < 0;
+            CHECK(mods, "dropped on %s: MODS opened (the MATRIX cells gone)", name.c_str());
+            tap(B_OCTDN);   // (OCT- in MODS: back to MATRIX)
+            run(20);
+            int again = find(name.c_str(), TESS_ZONE_CELL);
+            CHECK(again >= 0 && !std::strcmp(v.zones[again].value, "OPEN") && was == "--",
+                  "back in MATRIX: %s has a mod now (%s, was %s)", name.c_str(), again >= 0 ? v.zones[again].value : "?", was.c_str());
+        }
+    }
     // HOME: a track double-clicked opens its sounds (TESSERA's shell: BACK / OK of its own, as the plugin has them)
     tess_core_key_words(1);
     tap(B_HOME);
@@ -980,6 +1434,60 @@ static std::string kval(const char *name)
     int i = find(name, TESS_ZONE_KNOB);
     return i < 0 ? "?" : v.zones[i].value;
 }
+static void atlas_map()   // ATLAS: a click anywhere on the map puts the cross-hair there (X across, Y down)
+{
+    tess_core_project_new();
+    run(10);
+    tess_core_track_select(0);
+    CHECK(tess_core_param_set(0x200, 0, 5), "ATLAS: T1's MODE set to ATLAS");   // (TX_N_MODE: GRIDS)
+    run(10);
+    tap(B_HOME);
+    int m = -1;
+    for (int g = 0; g < 8 && m < 0; g++)
+    {
+        press_section(TESS_SEC_GEN);
+        m = find("X / Y", TESS_ZONE_POINT);
+        if (m >= 0 && !(v.zones[m].row & 0x1000)) m = -1;
+    }
+    CHECK(m >= 0 && v.zones[m].w >= 40 && v.zones[m].h >= 40, "ATLAS: the whole map a zone (page %s)", page_now().c_str());
+    if (m < 0) { dump("ATLAS"); return; }
+    act(m, TESS_ZA_SET, 0 << 11 | 0);
+    std::string x0 = kval("X"), y0 = kval("Y");
+    act(find("X / Y", TESS_ZONE_POINT), TESS_ZA_SET, 1000 << 11 | 1000);
+    std::string x1 = kval("X"), y1 = kval("Y");
+    CHECK(x0 != x1 && y0 != y1, "ATLAS: the map's corners clicked move X and Y (%s %s, then %s %s)", x0.c_str(), y0.c_str(),
+          x1.c_str(), y1.c_str());
+    act(find("X / Y", TESS_ZONE_POINT), TESS_ZA_SET, 1000 << 11 | 0);
+    CHECK(kval("X") == x1 && kval("Y") == y0, "ATLAS: the top right corner: X at its top, Y at its bottom (%s %s)",
+          kval("X").c_str(), kval("Y").c_str());
+    tap(B_HOME);
+}
+static void midi_rows()   // MIDI IN, MIDI OUT: a track's row a zone, a click selects it; MIDI OUT's double-click: its sheet
+{
+    tess_core_load(SIM_DEMO_A, sizeof SIM_DEMO_A);
+    run(50);
+    tap(B_HOME);
+    tess_core_track_select(0);
+    run(10);
+    int r = -1;
+    for (int k = 0; k < 16 && (r < 0 || find("MIDI", TESS_ZONE_KNOB) >= 0); k++)   // (MIDI OUT: rows, no MIDI knob)
+    {
+        tap(B_GLO);
+        r = find("T2", TESS_ZONE_TRACK);
+    }
+    CHECK(r >= 0, "MIDI OUT: a track's row a zone (page %s)", page_now().c_str());
+    if (r < 0) return;
+    act(r, TESS_ZA_CLICK);
+    CHECK(tess_core_track() == 1, "MIDI OUT: T2's row clicked selects T2 (%u)", tess_core_track());
+    uint32_t h = screen_hash();
+    act(find("T3", TESS_ZONE_TRACK), TESS_ZA_DOUBLE, 0, 60);
+    CHECK(tess_core_track() == 2 && screen_hash() != h && find("Sound T1", TESS_ZONE_ROW) >= 0,
+          "MIDI OUT: T3's row double-clicked selects it and opens the sheet (%u)", tess_core_track());
+    if (find("Sound T1", TESS_ZONE_ROW) < 0) dump("MIDI OUT, double-clicked");
+    tap(B_OCTDN);
+    tap(B_HOME);
+    run(20);
+}
 static int midi_of(const std::string &s)   // "C#4" -> 61 (C4 = 60), -1 not a note
 {
     static const int PC[7] = {9, 11, 0, 2, 4, 5, 7};
@@ -993,6 +1501,64 @@ static int midi_of(const std::string &s)   // "C#4" -> 61 (C4 = 60), -1 not a no
 static bool lit(int cx, int cy)   // a Mono cell drawn in (its top-left pixel)
 {
     return v.screen[(2 * cy) * TESS_SCREEN + 2 * cx] != v.screen[0];
+}
+static void send_lane()   // NOTES' SEND lane (Tessadub step 4): SHIFT held, a bar a step; a click full, again none; a drag
+{                         // up and down; a right-click gone; SHIFT let go, the roll again; T5: no lane (MOTION's tracks)
+    tess_core_project_new();
+    run(50);
+    if (reach(B_SEQ, "NOTES", TESS_ZONE_ROLL) < 0) { CHECK(false, "SEND lane: no NOTES"); return; }
+    tess_core_buttons(TESS_BTN_SHIFT);
+    run(10);
+    int i = find("SEND S1", TESS_ZONE_SEND), j = find("SEND S16", TESS_ZONE_SEND);
+    CHECK(i >= 0 && j >= 0 && find("NOTES", TESS_ZONE_ROLL) < 0 && std::string(v.zones[i].value) == "-",
+          "NOTES, SHIFT held: the SEND lane, a zone a step, none set (%s)", i >= 0 ? v.zones[i].value : "?");
+    auto sdo = [&](const char *nm, uint32_t a, int n) {
+        int k = find(nm, TESS_ZONE_SEND);
+        if (k < 0) return std::string("?");
+        tess_zone_t z = v.zones[k];
+        tess_core_zone_do(&z, a, n);
+        run(5);
+        k = find(nm, TESS_ZONE_SEND);
+        return k < 0 ? std::string("?") : std::string(v.zones[k].value);
+    };
+    CHECK(sdo("SEND S1", TESS_ZA_CLICK, 0) == "127", "  a click on step 1: full (127)");
+    CHECK(sdo("SEND S1", TESS_ZA_TURN, -5) == "107", "  dragged down 5: 107");
+    CHECK(sdo("SEND S1", TESS_ZA_CLICK, 0) == "-", "  a click again: none");
+    std::string w = sdo("SEND S5", TESS_ZA_WHEEL, 2);
+    CHECK(w != "-" && w != "?", "  the wheel on step 5: an event from the track's own send (%s)", w.c_str());
+    CHECK(sdo("SEND S5", TESS_ZA_HELP, 0) == "-", "  a right-click: gone");
+    sdo("SEND S2", TESS_ZA_CLICK, 0), sdo("SEND S3", TESS_ZA_TURN, 10), sdo("SEND S9", TESS_ZA_CLICK, 0);
+    sdo("SEND S9", TESS_ZA_TURN, -12);
+    if (const char *o = std::getenv("LANE_PPM"))   // (a look at it: steps 2, 3, 9 set)
+        if (FILE *f = std::fopen(o, "wb"))
+        {
+            std::fprintf(f, "P6\n%u %u\n255\n", (unsigned)TESS_SCREEN, (unsigned)TESS_SCREEN);
+            for (uint32_t i = 0; i < (uint32_t)TESS_SCREEN * TESS_SCREEN; i++)
+            {
+                uint16_t p = v.screen[i];
+                unsigned char rgb[3] = {(unsigned char)((p >> 11 & 31) * 255 / 31), (unsigned char)((p >> 5 & 63) * 255 / 63),
+                                        (unsigned char)((p & 31) * 255 / 31)};
+                std::fwrite(rgb, 1, 3, f);
+            }
+            std::fclose(f);
+        }
+    tess_core_buttons(TESS_BTN_POINTER);
+    run(10);
+    CHECK(find("NOTES", TESS_ZONE_ROLL) >= 0 && find("SEND S1", TESS_ZONE_SEND) < 0, "SHIFT let go: the roll again");
+    if (tess_core_tracks() >= 8)
+    {
+        tess_core_track_select(4);
+        run(20);
+        tess_core_buttons(TESS_BTN_SHIFT);
+        run(10);
+        CHECK(find("SEND S1", TESS_ZONE_SEND) < 0, "T5, SHIFT held: no lane (MOTION records T1-T4)");
+        tess_core_buttons(0);
+        run(10);
+        tess_core_track_select(0);
+        run(10);
+    }
+    tess_core_buttons(0);
+    run(10);
 }
 static void roll()   // NOTES as a piano roll (batch 4): a click a note, a chord, a drag its pitch, a right-click gone
 {
@@ -1065,6 +1631,478 @@ static void roll()   // NOTES as a piano roll (batch 4): a click a note, a chord
     CHECK(kval("STEP").rfind("9/", 0) == 0, "while playing: a click still places a note (%s)", kval("STEP").c_str());
     tess_core_transport(0);
     run(20);
+}
+
+static bool roll_has(int step)   // NOTES' roll: a bar drawn on step (0..15)
+{
+    int x = 3 + step * 7 + step / 4 * 2 + 2;
+    for (int cy = 64; cy < 91; cy++) if (lit(x, cy)) return true;   // (row 91: the baseline under every step)
+    return false;
+}
+static void ldo(int step, int lane, uint32_t a, int n = 0)   // the drum grid: the mouse on lane (0..7), step
+{
+    int i = find("GRID", TESS_ZONE_ROLL);
+    if (i < 0) return;
+    tess_zone_t z = v.zones[i];
+    z.x = (uint16_t)(2 * (18 + step * 6 + step / 4 + 2)), z.y = (uint16_t)(2 * (15 + lane * 10 + 3));
+    tess_core_zone_do(&z, a, n);
+    run(30);
+}
+static bool glit(int cx, int cy)   // the grid's cell drawn in (against the gap left of the cells, at that row)
+{
+    return v.screen[(2 * cy) * TESS_SCREEN + 2 * cx] != v.screen[(2 * cy) * TESS_SCREEN + 2 * 16];
+}
+static bool lane_hit(int step, int lane) { return glit(18 + step * 6 + step / 4 + 1, 15 + lane * 10 + 2); }
+static bool lane_acc(int step, int lane) { return glit(18 + step * 6 + step / 4, 15 + lane * 10 + 1); }
+static void paint()   // G3: a drag across NOTES' steps paints or erases a run; Alt-drags a note's length, velocity; the
+{                     // drum grid the same, a hit for a note, up or down its accent
+    tess_core_project_new();
+    run(50);
+    tess_core_track_select(0);
+    int i = reach(B_SEQ, "NOTES", TESS_ZONE_ROLL);
+    CHECK(i >= 0, "G3: NOTES' roll");
+    if (i < 0) return;
+    rdo(0, 80, TESS_ZA_GRAB);   // pressed on an empty step 1, dragged across to step 4: four notes
+    for (int k = 1; k <= 3; k++) rdo(k, 80, TESS_ZA_PAINT);
+    rdo(3, 80, TESS_ZA_DROP);
+    CHECK(roll_has(0) && roll_has(1) && roll_has(2) && roll_has(3) && !roll_has(4), "a drag from empty step 1 to 4: four notes");
+    rdo(9, 80, TESS_ZA_GRAB);   // a quick drag right to left skips nothing: steps 10 back to 7
+    rdo(6, 80, TESS_ZA_PAINT);
+    rdo(6, 80, TESS_ZA_DROP);
+    CHECK(roll_has(6) && roll_has(7) && roll_has(8) && roll_has(9) && !roll_has(5) && !roll_has(10),
+          "a drag from step 10 back to 7 in one go: all four painted");
+    rdo(1, 90, TESS_ZA_GRAB);   // pressed on step 2's note: erasing, steps 2 and 3
+    rdo(2, 90, TESS_ZA_PAINT);
+    rdo(2, 90, TESS_ZA_DROP);
+    CHECK(roll_has(0) && !roll_has(1) && !roll_has(2) && roll_has(3), "a drag from step 2's note to 3: both erased, 1 and 4 kept");
+    // the whole stroke one undo step: EDIT held, OCT-
+    tess_core_buttons(1u << B_EDIT);
+    run(60);
+    tess_core_buttons(1u << B_EDIT | 1u << B_OCTDN);
+    run(5);
+    tess_core_buttons(1u << B_EDIT);
+    run(5);
+    tess_core_buttons(0);
+    run(30);
+    CHECK(roll_has(1) && roll_has(2) && roll_has(6), "one undo: the erase stroke back whole, the strokes before kept");
+    rdo(0, 90, TESS_ZA_GRAB);   // Alt and a drag across step 1's note: two steps longer
+    rdo(0, 90, TESS_ZA_LENGTH, 1);
+    rdo(0, 90, TESS_ZA_DROP);
+    CHECK(kval("STEP").rfind("1/", 0) == 0 && kval("LENGTH") == "1", "a note can't grow over the next one (LENGTH %s)",
+          kval("LENGTH").c_str());
+    rdo(3, 90, TESS_ZA_GRAB);   // step 4's note: steps 5, 6 are free
+    rdo(3, 90, TESS_ZA_LENGTH, 1);
+    rdo(3, 90, TESS_ZA_LENGTH, 1);
+    rdo(3, 90, TESS_ZA_DROP);
+    CHECK(kval("STEP").rfind("4/", 0) == 0 && kval("LENGTH") == "3", "Alt-drag across step 4's note: 3 steps long (%s)",
+          kval("LENGTH").c_str());
+    rdo(3, 90, TESS_ZA_GRAB);
+    rdo(3, 90, TESS_ZA_LENGTH, -1);
+    rdo(3, 90, TESS_ZA_DROP);
+    CHECK(kval("LENGTH") == "2", "and back one: 2 (%s)", kval("LENGTH").c_str());
+    std::string v0 = kval("VEL");
+    rdo(3, 90, TESS_ZA_GRAB);   // Alt and a drag up: its velocity, 4 a detent
+    rdo(3, 90, TESS_ZA_VELOCITY, 2);
+    rdo(3, 90, TESS_ZA_DROP);
+    CHECK(std::atoi(kval("VEL").c_str()) == std::atoi(v0.c_str()) + 8, "Alt-drag up two: VEL %s, then %s", v0.c_str(),
+          kval("VEL").c_str());
+
+    // the drum grid (a DRUM track's NOTES)
+    int g = -1;
+    for (uint32_t tr = 0; tr < tess_core_tracks() && g < 0; tr++)
+    {
+        tess_core_track_select(tr);
+        run(10);
+        tap(B_HOME);
+        tap(B_SEQ);
+        run(10);
+        act(find("NOTE", TESS_ZONE_TAB), TESS_ZA_CLICK);
+        g = find("GRID", TESS_ZONE_ROLL);
+    }
+    CHECK(g >= 0, "a DRUM track's NOTES: the grid's zone");
+    if (g < 0) { tess_core_track_select(0); return; }
+    bool h0 = lane_hit(0, 1);
+    ldo(0, 1, TESS_ZA_CLICK);
+    CHECK(lane_hit(0, 1) != h0, "a click on a cell toggles its hit");
+    if (!lane_hit(0, 1)) ldo(0, 1, TESS_ZA_CLICK);
+    for (int k = 1; k < 8; k++) if (lane_hit(k, 1)) ldo(k, 1, TESS_ZA_HELP);
+    CHECK(!lane_hit(1, 1) && !lane_hit(5, 1), "right-clicks clear hits");
+    ldo(2, 1, TESS_ZA_GRAB);   // off a hit: a drag across draws the lane's hits
+    ldo(5, 1, TESS_ZA_PAINT);
+    ldo(5, 1, TESS_ZA_DROP);
+    CHECK(lane_hit(2, 1) && lane_hit(3, 1) && lane_hit(4, 1) && lane_hit(5, 1) && !lane_hit(6, 1), "a drag from 3 to 6: four hits");
+    ldo(3, 1, TESS_ZA_GRAB);   // on a hit: erasing
+    ldo(4, 1, TESS_ZA_PAINT);
+    ldo(4, 1, TESS_ZA_DROP);
+    CHECK(lane_hit(2, 1) && !lane_hit(3, 1) && !lane_hit(4, 1) && lane_hit(5, 1), "a drag from a hit: erased");
+    ldo(2, 1, TESS_ZA_GRAB);   // up on a hit: accented; down: not
+    ldo(2, 1, TESS_ZA_TURN, 1);
+    ldo(2, 1, TESS_ZA_DROP);
+    CHECK(lane_acc(2, 1), "a drag up on a hit: accented");
+    ldo(2, 1, TESS_ZA_WHEEL, -1);
+    CHECK(lane_hit(2, 1) && !lane_acc(2, 1), "the wheel down: not");
+    tess_core_track_select(0);
+    tap(B_HOME);
+}
+
+static void drop_sound()   // G4: a sound of the browser dropped on a TRACKS row: that track loads it, the selected one stays
+{
+    if (tess_core_tracks() < 8) return;
+    tess_core_project_new();
+    run(50);
+    tess_core_key_words(1);
+    tess_core_track_select(0);
+    tap(B_HOME);
+    act(find("T1", TESS_ZONE_TRACK), TESS_ZA_DOUBLE, 0, 40);
+    int below = -1;
+    for (int i = 0; i < (int)v.zone_count; i++)
+        if (v.zones[i].kind == TESS_ZONE_CELL && v.zones[i].role == 4 && (int8_t)(v.zones[i].row & 0xFF) == 1) below = i;
+    CHECK(below >= 0, "G4: T1's browser, a sound below the one shown");
+    if (below < 0) { tess_core_key_words(0); return; }
+    std::string name = v.zones[below].value;
+    act(below, TESS_ZA_CLICK, 0, 80);   // (the press picks it, as the panel's does)
+    tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+    int t1 = tfind(TESS_ZONE_TRACK, 0), t6 = tfind(TESS_ZONE_TRACK, 5);
+    CHECK(t1 >= 0 && t6 >= 0, "TRACKS: T1's and T6's rows");
+    if (t1 < 0 || t6 < 0) { tess_core_key_words(0); return; }
+    std::string picked = tv.zones[t1].value, before = tv.zones[t6].value;
+    CHECK(picked != before, "T1 picked %s (%s), T6 %s", picked.c_str(), name.c_str(), before.c_str());
+    {
+        tess_zone_t z = tv.zones[t6];
+        tess_core_tracks_do(&z, TESS_ZA_SOUND, 0);
+        run(40);
+    }
+    tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+    t6 = tfind(TESS_ZONE_TRACK, 5);
+    CHECK(t6 >= 0 && picked == tv.zones[t6].value, "dropped on T6's row: T6 loads %s (%s)", picked.c_str(),
+          t6 >= 0 ? tv.zones[t6].value : "?");
+    CHECK(tess_core_track() == 0 && find("SOUND", TESS_ZONE_CELL) >= 0, "T1 still selected, its browser still open");
+    tess_core_key_words(0);
+    tap(B_HOME);
+}
+
+static void slider_drag()   // MORPH's POS bar: a click sets POS where it lands, a drag follows the mouse
+{
+    tess_core_project_new();
+    run(10);
+    tess_core_track_select(0);
+    CHECK(tess_core_param_set(0x200, 0, 4), "SLIDER: T1's MODE set to MORPH");   // (PID_TESS(TX_MODE), TESS_ENG_MORPH)
+    run(10);
+    tess_core_key_words(1);
+    tap(B_HOME);
+    press_section(TESS_SEC_GEN);
+    int bar = -1;
+    for (int g = 0; g < 8 && bar < 0; g++)
+    {
+        for (uint32_t i = 0; i < v.zone_count; i++)
+            if (v.zones[i].kind == TESS_ZONE_SLIDER && !std::strcmp(v.zones[i].name, "POS")) bar = (int)i;
+        if (bar < 0) press_section(TESS_SEC_GEN);
+    }
+    CHECK(bar >= 0, "MORPH: its POS bar a SLIDER zone (page %s)", page_now().c_str());
+    if (bar >= 0)
+    {
+        act(bar, TESS_ZA_SET, 1000);
+        const char *full = v.zones[bar].value;
+        CHECK(!std::strcmp(full, "100%"), "SET at the right end: POS 100%% (%s)", full);
+        for (uint32_t i = 0; i < v.zone_count; i++)
+            if (v.zones[i].kind == TESS_ZONE_SLIDER) bar = (int)i;
+        act(bar, TESS_ZA_SET, 250);
+        for (uint32_t i = 0; i < v.zone_count; i++)
+            if (v.zones[i].kind == TESS_ZONE_SLIDER) bar = (int)i;
+        CHECK(!std::strcmp(v.zones[bar].value, "25%"), "SET a quarter across: POS 25%% (%s)", v.zones[bar].value);
+        act(bar, TESS_ZA_WHEEL, 1);
+        for (uint32_t i = 0; i < v.zone_count; i++)
+            if (v.zones[i].kind == TESS_ZONE_SLIDER) bar = (int)i;
+        CHECK(std::strcmp(v.zones[bar].value, "25%"), "the wheel over it turns POS (%s)", v.zones[bar].value);
+    }
+    tap(B_HOME);
+    tess_core_key_words(0);
+    tess_core_project_new();
+}
+
+static void macro_mods()   // PERF: a MACRO's row clicked opens its mod in MODS (a new one from MCRn when it has none)
+{
+    tess_core_project_new();
+    run(10);
+    tess_core_key_words(1);
+    tap(B_HOME);
+    press_section(TESS_SEC_MIX);
+    for (int g = 0; g < 12 && page_now() != "PERF"; g++)
+    {
+        int nx = -1;
+        for (uint32_t i = 0; i < v.zone_count; i++)
+            if (v.zones[i].kind == TESS_ZONE_TAB && v.zones[i].row == 1) nx = (int)i;
+        if (nx < 0) break;
+        act(nx, TESS_ZA_CLICK);
+    }
+    CHECK(page_now() == "PERF", "MIX: PERF reached (%s)", page_now().c_str());
+    int row = -1;
+    for (uint32_t i = 0; i < v.zone_count; i++)
+        if (v.zones[i].kind == TESS_ZONE_CELL && !std::strcmp(v.zones[i].name, "MCR2")) row = (int)i;
+    CHECK(row >= 0 && !std::strcmp(v.zones[row].value, "NO MOD"), "PERF: MCR2's row a zone, NO MOD");
+    if (row < 0) { tess_core_key_words(0); return; }
+    act(row, TESS_ZA_CLICK);
+    CHECK(page_now() == "MODS", "MCR2 clicked: MODS (%s)", page_now().c_str());
+    tap(B_HOME);
+    press_section(TESS_SEC_MIX);
+    for (int g = 0; g < 12 && page_now() != "PERF"; g++)
+    {
+        int nx = -1;
+        for (uint32_t i = 0; i < v.zone_count; i++)
+            if (v.zones[i].kind == TESS_ZONE_TAB && v.zones[i].row == 1) nx = (int)i;
+        if (nx < 0) break;
+        act(nx, TESS_ZA_CLICK);
+    }
+    row = -1;
+    for (uint32_t i = 0; i < v.zone_count; i++)
+        if (v.zones[i].kind == TESS_ZONE_CELL && !std::strcmp(v.zones[i].name, "MCR2")) row = (int)i;
+    CHECK(row >= 0 && !std::strcmp(v.zones[row].value, "1 MOD"), "..MCR2 drives a mod now (%s)", row >= 0 ? v.zones[row].value : "-");
+    if (row >= 0) act(row, TESS_ZA_CLICK);
+    CHECK(page_now() == "MODS", "MCR2 clicked again: its mod in MODS, no second one (%s)", page_now().c_str());
+    tap(B_HOME);
+    press_section(TESS_SEC_MIX);   // (MIX remembers its page: back on MIXER for the tests after)
+    for (int g = 0; g < 12 && page_now() != "MIXER"; g++)
+    {
+        int pv = -1;
+        for (uint32_t i = 0; i < v.zone_count; i++)
+            if (v.zones[i].kind == TESS_ZONE_TAB && v.zones[i].row == -1) pv = (int)i;
+        if (pv < 0) break;
+        act(pv, TESS_ZA_CLICK);
+    }
+    tap(B_HOME);
+    tess_core_key_words(0);
+}
+
+static void scale_keys()   // G10: the keys that give no new note in the scale dim, the root's marked, the chord named
+{
+    tess_core_project_new();
+    run(10);
+    tess_core_track_select(0);
+    tap(B_HOME);
+    uint32_t root = pid_named("ROOT"), quant = pid_named("QUANTIZE"), trans = pid_named("TRANSPOSE"), scale = pid_named("SCALE");
+    CHECK(root != 0xFFFF && quant != 0xFFFF && trans != 0xFFFF && scale != 0xFFFF, "G10: ROOT, QUANTIZE, TRANSPOSE, SCALE");
+    tess_core_param_set(root, 0, 0), tess_core_param_set(trans, 0, 0), tess_core_param_set(quant, 0, 1);   // (C, SNAP)
+    char sc[24] = "";
+    for (int32_t i = 0; i < 40; i++)
+    {
+        tess_core_param_text(scale, 0, i, sc, sizeof sc);
+        if (!std::strcmp(sc, "MAJ") || !std::strcmp(sc, "MAJOR")) { tess_core_param_set(scale, 0, i); break; }
+    }
+    run(4);
+    tess_core_view(&v);
+    uint32_t in_key = 0;
+    for (int k = 0; k < 12; k++) in_key |= (~v.key_dim >> k & 1u) << ((k + 5) % 12);   // (by pitch class: key 0 is F)
+    CHECK(in_key == 0xAB5u, "G10: C major on the keys, SNAP: C D E F G A B lit, the sharps dim (%03x, scale %s)", in_key, sc);
+    CHECK(v.key_root == (1u << 7 | 1u << 19), "G10: the C keys marked as the root (%06x)", v.key_root);
+    tess_core_param_set(quant, 0, 0);   // OFF: every key its own note, the ones out of the scale dim all the same
+    run(4);
+    tess_core_view(&v);
+    in_key = 0;
+    for (int k = 0; k < 12; k++) in_key |= (~v.key_dim >> k & 1u) << ((k + 5) % 12);
+    CHECK(in_key == 0xAB5u, "G10: QUANTIZE OFF too (%03x)", in_key);
+    tess_core_param_set(root, 0, 9);   // A: the A keys the root
+    run(4);
+    tess_core_view(&v);
+    CHECK(v.key_root == (1u << 4 | 1u << 16), "G10: ROOT A marks the A keys (%06x)", v.key_root);
+    tess_core_project_new();
+}
+
+static void constel_drag()   // CONSTELLATION: the ship dragged up and down sets Y, a bracket dragged away widens SIZE
+{
+    tess_core_project_new();
+    run(10);
+    tess_core_track_select(0);
+    CHECK(tess_core_param_set(0x200, 0, 10), "CONSTL: T1's MODE set to CONSTELLATION");   // (TX_N_MODE: CONSTL)
+    run(10);
+    tess_core_key_words(1);
+    tap(B_HOME);
+    press_section(TESS_SEC_GEN);
+    auto find_pt = [&](const char *name, int flags) {
+        for (uint32_t i = 0; i < v.zone_count; i++)
+            if (v.zones[i].kind == TESS_ZONE_POINT && !std::strcmp(v.zones[i].name, name) && v.zones[i].row == flags)
+                return (int)i;
+        return -1;
+    };
+    int ship = -1;
+    for (int g = 0; g < 8 && ship < 0; g++)
+    {
+        ship = find_pt("Y", 0xC00);
+        if (ship < 0) press_section(TESS_SEC_GEN);
+    }
+    CHECK(ship >= 0 && find_pt("SIZE", 0xC00) >= 0 && find_pt("SIZE", 0xC02) >= 0,
+          "CONSTL: the ship (Y) and both brackets (SIZE) are zones (page %s)", page_now().c_str());
+    if (ship >= 0)
+    {
+        const uint32_t py = 0x200 + (uint32_t)v.zones[ship].vrole, ps = 0x200 + (uint32_t)v.zones[find_pt("SIZE", 0xC00)].vrole;
+        int32_t y0 = tess_core_param_get(py, 0);
+        act(ship, TESS_ZA_TURN, 3);   // (sideways: nothing)
+        CHECK(tess_core_param_get(py, 0) == y0, "..a sideways drag leaves Y (%d)", tess_core_param_get(py, 0));
+        act(find_pt("Y", 0xC00), TESS_ZA_TURN_Y, 3);
+        CHECK(tess_core_param_get(py, 0) == y0 + 3, "..up 3 turns Y 3 up (%d -> %d)", y0, tess_core_param_get(py, 0));
+        int32_t s0 = tess_core_param_get(ps, 0);
+        act(find_pt("SIZE", 0xC00), TESS_ZA_TURN_Y, 2);
+        int32_t s1 = tess_core_param_get(ps, 0);
+        act(find_pt("SIZE", 0xC02), TESS_ZA_TURN_Y, 2);   // (up: the bottom bracket in, SIZE back)
+        int32_t s2 = tess_core_param_get(ps, 0);
+        CHECK(s1 == s0 + 2 && s2 == s0, "..the top bracket up widens SIZE, the bottom one up narrows it (%d %d %d)", s0, s1, s2);
+        act(find_pt("SIZE", 0xC00), TESS_ZA_DOUBLE);
+        CHECK(tess_core_param_get(ps, 0) == 2, "..a double-click: SIZE's default (%d)", tess_core_param_get(ps, 0));
+    }
+    tap(B_HOME);
+    tess_core_key_words(0);
+    tess_core_project_new();
+}
+
+static void live_motion()   // G8: KNOB 1..4's places in the view; TRACKS rows: a meter and a note's flash while playing
+{
+    tess_core_load(SIM_DEMO_A, sizeof SIM_DEMO_A);
+    run(30);
+    tess_core_track_select(0);
+    tap(B_HOME);
+    tap(B_FX);
+    int known = 0;
+    for (int i = 0; i < 4; i++) known += v.knob_at[i] >= 0 && v.knob_at[i] <= 1000;
+    CHECK(known >= 2, "G8: FX's knobs have their places in the view (%d)", known);
+    tap(B_HOME);
+    if (tess_core_tracks() < 8) return;
+    tess_core_transport(1);
+    int lit = 0, flashed = 0;
+    for (int f = 0; f < 120; f++)
+    {
+        run(2);
+        tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+        for (int k = 0; k < 8; k++)
+        {
+            int y0 = (14 + k * 11) * 2, on = 0, inv = 0;
+            for (int y = y0; y < y0 + 22; y++)
+            {
+                on += tv.screen[y * TESS_TRACKS_W + 3] != tv.screen[0];      // (the meter: cells 1-2)
+                inv += tv.screen[y * TESS_TRACKS_W + 13 * 2 - 1] != tv.screen[0];   // (the role's box edge, inverted)
+            }
+            lit += on > 0, flashed += inv > 4;
+        }
+    }
+    tess_core_transport(0);
+    tess_core_project_new();   // (STILL TIDE's tails out of the way of the tests after)
+    run(400);
+    CHECK(lit > 20, "TRACKS: the rows' meters move while playing (%d)", lit);
+    CHECK(flashed > 0, "TRACKS: a note's flash on its role (%d)", flashed);
+}
+
+static void dice_mutate()   // G6: MUTATE nudges a track's sound, a LOCK keeps its value, PUT BACK undoes; locks saved
+{
+    tess_core_project_new();
+    run(50);
+    tess_core_locks_load(nullptr, 0);
+    const uint32_t tr = 1, atk = 1 /* P_ATK */, rel = 4 /* P_REL */;
+    tess_core_param_set(atk, tr, 40);
+    tess_core_param_set(rel, tr, 60);
+    tap(B_HOME);
+    tess_zone_t z{};
+    z.kind = TESS_ZONE_TRACK;
+    z.row = (int16_t)tr;
+    int32_t a0 = tess_core_param_get(atk, tr), r0 = tess_core_param_get(rel, tr);
+    {   // (a lock by hand, as the plugin's state would bring it back: P_REL on T2)
+        const uint8_t lk[3] = {(uint8_t)rel, 0, (uint8_t)tr};
+        tess_core_locks_load(lk, 3);
+        uint8_t out[8];
+        CHECK(tess_core_locks(nullptr, 0) == 3 && tess_core_locks(out, sizeof out) == 3 && out[0] == rel && out[2] == tr,
+              "G6: a lock loaded, and saved back the same");
+    }
+    int moved = 0;
+    for (int i = 0; i < 6; i++)
+    {
+        tess_core_zone_do(&z, TESS_ZA_DICE, 20);
+        run(5);
+        moved += tess_core_param_get(atk, tr) != a0;
+        CHECK(tess_core_param_get(rel, tr) == r0, "MUTATE: T2's LOCKed REL kept (%d)", tess_core_param_get(rel, tr));
+    }
+    CHECK(moved > 0, "MUTATE: T2's ATTACK nudged (%d of 6)", moved);
+    tess_core_view(&v);
+    CHECK(v.dice_back, "a MUTATE to put back");
+    int32_t a1 = tess_core_param_get(atk, tr);
+    tess_core_zone_do(&z, TESS_ZA_DICE, 20);
+    run(5);
+    tess_core_zone_do(nullptr, TESS_ZA_DICE, -1);
+    run(5);
+    tess_core_view(&v);
+    CHECK(tess_core_param_get(atk, tr) == a1 && !v.dice_back, "PUT BACK: the last MUTATE undone (%d, %d)", a1,
+          tess_core_param_get(atk, tr));
+    tess_core_locks_load(nullptr, 0);
+    CHECK(!tess_core_locks(nullptr, 0), "locks cleared");
+}
+
+static float loud(int blocks)   // the loudest sample over 10 ms blocks
+{
+    float pk = 0;
+    for (int b = 0; b < blocks; b++)
+    {
+        uint32_t n = tess_core_rate() / 100;
+        tess_core_render(L, R, nullptr, n);
+        for (uint32_t i = 0; i < n; i++) pk = std::max(pk, std::max(std::fabs(L[i]), std::fabs(R[i])));
+    }
+    tess_core_view(&v);
+    return pk;
+}
+static void audition_find()   // G5: a sound clicked in the browser while stopped is heard; FIND filters the list by name
+{
+    tess_core_project_new();
+    run(50);
+    tess_core_key_words(1);
+    tess_core_track_select(0);
+    tap(B_HOME);
+    act(find("T1", TESS_ZONE_TRACK) >= 0 ? find("T1", TESS_ZONE_TRACK) : find("1", 0), TESS_ZA_DOUBLE, 0, 40);
+    if (find("SOUND", TESS_ZONE_CELL) < 0)   // (4-track builds: HOME's sound row; else the browser's own way in)
+        for (int i = 0; i < 4 && find("SOUND", TESS_ZONE_CELL) < 0; i++) tap(B_SAVE);
+    int below = -1;
+    for (int i = 0; i < (int)v.zone_count; i++)
+        if (v.zones[i].kind == TESS_ZONE_CELL && v.zones[i].role == 4 && (int8_t)(v.zones[i].row & 0xFF) == 1) below = i;
+    CHECK(below >= 0, "G5: T1's browser open");
+    if (below < 0) { tess_core_key_words(0); tap(B_HOME); return; }
+    CHECK(!tess_core_playing() && loud(30) < 0.001f, "stopped, nothing playing: silent");
+    act(below, TESS_ZA_CLICK, 0, 1);
+    float heard = loud(60);
+    CHECK(heard > 0.01f, "a sound clicked while stopped: heard (peak %.3f)", heard);
+    loud(300);
+    float after = loud(30);
+    CHECK(after < 0.001f, "the audition over: silent again (peak %.4f)", after);
+
+    int f = find("FIND", TESS_ZONE_CELL);
+    CHECK(f >= 0, "the browser's count: a FIND cell");
+    if (f >= 0)
+    {
+        tess_zone_t z = v.zones[f];
+        CHECK(!tess_core_zone_type(&z, "bass"), "FIND typed: taken");
+        run(10);
+        int n = 0, ok = 1;
+        for (uint32_t i = 0; i < v.zone_count; i++)
+            if (v.zones[i].kind == TESS_ZONE_CELL && v.zones[i].role == 4 && v.zones[i].value[0])
+            {
+                n++;
+                std::string s = v.zones[i].value;
+                for (auto &c : s) c = (char)std::toupper((unsigned char)c);
+                if (s.find("BASS") == std::string::npos) ok = 0, std::printf("  not a BASS: %s\n", v.zones[i].value);
+            }
+        CHECK(n > 0 && ok, "FIND BASS: the sounds listed all have BASS in their names (%d)", n);
+        f = find("FIND", TESS_ZONE_CELL);
+        CHECK(f >= 0 && !std::strcmp(v.zones[f].value, "BASS"), "the cell carries the text");
+        z = v.zones[f >= 0 ? f : 0];
+        tess_core_zone_type(&z, "qqqzzz");
+        run(10);
+        CHECK(find("SOUND", TESS_ZONE_CELL) < 0 || !v.zones[find("SOUND", TESS_ZONE_CELL)].value[0],
+              "FIND with no match: no sounds");
+        tess_core_zone_type(&z, "");
+        run(10);
+        CHECK(find("SOUND", TESS_ZONE_CELL) >= 0, "FIND emptied: the sounds back");
+        tess_core_zone_type(&z, "pad");
+        run(10);
+        tap(B_HOME);
+        run(10);
+        f = find("FIND", TESS_ZONE_CELL);
+        CHECK(f < 0, "HOME: no FIND cell");
+    }
+    tess_core_key_words(0);
+    tap(B_HOME);
 }
 
 static void points()   // a picture's markers dragged: ENV's corners turn ATK, DEC + SUS, REL + SUS
@@ -1180,6 +2218,44 @@ static void beta10()   // beta10's mouse bugs: boxed values click, FM6's chart a
     run(20);
     tap(B_HOME);
 }
+static void page_knobs()   // G14: the shown page's eight knobs for a DAW's controller (CLAP remote controls)
+{
+    uint32_t pid[8], tr[8];
+    char name[32];
+    tess_core_track_select(0);
+    tap(B_HOME);
+    tap(B_FX);
+    uint32_t n = tess_core_page_knobs(pid, tr, name, sizeof name);
+    int same = 0, k0 = 0;
+    while (k0 < (int)v.zone_count && v.zones[k0].kind != TESS_ZONE_KNOB) k0++;
+    for (int k = 0; k < 4 && k0 + k < (int)v.zone_count; k++)
+    {
+        uint32_t zp, zt;
+        if (tess_core_zone_param(&v.zones[k0 + k], &zp, &zt)) same += zp == pid[k] && zt == tr[k];
+        else same += pid[k] == 0xFFFFu;
+    }
+    CHECK(n >= 2 && same == 4 && name[0], "G14: FX's KNOB 1..4 as their zones turn (%u, %d same, \"%s\")", n, same, name);
+    int lay = 0;
+    for (int k = 4; k < 8; k++) lay += pid[k] != 0xFFFFu;
+    CHECK(lay == 0, "G14: FX has no OCT- layer: knobs 5..8 none (%d)", lay);
+    uint32_t pid2[8], tr2[8];
+    char name2[32];
+    tess_core_page_knobs(pid2, tr2, name2, sizeof name2);
+    run(5);
+    CHECK(!std::memcmp(pid, pid2, sizeof pid) && !std::strcmp(name, name2) && count(TESS_ZONE_KNOB) == 4,
+          "G14: asked again, the same, and the page as it was");
+    for (int i = 0; i < 16 && find_strip(TESS_ZONE_PAN, "T1", "PAN") < 0; i++) tap(B_GLO);
+    uint32_t lvl = pid_named("LEVEL"), pan = pid_named("PAN");
+    tess_core_page_knobs(pid, tr, name, sizeof name);
+    int ok = 0;
+    for (uint32_t k = 0; k < 4; k++)
+        ok += pid[k] == lvl && tr[k] == k && pid[4 + k] == pan && tr[4 + k] == k;
+    CHECK(ok == 4, "G14: MIXER: knobs 1..4 T1..T4's LEVEL, 5..8 (OCT- held) their PAN (%d, \"%s\")", ok, name);
+    run(5);
+    CHECK(find_strip(TESS_ZONE_PAN, "T1", "PAN") >= 0,
+          "G14: MIXER as it was after asking (OCT- only pretended)");
+    tap(B_HOME);
+}
 int main(int argc, char **argv)
 {
     tess_core_boot();
@@ -1199,6 +2275,12 @@ int main(int argc, char **argv)
     points();
     tweak_marks();
     beta10();
+    typed_values();
+    page_knobs();
+    mixer8();
+    keys8();
+    drop_button();
+    dub_forms();
     tess_core_load(SIM_DEMO_A, sizeof SIM_DEMO_A);
     run(50);
     tap(B_HOME);
@@ -1213,7 +2295,8 @@ int main(int argc, char **argv)
     while (k0 < (int)v.zone_count && v.zones[k0].kind != TESS_ZONE_KNOB) k0++;
     bool order = (int)v.zone_count >= k0 + 4;
     for (int i = 0; i < 4 && order; i++)
-        order = v.zones[k0 + i].role == 3 + i && v.zones[k0 + i].x == 60 * i && v.zones[k0 + i].w == 60 && v.zones[k0 + i].name[0];
+        order = v.zones[k0 + i].role == 3 + i && v.zones[k0 + i].x <= 60 * i && v.zones[k0 + i].x + v.zones[k0 + i].w >= 60 * i + 60 &&
+                v.zones[k0 + i].w <= 72 && v.zones[k0 + i].name[0];   // (a column, wider by a value's box)
     CHECK(order, "FX: KNOB 1..4 left to right, a column each, named");
     tess_zone_t mix = v.zones[k0 + 1];
     std::string was = mix.value;
@@ -1289,9 +2372,24 @@ int main(int argc, char **argv)
     tracks(argc > 1 ? argv[1] : nullptr);
     mosaic(argc > 2 ? argv[2] : nullptr);
     roll();
+    send_lane();
+    paint();
+    drop_sound();
+    constel_drag();
+    live_motion();
+    slider_drag();
+    macro_mods();
+    scale_keys();
+    dice_mutate();
+    audition_find();
     smap();
     chord_user();
+    sections();
+    menu_unlocked();
+    egrid();
     hosted_words();
+    atlas_map();
+    midi_rows();
 
     std::printf(fails ? "zones test: %d FAILED\n" : "zones test: ok\n", fails);
     return fails ? 1 : 0;

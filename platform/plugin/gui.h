@@ -26,6 +26,9 @@ struct GuiLink
     virtual std::string file_name() = 0;
     /* MIDI: the notes played since PLAY as a .mid clip (Documents/Tessera/MIDI); what to show */
     virtual std::string export_midi() { return ""; }
+    /* MIDI dragged off: the clip as a .mid in a temporary folder, for the system's drag (path); what to show instead
+     * when there is none (path empty) */
+    virtual std::string midi_drag_file(std::string &path) { path.clear(); return "NO CLIP TO DRAG"; }
     /* the shell the window shows (Panel::shell_count), and one picked under the keys: the instance sets its ink and
      * remembers it for the next window */
     virtual int shell() = 0;
@@ -64,6 +67,14 @@ struct GuiLink
     virtual std::string gen_recall(int dir) { (void)dir; return ""; }
     virtual void gen_pick(int style, int variation) { (void)style; (void)variation; }
     virtual Panel::GenState gen_state() { return {}; }
+    /* TRACK (TESSERA's menu, Ctrl+C / Ctrl+V ..; on the host's main thread): what (Panel::TR_*) done to track; what to
+     * show under the keys */
+    virtual std::string track_do(int what, int track) { (void)what; (void)track; return ""; }
+    /* A / B (Panel::SnapState): what the instance has; a press (Panel::SNAP_*): what to show */
+    virtual Panel::SnapState snap_state() { return {}; }
+    virtual std::string snap_do(int what, int slot, int value) { (void)what, (void)slot, (void)value; return ""; }
+    /* a toast (Cosmati audit G9): what happened out of the window's view since its last tick (empty: nothing) */
+    virtual std::string take_toast() { return ""; }
     /* KEYS (TESSERA's menu): whether the computer keyboard plays Tessera, the same for every window (a setting) */
     // LISTEN: the MIDI channel whose notes set the key and GENERATE (listen.h), 0 off; this instance's
     virtual int listen_channel() { return 0; }
@@ -80,6 +91,10 @@ struct GuiLink
     virtual bool outs_mono() { return false; }
     virtual bool outs_live_mono() { return false; }
     virtual void outs_set(bool mono) { (void)mono; }
+    /* CLOCK OUT (TESSERA's menu): bit 1 MIDI clock (the standalone app's MIDI out), bit 2 pulses on the CLOCK port;
+     * this instance's, and the setting for a new one */
+    virtual int clock_out() { return 0; }
+    virtual void clock_set(int bits) { (void)bits; }
 };
 
 /* each window's tick: a click on FM-1 USB handed on, and its state shown */
@@ -120,9 +135,14 @@ inline void gui_listen_tick(Panel &panel, GuiLink *link)
     if (o >= 0)
         link->outs_set(o == 1);
     panel.set_outs(link->outs_mono(), link->outs_live_mono());
+    int k = panel.take_clock_request();   // (CLOCK OUT: MIDI and PULSE, each on or off)
+    if (k >= 0)
+        link->clock_set(k);
+    panel.set_clock(link->clock_out(), link->standalone());
 }
 
-/* each window's tick: GENERATE's strip (its styles once; a press handed on, its answer shown; the state shown) */
+/* each window's tick: GENERATE's strip (its styles once; a press handed on, its answer shown; the state shown); TRACK's
+ * picks handed on */
 inline void gui_gen_tick(Panel &panel, GuiLink *link)
 {
     if (!panel.gen_known())
@@ -142,6 +162,24 @@ inline void gui_gen_tick(Panel &panel, GuiLink *link)
             panel.note(said);
     }
     panel.set_gen(link->gen_state());
+    Panel::SnapRequest sr = panel.take_snap_request();   // (A / B, MORPH)
+    if (sr.what != Panel::SNAP_NONE)
+    {
+        std::string said = link->snap_do(sr.what, sr.slot, sr.value);
+        if (!said.empty())
+            panel.note(said);
+    }
+    panel.set_snaps(link->snap_state());
+    Panel::TrackRequest t = panel.take_track_request();   // (TRACK: copy, paste, move)
+    if (t.what != Panel::TR_NONE)
+    {
+        std::string said = link->track_do(t.what, t.track);
+        if (!said.empty())
+            panel.note(said);
+    }
+    std::string toast = link->take_toast();
+    if (!toast.empty())
+        panel.note(toast);
 }
 
 /* the plugin's version, for the window's ABOUT (TESS_VERSION, CMakeLists.txt) */

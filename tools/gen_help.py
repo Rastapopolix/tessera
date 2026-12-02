@@ -27,6 +27,46 @@ PID = SRC / "firmware" / "src" / "pid.c"
 PAGE = SRC / "firmware" / "src" / "ui_help.c"
 STR = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 ESC = {"\\\"": "\"", "\\\\": "\\", "\\'": "'", "\\n": "\n"}
+# the pack is the FM-1 synth build's (tools/build.py): the build flags its #if lines name, as that build has them. Tessera
+# MIDI (an accessible build, no help cards) and the 8-track builds (the plugin, the Daisy: plain texts) use no pack.
+# A flag not listed here stops the script: add it with the FM-1's value
+FM1 = {"TESSERA_MIDI_ONLY": 0, "TESS_MIDI_FX": 0, "MELODEE_EXT": 0, "CORE_TRACKS": 4, "TESS_LFO_SLOPE": 0,
+       "TESS_ATLAS_BANKS": 0, "TESS_FLOURISH": 0, "TESS_GEN_FIT": 0, "TESS_CH_NOTES": 0, "TESS_CH_CARDS": 0,
+       "TESS_CHORD6": 0, "TESS_CH_SQ": 0, "TESS_ARP_X": 0, "TESS_DLANES": 0, "TESS_BUS_CD": 0, "TESS_DUB": 0}
+
+
+def fm1_lines(body):
+    """body with only the lines the FM-1 synth build compiles: its #if / #elif / #else / #endif evaluated with FM1"""
+    def value(cond):
+        expr = re.sub(r"defined\s*\(?\s*(\w+)\s*\)?", lambda m: str(int(m.group(1) in FM1)), cond)
+        expr = expr.replace("&&", " and ").replace("||", " or ")
+        expr = re.sub(r"!(?!=)", " not ", expr)
+        for name in re.findall(r"\b[A-Za-z_]\w*\b", expr):
+            if name not in ("and", "or", "not") and name not in FM1:
+                sys.exit(f"gen_help.py: #if {cond.strip()}: add {name} to FM1 (its value in the FM-1 synth build)")
+        return bool(eval(re.sub(r"\b[A-Za-z_]\w*\b", lambda m: m.group(0) if m.group(0) in ("and", "or", "not")
+                                else str(FM1[m.group(0)]), expr)))
+    out, stack = [], []                               # stack: (this branch on, a branch taken, the outer on)
+    for line in body.split("\n"):
+        d = re.match(r"\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)$", line)
+        on = all(b[0] for b in stack)
+        if not d:
+            if on:
+                out.append(line)
+            continue
+        k, cond = d.group(1), d.group(2)
+        if k in ("if", "ifdef", "ifndef"):
+            v = value(cond if k == "if" else f"defined({cond.strip()})")
+            v = not v if k == "ifndef" else v
+            stack.append([v, v])
+        elif k == "elif":
+            v = not stack[-1][1] and value(cond)
+            stack[-1] = [v, stack[-1][1] or v]
+        elif k == "else":
+            stack[-1] = [not stack[-1][1], True]
+        else:
+            stack.pop()
+    return "\n".join(out)
 
 
 def unquote(lit):
@@ -76,7 +116,7 @@ def texts():
     src = re.sub(r"/\*.*?\*/", lambda m: " " * len(m.group(0)), src, flags=re.S)
     begin = src.index("static const pid_entry_t PIDS[] = {")
     end = src.index("\n};", begin)
-    body = src[begin:end].replace("\\\n", " ")
+    body = fm1_lines(src[begin:end].replace("\\\n", " "))   # (the FM-1 synth build's entries only)
     macros, out, i = {}, [], body.index("{") + 1
     for m in re.finditer(r"^#define\s+(\w+)\s+(.*)$", body, re.M):
         macros[m.group(1)] = strings(m.group(2), macros)
@@ -94,6 +134,7 @@ def page_texts():
     src = re.sub(r"/\*.*?\*/", lambda m: " " * len(m.group(0)), src, flags=re.S)
     begin = src.index("static const help_t HELP_PAGE[HP_COUNT] = {")
     body = src[begin:src.index("\n};", begin)]
+    body = fm1_lines(body)                            # (the FM-1 synth build's entries only)
     return [strings(args_of(body, m.end() - 1)[0][-1], {}) for m in re.finditer(r"\bH_\(", body)]
 
 

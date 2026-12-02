@@ -323,6 +323,20 @@ static const page_t *cur_page(void)
 {
     return page_over ? page_over : arp2_on() ? arp2_page() : midiin2_on() ? &MIDIIN2_PAGE : &PAGES[ui.page];
 }
+#if TESS_SCR_COUNT > 1 && MELODEE_LOOK
+/* the TRACKS screen shown (the plugin's EXPANDED: tess_core_tracks_view asks for it each frame), and MIXER the page:
+ * the strips are there, so the FM-1 screen is the selected track's inspector (Cosmati audit I1; ui_pages.c pv_inspect,
+ * ui_input.c tracks_edit, ui_draw.c's knobs) */
+static uint32_t t2_seen_ms;
+static uint8_t t2_seen;
+static int mix_inspect(void)
+{
+    return t2_seen && fm1_ms - t2_seen_ms < 500u && !ui.home && cur_page()->scope == SC_TRK;
+}
+static const uint8_t MIX_ID[4] = {P_LEVEL, P_PAN, P_FXSEND, P_FXSEND2};   /* (its knobs) */
+#else
+#define mix_inspect() 0
+#endif
 
 /* the quick layers (ui_layer.c): a button held, the keys and KNOB 1..4 are its shortcuts, its map over the page */
 /* the one hold time (the key grammar, tessera-notes audit-2026-11 M0): a button held this long is a hold (btn_hold:
@@ -354,6 +368,8 @@ static const char *const *native_titles(uint32_t fam)
     uint32_t e = TSEL->eng_req;
     static const char *const OR_ENV[] = {"FILT ENV", "AMP ENV", 0};
     static const char *const OR_LFO[] = {"LFO MOD", "LFO ROUTE", 0};
+    if (TESSERA_MIDI_ONLY)                              /* (no engine: the track's ENV and LFO, whatever eng_req) */
+        return 0;
     if (fam == FAM_ENV)
         return e == ENGI_FM6 ? FM_ENV : MELODEE_ORACLE && e == ENGI_ORACLE ? OR_ENV : 0;
     if (fam == FAM_LFO)
@@ -384,7 +400,44 @@ static int arp_page(uint32_t i)
     return g == GR_NONE || g == GR_EVOLVE || g == GR_FORM || g == GR_TWEAK || g == GR_TWEAK2 || g == GR_NOTELEN ||
            g == GR_TIMING || g == GR_ENERGY;
 }
-static int in_fam(uint32_t i, uint32_t fam) { return fam_grp(PAGES[i].fam) == fam_grp(fam) && !arp_page(i); }
+#if TESSERA_MIDI_ONLY
+/* the FX button's pages in Tessera MIDI (tm_midi_pages), in turn; their place in it + 1, 0: not one. The first TM_FX_E
+ * are FX's (the effects and the routing), the rest MENU > MIDI SETUP's (the devices, crow: Theo 2026-12-02, sixteen on
+ * one button were too many): FAM_TMSET, a family of its own for SELECT and the footer (fam_pages, page_nf) */
+#define TM_FX_N 17u
+#define TM_FX_E 9u
+#define FAM_TMSET 0x30u
+static uint8_t tm_set_last;                             /* MIDI SETUP's page last used (0: its first) */
+static uint32_t tm_fx_at(uint32_t i)
+{
+    static const char *const ORDER[TM_FX_N] = {"ECHO", "FEEL", "VELOCITY", "PITCH", "TIMING", "CHANNELS", "ROUTE",
+                                               "PROGRAM", "MODULAR", "DEVICES", "MIDI OUT", "MIDI IN", "THRU", "MONITOR",
+                                               "LOOPBACK", "CROW", "CROW IN"};
+    uint32_t j;
+    for (j = 0; i < NPAGES && j < TM_FX_N; j++)
+        if (str_eq(PAGES[i].title, ORDER[j]) && PAGES[i].fam == FAM_GLO) return j + 1u;
+    return 0;
+}
+static uint32_t tm_fx_fam(uint32_t i) { return tm_fx_at(i) > TM_FX_E ? FAM_TMSET : FAM_FX; }   /* (one of them) */
+static int tm_devs_page(void)                           /* MIDI SETUP > DEVICES open (its knobs, columns, picture) */
+{
+    return !ui.home && !ui.menu && cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "DEVICES");
+}
+static uint32_t tm_fx_pages(uint8_t *pg, uint32_t fam)  /* FX's (FAM_FX) or MIDI SETUP's (FAM_TMSET) */
+{
+    uint32_t i, j, n = 0, set = fam == FAM_TMSET;
+    for (i = 0; i < NPAGES; i++)
+        if ((j = tm_fx_at(i)) != 0u && (j > TM_FX_E) == set) pg[j - 1u - (set ? TM_FX_E : 0u)] = (uint8_t)i, n++;
+    return n;
+}
+#endif
+static int in_fam(uint32_t i, uint32_t fam)
+{
+#if TESSERA_MIDI_ONLY
+    if (tm_fx_at(i)) return fam_grp(fam) == FAM_FX;     /* (FX's, not GLO's: tm_midi_pages) */
+#endif
+    return fam_grp(PAGES[i].fam) == fam_grp(fam) && !arp_page(i);
+}
 static uint32_t seqm_get(uint32_t tr)
 {
     tr %= NTRK;
@@ -434,6 +487,35 @@ static void seqm_set(uint32_t tr, int32_t v)
         trk[tr].p[P_AMODE] = 0;                         /* (seq.c lets its notes go) */
     }
 }
+#if TESS_CH_NOTES
+/* CHORDS: a CHORD track with PROG USER; STEPS: a CHORD track with MOVE BY STEPS (Tessera MIDI: any CHORD track, its
+ * steps' TYPE and INV play whatever MOVE BY says, their transposes with STEPS only) */
+static int ch_page_on(uint32_t graph)
+{
+    uint32_t tr = song.sel;
+    if (tr >= TESSERA_TRACKS || tessera.mode[tr] != TESS_ENG_CHORD) return 0;
+#if TESSERA_MIDI_ONLY
+    return graph == GR_CHCARDS ? tessera.chord[tr].prog == GEN_CH_USER : 1;
+#else
+    return graph == GR_CHCARDS ? tessera.chord[tr].prog == GEN_CH_USER : tessera.ch_by[tr] == TESS_CB_STEPS;
+#endif
+}
+static uint8_t ch_card_cur, ch_step_cur;               /* the pages' cursors: a chord (its length: "+"), a step */
+static uint32_t ch_card_at(void)                       /* (kept to the track shown's) */
+{
+    uint32_t n = gen_chord_ulen(&tessera.chord[song.sel % TESSERA_TRACKS]);
+    uint32_t top = n < GEN_CH_USER_N ? n : n - 1u;
+    return ch_card_cur > top ? top : ch_card_cur;
+}
+static uint32_t ch_steps_len(void) { return (uint32_t)tessera_param_get(song.sel % TESSERA_TRACKS, TX_CH_SLEN); }
+static uint32_t ch_step_at(void) { return ch_step_cur < ch_steps_len() ? ch_step_cur : ch_steps_len() - 1u; }
+#endif
+#if TESS_CH_NOTES
+static void ch_cards_columns(void);                     /* (ui_draw.c, ui_input.c) */
+static void ch_steps_columns(void);
+static void ch_cards_knob(uint32_t slot, int32_t s);
+static void ch_steps_knob(uint32_t slot, int32_t s);
+#endif
 static int seqm_page_ok(uint32_t i)                     /* (the page shown stays until it is left, as MOTION) */
 {
     const page_t *p = &PAGES[i];
@@ -444,6 +526,9 @@ static int seqm_page_ok(uint32_t i)                     /* (the page shown stays
         ((p->graph == GR_EVOLVE || p->graph == GR_TIMING || p->graph == GR_TWEAK) && !m) ||
         (p->graph == GR_TWEAK && m == 1u);              /* (STEP: STEP EVOLVE; TIMING's SHAPE and HUMAN; TWEAK's
                                                          * HUMAN. ARP: TWEAK's SHIFT and HUMAN) */
+#if TESS_ARP_X
+    if (ar_page(p)) return m == 1u && song.sel < TESSERA_TRACKS;   /* (ARP+, ARP SEQ: an ARP track's) */
+#endif
     if (p->fam == FAM_ARP && p->graph == GR_NONE) return 0;   /* (ARP 2: ARP's OCT- layer, arp2_on) */
     if (p->fam == FAM_ARP && p->graph == GR_ARP) return m == 1u;
     if (p->fam == FAM_SEQ && p->graph == GR_ROLL) return m < 2u;
@@ -455,10 +540,52 @@ static int gen_pattern_page(const page_t *pg)          /* (params.c page_id) */
     return pg->fam == FAM_GEN && pg->graph == GR_STEPS && seqm_get(song.sel) < 2u;
 }
 
+#if TESS_HAS_POINTER
+static uint8_t ui_csec;                                 /* (below: the sections on) */
+#endif
+#if TESSERA_MIDI_ONLY
+/* Tessera MIDI: no sound, so no pages that shape one. Gone: the effects (FX opens the MIDI pages instead,
+ * tm_midi_pages), the sound's EDIT pages and VOICE 3 (VOICE stays: how a part plays its notes on the gear), PRESETS
+ * and USER (SAVE opens PROJECT), SYSTEM (voices, CPU, tuning). ENV and LFO stay, with ENV CC and LFO CC in place of
+ * their DEST pages (voice.c tm_mod_tick) */
+static int midi_page_gone(uint32_t i)
+{
+    const page_t *pg = &PAGES[i];
+    if (pg->fam == FAM_FX || pg->graph == GR_BROWSE || pg->graph == GR_USER || pg->graph == GR_FMSTORE)
+        return 1;
+    if (str_eq(pg->title, "VOICE 3") || str_eq(pg->title, "SYSTEM"))                    /* (VOICE 3: the stereo spread; SYSTEM: voices, CPU, tuning) */
+        return 1;
+    return pg->fam == FAM_EDIT && !str_eq(pg->title, "VOICE") && pg->scope != SC_TMKNOBS;
+}
+#endif
+#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
+static int mfx_page(uint32_t i)                         /* Cosmati's ECHO, FEEL, VELOCITY, PITCH, TIMING, CHANNELS ..
+                                                         * MODULAR (params.c) */
+{
+    const uint8_t *d = PAGES[i].id;
+    if (PAGES[i].scope == SC_TMTX) return PAGES[i].id[0] != TXID_SC_A;   /* (and its routing: CHANNELS .. MODULAR;
+                                                         * SCENES, the project's, on every track) */
+    return PAGES[i].fam == FAM_EDIT && PAGES[i].scope == SC_TRACK &&
+           (d[0] == P_MECHO || d[0] == P_MSTRUM || (d[0] == P_MVMIN && d[1] == P_MVMAX) ||
+            (d[0] == P_MDBL && d[1] == P_MDVEL) || d[0] == P_MNUDGE);
+}
+#endif
 static int page_visible(uint32_t i)
 {
+#if TESSERA_MIDI_ONLY
+    if (midi_page_gone(i))
+        return 0;
+#endif
+#if TESS_HAS_POINTER
+    if (PAGES[i].graph == GR_SETTINGS)                  /* SETTINGS: SETUP's page while the sections are on */
+        return ui_csec;
+#endif
     if (!seqm_page_ok(i))
         return 0;
+#if TESS_CH_NOTES
+    if (PAGES[i].graph == GR_CHCARDS || PAGES[i].graph == GR_CHSTEPS)   /* (the one shown stays until it is left) */
+        return (!ui.home && ui.page == i) || ch_page_on(PAGES[i].graph);
+#endif
     if (PAGES[i].graph == GR_LAND || PAGES[i].graph == GR_PERF)                      /* LANDSCAPE: the Mono look's (ui_land.c) */
         return MELODEE_LOOK;
     if (PAGES[i].graph == GR_MOD)                       /* Tessera: MODS (the cords) instead, MOD's routes become */
@@ -473,8 +600,15 @@ static int page_visible(uint32_t i)
     if (PAGES[i].fam == FAM_ENV && native_titles(FAM_ENV))   /* (the track's ADSR, ENV DEST: nothing there) */
         return 0;
     if(PAGES[i].scope==SC_DRUM || PAGES[i].scope==SC_DRUMHIT)return drum_track(TSEL);
+#if TESS_DLANES
+    if (dl_page(&PAGES[i])) return dl_track(TSEL, song.sel);   /* (SEQ > LANE, LANE+: a drum or ATLAS track's) */
+#endif
     if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] >= P_LN0 && PAGES[i].id[0] <= P_LN7)
         return drum_track(TSEL);
+#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
+    if (mfx_page(i)) return TSEL->eng_req == ENGI_EXT;   /* an EXT track's MIDI FX, in place of its sound's pages */
+    if (PAGES[i].scope == SC_ENGINE && TSEL->eng_req == ENGI_EXT) return 0;
+#endif
     if (PAGES[i].scope == SC_FM6 || PAGES[i].scope == SC_FMOP)
         return TSEL->eng_req == ENGI_FM6;              /* FM6's patch, operators and functions */
     if (PAGES[i].scope == SC_ORACLE)
@@ -522,6 +656,133 @@ static void ui_say(const char *a, const char *b)
 }
 
 static void ui_message(const char *s) { ui_say(s, ""); }
+
+#if TESSERA_MIDI_ONLY
+/* Tessera MIDI's MASTER knob (no sound to turn up: main.c reads the pot). MENU > MASTER KNOB picks what it plays: OFF
+ * (nothing moves unasked), ENERGY (the project's ENERGY LEVEL) or one of PERF's MACROs. The value is the project's,
+ * not the pot's: after power-on, another destination, or the value changing elsewhere (its page, a project load, an
+ * undo, the editor) the knob picks it up only once it passes it; until then a turn names the value and the way to it.
+ * On HOME, OCT- held and MASTER turned puts the value back to 0 (picked up again from there). While MASTER KNOB is on,
+ * HOME's OCT- therefore moves the octave when let go, and not at all after such a turn (ui_input.c).
+ * A device setting, in the favorites (row 8 byte 24: MASTER_TAG | 1.. , any other byte OFF) */
+enum { TMM_OFF, TMM_ENERGY, TMM_MACRO1, TMM_N = TMM_MACRO1 + 4 };
+#define MASTER_SAVED (favorites.factory[8][24])
+#define MASTER_TAG 0xC8u
+#define TMM_MOVE 4u                                     /* the pot's steps (of ~1023) it moves before it counts */
+#define TMM_RESET 24u                                   /* .. with OCT- held, before the value goes to 0 */
+static const char *const TMM_NAME[TMM_N] = {"OFF", "ENERGY", "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4"};
+static struct {
+    uint16_t at;                                        /* the pot where it last counted */
+    int16_t wrote;                                      /* the value as the knob last saw it */
+    uint8_t dest, caught;                               /* .. of this destination (0: none seen) */
+    uint8_t dn;                                         /* HOME's OCT- held: 1 its octave waiting, 2 used to reset */
+    uint16_t dn_at;                                     /* .. the pot when it went down */
+} tmm;
+static uint32_t tm_master_dest(void)
+{
+    uint32_t v = (uint32_t)MASTER_SAVED - MASTER_TAG;
+    return v < TMM_N ? v : TMM_OFF;
+}
+static void tm_master_pick(uint32_t dest) { MASTER_SAVED = (uint8_t)(dest ? MASTER_TAG + dest : 0u); }
+static int32_t tm_master_value(uint32_t dest)
+{
+    return dest == TMM_ENERGY ? tessera.en_level : tessera.macro[(dest - TMM_MACRO1) & 3u];
+}
+static void tm_master_set(uint32_t dest, int32_t v)
+{
+    tessera_param_set(0, dest == TMM_ENERGY ? TX_EN_LEVEL : TX_MACRO1 + dest - TMM_MACRO1, v);
+}
+/* the pot's place as the destination's value: its ends a little short of the pot's, ENERGY's middle held at 0 */
+static int32_t tm_master_map(uint32_t dest, uint32_t k10)
+{
+    int32_t x = clamp((int32_t)k10 - 12, 0, 1000), v;
+    if (dest != TMM_ENERGY)
+        return (x + 5) / 10;
+    v = (x + 2) / 5 - 100;
+    return v >= -3 && v <= 3 ? 0 : v;
+}
+/* "ENERGY -40", "MACRO 2 75" */
+static void tm_master_words(char *b, uint32_t dest, uint32_t size)
+{
+    int32_t v = tm_master_value(dest);
+    char n[8];
+    str_cpy(b, TMM_NAME[dest], size);
+    str_cpy(b + str_len(b), v > 0 && dest == TMM_ENERGY ? " +" : " ", size - str_len(b));
+    fmt_int(n, v);
+    str_cpy(b + str_len(b), n, size - str_len(b));
+}
+/* each main loop, the pot's reading (0 .. ~1023) */
+static void tm_master_tick(uint32_t k10)
+{
+    uint32_t dest = tm_master_dest();
+    int32_t cur, was, m;
+    if (!dest) {
+        tmm.dest = 0;
+        return;
+    }
+    cur = tm_master_value(dest);
+    if (dest != tmm.dest) {                             /* power-on, picked: where the pot stands moves nothing */
+        tmm.dest = (uint8_t)dest;
+        tmm.at = (uint16_t)k10;
+        tmm.wrote = (int16_t)cur;
+        tmm.caught = 0;
+        return;
+    }
+    if (cur != tmm.wrote) {                             /* changed elsewhere: picked up again */
+        tmm.wrote = (int16_t)cur;
+        tmm.caught = 0;
+    }
+    if (tmm.dn) {                                       /* HOME's OCT- held: a turn puts the value back to 0 */
+        if (tmm.dn == 1u && (k10 > tmm.dn_at ? k10 - tmm.dn_at : tmm.dn_at - k10) >= TMM_RESET) {
+            char b[24];
+            tm_master_set(dest, 0);
+            tmm.wrote = (int16_t)tm_master_value(dest);
+            tmm.caught = 0;
+            tmm.dn = 2;
+            tm_master_words(b, dest, sizeof b);
+            ui_message(b);
+        }
+        if (tmm.dn == 2u)
+            tmm.at = (uint16_t)k10;                     /* (turning on while held: nothing more) */
+        return;
+    }
+    if ((k10 > tmm.at ? k10 - tmm.at : tmm.at - k10) < TMM_MOVE)
+        return;
+    was = tm_master_map(dest, tmm.at);
+    m = tm_master_map(dest, k10);
+    tmm.at = (uint16_t)k10;
+    if (!tmm.caught) {
+        if ((was - cur) * (m - cur) > 0) {              /* not there yet: the value, and the way to turn */
+            char b[24];
+            tm_master_words(b, dest, 13);
+            str_cpy(b + str_len(b), m < cur ? " >" : " <", 3);
+            if (!ui.msg_t || !str_eq(ui.msg, b))
+                ui_message(b);
+            return;
+        }
+        tmm.caught = 1;
+    }
+    if (m != cur) {
+        tm_master_set(dest, m);
+        tmm.wrote = (int16_t)tm_master_value(dest);
+    }
+}
+#define TM_MASTER_ON_ENERGY() (tm_master_dest() == TMM_ENERGY)
+/* column k of the page shown is MASTER KNOB's value (ENERGY's LEVEL, PERF's MACRO) */
+static int tm_master_col(uint32_t graph, uint32_t k)
+{
+    uint32_t dest = tm_master_dest();
+    return dest && (dest == TMM_ENERGY ? graph == GR_ENERGY && k == 2u : graph == GR_PERF && k == dest - TMM_MACRO1);
+}
+/* the value off its neutral (0): HOME marks it */
+static int tm_master_off_neutral(void)
+{
+    uint32_t dest = tm_master_dest();
+    return dest && tm_master_value(dest) != 0;
+}
+#else
+#define TM_MASTER_ON_ENERGY() 0
+#endif
 
 static int chain_busy(void) { return chain.running || chain.armed; }
 /* Main loop only, with interrupts enabled. PLAY may be consumed between reads;
@@ -724,12 +985,99 @@ static void note_name(char *b, uint32_t n)
 }
 
 static uint32_t fam_pages(uint32_t fam, uint8_t *pg);
+#if TESS_HAS_POINTER
+/* A front end's own section buttons (Cosmati's shell, tess_core_key_words on; tess_core.h TESS_SEC_*): the pages
+ * grouped by what they do, not by the FM-1 button they share. GEN: the generator, NOTES, ARP, PATTERN, MOTION; SOUND:
+ * PRESETS (the sound browser, SAVE's too: Theo 2026-11-27), the engine's pages, then ENV's; MOD: LFO's family (MODS, MATRIX, LFOs, ORGANIC); FX; SHAPE: EVOLVE .. ENERGY; PIECE:
+ * ENTRIES, CHAIN, PIECE, LANDSCAPE, PATTERNS, SONG; MIX: MIXER, PERF; SCALE: SCL's family; SETUP: TEMPO, SYSTEM, MIDI
+ * IN / OUT. HOME and SAVE stay the FM-1's. While on, a section's pages are the footer's tabs and what SELECT turns
+ * (fam_pages of FAM_CS + the section); the page list, its families and the FM-1's buttons are unchanged */
+enum { UI_SEC_GEN, UI_SEC_SOUND, UI_SEC_MOD, UI_SEC_FX, UI_SEC_SHAPE, UI_SEC_PIECE, UI_SEC_MIX, UI_SEC_SCALE,
+       UI_SEC_SETUP, UI_SEC_N };                       /* (tess_core.h's TESS_SEC_*) */
+#define FAM_CS 0x40u                                  /* (fam_pages: FAM_CS + a section, a section's pages) */
+static uint8_t ui_csec;                                 /* 1: the sections (tess_core_key_words) */
+static uint8_t cs_last[UI_SEC_N];                     /* the page last used in each section (0: none yet) */
+static uint32_t cs_of(uint32_t i)                       /* page i's section, UI_SEC_N: none (HOME, SAVE, TRACKS) */
+{
+    const page_t *p = &PAGES[i];
+    uint32_t g = p->graph;
+    switch (p->fam) {
+    case FAM_FX: return UI_SEC_FX;
+    case FAM_LFO: return UI_SEC_MOD;
+    case FAM_EDIT: case FAM_ENV: return UI_SEC_SOUND;
+    case FAM_SCL: return UI_SEC_SCALE;
+    case FAM_SAVE: return g == GR_BROWSE ? UI_SEC_SOUND : UI_SEC_N;   /* (USER, PROJECT: SAVE's alone) */
+    case FAM_GLO:
+#if TESS_MIDI_FX
+        if (p->scope == SC_TMTX && p->id[0] == TXID_SC_A) return UI_SEC_MIX;   /* (SCENES: beside MIXER, PERF) */
+#endif
+        return g == GR_TRK || g == GR_PERF ? UI_SEC_MIX :
+               g == GR_PIECE || g == GR_CHAIN || g == GR_ENTRIES || g == GR_LAND ? UI_SEC_PIECE : UI_SEC_SETUP;
+    case FAM_SEQ:
+        return g == GR_PATGRID || g == GR_SONG ? UI_SEC_PIECE : g == GR_NONE ? UI_SEC_SETUP : UI_SEC_GEN;
+    case FAM_ARP:
+        return arp_page(i) && g != GR_NONE ? UI_SEC_SHAPE : UI_SEC_GEN;
+    }
+    return UI_SEC_N;
+}
+/* section s's pages, in order (SOUND: PRESETS, the engine's, then ENV's; SETUP: SETTINGS, then TEMPO, then GLO's) */
+static uint32_t cs_pages(uint32_t s, uint8_t *pg)
+{
+    uint32_t pass, i, n = 0;
+    for (pass = 0; pass < 3u; pass++)
+        for (i = 0; i < NPAGES; i++) {
+            uint32_t f = PAGES[i].fam, at = s == UI_SEC_SOUND ? (PAGES[i].graph == GR_BROWSE ? 0u : f == FAM_ENV ? 2u : 1u) :
+                                            s == UI_SEC_SETUP ? (PAGES[i].graph == GR_SETTINGS ? 0u : f == FAM_GLO ? 2u : 1u) : 0u;
+            if (cs_of(i) == s && at == pass && page_visible(i)) pg[n++] = (uint8_t)i;
+        }
+    return n;
+}
+/* section s's button: from elsewhere the page last used there (first time its first), again the next, after the last
+ * the first (as open_family) */
+static void cs_open(uint32_t s)
+{
+    uint8_t pg[NPAGES];
+    uint32_t n = s < UI_SEC_N ? cs_pages(s, pg) : 0u, k, last;
+    if (!n) return;
+    for (k = 0; k < n && pg[k] != ui.page; k++) {}
+    if (!ui.home && k < n) ui.page = pg[(k + 1u) % n];
+    else {
+        last = cs_last[s];
+        for (k = 0; k < n && pg[k] != last; k++) {}
+        ui.page = pg[k < n ? k : 0u];
+    }
+    cs_last[s] = ui.page;
+    ui.fam_last[fam_grp(PAGES[ui.page].fam)] = ui.page;
+    ui.home = 0;
+    page_entered();
+    ui.via = (uint8_t)fam_grp(PAGES[ui.page].fam);
+}
+/* the page map (tess_core.c TESS_ZONE_MAP): section s's page k, as its button would show it */
+static void cs_go(uint32_t s, uint32_t k)
+{
+    uint8_t pg[NPAGES];
+    uint32_t n = s < UI_SEC_N ? cs_pages(s, pg) : 0u;
+    if (k >= n) return;
+    ui.page = pg[k];
+    cs_last[s] = ui.page;
+    ui.fam_last[fam_grp(PAGES[ui.page].fam)] = ui.page;
+    ui.home = 0;
+    page_entered();
+    ui.via = (uint8_t)fam_grp(PAGES[ui.page].fam);
+}
+#endif
 /* the ENV / LFO whose pages SELECT turns (fam_pages) on an engine with its own (native_titles); 0: the page's family's
- * (in_fam). From EDIT the engine's own pages are EDIT's */
+ * (in_fam). From EDIT the engine's own pages are EDIT's. The sections on: the page's section (FAM_CS + it) */
 static uint32_t page_nf(void)
 {
     uint32_t fam = fam_grp(cur_page()->fam);
+#if TESS_HAS_POINTER
+    if (ui_csec && cs_of(ui.page) < UI_SEC_N) return FAM_CS + cs_of(ui.page);
+#endif
     if ((ui.via == FAM_ENV || ui.via == FAM_LFO) && native_page(ui.page, ui.via)) return ui.via;
+#if TESSERA_MIDI_ONLY
+    if (tm_fx_at(ui.page)) return tm_fx_fam(ui.page);   /* (FX's pages, MIDI SETUP's: tm_midi_pages) */
+#endif
     if (arp_page(ui.page)) return FAM_ARP;              /* (ARP, ARP 2: fam_pages) */
     return (fam == FAM_ENV || fam == FAM_LFO) && native_titles(fam) ? fam : 0u;
 }
@@ -757,6 +1105,21 @@ static void page_scroll(int32_t dir)
     if (i == ui.page)
         return;
     ui.page = (uint8_t)i;
+#if TESSERA_MIDI_ONLY
+    if (fam == FAM_TMSET) {                             /* (MIDI SETUP's: its own last, FX's family for the rest) */
+        tm_set_last = ui.page;
+        fam = FAM_FX;
+        page_entered();
+        ui.via = (uint8_t)fam;
+        return;
+    }
+#endif
+#if TESS_HAS_POINTER
+    if (fam >= FAM_CS) {                                /* (a section's: its last, and the page's family's) */
+        cs_last[fam - FAM_CS] = ui.page;
+        fam = fam_grp(PAGES[i].fam);
+    }
+#endif
     ui.fam_last[fam] = ui.page;
     page_entered();
     ui.via = (uint8_t)fam;
@@ -767,11 +1130,21 @@ static void page_scroll(int32_t dir)
 static uint32_t fam_pages(uint32_t fam, uint8_t *pg)
 {
     uint32_t i, n = 0;
+#if TESSERA_MIDI_ONLY
+    if (fam == FAM_FX || fam == FAM_TMSET) return tm_fx_pages(pg, fam);
+#endif
+#if TESS_HAS_POINTER
+    if (fam >= FAM_CS) return cs_pages(fam - FAM_CS, pg);
+#endif
     for (i = 0; fam == FAM_ENV && i < NPAGES; i++)
         if (native_page(i, fam) && page_visible(i))
             pg[n++] = (uint8_t)i;
     for (i = 0; i < NPAGES; i++)
-        if (PAGES[i].fam == fam && page_visible(i) && !native_page(i, fam) && (fam != FAM_ARP || arp_page(i)))
+        if (PAGES[i].fam == fam && page_visible(i) && !native_page(i, fam) && (fam != FAM_ARP || arp_page(i))
+#if TESSERA_MIDI_ONLY
+            && !tm_fx_at(i)                             /* (FX's, not GLO's: tm_midi_pages) */
+#endif
+            )
             pg[n++] = (uint8_t)i;
     for (i = 0; fam == FAM_LFO && i < NPAGES; i++)
         if (native_page(i, fam) && page_visible(i))
@@ -786,8 +1159,45 @@ static int fam_has(uint32_t fam, uint32_t page)         /* page: one the family'
 /* a group's button: from elsewhere the page last used there (first time its first; SAVE always USER), again the next
  * one, after the last the first (the button wraps; SELECT stops at the ends: page_scroll). One routine for every
  * group (Theo 2026-11-26: the buttons act alike) */
+#if TESSERA_MIDI_ONLY
+/* Tessera MIDI's FX button (no effects): ECHO .. TIMING (the MIDI FX), CHANNELS, ROUTE, PROGRAM, in turn: its own
+ * family (fam_pages FAM_FX, page_nf, so SELECT, the footer's tabs and the position count these, not GLO's), from
+ * elsewhere the one last used. MENU > MIDI SETUP opens the rest (tm_setup_open) */
+static int tm_midi_pages(void)
+{
+    uint8_t pg[TM_FX_N];
+    uint32_t k, n = tm_fx_pages(pg, FAM_FX);
+    if (n < TM_FX_E) return 0;
+    for (k = 0; k < n && pg[k] != ui.page; k++) {}
+    if (!ui.home && k < n) ui.page = pg[(k + 1u) % n];
+    else {
+        for (k = 0; k < n && pg[k] != ui.fam_last[FAM_FX]; k++) {}
+        ui.page = pg[k < n ? k : 0u];
+    }
+    ui.fam_last[FAM_FX] = ui.page;
+    ui.home = 0;
+    page_entered();
+    ui.via = (uint8_t)FAM_FX;
+    return 1;
+}
+static void tm_setup_open(void)                         /* MENU > MIDI SETUP: its page last used, first time DEVICES */
+{
+    uint8_t pg[TM_FX_N];
+    uint32_t k, n = tm_fx_pages(pg, FAM_TMSET);
+    if (!n) return;
+    for (k = 0; k < n && pg[k] != tm_set_last; k++) {}
+    ui.page = tm_set_last = pg[k < n ? k : 0u];
+    ui.home = 0;
+    page_entered();
+    ui.via = (uint8_t)FAM_FX;
+}
+#endif
 static void open_family(uint32_t fam)
 {
+#if TESSERA_MIDI_ONLY
+    if (fam == FAM_FX && tm_midi_pages())
+        return;
+#endif
     if (fam == FAM_ARP || ((fam == FAM_ENV || fam == FAM_LFO) && native_titles(fam))) {   /* ARP's lane (ui.c
                                                          * arp_page); ENV / LFO of FM6 */
         uint8_t pg[NPAGES];
@@ -812,7 +1222,7 @@ static void open_family(uint32_t fam)
             if (in_fam(i, fam) && page_visible(i)) break;
         }
         ui.page = (uint8_t)i;
-    } else if (fam == FAM_SAVE) {
+    } else if (fam == FAM_SAVE && !TESSERA_MIDI_ONLY) {   /* (Tessera MIDI: no sounds to save; SAVE: PROJECT, below) */
         uint32_t i;
         for (i = 0; i < NPAGES; i++)
             if (PAGES[i].graph == GR_USER) break;
@@ -1196,7 +1606,11 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     memset(&drum_patch[t-trk],0,sizeof(drum_patch_t));
     for (i = 0; i < P_E0; i++)                        /* the rest of the sound to its defaults: a preset */
         if (!param_kept(i))                           /* sounds the same after any edit */
+#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
+            t->p[i] = param_desc_of(t->eng_req % NENGINES, i)->def;   /* (EXT: its MIDI FX off) */
+#else
             t->p[i] = TP[i].def;
+#endif
     const preset_t *pr = eng_preset(e, pi);
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = (int16_t)pr->e[i];
@@ -1204,7 +1618,8 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     t->p[P_DEC] = pr->env[1];
     t->p[P_SUS] = pr->env[2];
     t->p[P_REL] = pr->env[3];
-    t->p[P_ED_FLT] = pr->fenv;
+    if (!TESSERA_MIDI_ONLY)                           /* (Tessera MIDI: that is ENV CC's number) */
+        t->p[P_ED_FLT] = pr->fenv;
     t->p[P_VOICE] = pr->mono ? V_LEGATO : V_POLY;   /* mono presets keep the legato feel */
     fm6_track_loaded(t);                              /* FM6: the preset's patch */
     or_track_loaded(t);                               /* ORACLE: the preset's patch */
@@ -1300,6 +1715,9 @@ static void preset_go(uint32_t n)                    /* load list index n into t
     }
     recent_loaded();
     preset_hinted();
+#if TESS_HAS_POINTER
+    audition_start();                                   /* (stopped: the sound heard, browse.c) */
+#endif
 }
 
 /* The selected track's engine only: its factory presets, then the used user presets
@@ -1359,6 +1777,16 @@ static uint32_t preset_visible(uint32_t cur, uint32_t total, uint32_t row)
 /* Stage's (HOME's) four knobs: the selected track's engine's EDIT values (engine_t .knob), a page of their scope,
  * edited and drawn as its pages are (ui_input.c edit_param, ui_stage.c) */
 static page_t stage_pg;
+#if TESSERA_MIDI_ONLY
+/* GEN's page, for HOME's GEN knobs; its knob 1 + g as it is drawn (ui_draw.c) */
+static uint32_t tm_gen_page(void)
+{
+    uint32_t i;
+    for (i = 0; i < NPAGES && !(PAGES[i].fam == FAM_GEN && PAGES[i].graph == GR_STEPS); i++) {}
+    return i;
+}
+static int tm_gen_cap(uint32_t g, char *label, char *val, char *unit);
+#endif
 static const page_t *stage_page(void)
 {
     uint32_t e = eng_idx(TSEL->eng_req), k;
@@ -1368,6 +1796,11 @@ static const page_t *stage_page(void)
     stage_pg.scope = SC_ENGINE;
     for (k = 0; k < 4u; k++)
         stage_pg.id[k] = ENGINES[e]->knob[k];
+#if TESSERA_MIDI_ONLY
+    stage_pg.scope = SC_TMHOME;                     /* (no engine: the track's HOME KNOBS, params.c tmk_desc) */
+    for (k = 0; k < 4u; k++)
+        stage_pg.id[k] = (uint8_t)k;
+#endif
     return &stage_pg;
 }
 /* HOME: what KNOB k edits (0: nothing there) */

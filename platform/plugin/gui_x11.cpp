@@ -203,8 +203,15 @@ class GuiX11 : public Gui
         int req = panel.take_file_request();
         if (req == Panel::FILE_NONE)
             return;
-        if (req == Panel::FILE_MIDI)   // (no dialog: the clip goes to Documents/Tessera/MIDI)
+        if (req == Panel::FILE_MANUAL)   // (MANUAL in the menu: the manual's page in the browser, through xdg-open)
         {
+            std::string cmd = std::string("xdg-open '") + Panel::manual_url() + "' >/dev/null 2>&1 &";
+            if (std::system(cmd.c_str()) != 0)
+                panel.note("NO BROWSER: OPEN RASTAPOLIX.GITHUB.IO/TESSERA/COSMATI");
+            return;
+        }
+        if (req == Panel::FILE_MIDI || req == Panel::FILE_MIDI_DRAG)   // (no dialog: the clip goes to Documents/Tessera/
+        {                                                                // MIDI; dragged too: no drag out of an X11 window yet)
             panel.note(link->export_midi());
             return;
         }
@@ -255,6 +262,7 @@ class GuiX11 : public Gui
             {
             case ButtonPress:
                 XSetInputFocus(dpy, wnd, RevertToParent, CurrentTime);   // (the keyboard, once clicked)
+                panel.set_mods(e.xbutton.state & ControlMask, e.xbutton.state & ShiftMask, e.xbutton.state & Mod1Mask);   // (Ctrl: type, Shift: fine)
                 if (e.xbutton.button == Button1)
                     changed |= panel.down(at(e.xbutton.x), at(e.xbutton.y));
                 else if (e.xbutton.button == Button3)   // a button or key latched
@@ -273,12 +281,28 @@ class GuiX11 : public Gui
                     changed |= panel.side_button(e.xbutton.button == 9, false);
                 break;
             case MotionNotify:
+                panel.set_mods(e.xmotion.state & ControlMask, e.xmotion.state & ShiftMask, e.xmotion.state & Mod1Mask);
                 changed |= panel.move(at(e.xmotion.x), at(e.xmotion.y));
                 break;
             case KeyPress:
             case KeyRelease:
             {
                 // the computer keyboard (panel.h key): X's keycode - 8 is the PC scan code for the main keys
+                if (e.type == KeyPress && (e.xkey.state & (ControlMask | Mod1Mask)))   // TRACK (panel.h shortcut)
+                {
+                    KeySym ks = XLookupKeysym(&e.xkey, 0);
+                    bool ctrl = e.xkey.state & ControlMask, alt = e.xkey.state & Mod1Mask, shift = e.xkey.state & ShiftMask;
+                    char c = ctrl && !alt && ks == XK_r   ? (shift ? 'r' : 'R')   // (DICE, MUTATE)
+                             : ctrl && !alt && ks == XK_c ? 'C'
+                             : ctrl && !alt && ks == XK_m ? 'M'   // (the page map)
+                             : ctrl && !alt && ks == XK_b ? 'B'   // (the sound browser)
+                             : ctrl && !alt && ks == XK_v ? (shift ? 'v' : 'V')
+                             : alt && !ctrl && ks == XK_Up   ? '^'
+                             : alt && !ctrl && ks == XK_Down ? '_'
+                                                             : 0;
+                    if (c && panel.shortcut(c))
+                        break;
+                }
                 if (e.xkey.state & (ControlMask | Mod1Mask))
                     break;   // (the host's)
                 if (e.type == KeyRelease && XEventsQueued(dpy, QueuedAfterReading))

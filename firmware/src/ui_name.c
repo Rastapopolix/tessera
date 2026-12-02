@@ -57,7 +57,18 @@ static void name_close(void)
     nm.kind = NK_NONE; ui.name_active = 0;
 }
 /* the keys: 2 = NAME's or AWAKE's (silent), 1 = the DRUM grid, 0 = notes (seq.c keyboard_block reads song.grid) */
-static uint32_t keys_mode(void) { return name_on() || awake_entry_on() || ch_user_entry_on() || gr_layer_on() ? 2u : (uint32_t)grid_on(); }   /* (AWAKE's
+#if TESS_DLANES
+#define dl_keys_on() (!ui.home && !ui.menu && !ui.confirm && dl_page(cur_page()))   /* (SEQ > LANE, LANE+) */
+#else
+#define dl_keys_on() 0
+#endif
+#if TESSERA_MIDI_ONLY
+#define sc_keys_on() (!ui.home && !ui.menu && !ui.confirm && cur_page()->scope == SC_TMTX && \
+                      cur_page()->id[0] == TXID_SC_A)   /* (GLO > SCENES: the white keys the scenes, scene.c) */
+#else
+#define sc_keys_on() 0
+#endif
+static uint32_t keys_mode(void) { return name_on() || awake_entry_on() || ch_user_entry_on() || gr_layer_on() || dl_keys_on() || sc_keys_on() ? 2u : (uint32_t)grid_on(); }   /* (AWAKE's
                                                          * step entry, ui_awake.c: silent too) */
 
 static const char *nm_group(uint32_t p)                /* white key place p's characters */
@@ -120,7 +131,7 @@ static void name_open(uint32_t kind, uint32_t slot)
 /* SAVE > USER / PROJECT, EDIT: rename the selected slot */
 static void name_rename(void)
 {
-    int user = cur_page()->graph == GR_USER;
+    int user = !TESSERA_MIDI_ONLY && cur_page()->graph == GR_USER;   /* (Tessera MIDI: no USER, ui_slots.c) */
     uint32_t k = user ? ui.uslot : (uint32_t)song.g[G_SLOT] - 1u;
     if (!user && song.g[G_SLOT] == PROJ_TMPL)
         return;                                       /* (the template has no name) */

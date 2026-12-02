@@ -132,7 +132,7 @@ static int sp_own(uint32_t k, char *b, uint32_t size)
         }
         return 1;
     }
-    if (g == GR_BROWSE) {                               /* KNOB 1 the list, 2 the sound, 3 its favourite */
+    if (!TESSERA_MIDI_ONLY && g == GR_BROWSE) {                               /* KNOB 1 the list, 2 the sound, 3 its favourite */
         uint32_t total, cur = preset_pos(&total), src, e;
         char tag[6], nm[16];
         if (k == 0u) {
@@ -180,6 +180,44 @@ static int sp_nums_in(const char *drawn, const char *said)
     }
     return 1;
 }
+#if TESSERA_MIDI_ONLY
+/* HOME's knob k: "CC 74 64", "GATE 50 %", or GEN's column's words */
+static int tm_home_words(uint32_t k, char *b, uint32_t size)
+{
+    uint32_t what = tmk_what(TSEL, k & 3u);
+    char gl[12], v[16], gu[8];
+    const char *unit = "";
+    int16_t *vp;
+    const param_desc_t *d = page_desc(stage_page(), k & 3u, &vp);
+    if (d && vp) {
+        str_cpy(b, d->label, size);                     /* ("CC 74", "GATE": as they are) */
+        param_format(d, *vp, v, &unit);
+    } else {
+        if (!tm_gen_cap(what - TMK_GENA, gl, v, gu)) return 0;
+        list_words(b, gl, size);
+        unit = gu;
+    }
+    sp_cat(b, size, v);
+    if (unit[0] && sp_digit(v)) sp_cat(b, size, unit);
+    return 1;
+}
+/* HOME KNOBS' knob k: "KNOB 1 CC 74" */
+static int tm_assign_words(uint32_t k, char *b, uint32_t size)
+{
+    uint32_t what = tmk_what(TSEL, k & 3u);
+    char w[8];
+    str_cpy(b, "KNOB", size);
+    sp_num(b, size, (int32_t)(k & 3u) + 1);
+    if (what < TMK_GENA) {
+        sp_cat(b, size, "CC");
+        sp_num(b, size, (int32_t)what);
+    } else {
+        tmk_words(w, what);
+        sp_cat(b, size, w);
+    }
+    return 1;
+}
+#endif
 static int sp_knob(uint32_t k, char *b, uint32_t size)
 {
     __typeof__(help) keep = help;                       /* (MIDI LEARN and the mod shortcut use help_find too) */
@@ -190,6 +228,12 @@ static int sp_knob(uint32_t k, char *b, uint32_t size)
     int unused, col, cpu;
     uint32_t wait;
     b[0] = v[0] = 0;
+#if TESSERA_MIDI_ONLY
+    if (ui.home && !ui.layer)
+        return tm_home_words(k, b, size);
+    if (!ui.layer && cur_page()->scope == SC_TMKNOBS)
+        return tm_assign_words(k, b, size);
+#endif
     if (ui.layer) {                                     /* a layer (GLO, SCL held): its knobs as its map shows them */
         uint8_t cs = col_style;
         memset(lcap, 0, sizeof lcap);
@@ -308,18 +352,27 @@ static int sp_knob(uint32_t k, char *b, uint32_t size)
             sp_cat(v, sizeof v, "% PEAK");
             sp_cat(v, sizeof v, t);
         }
+#if MELODEE_DUAL_CORE
+        if (!audio_worker_online)
+            sp_cat(v, sizeof v, "1 CORE");             /* (SYSTEM's picture: CPU 1 CORE) */
+#endif
     }
     if (!name || !name[0] || str_eq(name, "-") || (!v[0] && !col && !e)) return 0;   /* ("-": an engine's unused knob) */
     if (!ui.home && (cur_page()->scope == SC_TRK || cur_page()->graph == GR_MIDICH)) {   /* MIXER, MIDI OUT: knob k
                                                          * is track k's */
         b[0] = 'T';
-        b[1] = (char)('1' + UI_BASE + k);              /* (8 tracks: the selected track's bank) */
+        b[1] = (char)('1' + (mix_inspect() ? song.sel : UI_BASE + k));   /* (8 tracks: the selected track's bank; the
+                                                                         * inspector: the selected track) */
         b[2] = ' ';
         b += 3;
         size -= 3u;
     }
     str_cpy(b, name, size);
     sp_cat(b, size, v);
+#if TESSERA_MIDI_ONLY
+    if (!ui.home && tm_master_col(cur_page()->graph, k & 3u))   /* (MASTER KNOB's value) */
+        sp_cat(b, size, "MASTER");
+#endif
     return 1;
 }
 
@@ -364,6 +417,10 @@ static void sp_msg(const char *a, const char *b)
     for (i = 0; m[i]; i++)
         if (m[i] != '[' && m[i] != ']') m[n++] = m[i];
     m[n] = 0;
+#if TESSERA_MIDI_ONLY
+    if (n > 2u && m[n - 2u] == ' ' && (m[n - 1u] == '>' || m[n - 1u] == '<'))   /* (MASTER KNOB: the way to turn) */
+        str_cpy(m + n - 1u, m[n - 1u] == '>' ? "TURN RIGHT" : "TURN LEFT", sizeof m - n + 1u);
+#endif
     sp_ascii(m);
     ann_say(m, 0, ANN_NOW);
 }
@@ -518,6 +575,14 @@ static void sp_screen(void)
             }
         return;
     }
+#if TESS_DLANES
+    if (!ui.home && dl_page(cur_page())) {             /* (SEQ > LANE, LANE+: the lane first, "SNARE LANE") */
+        uint32_t sl = tessera.dl_sel[song.sel % TESSERA_TRACKS];
+        if (sl >= TESS_DL_N) { char m[8] = "EXTRA "; m[6] = (char)('1' + (sl - TESS_DL_N) % TESS_DX_N); sp_add(m); }
+        else sp_add(drum_lane_name(TSEL, sl));
+        sp_add(" ");
+    }
+#endif
     sp_add(ui.home ? "HOME" : cur_page()->title);
     if (ui.home || (cur_page()->scope != SC_TRK && cur_page()->graph != GR_MIDICH &&
                     cur_page()->graph != GR_PATGRID && cur_page()->graph != GR_SONG)) {   /* (MIXER, MIDI OUT,
@@ -554,11 +619,39 @@ static void sp_screen(void)
         sp_add(". ");
         sp_add(w);
     }
+#if TESSERA_MIDI_ONLY
+    if (!ui.home && cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "LOOPBACK"))   /* (the figures so far, as
+                                                         * it opens: leave it and come back for new ones; none yet:
+                                                         * what to cable) */
+        for (k = 0; k < (lb.n[0] || lb.n[1] ? 5u : 2u); k++) {
+            sp_add(k ? ", " : ". ");
+            sp_add(LB_ROW[lb.n[0] || lb.n[1] ? k : 5u + k]);
+            if ((lb.n[0] || lb.n[1]) && lb_val(k, b, sizeof b)) { sp_add(" "); sp_add(b); }
+        }
+    if (!ui.home && cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "MONITOR")) {   /* (the newest, as it
+                                                         * opens; none: waiting) */
+        sp_add(". ");
+        sp_add(mon_line(0, b) ? b : "WAITING FOR MIDI");
+    }
+    if (ui.home && tm_master_off_neutral()) {           /* (MASTER KNOB's value off 0: the header's M) */
+        sp_add(". MASTER ");
+        tm_master_words(b, tm_master_dest(), sizeof b);
+        sp_add(b);
+    }
+#endif
+#if TESSERA_MIDI_ONLY
+    if (ui.home)                                        /* (HOME: the bank's four tracks and their channels, as shown) */
+        for (k = UI_BASE; k < UI_BASE + UI_NT; k++) {
+            char nm[16];
+            trk_short_name(k, nm);
+            sp_add(k != UI_BASE ? ", T" : ". TRACKS T");
+#else
     if (ui.home)                                        /* (HOME: the four tracks' sounds too, as it shows them) */
         for (k = 0; k < NTRK; k++) {
             char nm[16];
             trk_short_name(k, nm);
             sp_add(k ? ", T" : ". SOUNDS T");
+#endif
             b[0] = (char)('1' + k);
             b[1] = ' ';
             str_cpy(b + 2, nm, sizeof b - 2u);

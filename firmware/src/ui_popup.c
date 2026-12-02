@@ -80,6 +80,11 @@ static const sheet_row_t SHEET_SOUND[] = {
     {"Init sound", 0, 0, 0, CF_INIT_SOUND}, {"Save as user\x85", 0, 0, ps_save, 0}, {"Favourite", ps_fav_v, 0, ps_fav, 0},
     {"Undo last load", 0, 0, ps_undo, 0}, {"Page map", 0, 0, smap_open, 0}};   /* (the map: an EDIT page's only,
                                                          * page_sheet_open; EDIT itself turns the pages, Theo 2026-11-26) */
+#if TESSERA_MIDI_ONLY
+/* Tessera MIDI: no sounds, no presets to save or mark: the track's settings (ENV, LFO, VOICE ..) back to their
+ * defaults, and the undo */
+static const sheet_row_t SHEET_TM_TRACK[] = {{"Reset settings", 0, 0, 0, CF_INIT_SOUND}, {"Undo last load", 0, 0, ps_undo, 0}};
+#endif
 /* the song's (SONG) */
 static int ps_song_free(void)
 {
@@ -132,6 +137,38 @@ static void ps_jam(void)
 static const sheet_row_t SHEET_SONG[] = {
     {"Insert section", 0, 0, ps_insert, 0}, {"Duplicate section", 0, 0, ps_dup, 0}, {"Delete section", 0, 0, 0, CF_DEL_ROW},
     {"Take jam", ps_jam_v, 0, ps_jam, 0}, {"Clear song", 0, 0, 0, CF_CLEAR_SONG}};
+
+#if TESS_CH_CARDS
+/* CHORDS: the cursor's chord (on "+": the last) copied after itself, or taken out */
+static uint32_t ch_card_chord(void)
+{
+    uint32_t n = gen_chord_ulen(&tessera.chord[song.sel % TESSERA_TRACKS]), at = ch_card_at();
+    return at < n ? at : n - 1u;
+}
+static void ch_card_copy(void)
+{
+    uint32_t at = ch_card_chord();
+    if (tessera_chord_card(song.sel, at, TESS_CC_COPY, 0)) ch_card_cur = (uint8_t)(at + 1u);
+    else ui_message("USER FULL: 8");
+}
+static void ch_card_del(void)
+{
+    if (!tessera_chord_card(song.sel, ch_card_chord(), TESS_CC_DEL, 0)) ui_message("ONE STAYS");
+}
+static const sheet_row_t SHEET_CHCARDS[] = {{"Copy chord", 0, 0, ch_card_copy, 0},
+                                            {"Delete chord", 0, 0, ch_card_del, SR_RED}};
+#endif
+#if TESS_CH_NOTES
+static void ch_steps_clear(void)
+{
+    uint32_t tr = song.sel % TESSERA_TRACKS, i;
+    for (i = 0; i < TESS_CH_SLEN; i++) tessera.ch_stp[tr][i] = 0;
+#if TESS_CH_SQ
+    for (i = 0; i < TESS_CH_SLEN; i++) tessera.ch_sq[tr][i] = 0;   /* (and their types, inversions) */
+#endif
+}
+static const sheet_row_t SHEET_CHSTEPS[] = {{"All steps to 0", 0, 0, ch_steps_clear, SR_RED}};
+#endif
 
 /* the pattern's (NOTES, the drum grid, PATTERN: OCT+ held; TOOLS' Clear pattern lives here) */
 static void nt_quantize_v(char *b){str_cpy(b,ui.note_grid==2u?"0.25 step":ui.note_grid==1u?"0.5 step":"1 step",16);}
@@ -220,17 +257,30 @@ static const sheet_row_t SHEET_MIXER[] = {{"Mutes", mq_v, mq_t, 0, 0}};
 
 /* MODS' (OCT+ held; OCT+ tapped stays the mod's BI / UNI): the project's MIX buses, each one's MODE and LAG (cord.c,
  * TX_BUSA_MODE ..: KNOB 2 turns it, OCT+ steps it; a MODE goes round, a LAG stops at its ends) */
-static void bus_v(char *b, uint32_t k) { str_cpy(b, pid_desc(PID_TESS(TX_BUSA_MODE + k), 0)->names[cord_bus_get(k)], 8); }
+#if TESS_BUS_CD
+#define BUS_PID(k) ((k) < 4u ? TX_BUSA_MODE + (k) : TX_BUSC_MODE + (k) - 4u)   /* (C, D: 0x2AB..: not after B's) */
+#else
+#define BUS_PID(k) (TX_BUSA_MODE + (k))
+#endif
+static void bus_v(char *b, uint32_t k) { str_cpy(b, pid_desc(PID_TESS(BUS_PID(k)), 0)->names[cord_bus_get(k)], 8); }
 static void bus_turn(uint32_t k, int32_t s)
 {
     int32_t v = (int32_t)cord_bus_get(k) + (s > 0 ? 1 : -1);
-    tessera_param_set(0, TX_BUSA_MODE + k, k & 1u ? v : (v + CB_MODES) % CB_MODES);
+    tessera_param_set(0, BUS_PID(k), k & 1u ? v : (v + CB_MODES) % CB_MODES);
 }
 #define BUS_ROW_(k) static void bus_v##k(char *b) { bus_v(b, k); } static void bus_t##k(int32_t s) { bus_turn(k, s); }
 BUS_ROW_(0) BUS_ROW_(1) BUS_ROW_(2) BUS_ROW_(3)
+#if TESS_BUS_CD
+BUS_ROW_(4) BUS_ROW_(5) BUS_ROW_(6) BUS_ROW_(7)
+#endif
 #undef BUS_ROW_
 static const sheet_row_t SHEET_MODS[] = {{"Clear mod", 0, 0, cu_clear, SR_RED}, {"Bus A mode", bus_v0, bus_t0, 0, 0}, {"Bus A lag", bus_v1, bus_t1, 0, 0},
-    {"Bus B mode", bus_v2, bus_t2, 0, 0}, {"Bus B lag", bus_v3, bus_t3, 0, 0}};
+    {"Bus B mode", bus_v2, bus_t2, 0, 0}, {"Bus B lag", bus_v3, bus_t3, 0, 0}
+#if TESS_BUS_CD
+    , {"Bus C mode", bus_v4, bus_t4, 0, 0}, {"Bus C lag", bus_v5, bus_t5, 0, 0}, {"Bus D mode", bus_v6, bus_t6, 0, 0},
+    {"Bus D lag", bus_v7, bus_t7, 0, 0}
+#endif
+    };
 
 /* a page's settings past its eight knobs (the key grammar's rule 3, M3) as a sheet's rows: row k is setting sr.pid[k] of
  * track sr.tr[k], its value as its card says it (params.c param_format), KNOB 2 a step a detent (a percent: as turned),
@@ -299,7 +349,12 @@ static uint32_t gen_sheet_rows(void)
     sr.n = 0;
     if (m == TESS_ENG_QUAD) sr_add("Range", PID_TESS(TX_QD_RANGE), tr);
     else if (m == TESS_ENG_CONSTEL) sr_add("Size", PID_TESS(TX_CS_SIZE), tr);
-    else if (m == TESS_ENG_GRIDS) sr_add("Fourth part", PID_TESS(TX_GRD_TOMS), tr);
+    else if (m == TESS_ENG_GRIDS) {
+        sr_add("Fourth part", PID_TESS(TX_GRD_TOMS), tr);
+#if TESS_ATLAS_BANKS
+        sr_add("Bank", PID_TESS(TX_GRD_BANK), tr);    /* (the map X and Y scan: ALL or a genre's) */
+#endif
+    }
     else if (m == TESS_ENG_ANSWER) {                    /* (REPLY: SPACE and CHORD; BEND: TIME and BREAK in their */
         if (tessera_answer(tr)->mode == TESS_AN_BEND) { /* rows; MODE the third in both) */
             sr_add("Time", PID_TESS(TX_AN_TIME), tr);
@@ -317,7 +372,27 @@ static uint32_t gen_sheet_rows(void)
         else sr_add("Breath", PID_TESS(TX_CH_BREATH), tr);
         sr_add("Move when", PID_TESS(TX_CH_WHEN), tr);
         sr_add("Move by", PID_TESS(TX_CH_BY), tr);
+#if TESS_CH_NOTES
+        if (tessera.ch_by[tr] == TESS_CB_NOTES) {       /* (BY NOTES: each note's offset, and their unit) */
+            sr_add("Note 1", PID_TESS(TX_CH_OFS1), tr);
+            sr_add("Note 2", PID_TESS(TX_CH_OFS2), tr);
+            sr_add("Note 3", PID_TESS(TX_CH_OFS3), tr);
+            sr_add("Note 4", PID_TESS(TX_CH_OFS4), tr);
+            sr_add("Notes in", PID_TESS(TX_CH_ODEG), tr);
+        }
+        if (tessera.ch_by[tr] == TESS_CB_STEPS) {       /* (BY STEPS: the length, the unit; the values: STEPS) */
+            sr_add("Steps", PID_TESS(TX_CH_SLEN), tr);
+            sr_add("Notes in", PID_TESS(TX_CH_ODEG), tr);
+        }
+#endif
     }
+#if TESS_GEN_FIT
+    if (m != TESS_ENG_OFF && m != TESS_ENG_GRIDS && m != TESS_ENG_CHORD) {   /* (any generator whose notes go through
+                                                                              * tessera.c's tick: tess_fit_*) */
+        if (drum_track(&trk[tr])) sr_add("Drum lane", PID_TESS(TX_GN_LANE), tr);
+        sr_add("Note range", PID_TESS(TX_GN_RANGE), tr);
+    }
+#endif
     return sr.n;
 }
 
@@ -497,6 +572,14 @@ static uint32_t page_sheet(void)
         return 1;
     if (cur_page()->graph == GR_CORDS)
         return 5;                                       /* (MODS: OCT+ tapped is the mod's BI / UNI, held its sheet) */
+#if TESS_CH_CARDS
+    if (cur_page()->graph == GR_CHCARDS)
+        return ch_page_on(GR_CHCARDS) ? 12u : 0u;      /* (CHORDS: the chord copied or taken out) */
+#endif
+#if TESS_CH_NOTES
+    if (cur_page()->graph == GR_CHSTEPS)
+        return ch_page_on(GR_CHSTEPS) ? 13u : 0u;      /* (STEPS: all back to 0) */
+#endif
     if (cur_page()->graph == GR_MATRIX)
         return 0;                                       /* (MATRIX: OCT+ opens the mod in MODS, tapped or held) */
     if (cur_page()->graph == GR_SONG)
@@ -509,6 +592,10 @@ static uint32_t page_sheet(void)
         return 9;                                       /* (the project's MOD DEPTH) */
     if (cur_page()->graph == GR_TRK)
         return 10;                                      /* (MIXER: MUTES, the device's) */
+#if TESS_FLOURISH
+    if (cur_page()->graph == GR_TIMING && song.sel < TESSERA_TRACKS)
+        return 11;                                      /* (TIMING: the track's FLOURISH, an 8-track build's) */
+#endif
     if (cur_page()->graph == GR_PATGRID)
         return 4;
     if (cur_page()->graph == GR_ROLL || (cur_page()->graph == GR_STEPS && (cur_page()->fam != FAM_GEN || gen_pattern_page(cur_page()))))
@@ -523,9 +610,15 @@ static void page_sheet_open(void)
     char nm[20];
     switch (page_sheet()) {
     case 1:
+#if TESSERA_MIDI_ONLY
+        str_cpy(nm, "Track 1", sizeof nm);
+        nm[6] = (char)('1' + song.sel % NTRK);
+        sheet_open(nm, "settings", SHEET_TM_TRACK, NELEM(SHEET_TM_TRACK));
+#else
         sound_name(TSEL, nm);
         sheet_open(nm[0] ? nm : "Sound", ENGINES[eng_idx(TSEL->eng_req)]->name, SHEET_SOUND,
                    NELEM(SHEET_SOUND) - !sec_on());     /* (Page map: on an EDIT page of an engine in sections) */
+#endif
         break;
     case 2:
         fmt_int(nm, chain_config.count);
@@ -560,10 +653,15 @@ static void page_sheet_open(void)
         break;
     case 7:
         sr.n = 0;
+#if TESSERA_MIDI_ONLY                                   /* (Tessera MIDI: no sound to turn off; each track's PORT,
+                                                         * FX > ROUTE's, beside its channel) */
+        sr_tracks("Port T1", TX_RT_PORT);
+#else
         sr_tracks("Sound T1", TX_SOUND);
+#endif
         sr_tracks("Drum map T1", TX_MIDI_DMAP);
         sr_tracks("Section PC T1", TX_SECTION_PC);
-        sheet_open("MIDI out", "sound, map, PC", SHEET_SR, sr.n);
+        sheet_open("MIDI out", TESSERA_MIDI_ONLY ? "port, map, PC" : "sound, map, PC", SHEET_SR, sr.n);
         break;
     case 8:
         sr.n = 0;
@@ -578,6 +676,29 @@ static void page_sheet_open(void)
     case 10:
         sheet_open("Mixer", "mutes", SHEET_MIXER, NELEM(SHEET_MIXER));
         break;
+#if TESS_CH_CARDS
+    case 12:
+        str_cpy(nm, "Chord 1", sizeof nm);
+        nm[6] = (char)('1' + ch_card_chord());
+        sheet_open("Chords", nm, SHEET_CHCARDS, NELEM(SHEET_CHCARDS));
+        break;
+#endif
+#if TESS_CH_NOTES
+    case 13:
+        sheet_open("Steps", "transposes", SHEET_CHSTEPS, NELEM(SHEET_CHSTEPS));
+        break;
+#endif
+#if TESS_FLOURISH
+    case 11:                                            /* (WHERE, WHAT, HEAT: seq_sub.c fl_step) */
+        sr.n = 0;
+        sr_add("Where", PID_TESS(TX_FL_WHERE), song.sel);
+        sr_add("What", PID_TESS(TX_FL_WHAT), song.sel);
+        sr_add("Heat", PID_TESS(TX_FL_HEAT), song.sel);
+        str_cpy(nm, "T1", sizeof nm);
+        nm[1] = (char)('1' + song.sel % NTRK);
+        sheet_open("Flourish", nm, SHEET_SR, sr.n);
+        break;
+#endif
     default:
         break;
     }

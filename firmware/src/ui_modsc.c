@@ -31,15 +31,19 @@ static uint32_t msc_dest(uint32_t k)
     if (!ui.home && cur_page()->graph == GR_CORDS) {   /* MODS: KNOB 4, the picked mod's move (a mod of mods: M AMT; */
         const cord_t *c = cord_get(cord_ui_sel);       /* not onto one, one level) */
         help.pid = PID_NONE;
-        return k == 3u && c->dst != CD_OFF && !(c->dst >= CD_M1_AMT && c->dst <= CD_M16_AMT) ? CD_M1_AMT + cord_ui_sel
-                                                                                                : CD_OFF;
+        return k == 3u && c->dst != CD_OFF && !(c->dst >= CD_M1_AMT && c->dst <= CD_M16_AMT) && cord_ui_sel < CORD_MAMT ?
+               CD_M1_AMT + cord_ui_sel : CD_OFF;                /* (mods 17..32: no M AMT reaches them) */
     }
     help_find(k);
     if (help.pid == PID_NONE)
         return CD_OFF;
     for (code = CD_OFF + 1u; code < CD_N; code++) {
         const cord_dest_t *d = cord_dest(code);
-        if (d && (d->kind == CK_BLOCK || d->kind == CK_STEP || d->kind == CK_SEQ || d->kind == CK_GLOBAL) && d->pid == help.pid)
+        if (d && (d->kind == CK_BLOCK || d->kind == CK_STEP || d->kind == CK_SEQ || d->kind == CK_GLOBAL) && d->pid == help.pid
+#if TESSERA_MIDI_ONLY
+            && cord_dest_live(code)
+#endif
+            )
             return code;
     }
     return CD_OFF;
@@ -118,6 +122,9 @@ static int msc_select(int32_t s)
     if (msc.slot >= 0 && msc_used(cord_get((uint32_t)msc.slot)))
         v = cord_get((uint32_t)msc.slot)->src;
     v = (v - 1u + (s > 0 ? 1u : n - 1u)) % n + 1u;      /* CS_LFO .. CS_DRIFT round, never CS_OFF */
+#if TESS_LFO_SLOPE
+    while (!cord_src_name(v)) v = (v - 1u + (s > 0 ? 1u : n - 1u)) % n + 1u;   /* (past a code this build lacks) */
+#endif
     msc.src[tr] = (uint8_t)v;
     if (msc.slot >= 0 && msc_used(cord_get((uint32_t)msc.slot))) {
         cord_t c = *cord_get((uint32_t)msc.slot);
@@ -192,3 +199,63 @@ static void msc_draw(void)
     cv_free_text(12, 106, &AF_X, "FX held: knob amount, SELECT source", T_DIM, T_SURF, 196);
     cv_blit(10, 40);
 }
+
+#if TESS_HAS_POINTER
+/* MATRIX under a mouse (tess_core.c TESS_ZA_LINK): a cell dragged onto another, a mod from track from to track to in a
+ * free slot (as FX held + a knob makes one): from's shortcut source to CUTOFF, 25 %; that cell picked and its new mod
+ * opened in MODS, to set the source and the destination there */
+static void mx_link(int32_t from, int32_t to)
+{
+    int32_t i = msc_free();
+    uint32_t k, j;
+    cord_t c;
+    if (from < 0 || from >= NTRK || to < 0 || to >= NTRK)
+        return;
+    if (i < 0) {
+        ui_message("MODS FULL");
+        return;
+    }
+    c.src = (uint8_t)msc_src((uint32_t)from);
+    c.src_trk = (uint8_t)from;
+    c.dst = CD_CUTOFF;
+    c.dst_trk = (uint8_t)to;
+    c.amount = 25, c.offset = 0, c.uni = 0;
+    cord_set((uint32_t)i, &c);
+    mx_from = (uint8_t)from, mx_to = (uint8_t)to, mx_k = 0;
+    for (k = 0; k < 16u && mx_cell(mx_from, mx_to, k, &j) > k; k++)
+        if (j == (uint32_t)i) mx_k = (uint8_t)k;
+    mx_open();
+}
+
+/* PERF under a mouse (tess_core.c): MACRO k's row clicked, its mod in MODS: the first that MACRO k drives, or none yet,
+ * a new one in a free slot (from MCRk, on the selected track, 25 %, its destination OFF to pick there) */
+static void macro_mods(uint32_t k)
+{
+    int32_t i = -1;
+    uint32_t j, p, tr = song.sel % NTRK;
+    cord_t c;
+    for (j = 0; j < CORD_LIVE && i < 0; j++)
+        if (cord_get(j)->src == CS_MACRO1 + k)
+            i = (int32_t)j;
+    if (i < 0) {
+        if ((i = msc_free()) < 0) {
+            ui_message("NO FREE SLOT");
+            return;
+        }
+        c = *cord_get((uint32_t)i);
+        c.src = (uint8_t)(CS_MACRO1 + k), c.src_trk = (uint8_t)tr;
+        c.dst = CD_OFF, c.dst_trk = (uint8_t)tr;
+        c.amount = 25, c.offset = 0, c.uni = 0;
+        cord_set((uint32_t)i, &c);
+    }
+    for (p = 0; p < NPAGES && PAGES[p].graph != GR_CORDS; p++)
+        ;
+    if (p == NPAGES)
+        return;
+    cord_ui_sel = (uint8_t)i;
+    ui.page = (uint8_t)p;
+    ui.fam_last[fam_grp(PAGES[p].fam)] = ui.page;
+    page_entered();
+    ui.force = 1;
+}
+#endif

@@ -331,7 +331,12 @@ static __attribute__((noinline)) void mix_part(track_t *t,uint32_t n)
      * difference is this track's exact post-fader/pan/solo contribution; CHAIN's sample loops stay unchanged and
      * zero extra sends need no extra mixing pass. */
     if(fx_send_on && fx_bus_separate)for(uint32_t slot=0;slot<FX_SLOTS-1u;slot++){
-        uint32_t amount=(uint32_t)t->p[P_FXSEND2+slot];fx_extra_gain[slot]=(amount+(amount==127u))*512u;extra|=amount;
+        uint32_t amount=(uint32_t)t->p[P_FXSEND2+slot];
+#if TESS_DUB
+        if(((dub_throw|DUB_FL_THROW)>>(uint32_t)(t-trk)&1u) && (dub_slots>>(slot+1u)&1u))amount=127u;   /* (THROW,
+                                                                     * FLOURISH's ECHO: fx.c dub_slots) */
+#endif
+        fx_extra_gain[slot]=(amount+(amount==127u))*512u;extra|=amount;
     }
     if(extra){memcpy(fx_bus_sum_l,mix_l,n*sizeof *mix_l);memcpy(fx_bus_sum_r,mix_r,n*sizeof *mix_r);}
 #if defined(MELODEE_FX_PROFILE) && MELODEE_FX_PROFILE && defined(FM1_IRQ_TARGET)
@@ -358,9 +363,22 @@ static __attribute__((noinline)) void mix_part(track_t *t,uint32_t n)
     if(mod.on)mod_end(t);
     if(extra){void (*volatile run)(uint32_t)=mix_extra_sends;run(n);}
 }
+/* silence settled: no wet return, no ramp, the DC blockers at 0 (their remainders 0..4095 leave a 0 input at 0) and
+ * the limiter at rest. master_out then gives 0 for a 0 input and keeps its state, so a silent block is zeros: a third
+ * of the FM-1's idle work (host profile 2026-11-28) */
+static inline __attribute__((always_inline)) int master_silent(uint32_t n)   /* (inlined: master_samples is in RAM) */
+{
+    if(fx_bus_result||fx_bus_mix!=fx_bus_target||dc_l||dc_r||lim_env>LIM_T)return 0;
+#if MELODEE_USB_AUDIO
+    if(master_capture_on)return 0;
+#endif
+    for(uint32_t i=0;i<n;i++)if(mix_l[i]|mix_r[i])return 0;
+    return 1;
+}
 static __attribute__((noinline,section(".dsp_text"))) void master_samples(int32_t *out,uint32_t n)
 {
     int32_t gain=fx_bus_mix,target=fx_bus_target;
+    if(master_silent(n)){for(uint32_t i=0;i<2u*n;i++)out[i]=0;return;}   /* (no memset: out of branch range) */
     for(uint32_t i=0;i<n;i++){
         if(gain!=target)gain+=mix_clamp(target-gain,-128,128);
         int32_t l=mix_l[i],r=mix_r[i];
@@ -378,8 +396,22 @@ static __attribute__((noinline,section(".dsp_text"))) void master_samples(int32_
     }
     fx_bus_mix=gain;
 }
+#if TESSERA_MIDI_ONLY
+static void mfx_tick(uint32_t n), tm_mod_tick(uint32_t n), mo_block_end(void);   /* midi_out.c */
+#elif TESS_MIDI_FX
+static void mfx_tick(uint32_t n);                       /* midi_out.c */
+#endif
 static __attribute__((noinline)) void mix_block(int32_t *out,uint32_t n)
 {
+#if TESSERA_MIDI_ONLY
+    memset(out,0,n*2u*sizeof *out);                     /* (no sound: the block keeps the sequencer's clock) */
+    events_block(n);
+    mfx_tick(n);                                        /* (MIDI FX: STRUM, ECHO, HUMAN's late notes: midi_out.c) */
+    tm_mod_tick(n);                                     /* (ENV and LFO, and their CCs: midi_out.c) */
+    cord_tick();
+    mo_block_end();                                     /* (the block's MIDI in its send order: midi_out.c) */
+    return;
+#endif
 #if defined(MELODEE_FX_PROFILE) && MELODEE_FX_PROFILE && defined(FM1_IRQ_TARGET)
     fx_profile_poll();
 #endif
@@ -394,12 +426,16 @@ static __attribute__((noinline)) void mix_block(int32_t *out,uint32_t n)
 #endif
     memset(mix_l,0,n*sizeof *mix_l);memset(mix_r,0,n*sizeof *mix_r);
     AP_START(events_start);events_block(n);AP_END(AP_EVENTS,events_start);
+#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
+    mfx_tick(n);                                        /* (an EXT track's MIDI FX: midi_out.c) */
+#endif
     cord_tick();                                        /* (Tessera: DRIFT's clock, cord.c) */
     fx_bus_select();fx_send_on=(uint8_t)fx_bus_active();if(fx_send_on){memset(fx_send_l,0,n*sizeof *fx_send_l);memset(fx_send_r,0,n*sizeof *fx_send_r);
         if(fx_bus_separate){memset(fx_send_extra_l,0,sizeof fx_send_extra_l);memset(fx_send_extra_r,0,sizeof fx_send_extra_r);}}
 #if MELODEE_BATCH_AUDIO && !MELODEE_LEGACY_EXTRAS
     mix_prepare_batch(n);
 #endif
+    {uint32_t b=voice_budget();voice_hurry=(uint8_t)(voices_busy()*4u>=b*3u);}   /* (voice.c: quiet tails hurry) */
     for(uint32_t i=0;i<NPART;i++)mix_part(&trk[i],n);
 #if MELODEE_BATCH_AUDIO && !MELODEE_LEGACY_EXTRAS
     batch_ready=0;part_buf=part_storage;spread_buf=spread_storage;

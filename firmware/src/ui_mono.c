@@ -71,8 +71,12 @@ static void mo_uz_col(uint32_t c, int key, const char *shown, int32_t x, int32_t
         str_cpy(v + str_len(v), mo_col[c].unit, sizeof v - str_len(v));
     if (key && (str_eq(shown, "OCT+") || str_eq(shown, "OCT-")))
         uz_add(UZ_G_COLS, UZ_KEY, x, 21, w, 15, -1, -1, str_eq(shown, "OCT+") ? B_OCTUP : B_OCTDN, mo_col[c].label, shown);
-    else if (!key)
-        uz_add(UZ_G_COLS, UZ_KNOB, (int32_t)c * 30, 10, 30, 41, EN_K1 + (int32_t)c, -1, 0, mo_col[c].label, v);
+    else if (!key) {                                  /* (the column, wider where its value's box is: the mouse's
+                                                         * outline round both, never across the box) */
+        int32_t x0 = x - 1 < (int32_t)c * 30 ? x - 1 : (int32_t)c * 30, x1 = x + w + 1 > (int32_t)c * 30 + 30 ? x + w + 1 : (int32_t)c * 30 + 30;
+        x0 = x0 < 0 ? 0 : x0, x1 = x1 > 120 ? 120 : x1;
+        uz_add(UZ_G_COLS, UZ_KNOB, x0, 10, x1 - x0, 41, EN_K1 + (int32_t)c, -1, 0, mo_col[c].label, v);
+    }
 }
 #endif
 
@@ -326,6 +330,12 @@ static void mo_tab_name(char *t, const uint16_t *idx, uint32_t i)   /* tab i's f
     const char *s = mo_title(&PAGES[idx[i]]);
     char p[8] = "";
     uint32_t k = 0, j;
+#if TESSERA_MIDI_ONLY
+    static const char *const TAB[4][2] = {{"MIDI OUT", "MOUT"}, {"MIDI IN", "MIN"}, {"CROW IN", "CRIN"},
+                                          {"DEVICES", "DEVS"}};   /* (the FX button's: not MIDI, MIDN, CRON, DEVI) */
+    for (j = 0; j < 4u; j++)
+        if (str_eq(s, TAB[j][0])) { str_cpy(t, TAB[j][1], 5); return; }
+#endif
     for (; *s && k < 4u; s++)                           /* four letters, no spaces: LFO 2 -> LFO2 */
         if (*s != ' ') t[k++] = *s;
     t[k] = 0;
@@ -362,8 +372,14 @@ static void mo_place(char *at)
     uint16_t idx[16];
     uint32_t cur, n = mo_tabs(idx, &cur);
     at[0] = 0;
+#if TESS_HAS_POINTER || TESSERA_MIDI_ONLY
+    if (n < 2u || &PAGES[idx[cur]] != cur_page())     /* (a front end, Tessera MIDI: on every page that has others, all
+                                                         * alike: Theo 2026-12-02, ENTRIES had none) */
+        return;
+#else
     if (!n || &PAGES[idx[cur]] != cur_page() || mo_tabs_fit(idx, n))
         return;
+#endif
     fmt_int(at, (int32_t)cur + 1);
     str_cpy(at + str_len(at), "/", 2);
     fmt_int(at + str_len(at), (int32_t)n);
@@ -450,11 +466,16 @@ static void mo_head(void)
     if (ui.msg_t && ui.msg[0] && (int32_t)str_len(ui.msg) * 6 + 2 > 96 - MO_BATT_W - 2)
         bat = -1;                                       /* (a message too long beside it: for as long as it shows) */
     right = bat >= 0 ? 96 - MO_BATT_W - 2 : 94;         /* (the title and the engine end here) */
-#if CORE_TRACKS > 4
+#if CORE_TRACKS > 4 && !TESSERA_MIDI_ONLY
     if (UI_BASE && !(ui.msg_t && ui.msg[0]))            /* tracks 5..8 (8 tracks): their bank, inverted, before the */
-        right -= mo_tw("5-8") + 4;                      /* dots (1..4: nothing, as the FM-1) */
+        right -= mo_tw("5-8") + 4;                      /* dots (1..4: nothing, as the FM-1; Tessera MIDI: a line over
+                                                         * the dots, below, so the title and channel keep their room) */
 #endif
+#if TESSERA_MIDI_ONLY
+    sound_name(TSEL, sub);                              /* (no engine: the selected track's channel) */
+#else
     str_cpy(sub, eng_abbr(ENGINES[TSEL->eng_req % NENGINES]->name), sizeof sub);
+#endif
     mo_place(at);                                       /* more pages than the footer shows: where this one is */
     room = right - mo_tw(sub) - 4 - (at[0] ? mo_tw(at) + 6 : 0);
     if (bat >= 0)
@@ -467,12 +488,36 @@ static void mo_head(void)
         mo_text(hn, 1, 1, MO_INK);
     } else {
         str_cpy(t, mo_title(pg), sizeof t);
+#if TESS_DLANES
+        if (dl_page(pg)) {                              /* (SEQ > LANE, LANE+: the lane's two letters first, "SD LANE") */
+            uint32_t sl = tessera.dl_sel[song.sel % TESSERA_TRACKS];
+            if (sl >= TESS_DL_N) t[0] = 'X', t[1] = (char)('1' + (sl - TESS_DL_N) % TESS_DX_N), t[2] = 0;   /* ("X1 LANE") */
+            else str_cpy(t, drum_lane_abbr(TSEL, sl), 4);
+            str_cpy(t + str_len(t), " ", 2);
+            str_cpy(t + str_len(t), pg->title, sizeof t - 3u);
+        }
+#endif
         if (pg->fam == FAM_GEN && pg->graph == GR_STEPS && song.sel < TESSERA_TRACKS) {
             str_cpy(t + str_len(t), "/", 2);
             str_cpy(t + str_len(t), TX_N_MODE[tessera.mode[song.sel] % TESS_ENG_COUNT], 8);   /* (pid.c) */
             if (mo_tw(t) > room)                        /* (beside the position: the MODE alone, GEN is the tab) */
                 str_cpy(t, TX_N_MODE[tessera.mode[song.sel] % TESS_ENG_COUNT], 8);
         }
+#if TESSERA_MIDI_ONLY
+        if ((page_nf() == FAM_FX || page_nf() == FAM_TMSET || page_nf() == FAM_GLO) && sub[0]) {   /* (FX's and GLO's pages: no channel, so the position is
+            room += mo_tw(sub) + 4;                     /* always where it is on the others: Theo 2026-12-02) */
+            sub[0] = 0;
+        }
+        if (bat >= 0 && str_len(t) > (uint32_t)room / 6u && sub[0]) {   /* (elsewhere the channel gives way first, the */
+            room += mo_tw(sub) + 4;                     /* position stays) */
+            sub[0] = 0;
+        }
+        if (bat >= 0 && str_len(t) > (uint32_t)room / 6u) {
+            room = right;
+            sub[0] = 0;
+            at[0] = 0;
+        }
+#else
         if (bat >= 0 && str_len(t) > (uint32_t)room / 6u) {   /* (beside the battery the title first: the engine gives */
             room = right - (at[0] ? mo_tw(at) + 1 : 0);       /* way, then the position) */
             sub[0] = 0;
@@ -481,9 +526,18 @@ static void mo_head(void)
             room = right;
             at[0] = 0;
         }
+#endif
         if (str_len(t) > (uint32_t)room / 6u)
             MO_HOOK_CUT(t, "title");
         t[room / 6] = 0;                                /* (room before the position and the engine) */
+#if TESS_HAS_POINTER
+        if (at[0]) {                                    /* (a front end: the place first, at the left, on every page */
+            mo_text(at, 1, 1, MO_DIM);                  /* in the same spot: Theo 2026-11-26) */
+            MO_HOOK_PLACE(at);
+            mo_text(t, mo_tw(at) + 7, 1, MO_INK);
+            at[0] = 0;
+        } else
+#endif
         mo_text(t, 1, 1, MO_INK);
     }
     if (at[0]) {
@@ -491,7 +545,10 @@ static void mo_head(void)
         MO_HOOK_PLACE(at);
     }
     mo_textr(sub, right, 1, MO_DIM);
-#if CORE_TRACKS > 4
+#if TESSERA_MIDI_ONLY
+    if (UI_BASE)                                        /* tracks 5..8: a line over their four dots */
+        mo_hl(97, 0, 23, MO_INK);
+#elif CORE_TRACKS > 4
     if (UI_BASE && !(ui.msg_t && ui.msg[0]))
         mo_inv("5-8", right + 3, 1);
 #endif
@@ -853,13 +910,19 @@ static void mo_pic_grids(const gen_grids_t *g, const track_t *t)
 #if TESS_HAS_POINTER
     if (!cv_under && (mo_knob_named("X") >= 0 || mo_knob_named("Y") >= 0)) {   /* (zones: the cross-hair: X, Y) */
         uz_begin(UZ_G_PIC);
-        uz_add(UZ_G_PIC, UZ_POINT, px - 3, py - 3, 7, 7, mo_knob_named("X"), mo_knob_named("Y"), 2, "X / Y", "");   /* (row bit 1: Y grows downward here) */
+        uz_add(UZ_G_PIC, UZ_POINT, 2, 54, 40, 40, mo_knob_named("X"), mo_knob_named("Y"), 2 | 0x1000, "X / Y", "");   /* (row bit 1:
+                                                       * Y grows downward here; 0x1000: the whole map, a click puts the
+                                                       * cross-hair there, tess_core.c) */
     }
 #endif
     mo_disc(px, py, 2, MO_INK);
     for (p = 0; p < 3u; p++) {                          /* the three parts: 16 steps as two rows of eight */
         int32_t y = 56 + (int32_t)p * 17;
-        mo_text(LN[p], 47, y + 2, MO_DIM);
+        const char *ln = LN[p];
+#if TESS_ATLAS_BANKS
+        if (p == 1u && g->bank) ln = gen_grids_note(g, 1u) == 37u ? "RS" : gen_grids_note(g, 1u) == 39u ? "CP" : ln;
+#endif
+        mo_text(ln, 47, y + 2, MO_DIM);
         for (i = 0; i < 16u; i++) {
             int acc = 0;
             uint32_t s = steps > 16u ? i * 2u : i;
@@ -916,11 +979,20 @@ static void mo_pic_morph(const gen_morph_t *g)
     mo_text("B", 1, 74, MO_DIM);
     mo_box(14, 92, 104, 6, MO_INK);                     /* where it sits between A and B */
     mo_fill(15, 93, (int32_t)g->morph_pos * 102 / 127, 4, MO_INK);
+#if TESS_HAS_POINTER
+    if (!cv_under) {                                    /* (a zone: the bar sets POS, KNOB 2, where it is clicked) */
+        char v[8];
+        fmt_int(v, (int32_t)g->morph_pos * 100 / 127);
+        str_cpy(v + str_len(v), "%", 2);
+        uz_begin(UZ_G_PIC);
+        uz_add(UZ_G_PIC, UZ_SLIDER, 14, 90, 104, 10, EN_K2, -1, 0, "POS", v);
+    }
+#endif
 }
 static void mo_pic_lfo(track_t *t)
 {
     int32_t x, py = 0, uni = t->p[P_LPOL] != 0, z = uni ? 98 : 80, amp = uni ? 40 : 18, now;
-    uint32_t ph = (uint32_t)t->p[P_LPHASE] << 25, step = 0xFFFFFFFFu / 116u;
+    uint32_t ph = LFO_PH0(t), step = 0xFFFFFFFFu / 116u;
     char b[16];
     const char *unit;
     mo_dash(2, z, 116, MO_DIM);
@@ -964,6 +1036,78 @@ static int32_t mo_note_h(int32_t x, int32_t span)
  * the next span, or moves the lowest past a C; one pitch alone: its place in the whole range) (a chord: a tick above for each note more), a tie an outline at the note before's height, a rest a dim dash; an
  * accent a mark under, a slide a tail into the next, Accumulate a caret over (pointing up or down); the playhead a
  * dim frame, the cursor a thick underline */
+#if TESS_HAS_POINTER
+/* NOTES' SEND lane (Tessadub in Cosmati, step 4; SHIFT held or latched on NOTES): the echo's send a step, as MOTION
+ * events (tracks 1..4, motion.c); the core's TESS_ZONE_SEND edits them (tess_core.c core_send_lane). The send it moves:
+ * the one THROW opens (fx.c dub_slots: SPLIT's ECHO slot, else FX SEND) */
+static uint32_t send_lane_param(void)
+{
+#if TESS_DUB
+    uint32_t s = dub_slots & 2u ? 1u : dub_slots & 4u ? 2u : 0u;
+    return s ? (uint32_t)P_FXSEND2 + s - 1u : (uint32_t)P_FXSEND;
+#else
+    return P_FXSEND;
+#endif
+}
+static int send_lane_on(void)                           /* SHIFT (OCT-) held alone: a combo with it (EDIT + OCT-: UNDO) no lane */
+{
+    return fm1_in.buttons == 1u << panel.btn[B_OCTDN] && !name_on();
+}
+/* the send's event on the track's step, -1 none */
+static int32_t send_lane_at(const track_t *t, uint32_t step, uint32_t id)
+{
+    uint32_t k = trk_index(t), i;
+    if (k >= MOTION_TRACKS) return -1;
+    for (i = 0; i < motion.count; i++)
+        if (motion_pattern[i] == t->pattern && motion.event[i].place == (k << 6 | step) && motion.event[i].param == id &&
+            !motion_native_event(id, motion.event[i].value))
+            return motion.event[i].value;
+    return -1;
+}
+/* the lane: a bar a step, its event's send (full ink), the track's own where there is none (a dim line); the label
+ * SEND (or SEND 2 / 3) at the lane's left; tracks 5..8: none (MOTION's tracks) */
+static void mo_send_lane(const track_t *t, uint32_t pg, uint32_t len, int32_t base)
+{
+    uint32_t id = send_lane_param(), i, own = (uint32_t)clamp(motion_base_value(t, id), 0, 127);
+    char nm[16];
+    str_cpy(nm, id == P_FXSEND ? "SEND" : id == P_FXSEND2 ? "SEND 2" : "SEND 3", sizeof nm);
+    if (trk_index(t) >= MOTION_TRACKS) {
+        mo_textc("SEND LANE: T1-T4", 60, base - 14, MO_DIM);
+        return;
+    }
+    mo_fill(46, 54, 44, 8, MO_BG);                      /* (LEN's place in the header: the send's name) */
+    mo_text(nm, 46, 54, MO_INK);
+    uz_begin(UZ_G_PIC);
+    for (i = 0; i < 16u; i++) {
+        uint32_t si = pg * 16u + i;
+        int32_t x = 3 + (int32_t)i * 7 + (int32_t)(i / 4u) * 2, v = si < len ? send_lane_at(t, si, id) : -1, h;
+        char val[8];
+        if (si >= len) {
+            mo_px(x + 2, base - 1, MO_DIM);
+            continue;
+        }
+        if (v >= 0) {
+            h = 1 + v * 23 / 127;
+            mo_fill(x, base - h, 5, h, MO_TRK(trk_index(t)));
+            fmt_int(val, v);
+        } else {
+            h = 1 + (int32_t)own * 23 / 127;
+            mo_hl(x, base - h, 5, MO_DIM);
+            str_cpy(val, "-", sizeof val);
+        }
+        if (song.playing && si == t->seq_idx % len)
+            mo_box(x - 1, base - 26, 7, 28, MO_DIM);
+        if (!cv_under) {
+            char zn[16];
+            str_cpy(zn, nm, sizeof zn);
+            str_cpy(zn + str_len(zn), " S", 3);
+            fmt_int(zn + str_len(zn), (int32_t)si + 1);
+            uz_add(UZ_G_PIC, UZ_SEND, x - 1, base - 26, 7, 30, -1, -1, (int32_t)si, zn, val);
+        }
+    }
+    mo_text("CLICK FULL, DRAG", 1, 101, MO_DIM);                /* (20 letters at most on the line) */
+}
+#endif
 static void mo_pic_notes(const track_t *t)
 {
     uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), pages = (len + 15u) / 16u, pg = ui.cursor / 16u, i;
@@ -999,6 +1143,10 @@ static void mo_pic_notes(const track_t *t)
     span = hi - c0 <= 12 ? 12 : hi - c0 <= 24 ? 24 : 36;
     if (lo == hi) c0 = 0, span = 127;
 #if TESS_HAS_POINTER
+    if (send_lane_on()) {                               /* (SHIFT held or latched: the SEND lane in the steps' place) */
+        mo_send_lane(t, pg, len, base);
+        return;
+    }
     if (!cv_under) {                                    /* (a zone over the steps: a click there a note, ui_roll.c) */
         uz_roll.first = (int16_t)(pg * 16u), uz_roll.len = (int16_t)len, uz_roll.c0 = (int16_t)c0;
         uz_roll.span = (int16_t)span, uz_roll.lo = (int16_t)lo, uz_roll.hi = (int16_t)hi;
@@ -1148,6 +1296,12 @@ static void mo_pic_grid(const track_t *t)
 static void mo_grid_panel(void)
 {
     int32_t top;
+#if TESS_HAS_POINTER
+    if (!cv_under) {                                    /* (a zone over the lanes, a hit a click: ui_roll.c lane_do) */
+        uz_begin(UZ_G_PIC);
+        uz_add(UZ_G_PIC, UZ_ROLL, 16, PV_GRID_Y / 2 + 4, 102, NLANE * 10, -1, -1, 0x4000, "GRID", "");
+    }
+#endif
     for (top = 0; top < PV_GRID_H; top += 120) {
         int32_t sh = PV_GRID_H - top < 120 ? PV_GRID_H - top : 120;
         cv_begin(240, (uint32_t)sh, MO_BG);
@@ -1390,6 +1544,16 @@ static void mo_pic_constel(uint32_t tr)
         uint16_t bc = g->held ? mo_tdim(3u) : MO_TRK(3u);
         mo_hl(sx - 2, yt, 5, bc); mo_px(sx - 2, yt + 1, bc); mo_px(sx + 2, yt + 1, bc);
         mo_hl(sx - 2, yb, 5, bc); mo_px(sx - 2, yb - 1, bc); mo_px(sx + 2, yb - 1, bc);
+#if TESS_HAS_POINTER
+        if (!cv_under) {                                /* (zones: the ship dragged up and down its Y; a bracket
+                                                         * dragged away from it, SIZE wider; up-down only (0x400),
+                                                         * the track's TX_* itself whichever knob layer shows (0x800) */
+            uz_begin(UZ_G_PIC);
+            uz_add(UZ_G_PIC, UZ_POINT, sx - 13, y - 3, 10, 7, -1, TX_CS_Y, 0xC00, "Y", "");
+            uz_add(UZ_G_PIC, UZ_POINT, sx - 3, yt - 2, 7, 5, -1, TX_CS_SIZE, 0xC00, "SIZE", "");
+            uz_add(UZ_G_PIC, UZ_POINT, sx - 3, yb - 2, 7, 5, -1, TX_CS_SIZE, 0xC00 | 2, "SIZE", "");
+        }
+#endif
         mo_hl(sx - 11, y, 7, MO_HOT);                   /* the ship, a triangle nose right, and its thruster */
         mo_hl(sx - 11, y - 1, 5, MO_HOT); mo_hl(sx - 11, y + 1, 5, MO_HOT);
         mo_hl(sx - 11, y - 2, 3, MO_HOT); mo_hl(sx - 11, y + 2, 3, MO_HOT);
@@ -2011,14 +2175,87 @@ static void mo_pic_perf(void)
         fmt_int(b, (int32_t)n);
         str_cpy(b + str_len(b), n == 1u ? " MOD" : " MODS", 6);
         mo_text(n ? b : "NO MOD", 82, y, n ? MO_INK : MO_DIM);
+#if TESS_HAS_POINTER
+        if (!cv_under) {                                /* (zones: a row, a click its mod in MODS, ui_modsc.c) */
+            if (!k) uz_begin(UZ_G_PIC);
+            uz_add(UZ_G_PIC, UZ_CELL, 2, y - 1, 116, 10, -1, -1, 0, m, n ? b : "NO MOD");
+        }
+#endif
     }
 }
 /* ENTRIES: a row a track: its number, its role (AUTO's guess, marked *), IN / OUT / MUTE, its level as
  * a bar; a row about to change on the next line blinks; off: dim */
+#if TESSERA_TRACKS > 4
+/* ENTRIES, 8 tracks: the arrangement grid, tracks 1..4 on the left, 5..8 on the right: a track's number (dim while out
+ * or muted, blinking before a change, its level under it), then its cells for FORM letters A, B, C (entries.c: AUTO
+ * the letter, IN filled, OUT an empty box, FADE half filled); under them the letters' heads (the one playing bright;
+ * a click there: the whole column). The ROLEs: OCT- held, as on the FM-1 (Tessera MIDI: OCT- held, the selected
+ * track's ROLE and cells, its row outlined) */
+static void mo_pic_egrid(void)
+{
+    static const char *const CELL[4] = {"AUTO", "IN", "OUT", "FADE"};
+    uint8_t role[TESSERA_TRACKS];
+    uint32_t warn = 0, out = tessera_entries_get(&warn, role), on = tessera.et_amount != 0u || et_grid_on(),
+             blink = (fm1_ms / 125u) & 1u, now = 3u, s, half;
+    if (song.playing) {                               /* (the letter playing: the CHAIN page's; FORM OFF: A's) */
+        uint8_t seq[4];
+        uint32_t pos, left;
+        now = tessera_chain_get(seq, &pos, &left) ? seq[pos & 3u] : 0u;
+    }
+#if TESS_HAS_POINTER
+    uz_begin(UZ_G_PIC);
+#endif
+    for (uint32_t k = 0; k < TESSERA_TRACKS; k++) {
+        int32_t x0 = k < 4u ? 4 : 64, y = 54 + (int32_t)(k & 3u) * 10;
+        char n[3] = {'T', (char)('1' + k), 0};
+        uint16_t ink = trk[k].p[P_MUTE] || (out >> k & 1u) || ((warn >> k & 1u) && blink) ? mo_tdim(k) : MO_TRK(k);
+        mo_text(n, x0, y, ink);
+        if (on && song.playing) mo_hl(x0, y + 8, 11 * entry_gain[k] / 32768, MO_TRK(k));
+#if TESSERA_MIDI_ONLY
+        if (k == song.sel && entries_layer_on())      /* (OCT- held: the row the knobs set, outlined) */
+            mo_box(x0 - 3, y - 2, 59, 11, MO_INK);
+#endif
+        for (s = 0; s < ET_G_SECS; s++) {
+            uint32_t c = tessera.et_grid[s] >> (2u * k) & 3u;
+            int32_t x = x0 + 15 + (int32_t)s * 14;
+            char h[2] = {(char)('A' + s), 0};
+            if (c == ET_G_IN) mo_fill(x, y - 1, 12, 9, MO_TRK(k)), mo_textc(h, x + 6, y, MO_BG);
+            else if (c == ET_G_FADE) mo_box(x, y - 1, 12, 9, MO_TRK(k)), mo_fill(x, y + 4, 12, 4, MO_TRK(k));
+            else if (c == ET_G_OUT) mo_box(x, y - 1, 12, 9, mo_tdim(k));
+            else mo_textc(h, x + 6, y, MO_DIM);
+#if TESS_HAS_POINTER
+            {
+                char nm[16] = "T1 SECTION A";
+                nm[1] = (char)('1' + k), nm[11] = h[0];
+                uz_add(UZ_G_PIC, UZ_EGRID, x, y - 1, 12, 9, -1, -1, (int32_t)(s * 16u + k), nm, CELL[c]);
+            }
+#endif
+        }
+    }
+    for (half = 0; half < 2u; half++)                  /* (the heads, under each half) */
+        for (s = 0; s < ET_G_SECS; s++) {
+            char h[2] = {(char)('A' + s), 0};
+            int32_t x = (half ? 64 : 4) + 15 + (int32_t)s * 14;
+            mo_hl(x, 94, 12, s == now ? MO_INK : MO_DIM);
+            mo_textc(h, x + 6, 96, s == now ? MO_INK : MO_DIM);
+#if TESS_HAS_POINTER
+            {
+                char nm[16] = "SECTION A";
+                nm[8] = h[0];
+                uz_add(UZ_G_PIC, UZ_EGRID, x, 94, 12, 9, -1, -1, 0x100 + (int32_t)s, nm, "ALL TRACKS");
+            }
+#endif
+        }
+}
+#endif
 static void mo_pic_entries(void)
 {
     uint8_t role[TESSERA_TRACKS];
     uint32_t warn = 0, out = tessera_entries_get(&warn, role), on = tessera.et_amount != 0u, blink = (fm1_ms / 125u) & 1u;
+#if TESSERA_TRACKS > 4
+    mo_pic_egrid();                                   /* (8 tracks: every track, and the arrangement grid) */
+    return;
+#endif
     for (uint32_t k = UI_BASE; k < UI_BASE + UI_NT; k++) {   /* (8 tracks: the selected track's bank) */
         int32_t y = 54 + (int32_t)(k - UI_BASE) * 11;
         char n[3] = {'T', (char)('1' + k), 0}, b[12];
@@ -2032,10 +2269,46 @@ static void mo_pic_entries(void)
         if (on && song.playing) mo_fill(98, y + 2, 20 * entry_gain[k] / 32768, 3, MO_TRK(k));
     }
 }
+/* MIDI IN, MIDI OUT: a row a track (the mouse's zones: a click selects it, as on HOME; MIDI OUT's double-click its
+ * sheet, tess_core.c) */
+static void mo_pic_track_rows(void)
+{
+#if TESS_HAS_POINTER
+    uint32_t k;
+    if (cv_under)
+        return;
+    uz_begin(UZ_G_PIC);
+    for (k = UI_BASE; k < UI_BASE + UI_NT; k++) {
+        char n[3] = {'T', (char)('1' + k), 0};
+        uz_add(UZ_G_PIC, UZ_TRACK, 0, 53 + (int32_t)(k - UI_BASE) * 11, 120, 10, -1, -1, (int32_t)k, n, "");
+    }
+#endif
+}
 /* MIDI OUT: a row a track: its number, the channel its notes go out on (AUTO: ROUT's or DRUM's), its TRANSPOSE when not
  * 0, and the menu's NOTES OUT when it keeps the steps in (KEYS) or sends nothing (OFF) */
 static void mo_pic_midich(void)
 {
+    mo_pic_track_rows();
+#if TESSERA_MIDI_ONLY
+    for (uint32_t k = 0; k < NTRK; k++) {               /* (all 8, in two columns: the channel and TRANSPOSE; the bank's
+                                                         * four, the knobs', inverse; ROUT / DRUM on MIDI OUT's sheet) */
+        int32_t y = 54 + (int32_t)(k % 4u) * 11, x = k < 4u ? 0 : 61;
+        uint32_t ch = midi_out_channel(&trk[k]);
+        char n[3] = {'T', (char)('1' + k), 0}, b[12];
+        if (k >= UI_BASE && k < UI_BASE + UI_NT) mo_invc(n, x + 3, y, MO_TRK(k));
+        else mo_text(n, x + 3, y, mo_tdim(k));
+        if (ch == MIDI_OUT_NONE) str_cpy(b, "OFF", sizeof b);
+        else fmt_int(b, (int32_t)ch + 1);
+        if (tessera.midi_tr[k]) midi_tr_text(b + str_len(b), tessera.midi_tr[k]);
+        if (tessera.rt[k].port && ch != MIDI_OUT_NONE) {   /* (its PORT: the device's name, as far as it fits) */
+            str_cpy(b + str_len(b), " ", 2);
+            str_cpy(b + str_len(b), tm_dev_nm[(tessera.rt[k].port - 1u) & 3u], sizeof b - str_len(b));
+        }
+        b[7] = 0;                                       /* (seven letters in its column) */
+        mo_text(b, x + 18, y, ch == MIDI_OUT_NONE ? mo_tdim(k) : MO_TRK(k));
+    }
+    if (0)
+#endif
     for (uint32_t k = UI_BASE; k < UI_BASE + UI_NT; k++) {   /* (8 tracks: the selected track's bank) */
         int32_t y = 54 + (int32_t)(k - UI_BASE) * 11;
         uint32_t ch = midi_out_channel(&trk[k]);
@@ -2132,7 +2405,12 @@ static void mo_pic_system(void)
     str_cpy(b + str_len(b), "/", 2);
     fmt_int(b + str_len(b), (int32_t)(pk > 99u ? 99u : pk));
     str_cpy(b + str_len(b), "%", 2);
+#if MELODEE_DUAL_CORE
+    mo_pic_load(audio_worker_online ? "CPU" : "CPU 1 CORE", a, pk, 100u, b, 80);   /* (CPU1 retired: a fault or
+                                                         * misreads, audio_worker.h; until power-off, half the room) */
+#else
     mo_pic_load("CPU", a, pk, 100u, b, 80);
+#endif
 #if MELODEE_VOICE_BUDGET
     {                                                   /* since power-on (ui.c ovl_tick): the audio caught up by */
         uint32_t f = ovl.tot_sheds > 999u ? 999u : ovl.tot_sheds, l = ovl.tot_late > 999u ? 999u : ovl.tot_late;
@@ -2150,6 +2428,7 @@ static void mo_pic_system(void)
 static void mo_pic_midiin(void)
 {
     uint32_t route = (uint32_t)song.g[G_ROUTE], first = route > 1u ? (route - 1u) * 4u : 0u, d = settings_drumch, dk, k;
+    mo_pic_track_rows();
     for (dk = 0; dk < NTRK && !drum_track(&trk[dk]); dk++) {}
 #if CORE_TRACKS > 4
     if (!d || dk >= NTRK || (route != 1u && (d - 1u < first || d - 1u - first >= NPART)))
@@ -2180,6 +2459,94 @@ static void mo_pic_midiin(void)
         mo_text(b, 18, y, ch ? MO_TRK(k) : mo_tdim(k));
     }
 }
+#if TESSERA_MIDI_ONLY
+/* FX > LOOPBACK (midi_out.c lb_*): the notes' and the clock's time back, average and spread, and the spread of the
+ * pulses' intervals, in ms to a tenth; nothing back yet: what to cable. Drawn, it keeps the measuring on */
+static void mo_pic_loop(void)
+{
+    uint32_t r;
+    char b[16];
+    if (fm1_ms - lb.seen >= 600u) lb.live = 0;          /* (opened again: it starts afresh with what goes out next) */
+    lb.seen = fm1_ms ? fm1_ms : 1u;
+    if (!lb.n[0] && !lb.n[1]) {
+        mo_text(LB_ROW[5], 2, 60, MO_INK);
+        mo_text(LB_ROW[6], 2, 72, MO_DIM);
+        return;
+    }
+    for (r = 0; r < 5u; r++) {
+        int on = lb_val(r, b, sizeof b);
+        mo_text(LB_ROW[r], 2, 52 + (int32_t)r * 11, on ? MO_INK : MO_DIM);
+        mo_textr(b, 118, 52 + (int32_t)r * 11, on ? MO_INK : MO_DIM);
+    }
+}
+/* GLO > MONITOR (midi_out.c mon): the i-th newest event as a line, "TRS CH3 ON C4 100", "OUT2 CH1 CC74 64" (in: its
+ * input, USB TRS D1..D4; out: OUT, or OUT and its devices); 0 none */
+static int mon_line(uint32_t i, char *b)
+{
+    static const char *const SRC[7] = {"OUT", "USB", "TRS", "D1", "D2", "D3", "D4"};
+    uint32_t p, s, d1, d2, k, c;
+    if (i >= MON_N || i >= mon.w) return 0;
+    k = (uint32_t)(uint8_t)(mon.w - 1u - i) % MON_N;
+    p = mon.pkt[k]; s = p >> 8 & 0xFFu; d1 = p >> 16 & 0x7Fu; d2 = p >> 24 & 0x7Fu;
+    str_cpy(b, SRC[mon.from[k] % 7u], 4);
+    if (!mon.from[k])                                   /* (out to some devices only: their numbers) */
+        for (c = p >> 4 & 15u, k = 0; c; c >>= 1, k++) if (c & 1u) { char n[2] = {(char)('1' + k), 0}; str_cpy(b + str_len(b), n, 2); }
+    if (s >= 0xF0u) {
+        str_cpy(b + str_len(b), s == 0xFAu ? " START" : s == 0xFBu ? " CONTINUE" : s == 0xFCu ? " STOP" : s == 0xF2u ? " SPP" :
+                                " SYSTEM", 10);
+        return 1;
+    }
+    str_cpy(b + str_len(b), " CH", 4);
+    fmt_int(b + str_len(b), (int32_t)(s & 15u) + 1);
+    switch (s & 0xF0u) {
+    case 0x90u: if (d2) { str_cpy(b + str_len(b), " ON ", 5); break; } /* fall through: velocity 0, an off */
+    case 0x80u: str_cpy(b + str_len(b), " OFF ", 6); break;
+    case 0xA0u: str_cpy(b + str_len(b), " PAT ", 6); break;
+    case 0xB0u: str_cpy(b + str_len(b), " CC", 4); fmt_int(b + str_len(b), (int32_t)d1); str_cpy(b + str_len(b), " ", 2);
+                fmt_int(b + str_len(b), (int32_t)d2); return 1;
+    case 0xC0u: str_cpy(b + str_len(b), " PC ", 5); fmt_int(b + str_len(b), (int32_t)d1 + 1); return 1;
+    case 0xD0u: str_cpy(b + str_len(b), " PRESS ", 8); fmt_int(b + str_len(b), (int32_t)d1); return 1;
+    default: str_cpy(b + str_len(b), " BEND ", 7); fmt_int(b + str_len(b), (int32_t)(d1 | d2 << 7) - 8192); return 1;
+    }
+    str_cpy(b + str_len(b), N_NOTE[d1 % 12u], 3);       /* (a note, its octave: C4 = 60) */
+    fmt_int(b + str_len(b), (int32_t)d1 / 12 - 1);
+    if ((s & 0xF0u) != 0x80u && d2) { str_cpy(b + str_len(b), " ", 2); fmt_int(b + str_len(b), (int32_t)d2); }
+    return 1;
+}
+/* MONITOR: the newest event at the top; none yet: what it waits for. Drawn, it keeps watching */
+/* FX > DEVICES: each port, DEV 1..4, its device: playing (its name, ink), away (its VID:PID, kept for it), none */
+static void mo_pic_devs(void)
+{
+    uint32_t p, id, st, k, away = 0;
+    char b[20];
+    for (p = 0; p < 4u; p++) {
+        st = tm_dev(p, &id);
+        b[0] = (char)('1' + p), b[1] = ' ';
+        if (st == 2u) str_cpy(b + 2, tm_dev_nm[p], sizeof b - 2u);
+        else if (st) {                                  /* "2 AWAY 1209:0001" */
+            str_cpy(b + 2, "AWAY ", 6);
+            for (k = 0; k < 9u; k++) b[7 + k] = k == 4u ? ':' : "0123456789ABCDEF"[id >> (28u - 4u * (k - (k > 4u))) & 15u];
+            b[16] = 0;
+            away = 1;
+        } else str_cpy(b + 2, "--", 3);
+        mo_text(b, 2, 42 + (int32_t)p * 11, st == 2u ? MO_INK : MO_DIM);
+    }
+    mo_text(away ? "OCT- + KNOB: FORGET" : "KNOB: PICK A DEVICE", 2, 90, MO_DIM);
+}
+static void mo_pic_mon(void)
+{
+    uint32_t r;
+    char b[28];
+    if (fm1_ms - mon.seen >= 600u) mon.w = 0;           /* (opened again: afresh) */
+    mon.seen = fm1_ms ? fm1_ms : 1u;
+    if (!mon.w) {
+        mo_text("WAITING FOR MIDI", 2, 60, MO_DIM);
+        return;
+    }
+    for (r = 0; mon_line(r, b); r++)
+        mo_text(b, 2, 42 + (int32_t)r * 11, r ? MO_DIM : MO_INK);
+}
+#endif
 #include "ui_land.c"                                    /* LANDSCAPE: rain on water */
 static void mo_stage_wave(int32_t top, int32_t h, uint16_t c);
 /* the value of the knob turning (KNOB k), with its unit, on the picture's foot row at the right */
@@ -2314,7 +2681,11 @@ static void mo_pic_arp(const track_t *t)
 {
     static const uint8_t DEF[3] = {48, 52, 55};
     uint8_t base[16], seq[16];
+#if TESS_ARP_X
+    uint32_t nb = t->nheld ? t->nheld : 3u, n = 0, i, j, oct = (uint32_t)clamp(t->p[P_AOCT], 1, 8), mode = (uint32_t)t->p[P_AMODE];
+#else
     uint32_t nb = t->nheld ? t->nheld : 3u, n = 0, o, i, j, oct = (uint32_t)clamp(t->p[P_AOCT], 1, 4), mode = (uint32_t)t->p[P_AMODE];
+#endif
     int32_t lo = 127, hi = 0, w, bw;
     char b[32];
     if (nb > 16u) nb = 16u;
@@ -2322,6 +2693,18 @@ static void mo_pic_arp(const track_t *t)
     if (mode != 5u)                                     /* (ORD: as played; the others from the lowest) */
         for (i = 1; i < nb; i++)
             for (j = i; j > 0 && base[j - 1] > base[j]; j--) { uint8_t x = base[j]; base[j] = base[j - 1]; base[j - 1] = x; }
+#if TESS_ARP_X
+    {   /* (the 8-track builds: the arp's own list, OCT to 8 in OCT MODE's order, and its MODE's order: arp_tm.c; the random
+         * ones as one of their orders) */
+        uint8_t full[ARP_LMAX];
+        uint32_t len = arp_list(t, song.sel, base, nb, full), cyc = len > 1u && (mode == 3u || mode == 7u || mode == 12u ||
+                       mode == 13u) ? 2u * len - 2u : len;
+        for (n = 0; n < cyc && n < 16u; n++)
+            seq[n] = full[mode == 4u || mode == 8u || mode == 9u ? n : arp_pick(t, song.sel, len, n, mode)];
+        if (mode == 4u || mode == 8u || mode == 9u)
+            for (i = n; i > 1u; i--) { j = (i * 7u + 3u) % i; uint8_t x = seq[i - 1u]; seq[i - 1u] = seq[j]; seq[j] = x; }
+    }
+#else
     for (o = 0; o < oct; o++)
         for (i = 0; i < nb && n < 16u; i++) seq[n++] = (uint8_t)clamp(base[i] + 12 * (int32_t)o, 0, 127);
     if (mode == 2u || mode == 7u)                       /* DN; DNUP from the top */
@@ -2334,6 +2717,7 @@ static void mo_pic_arp(const track_t *t)
         for (i = n; i > 1u; i--) { j = (i * 5u + 1u) % i; uint8_t x = seq[i - 1u]; seq[i - 1u] = seq[j]; seq[j] = x; }
         for (i = 0, j = n; i < j && n < 16u; i++) seq[n++] = seq[i];
     }
+#endif
     for (i = 0; i < n; i++) { lo = seq[i] < lo ? seq[i] : lo; hi = seq[i] > hi ? seq[i] : hi; }
     w = n ? 116 / (int32_t)n : 116;
     bw = w - 1 < 10 ? w - 1 : 10;
@@ -2353,6 +2737,30 @@ static void mo_pic_arp(const track_t *t)
     fmt_int(b + 1, (int32_t)oct);
     mo_textr(b, 118, 56, MO_DIM);
 }
+#if TESS_ARP_X
+/* ARP SEQ: the arp's steps, a block a step at its offset's height (+24 at the top, -24 at the bottom), a REST a line
+ * at the foot, an accent a tick above; the step being edited in ink, the rest dim; past LEN a dot. STEP and LEN above */
+static void mo_pic_arpseq(void)
+{
+    const tess_arp_t *a = &tessera.ar[song.sel % TESSERA_TRACKS];
+    uint32_t sel = tessera.ar_sel[song.sel % TESSERA_TRACKS] % TESS_AS_N, i;
+    char b[16];
+    for (i = 0; i < TESS_AS_N; i++) {
+        int32_t x = 2 + 7 * (int32_t)i, y = 83 - a->note[i] * 15 / 24;
+        uint16_t c = i == sel ? MO_INK : MO_DIM;
+        if (a->len && i >= a->len) { mo_px(x + 2, 99, c); continue; }
+        if (a->note[i] == TESS_AS_REST) { mo_hl(x, 99, 5, c); continue; }
+        mo_fill(x, y, 5, 3, c);
+        if (a->fl[i] & TESS_AS_ACC) mo_hl(x, y - 3, 5, c);
+        if (a->fl[i] & TESS_AS_RAT) mo_hl(x + 1, y + 4, (int32_t)(a->fl[i] & TESS_AS_RAT) + 1, c);   /* (RATCH: its count) */
+    }
+    str_cpy(b, "STEP ", 6);
+    fmt_int(b + 5, (int32_t)sel + 1);
+    mo_text(b, 2, 56, MO_INK);
+    if (a->len) { str_cpy(b, "LEN ", 5); fmt_int(b + 4, a->len); } else str_cpy(b, "LEN OFF", 8);
+    mo_textr(b, 118, 56, a->len ? MO_INK : MO_DIM);
+}
+#endif
 /* FX: what the effect does (its hint), its wave (moved by MIX, CHAOS: dim when OFF or dry), and a foot; the send
  * pages: where the signal goes, in words. DRIVE: one cycle of a half-scale sine through fx_drive's own curve (DRV
  * its gain into the soft clip, FOLD the blend into the triangle folder, the make-up gain after), so DRV rounds the
@@ -2418,6 +2826,60 @@ static void mo_pic_fx(void)
 }
 /* CHORD (the SCALE family's CHORD page): the chord's name and where it comes from, then two or three octaves of keys
  * from the C under its lowest note, the keys it plays solid (black keys dim when not), the root's with a notch; the cases with no chord: words */
+#if TESS_CH_NOTES
+/* CHORDS: USER's chords as cards, four a row, a "+" while there is room; the cursor's boxed twice, the one playing
+ * solid */
+static void mo_pic_cards(void)
+{
+    uint32_t tr = song.sel % TESSERA_TRACKS, i, n, at, play;
+    const gen_chord_t *g = &tessera.chord[tr];
+    char b[12];
+    if (!ch_page_on(GR_CHCARDS)) {
+        mo_textc("CHORD: PROG USER", 60, 76, MO_DIM);
+        return;
+    }
+    n = gen_chord_ulen(g), at = ch_card_at();
+    play = song.playing && g->n ? g->idx : 0xFFu;
+    for (i = 0; i < n + (n < GEN_CH_USER_N); i++) {
+        int32_t x = 2 + (int32_t)(i % 4u) * 29, y = 53 + (int32_t)(i / 4u) * 28;
+        if (i == play) mo_fill(x, y, 28, 26, MO_INK);
+        else mo_box(x, y, 28, 26, i == at ? MO_INK : MO_DIM);
+        if (i == at) mo_box(x + 1, y + 1, 26, 24, i == play ? MO_BG : MO_INK);
+        if (i == n) {
+            mo_textc("+", x + 14, y + 10, i == at ? MO_INK : MO_DIM);
+            continue;
+        }
+        tessera_chord_at(tr, i, b);                     /* (its name as it plays: ROT is 0 after any edit here, else */
+        mo_chord_card(b, x + 2, 24, y + 5, i == play ? MO_BG : MO_INK);   /* the same order the picture shows) */
+    }
+}
+/* STEPS: a bar a step from the middle (up: higher), the cursor's boxed, the strike playing marked under it */
+static void mo_pic_steps(void)
+{
+    uint32_t tr = song.sel % TESSERA_TRACKS, i, n, at;
+    int32_t w, x0;
+    if (!ch_page_on(GR_CHSTEPS)) {
+        mo_textc("CHORD: MOVE BY STEPS", 60, 76, MO_DIM);
+        return;
+    }
+    n = ch_steps_len(), at = ch_step_at();
+    w = 116 / (int32_t)(n < 8u ? 8u : n);
+    x0 = 2 + (116 - w * (int32_t)n) / 2;
+    mo_hl(2, 79, 116, MO_DIM);
+    for (i = 0; i < n; i++) {
+        int32_t x = x0 + (int32_t)i * w, v = tessera.ch_stp[tr][i], h = (v < 0 ? -v : v) * 2;
+        uint16_t c = i == at ? MO_INK : MO_DIM;
+        if (h) mo_fill(x + 1, v > 0 ? 79 - h : 80, w - 2, h, c);
+        else mo_fill(x + 1, 78, w - 2, 3, c);
+        if (i == at) mo_box(x, 53, w, 53, MO_INK);
+        if (song.playing && i == tessera.ch_at[tr]) mo_fill(x, 107, w - 1, 2, MO_INK);
+#if TESS_CH_SQ
+        if (tessera.ch_sq[tr][i]) mo_fill(x + w / 2 - 1, 102, 2, 2, c);   /* (a type or inversion of its own) */
+#endif
+    }
+    if (tessera.chord[tr].hit == GEN_CH_HOLD) mo_textc("HOLD: NO STRIKES", 60, 56, MO_INK);
+}
+#endif
 static void mo_pic_chord_keys(const track_t *t)
 {
     static const uint8_t WHITE[12] = {0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6};   /* (a semitone's white key, or the one left of it) */
@@ -2708,6 +3170,10 @@ static void mo_picture(void)
     case GR_EVOLVE: mo_pic_evolve(t); return;
     case GR_TWEAK: mo_pic_tweak(t); return;
     case GR_TWEAK2: mo_pic_tweak2(t); return;
+#if TESS_CH_NOTES
+    case GR_CHCARDS: mo_pic_cards(); return;
+    case GR_CHSTEPS: mo_pic_steps(); return;
+#endif
     case GR_ORGANIC: mo_pic_organic(t); return;
     case GR_NOTELEN: mo_pic_notelen(t); return;
     case GR_TIMING: mo_pic_timing(t); return;
@@ -2728,6 +3194,8 @@ static void mo_picture(void)
         mo_pic_env(t);
         return;
     }
+#if !TESSERA_MIDI_ONLY                                  /* (Tessera MIDI: no sound pages, midi_page_gone, so no
+                                                         * FM6 envelope or chart, filter curve, FX or SYSTEM) */
     if (pg->graph == GR_FMEG || pg->graph == GR_FMPEG) {
         mo_pic_dxenv();
         return;
@@ -2742,6 +3210,7 @@ static void mo_picture(void)
         mo_pic_phys(t);
         return;
     }
+#endif
 #endif
     if (pv_kind() == PV_CURVE || pv_kind() == PV_RINGS) {   /* the sound pages' pictures (ui_pages.c pv_pic) */
         int32_t cut, res;
@@ -2758,14 +3227,37 @@ static void mo_picture(void)
             }
         }
 #endif
+#if !TESSERA_MIDI_ONLY
         if (pic == 3u) { mo_pic_filter(cut, res, type); return; }
+#endif
+#if TESS_ARP_X
+        if (pic == 5u && ar_page(pg) && pg->id[0] == TXID_AR_STEP) { mo_pic_arpseq(); return; }
+#endif
         if (pic == 5u) { mo_pic_arp(t); return; }
+#if !TESSERA_MIDI_ONLY
         if (pic == 9u) { mo_pic_fx(); return; }
+#endif
     }
+#if !TESSERA_MIDI_ONLY
     if (pg->scope == SC_GLOBAL && pg->graph == GR_NONE && pg->id[1] == G_INFO) {   /* SYSTEM: the voices, the CPU */
         mo_pic_system();
         return;
     }
+#endif
+#if TESSERA_MIDI_ONLY
+    if (pg->scope == SC_GLOBAL && pg->graph == GR_NONE && str_eq(pg->title, "LOOPBACK")) {
+        mo_pic_loop();
+        return;
+    }
+    if (pg->scope == SC_GLOBAL && pg->graph == GR_NONE && str_eq(pg->title, "MONITOR")) {
+        mo_pic_mon();
+        return;
+    }
+    if (pg->scope == SC_GLOBAL && pg->graph == GR_NONE && str_eq(pg->title, "DEVICES")) {
+        mo_pic_devs();
+        return;
+    }
+#endif
     if (pg->scope == SC_GLOBAL && pg->graph == GR_NONE && pg->id[0] == G_MIDI) {   /* MIDI IN: the channels */
         mo_pic_midiin();
         return;
@@ -2948,6 +3440,20 @@ static uint32_t mo_signature(void)
         h = (h ^ str_hash(1u, ui.msg)) * 16777619u;
     if (cur_page()->graph == GR_LAND)                   /* LANDSCAPE: the scene, a step on */
         h = (h ^ land_sig()) * 16777619u;
+#if TESSERA_MIDI_ONLY
+    if (cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "LOOPBACK"))   /* (5 a second: the figures, and the
+                                                         * page drawn keeps LOOPBACK measuring, mo_pic_loop) */
+        h = (h ^ fm1_ms / 200u ^ lb.n[0] << 8 ^ lb.n[1] << 20) * 16777619u;
+    if (cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "MONITOR"))   /* (each new event, and twice a second:
+                                                         * the page drawn keeps MONITOR watching, mo_pic_mon) */
+        h = (h ^ fm1_ms / 500u ^ (uint32_t)mon.w << 12) * 16777619u;
+    if ((cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "DEVICES")) || cur_page()->graph == GR_MIDICH)
+        for (uint32_t k = 0; k < 4u; k++) {             /* (DEVICES, MIDI OUT: a device came, went or moved; the PORTs) */
+            uint32_t id, st = tm_dev(k, &id);
+            h = (h ^ id ^ st << 30 ^ (uint8_t)tm_dev_nm[k][0] << 8 ^ (uint32_t)tessera.rt[k].port << 16 ^
+                 (uint32_t)tessera.rt[(k + 4u) % TESSERA_TRACKS].port << 20) * 16777619u;
+        }
+#endif
     if (cur_page()->scope == SC_GLOBAL && cur_page()->id[1] == G_INFO)   /* SYSTEM: the voices, the CPU */
         h = (h ^ voices_busy() ^ voice_budget() << 6 ^ song.cpu_q8 << 12 ^ song.cpu_peak_q8 << 22 ^
              (ovl.tot_sheds * 31u + ovl.tot_late) << 3) * 16777619u;   /* (.. the overloads since power-on) */
@@ -3064,24 +3570,34 @@ static void mo_dhead(const char *chip, const char *msg, int32_t bat)
         x -= MO_BATT_W + 2;
         mo_battery(x, bat);
     }
+    int32_t cx = 0;                                     /* (the chip's left) */
     if (!msg && !ui.home && !ui.menu && !new_on() && !sec_map_on()) {   /* a page: its place (4/9) */
         mo_place(t);
+#if TESS_HAS_POINTER
+        if (t[0]) {                                     /* (a front end: at the left, before the chip, as mo_head) */
+            mo_text(t, 1, 1, MO_DIM);
+            MO_HOOK_PLACE(t);
+            cx = mo_tw(t) + 5;
+            x -= cx;
+        }
+#else
         if (t[0] && (int32_t)str_len(chip) * 6 <= x - mo_tw(t) - 6 - 6) {   /* (the chip first) */
             x -= mo_tw(t) + 6;
             mo_text(t, x, 1, MO_DIM);
             MO_HOOK_PLACE(t);
         }
+#endif
     }
     mo_ascii(t, msg ? msg : chip, sizeof t);
     if (str_len(t) > (uint32_t)(x - 6) / 6u)
         MO_HOOK_CUT(t, "chip");
     mo_cut(b, t, (uint32_t)(x - 6) / 6u);
-    mo_fill(0, 0, mo_tw(b) + 3, 8, MO_INK);
-    mo_text(b, 1, 1, MO_BG);
+    mo_fill(cx, 0, mo_tw(b) + 3, 8, MO_INK);
+    mo_text(b, cx + 1, 1, MO_BG);
     if (!msg && song.octave) {                          /* the octave shift, signed */
         t[0] = song.octave > 0 ? '+' : '-';
         fmt_int(t + 1, song.octave < 0 ? -song.octave : song.octave);
-        mo_text(t, mo_tw(b) + 6, 1, MO_INK);
+        mo_text(t, cx + mo_tw(b) + 6, 1, MO_INK);
     }
     mo_head_line(8, hold);
     cv_blit(0, Y_HEAD);
@@ -3271,6 +3787,10 @@ static void mo_stage_col(uint32_t k, int top)
         stage_entry(k, &src, &kk);
         cat = entry_cat(src, kk) % CAT_N;
         if (arm) str_cpy(a, "REC", sizeof a);
+#if TESSERA_MIDI_ONLY
+        else if (k < TESSERA_TRACKS) mo_abbr(a, TX_N_MODE[tessera.mode[k] % TESS_ENG_COUNT]);   /* (no sound category:
+                                                         * what plays the track: STEP, TURING ..) */
+#endif
         else if (cat == CAT_DRUM) str_cpy(a, "DRUM", sizeof a);
         else if (cat == CAT_KEYS) str_cpy(a, "CHRD", sizeof a);
         else if (cat && cat != CAT_OTHER) mo_abbr(a, CAT_NAME[cat]);
@@ -3287,7 +3807,11 @@ static void mo_stage_col(uint32_t k, int top)
         mo_textc(b, cx, 31, ink);
     }
     if (top) {
+#if TESSERA_MIDI_ONLY
+        str_cpy(a, t->p[P_VOICE] == V_POLY ? "POLY" : "MONO", 5);   /* (no engine: how the part plays on the gear) */
+#else
         str_cpy(a, eng_abbr(ENGINES[eng_idx(t->eng_req)]->name), 5);
+#endif
         mo_textc(a, cx, 41, dim);
         mo_fill(x0 + 3, 50, 13, 9, ink);                /* the pattern playing; the next one dashed */
         mo_text(chip, x0 + 4, 51, MO_BG);
@@ -3358,13 +3882,28 @@ static void mo_stage_head(void)
         uz_add(UZ_G_HEAD, UZ_TEMPO, 0, 0, mo_tw(b) + 10, 9, -1, -1, 0, "TEMPO", b);
 #endif
     }
+#if TESSERA_MIDI_ONLY
+    if (!msg && hold < 0 && tm_master_off_neutral()) {  /* MASTER KNOB's value off 0: "M-40", after the tempo */
+        int32_t v = tm_master_value(tm_master_dest());
+        b[0] = 'M';
+        b[1] = '+';
+        fmt_int(b + (v > 0 && tm_master_dest() == TMM_ENERGY ? 2 : 1), v);
+        mo_text(b, 31, 1, MO_HOT);
+    }
+#endif
     if (!msg && !lit) {                                 /* (a message: in the engine's place too; overload: the dots) */
+#if TESSERA_MIDI_ONLY
+        sound_name(TSEL, b);                            /* (no engine: the selected track's channel) */
+#else
         str_cpy(b, eng_abbr(ENGINES[TSEL->eng_req % NENGINES]->name), 8);
+#endif
 #if CORE_TRACKS > 4
         if (right > 118) right = 118;
-        if (UI_BASE) {                                  /* tracks 5..8: their bank, inverted, after the engine (mo_head) */
-            right -= mo_tw("5-8") + 4;
-            mo_inv("5-8", right + 3, 1);
+        if (UI_BASE || TESSERA_MIDI_ONLY) {             /* tracks 5..8: their bank, inverted, after the engine (mo_head);
+                                                         * Tessera MIDI: 1-4 too, so the other bank is seen to be there */
+            const char *bk = UI_BASE ? "5-8" : "1-4";
+            right -= mo_tw(bk) + 4;
+            mo_inv(bk, right + 3, 1);
         }
         mo_textr(b, right, 1, MO_DIM);
 #else
@@ -3373,6 +3912,21 @@ static void mo_stage_head(void)
     }
     mo_head_line(9, hold);
 }
+#if TESSERA_MIDI_ONLY
+/* Tessera MIDI (no sound to draw): the shown tracks' notes, each under its column (1-4 or 5-8), a bar at the latest
+ * note's pitch (low at the bottom), c while it sounds or just started (a trigger's 10 ms still shows), dim after */
+static void mo_stage_wave(int32_t top, int32_t h, uint16_t c)
+{
+    for (uint32_t k = UI_BASE; k < UI_BASE + UI_NT; k++) {
+        uint32_t n = tm_act[k], f = tm_act_t[k];
+        int on = f || (tm_held[k][0] | tm_held[k][1] | tm_held[k][2] | tm_held[k][3]) != 0u;
+        if (!n) continue;
+        mo_fill((int32_t)(k - UI_BASE) * 30 + 3, top + h - 3 - (int32_t)((n - 1u) * (uint32_t)(h - 4) / 127u), 24, 2,
+                on ? c : MO_DIM);
+        if (f) tm_act_t[k] = (uint8_t)(f - 1u);
+    }
+}
+#else
 static void mo_stage_wave(int32_t top, int32_t h, uint16_t c)   /* the output, triggered on a rising zero crossing */
 {
     int16_t *snap = scope_snap;
@@ -3392,14 +3946,54 @@ static void mo_stage_wave(int32_t top, int32_t h, uint16_t c)   /* the output, t
         py = y;
     }
 }
+#endif
+#if CORE_TRACKS > 4
+#define MO_STAGE_WT 98                                  /* (8 tracks: the wave under the columns' numbers) */
+/* 8 tracks: each column's track number under it (T1..T4 or T5..T8: a one-ink palette tells the banks apart), the
+ * selected one ink */
+static void mo_stage_tnums(void)
+{
+    uint32_t k;
+    char b[3] = {'T', 0, 0};
+    for (k = 0; k < 4u; k++) {
+        b[1] = (char)('1' + UI_BASE + k);
+        mo_textc(b, (int32_t)k * 30 + 15, 90, UI_BASE + k == song.sel % NTRK ? MO_INK : MO_DIM);
+    }
+}
+#else
+#define MO_STAGE_WT 90
+#define mo_stage_tnums() ((void)0)
+#endif
+#if TESS_HAS_POINTER
+/* a project with nothing to play (no steps, no recording, no generator on any track), stopped: what to do next, in
+ * the panel's place (Cosmati audit G13) */
+static int mo_stage_empty(void)
+{
+    uint32_t k;
+    if (song.playing || stage.out) return 0;
+    for (k = 0; k < NTRK; k++)
+        if ((k < TESSERA_TRACKS && tessera.mode[k] != TESS_ENG_OFF) || !seq_is_empty(&trk[k]) ||
+            notes_have_recording(&trk[k]))
+            return 0;
+    mo_stage_tnums();                                   /* (the columns' numbers stay; the hint under them) */
+    mo_textc("PLAY, GENERATE", 64, 102, MO_INK);
+    mo_textc("OR OPEN A DEMO", 64, 112, MO_DIM);
+    return 1;
+}
+#else
+#define mo_stage_empty() 0
+#endif
 static void mo_stage_panel(void)
 {
     uint32_t sel = song.sel % NTRK, bits[4], i, n = 0, pcs = 0, root = 0, held = 0, l;
     uint8_t note[8];
     char b[40];
     const char *q;
+    if (mo_stage_empty())
+        return;
     if (drum_track(TSEL)) {                             /* a DRUM track: its lanes, lit as they hit */
-        mo_stage_wave(90, 12, MO_DIM);
+        mo_stage_tnums();
+        mo_stage_wave(MO_STAGE_WT, 102 - MO_STAGE_WT, MO_DIM);
         for (l = 0; l < NLANE; l++) {
             int32_t x = 1 + (int32_t)(l % 4u) * 30, y = 104 + (int32_t)(l / 4u) * 0;
             char ab[6];
@@ -3422,6 +4016,15 @@ static void mo_stage_panel(void)
             mo_text_s(b, 2, 102, 2, MO_HOT);
             return;
         }
+#if TESSERA_MIDI_ONLY
+        if (!d) {                                       /* (a HOME GEN knob) */
+            char gl[12], gv[16], gu[8];
+            tm_gen_cap(tmk_what(TSEL, ui.hot_col & 3u) - TMK_GENA, gl, gv, gu);
+            mo_text(gl, 2, 92, MO_DIM);
+            mo_text_s(gv, 2, 102, 2, MO_HOT);
+            return;
+        }
+#endif
     }
     fm1_irq_off();
     for (i = 0; i < 4u; i++) {
@@ -3429,15 +4032,17 @@ static void mo_stage_panel(void)
         held |= live_held[sel][i];
     }
     fm1_irq_on();
-    mo_stage_wave(90, 28, held ? MO_DIM : MO_INK);
+    mo_stage_wave(MO_STAGE_WT, 118 - MO_STAGE_WT, held ? MO_DIM : MO_INK);
     for (i = 0; i < 128u; i++)
         if ((bits[i >> 5] >> (i & 31u)) & 1u) {
             pcs |= 1u << (i % 12u);
             if (n < sizeof note) note[n] = (uint8_t)i;
             n++;
         }
-    if (!n)
+    if (!n) {                                           /* (nothing played: the columns' numbers; else the chord) */
+        mo_stage_tnums();
         return;
+    }
     q = micro_active(TSEL) ? 0 : chord_of(pcs, note[0] % 12u, &root);
     b[0] = 0;
     if (q) {
@@ -3472,6 +4077,10 @@ static uint32_t mo_stage_signature(void)
     }
     h = (h ^ song.sel ^ (uint32_t)song.rec << 4 ^ (uint32_t)song.playing << 8 ^ (uint32_t)song.g[G_BPM] << 12) * 16777619u;
     h = (h ^ stage.out ^ (uint32_t)(ui.bpm_t != 0) << 1 ^ (uint32_t)ui.hot_col << 2) * 16777619u;
+#if TESSERA_MIDI_ONLY
+    if (tm_master_off_neutral())                        /* (the header's M) */
+        h = (h ^ (uint32_t)(tm_master_value(tm_master_dest()) + 200) ^ tm_master_dest() << 10) * 16777619u;
+#endif
     if (ui.msg_t)
         h = str_hash(h, ui.msg);
     if (stage.out) {
@@ -3601,6 +4210,110 @@ static void mo_strip(uint32_t k, const char *nm, uint32_t lvl, int32_t pan, uint
     else mo_circ(14, 84, 3, dim);
     cv_blit((uint32_t)CARD_X(k - UI_BASE) - 2u, PV_STRIP_TOP);   /* (8 tracks: its place in the bank) */
 }
+#if TESS_SCR_COUNT > 1
+/* MIXER as the selected track's channel inspector (the plugin's EXPANDED: the TRACKS screen has every track's strip;
+ * Cosmati audit I1), 120 x 89 cells under the header: its name; LEVEL a large dial with its dB and the meter, PAN a
+ * dial; MUTE and SOLO large; its FX sends (one in CHAIN, three in SPLIT) as bars, its FX inserts by name; along the
+ * bottom the buses' returns (the master FX slots: type, MIX). KNOB 1..4 LEVEL, PAN, SEND 1, SEND 2 (the knob just
+ * turned: its value inverted). Zones: LEVEL, PAN and the sends turn, MUTE and SOLO click */
+static void mo_inspect(uint32_t k, int32_t meter)
+{
+    const track_t *t = &trk[k];
+    uint32_t mute = t->p[P_MUTE] != 0u, solo = (track_solo >> k) & 1u, lvl = (uint32_t)t->p[P_LEVEL] & 127u, i;
+    uint32_t ns = song.g[G_FXMODE] ? FX_SLOTS : 1u, hot = ui.hot_t ? ui.hot_col + 1u : 0u, s;
+    int32_t pan = clamp(t->p[P_PAN], -64, 63), h;
+    uint16_t ink = MO_TRK(k), dim = mo_tdim(k);
+    const char *unit;
+    char b[24], tn[4] = {'T', (char)('1' + k), 0, 0};
+#if TESS_HAS_POINTER
+    uz_begin(UZ_G_STRIPS);
+    uz_add(UZ_G_STRIPS, UZ_LEVEL, 2, 11 + 10, 36, 40, -1, -1, (int32_t)k, tn, "LEVEL");
+    uz_add(UZ_G_STRIPS, UZ_PAN, 46, 11 + 12, 26, 38, -1, -1, (int32_t)k, tn, "PAN");
+    uz_add(UZ_G_STRIPS, UZ_MUTE, 78, 11 + 12, 40, 12, -1, -1, (int32_t)k, tn, "MUTE");
+    uz_add(UZ_G_STRIPS, UZ_SOLO, 78, 11 + 27, 40, 12, -1, -1, (int32_t)k, tn, "SOLO");
+    for (i = 0; i < ns; i++)
+        uz_add(UZ_G_STRIPS, UZ_LEVEL, 2, 11 + 54 + (int32_t)i * 7, 58, 7, (int32_t)i, -1, (int32_t)k, tn,
+               ns > 1u ? (i ? i == 1u ? "SEND 2" : "SEND 3" : "SEND 1") : "FX SEND");
+#endif
+    for (s = 0; s < 2u; s++) {                          /* (in two halves: the canvas holds 240 x 120) */
+        cv_begin(240, 89, MO_BG);
+        cv_oy = -89 * (int32_t)s;
+        b[0] = (char)('1' + k), b[1] = 0;                   /* its number and sound */
+        mo_invc(b, 3, 1, ink);
+        trk_short_name(k, b);
+        mo_text(b, 12, 1, ink);
+        mo_hl(0, 9, 120, dim);
+        mo_textc("LEVEL", 20, 12, MO_DIM);                  /* LEVEL, the meter */
+        mo_dial(20, 30, 11, (int32_t)lvl * 1000 / 127, mute ? dim : ink);
+        if (lvl) {
+            int32_t d = level_db_x10(lvl);
+            fmt_int(b, (d + (d < 0 ? -5 : 5)) / 10);
+            str_cpy(b + str_len(b), " DB", 4);
+        } else {
+            str_cpy(b, "OFF", sizeof b);
+        }
+        if (hot == 1u) mo_invc(b, 20 - mo_tw(b) / 2, 44, MO_HOT);
+        else mo_textc(b, 20, 44, ink);
+        mo_box(38, 17, 5, 25, dim);
+        h = meter * 23 / (TS_MH - 2);
+        if (h > 0) mo_fill(39, 41 - h, 3, h, ink);
+        mo_textc("PAN", 59, 12, MO_DIM);                    /* PAN */
+        mo_dial(59, 29, 8, (pan + 64) * 1000 / 127, ink);
+        if (pan) {
+            b[0] = pan < 0 ? 'L' : 'R';
+            fmt_int(b + 1, pan < 0 ? -pan : pan);
+        } else {
+            str_cpy(b, "C", sizeof b);
+        }
+        if (hot == 2u) mo_invc(b, 59 - mo_tw(b) / 2, 44, MO_HOT);
+        else mo_textc(b, 59, 44, ink);
+        if (mute) {                                         /* MUTE, SOLO */
+            mo_fill(78, 12, 40, 12, ink);
+            mo_textc("MUTE", 98, 15, MO_BG);
+        } else {
+            mo_box(78, 12, 40, 12, dim);
+            mo_textc("MUTE", 98, 15, dim);
+        }
+        if (solo) {
+            mo_fill(78, 27, 40, 12, ink);
+            mo_textc("SOLO", 98, 30, MO_BG);
+        } else {
+            mo_box(78, 27, 40, 12, dim);
+            mo_textc("SOLO", 98, 30, dim);
+        }
+        mo_hl(0, 52, 120, dim);
+        for (i = 0; i < ns; i++) {                          /* the sends */
+            int32_t y = 55 + (int32_t)i * 7, v = t->p[P_FXSEND + i];
+            b[0] = 'S', b[1] = (char)('1' + i), b[2] = 0;
+            mo_text(ns > 1u ? b : "FX", 2, y, MO_DIM);
+            mo_hl(16, y + 3, 30, dim);
+            if (v) mo_fill(16, y + 1, v * 30 / 127 < 1 ? 1 : v * 30 / 127, 5, ink);
+            fmt_int(b, v * 100 / 127);
+            if (hot == 3u + i) mo_invc(b, 48, y, MO_HOT);
+            else mo_text(b, 48, y, ink);
+        }
+        mo_text("INS", 66, 55, MO_DIM);                     /* the inserts, by name */
+        for (i = 0; i < FX_SLOTS; i++) {
+            uint32_t id = P_FXTYPE + i * FX_PARAMS;
+            param_format(&TP[id], t->p[id], b, &unit);
+            b[6] = 0;
+            mo_text(t->p[id] ? b : "--", 85, 55 + (int32_t)i * 7, t->p[id] ? ink : MO_DIM);
+        }
+        mo_hl(0, 76, 120, dim);                             /* the buses' returns: type, MIX as a bar */
+        for (i = 0; i < FX_SLOTS; i++) {
+            uint32_t id = G_MFXTYPE + i * FX_PARAMS;
+            int32_t x = 1 + (int32_t)i * 40, mx = song.g[id + 1u] * 12 / 127;
+            param_format(&GP[id], song.g[id], b, &unit);
+            b[4] = 0;
+            mo_text(song.g[id] ? b : "--", x, 79, song.g[id] ? MO_INK : MO_DIM);
+            mo_hl(x + 25, 82, 12, MO_DIM);
+            if (song.g[id] && mx) mo_fill(x + 25, 80, mx, 4, MO_INK);
+        }
+        cv_oy = 0;
+        cv_blit(0, PV_STRIP_TOP + 89u * s);
+    }
+}
+#endif
 /* under the strips: what the keys do here, a black key MUTE, a white key SOLO, E FILL (the GLO map has the rest);
  * then the GLO pages' tabs, MIXER the first */
 static void mo_mixer_foot(void)
@@ -3902,7 +4615,17 @@ static void mo_browser(uint32_t cur, uint32_t total)
                 str_cpy(b + str_len(b), total == 1u ? " SOUND" : " SOUNDS", 8);
                 if (right - mo_tw(b) < chip + 3)        /* (no room: the number) */
                     fmt_int(b, (int32_t)total);
+#if TESS_HAS_POINTER
+                if (br_find[0]) {                       /* FIND: its text, then the count, in ink */
+                    mo_ascii(a, br_find, sizeof a);
+                    mo_cut(b, a, (uint32_t)(right - chip - 4) / 6u > 4u ? (uint32_t)(right - chip - 4) / 6u - 4u : 1u);
+                    str_cpy(b + str_len(b), " ", 2);
+                    fmt_int(b + str_len(b), (int32_t)total);
+                }
+                mo_textr(b, right, 1, br_find[0] ? MO_INK : MO_DIM);
+#else
                 mo_textr(b, right, 1, MO_DIM);
+#endif
             }
         }
         mo_hl(0, 8, 120, MO_INK);
@@ -3971,10 +4694,12 @@ static void mo_browser(uint32_t cur, uint32_t total)
 #if TESS_HAS_POINTER
             uz_begin(UZ_G_PIC);                         /* (a LIST name or a sound: a click turns its knob to it; a
                                                          * sound's double-click also OK, tess_core.c) */
-            for (r = 0; r < 9 && first + (uint32_t)r < LM_N; r++)
-                if (first + (uint32_t)r != m)
-                    uz_cell(UZ_G_PIC, 0, 11 + r * 9, 45, 9, EN_K1, (int32_t)(first + (uint32_t)r) - (int32_t)m, -1, 0,
-                            "LIST", browser_list_name(first + (uint32_t)r));
+            uz_cell(UZ_G_PIC, 60, 0, 60, 9, -1, 0, -1, 0, "FIND", br_find);   /* (the count: a click types FIND, a
+                                                                         * box of the panel's, tess_core_zone_type) */
+            for (r = 0; r < 9 && first + (uint32_t)r < LM_N; r++)   /* (the list shown too: a click there turns
+                                                                     * nothing, rather than open LIST's card) */
+                uz_cell(UZ_G_PIC, 0, 11 + r * 9, 45, 9, EN_K1, (int32_t)(first + (uint32_t)r) - (int32_t)m, -1, 0,
+                        "LIST", browser_list_name(first + (uint32_t)r));
             for (r = -2; total && r <= 3; r++) {
                 int32_t n = (int32_t)at + r;
                 if (n < 0 || n >= (int32_t)total)
@@ -4184,8 +4909,17 @@ static void mo_song(void)
         int32_t x, bat, right;
         cv_begin(240, 120, MO_BG);
         cv_oy = -(int32_t)s * 120;
-        mo_fill(0, 0, mo_tw("SONG") + 3, 8, MO_INK);    /* the header */
-        x = mo_text("SONG", 1, 1, MO_BG) + 4;
+        x = 0;
+#if TESS_HAS_POINTER
+        mo_place(b);                                    /* (a front end: the place at the left, as mo_head) */
+        if (b[0]) {
+            mo_text(b, 1, 1, MO_DIM);
+            MO_HOOK_PLACE(b);
+            x = mo_tw(b) + 5;
+        }
+#endif
+        mo_fill(x, 0, mo_tw("SONG") + 3, 8, MO_INK);    /* the header */
+        x = mo_text("SONG", x + 1, 1, MO_BG) + 4;
 #if CORE_TRACKS > 4
         if (UI_BASE) {                                  /* tracks 5..8: their bank, inverted (as mo_head) */
             mo_inv("5-8", x, 1);
@@ -4219,7 +4953,11 @@ static void mo_song(void)
             if (jam_on)
                 mo_disc(right - mo_tw(b) - 5, 4, 2, MO_INK);
         } else {                                        /* else SONG's place among SEQ's pages (as mo_head) */
+#if TESS_HAS_POINTER
+            b[0] = 0;                                   /* (a front end: at the left already) */
+#else
             mo_place(b);
+#endif
             if (b[0]) {
                 mo_textr(b, right, 1, MO_DIM);
                 MO_HOOK_PLACE(b);
@@ -4299,7 +5037,7 @@ static void mo_slot_sound(void)
 {
     char nm[20];
     sound_name(TSEL, nm);
-    mo_sound_strip(PV_SOUND_Y - 20, ENGINES[eng_idx(TSEL->eng_req)]->name, nm);
+    mo_sound_strip(PV_SOUND_Y - 20, TM_ENG(ENGINES[eng_idx(TSEL->eng_req)]->name), nm);
 }
 /* the line over the page tabs (mo_foot draws it on row 109, which a slot or list page's foot, from row 110, leaves
  * out) */

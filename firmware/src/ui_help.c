@@ -19,6 +19,9 @@ enum {
     HP_BROWSE_LIST, HP_BROWSE_SOUND, HP_BROWSE_FAV, HP_BROWSE_ENGINE, HP_LIST_SOUND,
     HP_CORD_SRC, HP_CORD_MOD, HP_CORD_DST, HP_CORD_AMT, HP_MX_FROM, HP_MX_TO, HP_MX_MOD, HP_MX_OPEN,
     HP_SV_CLEAR, HP_FORM_CLEAR, HP_QUAD_COL, HP_AWAKE_A, HP_AWAKE_B, HP_POLY_RHY, HP_CONSTEL_SPEED,
+#if TESS_CH_SQ
+    HP_CH_STYPE, HP_CH_SINV,                            /* STEPS, OCT- held: a step's chord type, inversion (8 tracks) */
+#endif
     HP_FMOP,                                            /* FM6's operator pages: FP_R1 .. FP_OP from here */
     HP_FMVOICE = HP_FMOP + FP_OP + 1,                   /* .. the voice's: FP_PR1 .. FP_TRNSP */
     HP_FMFN = HP_FMVOICE + FP_TRNSP + 1 - FP_PR1,       /* .. the functions: FN_PBUP .. FN_ENGINE */
@@ -147,6 +150,13 @@ static const help_t HELP_PAGE[HP_COUNT] = {
     H_(HP_MX_MOD, "MATRIX MOD", "Which of the cell's mods, when it has more than one (its number in MODS)."),
     H_(HP_MX_OPEN, "MATRIX OPEN", "OCT+ opens that mod in MODS, to change it."),
     /* GEN, EVOLVE, FORM: the knobs that are no setting */
+#if TESS_CH_SQ
+    H_(HP_CH_STYPE, "STEP CHORD TYPE", "The chord type this step's strike plays (any HIT but HOLD, whatever MOVE BY "
+                                       "says): AUTO the chord's own, else any CHRD, 9TH or DIM say, on the same root. "
+                                       "STEPS, OCT- held."),
+    H_(HP_CH_SINV, "STEP INVERSION", "How many times this step's chord has its lowest note moved an octave up: ROOT none, "
+                                     "INV1 to INV3. STEPS, OCT- held."),
+#endif
     H_(HP_SV_CLEAR, "STEP EVOLVE CLEAR", "Turn: the steps play as written again; the next round starts afresh. REC "
                                          "held instead keeps the changes playing: they become the steps (EDIT held "
                                          "undoes it)."),
@@ -412,6 +422,12 @@ static void help_find(uint32_t k)
     help.name = 0;
     k &= 3u;
     help_tr = song.sel;
+#if TESSERA_MIDI_ONLY
+    if (!ui.home && page_tx(pg, k) != 0xFFu) {         /* (Tessera's own setting on a page: params.c page_tx) */
+        help.pid = (uint16_t)PID_TESS(page_tx(pg, k));
+        return;
+    }
+#endif
     if (!help_inner && list_help_row(&lp, &ls)) {       /* a list (SCL, VOICE ..): KNOB 1 the row, KNOB 2 its value */
         if (k == 1u) {                                  /* (the row's own help, as its page has it) */
             uint8_t was = ui.page;
@@ -453,13 +469,17 @@ static void help_find(uint32_t k)
     if (pg->scope == SC_TRK) {                          /* MIXER: KNOB k track k's LEVEL, OCT- held its PAN */
         help.pid = (uint16_t)PID_TRACK(oct_dn_only() ? P_PAN : P_LEVEL);
         help_tr = k;
+#if TESS_SCR_COUNT > 1 && MELODEE_LOOK
+        if (mix_inspect())                              /* (the inspector: the selected track's LEVEL, PAN, SENDs) */
+            help.pid = (uint16_t)PID_TRACK(MIX_ID[k & 3u]), help_tr = song.sel;
+#endif
         return;
     }
     if (pg->graph == GR_PATGRID) {                      /* PATTERNS: KNOB k track k's */
         help_named(HP_PATTERNS, "T1 ", k);
         return;
     }
-    if (pg->graph == GR_SONG || pg->graph == GR_BROWSE) {   /* (PRESETS as VOICE's Sound row: its own) */
+    if (pg->graph == GR_SONG || (!TESSERA_MIDI_ONLY && pg->graph == GR_BROWSE)) {   /* (PRESETS as VOICE's Sound row: its own) */
         help_hp(help_inner ? HP_LIST_SOUND : (pg->graph == GR_SONG ? HP_SONG_SECTION : HP_BROWSE_LIST) + k);
         return;
     }
@@ -471,14 +491,14 @@ static void help_find(uint32_t k)
         help_hp(HP_SCALE_FAV);
         return;
     }
-    if ((pg->scope == SC_FM6 || pg->scope == SC_FMOP) && pg->graph != GR_FMSTORE) {   /* (FM6's patch, functions) */
+    if (!TESSERA_MIDI_ONLY && (pg->scope == SC_FM6 || pg->scope == SC_FMOP) && pg->graph != GR_FMSTORE) {   /* (FM6's patch, functions) */
         uint32_t id = pg->id[k];
         if (id == 0xFFu) help_unused(k);
         else if (pg->scope == SC_FMOP) help_named(HP_FMOP + id % (FP_OP + 1u), "OP1 ", fm6_opsel % 6u);
         else help_hp(id >= FP_SIZE ? HP_FMFN + (id - FP_SIZE) % FM6_NFN : HP_FMVOICE + (id - FP_PR1) % (HP_FMFN - HP_FMVOICE));
         return;
     }
-    if (pg->scope == SC_ORACLE) {                       /* ORACLE's patch (oracle_pages.c views) */
+    if (!TESSERA_MIDI_ONLY && pg->scope == SC_ORACLE) {                       /* ORACLE's patch (oracle_pages.c views) */
         if (pg->id[k] >= OV_COUNT) help_unused(k);
         else help_hp(HP_ORACLE + pg->id[k]);
         return;
@@ -544,8 +564,13 @@ static void help_find(uint32_t k)
     }
     if (pg->graph == GR_ENTRIES) {                     /* (the project's: ENTRIES, DWELL, STYLE, FADE; OCT- held the ROLEs) */
         if (entries_layer_on()) {
+#if TESSERA_MIDI_ONLY
+            help.pid = (uint16_t)PID_TESS(k ? TX_ET_CELLA + k - 1u : TX_ET_ROLE);   /* (the selected track's) */
+            help_tr = song.sel;
+#else
             help.pid = (uint16_t)PID_TESS(TX_ET_ROLE);
             help_tr = k;
+#endif
         } else
             help.pid = (uint16_t)PID_TESS(k == 3u ? TX_ET_FADE : k == 2u ? TX_ET_STYLE : k ? TX_ET_DWELL : TX_ET_AMOUNT);
         return;
@@ -567,6 +592,19 @@ static void help_find(uint32_t k)
     else if (pg->graph == GR_TWEAK) x = TW[k];
     else if (pg->graph == GR_TWEAK2) x = TW2[k];
     else if (pg->graph == GR_NOTELEN) x = NL[k];
+#if TESS_CH_NOTES
+    else if (pg->graph == GR_CHCARDS) x = k == 3u ? TX_CH_ULEN : TX_CH_PROG;
+#if TESS_CH_SQ
+    else if (pg->graph == GR_CHSTEPS && chs_layer_on() && (k == 1u || k == 2u)) {
+        help_hp(k == 1u ? HP_CH_STYPE : HP_CH_SINV);
+        return;
+    } else if (pg->graph == GR_CHSTEPS && chs_layer_on() && k == 3u) {
+        help_unused(k);
+        return;
+    }
+#endif
+    else if (pg->graph == GR_CHSTEPS) x = k == 3u ? TX_CH_ODEG : TX_CH_SLEN;
+#endif
     else if (pg->graph == GR_TIMING && tm_layer_on()) x = k > 1u ? 0xFFu : k ? TX_SUB_SPLIT_HOW : TX_SUB_SPLIT;
     else if (pg->graph == GR_TIMING) x = k == 3u ? TX_SUB_HUMAN : k == 2u ? TX_SUB_SHAPE : k ? TX_SUB_CHANCE : TX_SUB_RATCH;
     else if (pg->graph == GR_ENERGY && en_layer_on()) x = k ? 0xFFu : TX_EN_DEPTH;

@@ -254,11 +254,23 @@ static void gen_morph_tick(gen_morph_t *g, const gen_clock_t *clk, uint32_t *rnd
 /* Grids: the chance (0..255) of part `part`'s hit on step `step` (0..31, 32nds) at x, y: the four patterns around the
  * point blended by where it sits between them (Grids' ReadDrumMap and U8Mix) */
 static uint32_t gen_grids_mix(uint32_t a, uint32_t b, uint32_t bal) { return (a * (255u - bal) + b * bal) >> 8; }
-static uint32_t gen_grids_level(uint32_t step, uint32_t part, uint32_t x, uint32_t y)
+#if TESS_ATLAS_BANKS
+#include "gen_atlas_banks.h"
+/* the map BANK picks: Grids' own (ALL), else the genre's */
+static const uint8_t (*gen_grids_map(const gen_grids_t *g))[96]
 {
+    return g->bank && g->bank < GEN_AB_N ? GEN_ATLAS_BANK[g->bank - 1u] : GEN_GRIDS_NODE;
+}
+#else
+#define gen_grids_map(g) GEN_GRIDS_NODE
+#endif
+static uint32_t gen_grids_level(const gen_grids_t *g, uint32_t step, uint32_t part)
+{
+    const uint8_t (*n)[96] = gen_grids_map(g);
+    uint32_t x = g->x, y = g->y;
     uint32_t i = x >> 6, j = y >> 6, fx = (x << 2) & 0xFFu, fy = (y << 2) & 0xFFu, o = part * 32u + (step & 31u);
-    uint32_t a = GEN_GRIDS_NODE[i * 5u + j][o], b = GEN_GRIDS_NODE[(i + 1u) * 5u + j][o];
-    uint32_t c = GEN_GRIDS_NODE[i * 5u + j + 1u][o], d = GEN_GRIDS_NODE[(i + 1u) * 5u + j + 1u][o];
+    uint32_t a = n[i * 5u + j][o], b = n[(i + 1u) * 5u + j][o];
+    uint32_t c = n[i * 5u + j + 1u][o], d = n[(i + 1u) * 5u + j + 1u][o];
     return gen_grids_mix(gen_grids_mix(a, b, fx), gen_grids_mix(c, d, fx), fy);
 }
 /* Grids: steps in its bar: 32 (Grids' own 32nds) when the track's division makes 32 a bar, else 16 (its 16ths) */
@@ -274,7 +286,7 @@ static uint32_t gen_grids_thr(const gen_grids_t *g, uint32_t part)
 /* Grids: part `part`'s chance on step `step` of its bar (steps of them) plus the bar's push (none: push 0) */
 static uint32_t gen_grids_lv(const gen_grids_t *g, uint32_t step, uint32_t steps, uint32_t part, const uint8_t *push)
 {
-    uint32_t lv = gen_grids_level(step * (32u / steps), part, g->x, g->y), u = push ? push[part] : 0u;
+    uint32_t lv = gen_grids_level(g, step * (32u / steps), part), u = push ? push[part] : 0u;
     return lv < 255u - u ? lv + u : 255u;
 }
 /* 1 = part `part` hits on step `step` of its bar (steps of them): the map's chance plus the bar's push (push 0: none)
@@ -297,7 +309,7 @@ static int gen_grids_hit(const gen_grids_t *g, uint32_t step, uint32_t steps, ui
         if (lv[p] > gen_grids_thr(g, p)) return 0;            /* (the kick or the snare plays) */
     }
     for (p = 0; p < 2u; p++)                                  /* (a step the map offers nothing: no near miss) */
-        if (gen_grids_level(step * (32u / steps), p, g->x, g->y) && lv[p] + win > gen_grids_thr(g, p)) return 1;
+        if (gen_grids_level(g, step * (32u / steps), p) && lv[p] + win > gen_grids_thr(g, p)) return 1;
     return 0;
 }
 
@@ -309,7 +321,12 @@ static const uint8_t GEN_GRIDS_NOTE[GEN_GRIDS_PARTS] = {36, 38, 42, 45};
 static const uint8_t GEN_GRIDS_P4_NOTE[GEN_GRIDS_P4_N] = {45, 39, 46, 37, 56};
 static uint32_t gen_grids_note(const gen_grids_t *g, uint32_t p)
 {
-    return p == GEN_GRIDS_TOM ? GEN_GRIDS_P4_NOTE[g->part4 % GEN_GRIDS_P4_N] : GEN_GRIDS_NOTE[p % GEN_GRIDS_PARTS];
+    if (p == GEN_GRIDS_TOM) return GEN_GRIDS_P4_NOTE[g->part4 % GEN_GRIDS_P4_N];
+#if TESS_ATLAS_BANKS
+    if (p == 1u && g->bank && g->bank < GEN_AB_N) return GEN_AB_SNARE[g->bank - 1u];   /* (the bank's snare lane: SD,
+                                                                                        * RIM or CLAP) */
+#endif
+    return GEN_GRIDS_NOTE[p % GEN_GRIDS_PARTS];
 }
 static void gen_grids_tick(gen_grids_t *g, const gen_clock_t *clk, uint32_t *rnd, gen_out_t *out)
 {
@@ -318,7 +335,7 @@ static void gen_grids_tick(gen_grids_t *g, const gen_clock_t *clk, uint32_t *rnd
     if (!cur)
         for (p = 0; p < 3u; p++)
             g->perturb[p] = (uint8_t)(g->chaos ? (gen_rnd(rnd, 256u) * ((uint32_t)g->chaos * 255u / 100u >> 2)) >> 8 : 0u);
-    out->cv = (int16_t)(gen_grids_level(cur * (32u / steps), 0u, g->x, g->y) * 32767u / 255u);   /* the kick's chance */
+    out->cv = (int16_t)(gen_grids_level(g, cur * (32u / steps), 0u) * 32767u / 255u);   /* the kick's chance */
     for (p = 0; p < GEN_GRIDS_PARTS; p++) {
         int acc;
         if (!gen_grids_hit(g, cur, steps, p, g->perturb, &acc)) continue;
@@ -904,12 +921,24 @@ static uint32_t gen_chord_degree(const gen_chord_t *g, uint32_t i)
     uint32_t p = g->prog < GEN_CH_PROGS ? g->prog : 0u, k = (i + g->rot) % gen_chord_len(g);
     return (p == GEN_CH_WALK ? g->walk[k] : p == GEN_CH_USER ? g->user[k] : GEN_CH_PROG[p][k]) % 7u;
 }
+/* chord i's quality (0: AUTO, the track's SCL CHORD; else a CHRD): USER's own, where the build keeps one */
+#if TESS_CH_QUAL
+static uint32_t gen_chord_quality(const gen_chord_t *g, uint32_t i)
+{
+    return g->prog == GEN_CH_USER ? g->uq[(i + g->rot) % gen_chord_ulen(g)] : 0u;
+}
+#else
+#define gen_chord_quality(g, i) 0u
+#endif
 /* USER's progression, a key at a time (first: a new one): degree deg (0..6) the next chord, up to eight; 1 taken, 0
  * full (the eighth already in) */
 static int gen_chord_user_add(gen_chord_t *g, uint32_t deg, int first)
 {
     if (first) g->ulen = 0;
     if (g->ulen >= GEN_CH_USER_N) return 0;
+#if TESS_CH_QUAL
+    g->uq[g->ulen] = 0;                                 /* (AUTO: the track's CHRD) */
+#endif
     g->user[g->ulen++] = (uint8_t)(deg % 7u);
     g->rot = 0;                                         /* (the progression from its first chord, as played in) */
     return 1;
@@ -934,7 +963,8 @@ static void gen_chord_fill(gen_chord_t *g, uint32_t seed)
 static void gen_chord_start(gen_chord_t *g) { g->n = 0; }
 /* Chord pad: a strike on the chord's first step (HOLD: held to its end), on every beat (BEAT) or every step (STEP);
  * OFF BEAT a stab on each beat's "and", halfway between the beats (a triplet beat: its last third; steps of a beat or
- * longer: every second step), for the step's GATE. The note: the chord's degree (tessera.c makes the chord); the
+ * longer: every second step), for the step's GATE. The chops (8-track builds): DOUBLE the "and" and the 16th after it,
+ * BUBBLE every 16th but the beat's (an organ bubble), the "and" louder; steps of an 8th or longer: OFF BEAT's. The note: the chord's degree (tessera.c makes the chord); the
  * first strike of a chord louder. The CV: the degree */
 static void gen_chord_tick(gen_chord_t *g, const gen_clock_t *clk, gen_out_t *out)
 {
@@ -946,10 +976,17 @@ static void gen_chord_tick(gen_chord_t *g, const gen_clock_t *clk, gen_out_t *ou
     g->idx = (uint8_t)i;
     g->deg = (uint8_t)deg;
     if (g->hit == GEN_CH_OFF) out->gate = (uint8_t)(in % off == (off + 1u) / 2u);
+#if TESS_CHOPS
+    else if (g->hit == GEN_CH_DOUBLE)                   /* (the "and" and the 16th after it; 8th steps: the "and") */
+        out->gate = (uint8_t)(in % off == (off + 1u) / 2u || (beat >= 4u && in % beat == beat / 2u + 1u));
+    else if (g->hit == GEN_CH_BUBBLE)                   /* (every 16th but the beat's; 8th steps: the "and") */
+        out->gate = (uint8_t)(beat >= 4u ? in % beat != 0u : in % off == (off + 1u) / 2u);
+#endif
     else out->gate = (uint8_t)(!in || g->hit == GEN_CH_STEP || (g->hit == GEN_CH_BEAT && !(in % beat)));
     g->hold = (uint16_t)(g->hit == GEN_CH_HOLD ? len : g->hit == GEN_CH_BEAT ? (len - in < beat ? len - in : beat) : 0u);
     {                                                   /* (the strike's place, for MOVE WHEN) */
-        uint32_t per = g->hit == GEN_CH_STEP ? 1u : g->hit == GEN_CH_BEAT ? beat : g->hit == GEN_CH_OFF ? off : len;
+        uint32_t per = g->hit == GEN_CH_STEP ? 1u : g->hit == GEN_CH_BEAT ? beat :
+                       (TESS_CHOPS ? g->hit >= GEN_CH_OFF : g->hit == GEN_CH_OFF) ? off : len;
         uint32_t spb = clk->steps_per_bar ? clk->steps_per_bar : 16u;
         g->sk = (uint8_t)(g->n % spb / per);
         g->sn = (uint8_t)(spb / per);
@@ -957,6 +994,11 @@ static void gen_chord_tick(gen_chord_t *g, const gen_clock_t *clk, gen_out_t *ou
         g->bar = (uint8_t)(g->n / spb);
     }
     out->note = (uint8_t)deg;
+#if TESS_CHOPS
+    if (g->hit >= GEN_CH_DOUBLE)                        /* (the "and" leads; the chop's others softer) */
+        out->vel = (uint8_t)(in % off == (off + 1u) / 2u ? 100u : g->hit == GEN_CH_DOUBLE ? 78u : 70u);
+    else
+#endif
     out->vel = (uint8_t)(in && !(g->hit == GEN_CH_OFF && in < off) ? 84u : 104u);
     out->cv = (int16_t)(deg * 32767u / 6u);
     g->n++;
@@ -1044,11 +1086,13 @@ static void gen_chord_save(const gen_chord_t *g, gen_sec_t *s)
 {
     s->reg = (uint16_t)((g->walk[0] & 7u) | (g->walk[1] & 7u) << 3 | (g->walk[2] & 7u) << 6 | (g->walk[3] & 7u) << 9 |
                         (g->rot & 7u) << 12);
-    s->p0 = (uint8_t)((g->prog & 7u) | (g->bars & 3u) << 3 | (g->hit & 3u) << 5);
+    s->p0 = (uint8_t)((g->prog & 7u) | (g->bars & 3u) << 3 | (GEN_CH_SAVED(g->hit) & 3u) << 5 |
+                      GEN_CH_CHOP(g->hit) << 7);   /* (a chop: the 2 bits another firmware plays, bit 7 set) */
 }
 static void gen_chord_load(gen_chord_t *g, const gen_sec_t *s)
 {
     uint32_t p = s->p0 & 7u, h = (s->p0 >> 5) & 3u;
+    if (TESS_CHOPS && (s->p0 >> 7)) h = h == GEN_CH_OFF ? GEN_CH_DOUBLE : h == GEN_CH_STEP ? GEN_CH_BUBBLE : h;   /* (a chop) */
     for (uint32_t i = 0; i < GEN_CH_WALK_N; i++) g->walk[i] = (uint8_t)(((s->reg >> (3u * i)) & 7u) % 7u);
     g->rot = (uint8_t)((s->reg >> 12) & 7u);
     g->prog = (uint8_t)(p < GEN_CH_PROGS ? p : GEN_CH_POP);

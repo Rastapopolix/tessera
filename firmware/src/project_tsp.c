@@ -19,6 +19,64 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
        TSP_ENERGY, TSP_DEV, TSP_TRANSP, TSP_TUNE, TSP_SOUND, TSP_CHAIN, TSP_ENTRY, TSP_PLAN, TSP_PERF, TSP_HOLD,
        TSP_CCN, TSP_FKEY, TSP_SPLIT, TSP_FMODE, TSP_PGEN, TSP_DMAP, TSP_EORDER, TSP_USCALE, TSP_SDIR, TSP_MHOLD,
        TSP_STRUM, TSP_BUS, TSP_MVCA, TSP_MDEPTH, TSP_MHCLK, TSP_QLINK, TSP_SECPC, TSP_CHMOVE,
+#if TESS_CH_QUAL
+       TSP_CHQUAL,
+#endif
+#if CORE_TRACKS > 4
+       TSP_EGRID = 51,                                /* (50: TSP_CHQUAL, ROADMAP's claim) */
+#endif
+#if TESS_ATLAS_BANKS
+       TSP_ABANK = 52,
+#endif
+#if TESS_FLOURISH
+       TSP_FLOUR = 53,
+#endif
+#if TESS_CHOPS
+       TSP_CHOP = 54,
+#endif
+#if TESS_FR_KICKS
+       TSP_FKICK = 55,
+#endif
+#if TESS_GEN_FIT
+       TSP_GFIT = 56,
+#endif
+#if CORE_TRACKS > 4
+       TSP_MX32 = 57,
+#endif
+#if TESS_BUS_CD
+       TSP_BUSCD = 58,
+#endif
+#if TESS_CH_NOTES
+       TSP_CHOFS = 59,
+       TSP_CHSTEP = 60,
+#endif
+#if TESS_CH_SQ
+       TSP_CHSQI = 62,                                /* MOVE BY STEPS' chord type and inversion a step (the 8-track builds) */
+#endif
+#if TESS_MIDI_FX                                        /* (Cosmati, the Daisy: an EXT track's CH SPREAD, routing, MODULAR;
+                                                         * the highest last: TSP_PARTS follows it) */
+       TSP_TMVOX = 61,                                /* Tessera MIDI's voices: SPREAD, BASS, CH SPREAD, COUNT, BASS CH */
+       TSP_ROUTE = 65,                                /* .. and the routing: every track's, as tessera.rt (B5) */
+#endif
+#if TESS_DLANES
+       TSP_DLANE = 63,                                /* .. and the drum lanes: every track's 8, as tessera.dl */
+#endif
+#if TESS_ARP_X
+       TSP_ARP = 64,                                  /* the arp's own: every track's, as tessera.ar (the 8-track builds) */
+#endif
+#if TESSERA_MIDI_ONLY
+       TSP_CROW = 66,                                 /* .. and crow's outputs and inputs, the project's: tessera.crow */
+       TSP_DXTRA = 67,                                /* .. and the extra drum pads X1..X4: every track's, as tessera.dx */
+       TSP_SCENE = 68,                                /* .. and the scenes (GLO > SCENES), the project's: tessera.sc .. */
+#endif
+#if TESS_MIDI_FX
+       TSP_MODX = 69,                                 /* .. and FX > MODULAR's CCs: every track's, as tessera.md_cc */
+       TSP_SCENEX = 70,                               /* .. and the scenes' other values: tessera.sc_ex, sc_xset */
+#if !TESSERA_MIDI_ONLY
+       TSP_SCENEC = 71,                               /* Cosmati's and the Daisy's scenes: A, B, XFADE, stored; each track's
+                                                       * LEVEL, PAN, SEND 1..3 (sc_ex); the MACROs (sc_mc); sc_xset */
+#endif
+#endif
        TSP_PARTS };   /* (TSP_SUB: each track's SHAPE; none: EVEN;
                                               * TSP_MIDI: each track's MIDI OUT channel; none: AUTO; TSP_KEY: KEY LINK; none: OWN;
                                               * TSP_SEED: each track's SOURCE, then each one's KEEP; none: OFF, FREE;
@@ -77,7 +135,43 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
                                               * TSP_SECPC: MIDI OUT's SECTION PC, a byte (bit k: track k ON), written
                                               * only when one is ON; none: OFF, as before;
                                               * TSP_CHMOVE: each track's CHORD MOVE WHEN, then each one's BY, written
-                                              * only when one WHEN is not OFF; none: OFF, +2 ST */
+                                              * only when one WHEN is not OFF; none: OFF, +2 ST;
+                                              * TSP_CHQUAL (an 8-track build's only: the FM-1 skips it): each
+                                              * track's CHORD USER qualities, GEN_CH_USER_N bytes a track (0 AUTO,
+                                              * else a CH_*), written only when one is not AUTO; none: AUTO;
+                                              * TSP_EGRID (an 8-track build's only: the FM-1 skips it): ENTRIES'
+                                              * arrangement grid, FORM letter A, B, C's cells as a u16 each (2 bits
+                                              * a track, entries.c ET_G_*), written only when one is not AUTO;
+                                              * none: every cell AUTO;
+                                              * TSP_ABANK (an 8-track build's only: the FM-1 skips it): each
+                                              * track's ATLAS BANK, a byte (gen.h GEN_AB_*), written only when one
+                                              * is not ALL; none: ALL;
+                                              * TSP_FKICK (an 8-track build's only: the FM-1 skips it): each track's
+                                              * FOLLOW RHYTHM KICK, 1 or 0, written only when one is; the FMODE part
+                                              * and XTRK keep SOURCE for it; none: as they have it;
+                                              * TSP_FLOUR (an 8-track build's only: the FM-1 skips it): FLOURISH,
+                                              * every track's WHERE, then every track's WHAT, then every track's HEAT
+                                              * (a byte each: tessera.fl_*), written only when one WHERE is not OFF;
+                                              * none: OFF;
+                                              * TSP_CHOP (an 8-track build's only: the FM-1 skips it): each track's
+                                              * CHORD HIT when a chop (gen.h GEN_CH_DOUBLE, BUBBLE), else 0, written
+                                              * only when one is; the TRACKS part keeps what others play (OFFBEAT,
+                                              * STEP); none: as that part has it;
+                                              * TSP_GFIT (an 8-track build's only: the FM-1 skips it): every track's
+                                              * LANE, then every track's RANGE (a byte each: tessera.gn_*), written
+                                              * only when one is not 0; none: ALL, OFF;
+                                              * TSP_CHOFS (an 8-track build's only: the FM-1 skips it, and plays +1 ST,
+                                              * CHMOVE's stand-in): CHORD MOVE BY NOTES, every track's 1 when its BY is
+                                              * NOTES, then every track's IN (0 ST, 1 DEG), then each track's four
+                                              * offsets + 12 (0..24), written only when one is set; none: no NOTES,
+                                              * offsets 0;
+                                              * TSP_MX32 (an 8-track build's only: the FM-1 skips it, and its mods 17..32
+                                              * with it): mods 17..32's HOLD mask (u16, bit i: mod 17 + i), their SCALE
+                                              * mask (u16), their HOLD clocks (CORD_HCLK_BYTES nibbles, as TSP_MHCLK),
+                                              * written only when one of them is HOLD or SCALE; none: neither;
+                                              * TSP_BUSCD (an 8-track build's only: the FM-1 skips it, and the mods
+                                              * into and out of BUS C, D with it): BUS C's MODE, LAG, then D's, as
+                                              * TSP_BUS's, written only when one is not SUM, OFF; none: SUM, OFF */
 _Static_assert(TSP_ORACLE == 21 && TSP_ENERGY == 22 && TSP_DEV == 23 && TSP_TRANSP == 24 && TSP_TUNE == 25 &&
                TSP_SOUND == 26 && TSP_CHAIN == 27 && TSP_ENTRY == 28 && TSP_PLAN == 29 && TSP_PERF == 30 &&
                TSP_HOLD == 31 && TSP_CCN == 32 && TSP_FKEY == 33 && TSP_SPLIT == 34 && TSP_FMODE == 35 &&
@@ -86,7 +180,72 @@ _Static_assert(TSP_ORACLE == 21 && TSP_ENERGY == 22 && TSP_DEV == 23 && TSP_TRAN
                TSP_MVCA == 44 && TSP_MDEPTH == 45 && TSP_MHCLK == 46 && TSP_QLINK == 47 &&
                TSP_SECPC == 48 && TSP_CHMOVE == 49,
                "the parts' numbers are stored: never renumbered");
-#if MELODEE_FLASH
+#if TESS_CH_QUAL
+_Static_assert(TSP_CHQUAL == 50, "the parts' numbers are stored: never renumbered");
+#define TSP_CHQUAL_BYTES (TESSERA_TRACKS * GEN_CH_USER_N)
+_Static_assert(TSP_CHQUAL_BYTES <= 255u, "TSP_PLAIN's at: a byte");
+#endif
+#if CORE_TRACKS > 4
+_Static_assert(TSP_EGRID == 51 && sizeof tessera.et_grid == 6u, "the parts' numbers are stored: never renumbered");
+#endif
+#if TESS_ATLAS_BANKS
+_Static_assert(TSP_ABANK == 52 && TESSERA_TRACKS <= 255u, "the parts' numbers are stored: never renumbered");
+#endif
+#if TESS_FLOURISH
+_Static_assert(TSP_FLOUR == 53 && 3u * TESSERA_TRACKS <= 255u, "the parts' numbers are stored: never renumbered");
+#endif
+#if TESS_CHOPS
+_Static_assert(TSP_CHOP == 54 && GEN_CH_HITS == 6u, "the parts' numbers are stored: never renumbered");
+#endif
+#if TESS_CH_NOTES
+_Static_assert(TSP_CHOFS == 59 && TSP_CHSTEP == 60 && (2u + TESS_CH_SLEN) * TESSERA_TRACKS <= 255u, "the parts' numbers are stored: never renumbered");
+#endif
+#if TESS_MIDI_FX
+_Static_assert(TSP_TMVOX == 61 && 5u * TESSERA_TRACKS <= 255u, "the parts' numbers are stored: never renumbered");
+_Static_assert(TSP_ROUTE == 65 && sizeof tessera.rt == 12u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
+#define TSP_ROUTE_LEN (sizeof tessera.rt + 3u * CORD_MAX)  /* (the routing, then each mod's CC TYPE, channel, NRPN high) */
+_Static_assert(TSP_MODX == 69 && sizeof tessera.md_cc + sizeof tessera.md_fine + sizeof tessera.md_gate == 4u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
+#if !TESSERA_MIDI_ONLY
+#define TSP_SCENEC_LEN (4u + sizeof tessera.sc_ex + sizeof tessera.sc_mc + 1u)
+_Static_assert(TSP_SCENEC == 71 && TSP_SCENEC_LEN == 4u + 6u * TESS_SC_N * TESSERA_TRACKS + 4u * TESS_SC_N + 1u,
+               "the parts' numbers are stored: never renumbered");
+#endif
+#endif
+#if TESSERA_MIDI_ONLY
+_Static_assert(TESS_CH_NOTES, "Tessera MIDI's voices: CHORD's notes");
+_Static_assert(TSP_CROW == 66 && sizeof tessera.crow == 24u, "the parts' numbers are stored: never renumbered");
+_Static_assert(TSP_DXTRA == 67 && sizeof tessera.dx == 3u * TESS_DX_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
+_Static_assert(TSP_SCENE == 68 && sizeof tessera.sc == 4u * TESS_SC_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
+_Static_assert(TSP_SCENEX == 70 && sizeof tessera.sc_ex == 6u * TESS_SC_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
+#endif
+#if TESS_DLANES
+_Static_assert(TSP_DLANE == 63 && sizeof tessera.dl == 80u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
+#define TSP_DLANE_LEN (80u * 8u)                        /* (8 tracks' in every build, as TSP_ARP_LEN) */
+#endif
+#if TESS_ARP_X
+_Static_assert(TSP_ARP == 64 && sizeof tessera.ar == 37u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
+#define TSP_ARP_LEN (37u * 8u)                          /* (8 tracks' in every build: a 4-track build's, the Daisy's, pads
+                                                         * with 0 and reads its 4, so the plugin's and the Daisy's
+                                                         * projects load in each other) */
+#endif
+#if TESS_CH_SQ
+_Static_assert(TSP_CHSQI == 62 && TESS_CH_SLEN * TESSERA_TRACKS <= 255u && CH_QMAX <= TESS_SQ_TYPE,
+               "the parts' numbers are stored: never renumbered");
+#endif
+#if TESS_GEN_FIT
+_Static_assert(TSP_GFIT == 56 && 2u * TESSERA_TRACKS <= 255u, "the parts' numbers are stored: never renumbered");
+#endif
+#if TESS_FR_KICKS
+_Static_assert(TSP_FKICK == 55, "the parts' numbers are stored: never renumbered");
+#endif
+#if TESS_BUS_CD
+_Static_assert(TSP_BUSCD == 58, "the parts' numbers are stored: never renumbered");
+#endif
+#if CORE_TRACKS > 4
+_Static_assert(TSP_MX32 == 57 && CORD_LIVE == 32u, "the parts' numbers are stored: never renumbered");
+#endif
+#if MELODEE_FLASH && (CORE_TRACKS <= 4 || TESSERA_MIDI_ONLY)   /* (an 8-track test build with the standard flash map: a
+                                                                 * record past 38,368 B is refused at the save) */
 _Static_assert(TSP_MAX <= ST_PROJ_MAX, "a record fits one project copy");
 #endif
 
@@ -98,11 +257,19 @@ _Static_assert(TSP_PARTS <= TSP_KEEP, "the parts this firmware reads stay under 
 /* ---- writing */
 typedef struct { uint8_t *b; uint32_t pos, part, n; int ok; } tsp_w_t;
 static uint32_t tsp_cap = TSP_MAX;              /* the room tsp_pack may fill (less while kept parts wait at the end) */
-static void tsp_byte(tsp_w_t *w, uint32_t v) { if (w->pos < tsp_cap - 4u) w->b[w->pos++] = (uint8_t)v; else w->ok = 0; }
+#if CORE_TRACKS > 4
+static uint8_t tsp_full;                        /* the last tsp_pack ran out of room (not a fault in the music; 8 tracks:
+                                                 * 4 never fill a record, and the standard build's flash is too tight) */
+#define TSP_FULL() (tsp_full = 1)
+#else
+#define tsp_full 0
+#define TSP_FULL() ((void)0)
+#endif
+static void tsp_byte(tsp_w_t *w, uint32_t v) { if (w->pos < tsp_cap - 4u) w->b[w->pos++] = (uint8_t)v; else w->ok = 0, TSP_FULL(); }
 static void tsp_u16(tsp_w_t *w, uint32_t v) { tsp_byte(w, v); tsp_byte(w, v >> 8); }
 static void tsp_bytes(tsp_w_t *w, const void *p, uint32_t n)
 {
-    if (w->pos + n > tsp_cap - 4u) { w->ok = 0; return; }
+    if (w->pos + n > tsp_cap - 4u) { w->ok = 0; TSP_FULL(); return; }
     memcpy(w->b + w->pos, p, n);
     w->pos += n;
 }
@@ -248,6 +415,9 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
 {
     tsp_w_t w = {raw, TSP_HEAD, 0, 0, 1};
     uint32_t t, b, i, f = motion_guard(), sum, magic = TSP_MAGIC;
+#if CORE_TRACKS > 4
+    tsp_full = 0;
+#endif
     for (t = 0; t < PROJ_NTRK; t++)
         if (q->pattern[t] >= NPAT || q->t[t].engine >= NENGINES || !drum_patch_valid(&q->drum[t])) { motion_unguard(f); return 0; }
     if (!chain_valid(&q->chain) || !motion_valid(&q->motion) || P_COUNT > 255u || G_COUNT > 255u) { motion_unguard(f); return 0; }
@@ -366,16 +536,27 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
             tsp_bytes(&w, c, sizeof c);
         }
         tsp_end(&w);
-        if (cord_hold_mask()) {                        /* (HOLD mods: only when one is) */
+        if (cord_hold_mask() & 0xFFFFu) {              /* (HOLD mods 1..16: only when one is) */
             tsp_begin(&w, TSP_MHOLD, 1);
-            tsp_u16(&w, cord_hold_mask());
+            tsp_u16(&w, cord_hold_mask() & 0xFFFFu);
             tsp_end(&w);
         }
-        if (cord_vca_mask()) {                         /* (SCALE mods of mods: only when one is) */
+        if (cord_vca_mask() & 0xFFFFu) {               /* (SCALE mods of mods 1..16: only when one is) */
             tsp_begin(&w, TSP_MVCA, 1);
-            tsp_u16(&w, cord_vca_mask());
+            tsp_u16(&w, cord_vca_mask() & 0xFFFFu);
             tsp_end(&w);
         }
+#if CORE_TRACKS > 4
+        if ((cord_hold_mask() | cord_vca_mask()) >> 16) {   /* (mods 17..32's HOLD, SCALE, HOLD clocks) */
+            uint8_t hc[CORD_HCLK_BYTES];
+            (void)cord_hold_clk_pack_at(hc, 16u);
+            tsp_begin(&w, TSP_MX32, 1);
+            tsp_u16(&w, cord_hold_mask() >> 16);
+            tsp_u16(&w, cord_vca_mask() >> 16);
+            tsp_bytes(&w, hc, sizeof hc);
+            tsp_end(&w);
+        }
+#endif
         {
             uint8_t hc[CORD_HCLK_BYTES];
             if (cord_hold_clk_pack(hc)) {              /* (HOLD's clocks: only when one is a track's notes) */
@@ -394,6 +575,13 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
             for (uint32_t k = 0; k < 4u; k++) tsp_byte(&w, cord_bus_get(k));
             tsp_end(&w);
         }
+#if TESS_BUS_CD
+        if (cord_bus_get(4) | cord_bus_get(5) | cord_bus_get(6) | cord_bus_get(7)) {   /* (BUS C, D: as A, B) */
+            tsp_begin(&w, TSP_BUSCD, 1);
+            for (uint32_t k = 4; k < 8u; k++) tsp_byte(&w, cord_bus_get(k));
+            tsp_end(&w);
+        }
+#endif
         tsp_begin(&w, TSP_CCN, 1);                     /* (CC OUT: each cord's CC number) */
         for (uint32_t i = 0; i < CORD_MAX; i++) tsp_byte(&w, cord_cc_num(i));   /* (past CORD_LIVE: 1) */
         tsp_end(&w);
@@ -502,7 +690,12 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
             if (tessera.follow_how[t] | tessera.follow_rhy[t]) {
                 tsp_begin(&w, TSP_FMODE, 1);
                 tsp_bytes(&w, tessera.follow_how, PROJ_NTRK);
+#if TESS_FR_KICKS
+                for (uint32_t k = 0; k < PROJ_NTRK; k++) tsp_byte(&w, TESS_FR_SAVED(tessera.follow_rhy[k]));   /* (KICK:
+                                                         * SOURCE here, TSP_FKICK keeps it) */
+#else
                 tsp_bytes(&w, tessera.follow_rhy, PROJ_NTRK);
+#endif
                 tsp_end(&w);
                 break;
             }
@@ -540,7 +733,12 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
                 tsp_begin(&w, TSP_CHMOVE, 1);
 #if CORE_TRACKS > 4
                 tsp_bytes(&w, tessera.ch_when, PROJ_NTRK);
+#if TESS_CH_NOTES
+                for (uint32_t k = 0; k < PROJ_NTRK; k++)   /* (NOTES, STEPS: +1 ST here; TSP_CHOFS, TSP_CHSTEP) */
+                    tsp_byte(&w, tessera.ch_by[k] >= TESS_CB_NOTES ? TESS_CB_UP1 : tessera.ch_by[k]);
+#else
                 tsp_bytes(&w, tessera.ch_by, PROJ_NTRK);
+#endif
 #else
                 tsp_bytes(&w, tessera.ch_when, 2u * PROJ_NTRK);   /* (then ch_by, next to it) */
 #endif
@@ -585,6 +783,226 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
             }
         }
         tsp_end(&w);
+#if TESS_CH_QUAL
+        for (t = 0; t < TSP_CHQUAL_BYTES; t++)          /* (CHORD USER's qualities: only when one is not AUTO) */
+            if (tessera.chord[t / GEN_CH_USER_N].uq[t % GEN_CH_USER_N]) {
+                tsp_begin(&w, TSP_CHQUAL, 1);
+                for (t = 0; t < TESSERA_TRACKS; t++) tsp_bytes(&w, tessera.chord[t].uq, GEN_CH_USER_N);
+                tsp_end(&w);
+                break;
+            }
+#endif
+#if CORE_TRACKS > 4
+        if (tessera.et_grid[0] | tessera.et_grid[1] | tessera.et_grid[2]) {   /* (ENTRIES' grid: only when a cell */
+            tsp_begin(&w, TSP_EGRID, 1);                                     /* is not AUTO) */
+            for (t = 0; t < 3u; t++) tsp_u16(&w, tessera.et_grid[t]);
+            tsp_end(&w);
+        }
+#endif
+#if TESS_CHOPS
+        for (t = 0; t < TESSERA_TRACKS; t++)           /* (CHORD HIT's chops: only when a track has one) */
+            if (tessera.chord[t].hit >= GEN_CH_DOUBLE) {
+                tsp_begin(&w, TSP_CHOP, 1);
+                for (t = 0; t < TESSERA_TRACKS; t++) {
+                    uint8_t h = tessera.chord[t].hit >= GEN_CH_DOUBLE ? tessera.chord[t].hit : 0u;
+                    tsp_bytes(&w, &h, 1);
+                }
+                tsp_end(&w);
+                break;
+            }
+#endif
+#if TESS_FR_KICKS
+        for (t = 0; t < TESSERA_TRACKS; t++)           /* (FOLLOW RHYTHM KICK: only when a track has it; 1 a track) */
+            if (tessera.follow_rhy[t] == TESS_FR_KICK) {
+                tsp_begin(&w, TSP_FKICK, 1);
+                for (t = 0; t < TESSERA_TRACKS; t++) tsp_byte(&w, tessera.follow_rhy[t] == TESS_FR_KICK);
+                tsp_end(&w);
+                break;
+            }
+#endif
+#if TESS_CH_NOTES
+        for (t = 0; t < TESSERA_TRACKS; t++)           /* (MOVE BY NOTES: only when one is set) */
+            if (tessera.ch_by[t] == TESS_CB_NOTES || tessera.ch_odeg[t] || tessera.ch_ofs[t][0] | tessera.ch_ofs[t][1] |
+                tessera.ch_ofs[t][2] | tessera.ch_ofs[t][3]) {
+                uint32_t k, j;
+                tsp_begin(&w, TSP_CHOFS, 1);
+                for (k = 0; k < TESSERA_TRACKS; k++) tsp_byte(&w, tessera.ch_by[k] == TESS_CB_NOTES);
+                tsp_bytes(&w, tessera.ch_odeg, TESSERA_TRACKS);
+                for (k = 0; k < TESSERA_TRACKS; k++)
+                    for (j = 0; j < 4u; j++) tsp_byte(&w, (uint32_t)(tessera.ch_ofs[k][j] + 12));
+                tsp_end(&w);
+                break;
+            }
+        for (t = 0; t < TESSERA_TRACKS; t++) {         /* (MOVE BY STEPS: only when one is set) */
+            uint32_t k, j, any = tessera.ch_by[t] == TESS_CB_STEPS ||
+                                 (tessera.ch_slen[t] && tessera.ch_slen[t] != TESS_CH_SDEF);
+            for (j = 0; j < TESS_CH_SLEN; j++) any |= tessera.ch_stp[t][j] != 0;
+            if (any) {
+                tsp_begin(&w, TSP_CHSTEP, 1);
+                for (k = 0; k < TESSERA_TRACKS; k++) tsp_byte(&w, tessera.ch_by[k] == TESS_CB_STEPS);
+                for (k = 0; k < TESSERA_TRACKS; k++)
+                    tsp_byte(&w, tessera.ch_slen[k] ? tessera.ch_slen[k] : TESS_CH_SDEF);
+                for (k = 0; k < TESSERA_TRACKS; k++)
+                    for (j = 0; j < TESS_CH_SLEN; j++) tsp_byte(&w, (uint32_t)(tessera.ch_stp[k][j] + 12));
+                tsp_end(&w);
+                break;
+            }
+        }
+#endif
+#if TESS_MIDI_FX
+        for (t = 0; t < TESSERA_TRACKS; t++)           /* (Tessera MIDI's voices: only when a track has one) */
+            if (tessera.ch_spread[t] | tessera.ch_bass[t] | tessera.ch_rr[t] | tessera.ch_rrn[t] | tessera.ch_bassch[t]) {
+                tsp_begin(&w, TSP_TMVOX, 1);
+                tsp_bytes(&w, tessera.ch_spread, TESSERA_TRACKS);
+                tsp_bytes(&w, tessera.ch_bass, TESSERA_TRACKS);
+                tsp_bytes(&w, tessera.ch_rr, TESSERA_TRACKS);
+                tsp_bytes(&w, tessera.ch_rrn, TESSERA_TRACKS);
+                tsp_bytes(&w, tessera.ch_bassch, TESSERA_TRACKS);
+                tsp_end(&w);
+                break;
+            }
+#if !TESSERA_MIDI_ONLY
+        for (t = 0; t < sizeof tessera.rt; t++)        /* (the routing: only when one is set; no CC map, its bytes 0) */
+            if ((&tessera.rt[0].port)[t]) {
+                tsp_begin(&w, TSP_ROUTE, 1);
+                tsp_bytes(&w, &tessera.rt[0].port, sizeof tessera.rt);
+                for (t = 0; t < 3u * CORD_MAX; t++) tsp_byte(&w, 0);
+                tsp_end(&w);
+                break;
+            }
+        for (t = 0; t < sizeof tessera.md_cc + sizeof tessera.md_fine + sizeof tessera.md_gate; t++)   /* (FX > MODULAR: only
+                                                         * when one is set) */
+            if (t < sizeof tessera.md_cc ? (&tessera.md_cc[0][0])[t] : t < sizeof tessera.md_cc + sizeof tessera.md_fine ?
+                tessera.md_fine[t - sizeof tessera.md_cc] : tessera.md_gate[t - sizeof tessera.md_cc - sizeof tessera.md_fine]) {
+                tsp_begin(&w, TSP_MODX, 1);
+                tsp_bytes(&w, tessera.md_cc, sizeof tessera.md_cc);
+                tsp_bytes(&w, tessera.md_fine, sizeof tessera.md_fine);
+                tsp_bytes(&w, tessera.md_gate, sizeof tessera.md_gate);
+                tsp_end(&w);
+                break;
+            }
+        if (tessera.sc_set | tessera.sc_xset | tessera.sc_x | tessera.sc_a | tessera.sc_b) {   /* (the scenes: only when
+                                                         * one is stored or picked) */
+            tsp_begin(&w, TSP_SCENEC, 1);
+            tsp_bytes(&w, &tessera.sc_a, 4u);
+            tsp_bytes(&w, tessera.sc_ex, sizeof tessera.sc_ex);
+            tsp_bytes(&w, tessera.sc_mc, sizeof tessera.sc_mc);
+            tsp_bytes(&w, &tessera.sc_xset, 1u);
+            tsp_end(&w);
+        }
+#endif
+#endif
+#if TESS_ARP_X
+        for (t = 0; t < sizeof tessera.ar; t++)        /* (the arp's: only when one is set) */
+            if ((&tessera.ar[0].fast)[t]) {
+                static const uint8_t ZERO[37];
+                tsp_begin(&w, TSP_ARP, 1);
+                tsp_bytes(&w, &tessera.ar[0].fast, sizeof tessera.ar);
+                for (t = TESSERA_TRACKS; t < 8u; t++) tsp_bytes(&w, ZERO, sizeof ZERO);
+                tsp_end(&w);
+                break;
+            }
+#endif
+#if TESS_CH_SQ
+        for (t = 0; t < TESSERA_TRACKS * TESS_CH_SLEN; t++)   /* (the steps' types, inversions: only when one is set) */
+            if (tessera.ch_sq[t / TESS_CH_SLEN][t % TESS_CH_SLEN]) {
+                tsp_begin(&w, TSP_CHSQI, 1);
+                tsp_bytes(&w, &tessera.ch_sq[0][0], TESSERA_TRACKS * TESS_CH_SLEN);
+                tsp_end(&w);
+                break;
+            }
+#endif
+#if TESS_DLANES
+        for (t = 0; t < sizeof tessera.dl; t++)        /* (the drum lanes: only when one is set) */
+            if ((&tessera.dl[0][0].note)[t]) {
+                static const uint8_t ZERO[80];
+                tsp_begin(&w, TSP_DLANE, 1);
+                tsp_bytes(&w, &tessera.dl[0][0].note, sizeof tessera.dl);
+                for (t = TESSERA_TRACKS; t < 8u; t++) tsp_bytes(&w, ZERO, sizeof ZERO);
+                tsp_end(&w);
+                break;
+            }
+#endif
+#if TESSERA_MIDI_ONLY
+        for (t = 0; t < sizeof tessera.rt + CORD_MAX; t++)   /* (the routing and the CC map: only when one is set) */
+            if (t < sizeof tessera.rt ? (&tessera.rt[0].port)[t] : cord_cct[t - sizeof tessera.rt] |
+                                        cord_cch[t - sizeof tessera.rt] | cord_cnm[t - sizeof tessera.rt]) {
+                tsp_begin(&w, TSP_ROUTE, 1);
+                tsp_bytes(&w, &tessera.rt[0].port, sizeof tessera.rt);
+                tsp_bytes(&w, cord_cct, CORD_MAX);
+                tsp_bytes(&w, cord_cch, CORD_MAX);
+                tsp_bytes(&w, cord_cnm, CORD_MAX);
+                tsp_end(&w);
+                break;
+            }
+        for (t = 0; t < sizeof tessera.crow; t++)      /* (crow's: only when one is set) */
+            if (((const uint8_t *)&tessera.crow)[t]) {
+                tsp_begin(&w, TSP_CROW, 1);
+                tsp_bytes(&w, &tessera.crow, sizeof tessera.crow);
+                tsp_end(&w);
+                break;
+            }
+        for (t = 0; t < sizeof tessera.md_cc + sizeof tessera.md_fine + sizeof tessera.md_gate; t++)   /* (FX > MODULAR: only
+                                                         * when one is set) */
+            if (t < sizeof tessera.md_cc ? (&tessera.md_cc[0][0])[t] : t < sizeof tessera.md_cc + sizeof tessera.md_fine ?
+                tessera.md_fine[t - sizeof tessera.md_cc] : tessera.md_gate[t - sizeof tessera.md_cc - sizeof tessera.md_fine]) {
+                tsp_begin(&w, TSP_MODX, 1);
+                tsp_bytes(&w, tessera.md_cc, sizeof tessera.md_cc);
+                tsp_bytes(&w, tessera.md_fine, sizeof tessera.md_fine);
+                tsp_bytes(&w, tessera.md_gate, sizeof tessera.md_gate);
+                tsp_end(&w);
+                break;
+            }
+        if (tessera.sc_set) {                          /* (the scenes: only when one is stored) */
+            tsp_begin(&w, TSP_SCENE, 1);
+            tsp_bytes(&w, tessera.sc, sizeof tessera.sc);
+            tsp_bytes(&w, &tessera.sc_a, 4u);
+            tsp_end(&w);
+        }
+        if (tessera.sc_xset) {                         /* (their other values: only when one holds them) */
+            tsp_begin(&w, TSP_SCENEX, 1);
+            tsp_bytes(&w, tessera.sc_ex, sizeof tessera.sc_ex);
+            tsp_bytes(&w, &tessera.sc_xset, 1u);
+            tsp_end(&w);
+        }
+        for (t = 0; t < sizeof tessera.dx; t++)        /* (the extra drum pads: only when one is set) */
+            if ((&tessera.dx[0][0].in)[t]) {
+                tsp_begin(&w, TSP_DXTRA, 1);
+                tsp_bytes(&w, &tessera.dx[0][0].in, sizeof tessera.dx);
+                tsp_end(&w);
+                break;
+            }
+#endif
+#if TESS_GEN_FIT
+        for (t = 0; t < TESSERA_TRACKS; t++)           /* (LANE, RANGE: only when one track has one) */
+            if (tessera.gn_lane[t] | tessera.gn_range[t]) {
+                tsp_begin(&w, TSP_GFIT, 1);
+                tsp_bytes(&w, tessera.gn_lane, TESSERA_TRACKS);
+                tsp_bytes(&w, tessera.gn_range, TESSERA_TRACKS);
+                tsp_end(&w);
+                break;
+            }
+#endif
+#if TESS_FLOURISH
+        for (t = 0; t < TESSERA_TRACKS; t++)           /* (FLOURISH: only when one track has one) */
+            if (tessera.fl_where[t]) {
+                tsp_begin(&w, TSP_FLOUR, 1);
+                tsp_bytes(&w, tessera.fl_where, TESSERA_TRACKS);
+                tsp_bytes(&w, tessera.fl_what, TESSERA_TRACKS);
+                tsp_bytes(&w, tessera.fl_heat, TESSERA_TRACKS);
+                tsp_end(&w);
+                break;
+            }
+#endif
+#if TESS_ATLAS_BANKS
+        for (t = 0; t < TESSERA_TRACKS; t++)           /* (ATLAS's BANKs: only when one is not ALL) */
+            if (tessera.grids[t].bank) {
+                tsp_begin(&w, TSP_ABANK, 1);
+                for (t = 0; t < TESSERA_TRACKS; t++) tsp_bytes(&w, &tessera.grids[t].bank, 1);
+                tsp_end(&w);
+                break;
+            }
+#endif
 #if CORE_TRACKS > 4
         xtrk_put(&w);                                  /* (tracks 5..8, and 1..4's references past 4) */
 #endif
@@ -675,6 +1093,9 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_DMAP, TESS_DM_COUNT - 1u, 0, PROJ_NTRK, PROJ_NTRK},
     {TSP_MHOLD, 255u, 0, 2u, 2u},
     {TSP_MVCA, 255u, 0, 2u, 2u},
+#if CORE_TRACKS > 4
+    {TSP_MX32, 255u, 0, 4u + CORD_HCLK_BYTES, 4u + CORD_HCLK_BYTES},
+#endif
     {TSP_MHCLK, 255u, 0, CORD_HCLK_BYTES, CORD_HCLK_BYTES},
     {TSP_MDEPTH, 100u, 0, 1u, 1u},
     {TSP_SDIR, SEQ_DIRS - 1u, 0, PROJ_NTRK * NPAT, PROJ_NTRK * NPAT},
@@ -684,6 +1105,57 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_HUMAN, TESS_HUMAN_MS, 0, PROJ_NTRK, PROJ_NTRK},
     {TSP_ACC, TESS_ACC_LIMIT, TESS_ACC_MODES - 1u, PROJ_NTRK, 2u * PROJ_NTRK},   /* (LIMIT 0: 7) */
     {TSP_CCN, 119u, 0, CORD_MAX, CORD_MAX},
+#if TESS_CH_QUAL
+    {TSP_CHQUAL, CH_QMAX, 0, TSP_CHQUAL_BYTES, TSP_CHQUAL_BYTES},
+#endif
+#if CORE_TRACKS > 4
+    {TSP_EGRID, 255u, 0, 6u, 6u},
+#endif
+#if TESS_ATLAS_BANKS
+    {TSP_ABANK, GEN_AB_N - 1u, 0, TESSERA_TRACKS, TESSERA_TRACKS},
+#endif
+#if TESS_FLOURISH
+    {TSP_FLOUR, 3u, 2u, 2u * TESSERA_TRACKS, 3u * TESSERA_TRACKS},   /* (WHERE, WHAT 0..3; HEAT 0..2) */
+#endif
+#if TESS_CHOPS
+    {TSP_CHOP, GEN_CH_BUBBLE, 0, TESSERA_TRACKS, TESSERA_TRACKS},   /* (0, or DOUBLE / BUBBLE; 1..3 read as none) */
+#endif
+#if TESS_FR_KICKS
+    {TSP_FKICK, 1u, 0, TESSERA_TRACKS, TESSERA_TRACKS},
+#endif
+#if TESS_CH_NOTES
+    {TSP_CHOFS, 1u, 24u, 2u * TESSERA_TRACKS, 6u * TESSERA_TRACKS},   /* (NOTES, IN 0..1; offsets + 12, 0..24) */
+    {TSP_CHSTEP, 1u, 24u, TESSERA_TRACKS, (2u + TESS_CH_SLEN) * TESSERA_TRACKS},   /* (STEPS 0..1; lengths 1..16
+                                                                                    * and offsets + 12, 0..24) */
+#endif
+#if TESS_MIDI_FX
+    {TSP_TMVOX, 8u, 16u, 4u * TESSERA_TRACKS, 5u * TESSERA_TRACKS},   /* (SPREAD 0..3, BASS 0..2, CH SPREAD 0..2,
+                                                                      * COUNT 0 or 2..8: clamped as read; BASS CH 0..16) */
+    {TSP_ROUTE, 255u, 255u, 0, TSP_ROUTE_LEN},      /* (any byte: each clamped as read) */
+    {TSP_MODX, 255u, 255u, 0, sizeof tessera.md_cc + sizeof tessera.md_fine + sizeof tessera.md_gate},   /* (any byte:
+                                                         * each clamped as read) */
+#if !TESSERA_MIDI_ONLY
+    {TSP_SCENEC, 255u, 255u, 0, TSP_SCENEC_LEN},    /* (any byte: each clamped as read) */
+#endif
+#endif
+#if TESS_DLANES
+    {TSP_DLANE, 255u, 255u, 0, TSP_DLANE_LEN},      /* (any byte: each clamped as read) */
+#endif
+#if TESS_ARP_X
+    {TSP_ARP, 255u, 255u, 0, TSP_ARP_LEN},          /* (any byte: each clamped as read) */
+#endif
+#if TESS_CH_SQ
+    {TSP_CHSQI, 127u, 0, TESS_CH_SLEN * TESSERA_TRACKS, TESS_CH_SLEN * TESSERA_TRACKS},   /* (a type past CH_N: AUTO) */
+#endif
+#if TESSERA_MIDI_ONLY
+    {TSP_CROW, 255u, 255u, 0, sizeof tessera.crow}, /* (any byte: each clamped as read) */
+    {TSP_DXTRA, 255u, 255u, 0, sizeof tessera.dx},  /* (any byte: each clamped as read) */
+    {TSP_SCENE, 255u, 255u, 0, sizeof tessera.sc + 4u},   /* (any byte: each clamped as read) */
+    {TSP_SCENEX, 255u, 255u, 0, sizeof tessera.sc_ex + 1u},   /* (any byte: each clamped as read) */
+#endif
+#if TESS_GEN_FIT
+    {TSP_GFIT, TESS_GN_LANES, TESS_GN_RANGE, TESSERA_TRACKS, 2u * TESSERA_TRACKS},   /* (LANE 0..8; RANGE 0..3) */
+#endif
 };
 _Static_assert(PROJ_NTRK * NPAT <= 255u && CORD_MAX <= 255u && CORD_HCLK_BYTES <= 255u, "TSP_PLAIN's at: a byte");
 static int tsp_plain_ok(const uint8_t *raw)
@@ -871,6 +1343,13 @@ static int tsp_valid(const uint8_t *raw, uint32_t len)
         if (tsp_seen.ver[TSP_BUS] != 1u || tsp_seen.len[TSP_BUS] != 4u || p[0] >= CB_MODES || p[1] >= CB_LAGS ||
             p[2] >= CB_MODES || p[3] >= CB_LAGS) return 0;
     }
+#if TESS_BUS_CD
+    if (tsp_seen.at[TSP_BUSCD]) {                      /* (as TSP_BUS) */
+        const uint8_t *p = raw + tsp_seen.at[TSP_BUSCD];
+        if (tsp_seen.ver[TSP_BUSCD] != 1u || tsp_seen.len[TSP_BUSCD] != 4u || p[0] >= CB_MODES || p[1] >= CB_LAGS ||
+            p[2] >= CB_MODES || p[3] >= CB_LAGS) return 0;
+    }
+#endif
     if (tsp_seen.at[TSP_CORDS]) {
         if (tsp_seen.ver[TSP_CORDS] != 1u || tsp_seen.len[TSP_CORDS] != CORD_PK_BYTES ||
             !cord_check(raw + tsp_seen.at[TSP_CORDS])) return 0;
@@ -904,6 +1383,24 @@ static const struct { uint8_t id, zero; uint16_t n; uint8_t *a, *b; } TSP_COPY[]
 };
 /* after tsp_valid of raw and project_restore_runtime of its project: the other patterns, the song's and motion's
  * pattern tags, the generators and the cords (none in the record: OFF, none) */
+/* the mods' HOLD and SCALE masks and HOLD's clocks (TSP_MHOLD, TSP_MVCA, TSP_MHCLK; an 8-track build's TSP_MX32 for mods
+ * 17..32), onto the mods as loaded: after TSP_CORDS, and in an 8-track build again after XTRK (a mod reaching tracks
+ * 5..8 is only there by then: its HOLD or SCALE would be lost) */
+static void tsp_mod_masks(const uint8_t *raw)
+{
+    uint32_t hm = tsp_seen.at[TSP_MHOLD] ? tsp_u16_at(raw + tsp_seen.at[TSP_MHOLD]) : 0u,
+             vm = tsp_seen.at[TSP_MVCA] ? tsp_u16_at(raw + tsp_seen.at[TSP_MVCA]) : 0u;
+#if CORE_TRACKS > 4
+    const uint8_t *x = tsp_seen.at[TSP_MX32] ? raw + tsp_seen.at[TSP_MX32] : 0;   /* (mods 17..32's) */
+    if (x) hm |= tsp_u16_at(x) << 16, vm |= tsp_u16_at(x + 2u) << 16;
+#endif
+    if (hm) cord_hold_load(hm);
+    if (tsp_seen.at[TSP_MHCLK]) cord_hold_clk_load(raw + tsp_seen.at[TSP_MHCLK]);   /* (after HOLD's mask) */
+#if CORE_TRACKS > 4
+    if (x) cord_hold_clk_load_at(x + 4u, 16u);
+#endif
+    if (tsp_seen.at[TSP_MVCA] || vm) cord_vca_load(vm);
+}
 static void tsp_restore(const uint8_t *raw)
 {
     uint32_t t, b, i, f = motion_guard();
@@ -934,12 +1431,14 @@ static void tsp_restore(const uint8_t *raw)
     tessera_reset();                                   /* (generators OFF, no cords: a record without them) */
     if (tsp_seen.at[TSP_TESSERA]) tessera_unpack_ver(raw[tsp_seen.at[TSP_TESSERA]], raw + tsp_seen.at[TSP_TESSERA] + 1u);
     if (tsp_seen.at[TSP_CORDS]) (void)cord_unpack(raw + tsp_seen.at[TSP_CORDS]);
-    if (tsp_seen.at[TSP_MHOLD]) cord_hold_load(tsp_u16_at(raw + tsp_seen.at[TSP_MHOLD]));
-    if (tsp_seen.at[TSP_MHCLK]) cord_hold_clk_load(raw + tsp_seen.at[TSP_MHCLK]);   /* (after HOLD's mask) */
-    if (tsp_seen.at[TSP_MVCA]) cord_vca_load(tsp_u16_at(raw + tsp_seen.at[TSP_MVCA]));
+    tsp_mod_masks(raw);
     if (tsp_seen.at[TSP_MDEPTH]) cord_mdepth_set(raw[tsp_seen.at[TSP_MDEPTH]]);   /* (none: cord_reset's 100) */
     if (tsp_seen.at[TSP_BUS])                          /* (none: tessera_reset's SUM, OFF) */
         for (uint32_t k = 0; k < 4u; k++) cord_bus_set(k, raw[tsp_seen.at[TSP_BUS] + k]);
+#if TESS_BUS_CD
+    if (tsp_seen.at[TSP_BUSCD])                        /* (BUS C, D; none: SUM, OFF) */
+        for (uint32_t k = 0; k < 4u; k++) cord_bus_set(4u + k, raw[tsp_seen.at[TSP_BUSCD] + k]);
+#endif
     if (tsp_seen.at[TSP_CCN])                          /* (saved before CC OUT: tessera_reset's 1 each) */
         for (uint32_t i = 0; i < CORD_LIVE; i++) cord_cc_set(i, raw[tsp_seen.at[TSP_CCN] + i]);
     for (uint32_t k = 0; k < sizeof TSP_COPY / sizeof TSP_COPY[0]; k++) {   /* the parts copied as they are */
@@ -1010,7 +1509,33 @@ static void tsp_restore(const uint8_t *raw)
             if (tessera.mode[t] == TESS_ENG_OFF) tessera.evolve[t].human = 0;
             else tessera.sub_human[t] = (uint8_t)((tessera.evolve[t].human + 2u) / 5u);
         }
+#if TESS_CH_QUAL
+    for (t = 0; t < TESSERA_TRACKS; t++)               /* (CHORD USER's qualities; none saved: AUTO) */
+        if (tsp_seen.at[TSP_CHQUAL]) memcpy(tessera.chord[t].uq, raw + tsp_seen.at[TSP_CHQUAL] + t * GEN_CH_USER_N, GEN_CH_USER_N);
+        else memset(tessera.chord[t].uq, 0, GEN_CH_USER_N);
+#endif
 #if CORE_TRACKS > 4
+    for (t = 0; t < 3u; t++)                           /* (ENTRIES' grid; none saved: every cell AUTO) */
+        tessera.et_grid[t] = (uint16_t)(tsp_seen.at[TSP_EGRID] ? tsp_u16_at(raw + tsp_seen.at[TSP_EGRID] + 2u * t) : 0u);
+#if TESS_ATLAS_BANKS
+    for (t = 0; t < TESSERA_TRACKS; t++)               /* (ATLAS's BANKs; none saved: ALL) */
+        tessera.grids[t].bank = tsp_seen.at[TSP_ABANK] ? raw[tsp_seen.at[TSP_ABANK] + t] : 0u;
+#endif
+#if TESS_GEN_FIT
+    for (t = 0; t < TESSERA_TRACKS; t++) {             /* (LANE, RANGE; none saved: ALL, OFF) */
+        const uint8_t *g = tsp_seen.at[TSP_GFIT] ? raw + tsp_seen.at[TSP_GFIT] : 0;
+        tessera.gn_lane[t] = g ? g[t] : 0u;
+        tessera.gn_range[t] = g ? g[TESSERA_TRACKS + t] : 0u;
+    }
+#endif
+#if TESS_FLOURISH
+    for (t = 0; t < TESSERA_TRACKS; t++) {             /* (FLOURISH; none saved: OFF) */
+        const uint8_t *f = tsp_seen.at[TSP_FLOUR] ? raw + tsp_seen.at[TSP_FLOUR] : 0;
+        tessera.fl_where[t] = f ? f[t] : 0u;
+        tessera.fl_what[t] = f ? f[TESSERA_TRACKS + t] : 0u;
+        tessera.fl_heat[t] = f && f[2u * TESSERA_TRACKS + t] < 3u ? f[2u * TESSERA_TRACKS + t] : 0u;
+    }
+#endif
     {   /* tracks 5..8, and 1..4's references past 4 (the part found again: a tsp_valid since, of another record,
          * may have run between) */
         uint32_t pos = TSP_HEAD, n = tsp_u16_at(raw + 8), at = 0, len = 0;
@@ -1024,9 +1549,190 @@ static void tsp_restore(const uint8_t *raw)
             fm1_irq_off();
             xtrk_read(raw + at, len, 1);
             fm1_irq_on();
+            tsp_mod_masks(raw);                        /* (the mods XTRK brought: their HOLD, SCALE, clocks) */
         } else
             xtrk_none();
     }
+#endif
+#if TESS_CHOPS
+    if (tsp_seen.at[TSP_CHOP])                         /* (CHORD HIT's chops over the stand-ins of the TRACKS part and,
+                                                        * for tracks 5..8, XTRK's: so last) */
+        for (t = 0; t < TESSERA_TRACKS; t++)
+            if (raw[tsp_seen.at[TSP_CHOP] + t] >= GEN_CH_DOUBLE) tessera.chord[t].hit = raw[tsp_seen.at[TSP_CHOP] + t];
+#endif
+#if TESS_CH_NOTES
+    {   /* (MOVE BY NOTES over the CHMOVE part's and XTRK's stand-in: so last; none: offsets 0, ST) */
+        const uint8_t *c = tsp_seen.at[TSP_CHOFS] ? raw + tsp_seen.at[TSP_CHOFS] : 0;
+        for (t = 0; t < TESSERA_TRACKS; t++) {
+            if (c && c[t]) tessera.ch_by[t] = TESS_CB_NOTES;
+            tessera.ch_odeg[t] = c ? c[TESSERA_TRACKS + t] : 0u;
+            for (uint32_t j = 0; j < 4u; j++)
+                tessera.ch_ofs[t][j] = (int8_t)(c ? (int32_t)c[2u * TESSERA_TRACKS + 4u * t + j] - 12 : 0);
+        }
+    }
+    {   /* (MOVE BY STEPS, the same; none: all 0) */
+        const uint8_t *c = tsp_seen.at[TSP_CHSTEP] ? raw + tsp_seen.at[TSP_CHSTEP] : 0;
+        for (t = 0; t < TESSERA_TRACKS; t++) {
+            uint32_t len = c ? c[TESSERA_TRACKS + t] : 0u;
+            if (c && c[t]) tessera.ch_by[t] = TESS_CB_STEPS;
+            tessera.ch_slen[t] = (uint8_t)(len > TESS_CH_SLEN ? TESS_CH_SLEN : len);
+            for (uint32_t j = 0; j < TESS_CH_SLEN; j++)
+                tessera.ch_stp[t][j] = (int8_t)(c ? (int32_t)c[2u * TESSERA_TRACKS + TESS_CH_SLEN * t + j] - 12 : 0);
+        }
+    }
+#endif
+#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
+    {   /* (an EXT track's CH SPREAD, routing, MODULAR: as Tessera MIDI's below; its SPREAD, BASS, the CC map not used) */
+        const uint8_t *c = tsp_seen.at[TSP_TMVOX] ? raw + tsp_seen.at[TSP_TMVOX] : 0;
+        static const uint8_t HI[12] = {TESS_RT_PORTS, 127, 127, 16, 127, 16, 128, 128, 128, 128, 128, 128};
+        for (t = 0; t < TESSERA_TRACKS; t++) {
+            tessera.ch_spread[t] = c ? (uint8_t)(c[t] > 3u ? 3u : c[t]) : 0u;
+            tessera.ch_bass[t] = c ? (uint8_t)(c[TESSERA_TRACKS + t] > 2u ? 2u : c[TESSERA_TRACKS + t]) : 0u;
+            tessera.ch_rr[t] = c ? (uint8_t)(c[2u * TESSERA_TRACKS + t] > TESS_RR_ROUND ? TESS_RR_ROUND : c[2u * TESSERA_TRACKS + t]) : 0u;
+            tessera.ch_rrn[t] = c && c[3u * TESSERA_TRACKS + t] ? (uint8_t)clamp(c[3u * TESSERA_TRACKS + t], 2, 8) : 0u;
+            tessera.ch_bassch[t] = c ? c[4u * TESSERA_TRACKS + t] : 0u;
+        }
+        c = tsp_seen.at[TSP_ROUTE] ? raw + tsp_seen.at[TSP_ROUTE] : 0;
+        for (t = 0; t < TESSERA_TRACKS; t++)
+            for (b = 0; b < sizeof tessera.rt[0]; b++)
+                (&tessera.rt[t].port)[b] = c && c[t * sizeof tessera.rt[0] + b] <= HI[b] ? c[t * sizeof tessera.rt[0] + b] : 0u;
+        c = tsp_seen.at[TSP_MODX] ? raw + tsp_seen.at[TSP_MODX] : 0;
+        for (t = 0; t < sizeof tessera.md_cc; t++) (&tessera.md_cc[0][0])[t] = (uint8_t)(c && c[t] <= 119u ? c[t] : 0u);
+        for (t = 0; t < TESSERA_TRACKS; t++) {
+            tessera.md_fine[t] = (int8_t)(c ? clamp((int8_t)c[sizeof tessera.md_cc + t], -50, 50) : 0);
+            tessera.md_gate[t] = (uint8_t)(c && c[sizeof tessera.md_cc + sizeof tessera.md_fine + t] <= 2u ?
+                                           c[sizeof tessera.md_cc + sizeof tessera.md_fine + t] : 0u);
+        }
+        c = tsp_seen.at[TSP_SCENEC] ? raw + tsp_seen.at[TSP_SCENEC] : 0;   /* (the scenes; none: none stored, XFADE 0) */
+        tessera.sc_a = tessera.sc_b = tessera.sc_x = tessera.sc_set = tessera.sc_xset = tessera.sc_seen = 0;
+        memset(tessera.sc_ex, 0, sizeof tessera.sc_ex);
+        memset(tessera.sc_mc, 0, sizeof tessera.sc_mc);
+        if (c) {
+            tessera.sc_a = (uint8_t)(c[0] % TESS_SC_N), tessera.sc_b = (uint8_t)(c[1] % TESS_SC_N);
+            tessera.sc_x = (uint8_t)(c[2] <= 127u ? c[2] : 0u), tessera.sc_set = c[3];
+            c += 4u;
+            for (t = 0; t < sizeof tessera.sc_ex; t++) (&tessera.sc_ex[0][0][0])[t] = (uint8_t)(c[t] <= 127u ? c[t] : 127u);
+            c += sizeof tessera.sc_ex;
+            for (t = 0; t < sizeof tessera.sc_mc; t++) (&tessera.sc_mc[0][0])[t] = (uint8_t)(c[t] <= 100u ? c[t] : 100u);
+            tessera.sc_xset = c[sizeof tessera.sc_mc];
+        }
+    }
+#endif
+#if TESS_DLANES
+    {   /* (the drum lanes; none: all 0, the grid) */
+        const uint8_t *c = tsp_seen.at[TSP_DLANE] ? raw + tsp_seen.at[TSP_DLANE] : 0;
+        uint32_t b;
+        for (t = 0; t < TESSERA_TRACKS * TESS_DL_N; t++) {
+            tess_dlane_t *d = &tessera.dl[t / TESS_DL_N][t % TESS_DL_N];
+            uint8_t *fl = &d->note;
+            for (b = 0; b < TX_DL_NUDGE - TX_DL_NOTE; b++)
+                fl[b] = c && c[t * sizeof *d + b] <= TESS_DL_HI[b] ? c[t * sizeof *d + b] : 0u;
+            d->nudge = (int8_t)(c ? clamp((int8_t)c[t * sizeof *d + b], -TESS_DL_MS, TESS_DL_MS) : 0);
+        }
+    }
+#endif
+#if TESS_ARP_X
+    {   /* (the arp's; none: all 0, as before) */
+        const uint8_t *c = tsp_seen.at[TSP_ARP] ? raw + tsp_seen.at[TSP_ARP] : 0;
+        uint32_t b;
+        for (t = 0; t < TESSERA_TRACKS; t++) {
+            static const uint8_t HI[5] = {TESS_AF_N, TESS_AO_EACH, TESS_AR_BAR, TESSERA_TRACKS, TESS_AS_N};
+            tess_arp_t *a = &tessera.ar[t];
+            const uint8_t *p = c ? c + t * sizeof *a : 0;
+            for (b = 0; b < 5u; b++) (&a->fast)[b] = p && p[b] <= HI[b] ? p[b] : 0u;
+            for (b = 0; b < TESS_AS_N; b++) {
+                uint32_t g = p ? p[5u + TESS_AS_N + b] : 0u;
+                a->note[b] = (int8_t)(p ? clamp((int8_t)p[5u + b], TESS_AS_REST, 24) : 0);
+                a->fl[b] = (uint8_t)((g >> TESS_AS_GSH & 7u) > TESS_AG_TIE ? g & (TESS_AS_RAT | TESS_AS_ACC) :
+                                     g & (TESS_AS_RAT | TESS_AS_ACC | 7u << TESS_AS_GSH));
+            }
+        }
+    }
+#endif
+#if TESS_CH_SQ
+    {   /* (STEPS' chord types, inversions; none: all AUTO, ROOT) */
+        const uint8_t *c = tsp_seen.at[TSP_CHSQI] ? raw + tsp_seen.at[TSP_CHSQI] : 0;
+        for (t = 0; t < TESSERA_TRACKS * TESS_CH_SLEN; t++) {
+            uint32_t v = c ? c[t] : 0u;
+            if ((v & TESS_SQ_TYPE) > CH_QMAX) v &= ~TESS_SQ_TYPE;
+            tessera.ch_sq[t / TESS_CH_SLEN][t % TESS_CH_SLEN] = (uint8_t)v;
+        }
+    }
+#endif
+#if TESSERA_MIDI_ONLY
+    {   /* (Tessera MIDI's voices; none: all off, as before) */
+        const uint8_t *c = tsp_seen.at[TSP_TMVOX] ? raw + tsp_seen.at[TSP_TMVOX] : 0;
+        for (t = 0; t < TESSERA_TRACKS; t++) {
+            tessera.ch_spread[t] = c ? (uint8_t)(c[t] > 3u ? 3u : c[t]) : 0u;
+            tessera.ch_bass[t] = c ? (uint8_t)(c[TESSERA_TRACKS + t] > 2u ? 2u : c[TESSERA_TRACKS + t]) : 0u;
+            tessera.ch_rr[t] = c ? (uint8_t)(c[2u * TESSERA_TRACKS + t] > TESS_RR_ROUND ? TESS_RR_ROUND : c[2u * TESSERA_TRACKS + t]) : 0u;
+            tessera.ch_rrn[t] = c && c[3u * TESSERA_TRACKS + t] ? (uint8_t)clamp(c[3u * TESSERA_TRACKS + t], 2, 8) : 0u;
+            tessera.ch_bassch[t] = c ? c[4u * TESSERA_TRACKS + t] : 0u;
+        }
+        c = tsp_seen.at[TSP_ROUTE] ? raw + tsp_seen.at[TSP_ROUTE] : 0;   /* (the routing; none: all 0, as before) */
+        for (t = 0; t < TESSERA_TRACKS; t++) {
+            static const uint8_t HI[12] = {TESS_RT_PORTS, 127, 127, 16, 127, 16, 128, 128, 128, 128, 128, 128};
+            uint8_t *r = &tessera.rt[t].port;
+            for (b = 0; b < sizeof tessera.rt[0]; b++)
+                r[b] = c && c[t * sizeof tessera.rt[0] + b] <= HI[b] ? c[t * sizeof tessera.rt[0] + b] : 0u;
+        }
+        for (t = 0; t < CORD_MAX; t++) {                /* (the CC map; none: CC on the track's channel) */
+            const uint8_t *q = c ? c + sizeof tessera.rt : 0;
+            cord_cct[t] = (uint8_t)(q && q[t] < CCT_N ? q[t] : 0u);
+            cord_cch[t] = (uint8_t)(q && q[CORD_MAX + t] <= 16u ? q[CORD_MAX + t] : 0u);
+            cord_cnm[t] = (uint8_t)(q && q[2u * CORD_MAX + t] <= 127u && cord_cct[t] == CCT_NRPN ? q[2u * CORD_MAX + t] : 0u);
+        }
+        c = tsp_seen.at[TSP_DXTRA] ? raw + tsp_seen.at[TSP_DXTRA] : 0;   /* (the extra pads; none: all OFF) */
+        for (t = 0; t < sizeof tessera.dx; t++) {
+            uint32_t v = c ? c[t] : 0u;
+            (&tessera.dx[0][0].in)[t] = (uint8_t)(t % 3u == 2u ? (v <= 16u ? v : 0u) : (v <= 127u ? v : 0u));
+        }
+        c = tsp_seen.at[TSP_MODX] ? raw + tsp_seen.at[TSP_MODX] : 0;   /* (FX > MODULAR's; none: OFF) */
+        for (t = 0; t < sizeof tessera.md_cc; t++) (&tessera.md_cc[0][0])[t] = (uint8_t)(c && c[t] <= 119u ? c[t] : 0u);
+        for (t = 0; t < TESSERA_TRACKS; t++)
+            tessera.md_fine[t] = (int8_t)(c ? clamp((int8_t)c[sizeof tessera.md_cc + t], -50, 50) : 0);
+        for (t = 0; t < TESSERA_TRACKS; t++)
+            tessera.md_gate[t] = (uint8_t)(c && c[sizeof tessera.md_cc + sizeof tessera.md_fine + t] <= 2u ?
+                                           c[sizeof tessera.md_cc + sizeof tessera.md_fine + t] : 0u);
+        c = tsp_seen.at[TSP_CROW] ? raw + tsp_seen.at[TSP_CROW] : 0;   /* (crow's; none: all OFF, nothing to crow) */
+        memset(&tessera.crow, 0, sizeof tessera.crow);
+        if (c) {
+            for (t = 0; t < TESS_CR_OUTS; t++) {
+                const uint8_t *q = c + t * sizeof(tess_crout_t);
+                tess_crout_t *o = &tessera.crow.o[t];
+                o->mode = (uint8_t)(q[0] < CR_MODES ? q[0] : 0u);
+                o->src = (uint8_t)(q[1] < (o->mode == CR_MOD ? 32u : o->mode == CR_CLOCK ? 5u : (uint32_t)NTRK) ? q[1] : 0u);
+                o->slew = (uint8_t)(q[2] <= 100u ? q[2] : 0u);
+                o->range = (uint8_t)(q[3] < CR_RANGES ? q[3] : 0u);
+                o->tr = (int8_t)clamp((int8_t)q[4], -24, 24);
+            }
+            tessera.crow.ref = (int8_t)clamp((int8_t)c[20], -60, 67);
+            tessera.crow.in[0] = (uint8_t)(c[21] < CR_INS ? c[21] : 0u);
+            tessera.crow.in[1] = (uint8_t)(c[22] < CR_INS ? c[22] : 0u);
+        }
+        c = tsp_seen.at[TSP_SCENE] ? raw + tsp_seen.at[TSP_SCENE] : 0;   /* (the scenes; none: none stored, XFADE 0) */
+        memset(tessera.sc, 0, sizeof tessera.sc);
+        tessera.sc_a = tessera.sc_b = tessera.sc_x = tessera.sc_set = tessera.sc_seen = 0;
+        if (c) {
+            for (t = 0; t < sizeof tessera.sc; t++) (&tessera.sc[0][0][0])[t] = (uint8_t)(c[t] <= 127u ? c[t] : 0u);
+            c += sizeof tessera.sc;
+            tessera.sc_a = (uint8_t)(c[0] % TESS_SC_N), tessera.sc_b = (uint8_t)(c[1] % TESS_SC_N);
+            tessera.sc_x = (uint8_t)(c[2] <= 127u ? c[2] : 0u), tessera.sc_set = c[3];
+        }
+        c = tsp_seen.at[TSP_SCENEX] ? raw + tsp_seen.at[TSP_SCENEX] : 0;   /* (none: each scene takes them when played) */
+        memset(tessera.sc_ex, 0, sizeof tessera.sc_ex);
+        tessera.sc_xset = 0;
+        if (c) {
+            for (t = 0; t < sizeof tessera.sc_ex; t++) (&tessera.sc_ex[0][0][0])[t] = (uint8_t)(c[t] <= 127u ? c[t] : 127u);
+            tessera.sc_xset = c[sizeof tessera.sc_ex];
+        }
+    }
+#endif
+#if TESS_FR_KICKS
+    if (tsp_seen.at[TSP_FKICK])                        /* (FOLLOW RHYTHM KICK over the SOURCE the FMODE part and XTRK
+                                                        * keep: so last) */
+        for (t = 0; t < TESSERA_TRACKS; t++)
+            if (raw[tsp_seen.at[TSP_FKICK] + t]) tessera.follow_rhy[t] = TESS_FR_KICK;
 #endif
 }
 
@@ -1091,18 +1797,74 @@ static const uint8_t XT_BMAX[] = {   /* (each one's largest, as the 4-track part
     1u,
 };
 #define XT_NB (sizeof XT_B / sizeof XT_B[0])
+static uint8_t xt_record;                               /* xt_trk_put for a record's XTRK (1) or a copied track (0) */
 _Static_assert(sizeof XT_BMAX == XT_NB, "XT_B and XT_BMAX side by side");
 
 /* a track's references to another as the FM-1 reads them: 1..4 kept, past 4 OFF (SOURCE: KEYS is the FM-1's 5) */
 static uint32_t xt_ref(uint32_t v) { return v > PROJ_NTRK ? 0u : v; }
 static uint32_t xt_src(uint32_t v) { return v == TESS_SD_KEYS ? PROJ_NTRK + 1u : xt_ref(v); }
 /* the cords' block as the FM-1 reads it: a cord that touches a track past 4 left out (XTRK keeps it) */
-static uint32_t xt_cord_out(const uint8_t *c) { return (c[1] & 0x3Fu) >= PROJ_NTRK || c[3] >= PROJ_NTRK; }
+/* a cord kept in XTRK, not TSP_CORDS: one touching a track past 4, or (TESS_BUS_CD) one into or out of BUS C, D, whose
+ * codes the FM-1 doesn't know (it would refuse the record): the FM-1 keeps XTRK unread and plays without them */
+static uint32_t xt_cord_out(const uint8_t *c)
+{
+#if TESS_BUS_CD
+    if (c[0] == CS_BUSC || c[0] == CS_BUSD || c[2] == CD_BUS_C || c[2] == CD_BUS_D) return 1;
+#endif
+    return (c[1] & 0x3Fu) >= PROJ_NTRK || c[3] >= PROJ_NTRK;
+}
+
+/* track t whole, as XTRK keeps each of tracks 5..8 (and a copied track, tess_core_track_copy): its sound, patterns,
+ * the Tessera block, its own settings, references, DIRs, SONG rows, PAT GEN slots */
+static void xt_trk_put(tsp_w_t *w, uint32_t t)
+{
+    uint8_t v[TSP_STEP_BYTES];
+    uint32_t b, i, n;
+    track_t *k = &trk[t];
+    uint8_t blk[TESS_PK_TRACK], dw[DRUM_WIRE_BYTES];
+    tsp_byte(w, k->eng_req); tsp_byte(w, k->preset); tsp_byte(w, P_COUNT);
+    for (i = 0; i < P_COUNT; i++) tsp_u16(w, (uint16_t)k->p[i]);
+    tsp_byte(w, k->pattern);
+    pattern_commit(k);
+    for (b = 0; b < NPAT; b++) {
+        static const step_t empty = {{0}, 0, ST_REST, 0, 0, 0, 0, 0, 0, 0};
+        const step_t *s = pattern_at(t, b)->step;
+        for (i = n = 0; i < NSTEP; i++) n += memcmp(&s[i], &empty, sizeof empty) != 0;
+        tsp_byte(w, n);
+        for (i = 0; i < NSTEP; i++)
+            if (memcmp(&s[i], &empty, sizeof empty)) {
+                if (!tsp_step_pack(v, &s[i])) w->ok = 0;
+                tsp_byte(w, i); tsp_bytes(w, v, sizeof v);
+            }
+    }
+    for (b = 0; b < NPAT; b++)
+        for (i = 0; i < 4u; i++) tsp_byte(w, (uint8_t)pattern_at(t, b)->timing[i]);
+    {
+        uint8_t native[FP_SIZE + 1u], packed[FM6_PACKED];
+        memcpy(native, fm6_patch[t], sizeof native);
+        fm6_pack(native, packed);
+        tsp_bytes(w, packed, sizeof packed);
+        tsp_bytes(w, fm6_fn[t], FM6_NFN);
+    }
+    tsp_bytes(w, or_patch_of(k), OR_N);
+    drum_patch_pack(dw, &drum_patch[t]);
+    tsp_bytes(w, dw, sizeof dw);
+    tessera_pack_track(blk, t);
+    tsp_bytes(w, blk, sizeof blk);
+    for (i = 0; i < XT_NB; i++)                         /* (in a record, FOLLOW RHYTHM KICK as SOURCE: TSP_FKICK) */
+        tsp_byte(w, xt_record && XT_B[i] == tessera.follow_rhy ? TESS_FR_SAVED(XT_B[i][t]) : XT_B[i][t]);
+    tsp_byte(w, (uint32_t)(tessera.midi_tr[t] + TESS_MIDI_TR));
+    tsp_byte(w, tessera.follow_hold[t]); tsp_byte(w, tessera.sd_src[t]);
+    tsp_bytes(w, pattern_dir[t], NPAT);
+    for (i = 0; i < CHAIN_ROWS; i++) tsp_byte(w, chain_patterns[i][t]);
+    if (tessera.pat_gen[t]) tsp_bytes(w, tessera_pg_slots(t), NPAT * TESS_PG_BYTES);
+}
 
 static void xtrk_put(tsp_w_t *w)
 {
-    uint8_t c[CORD_PK_BYTES], v[TSP_STEP_BYTES];
-    uint32_t t, b, i, n;
+    xt_record = 1;                                      /* (cleared at the end: a copied track keeps its own values) */
+    uint8_t c[CORD_PK_BYTES];
+    uint32_t t, i, n;
     tsp_begin(w, TSP_XTRK, 1);
     tsp_byte(w, XT_VER); tsp_byte(w, NTRK);
     for (t = 0; t < PROJ_NTRK; t++) {
@@ -1117,52 +1879,110 @@ static void xtrk_put(tsp_w_t *w)
     tsp_byte(w, n);
     for (i = 0; i < CORD_MAX; i++)
         if (xt_cord_out(c + i * 6u)) { tsp_byte(w, i); tsp_bytes(w, c + i * 6u, 6u); }
-    for (t = PROJ_NTRK; t < NTRK; t++) {
-        track_t *k = &trk[t];
-        uint8_t blk[TESS_PK_TRACK], dw[DRUM_WIRE_BYTES];
-        tsp_byte(w, k->eng_req); tsp_byte(w, k->preset); tsp_byte(w, P_COUNT);
-        for (i = 0; i < P_COUNT; i++) tsp_u16(w, (uint16_t)k->p[i]);
-        tsp_byte(w, k->pattern);
-        pattern_commit(k);
-        for (b = 0; b < NPAT; b++) {
-            static const step_t empty = {{0}, 0, ST_REST, 0, 0, 0, 0, 0, 0, 0};
-            const step_t *s = pattern_at(t, b)->step;
-            for (i = n = 0; i < NSTEP; i++) n += memcmp(&s[i], &empty, sizeof empty) != 0;
-            tsp_byte(w, n);
-            for (i = 0; i < NSTEP; i++)
-                if (memcmp(&s[i], &empty, sizeof empty)) {
-                    if (!tsp_step_pack(v, &s[i])) w->ok = 0;
-                    tsp_byte(w, i); tsp_bytes(w, v, sizeof v);
-                }
-        }
-        for (b = 0; b < NPAT; b++)
-            for (i = 0; i < 4u; i++) tsp_byte(w, (uint8_t)pattern_at(t, b)->timing[i]);
-        {
-            uint8_t native[FP_SIZE + 1u], packed[FM6_PACKED];
-            memcpy(native, fm6_patch[t], sizeof native);
-            fm6_pack(native, packed);
-            tsp_bytes(w, packed, sizeof packed);
-            tsp_bytes(w, fm6_fn[t], FM6_NFN);
-        }
-        tsp_bytes(w, or_patch_of(k), OR_N);
-        drum_patch_pack(dw, &drum_patch[t]);
-        tsp_bytes(w, dw, sizeof dw);
-        tessera_pack_track(blk, t);
-        tsp_bytes(w, blk, sizeof blk);
-        for (i = 0; i < XT_NB; i++) tsp_byte(w, XT_B[i][t]);
-        tsp_byte(w, (uint32_t)(tessera.midi_tr[t] + TESS_MIDI_TR));
-        tsp_byte(w, tessera.follow_hold[t]); tsp_byte(w, tessera.sd_src[t]);
-        tsp_bytes(w, pattern_dir[t], NPAT);
-        for (i = 0; i < CHAIN_ROWS; i++) tsp_byte(w, chain_patterns[i][t]);
-        if (tessera.pat_gen[t]) tsp_bytes(w, tessera_pg_slots(t), NPAT * TESS_PG_BYTES);
-    }
+    for (t = PROJ_NTRK; t < NTRK; t++) xt_trk_put(w, t);
     for (i = n = 0; i < RECORD_MAX; i++)
         n += recording[i].vel && (recording[i].owner & REC_OWNER_MASK) >= PROJ_NTRK * NPAT;
     tsp_u16(w, n);
     for (i = 0; i < RECORD_MAX; i++)
         if (recording[i].vel && (recording[i].owner & REC_OWNER_MASK) >= PROJ_NTRK * NPAT)
             tsp_bytes(w, &recording[i], sizeof recording[i]);
+    xt_record = 0;
     tsp_end(w);
+}
+
+/* xt_trk_put's track at *pp (up to e) checked; with apply, into track t: 1 good (*pp past it), 0 refused (with
+ * apply: checked by a pass without it first, so a bad one changes nothing) */
+static int xt_trk_get(const uint8_t **pp, const uint8_t *e, uint32_t t, int apply)
+{
+    const uint8_t *p = *pp;
+    uint32_t b, i, n;
+#define XT_NEED(k) do { if ((uint32_t)(e - p) < (uint32_t)(k)) return 0; } while (0)
+    track_t *k = &trk[t];
+    uint32_t eng, gone;
+    XT_NEED(3u);
+    if (p[0] >= NENGINES || p[2] != P_COUNT) return 0;
+    eng = p[0]; gone = !ENG_BUILT(eng);
+    if (gone) eng = ENGI_FALLBACK;
+    XT_NEED(3u + 2u * P_COUNT + 1u);
+    if (p[3u + 2u * P_COUNT] >= NPAT) return 0;
+    if (apply) {
+        k->eng_req = (uint8_t)eng; k->user = 0; k->user_native = 0;
+        for (i = 0; i < P_COUNT; i++) {
+            const param_desc_t *d = param_desc_of(eng, i);
+            int16_t s = (int16_t)tsp_u16_at(p + 3u + 2u * i);
+            k->p[i] = param_reserved(i) ? 0 : gone && i >= P_E0 ? d->def : (int16_t)clamp(s, d->min, d->max);
+        }
+        k->preset = gone ? 0u : (uint8_t)(ENGINES[eng]->npresets ? p[1] % ENGINES[eng]->npresets : 0u);
+        k->pattern = p[3u + 2u * P_COUNT];
+    }
+    p += 3u + 2u * P_COUNT + 1u;
+    for (b = 0; b < NPAT; b++) {
+        pattern_t *pt = pattern_at(t, b);
+        XT_NEED(1u);
+        n = *p++;
+        if (n > NSTEP) return 0;
+        XT_NEED(n * (1u + TSP_STEP_BYTES));
+        if (apply)
+            for (i = 0; i < NSTEP; i++) pt->step[i] = (step_t){{0}, 0, ST_REST, 0, 0, 0, 0, 0, 0, 0};
+        for (i = 0; i < n; i++, p += 1u + TSP_STEP_BYTES) {
+            step_t s;
+            if (p[0] >= NSTEP || !tsp_step_unpack(&s, p + 1)) return 0;
+            if (apply) pt->step[p[0]] = s;
+        }
+    }
+    XT_NEED(NPAT * 4u);
+    for (b = 0; b < NPAT; b++)
+        for (i = 0; i < 4u; i++)
+            if (apply) pattern_at(t, b)->timing[i] = (int16_t)clamp(p[b * 4u + i], TP[P_SLEN + i].min, TP[P_SLEN + i].max);
+    p += NPAT * 4u;
+    XT_NEED(FM6_PACKED + FM6_NFN + OR_N + DRUM_WIRE_BYTES + TESS_PK_TRACK);
+    for (i = 0; i < FM6_PACKED; i++) if (p[i] > 127u) return 0;
+    if (!fm6_fn_ok(p + FM6_PACKED) || !or_patch_ok(p + FM6_PACKED + FM6_NFN)) return 0;
+    {
+        drum_patch_t dp;
+        const uint8_t *tb = p + FM6_PACKED + FM6_NFN + OR_N + DRUM_WIRE_BYTES;
+        if (!drum_patch_unpack(&dp, p + FM6_PACKED + FM6_NFN + OR_N) || !drum_patch_valid(&dp)) return 0;
+        if (!tessera_unpack_track(tb, t, 0)) return 0;
+        if (apply) {
+            uint8_t v[FP_SIZE + 1u];
+            fm6_unpack(p, v);
+            fm6_set_patch(t, v);
+            memcpy(fm6_fn[t], p + FM6_PACKED, FM6_NFN);
+            if (!or_set_patch(t, p + FM6_PACKED + FM6_NFN)) or_track_loaded(k);
+            drum_patch[t] = dp;
+            tessera_unpack_track(tb, t, 1);
+        }
+    }
+    p += FM6_PACKED + FM6_NFN + OR_N + DRUM_WIRE_BYTES + TESS_PK_TRACK;
+    XT_NEED(XT_NB + 3u + NPAT + CHAIN_ROWS);
+    for (i = 0; i < XT_NB; i++) if (p[i] > XT_BMAX[i]) return 0;
+    if (p[XT_NB] > 2u * TESS_MIDI_TR || p[XT_NB + 1u] > NTRK || p[XT_NB + 2u] > TESS_SD_KEYS) return 0;
+    for (i = 0; i < NPAT; i++) if (p[XT_NB + 3u + i] >= SEQ_DIRS) return 0;
+    for (i = 0; i < CHAIN_ROWS; i++) if (p[XT_NB + 3u + NPAT + i] >= NPAT) return 0;
+    if (apply) {
+        for (i = 0; i < XT_NB; i++) XT_B[i][t] = p[i];
+        tessera.midi_tr[t] = (int8_t)((int32_t)p[XT_NB] - (int32_t)TESS_MIDI_TR);
+        tessera.follow_hold[t] = p[XT_NB + 1u]; tessera.sd_src[t] = p[XT_NB + 2u];
+        memcpy(pattern_dir[t], p + XT_NB + 3u, NPAT);
+        for (i = 0; i < CHAIN_ROWS; i++) chain_patterns[i][t] = p[XT_NB + 3u + NPAT + i];
+    }
+    {
+        uint32_t pg = p[XT_NB - 1u];   /* (PAT GEN, XT_B's last) */
+        p += XT_NB + 3u + NPAT + CHAIN_ROWS;
+        if (pg) {
+            XT_NEED(NPAT * TESS_PG_BYTES);
+            for (b = 0; b < NPAT; b++) if (!tessera_pg_check(t, p + b * TESS_PG_BYTES)) return 0;
+            if (apply) tessera_pg_put(t, p);
+            p += NPAT * TESS_PG_BYTES;
+        }
+    }
+    if (apply) {
+        memcpy(k->step, pattern_at(t, k->pattern)->step, sizeof k->step);
+        for (i = 0; i < 4u; i++) k->p[P_SLEN + i] = pattern_at(t, k->pattern)->timing[i];
+    }
+    *pp = p;
+    return 1;
+#undef XT_NEED
 }
 
 /* the part checked whole (a length, a range, a step, a patch, a track of the Tessera block): 1 good. With apply, it is
@@ -1170,7 +1990,7 @@ static void xtrk_put(tsp_w_t *w)
 static int xtrk_read(const uint8_t *p, uint32_t len, int apply)
 {
     const uint8_t *e = p + len;
-    uint32_t t, b, i, n, ver, nr;
+    uint32_t t, i, n, ver, nr;
 #define XT_NEED(k) do { if ((uint32_t)(e - p) < (uint32_t)(k)) return 0; } while (0)
     XT_NEED(2u);
     ver = p[0];
@@ -1209,91 +2029,8 @@ static int xtrk_read(const uint8_t *p, uint32_t len, int apply)
             TESS_IRQ_ON();
         }
     }
-    for (t = PROJ_NTRK; t < NTRK; t++) {
-        track_t *k = &trk[t];
-        uint32_t eng, gone;
-        XT_NEED(3u);
-        if (p[0] >= NENGINES || p[2] != P_COUNT) return 0;
-        eng = p[0]; gone = !ENG_BUILT(eng);
-        if (gone) eng = ENGI_FALLBACK;
-        XT_NEED(3u + 2u * P_COUNT + 1u);
-        if (p[3u + 2u * P_COUNT] >= NPAT) return 0;
-        if (apply) {
-            k->eng_req = (uint8_t)eng; k->user = 0; k->user_native = 0;
-            for (i = 0; i < P_COUNT; i++) {
-                const param_desc_t *d = param_desc_of(eng, i);
-                int16_t s = (int16_t)tsp_u16_at(p + 3u + 2u * i);
-                k->p[i] = param_reserved(i) ? 0 : gone && i >= P_E0 ? d->def : (int16_t)clamp(s, d->min, d->max);
-            }
-            k->preset = gone ? 0u : (uint8_t)(ENGINES[eng]->npresets ? p[1] % ENGINES[eng]->npresets : 0u);
-            k->pattern = p[3u + 2u * P_COUNT];
-        }
-        p += 3u + 2u * P_COUNT + 1u;
-        for (b = 0; b < NPAT; b++) {
-            pattern_t *pt = pattern_at(t, b);
-            XT_NEED(1u);
-            n = *p++;
-            if (n > NSTEP) return 0;
-            XT_NEED(n * (1u + TSP_STEP_BYTES));
-            if (apply)
-                for (i = 0; i < NSTEP; i++) pt->step[i] = (step_t){{0}, 0, ST_REST, 0, 0, 0, 0, 0, 0, 0};
-            for (i = 0; i < n; i++, p += 1u + TSP_STEP_BYTES) {
-                step_t s;
-                if (p[0] >= NSTEP || !tsp_step_unpack(&s, p + 1)) return 0;
-                if (apply) pt->step[p[0]] = s;
-            }
-        }
-        XT_NEED(NPAT * 4u);
-        for (b = 0; b < NPAT; b++)
-            for (i = 0; i < 4u; i++)
-                if (apply) pattern_at(t, b)->timing[i] = (int16_t)clamp(p[b * 4u + i], TP[P_SLEN + i].min, TP[P_SLEN + i].max);
-        p += NPAT * 4u;
-        XT_NEED(FM6_PACKED + FM6_NFN + OR_N + DRUM_WIRE_BYTES + TESS_PK_TRACK);
-        for (i = 0; i < FM6_PACKED; i++) if (p[i] > 127u) return 0;
-        if (!fm6_fn_ok(p + FM6_PACKED) || !or_patch_ok(p + FM6_PACKED + FM6_NFN)) return 0;
-        {
-            drum_patch_t dp;
-            const uint8_t *tb = p + FM6_PACKED + FM6_NFN + OR_N + DRUM_WIRE_BYTES;
-            if (!drum_patch_unpack(&dp, p + FM6_PACKED + FM6_NFN + OR_N) || !drum_patch_valid(&dp)) return 0;
-            if (!tessera_unpack_track(tb, t, 0)) return 0;
-            if (apply) {
-                uint8_t v[FP_SIZE + 1u];
-                fm6_unpack(p, v);
-                fm6_set_patch(t, v);
-                memcpy(fm6_fn[t], p + FM6_PACKED, FM6_NFN);
-                if (!or_set_patch(t, p + FM6_PACKED + FM6_NFN)) or_track_loaded(k);
-                drum_patch[t] = dp;
-                tessera_unpack_track(tb, t, 1);
-            }
-        }
-        p += FM6_PACKED + FM6_NFN + OR_N + DRUM_WIRE_BYTES + TESS_PK_TRACK;
-        XT_NEED(XT_NB + 3u + NPAT + CHAIN_ROWS);
-        for (i = 0; i < XT_NB; i++) if (p[i] > XT_BMAX[i]) return 0;
-        if (p[XT_NB] > 2u * TESS_MIDI_TR || p[XT_NB + 1u] > NTRK || p[XT_NB + 2u] > TESS_SD_KEYS) return 0;
-        for (i = 0; i < NPAT; i++) if (p[XT_NB + 3u + i] >= SEQ_DIRS) return 0;
-        for (i = 0; i < CHAIN_ROWS; i++) if (p[XT_NB + 3u + NPAT + i] >= NPAT) return 0;
-        if (apply) {
-            for (i = 0; i < XT_NB; i++) XT_B[i][t] = p[i];
-            tessera.midi_tr[t] = (int8_t)((int32_t)p[XT_NB] - (int32_t)TESS_MIDI_TR);
-            tessera.follow_hold[t] = p[XT_NB + 1u]; tessera.sd_src[t] = p[XT_NB + 2u];
-            memcpy(pattern_dir[t], p + XT_NB + 3u, NPAT);
-            for (i = 0; i < CHAIN_ROWS; i++) chain_patterns[i][t] = p[XT_NB + 3u + NPAT + i];
-        }
-        {
-            uint32_t pg = p[XT_NB - 1u];   /* (PAT GEN, XT_B's last) */
-            p += XT_NB + 3u + NPAT + CHAIN_ROWS;
-            if (pg) {
-                XT_NEED(NPAT * TESS_PG_BYTES);
-                for (b = 0; b < NPAT; b++) if (!tessera_pg_check(t, p + b * TESS_PG_BYTES)) return 0;
-                if (apply) tessera_pg_put(t, p);
-                p += NPAT * TESS_PG_BYTES;
-            }
-        }
-        if (apply) {
-            memcpy(k->step, pattern_at(t, k->pattern)->step, sizeof k->step);
-            for (i = 0; i < 4u; i++) k->p[P_SLEN + i] = pattern_at(t, k->pattern)->timing[i];
-        }
-    }
+    for (t = PROJ_NTRK; t < NTRK; t++)
+        if (!xt_trk_get(&p, e, t, apply)) return 0;
     XT_NEED(2u);
     n = tsp_u16_at(p); p += 2;
     if (n > RECORD_MAX) return 0;

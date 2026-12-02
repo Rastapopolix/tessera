@@ -709,8 +709,9 @@ static int test_quad_cols(void)
     press(B_OCTUP);
     bad += check("OCT+ tapped on QUAD's GEN: nothing to enter, no sheet", !pop.on && song.octave == oct);
     hold(B_OCTUP);
-    bad += check("OCT+ held on QUAD's GEN: the generator's sheet, its one row RANGE, the octave kept",
-                 pop.on == POP_SHEET && str_eq(pop.title, "Generator") && pop.n == 1u && str_eq(pop.rows[0].label, "Range") &&
+    bad += check("OCT+ held on QUAD's GEN: the generator's sheet, its row RANGE first (8 tracks: then Note range), the "
+                 "octave kept", pop.on == POP_SHEET && str_eq(pop.title, "Generator") && str_eq(pop.rows[0].label, "Range") &&
+                 (TESS_GEN_FIT ? pop.n == 2u && str_eq(pop.rows[1].label, "Note range") : pop.n == 1u) &&
                  song.octave == oct);
     turn(EN_K2, 1);
     bad += check("..KNOB 2 there: RANGE 1 OCT", tessera_quad(song.sel)->range == GEN_QR_ONE);
@@ -1374,8 +1375,9 @@ static int test_page_order(void)
         if (str_eq(MI_NAME[i], "NOTES OUT")) menu |= 1;
         if (str_eq(MI_NAME[i], "MIDI OUT")) menu |= 2;
     }
-    return check("pages: DRUM HIT right after NOTES, GLO: MIXER first, then PERF; LANDSCAPE after ENTRIES, before SYSTEM; menu row NOTES OUT",
-                 hit == notes + 1u && entries + 1u == glob && glob + 1u == sysp &&
+    return check("pages: DRUM HIT right after NOTES, GLO: MIXER first, then PERF; the long form ENTRIES, CHAIN, PIECE, LANDSCAPE, then SYSTEM; menu row NOTES OUT",
+                 hit == notes + 1u && str_eq(PAGES[entries + 1u].title, "CHAIN") &&
+                 str_eq(PAGES[entries + 2u].title, "PIECE") && entries + 3u == glob && glob + 1u == sysp &&
                  PAGES[glo1].graph == GR_TRK && glo1 + 1u == perf && menu == 1);
 }
 static int test_cords_page(void)
@@ -1423,7 +1425,8 @@ static int test_cords_page(void)
     frame();
     bad += check("..OCT+ held on MODS, let go untouched: MODS' sheet (the MIX buses), the mod as it was (BI)",
                  pop.on == POP_SHEET && str_eq(pop.title, "Mods") && str_eq(pop.sub, cord_ui_sel ? "M2" : "M1") &&
-                 pop.n == 5u && str_eq(pop.rows[0].label, "Clear mod") && !c->uni);
+                 pop.n == (TESS_BUS_CD ? 9u : 5u) && str_eq(pop.rows[0].label, "Clear mod") && !c->uni);   /* (8 tracks:
+                                                                                                     * BUS C, D too) */
     turn(EN_K1, 1);
     turn(EN_K1 + 1u, 1);
     bad += check("..the sheet's KNOB 2 on its first row: BUS A's MODE, SUM to MAX", cord_bus_get(0) == CB_MAX &&
@@ -1610,7 +1613,8 @@ static int test_cords_scroll_playing(void)
             else ntrk++, round &= tr == (int32_t)e.dst_trk;
         }
         bad += check("..its list: every entry to its destination and back, the 10 send effects', 16 M AMT, FILL, "
-                     "TEMPO, BUS A and B, MOD DEP once after the tracks', with no track", round && globals == 31u);
+                     "TEMPO, BUS A and B (8 tracks: C, D), MOD DEP once after the tracks', with no track",
+                     round && globals == (TESS_BUS_CD ? 33u : 31u));
         for (code = CD_OFF + 1u; code < CD_N; code++) {   /* every listed code in CU_ORDER once (a new one: add it) */
             uint32_t n = 0;
             for (x = 0; x < sizeof CU_ORDER; x++) n += CU_ORDER[x] == code;
@@ -2597,6 +2601,7 @@ static void go_title(const char *title)
     uint32_t i;
     for (i = 0; i < NPAGES && !str_eq(PAGES[i].title, title); i++)
         ;
+    if (i >= NPAGES) i = 0;                       /* (a page this build leaves out: Tessera MIDI's renders) */
     ui.home = 0;
     ui.page = (uint8_t)i;
     page_entered();
@@ -4590,7 +4595,7 @@ static int test_product_ux(void)
         press(B_GLO);
         ok &= cur_page()->graph == GR_TRK;            /* (one more: back to MIXER) */
     }
-    bad += check("GLO cycles MIXER > PERF > PIECE > CHAIN > ENTRIES > LANDSCAPE > SYSTEM > MIDI IN > MIDI OUT > MIXER (this look's visible pages)", ok);
+    bad += check("GLO cycles MIXER > PERF > ENTRIES > CHAIN > PIECE > LANDSCAPE > SYSTEM > MIDI IN > MIDI OUT > MIXER (this look's visible pages)", ok);
     go_title("PIECE");                            /* the planner: LENGTH, SHAPE, PEAK / COUNT, END; USER, OCT- held: a
                                                    * point (KNOB 1), its level (KNOB 2) */
     turn(EN_K1, 2); turn(EN_K2, 5); turn(EN_K3, 1); turn(EN_K4, 1);
@@ -5791,8 +5796,8 @@ static int engine_cycle(const char *const *want, uint32_t n)   /* EDIT tapped fr
 static int test_edit_cycle(void)
 {
     static const char *const CYC_A[] = {"EDIT 1", "EDIT 2", "VOICE", "VOICE"};   /* (SELECT stops at the last) */   /* (VOICE: VOICE 1-3's list) */
-    static const char *const CYC_F[] = {"EDIT 1", "EDIT 2", "STORE", "ALGO", "FREQ", "OUT", "EG RATE", "EG LVL", "SCALE",
-                                        "CURVE", "PITCH EG", "PITCH LV", "FM LFO", "FM BEND", "VOICE", "VOICE"};
+    static const char *const CYC_F[] = {"EDIT 1", "EDIT 2", "ALGO", "FREQ", "OUT", "EG RATE", "EG LVL", "SCALE",
+                                        "CURVE", "PITCH EG", "PITCH LV", "FM LFO", "FM BEND", "VOICE", "STORE", "STORE"};
     static const char *const CYC_D[] = {"EDIT 1", "EDIT 2", "OP1 ENV", "OP2 ENV", "OP3 ENV", "OP4 ENV",
                                         "OP LEVEL", "VOICE", "VOICE"};
     int bad = 0, ok;
@@ -5929,11 +5934,11 @@ static int test_tempo_select(void)
     int bad = 0, ok;
     ui_power_on();
     stop_transport();
-    go_title("PIECE");
+    go_title("ENTRIES");
     turn(EN_SELECT, 1);
     ok = song.g[G_BPM] == 120 && str_eq(cur_page()->title, "CHAIN");
     turn(EN_SELECT, 1);
-    ok &= str_eq(cur_page()->title, "ENTRIES");
+    ok &= str_eq(cur_page()->title, "PIECE");
     turn(EN_SELECT, 1);
     ok &= str_eq(cur_page()->title, "SYSTEM");
     turn(EN_SELECT, 1);
@@ -5946,7 +5951,7 @@ static int test_tempo_select(void)
     ok &= str_eq(cur_page()->title, "MIDI IN");
     go_title("MIXER");
     turn(EN_SELECT, -1);
-    bad += check("SELECT on GLO: PIECE -> CHAIN -> ENTRIES -> SYSTEM -> MIDI IN -> MIDI OUT, stops at both ends; the BPM untouched",
+    bad += check("SELECT on GLO: ENTRIES -> CHAIN -> PIECE -> SYSTEM -> MIDI IN -> MIDI OUT, stops at both ends; the BPM untouched",
                  ok && str_eq(cur_page()->title, "MIXER") && song.g[G_BPM] == 120);
     go_title("NOTES");
     cursor_set(4);
@@ -6311,6 +6316,20 @@ static int test_land_lights(void)
                 lit[t0] |= (key_light(14u + k) == 2u) << k;
         }
         bad += check("  MIXER: its map still blinks", lit[0] != lit[1]);
+        settings_lights = LIGHTS_OFF;
+        for (t0 = 0; t0 < 2u; t0++) {
+            fm1_ms += 250u; frame(); ui_leds();
+            for (k = 0, lit[t0] = 0; k < 27u; k++)
+                lit[t0] |= (key_light(14u + k) == 2u) << k;
+        }
+        bad += check("  MIXER, LIGHTS OFF: no blinking, the tracks' keys lit (their state)", lit[0] == lit[1] && lit[0] == bl);
+        go_page(GR_PERF);
+        for (t0 = 0; t0 < 2u; t0++) {
+            fm1_ms += 250u; frame(); ui_leds();
+            for (k = 0, lit[t0] = 0; k < 27u; k++)
+                lit[t0] |= (key_light(14u + k) == 2u) << k;
+        }
+        bad += check("  PERF, LIGHTS OFF: the same", lit[0] == lit[1] && lit[0] == bl);
     }
     settings_lights = LIGHTS_MID;
     led_pos_init();
@@ -6590,13 +6609,13 @@ static int test_quick_layers(void)
         ok &= !flash && !ui.home && (LB[i] == B_GLO ? cur_page()->graph == GR_TRK :
                                      LB[i] == B_SCL ? cur_page()->fam == FAM_SCL : str_eq(cur_page()->title, "EDIT 1"));
         if (LB[i] == B_GLO) {                     /* MIXER, PERF: the keys are GLO's already, no hint;
-                                                   * PIECE: the hint (LANDSCAPE moved after ENTRIES, still no hint there) */
+                                                   * ENTRIES: the hint (LANDSCAPE, further on, still no hint there) */
             uint32_t n, m = MELODEE_LOOK ? 2u : 1u;   /* (PERF: the Mono look's) */
             hint &= !msg_is(HINT[i]);
             for (n = 1; n <= m; n++) {
                 frames(400);                      /* (past the double tap) */
                 press(B_GLO);
-                hint &= n < m ? !msg_is(HINT[i]) : msg_is(HINT[i]) && str_eq(cur_page()->title, "PIECE");
+                hint &= n < m ? !msg_is(HINT[i]) : msg_is(HINT[i]) && str_eq(cur_page()->title, "ENTRIES");
             }
         } else {
             hint &= msg_is(HINT[i]);

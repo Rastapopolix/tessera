@@ -29,7 +29,7 @@ mkdir -p "$OUT"
 COMMON="-O1 -w -ffp-contract=off -Ifirmware/src -Iplatform/core"
 CXX=${CXX:-clang++}
 # the engines the FM-1 leaves out (SID, DRUM's SID KIT, MACRO, PHASE): on in the plugin and the Daisy, as their builds set them
-EXTRA="-DMELODEE_SID=1 -DMELODEE_SID_KIT=1 -DMELODEE_PLAITS=1 -DMELODEE_PHASE=1"
+EXTRA="-DMELODEE_SID=1 -DMELODEE_SID_KIT=1 -DMELODEE_PLAITS=1 -DMELODEE_PHASE=1 -DMELODEE_EXT=1"
 plaits() {  # rate: MACRO's Plaits voice (firmware/third_party/mi, C++) at that rate, into $OUT/mi<rate>/
     d=$OUT/mi$1; mkdir -p "$d"; M=firmware/third_party/mi
     for f in $M/plaits/dsp/*.cc $M/plaits/dsp/*/*.cc $M/plaits/resources.cc $M/stmlib/dsp/*.cc $M/stmlib/utils/*.cc \

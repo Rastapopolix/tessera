@@ -7,8 +7,23 @@
 #define CORD_H
 #include <stdint.h>
 
+/* BUS C and D (Cosmati: an 8-track build's, Theo 2026-11-27): two more MIX buses, as A and B; the FM-1 has A and B,
+ * and drops a mod into or out of C or D (an unknown code) */
+#ifndef TESS_BUS_CD
+#define TESS_BUS_CD (CORE_TRACKS > 4)
+#endif
+#define CORD_NBUS (TESS_BUS_CD ? 4u : 2u)
 #define CORD_MAX 32u              /* the fixed maximum: the saved format and the worst-case cost are sized for it */
-#define CORD_LIVE 16u             /* how many are in use now (Theo 2026-10-16); raising it changes no format */
+/* how many are in use now: the FM-1's 16 (Theo 2026-10-16), an 8-track build's 32 (Cosmati, Theo 2026-11-27). The cords
+ * are saved CORD_MAX wide either way, so raising it changes no format; on the FM-1 mods 17..32 load silent (dropped).
+ * cord_mask_t: a bit a live cord */
+#if CORE_TRACKS > 4
+#define CORD_LIVE 32u
+typedef uint32_t cord_mask_t;
+#else
+#define CORD_LIVE 16u
+typedef uint16_t cord_mask_t;
+#endif
 
 /* How a destination is moved, and when (each one checked against where the firmware reads it):
  *   CK_VOICE  per voice, in mod.c mod_voice: the voice's pitch, cutoff, shape, gain (mod.c's MD_PITCH .. MD_AMP)
@@ -42,7 +57,14 @@
  *             block; read back as the source BUS A / BUS B one block later; destination track 0 as CK_GLOBAL
  *   CK_MDEPTH the project's MOD DEPTH (cord.c cord_mdepth_tick): added to its setting, each block; destination track 0
  *             as CK_GLOBAL; its own cords are never scaled by it */
-enum { CK_VOICE, CK_BLOCK, CK_DEPTH, CK_STEP, CK_CC, CK_CLOCK, CK_PLAY, CK_SEQ, CK_VEL, CK_GLOBAL, CK_CORD, CK_FILL, CK_TEMPO, CK_BUS, CK_MDEPTH };
+/*   CK_LRST   (TESS_LFO_SLOPE) the destination track's LFO started again from its cycle's start (core.h LFO_PH0) as
+ *             its mods together rise past half (cord.c cord_lrst_tick): a gate's edge fires a SLOPE, ONCE or not; a
+ *             track's */
+enum { CK_VOICE, CK_BLOCK, CK_DEPTH, CK_STEP, CK_CC, CK_CLOCK, CK_PLAY, CK_SEQ, CK_VEL,
+#if TESS_LFO_SLOPE
+       CK_LRST,
+#endif
+       CK_GLOBAL, CK_CORD, CK_FILL, CK_TEMPO, CK_BUS, CK_MDEPTH };
 
 /* Destination codes. FROZEN: saved cords keep them; new ones at the end, a retired one stays as a gap */
 enum {
@@ -79,7 +101,7 @@ enum {
     CD_SF3_MIX, CD_SF3_RATE, CD_SF3_CHAR,
     CD_FX_RETURN,
     CD_M1_AMT,                                                      /* the cords' moves (CK_CORD): M1 AMT .. M16 AMT */
-    CD_M16_AMT = CD_M1_AMT + 15,
+    CD_M16_AMT = CD_M1_AMT + 15,                                    /* (CORD_MAMT of them: mods 17..32 have none) */
     CD_FILL,                                                        /* the project's FILL (CK_FILL) */
     CD_TEMPO,                                                       /* the project's tempo (CK_TEMPO), issue #359 */
     CD_CC,                                                          /* a MIDI CC out (CK_CC), issue #374 */
@@ -102,6 +124,13 @@ enum {
     CD_ACC_LIMIT,                                                   /* the pitch accumulator's LIMIT (STEP tracks) */
     CD_ORG_SPEED, CD_ORG_RATE,                                      /* TIDE's SPEED, SWARM's RATE (organic.c) */
     CD_ARATE, CD_AGATE, CD_AOCT,                                    /* ARP's RATE, GATE, OCT (CK_SEQ) */
+#if TESS_BUS_CD
+    CD_BUS_C = 132, CD_BUS_D,                                       /* the project's MIX buses C, D (CK_BUS) */
+#endif
+#if TESS_LFO_SLOPE
+    CD_LFO_RST = 134,                                               /* the track's LFO started again (CK_LRST); 132-133
+                                                                     * BUS C, BUS D (claimed) */
+#endif
     CD_N
 };
 
@@ -152,9 +181,29 @@ enum {
     CS_SLIDE,                     /* (TESS_MPE: the plugin) each note's slide, 0..1: its own MPE CC74 or CLAP BRIGHTNESS; a
                                    * note not from MIDI the track's CC74. A track's source, a value per voice as VEL's */
 #endif
+#if TESS_BUS_CD
+    CS_BUSC = 36, CS_BUSD,        /* (TESS_BUS_CD) the MIX buses C, D, as BUS A, B: the project's */
+#endif
+#if TESS_LFO_SLOPE
+    CS_LFOQ = 38,                 /* (TESS_LFO_SLOPE) the track's LFO a quarter cycle on (90 degrees), -1..1 with its FADE */
+    CS_LFO2X,                     /* .. at twice its rate, locked to it (a cycle starts with each of its), as CS_LFOQ.
+                                   * Track sources; 36-37 BUS C, BUS D (claimed) */
+#endif
+#if TESSERA_MIDI_ONLY
+    CS_CROW1 = 40, CS_CROW2,      /* (Tessera MIDI) crow's inputs 1, 2 (crow.c: FX > CROW IN), the project's: CV -5..5 V
+                                   * as -1..1, GATE / CLOCK 0 / 1 */
+#endif
+#if TESS_MIDI_FX
+    CS_XFADE = 42,                /* (Tessera MIDI; Cosmati, the Daisy) SCENES' XFADE, 0 (A) .. 1 (B), the project's
+                                   * (scene.c); 40-41 CROW 1, 2 (Tessera MIDI's) */
+#endif
     CS_N
 };
-#if TESS_MPE
+#if TESS_MPE && TESS_LFO_SLOPE
+#define CS_PROJECT(s) ((s) >= CS_ENERGY && (s) != CS_EOC && (s) != CS_IN && (s) != CS_SLIDE && (s) != CS_LFOQ && (s) != CS_LFO2X)
+#elif TESS_LFO_SLOPE
+#define CS_PROJECT(s) ((s) >= CS_ENERGY && (s) != CS_EOC && (s) != CS_IN && (s) != CS_LFOQ && (s) != CS_LFO2X)
+#elif TESS_MPE
 #define CS_PROJECT(s) ((s) >= CS_ENERGY && (s) != CS_EOC && (s) != CS_IN && (s) != CS_SLIDE)
 #else
 #define CS_PROJECT(s) ((s) >= CS_ENERGY && (s) != CS_EOC && (s) != CS_IN)
@@ -177,10 +226,11 @@ enum { CU_BI, CU_UNI, CU_GATE, CU_HOLD };
  * of its first two cords); and LAG, a slew on the result, the time a whole 0..1 move takes (OFF none) */
 enum { CB_SUM, CB_MAX, CB_MIN, CB_DIFF, CB_MODES };
 #define CB_LAGS 12u               /* LAG: OFF, 10 ms .. 20 s (pid.c TX_N_BUSLAG; saved: append only) */
-/* setting k: 0 BUS A MODE, 1 its LAG, 2 BUS B MODE, 3 its LAG (TX_BUSA_MODE ..); set: clamped to its range */
+/* setting k: 0 BUS A MODE, 1 its LAG, 2 BUS B MODE, 3 its LAG (TX_BUSA_MODE ..), 4..7 BUS C's, D's (TX_BUSC_MODE ..);
+ * set: clamped to its range */
 uint32_t cord_bus_get(uint32_t k);
 void cord_bus_set(uint32_t k, int32_t v);
-int32_t cord_bus_now(uint32_t b);                   /* bus b's value now (Q15), as the source BUS A / B reads it */
+int32_t cord_bus_now(uint32_t b);                   /* bus b's value now (Q15), as the source BUS A .. D reads it */
 /* MOD DEPTH (G9, TX_MOD_DEPTH): 0..100 %, 100 the off position (every mod as set). It scales the moving part of every
  * mod with a source (AMOUNT x source; never an OFFSET; not CLOCK's, a division) where it lands: a mod of mods and a mod into a bus are scaled
  * once, by the mod they turn or read them; a fixed mod's mods of mods by it here. Its own mods (CD_MOD_DEPTH) add to
@@ -202,11 +252,14 @@ void cord_hold_load(uint32_t m);                    /* .. and back, after cord_u
 /* a HOLD mod's clock (G2): 0 its destination track's bar (cord_hold_bar), 1..4 each note of track 1..4 (cord_hold_note,
  * from tessera.c tessera_hold_hit); kept only while the mod is HOLD. Saved: the project's part TSP_MHCLK, CORD_LIVE
  * nibbles (older firmware: by the bar) */
-#define CORD_HCLK_BYTES (CORD_LIVE / 2u)
+#define CORD_MAMT 16u              /* the mods a mod of mods can reach (M1 AMT .. M16 AMT): mods 1..16, whatever CORD_LIVE */
+#define CORD_HCLK_BYTES 8u         /* (mods 1..16's, the part's fixed length; 17..32's: TSP_MX32) */
 uint32_t cord_hold_clk(uint32_t i);
 void cord_hold_clk_set(uint32_t i, uint32_t v);
 int cord_hold_clk_pack(uint8_t *out);               /* 0: every one by the bar (nothing to save) */
 void cord_hold_clk_load(const uint8_t *in);         /* after cord_hold_load; a nibble past 4: by the bar */
+int cord_hold_clk_pack_at(uint8_t *out, uint32_t first);   /* .. the 16 mods from first (0, or 16 in an 8-track build) */
+void cord_hold_clk_load_at(const uint8_t *in, uint32_t first);
 /* SCALE (G7): a mod onto M1 AMT .. M16 AMT that multiplies that mod's move by its own, 0..1 (AMOUNT +: the source
  * opens it; -: closes it) in place of adding to it. Bit i: cord i (only one onto an M AMT; the project's part
  * TSP_MVCA: older firmware adds) */

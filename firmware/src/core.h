@@ -46,9 +46,80 @@ _Static_assert(CORE_TRACKS == 4 || CORE_TRACKS == 8, "CORE_TRACKS: 4 or 8");
 #define UI_BASE 0u
 #define UI_BANK(k) 0u
 #endif
+/* The dub moves (Tessadub in Cosmati, step 2): an 8-track build's (the plugin, Andamento), RAM only, nothing saved.
+ * DROP (entries.c dub_drop_press) takes out every track but the anchors on the next bar and brings them back on the
+ * one; THROW (dub_throw, while held) sends the selected track to the echo bus in full (fx.c fx_send_gain, mix.c), and
+ * with dub_throw_fb also lifts the echo's REPEAT (fx_slot_prepare), clamped short of running away */
+#ifndef TESS_DUB
+#if CORE_TRACKS > 4
+#define TESS_DUB 1
+#else
+#define TESS_DUB 0
+#endif
+#endif
+/* FLOURISH (Tessadub in Cosmati, step 5; an 8-track build's, as the dub moves): each track's phrase-end move, its settings
+ * the record's TSP_FLOUR (tessera.fl_*), played by seq_sub.c fl_step on a flourish bar's last steps. What the step now
+ * does, set there and read where the notes go: fl_shut (voice.c trk_note_on: no sound, the generator moves on),
+ * fl_hits (seq_sub.c: its hits, a roll), fl_semi (an octave: tessera.c tess_trn, seq.c's KEY), fl_throw / fl_throw_fb
+ * (fx.c: as THROW) */
+#ifndef TESS_FLOURISH
+#define TESS_FLOURISH TESS_DUB
+#endif
+#if TESS_FLOURISH
+static uint8_t fl_shut, fl_throw, fl_throw_fb;  /* (bit per track) */
+static uint8_t fl_hits[NTRK];                   /* 0: as the step would */
+static int8_t fl_semi[NTRK];
+#define DUB_FL_THROW fl_throw
+#define DUB_FL_FB fl_throw_fb
+#else
+#define DUB_FL_THROW 0u
+#define DUB_FL_FB 0u
+#endif
+/* LANE and RANGE (GEN sheet; an 8-track build's): a generator track's notes fitted where they go, tessera.c tess_fit.
+ * LANE: on a DRUM track every hit on one lane; RANGE: the notes folded by octaves into 1..3 octaves from the
+ * generator's home note. Saved in the record's TSP_GFIT */
+#ifndef TESS_GEN_FIT
+#define TESS_GEN_FIT TESS_FLOURISH
+#endif
+/* CHORD MOVE BY NOTES (an 8-track build's): each of the chord's four notes moved by its own offset on the strikes MOVE
+ * WHEN picks (tessera.c tess_chord_move), in semitones or scale degrees; saved in the record's TSP_CHOFS */
+#ifndef TESS_CH_CARDS
+#define TESS_CH_CARDS TESSERA_MIDI_ONLY   /* the CHORDS page: CHORD USER edited a chord at a time (Cosmati: GEN's cards) */
+#endif
+#ifndef TESS_CH_NOTES
+#define TESS_CH_NOTES TESS_GEN_FIT
+#endif
+/* the chords' extras (Tessera MIDI's B3, Cosmati's and the Daisy's too): six-note chords, the shapes after 5THS
+ * (9TH..6/9) and USER, the palette (chord.c), DROP2 / DROP3; and in the 8-track builds (their STEPS page) STEPS' chord
+ * type and inversion a step (TESS_CH_SQ: tessera.ch_sq, TSP_CHSQI) */
+#ifndef TESS_CHORD6
+#define TESS_CHORD6 TESS_MIDI_FX
+#endif
+#ifndef TESS_CH_SQ
+#define TESS_CH_SQ (TESS_CHORD6 && TESS_CH_NOTES)
+#endif
+/* the arp's extras (Tessera MIDI's B3b, Cosmati's and the Daisy's too: arp_tm.c): RATE's FAST rates in Hz, ARP+ (OCT
+ * MODE, RESTART, FROM another track, LEN), ARP SEQ (the arp steps), SHUF CONV DIVG THUMB PINKY, OCT up to 8. TSP_ARP.
+ * (Their pages are Tessera's own settings: TESS_MIDI_FX's page_tx) */
+#ifndef TESS_ARP_X
+#define TESS_ARP_X TESS_MIDI_FX
+#endif
+/* the drum lanes (Tessera MIDI's B4, Cosmati's and the Daisy's too: drum_lanes.c): a drum track's lanes each with its
+ * own LEN, DIV, EUCL, ROT, CHANCE, RATCH, COND (SEQ > LANE, LANE+). TSP_DLANE. NOTE, CH, NUDGE and the extra pads
+ * X1..X4 (TSP_DXTRA) are MIDI OUT's, Tessera MIDI's only */
+#ifndef TESS_DLANES
+#define TESS_DLANES TESS_MIDI_FX
+#endif
+#if TESS_DUB
+static uint8_t dub_throw;                /* the tracks thrown now (bit per track) */
+static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with them */
+#define DUB_THROW_FB 120                 /* REPEAT while lifted: 120 x 220 / 32768, a 0.81 feedback (127: 0.85) */
+#endif
 #define NSTEP 64
 #define NPAT 8u
+#ifndef HALF_FRAMES                /* (Tessera MIDI's build may halve it: TESSERA_MIDI_HALF=64, BUILDING.md) */
 #define HALF_FRAMES 128          /* I2S half buffer: 2.9 ms at 44.1 kHz (a key waits 0..1 half, then plays 1 half later) */
+#endif
 /* SLICE retired. Keep its stored engine number reserved. */
 #ifdef MELODEE_SLICE
 #undef MELODEE_SLICE
@@ -62,6 +133,30 @@ _Static_assert(CORE_TRACKS == 4 || CORE_TRACKS == 8, "CORE_TRACKS: 4 or 8");
  * stays reserved and a project's track of it loads SID's INIT (project.c). Its code goes where nothing reaches it */
 /* CZ-1 and PROPHET: retired as engines 2026-10-22 (their IDs stay reserved), their stores and tones with the own
  * project format. The Prophet's engine came back as ORACLE (2026-10-29, ID 19): its own sounds, no factory bank */
+#ifndef TESSERA_MIDI_ONLY
+#define TESSERA_MIDI_ONLY 0      /* Tessera MIDI (tools/build.py): no sound; the sequencer, generators and MIDI only */
+#endif
+/* Tessera MIDI's per-note tables go in the pool: its static RAM is nearly full, and without voices and FX most of
+ * the pool is free. Zeroed at boot like .bss (main.c), so only for tables that start at 0 */
+#if TESSERA_MIDI_ONLY
+#define TM_POOL __attribute__((section(".pool")))
+#else
+#define TM_POOL
+#endif
+/* the version as the screen shows it (the splash, ABOUT): Tessera MIDI's marked, so a screenshot or a report says which
+ * firmware; MELODEE_VERSION itself (the editor's and the console's, the installer's) stays the plain number */
+#if TESSERA_MIDI_ONLY
+#define TESS_VERSION_SHOWN MELODEE_VERSION " MIDI"
+#else
+#define TESS_VERSION_SHOWN MELODEE_VERSION
+#endif
+/* the edition's word under TESSERA (the splash, ABOUT): the FM-1's two builds, Tessera Synth and Tessera MIDI (Theo
+ * 2026-12-03, from 3.8); none in the 8-track builds (Cosmati, Andamento: their own names) */
+#if TESSERA_MIDI_ONLY
+#define TESS_EDITION "MIDI"
+#elif CORE_TRACKS == 4
+#define TESS_EDITION "SYNTH"
+#endif
 #ifndef MELODEE_ORACLE
 #define MELODEE_ORACLE 1         /* ORACLE (eng_oracle.c): two oscillators, Poly-Mod, a 4-pole ladder (after the Prophet-5) */
 #endif
@@ -102,13 +197,17 @@ _Static_assert(CORE_TRACKS == 4 || CORE_TRACKS == 8, "CORE_TRACKS: 4 or 8");
 #define MELODEE_SMF 0            /* a Standard MIDI File writer (smf.c, tess_core_smf): never on the FM-1 (no files there);
                                   * on in the Daisy build for Andamento. The plugin includes smf.c itself (midifile.cpp) */
 #endif
+#ifndef MELODEE_EXT
+#define MELODEE_EXT 0            /* EXT (engines.c ENG_EXT): a track that makes no sound and only sends its notes (MIDI OUT),
+                                  * to play a DAW's or a synth's instrument. Plugin and Daisy builds; never on the FM-1 */
+#endif
 #ifndef MELODEE_PHASE
 #define MELODEE_PHASE 0          /* PHASE (eng_phase.c): the CZ-1's phase distortion, on the CZ-1's ID (15). Out of the FM-1
                                   * since 2026-10-22 (its tracks load FM6's INIT there); back 2026-11-21 for the plugin and
                                   * the Daisy (core_defs.txt, Makefile) */
 #endif
 #define ENG_BUILT(e) ((e) == 3u ? MELODEE_SID : (e) == 9u ? PHYS_ON : (e) == 12u ? MELODEE_FM6 : (e) == 15u ? MELODEE_PHASE : (e) == 19u ? MELODEE_ORACLE : \
-                      (e) == 21u ? MELODEE_PLAITS : 1)   /* SID PHYS FM6 PHASE ORACLE MACRO (PHYS: left out, not retired,
+                      (e) == 21u ? MELODEE_PLAITS : (e) == 22u ? MELODEE_EXT : 1)   /* SID PHYS FM6 PHASE ORACLE MACRO (PHYS: left out, not retired,
                                                    * since 2026-10-21: its tracks load FM's first voice) */
 #define TRIO_ON (MELODEE_TRIO || MELODEE_LEGACY_EXTRAS)
 #define PHYS_ON (MELODEE_PHYS || MELODEE_LEGACY_EXTRAS)
@@ -122,8 +221,9 @@ _Static_assert(CORE_TRACKS == 4 || CORE_TRACKS == 8, "CORE_TRACKS: 4 or 8");
 #define ENGI_ORACLE 19u  /* ORACLE (the Prophet's ID until 2026-10-22); 16..18 reserved: historical preset namespaces */
 #define USER_GENERAL 16u
 #define USER_NATIVE_P5 20u
-#define NENGINES 22               /* 13 SLICE and 14 OBXF reserved; 15 native CZ-1; 20 reserved (USER_NATIVE_P5's
-                                   * namespace in the browser); 21 MACRO (Tessera) */
+#define NENGINES (22 + MELODEE_EXT)   /* 13 SLICE and 14 OBXF reserved; 15 native CZ-1; 20 reserved (USER_NATIVE_P5's
+                                   * namespace in the browser); 21 MACRO (Tessera); 22 EXT (MELODEE_EXT builds only) */
+#define ENGI_EXT 22u
 #define USER_NATIVE_FM 17u
 #define USER_NATIVE_CZ 18u
 #define USER_NONE 256u
@@ -131,7 +231,7 @@ _Static_assert(CORE_TRACKS == 4 || CORE_TRACKS == 8, "CORE_TRACKS: 4 or 8");
 #define ENGI_DIGITAL 1u          /* retired: never selectable (eng_ok), its stored sounds play silent */
 #define NENG_SHOWN (NENGINES - 10u - !MELODEE_ORACLE - !MELODEE_SLICE - (MELODEE_LEGACY_EXTRAS ? 1u : 6u - MELODEE_TRIO - MELODEE_PHYS) - !MELODEE_SID - !MELODEE_FM6 - \
                     !MELODEE_PLAITS + MELODEE_PHASE)   /* the engines one can pick: PRESETS, the EDIT
-                                                * layer, the editor, in the display order of engines.c ENGINE_ORDER */
+                                                * layer, the editor, in the display order of engines.c ENGINE_ORDER; EXT counted in NENGINES */
 #define ENGI_SLICE 13u           /* reserved without MELODEE_SLICE: never selectable (eng_ok) */
 #ifdef SMP_USER_SLOTS
 #undef SMP_USER_SLOTS
@@ -190,6 +290,25 @@ enum {                          /* per-track parameters */
     P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7,
     P_COUNT
 };
+/* SLOPE (TESS_LFO_SLOPE: the plugin, the Daisy): the track LFO as a function generator, after Mutable Instruments'
+ * Tides and Mannequins' Just Friends. WAVE 5..7 (LW_SLOPE ..) a rise and a fall, straight, EXP or LOG, PHS read as
+ * their SKEW (where the top is: 0 straight up and a long fall, 64 a triangle, 127 a long rise); TRIG 2 ONCE starts it
+ * with each phrase as NOTE, runs one cycle and holds at its end (an AD envelope). No new parameter ID: values of
+ * WAVE and TRIG; the FM-1 loads WAVE 5..7 as TRI and ONCE as NOTE (project.c). LFO_PH0: the phase a cycle starts
+ * from (a slope from 0, its PHS being the SKEW); LFO_FREE: TRIG FREE (NOTE and ONCE start it again) */
+#ifndef TESS_LFO_SLOPE
+#define TESS_LFO_SLOPE 0
+#endif
+#define LW_SLOPE 5u
+#define LT_ONCE 2u
+#if TESS_LFO_SLOPE
+#define LFO_SLOPE(t) ((uint32_t)(t)->p[P_LWAVE] >= LW_SLOPE)
+#define LFO_PH0(t) (LFO_SLOPE(t) ? 0u : (uint32_t)(t)->p[P_LPHASE] << 25)
+#define LFO_FREE(t) ((t)->p[P_LTRIG] == 1)
+#else
+#define LFO_PH0(t) ((uint32_t)(t)->p[P_LPHASE] << 25)
+#define LFO_FREE(t) ((t)->p[P_LTRIG] != 0)
+#endif
 #define FX_SLOTS 3u
 #define FX_PARAMS 4u
 #ifndef MELODEE_ECHO_SYNC
@@ -230,10 +349,90 @@ static int param_master_fx(uint32_t id){return id>=G_MFXTYPE && id<=G_MFX3CHAR;}
 #define G_DRLVL G_RESERVED25         /* (their meaning in a project from before 1.0: proj_drums_to_part) */
 #define G_DRREV G_RESERVED26
 
+#ifndef TESS_MIDI_FX
+#define TESS_MIDI_FX (TESSERA_MIDI_ONLY || MELODEE_EXT)   /* the MIDI FX below (midi_out.c mfx_*): Tessera MIDI's on
+                                          * every track; Cosmati's and the Daisy's (MELODEE_EXT) on EXT tracks, whose
+                                          * engine leaves these slots free (params.c mfx_ed: their names and ranges) */
+#endif
+#if TESS_MIDI_FX
+/* Tessera MIDI's MIDI FX (midi_out.c mfx_*): a track's, in the eight reserved slots, so they save with its
+ * parameters (no new save part). The FM-1's build zeroes them on load: they are Tessera MIDI's, Cosmati's and the
+ * Daisy's only */
+#define P_MECHO P_RESERVED33     /* ECHO: repeats of each note, 0 OFF .. 8 */
+#define P_METIME P_RESERVED34    /* TIME: between them, a beat's 1/32 .. 1/4, then 10 .. 500 ms */
+#define P_MEFADE P_RESERVED35    /* FADE: each repeat this % softer (0: as loud; a project from before: 0) */
+#define P_MEPIT P_RESERVED36     /* PITCH: each repeat moves, semitones */
+#define P_MSTRUM P_RESERVED45    /* STRUM: ms between a chord's notes */
+#define P_MSDIR P_RESERVED46     /* DIR: UP, DOWN, RAND */
+#define P_MVEL P_RESERVED47      /* VEL: 0 as played, 1..127 every note's */
+#define P_MHUMAN P_RESERVED48    /* HUMAN: % of 20 ms late, and of 20 velocity either way, at random */
+/* VELOCITY and PITCH (midi_out.c mfx_on), in the retired OP ENV / OP LEVEL slots (params.c: inert in the FM-1's
+ * build; PHASE's EG SPLIT on a PHASE track). Each one's off is the value those slots always held (0, or 127), so a
+ * project from before plays as it did */
+#define P_MVMIN P_FM1_ATK        /* LOW: the softest velocity, 1..127 */
+#define P_MVCURVE P_FM1_DEC      /* CURVE: LIN, SOFT, HARD */
+#define P_MVMAX P_FM1_LEVEL      /* HIGH: the hardest */
+#define P_MRLO P_FM1_REL         /* LOW: notes below it climb by octaves, 0..127 (0: none) */
+#define P_MRHI P_FM2_SUS         /* HIGH: notes above it fall by octaves (127: none) */
+#define P_MDBL P_FM2_ATK         /* DOUBLE: every note also this many semitones on, -24..24 (0: none) */
+#define P_MDVEL P_FM2_LEVEL      /* its VEL: % of the note's, 1..100 */
+/* BEND RANGE (midi_out.c, microtonal over MIDI): in a retired OP ENV slot; its 0, what that slot always held, is 2
+ * semitones, the default of most synths */
+#define P_MBEND P_FM3_ATK        /* the pitch bend's range, -1..22: 1..24 semitones */
+/* NUDGE (TIMING; midi_out.c mo_nudge): 0, what the slot always held, is off */
+#define P_MNUDGE P_FM4_DEC       /* NUDGE: everything the track sends this many ms later (-20..20; below 0: earlier) */
+/* STRUM CURVE (midi_out.c mfx_tick): 127, what the slot always held, is even; 27..227 read -100..100 %: below, the
+ * gaps shrink (the strum speeds up), above, they grow (it slows down) */
+#define P_MSCURVE P_FM4_LEVEL
+#endif
+#if TESSERA_MIDI_ONLY
+/* ENV CC and LFO CC (voice.c tm_mod_tick): each a CC number, a DEPTH (0: none sent) and a BASE, in ENV DEST's and
+ * LFO DEST's slots (no sound to move). The standard build reads them as those depths */
+#define P_ECC P_ED_FLT           /* ENV CC: its CC number, 1..119 */
+#define P_EDEPTH P_ED_PIT        /* DEPTH: how far the envelope moves it, -64..63 (twice that in CC steps); 0 OFF */
+#define P_EBASE P_ED_SHP         /* BASE: the value with the envelope at 0 */
+#define P_LCC P_LD_PIT           /* LFO CC: the same for the track's LFO */
+#define P_LDEPTH P_LD_FLT
+#define P_LBASE P_LD_SHP
+/* CC SMOOTH (tm_slew), in a retired OP ENV slot as VELOCITY's (above) */
+#define P_MSMOOTH P_FM2_DEC      /* SMOOTH: the CCs ease to each new value this long (GLIDE's curve; 0: none) */
+/* HOME's four knobs (params.c tmk_*): what each does and a CC knob's value, in more of DIGITAL's retired operator
+ * envelope slots (on no page and inert in the standard build, which keeps them: 0..127). As above, what each slot
+ * always held means the default, so a project from before has each knob its default CC, at 64 */
+#define P_HK1 P_FM2_REL          /* KNOB 1..4: 0 the default CC, 1..119 CC n, 120.. TMK_GENA .. TMK_GATE */
+#define P_HK2 P_FM3_DEC
+#define P_HK3 P_FM3_REL
+#define P_HK4 P_FM4_ATK
+#define P_HV1 P_FM1_SUS          /* a CC knob's value, XOR TMK_XOR (those slots held 127: it reads 64) */
+#define P_HV2 P_FM3_SUS
+#define P_HV3 P_FM3_LEVEL
+#define P_HV4 P_FM4_SUS
+#define TMK_XOR 63
+/* TIMING's CLOCK (midi_out.c mo_clock_notes), in a retired operator slot; 0, what it always held, is off. Older
+ * firmware reads it as nothing (inert), so a project using it plays there without it */
+#define P_MCLKN P_FM4_REL        /* CLOCK: the clock, run and reset as notes on the track's channel (TMC_*) */
+enum { TMC_OFF, TMC_4, TMC_8, TMC_16, TMC_32, TMC_PPQN, TMC_N };
+#endif
+#if TESS_MIDI_FX
+static int param_reserved(uint32_t id) { (void)id; return 0; }
+#else
 static int param_reserved(uint32_t id)
 { return (id>=P_RESERVED33 && id<=P_RESERVED36) || (id>=P_RESERVED45 && id<=P_RESERVED48); }
+#endif
+#if TESSERA_MIDI_ONLY
+/* MIDI IN > THRU (Tessera MIDI, midi_control.c midi_thru_*): four retired global slots, the device's (as CLK and ROUT:
+ * project.c glo_kept, saved apart, settings_thru); older firmware reads them from a project as nothing */
+#define G_THRU G_RESERVED5                 /* OFF, TRACK (as NOTES THRU was: through the track that hears it), RAW */
+#define G_THRUFROM G_RESERVED6             /* where from: ALL, USB, TRS, DEV 1..4 (the USB host's) */
+#define G_THRUPASS G_RESERVED7             /* what: NOTES, +CC, +BEND (and pressure), ALL (and Program Change) */
+#define G_THRUCH G_RESERVED8               /* RAW: AS IN, or onto channel 1..16 */
+enum { THRU_OFF, THRU_TRACK, THRU_RAW };
+static int global_reserved(uint32_t id)
+{ return (id>=G_RESERVED9 && id<=G_RESERVED11) || (id>=G_RESERVED24 && id<=G_RESERVED26); }
+#else
 static int global_reserved(uint32_t id)
 { return (id>=G_RESERVED5 && id<=G_RESERVED11) || (id>=G_RESERVED24 && id<=G_RESERVED26); }
+#endif
 
 /* stored parameters of an older layout -> today's P_* order. A store keeps np = the P_COUNT it was
  * written with; common parameters are only ever added just before P_E0, so the first np - 8 are
@@ -285,6 +484,8 @@ typedef struct {
     int32_t s[8];                /* engine state (filters, envs) */
     uint32_t age;
     uint8_t mvel;                /* mod.c: the note-on velocity (before UNISON scaling) and RAND of the note */
+    uint8_t kfade;               /* taken by BUDGET (voice_capacity_kill): blocks of its fade left (voice.c; the byte
+                                  * before mrnd was padding) */
     int16_t mrnd;
 #if TESS_MPE
     uint8_t mch, mkey;           /* per-note expression (the plugin): the MIDI channel + 1 the note came in on, 0 the

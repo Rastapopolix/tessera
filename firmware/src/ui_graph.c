@@ -98,11 +98,46 @@ static int tm_layer_on(void)
     return !ui.home && !ui.menu && !ui.confirm && song.sel < TESSERA_TRACKS && cur_page()->graph == GR_TIMING &&
            oct_dn_only();
 }
+#if TESSERA_MIDI_ONLY
+/* LANE+ with OCT- held: KNOB 1 the lane's COND, KNOB 2 its NUDGE (pid.c page_tx) */
+static int dl_layer_on(void)
+{
+    return !ui.home && !ui.menu && !ui.confirm && cur_page()->scope == SC_TMTX && cur_page()->id[0] == TXID_DL_EUCL &&
+           oct_dn_only();
+}
+#endif
+#if TESS_ARP_X
+/* ARP SEQ with OCT- held: KNOB 1 the arp's LEN, KNOB 2 the step's GATE (pid.c page_tx) */
+static int ar_layer_on(void)
+{
+    return !ui.home && !ui.menu && !ui.confirm && cur_page()->scope == SC_TMTX && cur_page()->id[0] == TXID_AR_STEP &&
+           oct_dn_only();
+}
+#endif
+#if TESSERA_MIDI_ONLY
+/* ROUTE with OCT- held: VEL AT, VEL CH; PROGRAM with OCT- held: PROGRAM A, B, C; CROW: RANGE, TRANSPOSE, REF (pid.c
+ * page_tx) */
+static int rt_layer_on(void)
+{
+    return !ui.home && !ui.menu && !ui.confirm && cur_page()->scope == SC_TMTX &&
+           (cur_page()->id[0] == TXID_RT_PORT || cur_page()->id[0] == TXID_RT_PROG || cur_page()->id[0] == TXID_CR_OUT) &&
+           oct_dn_only();
+}
+#endif
 /* the MIDI OUT page with OCT- held: KNOB k is track k's TRANSPOSE (midi_out.c; each track's SOUND and DRUM MAP: the
  * MIDI OUT sheet, ui_popup.c) */
 static int midi_layer_on(void)
 {
     return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_MIDICH && oct_dn_only();
+}
+/* the STEPS page with OCT- held (the 8-track builds): KNOB 2 the step's chord TYPE, KNOB 3 its INV */
+static int chs_layer_on(void)
+{
+#if TESS_CH_SQ
+    return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_CHSTEPS && oct_dn_only();
+#else
+    return 0;
+#endif
 }
 /* the EVOLVE page with OCT- held: KNOB 1 is ROLL ALL, every generator track's seed (tessera.c tessera_roll_all); KNOB 3
  * PAT GEN and KNOB 4 HOW or GRAVITY (sv_layer_on, ev_layer_on; at the edge, where HOW's long names fit) */
@@ -195,6 +230,12 @@ static int gen_layer_on(void)
 {
     return quad_cols_on() || cs_layer_on() || ch_layer_on() || gr_layer_on() || an_layer_on() || sd_layer_on() ||
            sv_layer_on() || ev_layer_on() || tw_layer_on() || fm_layer_on() || en_layer_on() || tm_layer_on() ||
+#if TESS_CH_SQ
+           chs_layer_on() ||
+#endif
+#if TESSERA_MIDI_ONLY
+           dl_layer_on() || rt_layer_on() ||
+#endif
            midi_layer_on() || chain_layer_on() || entries_layer_on() || piece_layer();
 }
 /* QUAD's LINK as its card shows it: OFF, or "T" and the linked tracks ("T24") */
@@ -240,7 +281,7 @@ static void graph_dxenv(const uint8_t *r, const uint8_t *l, int pitch, uint16_t 
 static void graph_lfo(const track_t *t, uint16_t c)
 {
     int32_t x, uni = t->p[P_LPOL] != 0, z = uni ? 88 : 50, py = z;   /* the zero line: POL UNI (LFO 2) draws 0..+1 over it */
-    uint32_t ph = (uint32_t)t->p[P_LPHASE] << 25;
+    uint32_t ph = LFO_PH0(t);
     cv_rect(PANEL_X0, z, PANEL_W, 1, T_RAISE);
     for (x = 0; x < PANEL_W; x++) {                  /* two cycles (lfo_wave only reads the track) */
         int32_t w = lfo_wave((track_t *)t, ph + (uint32_t)x * (0xFFFFFFFFu / (PANEL_W / 2u))), y;
@@ -2070,7 +2111,7 @@ static uint32_t graph_sig(int play)
             h = (h ^ chord_last[song.sel].note[i]) * 16777619u;
         h ^= (uint32_t)t->engine * 389u;             /* (MONO and kits follow the sounding engine) */
     }
-    if (pg->scope == SC_FM6 || pg->scope == SC_FMOP) {   /* FM6's pages: the patch, switches, functions, bank */
+    if (!TESSERA_MIDI_ONLY && (pg->scope == SC_FM6 || pg->scope == SC_FMOP)) {   /* (Tessera MIDI: no FM6, ORACLE or engine page, midi_page_gone) */
         h ^= fm6_pgen[song.sel % NTRK] * 2654435761u + fm6_on[song.sel % NTRK] * 40503u + fm6_opsel * 131u +
              up_gen * 104729u;
         for (i = 0; i < FM6_NFN; i++)
@@ -2079,9 +2120,9 @@ static uint32_t graph_sig(int play)
 #if MELODEE_SLICE
     if (pg->graph == GR_SLICES && slice_page_ok()) h ^= slice_sig();
 #endif
-    if (pg->scope == SC_ENGINE && ((MELODEE_LEGACY_EXTRAS && t->eng_req % NENGINES == 7u) || t->eng_req % NENGINES == ENGI_FM6))
+    if (!TESSERA_MIDI_ONLY && pg->scope == SC_ENGINE && ((MELODEE_LEGACY_EXTRAS && t->eng_req % NENGINES == 7u) || t->eng_req % NENGINES == ENGI_FM6))
         h ^= (ui.hot_t ? ui.hot_col + 1u : 0u) * 65537u;
-    if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_FM6)   /* the patch (PAT's algorithm, levels, FB) */
+    if (!TESSERA_MIDI_ONLY && pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_FM6)   /* the patch (PAT's algorithm, levels, FB) */
         h ^= (fm6_pgen[(t - trk) % NTRK] + 1u) * 2246822519u + fm6_fn[(t - trk) % NTRK][FN_ENGINE] * 40503u;
     if (pg->graph == GR_STEPS || pg->graph == GR_EVOLVE || pg->graph == GR_FORM || pg->graph == GR_ROLL || pg->graph == GR_DRUMHIT) {
         uint32_t ph = song.playing ? t->seq_idx : 0xFFFFu;
@@ -2090,6 +2131,22 @@ static uint32_t graph_sig(int play)
         h ^= steps_hash(t) + ph * 31u + ui.cursor * 7919u + ui.lane * 104723u + ui.bank * 613u;
         h ^= tessera_sig(trk_index(t)) * 2654435761u;
     }
+#if TESS_CH_NOTES
+    if ((pg->graph == GR_CHCARDS || pg->graph == GR_CHSTEPS) && trk_index(t) < TESSERA_TRACKS) {
+        uint32_t tr = trk_index(t), i, v = ch_card_cur | ch_step_cur << 8 | (uint32_t)tessera.ch_at[tr] << 16 |
+                                          (uint32_t)tessera.ch_slen[tr] << 24;
+        const gen_chord_t *g = &tessera.chord[tr];
+        for (i = 0; i < TESS_CH_SLEN; i++) v = v * 31u + (uint8_t)tessera.ch_stp[tr][i];
+#if TESS_CH_SQ
+        for (i = 0; i < TESS_CH_SLEN; i++) v = v * 31u + tessera.ch_sq[tr][i];
+        v ^= (uint32_t)chs_layer_on() * 977u;
+#endif
+        for (i = 0; i < GEN_CH_USER_N; i++) v = v * 31u + g->user[i] + 64u * g->uq[i];
+        h ^= (v + g->ulen * 7u + g->rot * 131u + g->idx * 4099u + g->prog * 65537u + g->hit * 524287u +
+              tessera.ch_odeg[tr] * 8191u + tessera.ch_by[tr] * 131071u + (uint32_t)song.playing * 3u +
+              (uint32_t)tessera.mode[tr] * 1000003u) * 2246822519u;
+    }
+#endif
     if (pg->graph == GR_TWEAK && trk_index(t) < TESSERA_TRACKS) {   /* (its values live outside the track's p[]) */
         const tessera_evolve_t *ev = &tessera.evolve[trk_index(t)];
         h ^= ((uint32_t)(uint8_t)ev->shift | (uint32_t)ev->drop << 8 | (uint32_t)ev->human << 16 | (uint32_t)ev->follow << 24) * 2246822519u ^
@@ -2304,9 +2361,27 @@ static void knob(int32_t x, int32_t y, int32_t r, const uint8_t *cov, const uint
 
 static uint32_t trk_level(uint32_t c) { return (uint32_t)trk[c].p[P_LEVEL] & 127u; }   /* LEVEL 0..127 */
 
+#if TESSERA_MIDI_ONLY
+/* Tessera MIDI: no sound; where the UI names a track's sound it names where its notes go: "CH 3", or "OFF" (MIDI OUT
+ * OFF), and "MIDI" where it names the engine */
+static void tm_chan_name(const track_t *t, char *b)
+{
+    uint32_t ch = midi_out_channel(t);
+    if (ch >= 16u) { str_cpy(b, "OFF", 4); return; }
+    str_cpy(b, "CH ", 4);
+    fmt_int(b + 3, (int32_t)ch + 1);
+}
+#define TM_ENG(name) "MIDI"
+#else
+#define TM_ENG(name) (name)
+#endif
 static void trk_short_name(uint32_t c, char *b)      /* the track's sound, b holds 13 */
 {
     const track_t *t = &trk[c];
+#if TESSERA_MIDI_ONLY
+    tm_chan_name(t, b);
+    return;
+#endif
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
     if(user_of(t)<USER_NONE && t->user_native)native_name(t->eng_req,user_of(t),b);
     else if (user_of(t) < UP_SLOTS)up_name(user_of(t), b);

@@ -91,8 +91,9 @@ Build options (environment; most use `0` or `1`; defaults in `firmware/src/build
 | --- | --- | --- |
 | `MELODEE_FLASH` | 1 | settings, presets and projects in flash |
 | `MELODEE_OTA` | 1 | update entry (needs `MELODEE_FLASH`) |
+| `TESSERA_MIDI_ONLY` | 0 | Tessera MIDI: the FM-1 as a sequencer only. No engines or FX; USB audio in ("Tessera In": a computer or iPad plays through the FM-1; "Tessera Out" has only silence), AUDIO CLICK and CLICK LEVEL hidden; 8 tracks (`CORE_TRACKS=8`) with the 8-track features, SLOPE and Program Change in. GENERATE is left out (the user, 2026-11-29); `TESSERA_MIDI_GENERATE=1` builds it back in (+19 KB of flash, a 46 KB .tsp copy in the pool; no FM-1 page calls it); `TESSERA_MIDI_HALF=64` halves the audio half buffer (128 frames, 2.9 ms), so the MIDI goes out every 1.45 ms instead (untried on the FM-1: measure it with FX > LOOPBACK). Work in progress |
 | `MELODEE_USB_AUDIO` | 1 | USB audio, named from the FM-1's side: "Tessera In" plays the computer through the FM-1, "Tessera Out" records the four tracks (16 / 24 bit, 44.1 kHz) |
-| `MELODEE_USB_HOST` | 1 | Menu USB HOST: the USB-C port hosts a USB-MIDI device (usb_host.c; ~3.6 KB flash, ~430 B RAM). Never saved, never in the update loader |
+| `MELODEE_USB_HOST` | 1 | Menu USB HOST: the USB-C port hosts a USB-MIDI device (usb_host.c; ~3.6 KB flash, ~430 B RAM). Never saved, never in the update loader. Tessera MIDI: up to four devices at once (`UH_MULTI`, on with `TESSERA_MIDI_ONLY`; +2.3 KB flash, +640 B RAM), taking turns on the bus with a NAK limit (`UH_NAK_RX` / `UH_NAK_TX`, 2 and 4) |
 | `MELODEE_CDC` | 0 (1 without USB audio) | USB serial console; it shares EP2 / EP3 with USB audio, so `MELODEE_USB_AUDIO=0` |
 | `MELODEE_UART` | 1 | TRS MIDI IN |
 | `MELODEE_DUAL_CORE` | 1 | paired FM6 rendering on CPU1; `0` builds serial-only firmware |
@@ -105,8 +106,9 @@ Build options (environment; most use `0` or `1`; defaults in `firmware/src/build
 | `MELODEE_ECHO_SYNC` | 1 | FX type SYNC ECHO (fx.c FX_SYNC: ECHO on note values at the tempo playing; appended after DRIVE, so firmware without it plays it as DRIVE) |
 | `MELODEE_ECHO_RING` | 4096 (plugin: 32768) | SYNC ECHO's ring at FS/4, a power of two: 4096 holds 371 ms (longer note values halve until they fit), 32768 about 3 s (the host arena grows by a ring per FX slot) |
 | `TESS_PC_IN` | 0 (plugin: 1) | Program Change in (a DAW's, any channel; `form_chain.c tessera_pc_in`): 0..2 cue the CHAIN's section A..C for the next phrase line, 8..15 every track's pattern bank 1..8 as PATTERNS queues it. `0` (the FM-1) ignores Program Change as before |
+| `TESS_LFO_SLOPE` | 0 (plugin, Daisy: 1) | The track LFO as a function generator: WAVE values SLOPE, EXP and LOG (a rise and a fall; PHS shown as SKEW), TRIG value ONCE (one cycle, then held: an envelope), cord sources 38 LFO 90 and 39 LFO X2, destination 134 LFO RST. No new parameter ID or save part. `0` (the FM-1): a project's SLOPE waves load as TRI and ONCE as NOTE (project.c, about 20 B), unknown cord codes are dropped |
 | `TESS_MPE` | 0 (plugin: 1) | Per-note expression: each note from MIDI keeps its channel and key, its own pitch bend (its channel's, a CLAP note's TUNING; MPE's MCM, not FM6), and its own pressure and slide (an MPE member channel's pressure and CC74, Poly AT, a CLAP note's PRESSURE and BRIGHTNESS: `tess_core_note_expr`). The mods' AT becomes each note's own on a voice destination, and cord source 35 SLIDE is added. `0` (the FM-1): AT one value a track, no SLIDE, as before |
-| `TESS_GENERATE` | 0 (plugin: 1) | GENERATE (`firmware/src/generate.c`): a whole piece in one press from a style and a seed (LEMONADE SANDWICH's fifteen rolls), on the core API (`tess_core_generate`). One .tsp record of RAM (the project before the press, 34 KB); `0` (the FM-1) leaves the file empty |
+| `TESS_GENERATE` | 0 (plugin: 1) | GENERATE (`firmware/src/generate.c`): a whole piece in one press from a style and a seed (LEMONADE SANDWICH's fifteen rolls), on the core API (`tess_core_generate`). One .tsp record of RAM (the project before the press, 34 KB); `0` (the FM-1, Tessera MIDI) leaves the file empty |
 
 ## Samples
 

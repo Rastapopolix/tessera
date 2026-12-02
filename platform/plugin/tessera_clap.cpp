@@ -3,8 +3,10 @@
 /* Tessera as a CLAP instrument (phase 0 spike). clap-wrapper turns the same code into VST3 and a standalone app
  * (CMakeLists.txt). What it does:
  *   - 8 tracks (core_defs.txt CORE_TRACKS=8: the FM-1's 4, then 5..8 on the panel's second bank);
- *   - outputs: the main mix, then TRACK 1..8 alone (the FM-1's USB stems); a MIDI out with every track's notes on its
- *     own channel (Settings > NOTES OUT ALL by default here; GLO > MIDI OUT per track);
+ *   - outputs: the main mix, then TRACK 1..8 alone (the FM-1's USB stems), then CLOCK (pulses for a modular: 4 a beat
+ *     on the left, a reset on the right as the song starts or jumps back; CLOCK OUT PULSE in TESSERA's menu); a MIDI
+ *     out with every track's notes on its own channel (Settings > NOTES OUT ALL by default here; GLO > MIDI OUT per
+ *     track), and in the standalone app MIDI clock, START and STOP too (CLOCK OUT MIDI);
  *   - the core runs at 44.1 kHz (tess_core.h) and is resampled (linear) to the host's rate;
  *   - notes and MIDI in (CLAP or MIDI dialect) go to the core as USB MIDI does on the FM-1, at their sample; ROUT
  *     starts at SEL here (a DAW's channel 1 plays the selected track), a wildcard note-off or a choke is All Notes Off
@@ -45,6 +47,7 @@
 #include <clap/ext/params.h>
 #include <clap/ext/state.h>
 #include <clap/ext/draft/undo.h>
+#include <clap/ext/remote-controls.h>
 
 #include "core_copies.h"
 #include "gui.h"
@@ -52,6 +55,7 @@
 #include "listen.h"
 #include "presets.h"
 #include "projfile.h"
+#include "pulse.h"
 #include "resample.h"
 
 namespace
@@ -74,6 +78,7 @@ constexpr uint32_t NTRACKS = 8;   // (the core's tracks: core_defs.txt CORE_TRAC
 constexpr uint32_t PARAM_SLOTS = NTRACKS + 1;   // (the tracks' slots and the song's)
 constexpr uint32_t slot_track(uint32_t slot) { return slot < PARAM_SONG ? slot : slot - 1u; }   // (a track's slot)
 constexpr uint32_t PID_MOD_SLOT = 0x31;   // (MOD 1 SOURCE, core.h P_M1SRC: then DESTINATION, AMOUNT and MOD 2..4)
+constexpr uint32_t PID_AR_STEP = 0x2D4;   // (ARP STEP, pid.h PID_TESS(TX_AR_STEP), params.c TXID_AR_STEP)
 struct Param
 {
     clap_id id;
@@ -84,6 +89,9 @@ struct Param
 
 constexpr uint32_t NSTEMS = NTRACKS;
 constexpr uint32_t NCH = 2 + NSTEMS;   // main L, R, then tracks 1..8 (the core's stems)
+constexpr uint32_t CLOCK_PORT = 1 + NSTEMS;   // the port after TRACK 8: CLOCK (L the clock, R the reset)
+// CLOCK OUT (TESSERA's menu; setting "clock_out", the bits): MIDI clock in the standalone app, pulses on CLOCK
+enum : int { CLOCK_MIDI = 1, CLOCK_PULSE = 2 };
 
 struct Tessera : GuiLink
 {
@@ -170,9 +178,12 @@ struct Tessera : GuiLink
                 midi_wait[keep++] = m;   // (not yet: the next block)
                 continue;
             }
-            if ((m.first >> 8 & 0xF0u) == 0xF0u)
-                continue;   // (system messages, a clock: the DAW keeps time; only the tracks' notes go out)
-            if (playing)
+            uint32_t st = m.first >> 8 & 0xFFu;
+            bool clock = st == 0xF8u || st == 0xFAu || st == 0xFBu || st == 0xFCu;
+            if ((st & 0xF0u) == 0xF0u && !(clock && (clock_bits.load() & CLOCK_MIDI) && standalone()))
+                continue;   // (system messages: the DAW keeps time; only the tracks' notes go out, and in the
+                            // standalone app the clock if CLOCK OUT MIDI)
+            if (playing && !clock)
                 clip.add(pos - (now - m.second) / crate * bpm / 60.0, (uint8_t)(m.first >> 8),
                          (uint8_t)(m.first >> 16 & 127), (uint8_t)(m.first >> 24 & 127));
             int64_t t = (int64_t)n - 1 + (int64_t)std::lround(ahead);
@@ -183,8 +194,8 @@ struct Tessera : GuiLink
                 e.header = {sizeof e, (uint32_t)(t < 0 ? 0 : t), CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_MIDI, 0};
                 e.port_index = 0;
                 e.data[0] = (uint8_t)(m.first >> 8);
-                e.data[1] = (uint8_t)(m.first >> 16 & 127);
-                e.data[2] = (uint8_t)(m.first >> 24 & 127);
+                e.data[1] = clock ? 0 : (uint8_t)(m.first >> 16 & 127);
+                e.data[2] = clock ? 0 : (uint8_t)(m.first >> 24 & 127);
                 out->try_push(out, &e.header);
             }
         }
@@ -199,6 +210,16 @@ struct Tessera : GuiLink
     // OUTPUTS (MENU): the eight track ports mono (one channel each: the track before its pan) or stereo pairs (the same,
     // twice); fixed while the instance lives, from the setting when it was made, or the host's pick (audio-ports-config)
     bool mono_outs = projfile::setting_get("outputs") == "mono";
+    // CLOCK OUT (MENU): CLOCK_MIDI | CLOCK_PULSE, this instance's (the setting: a new instance's)
+    std::atomic<int> clock_bits{std::atoi(projfile::setting_get("clock_out").c_str()) & 3};
+    int clock_out() override { return clock_bits.load(); }
+    void clock_set(int bits) override
+    {
+        clock_bits = bits & 3;
+        projfile::setting_put("clock_out", std::to_string(bits & 3));
+    }
+    PulseClock pulse;                     // the pulses on CLOCK (pulse.h)
+    void pulses(float *l, float *r, uint32_t n, const clap_event_transport_t *tr);
     bool outs_mono() override { return projfile::setting_get("outputs") == "mono"; }
     bool outs_live_mono() override { return mono_outs; }
     void outs_set(bool mono) override { projfile::setting_put("outputs", mono ? "mono" : "stereo"); }
@@ -232,6 +253,13 @@ struct Tessera : GuiLink
     void host_undo(const char *what);
     void param_event(const clap_output_events_t *out, uint32_t at, int i, int32_t v);
     uint32_t param_look_of(int i);
+    // the host's controller knobs (CLAP remote controls, Cosmati audit G14): one page, the shown page's KNOB 1..4 then
+    // its OCT- layer (tess_core_page_knobs), read again with each view; changed: the host told on its main thread
+    std::mutex rc_lock;
+    clap_remote_controls_page_t rc_page{};   // rc_lock
+    std::atomic<bool> rc_changed{false};
+    clap_id rc_id(uint32_t pid, uint32_t track);
+    void rc_take();
 
     // gui.h: the window's side of the queue
     void view(tess_view_t &v) override
@@ -245,6 +273,7 @@ struct Tessera : GuiLink
         pending.buttons = in.buttons;
         pending.keys = in.keys;
         pending.key_words = in.key_words;
+        pending.sections = in.sections;
         pending.away = pending.away || in.away;
         in.away = false;
         if (in.hover_changed)
@@ -270,6 +299,8 @@ struct Tessera : GuiLink
         in.tzones.clear();
         pending.text.insert(pending.text.end(), in.text.begin(), in.text.end());
         in.text.clear();
+        pending.typed.insert(pending.typed.end(), in.typed.begin(), in.typed.end());
+        in.typed.clear();
         pending.changed = true;
         in.changed = false;
     }
@@ -280,6 +311,8 @@ struct Tessera : GuiLink
     std::string save_file(const std::string &path) override;
     std::string file_name() override;
     std::string export_midi() override;
+    std::string midi_drag_file(std::string &path) override;
+    std::string midi_clip(std::vector<uint8_t> &f, std::string &file);
     void changed_by_file(const char *what = "OPEN PROJECT");   // (what: the host's undo step's name)
     // the shell (gui.h): the last one picked in any window, from the plugin's settings
     int shell_i = 0;
@@ -344,11 +377,31 @@ struct Tessera : GuiLink
     std::vector<std::string> gen_styles() override;
     std::string generate(int style, int variation) override;
     std::string gen_swap() override;
+    std::string track_do(int what, int track) override;
     std::string gen_recall(int dir) override;
     void gen_pick(int style, int variation) override;
     Panel::GenState gen_state() override;
     std::string gen_make(const Piece &pc);
+    // A / B (Cosmati audit G7): two whole projects, and each one's settings (every settable parameter, each track's) for
+    // MORPH; the one shown (-1 none, or MORPH's blend), MORPH's place (-1 not used since). Saved in the DAW's state (TSNP)
+    struct SnapPV { uint16_t pid; uint8_t trk; int16_t v; };
+    struct Snap { std::vector<uint8_t> tsp; std::vector<SnapPV> pv; };
+    Snap snaps[2];
+    int snap_active = -1, snap_morph = -1;
+    std::mutex snap_lock;
+    Panel::SnapState snap_state() override;
+    std::string snap_do(int what, int slot, int value) override;
+    void snap_take(Snap &s);   // (core_lock held)
+    std::vector<uint8_t> snaps_state();
+    bool snaps_load(const uint8_t *b, uint32_t len);
     std::string gen_seed(uint32_t seed, int style = -1);
+    /* toasts (Cosmati audit G9): what happened out of the window's view (a preset the DAW loaded, the DAW's state put
+     * back, LISTEN's GENERATE), for the window's next tick; one not taken in 2 s is dropped (no window open) */
+    std::mutex toast_lock;
+    std::string toast_text;
+    std::chrono::steady_clock::time_point toast_at;
+    void toast(const std::string &text);
+    std::string take_toast() override;
 };
 
 Tessera *self(const clap_plugin_t *p) { return static_cast<Tessera *>(p->plugin_data); }
@@ -454,9 +507,10 @@ std::string render_bars(const std::vector<uint8_t> &tsp, uint32_t bars, std::vec
     return err;
 }
 
-// MIDI under the keys: a clip as a .mid in Documents/Tessera/MIDI, named after the project and the time. Playing: the
-// notes played since PLAY; stopped: the project rendered from the top for MIDI_BARS bars (render_bars)
-std::string Tessera::export_midi()
+// MIDI under the keys: a clip as a .mid, named after the project and the time. Playing: the notes played since PLAY;
+// stopped: the project rendered from the top for MIDI_BARS bars (render_bars). The clip's bytes and file name, or what
+// to show instead
+std::string Tessera::midi_clip(std::vector<uint8_t> &f, std::string &file)
 {
     std::string name;
     std::vector<uint8_t> tsp = record_of(this);
@@ -479,19 +533,49 @@ std::string Tessera::export_midi()
         if (!err.empty())
             return err;
     }
-    std::vector<uint8_t> f = midifile::smf(ev, bpm, name, bars);
+    f = midifile::smf(ev, bpm, name, bars);
     if (f.empty())
         return playing ? "NO NOTES YET: PLAY, THEN MIDI" : "NO NOTES IN THE FIRST BARS";
-    std::string dir = midifile::folder();
-    if (dir.empty())
-        return "NO DOCUMENTS FOLDER FOR THE CLIP";
     char stamp[32];
     std::time_t tt = std::time(nullptr);
     std::strftime(stamp, sizeof stamp, "%Y-%m-%d %H%M%S", std::localtime(&tt));
-    std::string file = midifile::file_name(name, stamp);
+    file = midifile::file_name(name, stamp);
+    return "";
+}
+
+// MIDI clicked: the clip in Documents/Tessera/MIDI
+std::string Tessera::export_midi()
+{
+    std::vector<uint8_t> f;
+    std::string file, err = midi_clip(f, file);
+    if (!err.empty())
+        return err;
+    std::string dir = midifile::folder();
+    if (dir.empty())
+        return "NO DOCUMENTS FOLDER FOR THE CLIP";
     if (!projfile::write_file((std::filesystem::u8path(dir) / std::filesystem::u8path(file)).u8string(), f))
         return "CANNOT WRITE THE CLIP";
-    return "CLIP SAVED IN DOCUMENTS/TESSERA/MIDI";
+    return "CLIP SAVED: " + file;   // (in Documents/Tessera/MIDI)
+}
+
+// MIDI dragged off: the clip in the system's temporary folder (Tessera/), for the window's drag into a DAW (which
+// copies it); its path, or what to show instead
+std::string Tessera::midi_drag_file(std::string &path)
+{
+    path.clear();
+    std::vector<uint8_t> f;
+    std::string file, err = midi_clip(f, file);
+    if (!err.empty())
+        return err;
+    std::error_code ec;
+    std::filesystem::path dir = std::filesystem::temp_directory_path(ec) / "Tessera";
+    if (ec || (std::filesystem::create_directories(dir, ec), ec))
+        return "NO TEMPORARY FOLDER FOR THE CLIP";
+    std::string p = (dir / std::filesystem::u8path(file)).u8string();
+    if (!projfile::write_file(p, f))
+        return "CANNOT WRITE THE CLIP";
+    path = p;
+    return "";
 }
 
 std::string Tessera::file_name()
@@ -568,6 +652,82 @@ std::string Tessera::gen_seed(uint32_t seed, int style)
     return gen_made.size() == 1 ? "HOLD GENERATE FOR BEFORE" : "";   // (the strip shows the style and the seed)
 }
 
+void Tessera::toast(const std::string &text)
+{
+    std::lock_guard<std::mutex> g(toast_lock);
+    toast_text = text, toast_at = std::chrono::steady_clock::now();
+}
+
+std::string Tessera::take_toast()
+{
+    std::lock_guard<std::mutex> g(toast_lock);
+    std::string r;
+    if (!toast_text.empty() && std::chrono::steady_clock::now() - toast_at < std::chrono::seconds(2))
+        r = toast_text;
+    toast_text.clear();
+    return r;
+}
+
+// TRACK's copy: one for every Cosmati in this process (a track copied in one pastes into another; the copies are the
+// same build's, so each reads the others')
+static std::mutex track_clip_lock;
+static std::vector<uint8_t> track_clip;
+static int track_clip_from = -1;
+
+// TRACK (panel.h): a track copied, a copy pasted onto it (whole or its sound), or the track moved a place (swapped
+// with its neighbour); the DAW's state and parameters are out of date after a paste or a move (one undo step)
+std::string Tessera::track_do(int what, int track)
+{
+    char said[64];
+    const char *undo = nullptr;
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        int n = (int)core->tracks();
+        if (track < 0 || track >= n)
+            return "";
+        if (what == Panel::TR_COPY)
+        {
+            std::vector<uint8_t> b(core->tsp_max());
+            uint32_t len = core->track_copy((uint32_t)track, b.data(), (uint32_t)b.size());
+            if (!len)
+                return "COULD NOT COPY THE TRACK";
+            b.resize(len);
+            std::lock_guard<std::mutex> c(track_clip_lock);
+            track_clip.swap(b);
+            track_clip_from = track;
+            std::snprintf(said, sizeof said, "T%d COPIED", track + 1);
+            return said;
+        }
+        if (what == Panel::TR_PASTE || what == Panel::TR_PASTE_SOUND)
+        {
+            bool sound = what == Panel::TR_PASTE_SOUND;
+            std::lock_guard<std::mutex> c(track_clip_lock);
+            if (track_clip.empty())
+                return "NOTHING COPIED YET (CTRL+C)";
+            if (core->track_paste((uint32_t)track, sound ? TESS_PASTE_SOUND : TESS_PASTE_TRACK, track_clip.data(),
+                                  (uint32_t)track_clip.size()))
+                return "COULD NOT PASTE";
+            std::snprintf(said, sizeof said, sound ? "T%d'S SOUND ON T%d" : "T%d PASTED ONTO T%d", track_clip_from + 1,
+                          track + 1);
+            undo = sound ? "PASTE SOUND" : "PASTE TRACK";
+        }
+        else if (what == Panel::TR_UP || what == Panel::TR_DOWN)
+        {
+            int to = track + (what == Panel::TR_UP ? -1 : 1);
+            if (to < 0 || to >= n)
+                return "";
+            if (core->track_swap((uint32_t)track, (uint32_t)to))
+                return "COULD NOT MOVE THE TRACK";
+            std::snprintf(said, sizeof said, "T%d NOW T%d", track + 1, to + 1);
+            undo = "MOVE TRACK";
+        }
+        else
+            return "";
+    }
+    changed_by_file(undo);
+    return said;
+}
+
 std::string Tessera::gen_swap()
 {
     uint32_t r;
@@ -616,6 +776,155 @@ void Tessera::host_undo(const char *what)
         hu->change_made(host, what, nullptr, 0, false);   // (no delta: the host keeps the state from before)
 }
 
+// ---- A / B
+void Tessera::snap_take(Snap &sn)
+{
+    sn.tsp.assign(core->tsp_max(), 0);
+    sn.tsp.resize(core->save(sn.tsp.data(), (uint32_t)sn.tsp.size()));
+    sn.pv.clear();
+    uint32_t nt = core->tracks();
+    for (uint32_t n = 0, cnt = core->param_count(); n < cnt; n++)
+    {
+        tess_param_t in;
+        uint32_t pid = core->param_at(n, 0, &in);
+        if (pid == 0xFFFF || !in.settable)
+            continue;
+        for (uint32_t tr = 0; tr < (in.per_track ? nt : 1u); tr++)
+            sn.pv.push_back({(uint16_t)pid, (uint8_t)tr, (int16_t)core->param_get(pid, tr)});
+    }
+}
+
+Panel::SnapState Tessera::snap_state()
+{
+    std::lock_guard<std::mutex> g(snap_lock);
+    Panel::SnapState st;
+    st.has[0] = !snaps[0].tsp.empty(), st.has[1] = !snaps[1].tsp.empty();
+    st.active = snap_active, st.morph = snap_morph;
+    return st;
+}
+
+std::string Tessera::snap_do(int what, int slot, int value)
+{
+    const char *nm = slot ? "B" : "A";
+    if (slot < 0 || slot > 1)
+        return "";
+    std::lock_guard<std::mutex> s(snap_lock);
+    if (what == Panel::SNAP_STORE)
+    {
+        {
+            std::lock_guard<std::mutex> g(core_lock);
+            snap_take(snaps[slot]);
+        }
+        snap_active = slot, snap_morph = -1;
+        return std::string("STORED IN ") + nm;
+    }
+    if (what == Panel::SNAP_CLICK)
+    {
+        std::string said;
+        {
+            std::lock_guard<std::mutex> g(core_lock);
+            if (snap_active >= 0 && snap_active != slot)   // (the one shown keeps its edits)
+                snap_take(snaps[snap_active]);
+            if (snaps[slot].tsp.empty())
+            {
+                snap_take(snaps[slot]);   // (an empty one: the project as it is, A and B the same until edited)
+                const char *from = snap_active == 0 ? "A" : snap_active == 1 ? "B" : "THE PROJECT";
+                snap_active = slot, snap_morph = -1;
+                return std::string(nm) + ": A COPY OF " + from;
+            }
+            if (core->load(snaps[slot].tsp.data(), (uint32_t)snaps[slot].tsp.size()))
+                return std::string("COULD NOT RECALL ") + nm;
+        }
+        snap_active = slot, snap_morph = -1;
+        gen_before = false;
+        changed_by_file(slot ? "Recall B" : "Recall A");
+        return std::string(nm) + " RECALLED";
+    }
+    if (what == Panel::SNAP_MORPH)
+    {
+        const Snap &a = snaps[0], &b = snaps[1];
+        if (a.pv.empty() || b.pv.empty())
+            return "MORPH: STORE A AND B FIRST";
+        int x = value < 0 ? 0 : value > 100 ? 100 : value;
+        {
+            std::lock_guard<std::mutex> g(core_lock);
+            for (size_t i = 0, j = 0; i < a.pv.size(); i++)   // (the same order; one missing from B: passed over)
+            {
+                while (j < b.pv.size() && (b.pv[j].pid < a.pv[i].pid || (b.pv[j].pid == a.pv[i].pid && b.pv[j].trk < a.pv[i].trk)))
+                    j++;
+                if (j >= b.pv.size() || b.pv[j].pid != a.pv[i].pid || b.pv[j].trk != a.pv[i].trk)
+                    continue;
+                int32_t va = a.pv[i].v, vb = b.pv[j].v, v = va;
+                if (va == vb)
+                    continue;
+                char t[32] = {};   // (a choice shown as a word, SAW or an engine: no in-between, B's from halfway)
+                core->param_text(a.pv[i].pid, a.pv[i].trk, va, t, sizeof t);
+                bool number = (t[0] >= '0' && t[0] <= '9') || ((t[0] == '-' || t[0] == '+' || t[0] == '.') && t[1] >= '0' && t[1] <= '9');
+                v = number ? va + (int32_t)std::lround((vb - va) * x / 100.0) : x >= 50 ? vb : va;
+                if (v != core->param_get(a.pv[i].pid, a.pv[i].trk))
+                    core->param_set(a.pv[i].pid, a.pv[i].trk, v);
+            }
+            params_refresh();
+        }
+        snap_active = -1, snap_morph = x;
+        auto *hp = static_cast<const clap_host_params_t *>(host->get_extension(host, CLAP_EXT_PARAMS));
+        if (hp && hp->rescan)
+            hp->rescan(host, CLAP_PARAM_RESCAN_VALUES);
+        return "";
+    }
+    return "";
+}
+
+// the state's part: A's and B's projects and settings, the one shown, MORPH's place (empty: none stored)
+std::vector<uint8_t> Tessera::snaps_state()
+{
+    std::lock_guard<std::mutex> s(snap_lock);
+    std::vector<uint8_t> o;
+    if (snaps[0].tsp.empty() && snaps[1].tsp.empty())
+        return o;
+    auto u32 = [&](uint32_t v) { for (int k = 0; k < 4; k++) o.push_back((uint8_t)(v >> (8 * k))); };
+    for (const Snap &sn : snaps)
+    {
+        u32((uint32_t)sn.tsp.size());
+        o.insert(o.end(), sn.tsp.begin(), sn.tsp.end());
+        u32((uint32_t)sn.pv.size());
+        for (const SnapPV &e : sn.pv)
+            o.insert(o.end(), {(uint8_t)e.pid, (uint8_t)(e.pid >> 8), e.trk, (uint8_t)e.v, (uint8_t)((uint16_t)e.v >> 8)});
+    }
+    o.push_back((uint8_t)(int8_t)snap_active);
+    o.push_back((uint8_t)(int8_t)snap_morph);
+    return o;
+}
+bool Tessera::snaps_load(const uint8_t *b, uint32_t len)
+{
+    std::lock_guard<std::mutex> s(snap_lock);
+    Snap got[2];
+    uint32_t at = 0;
+    auto u32 = [&](uint32_t &v) {
+        if (at + 4 > len) return false;
+        v = b[at] | (uint32_t)b[at + 1] << 8 | (uint32_t)b[at + 2] << 16 | (uint32_t)b[at + 3] << 24;
+        at += 4;
+        return true;
+    };
+    for (Snap &sn : got)
+    {
+        uint32_t n;
+        if (!u32(n) || n > len - at)
+            return false;
+        sn.tsp.assign(b + at, b + at + n);
+        at += n;
+        if (!u32(n) || (uint64_t)n * 5 > len - at)
+            return false;
+        for (uint32_t i = 0; i < n; i++, at += 5)
+            sn.pv.push_back({(uint16_t)(b[at] | b[at + 1] << 8), b[at + 2], (int16_t)(uint16_t)(b[at + 3] | b[at + 4] << 8)});
+    }
+    if (at + 2 != len)
+        return false;
+    snaps[0] = std::move(got[0]), snaps[1] = std::move(got[1]);
+    snap_active = (int8_t)b[at], snap_morph = (int8_t)b[at + 1];
+    return true;
+}
+
 void Tessera::changed_by_file(const char *what)
 {
     {
@@ -632,6 +941,35 @@ void Tessera::changed_by_file(const char *what)
 }
 
 // LISTEN picked in the menu (0 off, 1..16): this instance's, saved in the DAW's state
+// CLOCK's pulses for n host frames (pulse.h; l the clock, r the reset, r may be null), while CLOCK OUT PULSE. The beat
+// of each frame: in a DAW from its transport (the frame its audio is heard at: latency frames behind, as the DAW lines
+// the tracks up), in the standalone app from the core's position (the frames its audio plays: the resampler's delay
+// behind the newest)
+void Tessera::pulses(float *l, float *r, uint32_t n, const clap_event_transport_t *tr)
+{
+    bool playing = false;
+    double b0 = 0, step = 0;   // the beat at frame 0, beats a frame
+    if (!(clock_bits.load() & CLOCK_PULSE))
+        ;
+    else if (tr)
+    {
+        playing = (tr->flags & CLAP_TRANSPORT_IS_PLAYING) && (tr->flags & CLAP_TRANSPORT_HAS_BEATS_TIMELINE) &&
+                  (tr->flags & CLAP_TRANSPORT_HAS_TEMPO);
+        step = tr->tempo / 60.0 / rate;
+        b0 = (double)tr->song_pos_beats / CLAP_BEATTIME_FACTOR - rs.delay_host() * step;
+    }
+    else
+    {
+        playing = core->playing() != 0;
+        double crate = core->rate(), bps = core->bpm() / 60.0;
+        step = bps / rate;
+        // host frame n - 1 plays core frame cur_frame - delay_core (midi_out); the position is the beat at frames()
+        double f_last = (double)(int32_t)(cur_frame - rs.delay_core() - core->frames());
+        b0 = core->position() + f_last / crate * bps - (n - 1) * step;
+    }
+    pulse.run(l, r, n, playing, b0, step, rate);
+}
+
 void Tessera::listen_pick(int ch)
 {
     if (ch < 0 || ch > 16 || ch == listen_ch.load())
@@ -704,11 +1042,16 @@ void Tessera::shell_picked(int i)
     if (i < 0 || i >= Panel::shell_count())
         return;
     bool wide = win_expanded(), skin = Panel::shell_native(shell_i) && Panel::shell_native(i);
+    const int day = Panel::shell_count() - 1;   // (DAY: TESSERA's last shell, Panel::shell_native)
+    bool ground = i == day || shell_i == day;
     shell_i = i;
-    if (!skin)   // (NIGHT <-> DAY: the ink stays as it is)
+    if (!skin || ground)   // (NIGHT <-> DAY: the ink stays as it is)
     {
         std::lock_guard<std::mutex> g(core_lock);
-        core->ink(Panel::shell_ink(i));
+        if (!skin)
+            core->ink(Panel::shell_ink(i));
+        if (ground)   // (to DAY: GROUND LIGHT, from it: DARK; MENU > GROUND turns it after, till the next shell)
+            core->ground(i == day ? 1 : 0);
     }
     projfile::setting_put("shell", Panel::shell_id(i));
     if (wide != win_expanded())   // (EXPANDED is TESSERA's shell's: an FM-1 shell is FM-1 mode, and back)
@@ -878,6 +1221,8 @@ void Tessera::params_make()
                 continue;   // (MACRO 1..4: ids 1..4 already)
             if (pid >= PID_MOD_SLOT && pid < PID_MOD_SLOT + 12u)
                 continue;   // (MOD 1..4's routes: the core makes each a cord at once (cord.c cord_adopt) and clears it)
+            if (pid == PID_AR_STEP)
+                continue;   // (ARP SEQ's edit cursor, tessera.h ar_sel: not saved, so not a value a project keeps)
             Param q{PARAM_PID + slot * 0x1000u + pid, pid, trk, info.span_min, info.span_max, info.def, "", ""};
             if (!song)
             {
@@ -1049,6 +1394,60 @@ void Tessera::params_out(const clap_output_events_t *out, uint32_t at, bool all)
     }
 }
 
+// ---- the host's controller knobs (the core locked: the audio thread, or p_init)
+
+// the parameter a core (pid, track) is, or CLAP_INVALID_ID (not one of the list: MASTER's, a device setting)
+clap_id Tessera::rc_id(uint32_t pid, uint32_t track)
+{
+    tess_param_t info;
+    if (pid == 0xFFFFu || !core->param_info(pid, track, &info) || !info.settable)
+        return CLAP_INVALID_ID;
+    if (!info.per_track && !std::strncmp(info.name, "MACRO ", 6) && info.name[6] >= '1' && info.name[6] <= '4' &&
+        !info.name[7])
+        return PARAM_MACRO1 + (clap_id)(info.name[6] - '1');   // (ids 1..4: params_make)
+    if (pid >= 0x1000u || (info.per_track && track >= NTRACKS))
+        return CLAP_INVALID_ID;
+    uint32_t slot = !info.per_track ? PARAM_SONG : track < PARAM_SONG ? track : track + 1u;
+    clap_id id = PARAM_PID + slot * 0x1000u + pid;
+    return param_index(id) >= 0 ? id : CLAP_INVALID_ID;
+}
+void Tessera::rc_take()
+{
+    uint32_t pid[8], trk[8];
+    char title[CLAP_NAME_SIZE];
+    core->page_knobs(pid, trk, title, sizeof title);
+    clap_remote_controls_page_t pg{};
+    std::snprintf(pg.section_name, sizeof pg.section_name, "T%u", (unsigned)core->track() + 1);
+    std::snprintf(pg.page_name, sizeof pg.page_name, "%s", title[0] ? title : "TESSERA");
+    uint32_t h = 2166136261u;   // (the page's id: FNV-1a of its name and knobs, so a host can tell pages apart)
+    for (const char *c = pg.page_name; *c; c++) h = (h ^ (uint8_t)*c) * 16777619u;
+    for (uint32_t k = 0; k < CLAP_REMOTE_CONTROLS_COUNT; k++)
+    {
+        pg.param_ids[k] = rc_id(pid[k], trk[k]);
+        for (int b = 0; b < 32; b += 8) h = (h ^ (pg.param_ids[k] >> b & 0xFFu)) * 16777619u;
+    }
+    pg.page_id = h;
+    pg.is_for_preset = false;
+    std::lock_guard<std::mutex> g(rc_lock);
+    if (!std::memcmp(&pg, &rc_page, sizeof pg))
+        return;
+    rc_page = pg;
+    if (!rc_changed.exchange(true) && host->request_callback)
+        host->request_callback(host);   // (p_on_main_thread)
+}
+
+uint32_t rc_count(const clap_plugin_t *) { return 1; }
+bool rc_get(const clap_plugin_t *p, uint32_t index, clap_remote_controls_page_t *page)
+{
+    auto *t = self(p);
+    if (index != 0)
+        return false;
+    std::lock_guard<std::mutex> g(t->rc_lock);
+    *page = t->rc_page;
+    return true;
+}
+const clap_plugin_remote_controls_t remote_controls_ext = {rc_count, rc_get};
+
 // ---- plugin
 
 bool p_init(const clap_plugin_t *p)
@@ -1118,6 +1517,8 @@ bool p_init(const clap_plugin_t *p)
         if (!var.empty()) t->gen_variation = std::atoi(var.c_str()) < 0 ? 0 : std::atoi(var.c_str()) > 100 ? 100 : std::atoi(var.c_str());
     }
     t->params_make();
+    t->rc_take();
+    t->rc_changed = false;   // (the host asks for the first page itself)
     return true;
 }
 
@@ -1215,6 +1616,7 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
         t->core->transport(1);
         t->free_started = true;
     }
+    t->core->clock_out(!proc->transport && (t->clock_bits.load() & CLOCK_MIDI));   // (CLOCK OUT MIDI: the standalone)
 
     {   // the window's input, if the window is not handing some in right now
         std::unique_lock<std::mutex> in(t->input_lock, std::try_to_lock);
@@ -1223,7 +1625,8 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
         {
             t->win_buttons = pi.buttons;
             t->win_keys = pi.keys;
-            t->core->key_words(pi.key_words ? 1 : 0);   // (TESSERA's shell: BACK / OK / SHIFT of its own)
+            t->core->key_words(pi.key_words ? 1 : pi.sections ? 2 : 0);   // (TESSERA's shell: BACK / OK / SHIFT,
+                                                                             // its sections; an FM-1 on USB: sections)
             t->core->buttons(t->win_buttons | t->fm1_buttons | TESS_BTN_POINTER);   // (new presses: the mouse's)
             t->core->keys(t->win_keys | t->fm1_keys);
             bool master_turned = pi.master >= 0;
@@ -1252,6 +1655,9 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
             for (uint32_t ch : pi.text)   // typed into NAME
                 t->core->text(ch);
             pi.text.clear();
+            for (auto &a : pi.typed)   // a value typed (Ctrl / Cmd-click)
+                t->core->zone_type(&a.z, a.text);
+            pi.typed.clear();
             if (pi.away)               // a click away: a picker, a sheet or a pinned help card closed
                 t->core->away();
             pi.away = false;
@@ -1312,6 +1718,12 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
         if (b.data32 && b.channel_count > 1 && (port || !out[1]))
             std::memcpy(b.data32[1], b.data32[0], n * sizeof(float));
     }
+    if (proc->audio_outputs_count > CLOCK_PORT)   // CLOCK: the pulses (silent unless CLOCK OUT PULSE)
+    {
+        const clap_audio_buffer_t &b = proc->audio_outputs[CLOCK_PORT];
+        if (b.data32 && b.channel_count)
+            t->pulses(b.data32[0], b.channel_count > 1 ? b.data32[1] : nullptr, n, proc->transport);
+    }
 
     t->midi_out(proc->out_events, n);   // (the tracks' notes, each on its channel: GLO > MIDI OUT)
 
@@ -1325,6 +1737,7 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
         if (v.owns_lock())
         {
             t->core->view(&t->shared_view);
+            t->rc_take();   // (the controller knobs follow the page)
             if (t->tracks_on.load(std::memory_order_relaxed))   // (EXPANDED: TRACKS too)
                 t->core->tracks_view(t->shared_tracks.get(), TESS_TRACKS_W, TESS_TRACKS_H);
             t->view_due = (uint32_t)(t->rate / 30);
@@ -1335,17 +1748,21 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
     return CLAP_PROCESS_CONTINUE;
 }
 
-// ---- audio ports: main (the mix, as the FM-1's output), then TRACK 1..8 (each alone: the FM-1's USB stems)
+// ---- audio ports: main (the mix, as the FM-1's output), then TRACK 1..8 (each alone: the FM-1's USB stems), then
+// CLOCK (stereo however OUTPUTS is: the clock, the reset). The standalone app (clap_wrapper_standalone.patch) puts
+// CLOCK on the interface's outputs 3 and 4, by its name
 
-uint32_t ap_count(const clap_plugin_t *, bool is_input) { return is_input ? 0 : 1 + NSTEMS; }
+uint32_t ap_count(const clap_plugin_t *, bool is_input) { return is_input ? 0 : 2 + NSTEMS; }
 bool ap_get(const clap_plugin_t *p, uint32_t index, bool is_input, clap_audio_port_info_t *info)
 {
-    const bool mono = index > 0 && self(p)->mono_outs;   // (OUTPUTS MONO: a track's port one channel)
-    if (is_input || index > NSTEMS)
+    const bool mono = index > 0 && index < CLOCK_PORT && self(p)->mono_outs;   // (OUTPUTS MONO: a track's port one
+    if (is_input || index > CLOCK_PORT)                                          // channel)
         return false;
     info->id = index;
     if (index == 0)
         std::strncpy(info->name, "Main", sizeof(info->name));
+    else if (index == CLOCK_PORT)
+        std::strncpy(info->name, "CLOCK", sizeof(info->name));
     else
         std::snprintf(info->name, sizeof(info->name), "Track %u", index);
     info->flags = index == 0 ? CLAP_AUDIO_PORT_IS_MAIN : 0;
@@ -1365,7 +1782,7 @@ bool apc_get(const clap_plugin_t *, uint32_t index, clap_audio_ports_config_t *c
     config->id = index;
     std::strncpy(config->name, index ? "Tracks mono" : "Tracks stereo", sizeof(config->name));
     config->input_port_count = 0;
-    config->output_port_count = 1 + NSTEMS;
+    config->output_port_count = 2 + NSTEMS;
     config->has_main_input = false;
     config->has_main_output = true;
     config->main_output_channel_count = 2;
@@ -1426,6 +1843,8 @@ void tx58_load(Tessera *t, const uint8_t *b, uint32_t n)
         }
 }
 
+static const uint32_t LOCKS_MAX = 64;   // (tess_core.c LK_MAX)
+
 bool st_save(const clap_plugin_t *p, const clap_ostream_t *s)
 {
     auto *t = self(p);
@@ -1457,6 +1876,24 @@ bool st_save(const clap_plugin_t *p, const clap_ostream_t *s)
                 b.insert(b.begin() + len, ls, ls + 6);
                 len += 6;
             }
+            uint8_t lk[LOCKS_MAX * 3];   // (LOCKed values, Cosmati audit G6: after it all, only when there are any)
+            uint32_t nl = t->core->locks(lk, sizeof lk);
+            if (nl)
+            {
+                const uint8_t tag[6] = {(uint8_t)nl, (uint8_t)(nl >> 8), 'T', 'L', 'C', 'K'};
+                b.insert(b.begin() + len, lk, lk + nl);
+                b.insert(b.begin() + len + nl, tag, tag + 6);
+                len += nl + 6;
+            }
+            std::vector<uint8_t> ab = t->snaps_state();   // (A / B, Cosmati audit G7: after it all, only once stored)
+            if (!ab.empty())
+            {
+                uint32_t n = (uint32_t)ab.size();
+                const uint8_t tag[8] = {(uint8_t)n, (uint8_t)(n >> 8), (uint8_t)(n >> 16), (uint8_t)(n >> 24), 'T', 'S', 'N', 'P'};
+                b.insert(b.begin() + len, ab.begin(), ab.end());
+                b.insert(b.begin() + len + n, tag, tag + 8);
+                len += n + 8;
+            }
         }
     }
     if (!len)
@@ -1474,7 +1911,9 @@ bool st_save(const clap_plugin_t *p, const clap_ostream_t *s)
 bool st_load(const clap_plugin_t *p, const clap_istream_t *s)
 {
     auto *t = self(p);
-    std::vector<uint8_t> b(t->core->tsp_max() + 6 + 6 + 260 + 8 + TX58_ENTRY * (uint32_t)t->params.size());
+    const uint32_t ab_max = 2 * (t->core->tsp_max() + 8 + 5 * t->core->param_count() * t->core->tracks()) + 2 + 8;
+    std::vector<uint8_t> b(t->core->tsp_max() + 6 + 6 + 260 + 8 + TX58_ENTRY * (uint32_t)t->params.size() +
+                           LOCKS_MAX * 3 + 6 + ab_max);
     uint32_t len = 0;
     for (;;)
     {
@@ -1490,6 +1929,29 @@ bool st_load(const clap_plugin_t *p, const clap_istream_t *s)
     bool ok;
     {
         std::lock_guard<std::mutex> g(t->core_lock);
+        bool ab = false;   // (A / B: the last part, once stored)
+        if (len >= 8 && !std::memcmp(&b[len - 4], "TSNP", 4))
+        {
+            uint32_t n = b[len - 8] | (uint32_t)b[len - 7] << 8 | (uint32_t)b[len - 6] << 16 | (uint32_t)b[len - 5] << 24;
+            if ((uint64_t)n + 8 > len || !t->snaps_load(b.data() + len - 8 - n, n))
+                return false;   // (not a state this build wrote)
+            len -= n + 8;
+            ab = true;
+        }
+        if (!ab)
+        {
+            std::lock_guard<std::mutex> sl(t->snap_lock);
+            t->snaps[0] = {}, t->snaps[1] = {}, t->snap_active = t->snap_morph = -1;
+        }
+        uint32_t nl = 0;   // (LOCKs: the last part, when there are any)
+        if (len >= 6 && !std::memcmp(&b[len - 4], "TLCK", 4))
+        {
+            nl = b[len - 6] | (uint32_t)b[len - 5] << 8;
+            if (nl + 6u > len || nl > LOCKS_MAX * 3u)
+                return false;   // (not a state this build wrote)
+            len -= nl + 6;
+        }
+        t->core->locks_load(nl ? b.data() + len : nullptr, nl);
         int lc = 0, lsp = Listen::SPLIT;
         if (len >= 6 && !std::memcmp(&b[len - 6], "TLSN", 4) && b[len - 2] <= 16 && Listen::split_ok(b[len - 1]))
             lc = b[len - 2], lsp = b[len - 1], len -= 6;
@@ -1534,6 +1996,8 @@ bool st_load(const clap_plugin_t *p, const clap_istream_t *s)
     auto *hp = static_cast<const clap_host_params_t *>(t->host->get_extension(t->host, CLAP_EXT_PARAMS));
     if (hp && hp->rescan)
         hp->rescan(t->host, CLAP_PARAM_RESCAN_VALUES);   // (the project's settings: the host reads them again)
+    if (ok)
+        t->toast("SONG PUT BACK BY THE DAW");   // (its undo or redo; a song opening has no window to show it)
     return ok;
 }
 const clap_plugin_state_t state = {st_save, st_load};
@@ -1563,6 +2027,11 @@ bool pl_from_location(const clap_plugin_t *p, uint32_t kind, const char *locatio
     }
     t->gen_before = false;
     t->changed_by_file("PRESET");   // (the DAW's undo: the preset loaded as one step)
+    std::string name;   // (the toast: a demo's name, or the file's)
+    if (location) name = std::filesystem::u8path(location).stem().u8string();
+    else for (size_t i = 0; i < presets::demo_count(); i++)
+        if (load_key && !std::strcmp(load_key, presets::demo_key(i))) name = presets::demo_name(i);
+    t->toast(name.empty() ? "PRESET LOADED" : "LOADED " + name);
     if (hpl && hpl->loaded) hpl->loaded(t->host, kind, location, load_key);
     return true;
 }
@@ -1781,6 +2250,8 @@ const void *p_get_extension(const clap_plugin_t *, const char *id)
     if (!std::strcmp(id, CLAP_EXT_STATE)) return &state;
     if (!std::strcmp(id, CLAP_EXT_PRESET_LOAD) || !std::strcmp(id, CLAP_EXT_PRESET_LOAD_COMPAT)) return &preset_load_ext;
     if (!std::strcmp(id, CLAP_EXT_LATENCY)) return &latency_ext;
+    if (!std::strcmp(id, CLAP_EXT_REMOTE_CONTROLS) || !std::strcmp(id, CLAP_EXT_REMOTE_CONTROLS_COMPAT))
+        return &remote_controls_ext;
     return nullptr;
 }
 
@@ -1790,7 +2261,28 @@ void p_on_main_thread(const clap_plugin_t *p)
 {
     auto *t = self(p);
     if (uint64_t g = t->listen_gen.exchange(0))   // (a note under SPLIT on the LISTEN channel: GENERATE)
-        t->gen_seed((uint32_t)g, (int)(g >> 32) - 1);
+    {
+        std::string said = t->gen_seed((uint32_t)g, (int)(g >> 32) - 1);
+        int st = t->gen_style;
+        t->toast(!said.empty() && said != "HOLD GENERATE FOR BEFORE" ? said
+                 : st >= 0 && st < (int)t->core->gen_styles() ? std::string("LISTEN: ") + t->core->gen_style((uint32_t)st)
+                                                               : std::string("LISTEN: GENERATED"));
+    }
+    if (t->rc_changed.exchange(false))   // (the shown page changed: the host's controller knobs follow it)
+    {
+        auto *hrc = static_cast<const clap_host_remote_controls_t *>(t->host->get_extension(t->host, CLAP_EXT_REMOTE_CONTROLS));
+        if (!hrc) hrc = static_cast<const clap_host_remote_controls_t *>(t->host->get_extension(t->host, CLAP_EXT_REMOTE_CONTROLS_COMPAT));
+        if (hrc)
+        {
+            clap_id page;
+            {
+                std::lock_guard<std::mutex> g(t->rc_lock);
+                page = t->rc_page.page_id;
+            }
+            if (hrc->changed) hrc->changed(t->host);
+            if (hrc->suggest_page) hrc->suggest_page(t->host, page);
+        }
+    }
     if (!t->text_stale.exchange(false))
         return;
     auto *hp = static_cast<const clap_host_params_t *>(t->host->get_extension(t->host, CLAP_EXT_PARAMS));

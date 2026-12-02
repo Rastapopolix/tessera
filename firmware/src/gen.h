@@ -52,6 +52,18 @@ typedef struct {
  * patterns, blended between the four nearest; TOMS a fourth part, the kick's and the snare's near misses, on a sound
  * of its own (PART4: a tom, the clap, the open hat, the rim, the bell) (OCT- held on GEN: KICK, SNR, HAT, a
  * black key its sound; TOMS: the GEN sheet) */
+/* ATLAS's genre banks (Cosmati and Andamento: an 8-track build's; the project's part TSP_ABANK): BANK picks the map X
+ * and Y scan, Grids' own (ALL) or one of a genre's, written for Tessera (gen_atlas_banks.h); the FM-1 plays ALL */
+#ifndef TESS_ATLAS_BANKS
+#if defined(CORE_TRACKS) && CORE_TRACKS > 4
+#define TESS_ATLAS_BANKS 1
+#else
+#define TESS_ATLAS_BANKS 0
+#endif
+#endif
+enum { GEN_AB_ALL, GEN_AB_DUB, GEN_AB_REGGAE, GEN_AB_TECHNO, GEN_AB_HIPHOP, GEN_AB_DNB, GEN_AB_HOUSE, GEN_AB_AMBIENT,
+       GEN_AB_BREAKS, GEN_AB_ELECTRO, GEN_AB_GARAGE, GEN_AB_HALFTIME, GEN_AB_DOWNTEMPO, GEN_AB_AFRO,
+       GEN_AB_N };                                 /* (saved: append only) */
 #define GEN_GRIDS_PARTS 4u   /* kick, snare, hat, the fourth */
 #define GEN_GRIDS_TOM 3u     /* (the part TOMS plays: no pattern of its own on the map) */
 #define GEN_GRIDS_P4_N 5u    /* the fourth part's sounds (gen.c GEN_GRIDS_P4_NOTE) */
@@ -65,6 +77,9 @@ typedef struct {
                            * before; the knobs show 100 - thin) */
     uint8_t  toms;        /* 0..100: how far under the line a kick or snare may miss and still play the fourth; 0 none */
     uint8_t  part4;       /* the fourth part's sound, 0..GEN_GRIDS_P4_N - 1: TOM, CLAP, HATOP, RIM, BELL */
+#if TESS_ATLAS_BANKS
+    uint8_t  bank;        /* the map: 0 ALL (Grids' own), else a genre's (gen_atlas_banks.h, GEN_AB_*) */
+#endif
 } gen_grids_t;
 
 /* 6. Bounce (Theo's): balls crossing a 256 x 256 box a fixed distance a step, no gravity; a wall a ball hits plays a
@@ -183,10 +198,37 @@ typedef struct {
  * the seed's own four chords (ROLL a new walk, EVOLVE changes one); USER up to eight played in on the keys (OCT- held
  * on GEN: tessera_chord_user_key); the others are fixed progressions */
 enum { GEN_CH_POP, GEN_CH_50S, GEN_CH_251, GEN_CH_CIRCLE, GEN_CH_TWO, GEN_CH_DRONE, GEN_CH_WALK, GEN_CH_USER, GEN_CH_PROGS };
-enum { GEN_CH_HOLD, GEN_CH_BEAT, GEN_CH_STEP, GEN_CH_OFF, GEN_CH_HITS };   /* (saved: append only) */
+/* CHORD HIT (saved: append only). DOUBLE and BUBBLE, the skank chops (Tessadub in Cosmati, step 6), an 8-track build's
+ * (TESS_CHOPS): the record's 2 bits keep what an older or 4-track firmware plays for them (GEN_CH_SAVED: OFFBEAT, STEP),
+ * the record's TSP_CHOP their own value; a section's snapshot (gen_chord_save) the same 2 bits and bit 7 set */
+enum { GEN_CH_HOLD, GEN_CH_BEAT, GEN_CH_STEP, GEN_CH_OFF, GEN_CH_DOUBLE, GEN_CH_BUBBLE };
+#ifndef TESS_CHOPS
+#if defined(CORE_TRACKS) && CORE_TRACKS > 4
+#define TESS_CHOPS 1
+#else
+#define TESS_CHOPS 0
+#endif
+#endif
+#define GEN_CH_HITS (TESS_CHOPS ? 6u : 4u)
+#if TESS_CHOPS
+#define GEN_CH_SAVED(h) ((h) == GEN_CH_DOUBLE ? GEN_CH_OFF : (h) == GEN_CH_BUBBLE ? GEN_CH_STEP : (h))   /* (the 2 bits) */
+#define GEN_CH_CHOP(h) ((uint32_t)((h) >= GEN_CH_DOUBLE))   /* (a chop: a section's bit 7) */
+#else
+#define GEN_CH_SAVED(h) (h)                                 /* (no chops: the FM-1's image as it was) */
+#define GEN_CH_CHOP(h) 0u
+#endif
 #define GEN_CH_BARS 4u     /* BARS 0..3: 1/2, 1, 2, 4 bars a chord */
 #define GEN_CH_WALK_N 4u
 #define GEN_CH_USER_N 8u   /* USER's chords at most */
+/* USER's quality per chord (Cosmati's CHORD USER cards; the project's part TSP_CHQUAL): an 8-track build's (the plugin,
+ * Andamento); the FM-1 plays every USER chord as the track's SCL CHORD makes it */
+#ifndef TESS_CH_QUAL
+#if defined(CORE_TRACKS) && CORE_TRACKS > 4
+#define TESS_CH_QUAL 1
+#else
+#define TESS_CH_QUAL 0
+#endif
+#endif
 typedef struct {
     uint8_t  prog;        /* GEN_CH_*: the progression */
     uint8_t  bars;        /* 0..3: 1/2, 1, 2, 4 bars a chord */
@@ -200,6 +242,9 @@ typedef struct {
     uint16_t n;           /* the steps played since PLAY or the section's start */
     uint8_t  user[GEN_CH_USER_N];   /* USER's degrees, 0..6 */
     uint8_t  ulen;        /* USER's chords, 1..8 (0: one, the tonic) */
+#if TESS_CH_QUAL
+    uint8_t  uq[GEN_CH_USER_N];     /* USER's qualities: 0 AUTO (the track's CHRD), else a CHRD (chord.c CH_*) */
+#endif
     uint8_t  sk, sn;      /* this strike's place in the bar, the bar's strikes (MOVE WHEN: tessera.c) */
     uint8_t  slast;       /* 1: the chord's last strike before it changes */
     uint8_t  bar;         /* the bars since PLAY (WHEN RAND's draw) */

@@ -855,8 +855,8 @@ static void ref_scene(int s)
     set_engine_of(&trk[3], ENGI_FM6); apply_preset_to(&trk[3], preset_named(ENGI_FM6, "BRASS SECT"));
     for (k = 0; k < NTRK; k++) {
         trk[k].engine = trk[k].eng_req;
-        if (PAT[k]) pattern_switch(&trk[k], PAT[k]);
-        ref_steps(&trk[k], ON[k], 45u + 12u * k, k == 0u);
+        if (k < 4u && PAT[k]) pattern_switch(&trk[k], PAT[k]);
+        ref_steps(&trk[k], ON[k % 4u], 45u + 12u * k, k == 0u);   /* (tracks 5-8, Tessera MIDI's: the first four's) */
         trk[k].seq_idx = 5;
         trk[k].peak = 9000 + 3000 * (int32_t)k;
     }
@@ -1067,7 +1067,7 @@ static void ref_scene(int s)
         break;
     case S_REF_MIXER: {                              /* (R5) the mock's levels, pans, sends; 3 muted, 1 and 4 armed */
         static const int16_t LV[4] = {91, 70, 44, 112}, PN[4] = {0, -20, 0, 13}, RV[4] = {51, 15, 0, 20};
-        for (k = 0; k < NTRK; k++) { trk[k].p[P_LEVEL] = LV[k]; trk[k].p[P_PAN] = PN[k]; trk[k].p[P_RESERVED36] = RV[k]; }
+        for (k = 0; k < NTRK; k++) { trk[k].p[P_LEVEL] = LV[k % 4u]; trk[k].p[P_PAN] = PN[k % 4u]; trk[k].p[P_RESERVED36] = RV[k % 4u]; }
         trk[2].p[P_MUTE] = 1; song.rec = 1u | 8u; song.playing = 0;
         go_title("MIXER");
         break;
@@ -2220,8 +2220,10 @@ static void setup(int s)
     case S_MENU_HOLD: ui.menu = 1; ui.menu_sel = MI_HOLD; settings_hold = 2; break;
 #if MELODEE_USB_AUDIO
     case S_MENU_USB: ui.menu = 1; ui.menu_sel = MI_USB; ua_off_want = UA_OFF_PLAY; break;  /* (OUT only) */
+#if !TESSERA_MIDI_ONLY
     case S_MENU_USB_STEREO: ui.menu = 1; ui.menu_sel = MI_USB_INPUT; ua_tracks_want = 0; break;
     case S_MENU_USB_TRACKS: ui.menu = 1; ui.menu_sel = MI_USB_INPUT; ua_tracks_want = 1; break;
+#endif
 #endif
     /* the GLO SCL layers (ui_layer.c): just opened (a peek), and in use: GLO with T2 muted, T3 soloed (its key
      * held) and KNOB 1 turned; with CLK EXT (TAP dimmed); SCL at D# minor, KNOB 2 turned; EDIT on DIGITAL preset 3,
@@ -2244,7 +2246,7 @@ static void setup(int s)
     }
     case S_SCL_PEEK: lys.snd = 0; brw.on = 0; go_title("ENV"); ui.layer = LAYER_SCL; break;
     case S_SCL_ACTIVE: go_home(); ui.layer = LAYER_SCL; TSEL->p[P_ROOT] = 3; TSEL->p[P_SCALE] = 2; ui.hot_col = 1; ui.hot_t = 30; break;
-    case S_LAYER_HINT: go_page(GR_LAND); ui.msg_t = 0; layer_tap(LAYER_GLO); break;   /* (to PIECE: the hint) */
+    case S_LAYER_HINT: go_page(GR_LAND); ui.msg_t = 0; layer_tap(LAYER_GLO); break;   /* (the hint) */
     /* NAME (ui_name.c): USER SAVE prefilled; a letter cycling (RS: S, R next); 123 on a project; an empty project name
      * (the placeholder); 12 of the widest letters, the cursor past them; playing (OCT+ dim) */
     case S_NAME_USER: song.playing = 0; go_page(GR_USER); ui.uslot = 6; name_open(NK_USER_SAVE, 6); break;

@@ -112,6 +112,10 @@ static const cord_dest_t CORD_DESTS[CD_N] = {
     [CD_BUS_A] = {CD_BUS_A, CK_BUS, 0, PID_NONE, "BUS A" CD_FULL("the project's MIX bus A: its mods combined by its MODE (SUM MAX MIN DIFF), slewed by its LAG, read back by the source BUS A")},
     [CD_CLOCK] = {CD_CLOCK, CK_CLOCK, 0, PID_NONE, "CLOCK" CD_FULL("steps the track's generator on each edge of the source, in place of its DIV (a GATE cord: OFFSET the threshold, a GATE source counts hits); AMOUNT is the division, 100 % every edge, 50 % every second, 33 % every third; negative: the gate closing")},
     [CD_BUS_B] = {CD_BUS_B, CK_BUS, 0, PID_NONE, "BUS B" CD_FULL("the project's MIX bus B: its mods combined by its MODE (SUM MAX MIN DIFF), slewed by its LAG, read back by the source BUS B")},
+#if TESS_BUS_CD
+    [CD_BUS_C] = {CD_BUS_C, CK_BUS, 0, PID_NONE, "BUS C" CD_FULL("the project's MIX bus C (Cosmati): as BUS A, read back by the source BUS C")},
+    [CD_BUS_D] = {CD_BUS_D, CK_BUS, 0, PID_NONE, "BUS D" CD_FULL("the project's MIX bus D (Cosmati): as BUS A, read back by the source BUS D")},
+#endif
     [CD_CH_STRUM] = S_(CD_CH_STRUM, TX_CH_STRUM, "STRUM", "CHORD's STRUM: how many ms apart a chord's notes start, at each strike"),
     [CD_CH_SDIR] = S_(CD_CH_SDIR, TX_CH_SDIR, "STR DIR", "CHORD's strum DIR, stepped: UP DOWN ALT from the track's own"),
     [CD_SUB_RATCH] = S_(CD_SUB_RATCH, TX_SUB_RATCH, "RATCH", "TIMING's RATCH: how many times a generator step's notes play, x1 .. x8"),
@@ -133,7 +137,14 @@ static const cord_dest_t CORD_DESTS[CD_N] = {
     [CD_ORG_RATE] = S_(CD_ORG_RATE, TX_ORG_RATE, "SWRM RT", "SWARM's RATE: how fast the track's eight SWARM LFOs run"),
     [CD_ARATE] = Q_(CD_ARATE, P_ARATE, "ARP RTE", "ARP's RATE, stepped through the divisions"),
     [CD_AGATE] = Q_(CD_AGATE, P_AGATE, "ARP GTE", "ARP's GATE: how long its notes hold"),
+#if TESSERA_MIDI_ONLY
+    [CD_AOCT] = Q_(CD_AOCT, P_AOCT, "ARP OCT", "ARP's OCT: over how many octaves it runs, 1..8"),
+#else
     [CD_AOCT] = Q_(CD_AOCT, P_AOCT, "ARP OCT", "ARP's OCT: over how many octaves it runs, 1..4"),
+#endif
+#if TESS_LFO_SLOPE
+    [CD_LFO_RST] = {CD_LFO_RST, CK_LRST, 0, PID_NONE, "LFO RST" CD_FULL("starts the track's LFO again from its cycle's start as the move rises past half: a gate (EOC, IN, GATE) fires a SLOPE, with TRIG ONCE an envelope")},
+#endif
 };
 #undef V_
 #undef B_
@@ -147,6 +158,21 @@ const cord_dest_t *cord_dest(uint32_t code)
     return code < CD_N && CORD_DESTS[code].name ? &CORD_DESTS[code] : 0;
 }
 
+/* whether a mod onto destination code does anything in this build (the MODS list and the FX-held shortcut offer only
+ * these; a saved one stays as it is). Tessera MIDI: no voices and no track render, so not the voices' (PITCH ..),
+ * the ones the render reads (LEVEL, PAN, the envelope's and LFO's knobs, the engine's, the effects'), LFO DEPTH, the
+ * send effects', nor GLIDE (no slide goes out over MIDI) */
+#if TESSERA_MIDI_ONLY
+static int cord_dest_live(uint32_t code)
+{
+    const cord_dest_t *d = cord_dest(code);
+    return d && d->kind != CK_VOICE && d->kind != CK_BLOCK && d->kind != CK_DEPTH && d->kind != CK_GLOBAL &&
+           code != CD_GLIDE;
+}
+#else
+#define cord_dest_live(code) (cord_dest(code) != 0)
+#endif
+
 /* ------------------------------------------------------------ sources --- */
 _Static_assert(CS_LFO == MS_LFO && CS_SLEW == MS_SLEW && CS_EXPR == MS_EXPR, "CS_LFO .. CS_SLEW == mod.c's MS_*");
 static const char *const CORD_SRC_NAME[CS_N] = {"--", "LFO", "ENV", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "S&H",
@@ -157,6 +183,17 @@ static const char *const CORD_SRC_NAME[CS_N] = {"--", "LFO", "ENV", "VEL", "KEY"
 #if TESS_MPE
                                                 "SLIDE",
 #endif
+#if TESS_BUS_CD
+                                                [CS_BUSC] = "BUS C", [CS_BUSD] = "BUS D",
+#endif
+#if TESS_LFO_SLOPE
+                                                [CS_LFOQ] = "LFO 90", [CS_LFO2X] = "LFO X2",   /* (36-37 unbuilt: 0) */
+#endif
+#if TESSERA_MIDI_ONLY
+                                                [CS_CROW1] = "CROW 1", [CS_CROW2] = "CROW 2", [CS_XFADE] = "XFADE",
+#elif TESS_MIDI_FX
+                                                [CS_XFADE] = "XFADE",   /* (Cosmati, the Daisy: SCENES' XFADE) */
+#endif
                                                 };   /* (TIDE by speed: CS_TORPOR 1, CS_INERTIA 2, CS_APATHY 3) */
 const char *cord_src_name(uint32_t code) { return code < CS_N ? CORD_SRC_NAME[code] : 0; }
 
@@ -166,14 +203,27 @@ static uint32_t cord_blocks;
 static uint32_t cord_cmask, cord_amask;                 /* (the mods of mods: below, at cord_now) */
 static uint32_t cord_tmask, cord_gates, cord_fmask, cord_pmask;   /* (GATE, FILL, TEMPO: below, at cord_now) */
 static void cord_amounts(void), cord_gates_tick(void), cord_fill_tick(void), cord_tempo_tick(void), cord_cc_tick(void);
+#if TESSERA_MIDI_ONLY
+static void cord_mix_tick(void);
+#endif
 static void cord_bus_tick(void), cord_clock_tick(uint32_t was);
 static uint32_t cord_clmask;                            /* CLOCK: bit i, cords[i] is one (cord_clock_tick; seq.c cord_clk_trk) */
 static uint8_t cord_clcnt[CORD_LIVE];                   /* ... its edges counted towards its division */
 /* MIX buses (below, at cord_bus_tick): busm[b] bit i, cords[i] goes into bus b; out[b], its value now (Q15, the source
  * BUS A / B); y[b] the same, lagged, in Q23 (its fraction kept); set: A MODE, A LAG, B MODE, B LAG */
-static uint32_t cord_busm[2];
-static int32_t cord_bus_out[2], cord_bus_y[2];
-static uint8_t cord_bus_cfg[4];
+static uint32_t cord_busm[CORD_NBUS];
+static int32_t cord_bus_out[CORD_NBUS], cord_bus_y[CORD_NBUS];
+static uint8_t cord_bus_cfg[2u * CORD_NBUS];
+#if TESS_BUS_CD
+#define CORD_BUS_OF(d) ((d) >= CD_BUS_C ? 2u + (uint32_t)((d) - CD_BUS_C) : (uint32_t)((d) - CD_BUS_A))   /* (a bus's index) */
+#define CORD_BUS_ANY (cord_busm[0] | cord_busm[1] | cord_busm[2] | cord_busm[3] | cord_bus_out[0] | cord_bus_out[1] | \
+                      cord_bus_out[2] | cord_bus_out[3])
+#define CORD_BUS_M (cord_busm[0] | cord_busm[1] | cord_busm[2] | cord_busm[3])
+#else
+#define CORD_BUS_OF(d) ((uint32_t)((d) - CD_BUS_A))
+#define CORD_BUS_ANY (cord_busm[0] | cord_busm[1] | cord_bus_out[0] | cord_bus_out[1])
+#define CORD_BUS_M (cord_busm[0] | cord_busm[1])
+#endif
 static uint32_t cord_ccmask;                            /* (CC OUT: bit i, cords[i] goes out as a CC; at cord_cc_tick) */
 /* MOD DEPTH (cord.h cord_mdepth_get): mdmask bit i, cords[i] goes onto it; nsmask, the cords it leaves alone (onto it,
  * a mod of mods, into a bus: what they move is scaled where it lands); set, the setting (0..100); md, it now with
@@ -183,6 +233,12 @@ static uint32_t cord_mdmask, cord_nsmask;
 static uint32_t cord_playm[NTRK];
 static uint8_t cord_shut;
 static void cord_play_tick(void);
+#if TESS_LFO_SLOPE
+/* LFO RST (cord.h CK_LRST): lrstm[t] bit i, cords[i] goes onto track t's LFO RST; lrst_hi bit t, its mods past half */
+static uint32_t cord_lrstm[NTRK];
+static uint32_t cord_lrst_hi;
+static void cord_lrst_tick(void);
+#endif
 static uint8_t cord_mdset = 100;
 static int32_t cord_md = 32768;
 static void cord_mdepth_tick(void);
@@ -195,14 +251,20 @@ void cord_tick(void)
     if (cord_tmask) cord_gates_tick();
     if (cord_clmask) cord_clock_tick(was);
     if (cord_cmask) cord_amounts();
-    if (cord_busm[0] | cord_busm[1] | cord_bus_out[0] | cord_bus_out[1]) cord_bus_tick();   /* (no cord in: to 0, */
+    if (CORD_BUS_ANY) cord_bus_tick();                                                       /* (no cord in: to 0, */
     if (cord_fmask) cord_fill_tick();                                                        /* then nothing) */
     else seq_fill_mod = 0;
     if (cord_pmask) cord_tempo_tick();
     else seq_tempo_q12 = 4096;
     if (cord_ccmask) cord_cc_tick();
+#if TESSERA_MIDI_ONLY
+    cord_mix_tick();                                    /* (MIXER's LEVEL and PAN out as CC 7 and 10) */
+#endif
     if (cord_playm[0] | cord_playm[1] | cord_playm[2] | cord_playm[3]) cord_play_tick();
     else cord_shut = 0;
+#if TESS_LFO_SLOPE
+    cord_lrst_tick();
+#endif
     organic_tick();                                     /* (tessera.c, organic.c) */
     energy_tick();                                      /* (tessera.c, energy.c) */
 }
@@ -229,9 +291,18 @@ static int32_t cord_lfo_raw(const track_t *t)
 }
 /* track tr's source s now (Q15): mod.c's (ENV: the latest note's envelope, one block late; the LFO with its FADE),
  * the generator's or the STEP pattern's (GATE, NOTE; CV the generator's only) */
+#if TESSERA_MIDI_ONLY
+static int32_t crow_src(uint32_t i);                    /* crow.c: crow's input i */
+#endif
 static int32_t cord_src(uint32_t s, uint32_t tr)
 {
     const track_t *t = &trk[tr % NTRK];
+#if TESSERA_MIDI_ONLY
+    if (s == CS_CROW1 || s == CS_CROW2) return crow_src(s - CS_CROW1);
+#endif
+#if TESS_MIDI_FX
+    if (s == CS_XFADE) return tessera.sc_x * 32767 / 127;
+#endif
     if (s == CS_GATE)                                   /* (a STEP track's: while its step's notes or its ARP's sound) */
         return tr < TESSERA_TRACKS && (tessera.mode[tr] != TESS_ENG_OFF ? tessera.active_gate[tr] : t->seq_n || t->arp_note) ?
                32767 : 0;
@@ -251,6 +322,15 @@ static int32_t cord_src(uint32_t s, uint32_t tr)
     if (s == CS_SLIDE)                                  /* (the latest note's, as VEL: mod.c mod_mpe) */
         return mod_mpe(t, &t->v[t->m_vi % NVOICE], CS_SLIDE);
 #endif
+#if TESS_LFO_SLOPE
+    if (s == CS_LFOQ || s == CS_LFO2X)                  /* (the LFO's wave at a quarter cycle on, or twice its phase:
+                                                         * bipolar whatever its POL, with its FADE, as CS_LFO) */
+        return mulq15(lfo_wave(t, s == CS_LFOQ ? t->lfo_ph + 0x40000000u : t->lfo_ph << 1), t->lfo_fade);
+#endif
+#if TESS_BUS_CD
+    if (s == CS_BUSC || s == CS_BUSD)                   /* (BUS C, D: as A, B) */
+        return cord_bus_out[2u + (s - CS_BUSC)];
+#endif
     if (s >= CS_BUSA)                                   /* (the MIX buses, the project's: one block late) */
         return cord_bus_out[(s - CS_BUSA) & 1u];
     if (s >= CS_MACRO1)                                 /* (PERF's, the project's: 0..1) */
@@ -265,6 +345,15 @@ static int32_t cord_src(uint32_t s, uint32_t tr)
 static int cord_bipolar(uint32_t s, uint32_t tr)
 {
     (void)tr;
+#if TESS_LFO_SLOPE
+    if (s == CS_LFOQ || s == CS_LFO2X) return 1;
+#endif
+#if TESS_BUS_CD
+    if (s == CS_BUSC || s == CS_BUSD) return 1;
+#endif
+#if TESSERA_MIDI_ONLY
+    if (s == CS_CROW1 || s == CS_CROW2) return 1;
+#endif
     return s == CS_NOTE || s == CS_DRIFT || (s >= CS_TORPOR && s < CS_MACRO1) || s == CS_LFO || (s >= CS_BUSA && s < CS_EOC) ||
            (s < CS_GATE && MS_BIPOLAR(s));             /* (CV: 0..1) */
 }
@@ -305,22 +394,73 @@ _Static_assert(CD_FILL == 100 && CD_TEMPO == 101 && CD_CC == 102 && CD_SUB_SPLIT
 #if TESS_MPE
 _Static_assert(CS_SLIDE == 35, "cord codes are saved: never renumbered");
 #endif
+#if TESS_BUS_CD
+_Static_assert(CS_BUSC == 36 && CS_BUSD == 37 && CD_BUS_C == 132 && CD_BUS_D == 133, "cord codes are saved: never renumbered");
+#endif
+#if TESS_LFO_SLOPE || TESS_BUS_CD
+#if TESS_LFO_SLOPE
+_Static_assert(CS_LFOQ == 38 && CS_LFO2X == 39 && CD_LFO_RST == 134, "cord codes are saved: never renumbered");
+#endif
+#define CORD_SRC_OK(s) ((s) < CS_N && CORD_SRC_NAME[s])   /* (a gap: a code another build has: SLIDE, BUS C, D, LFO 90 ..) */
+#else
+#define CORD_SRC_OK(s) ((s) < CS_N)
+#endif
 /* CC OUT: each cord's CC number (0..119), the value it last sent (0xFF none yet) and the block it went at */
 static uint8_t cord_ccn[CORD_LIVE] = {[0 ... CORD_LIVE - 1] = 1}, cord_cc_was[CORD_LIVE] = {[0 ... CORD_LIVE - 1] = 0xFF};
 static uint16_t cord_cc_at[CORD_LIVE];
+#if TESSERA_MIDI_ONLY
+static int32_t cord_cc_sm[CORD_LIVE] = {[0 ... CORD_LIVE - 1] = -1};   /* SMOOTH's (midi_out.c tm_slew) */
+/* Tessera MIDI's CC map (MODS, a CC mod, OCT- held: KNOB 2 TYPE, KNOB 3 its number, KNOB 4 its channel): what the mod
+ * sends, CC (7 bits, CC 0..119), CC14 (14 bits: CC n 1..31 its coarse part, n + 32 its fine), NRPN (14 bits: 99 98
+ * the number 0..16383, then 6 and 38), BEND (pitch bend, around the centre for a two-way source) or PRESS (channel
+ * pressure); on the track's channel or its own (1..16). Saved after the routing in TSP_ROUTE (project_tsp.c). All
+ * 0: a 7-bit CC on the track's channel, as before */
+enum { CCT_CC, CCT_CC14, CCT_NRPN, CCT_BEND, CCT_PRESS, CCT_N };
+static uint8_t cord_cct[CORD_MAX], cord_cch[CORD_MAX], cord_cnm[CORD_MAX];   /* TYPE, channel (0 the track's), NRPN's
+                                                         * number's high 7 bits (its low: cord_ccn) */
+static uint16_t cord_cc_w14[CORD_LIVE];                 /* the 14-bit value sent last */
+static uint32_t cord_cc_hi(uint32_t i)                  /* the number's highest for its TYPE */
+{
+    return cord_cct[i] == CCT_CC14 ? 31u : cord_cct[i] == CCT_NRPN ? 16383u : cord_cct[i] >= CCT_BEND ? 0u : 119u;
+}
+#endif
 uint32_t cord_cc_num(uint32_t i) { return i < CORD_LIVE ? cord_ccn[i] : 1u; }
 void cord_cc_set(uint32_t i, uint32_t n)
 {
     if (i >= CORD_LIVE) return;
     cord_ccn[i] = (uint8_t)(n > 119u ? 119u : n);
     cord_cc_was[i] = 0xFF;                              /* (the new number: its value goes out at once) */
+#if TESSERA_MIDI_ONLY
+    cord_cc_w14[i] = 0xFFFFu;
+#endif
 }
+#if TESSERA_MIDI_ONLY
+static uint32_t cord_cc_n14(uint32_t i) { return cord_cct[i] == CCT_NRPN ? (uint32_t)cord_cnm[i] << 7 | (cord_ccn[i] & 127u) : cord_ccn[i]; }
+static void cord_cc_set14(uint32_t i, uint32_t n)       /* the number, its TYPE's range (NRPN: both halves) */
+{
+    if (i >= CORD_LIVE) return;
+    if (n > cord_cc_hi(i)) n = cord_cc_hi(i);
+    if (cord_cct[i] == CCT_CC14 && !n) n = 1;           /* (CC 0 is Bank Select) */
+    cord_ccn[i] = (uint8_t)(n & 127u);
+    cord_cnm[i] = (uint8_t)(cord_cct[i] == CCT_NRPN ? n >> 7 : 0u);
+    cord_cc_was[i] = 0xFF;
+    cord_cc_w14[i] = 0xFFFFu;
+}
+static void cord_cc_type(uint32_t i, uint32_t t)        /* TYPE t, the number kept where it fits */
+{
+    if (i >= CORD_LIVE || t >= CCT_N) return;
+    uint32_t n = cord_cc_n14(i);
+    cord_cct[i] = (uint8_t)t;
+    cord_cc_set14(i, n);
+    cord_cc_sm[i] = -1;                                 /* (SMOOTH from the new value: another scale) */
+}
+#endif
 /* per destination track, the cords that reach it (bit i: cords[i]): mask in the audio block, smask at the step.
  * envsrc: bit t, a cord reads track t's ENV (its voices report it only with mod.c active: mod_begin keeps it on) */
 static uint32_t cord_mask[NTRK], cord_smask[NTRK];
 /* velm bit i: cords[i] goes onto a VELO (CK_VEL); qall, a CK_SEQ cord (cord_seq_begin; also in mask: the render's
  * GLIDE); omask bit t, a cord moves track t's TIDE SPEED or SWARM RATE (organic.c, each block) */
-static uint16_t cord_velm, cord_qall;
+static cord_mask_t cord_velm, cord_qall;
 static uint8_t cord_omask;
 static uint8_t cord_envsrc;
 /* the mods of mods (CK_CORD): cmask bit i, cords[i] is an M AMT cord; amask bit i, one turns cords[i]; now[i], cords[i]'s
@@ -330,13 +470,13 @@ static int8_t cord_now[CORD_MAX];
  * fmask: the cords onto FILL (cord_tmask .. above, at cord_tick) */
 /* cord_adopt: bit i, cords[i] came with track t's sound (a route of it, unedited since) and goes with it; sig the
  * sound it came with; fresh: the cords just loaded (a project's routes are the project's: kept) */
-static uint16_t cord_adopted[NTRK];
+static cord_mask_t cord_adopted[NTRK];
 /* HOLD (cord.h CU_HOLD): hmask bit i, cords[i] is one; hval[i], its source as its destination track's bar began */
-static uint16_t cord_hmask;
+static cord_mask_t cord_hmask;
 static int16_t cord_hval[CORD_LIVE];
 static uint8_t cord_hclk[CORD_LIVE];                    /* (its clock: 0 the bar, 1..4 a track's notes; cord.h) */
 /* SCALE (cord.h cord_vca_mask): vmask bit i, cords[i] (a mod of mods) multiplies its target's move */
-static uint16_t cord_vmask;
+static cord_mask_t cord_vmask;
 static uint32_t cord_adopt_sig[NTRK];
 static uint8_t cord_fresh = 1;
 
@@ -406,19 +546,22 @@ void cord_hold_clk_set(uint32_t i, uint32_t v)
 {
     if (i < CORD_LIVE && ((cord_hmask >> i) & 1u)) cord_hclk[i] = (uint8_t)(v > 4u ? 0u : v);
 }
-int cord_hold_clk_pack(uint8_t *out)
+int cord_hold_clk_pack_at(uint8_t *out, uint32_t first)   /* (CORD_HCLK_BYTES: 16 mods, a nibble each) */
 {
     uint32_t i, any = 0;
-    for (i = 0; i < CORD_LIVE; i += 2u) {
-        out[i / 2u] = (uint8_t)(cord_hclk[i] | cord_hclk[i + 1u] << 4);
+    for (i = 0; i < 16u; i += 2u) {
+        uint32_t k = first + i;
+        out[i / 2u] = k + 1u < CORD_LIVE ? (uint8_t)(cord_hclk[k] | cord_hclk[k + 1u] << 4) : 0u;
         any |= out[i / 2u];
     }
     return any != 0u;
 }
-void cord_hold_clk_load(const uint8_t *in)
+void cord_hold_clk_load_at(const uint8_t *in, uint32_t first)
 {
-    for (uint32_t i = 0; i < CORD_LIVE; i++) cord_hold_clk_set(i, (in[i / 2u] >> (4u * (i & 1u))) & 15u);
+    for (uint32_t i = 0; i < 16u; i++) cord_hold_clk_set(first + i, (in[i / 2u] >> (4u * (i & 1u))) & 15u);
 }
+int cord_hold_clk_pack(uint8_t *out) { return cord_hold_clk_pack_at(out, 0); }
+void cord_hold_clk_load(const uint8_t *in) { cord_hold_clk_load_at(in, 0); }
 uint32_t cord_hold_mask(void) { return cord_hmask; }
 void cord_hold_load(uint32_t m)
 {
@@ -433,7 +576,7 @@ uint32_t cord_vca_mask(void) { return cord_vmask; }
 void cord_vca_load(uint32_t m)
 {
     TESS_IRQ_OFF();
-    cord_vmask = (uint16_t)m;
+    cord_vmask = (cord_mask_t)m;
     cord_masks();
     TESS_IRQ_ON();
 }
@@ -453,24 +596,30 @@ static void cord_masks(void)
     cord_cmask = cord_amask = 0;
     cord_tmask = cord_fmask = cord_pmask = cord_ccmask = 0;
     cord_busm[0] = cord_busm[1] = 0;
+#if TESS_BUS_CD
+    cord_busm[2] = cord_busm[3] = 0;
+#endif
     cord_mdmask = 0;
     cord_clmask = 0;
     cord_clk_trk = 0;
     memset(cord_clcnt, 0, sizeof cord_clcnt);              /* (a cord edited: its divisions count afresh) */
     for (t = 0; t < NTRK; t++) cord_playm[t] = 0;
+#if TESS_LFO_SLOPE
+    for (t = 0; t < NTRK; t++) cord_lrstm[t] = 0;      /* (cord_lrst_hi kept: a gate held stays held, no new edge) */
+#endif
     for (i = 0, t = 0; i < CORD_LIVE; i++)              /* (HOLD: a new one samples now, not 0 until its bar) */
         if (cords[i].uni == CU_HOLD && cords[i].src) {
             if (!((cord_hmask >> i) & 1u)) cord_hval[i] = (int16_t)cord_src(cords[i].src, cords[i].src_trk);
             t |= 1u << i;
         } else
             cord_hclk[i] = 0;                           /* (not HOLD: by the bar again, when it is) */
-    cord_hmask = (uint16_t)t;
+    cord_hmask = (cord_mask_t)t;
     for (i = 0; i < CORD_LIVE; i++) {                   /* (the mods of mods first: the cords they turn are live) */
         const cord_t *c = &cords[i];
         uint32_t j = (uint32_t)c->dst - CD_M1_AMT;
         cord_now[i] = (int8_t)(c->src ? c->amount : c->offset);
-        if (j >= CORD_LIVE) cord_vmask &= (uint16_t)~(1u << i);   /* (SCALE: only onto an M AMT) */
-        if (j < CORD_LIVE && (c->amount || c->offset) && j != i &&
+        if (j >= CORD_MAMT) cord_vmask &= (cord_mask_t)~(1u << i);   /* (SCALE: only onto an M AMT) */
+        if (j < CORD_MAMT && (c->amount || c->offset) && j != i &&
             !(cords[j].dst >= CD_M1_AMT && cords[j].dst <= CD_M16_AMT)) {   /* (one level: not onto an M AMT cord) */
             cord_cmask |= 1u << i;
             cord_amask |= 1u << j;
@@ -503,7 +652,7 @@ static void cord_masks(void)
             continue;
         }
         if (kind == CK_BUS) {                           /* (cord_bus_tick) */
-            cord_busm[c->dst - CD_BUS_A] |= 1u << i;
+            cord_busm[CORD_BUS_OF(c->dst)] |= 1u << i;
             continue;
         }
         if (kind == CK_MDEPTH) {                        /* (cord_mdepth_tick) */
@@ -514,25 +663,31 @@ static void cord_masks(void)
             cord_playm[c->dst_trk] |= 1u << i;
             continue;
         }
-        if (kind == CK_VEL) {                           /* (cord_vel) */
-            cord_velm |= (uint16_t)(1u << i);
+#if TESS_LFO_SLOPE
+        if (kind == CK_LRST) {                          /* (cord_lrst_tick) */
+            cord_lrstm[c->dst_trk] |= 1u << i;
             continue;
         }
-        if (kind == CK_SEQ) cord_qall |= (uint16_t)(1u << i);   /* (cord_seq_begin; and the render's, below) */
+#endif
+        if (kind == CK_VEL) {                           /* (cord_vel) */
+            cord_velm |= (cord_mask_t)(1u << i);
+            continue;
+        }
+        if (kind == CK_SEQ) cord_qall |= (cord_mask_t)(1u << i);   /* (cord_seq_begin; and the render's, below) */
         if (c->dst == CD_ORG_SPEED || c->dst == CD_ORG_RATE) cord_omask |= (uint8_t)(1u << c->dst_trk);
         if (kind == CK_STEP) cord_smask[c->dst_trk] |= 1u << i;
         else if (kind == CK_GLOBAL) cord_gmask |= 1u << i;
         else cord_mask[c->dst_trk] |= 1u << i;
     }
     cord_clk_pend &= cord_clk_trk;
-    cord_nsmask = cord_mdmask | cord_cmask | cord_busm[0] | cord_busm[1] | cord_clmask;   /* (CLOCK: AMOUNT a division,
+    cord_nsmask = cord_mdmask | cord_cmask | CORD_BUS_M | cord_clmask;   /* (CLOCK: AMOUNT a division,
                                                          * not a move) */
 }
 
 int cord_set(uint32_t i, const cord_t *c)
 {
     uint32_t t;
-    if (i >= CORD_LIVE || c->src >= CS_N || c->src_trk >= NTRK || !cord_dest(c->dst) || c->dst_trk >= NTRK ||
+    if (i >= CORD_LIVE || !CORD_SRC_OK(c->src) || c->src_trk >= NTRK || !cord_dest(c->dst) || c->dst_trk >= NTRK ||
         c->amount < -100 || c->amount > 100 || c->offset < -100 || c->offset > 100 || c->uni > CU_HOLD)
         return 0;
     TESS_IRQ_OFF();
@@ -541,7 +696,7 @@ int cord_set(uint32_t i, const cord_t *c)
     cord_masks();
     TESS_IRQ_ON();
     for (t = 0; t < NTRK; t++)                          /* (edited: the project's now) */
-        cord_adopted[t] &= (uint16_t)~(1u << i);
+        cord_adopted[t] &= (cord_mask_t)~(1u << i);
     return 1;
 }
 const cord_t *cord_get(uint32_t i) { return i < CORD_MAX ? &cords[i] : 0; }
@@ -563,16 +718,30 @@ static void cord_reset(void)
     cord_mdmask = cord_nsmask = 0;
     cord_shut = 0;
     for (t = 0; t < NTRK; t++) cord_playm[t] = 0;
+#if TESS_LFO_SLOPE
+    for (t = 0; t < NTRK; t++) cord_lrstm[t] = 0;
+    cord_lrst_hi = 0;
+#endif
     cord_mdset = 100;
     cord_md = 32768;
     cord_busm[0] = cord_busm[1] = 0;                    /* (the buses: SUM, no LAG, at rest) */
     cord_bus_out[0] = cord_bus_out[1] = cord_bus_y[0] = cord_bus_y[1] = 0;
+#if TESS_BUS_CD
+    cord_busm[2] = cord_busm[3] = 0;
+    cord_bus_out[2] = cord_bus_out[3] = cord_bus_y[2] = cord_bus_y[3] = 0;
+#endif
     memset(cord_bus_cfg, 0, sizeof cord_bus_cfg);
     cord_fresh = 1;
     memset(cords, 0, sizeof cords);
     memset(cord_now, 0, sizeof cord_now);
     memset(cord_ccn, 1, sizeof cord_ccn);
     memset(cord_cc_was, 0xFF, sizeof cord_cc_was);
+#if TESSERA_MIDI_ONLY
+    memset(cord_cct, 0, sizeof cord_cct);
+    memset(cord_cch, 0, sizeof cord_cch);
+    memset(cord_cnm, 0, sizeof cord_cnm);
+    memset(cord_cc_w14, 0xFF, sizeof cord_cc_w14);
+#endif
 }
 void cord_clear(void)
 {
@@ -605,7 +774,7 @@ static int cord_parse(const uint8_t *in, cord_t *got)
         c->src = in[0]; c->src_trk = in[1] & 0x3Fu; c->uni = (uint8_t)(in[1] >> 7 | (in[1] >> 5 & 2u)); c->dst = in[2]; c->dst_trk = in[3];
         c->amount = (int8_t)in[4]; c->offset = (int8_t)in[5];
         if (c->dst == CD_RETIRED_CL_RULE) memset(c, 0, sizeof *c);   /* (to CELLS' RULE, cut: the cord gone) */
-        if (c->src >= CS_N || c->src_trk >= NTRK || c->dst >= CD_N || !cord_dest(c->dst) || c->dst_trk >= NTRK ||
+        if (!CORD_SRC_OK(c->src) || c->src_trk >= NTRK || c->dst >= CD_N || !cord_dest(c->dst) || c->dst_trk >= NTRK ||
             c->amount < -100 || c->amount > 100 || c->offset < -100 || c->offset > 100 || c->uni > CU_GATE)
             return 0;
         if (cord_dest(c->dst)->kind >= CK_GLOBAL) c->dst_trk = 0;
@@ -836,6 +1005,44 @@ static __attribute__((noinline)) void cord_tempo_tick(void)
     seq_tempo_q12 = (uint16_t)(k >= 16u ? EXP2[16] : EXP2[k] + (((int32_t)EXP2[k + 1u] - EXP2[k]) * (x & 4095) >> 12));
 }
 
+#if TESSERA_MIDI_ONLY
+/* Tessera MIDI: a track's MIXER LEVEL and PAN out as CC 7 (volume) and CC 10 (pan, 64 the centre) on its MIDI OUT
+ * channel, each block one (cord_tick): when it changes, and all of them again at PLAY and on a project load
+ * (cord_mix_resend), so the gear plays at the project's levels; not at boot (the gear's own levels stand until PLAY
+ * or a turn). Not with MIDI OUT OFF or the track's channel OFF (owed until it is on); a muted track still sends them
+ * (MUTE stops its notes) */
+static int16_t cord_mix_was[NTRK][2];                  /* the values last sent (or seen at boot), -1: none yet, -2: owed */
+static void cord_mix_resend(void)                       /* (seq.c midi_out_start, project.c project_load) */
+{
+    uint32_t k;
+    for (k = 0; k < NTRK; k++)
+        if (cord_mix_was[k][0] != -1) cord_mix_was[k][0] = cord_mix_was[k][1] = -2;   /* (before boot's look: no) */
+}
+static void cord_mix_tick(void)
+{
+    static uint8_t seen;
+    uint32_t k, j;
+    if (!seen) {
+        for (k = 0; k < NTRK; k++) cord_mix_was[k][0] = cord_mix_was[k][1] = -1;
+        seen = 1;
+    }
+    if (settings_midi_out == MIDI_OUT_OFF) return;
+    for (k = 0; k < NTRK; k++) {
+        const track_t *t = &trk[k];
+        uint32_t ch = midi_out_channel(t);
+        int32_t v[2];
+        v[0] = clamp(t->p[P_LEVEL], 0, 127);
+        v[1] = clamp(t->p[P_PAN] + 64, 0, 127);
+        for (j = 0; j < 2u; j++) {
+            if (cord_mix_was[k][j] == -1) { cord_mix_was[k][j] = (int16_t)v[j]; continue; }   /* (boot: as it is) */
+            if (v[j] == cord_mix_was[k][j] || ch == MIDI_OUT_NONE) continue;
+            cord_mix_was[k][j] = (int16_t)v[j];
+            midi_out_event(0x0Bu | mo_port(k) << 4 | (0xB0u | ch) << 8 | (j ? 10u : 7u) << 16 | (uint32_t)v[j] << 24);
+            return;                                     /* (one CC a block: a project load's 16 go out over 16) */
+        }
+    }
+}
+#endif
 /* each block with a mod onto CC (cord_tick): its value out on its track's MIDI OUT channel, when it changed and
  * at most every 12 blocks (~9 ms) a mod, so a fast LFO does not flood the cable. 0..127: a source both ways centred
  * on 64 (the whole range at 100 %), one way (and a fixed mod's OFFSET) from 0. Not with MIDI OUT OFF, the track's
@@ -849,17 +1056,55 @@ static __attribute__((noinline)) void cord_cc_tick(void)
         const track_t *t;
         uint32_t ch;
         int32_t s, v;
+#if TESSERA_MIDI_ONLY
+        uint32_t k, ty, n, lead;
+        if (!(m & 1u)) continue;                        /* (SMOOTH eases it every block: midi_out.c tm_slew) */
+#else
         if (!(m & 1u) || (uint16_t)(cord_blocks - cord_cc_at[i]) < 12u) continue;
+#endif
         t = &trk[c->dst_trk % NTRK];
         ch = midi_out_channel(t);
         if (ch == MIDI_OUT_NONE || t->p[P_MUTE]) continue;
         s = cord_share(c);
+#if TESSERA_MIDI_ONLY
+        k = c->dst_trk % NTRK;
+        ty = cord_cct[i];
+        if (ty == CCT_CC || ty == CCT_PRESS) {          /* 7 bits, as CC OUT always was */
+            v = c->src && cord_bip(c) ? 64 + (s * 64 >> 15) : (s * 127 + 16384) >> 15;
+            v = v < 0 ? 0 : v > 127 ? 127 : v;
+        } else {                                        /* 14 bits, 0..16383 (two-way: 8192 the centre) */
+            v = c->src && cord_bip(c) ? 8192 + (s * 8192 >> 15) : (s * 16383 + 16384) >> 15;
+            v = v < 0 ? 0 : v > 16383 ? 16383 : v;
+        }
+        v = tm_slew(&cord_cc_sm[i], v, t, CTL);
+        if ((uint16_t)(cord_blocks - cord_cc_at[i]) < 12u) continue;
+        if (ty == CCT_CC || ty == CCT_PRESS ? (uint32_t)v == cord_cc_was[i] : (uint32_t)v == cord_cc_w14[i]) continue;
+        cord_cc_was[i] = (uint8_t)v;
+        cord_cc_w14[i] = (uint16_t)v;
+        cord_cc_at[i] = (uint16_t)cord_blocks;
+        if (cord_cch[i]) ch = cord_cch[i] - 1u;         /* (its own channel) */
+        lead = mo_lead(k);                              /* (NUDGE: with the track's notes, as ENV CC) */
+        n = cord_ccn[i];
+        if (ty == CCT_BEND) mfx_put(k, ch | 0x80u, (uint32_t)v & 127u, (uint32_t)v >> 7, lead);
+        else if (ty == CCT_PRESS) mfx_put(k, ch | MO_KAT, 0, (uint32_t)v, lead);
+        else if (ty == CCT_NRPN) {
+            mfx_put(k, ch | MO_KCC, 99, cord_cnm[i], lead);
+            mfx_put(k, ch | MO_KCC, 98, n & 127u, lead);
+            mfx_put(k, ch | MO_KCC, 6, (uint32_t)v >> 7, lead);
+            mfx_put(k, ch | MO_KCC, 38, (uint32_t)v & 127u, lead);
+        } else if (ty == CCT_CC14) {
+            mfx_put(k, ch | MO_KCC, n, (uint32_t)v >> 7, lead);
+            mfx_put(k, ch | MO_KCC, n + 32u, (uint32_t)v & 127u, lead);
+        } else
+            mfx_put(k, ch | MO_KCC, n, (uint32_t)v, lead);
+#else
         v = c->src && cord_bip(c) ? 64 + (s * 64 >> 15) : (s * 127 + 16384) >> 15;
         v = v < 0 ? 0 : v > 127 ? 127 : v;
         if ((uint32_t)v == cord_cc_was[i]) continue;
         cord_cc_was[i] = (uint8_t)v;
         cord_cc_at[i] = (uint16_t)cord_blocks;
         midi_out_event(0x0Bu | (0xB0u | ch) << 8 | (uint32_t)cord_ccn[i] << 16 | (uint32_t)v << 24);
+#endif
     }
 }
 
@@ -875,9 +1120,9 @@ static const int32_t CORD_LAG_STEP[CB_LAGS] = {0, CORD_LAG_(10), CORD_LAG_(20), 
 #undef CORD_LAG_
 static __attribute__((noinline)) void cord_bus_tick(void)
 {
-    int32_t now[2];
+    int32_t now[CORD_NBUS];
     uint32_t b;
-    for (b = 0; b < 2u; b++) {
+    for (b = 0; b < CORD_NBUS; b++) {
         uint32_t m = cord_busm[b], mode = cord_bus_cfg[2u * b], i, n = 0;
         int32_t v = 0;
         for (i = 0; m; i++, m >>= 1) {
@@ -892,7 +1137,7 @@ static __attribute__((noinline)) void cord_bus_tick(void)
         if (mode == CB_DIFF && v < 0) v = -v;
         now[b] = clamp(v, -32767, 32767);
     }
-    for (b = 0; b < 2u; b++) {
+    for (b = 0; b < CORD_NBUS; b++) {
         int32_t st = CORD_LAG_STEP[cord_bus_cfg[2u * b + 1u] % CB_LAGS], y = cord_bus_y[b], t = now[b] * 256;
         if (!st || (t > y ? t - y : y - t) <= st) y = t;
         else y += t > y ? st : -st;
@@ -900,12 +1145,12 @@ static __attribute__((noinline)) void cord_bus_tick(void)
         cord_bus_out[b] = y / 256;
     }
 }
-uint32_t cord_bus_get(uint32_t k) { return k < 4u ? cord_bus_cfg[k] : 0u; }
+uint32_t cord_bus_get(uint32_t k) { return k < 2u * CORD_NBUS ? cord_bus_cfg[k] : 0u; }
 void cord_bus_set(uint32_t k, int32_t v)
 {
-    if (k < 4u) cord_bus_cfg[k] = (uint8_t)clamp(v, 0, (k & 1u) ? (int32_t)CB_LAGS - 1 : CB_MODES - 1);
+    if (k < 2u * CORD_NBUS) cord_bus_cfg[k] = (uint8_t)clamp(v, 0, (k & 1u) ? (int32_t)CB_LAGS - 1 : CB_MODES - 1);
 }
-int32_t cord_bus_now(uint32_t b) { return cord_bus_out[b & 1u]; }
+int32_t cord_bus_now(uint32_t b) { return cord_bus_out[b % CORD_NBUS]; }
 
 /* each block with MOD DEPTH under 100 % or a mod onto it (cord_tick): the setting plus its mods' shares (theirs
  * unscaled: cord_nsmask), 0..100 % */
@@ -932,6 +1177,28 @@ static __attribute__((noinline)) void cord_play_tick(void)
     }
     cord_shut = (uint8_t)shut;
 }
+#if TESS_LFO_SLOPE
+/* each block (cord_tick): a track's LFO started again from its cycle's start (core.h LFO_PH0) as its LFO RST mods
+ * together rise past half; SYNC's carried remainder with it, so a synced slope runs its note value from the edge.
+ * Its S&H value stays (a new one comes at the cycle's end) */
+static __attribute__((noinline)) void cord_lrst_tick(void)
+{
+    uint32_t t, i, m, hi = 0;
+    for (t = 0; t < NTRK; t++) {
+        int32_t s = 0;
+        if (!cord_lrstm[t]) continue;
+        for (i = 0, m = cord_lrstm[t]; m; i++, m >>= 1)
+            if (m & 1u) s += cord_share(&cords[i]);
+        if (s < 16384) continue;
+        hi |= 1u << t;
+        if (!((cord_lrst_hi >> t) & 1u)) {
+            trk[t].lfo_ph = LFO_PH0(&trk[t]);
+            lfo_sync_rem[t] = 0;
+        }
+    }
+    cord_lrst_hi = hi;
+}
+#endif
 int cord_play_shut(uint32_t tr) { return (int)((cord_shut >> (tr & (NTRK - 1u))) & 1u); }
 void cord_mdepth_set(int32_t v) { cord_mdset = (uint8_t)clamp(v, 0, 100); }
 
@@ -1022,7 +1289,7 @@ uint32_t cord_adopt(void)
             p[0] = p[1] = p[2] = 0;
             TESS_IRQ_ON();
             if (i < CORD_LIVE && !fresh) {
-                cord_adopted[tr] |= (uint16_t)(1u << i);
+                cord_adopted[tr] |= (cord_mask_t)(1u << i);
                 cord_adopt_sig[tr] = sig;
             }
         }

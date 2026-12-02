@@ -8,6 +8,7 @@
  * Platform-independent: gui_win32.cpp / gui_x11.cpp give it pixels and the mouse. Not thread-safe: the GUI thread only. */
 #pragma once
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -25,7 +26,10 @@ struct PanelInput
     struct ZoneAct { tess_zone_t z; uint32_t action; int32_t n; };
     std::vector<ZoneAct> zones, tzones;
     std::vector<uint32_t> text;       // characters typed while NAME is open, for tess_core_text
+    struct Typed { tess_zone_t z; char text[24]; };
+    std::vector<Typed> typed;         // a value typed for a zone (Ctrl / Cmd-click it): tess_core_zone_type
     bool key_words = false;           // TESSERA's shell, its own BACK / OK / SHIFT shown: tess_core_key_words
+    bool sections = false;            // TESSERA's shell, its section buttons (an FM-1 on USB too): tess_core_key_words 2
     bool away = false;                // a click on nothing while a picker, sheet or help card is open: tess_core_away
     bool hover_changed = false;       // HOVER HELP: the zone the mouse rests on changed (kind 0: none): tess_core_hover
     tess_zone_t hover = {};
@@ -75,6 +79,7 @@ class Panel
     bool move(int x, int y);
     bool up(int x, int y);
     bool wheel(int x, int y, int notches);
+    bool on_screen(int x, int y) const;
     /* the wheel sideways (a tilt, a trackpad's swipe): the next page of the shown one's family (+ right), as its footer's
      * tab or arrow clicked; none past the last or before the first (the family's button wraps, this stops). One page a
      * call, and none within a quarter second of the last (one swipe, one page) */
@@ -98,12 +103,30 @@ class Panel
     // a character typed on the computer keyboard (the window's, as the layout gives it; TESS_TEXT_* for Backspace,
     // Enter, Esc, the arrows, Delete): while NAME is open it goes to the name (true: the panel's, not a key)
     bool text(uint32_t ch);
-    bool typing() const { return typing_; }
+    bool typing() const { return typing_ || entry_on; }
+    /* the modifier keys as the window has them at a click, a drag or a wheel (the GUIs call it first): type, Ctrl (Cmd on
+     * a Mac): a click on a value opens a box to type it (Enter sets it, Esc not); fine, Shift: a drag or the wheel turns
+     * a value a detent at a time, a drag four times as far a detent */
+    void set_mods(bool type, bool fine, bool alt = false) { mod_type = type, mod_fine = fine, mod_alt = alt; }
+    bool entry_open() const { return entry_on; }
+    /* a right-click's menu (Cosmati audit G2), at the mouse: on a value (a column, a mixer strip's LEVEL / PAN / send)
+     * HELP, DEFAULT, COPY VALUE, PASTE VALUE, RANDOM, TYPE A VALUE; on a track (HOME's column, a TRACKS row) COPY
+     * TRACK, PASTE TRACK, PASTE SOUND, MOVE UP, MOVE DOWN (as TRACK's, for that track). A click on a row does it, a click
+     * elsewhere or Esc shuts it. ctx_rows: the rows shown (empty: none) */
+    std::vector<std::string> ctx_rows() const { return ctx_kind ? ctx_row : std::vector<std::string>{}; }
+    bool ctx_row_on(int r) const;   // row r of the open menu can be picked (PASTE VALUE, PUT BACK: when there is one)
     /* the standalone app (no DAW: tessera_clap.cpp's free-running host): Space plays and stops, Ctrl+O / Ctrl+S (Cmd on
      * a Mac) open and save; in a DAW those keys stay the DAW's */
     void set_standalone(bool on) { if (on != standalone_) { standalone_ = on; layout(); } }   // (PLAY's card)
     bool standalone() const { return standalone_; }
-    bool shortcut(char c);   // 'O' or 'S' with Ctrl / Cmd: true if taken (then the window's files())
+    bool shortcut(char c);   // 'O' or 'S' with Ctrl / Cmd: true if taken (then the window's files()); and TRACK's (below)
+    /* TRACK (TESSERA's menu, and keys): the selected track copied, a copy pasted onto it (the track whole, or its sound
+     * alone), or the track moved a place up or down (swapped with its neighbour). Ctrl+C, Ctrl+V, Ctrl+Shift+V,
+     * Alt+Up, Alt+Down (Cmd and Option on a Mac): shortcut 'C', 'V', 'v', '^', '_'. A pick asks (take_track_request);
+     * the instance answers with a note under the keys. Ctrl+B (Cmd+B): the sound browser on the selected track ('B') */
+    enum { TR_NONE, TR_COPY, TR_PASTE, TR_PASTE_SOUND, TR_UP, TR_DOWN };
+    struct TrackRequest { int what = TR_NONE, track = 0; };
+    TrackRequest take_track_request() { TrackRequest r = track_req; track_req = TrackRequest{}; return r; }
     bool release_keys();
     /* KEYS (TESSERA's menu): the computer keyboard plays Tessera (on), or every key is left to the DAW (off). A click
      * asks (take_keys_request: 1 on, 0 off, -1 none); the window remembers it */
@@ -130,14 +153,25 @@ class Panel
      * take_outs_request 1 mono, 0 stereo, -1 none); live: this instance's ports */
     void set_outs(bool mono, bool live) { outs_mono_ = mono, outs_live_ = live; }
     int take_outs_request() { int r = outs_req; outs_req = -1; return r; }
+    /* CLOCK OUT (the menu): bits 1 MIDI clock, 2 PULSE (CLOCK port); standalone: MIDI can go out (not in a DAW,
+     * which keeps the time). take_clock_request: the bits asked for, -1 none */
+    void set_clock(int bits, bool standalone) { clock_bits_ = bits & 3, clock_standalone_ = standalone; }
+    int clock_bits() const { return clock_bits_; }
+    int take_clock_request() { int r = clock_req; clock_req = -1; return r; }
     PanelInput input;
     /* the build's tracks (tess_core_tracks): with 8, a 1-4 / 5-8 switch beside OPEN / SAVE selects T1 or T5 (Tab too),
      * the bank of the track selected lit */
     void set_tracks(int n) { tracks_ = n; layout(); }
     /* the project-file buttons under the keys: OPEN (a .tsp or an FM-1 backup) and SAVE (a .tsp). A click asks; the
-     * window takes the ask (1 OPEN, 2 SAVE, 0 none) and shows the outcome with note() for a few seconds */
-    enum { FILE_NONE, FILE_OPEN, FILE_SAVE, FILE_MIDI };
+     * window takes the ask (1 OPEN, 2 SAVE, 0 none) and shows the outcome with note() for a few seconds (TESSERA's
+     * shell: a toast under the screen, Cosmati audit G9; the FM-1's: beside the swatches). MIDI asks
+     * when let go (FILE_MIDI: the clip saved), or once dragged 8 px off its press (FILE_MIDI_DRAG: the window starts
+     * the system's drag of the clip, a .mid file, into a DAW's track or a folder, then calls up()) */
+    enum { FILE_NONE, FILE_OPEN, FILE_SAVE, FILE_MIDI, FILE_MIDI_DRAG, FILE_MANUAL };   // (FILE_MANUAL: MANUAL in the menu; the window
+    // opens manual_url() in the browser)
+    static const char *manual_url() { return "https://rastapopolix.github.io/tessera/cosmati/"; }
     int take_file_request() { int r = file_req; file_req = FILE_NONE; return r; }
+    int peek_file_request() const { return file_req; }
     void note(const std::string &text);
     /* the shells: TESSERA's own (0), then the FM-1's (web/sim/index.html SHELLS). The FM-1's show a row of swatches
      * under the keys; TESSERA's a menu under the mark (SHELL, INK, MODE, SIZE, ABOUT). A pick shows that shell at once
@@ -181,6 +215,16 @@ class Panel
     enum { GEN_NONE, GEN_MAKE, GEN_SWAP, GEN_RECALL, GEN_SET };
     struct GenRequest { int what = GEN_NONE, style = 0, variation = 100, dir = 0; };
     struct GenState { int style = 0, variation = 100, at = -1, made = 0; uint32_t seed = 0; bool before = false; };
+    /* A / B (Cosmati audit G7; EXPANDED's header, right of GENERATE's strip): two whole-project snapshots and MORPH
+     * between them. A click on A or B: that one (the one shown kept first, so each keeps its edits; an empty one takes
+     * the project as it is); a right-click: the project stored there; MORPH (both stored) dragged 0..100: the settings
+     * blended from A's to B's (the notes stay). set_snaps shows what the instance has; a press asks (take_snap_request) */
+    struct SnapState { bool has[2] = {false, false}; int active = -1, morph = -1; };
+    enum { SNAP_NONE, SNAP_CLICK, SNAP_STORE, SNAP_MORPH };
+    struct SnapRequest { int what = SNAP_NONE, slot = 0, value = 0; };
+    void set_snaps(const SnapState &s) { if (drag != SNAP_DRAG) snaps = s; }
+    SnapRequest take_snap_request() { SnapRequest r = snap_req; snap_req = SnapRequest{}; return r; }
+    int snap_part_at(int x, int y) const;   // 0 A, 1 B, 2 MORPH; -1 none
     void set_gen_styles(const std::vector<std::string> &names) { gen_names = names; }
     bool gen_known() const { return gen_names_asked; }
     void gen_asked() { gen_names_asked = true; }
@@ -197,6 +241,7 @@ class Panel
     bool gen_names_asked = false;
     GenState gen{};
     GenRequest gen_req{};
+    TrackRequest track_req{};
     bool gen_list = false, gen_swapped = false;
     int gen_list_hover = -1;
     uint32_t gen_down_frame = 0;
@@ -209,12 +254,59 @@ class Panel
     void gen_style_step(int n);
     void gen_var_step(int n);
     void draw_gen(uint32_t *px);
+    void draw_snaps(uint32_t *px);
+    SnapState snaps;
+    SnapRequest snap_req;
+    int snap_value(int x) const;
+    int snap_b_x() const;
     // TESSERA's shell (shell 0): its own drawing, its layout of the buttons and files, and its menu
     void layout();
     void key_words();
     void draw_native(uint32_t *px, const tess_view_t &v, double breath, const tess_tracks_t *t2);
     bool menu_open = false;
+    // the page map (Cosmati audit G11): Ctrl+M or a click on the screen's title opens it over the panel, each section's
+    // pages by name (the view's map_*), the shown one lit; a click goes there, Esc or a click outside closes it
+    bool map_open = false;
+    int map_hover = -1;   // (map_rects' index under the mouse)
+    struct MapRect { int x, y, w, h, sec, at; };
+    std::vector<MapRect> map_rects;
+    uint8_t map_n[TESS_SEC_N] = {}, map_sec = TESS_SEC_N, map_at = 0;
+    char map_name[TESS_SEC_N][16][12] = {};
+    void draw_map(uint32_t *px);
+    bool map_click(int x, int y);
+  public:
+    bool map_shown() const { return map_open; }
+    void map_toggle() { map_open = !map_open && map_has(); map_hover = -1; }
+    void open_browser(int track);   // the sound browser (SOUND's PRESETS) on that track: Ctrl+B, a track's SOUNDS...
+    bool map_has() const { for (int s = 0; s < TESS_SEC_N; s++) if (map_n[s]) return true; return false; }
+    // (tests) where the map last drew section sec's page named name: its middle, false if not there
+    bool map_place(int sec, const char *name, int &x, int &y) const
+    {
+        for (const MapRect &r : map_rects)
+            if (r.sec == sec && !std::strcmp(map_name[sec][r.at], name)) { x = r.x + r.w / 2, y = r.y + r.h / 2; return true; }
+        return false;
+    }
+  private:
     bool typing_ = false;   // the view's: NAME open
+    bool mod_type = false, mod_fine = false, mod_alt = false;   // (set_mods)
+    int roll_way = 0, roll_x0 = 0, roll_y0 = 0, paint_x = 0;   // (a drag on NOTES' steps: which way, from where)
+    enum { CTX_VALUE = 1, CTX_TRACK, CTX_GRID };   // (GRID: ENTRIES grid's letter head: AUTO, DROP, the dub FORMs)
+    bool ctx_locked = false;          // (the value right-clicked is LOCKed: UNLOCK in its menu)
+    uint64_t locked = 0;              // the view's: zones LOCKed (a mark on each), and a DICE / MUTATE to put back
+    bool dice_back = false;
+    static constexpr int MUTATE_PCT = 8;   // MUTATE: each sound value nudged up to 8 % of its range
+    int ctx_kind = 0, ctx_x = 0, ctx_y = 0, ctx_track = 0, ctx_hover = -1;   // (the right-click's menu: none, a value's, a track's)
+    tess_zone_t ctx_zone = {};
+    std::vector<std::string> ctx_row;
+    std::string clip_value;   // (COPY VALUE: the value as shown, PASTE VALUE types it)
+    void ctx_open(int kind, int x, int y);
+    int ctx_row_at(int x, int y) const;
+    void ctx_do(int row);
+    void ctx_draw(uint32_t *px);
+    bool entry_on = false;  // a value's box open: its zone, the text typed so far
+    tess_zone_t entry_zone = {};
+    std::string entry_text;
+    bool entry_find = false;   // the box is the browser's FIND: each key filters at once, Esc clears
     bool expanded_ = false;
     int mode_req = -1;
     int mode_seg_at(int x) const;   // MODE's row: 0 FM-1, 1 EXPANDED, -1 none
@@ -232,17 +324,25 @@ class Panel
     int fm1_req = -1;
     int fm1_seg_at(int x) const;       // TESSERA's menu: 0 OFF, 1 ON, -1 neither
     struct Knob { int x, y, r; const char *name; int role; double angle; };   // role -1: MASTER
-    struct Button { int x, y, w, h, bit; const char *face, *sub; const char *tip = nullptr; };   // tip: its hover card
+    struct Button { int x, y, w, h, bit; const char *face, *sub; const char *tip = nullptr; int hold = -1; };   // tip: its
+    // hover card; hold: the FM-1 button a right-click latches in its place (a section's: its FM-1 button held, GLO + ..)
     struct Key { int cx, cy, k; };
     struct FileButton { int x, y, w, h, action; const char *face; };
     std::vector<FileButton> files;
     FileButton usb{};                  // the FM-1's shells: FM-1 USB, under the keys
     FileButton banks[2];               // the 1-4 / 5-8 switch (8 tracks); action: the bank's first track
     int tracks_ = 4, track_now = 0, bank_held = -1;
+    // the arrows (Cosmati audit G12): Shift held (either key, any shell), the buttons last lit (the shown page's
+    // section), the section button an arrow holds down (-1 none)
+    bool shift_held_ = false;
+    uint32_t lit_seen = 0;
+    int arrow_sec = -1;
+    bool page_step(int dir);
     uint32_t hwheel_at = 0;            // the frame of the last sideways page step (hwheel; 0 none yet)
     bool banked() const { return tracks_ > 4 && !expanded(); }   // the 1-4 / 5-8 switch (EXPANDED: TRACKS shows all)
     int bank_at(int x, int y) const;
     int file_req = FILE_NONE, file_held = -1;
+    bool midi_press = false; int midi_x0 = 0, midi_y0 = 0;   // MIDI pressed: a click or a drag, not known yet
     std::string note_text;
     static constexpr int SWATCH_R = 9;
     static constexpr int SHELL_GAP = 14;   // (TESSERA's swatch apart from the FM-1's)
@@ -256,6 +356,7 @@ class Panel
     void ink_xy(int i, int &x, int &y) const;
     int ink_at(int x, int y) const;
     int note_frames = 0;
+    static constexpr int NOTE_FRAMES = 120;   // (a note's 4 s at the window's 30 frames a second)
     std::vector<Knob> knobs;
     std::vector<Button> buttons;
     std::vector<Key> keys;
@@ -269,10 +370,14 @@ class Panel
     int listen_ch = 0, listen_last = 16, listen_req = -1, split_note = 48, split_req = -1;
     bool outs_mono_ = false, outs_live_ = false;
     int outs_req = -1;
+    int clock_bits_ = 0, clock_req = -1;
+    bool clock_standalone_ = false;
     int listen_seg_at(int x) const;
     void merge_held();
     // a drag
-    enum { NONE, KNOB, BUTTON, KEY, ZONE, ZONE2, GEN_BUTTON, GEN_VAR } drag = NONE;
+    enum { NONE, KNOB, BUTTON, KEY, ZONE, ZONE2, GEN_BUTTON, GEN_VAR, SOUND, CORD, SNAP_DRAG } drag = NONE;
+    bool sound_live = false;   // (a browser's sound, or a MATRIX cell, dragged past 5 px: on its way to a TRACKS row, a cell)
+    void sound_draw(uint32_t *px);
     int drag_i = -1, last_x = 0, last_y = 0, acc = 0, acc_y = 0;
     bool zone_still = false;
     bool closable_ = false;
@@ -300,6 +405,11 @@ class Panel
     // the screen's zones: the view's last, the mouse over them, a click's time for a double-click
     void draw_body(uint32_t *px, const tess_view_t &v, const tess_tracks_t *t2);
     void draw_hover(uint32_t *px);
+    void overlay_inks(const tess_view_t &v);
+    // the overlays' inks (cards, menus, the outline round a value), set each draw: NIGHT's and the FM-1 shells' black
+    // and yellow, DAY's paper, amber and dark words; the outline on the screen dark amber when its ground is LIGHT
+    uint32_t ink_card = 0xFF000000u, ink_hot = 0xFFFFD020u, ink_word = 0xFFB9B2A0u, ink_dim = 0xFF5A5446u,
+             ink_edge = 0xFFFFD020u;
     std::vector<tess_zone_t> zones, zones2;   // the FM-1 screen's, the TRACKS screen's (EXPANDED)
     tess_zone_t drag_zone{}, click_zone{};
     bool click_known = false, hover_in = false;
@@ -308,6 +418,8 @@ class Panel
     int zone_at(int x, int y) const;
     int zone2_at(int x, int y) const;   // a TRACKS zone under the mouse (EXPANDED), -1 none
     int zone_like(const tess_zone_t &z) const;   // the view's zone that is z, -1 none
-    tess_zone_t zone_here(int zi, int x, int y) const;   // zone zi as the core takes it from (x, y): a ROLL with the place
+    tess_zone_t zone_here(int zi, int x, int y) const;
+    int slider_at(const tess_zone_t &z, int x) const;   // (a SLIDER: where x is across it, 0..1000)   // zone zi as the core takes it from (x, y): a ROLL with the place
+    int place_at(const tess_zone_t &z, int x, int y) const;   // (a map's place: across << 11 | down, each 0..1000)
     void zone_act(const tess_zone_t &z, uint32_t action, int n);
 };

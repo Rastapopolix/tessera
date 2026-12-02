@@ -7,6 +7,13 @@
 #if MELODEE_SID || MELODEE_SID_KIT
 #include "eng_sid.c"            /* SID: the chip (also DRUM's SID KIT); plugin and Daisy builds, not the FM-1 */
 #endif
+#if TESSERA_MIDI_ONLY
+static void midi_only_note_on(struct track *t, voice_t *v) { (void)t; (void)v; }   /* (wip/midi-only-size) */
+static void midi_only_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    (void)t; (void)v; (void)out; (void)n; (void)m;
+}
+#endif
 #include "eng_formant.c"
 #include "eng_trio.c"
 #include "eng_wheel.c"
@@ -35,6 +42,29 @@ static const engine_t ENG_RETIRED = {         /* 13 without MELODEE_SLICE: reser
     .note_on = slice_gone_note_on,
     .render = slice_gone_render,
     .knob = {P_E4, P_E5, P_E6, P_REL},
+};
+#endif
+
+#if MELODEE_EXT
+/* EXT: no sound, the track's notes go out as ever (GLO > MIDI OUT, its channel): a DAW's instrument or a synth plays
+ * them. Its voices run silent (the envelope still times them); no knobs of its own yet (CCs later, EXT_MIDI.md) */
+static void ext_note_on(struct track *t, voice_t *v) { (void)t; (void)v; }
+static void ext_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    (void)t; (void)v; (void)out; (void)n; (void)m;
+}
+static const preset_t EXT_PRESETS[] = {{.name = "EXT"}};
+static const engine_t ENG_EXT = {
+    .name = "EXT",
+    .page_title = {"EXT", "-"},
+    .edit = {{"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0},
+             {"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0},
+             {"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0}},
+    .presets = EXT_PRESETS,
+    .npresets = 1,
+    .note_on = ext_note_on,
+    .render = ext_render,
+    .knob = {P_E0, P_E1, P_E2, P_E3},
 };
 #endif
 
@@ -166,6 +196,9 @@ static const engine_t *const ENGINES[NENGINES] = {
 #else
     &ENG_RETIRED,                /* 21: MACRO left out of the build; stored ID reserved */
 #endif
+#if MELODEE_EXT
+    &ENG_EXT,                    /* 22: EXT, a track that only sends MIDI (plugin, Daisy; NENGINES 22 without it) */
+#endif
 };
 
 /* a track's engine number as an index (the audio paths: a compare, cheaper than % NENGINES; a bad number: 0) */
@@ -223,6 +256,9 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
     13,                          /* SLICE */
 #endif
     10,                          /* DRUM */
+#if MELODEE_EXT
+    ENGI_EXT,                    /* EXT (last: not a sound) */
+#endif
 };
 
 /* Retired synth records (ANALOG and DIGITAL since 2.0 too) retain their stored identity and render silence.

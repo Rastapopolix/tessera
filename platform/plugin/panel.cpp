@@ -4,6 +4,7 @@
  * into a pixel buffer */
 #include "panel.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -196,15 +197,27 @@ const int WHITE_K[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 2
 const int BLACK_K[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
 const int BLACK_AFTER[11] = {0, 1, 2, 4, 5, 7, 8, 9, 11, 12, 14};
 const int SCREEN_X = 292, SCREEN_Y = 44, SCREEN_S = 256;
+// the row under the screen (a hover card, a toast): between the screen's edge (its last row SCREEN_Y + SCREEN_S - 1) and
+// the dotted line over the keys (KEYBED's top, 332), 2 px clear of each
+const int UNDER_Y = SCREEN_Y + SCREEN_S + 2, UNDER_H = 332 - 2 - UNDER_Y;
 const int KEYBED[4] = {36, 332, 928, 256};   // (EXPANDED: as wide as the window less 72, Panel::kb_w)
 // EXPANDED: the TRACKS screen beside the FM-1's (its frame as the FM-1's: 8 px round 480 x 240), and KNOB 1..4 and the
 // twelve buttons right of it
 const int T2_X = 560, T2_Y = SCREEN_Y, T2_W = TESS_TRACKS_W + 16, T2_H = TESS_TRACKS_H + 16, T2_IN = 8;
 const int XK_X = 1124, XK_PITCH = 96, XB_X = 1080, XB_STEP = 64, XB_W = 60;   // (60: SCALE, SOUND, SHAPE at full size)
+const int XS_X = 1072, XS_STEP = 84, XS_W = 74;   // (EXPANDED's sections: five a row, room round the words)
+const int TR_Y = 292, TR_H = 32;   // (under the sections: SAVE, PLAY, REC)
 // TESSERA's shell: OCT+ over OCT- at the keys' left (Theo 2026-11-24), the keys that much narrower
 const int OCT_W = 60, OCT_H = 46, OCT_COL = OCT_W + 16;
 // its own buttons past the FM-1's (tess_core.h TESS_BTN_*): bit numbers in PanelInput.buttons
-const int BIT_SHIFT = 16, BIT_OCT_DOWN = 17, BIT_OCT_UP = 18, BIT_HELP = 19;
+const int BIT_SHIFT = 16, BIT_OCT_DOWN = 17, BIT_OCT_UP = 18, BIT_HELP = 19, SEC_BIT = 21;   // (SEC_BIT + s: TESS_BTN_SECTION(s))
+// the sections in the panel's order (Theo 2026-11-27): the notes from the smallest to the largest (HOME first, then
+// SCALE GEN SHAPE PIECE), the sound in signal-flow order (SOUND MOD FX MIX SETUP); keys 1-9 and Shift+Left / Right go
+// this way too, and the page map's blocks
+static const int SEC_ORDER[TESS_SEC_N] = {TESS_SEC_SCALE, TESS_SEC_GEN, TESS_SEC_SHAPE, TESS_SEC_PIECE, TESS_SEC_SOUND,
+                                          TESS_SEC_MOD, TESS_SEC_FX, TESS_SEC_MIX, TESS_SEC_SETUP};
+static_assert(TESS_BTN_SECTION(0) == 1u << SEC_BIT, "SEC_BIT: the core's TESS_BTN_SECTION");
+enum { RW_NONE, RW_PITCH, RW_VEL, RW_PAINT, RW_LENGTH };   // (a drag on NOTES' steps: Panel::roll_way)
 }   // namespace
 
 Panel::Panel()
@@ -249,23 +262,32 @@ void Panel::layout()
         buttons.push_back({118, 258, 56, 34, B_OCTDN, "BACK", nullptr, "BACK  (THE FM-1'S OCT-)   KEY: ESC"});        // SHIFT, BACK, OK)
         buttons.push_back({180, 258, 50, 34, B_OCTUP, "OK", nullptr, "OK  HOLD: THE PAGE'S SHEET   KEY: ENTER"});
         buttons.push_back({236, 258, 34, 34, BIT_HELP, "?", nullptr, "HELP: TURN A KNOB  (OR RIGHT-CLICK)   KEY: F1"});
-        // the grid named by what each button opens (Andamento's groups), the FM-1's name small under a renamed one
-        // (the screen and the help still say ARP held, GLO + ...); the card: what is behind it and its key (panel.h key)
-        static const char *N1[6] = {"FX", "SCALE", "ENV", "MOD", "SOUND", "MIX"},
-                          *N2[6] = {"HOME", "SAVE", "SHAPE", "SEQ", "PLAY", "REC"},
-                          *S1[6] = {nullptr, "SEL", nullptr, "LFO", "EDIT", "GLO"},
-                          *S2[6] = {nullptr, nullptr, "ARP", nullptr, nullptr, nullptr},
-                          *K1[6] = {"FX 1-3, SENDS   KEY: 1", "SCALES, LOCK   KEY: 2", "FILTER, AMP ENVELOPES   KEY: 3",
-                                    "MODS, MATRIX, LFOS, ORGANIC   KEY: 4", "THE ENGINE'S PAGES   KEY: 5",
-                                    "MIXER, PERF, PIECE, CHAIN   KEY: 6"},
-                          *K2[6] = {"KEY: 7", "KEY: 8", "EVOLVE, FORM, TWEAK, LENGTH, TIMING, ENERGY   KEY: 9",
-                                    "PATTERN, TEMPO, PATTERNS, SONG   KEY: 0", "KEY: -", "KEY: ="};
-        for (int i = 0; i < 6; i++)
-        {
-            buttons.push_back({bx + i * step, 174, bw, 48, R1[i], N1[i], S1[i], K1[i]});
-            buttons.push_back({bx + i * step, 174 + 62, bw, 48, R2[i], N2[i], S2[i],
-                               R2[i] == B_PLAY && standalone_ ? "KEY: SPACE  (OR -)" : K2[i]});
-        }
+        // the sections (Theo 2026-11-26, COSMATI_AUDIT C3a): a button each for what the pages do, the FM-1's eight
+        // that shared them gone (tess_core_key_words: the core's sections, TESS_BTN_SECTION); HOME, SAVE, PLAY, REC
+        // the FM-1's. Five a row, HOME the tenth, SAVE / PLAY / REC in a slim row under them (EXPANDED and FM-1 size alike); the card: what is behind it and its key (panel.h key)
+        // a section's right-click latches the FM-1 button it stands for (the FM-1's held gestures: GLO + a key ..)
+        // (Theo 2026-11-27: row 1 the notes, smallest to largest; row 2 the sound, in signal-flow order; SEC_ORDER)
+        static const struct { int bit; const char *face, *card; int hold; } SEC[2][5] = {
+            {{B_HOME, "HOME", "KEY: 0", -1},
+             {SEC_BIT + TESS_SEC_SCALE, "SCALE", "SCALES, SCL, KEY, CHORD   KEY: 1   RIGHT-CLICK: SEL HELD", B_SCL},
+             {SEC_BIT + TESS_SEC_GEN, "GEN", "GENERATOR, NOTES, ARP, PATTERN   KEY: 2   RIGHT-CLICK: SEQ HELD", B_SEQ},
+             {SEC_BIT + TESS_SEC_SHAPE, "SHAPE", "EVOLVE, FORM, TWEAK, LENGTH, TIMING, ENERGY   KEY: 3   RIGHT-CLICK: ARP HELD", B_ARP},
+             {SEC_BIT + TESS_SEC_PIECE, "PIECE", "ENTRIES, CHAIN, PIECE, LANDSCAPE, PATTERNS, SONG   KEY: 4   RIGHT-CLICK: GLO HELD", B_GLO}},
+            {{SEC_BIT + TESS_SEC_SOUND, "SOUND", "THE ENGINE'S PAGES, ENVELOPES   KEY: 5   RIGHT-CLICK: EDIT HELD", B_EDIT},
+             {SEC_BIT + TESS_SEC_MOD, "MOD", "MODS, MATRIX, LFOS, ORGANIC   KEY: 6   RIGHT-CLICK: LFO HELD", B_LFO},
+             {SEC_BIT + TESS_SEC_FX, "FX", "FX 1-3, SENDS   KEY: 7   RIGHT-CLICK: FX HELD", B_FX},
+             {SEC_BIT + TESS_SEC_MIX, "MIX", "MIXER, PERF   KEY: 8   RIGHT-CLICK: GLO HELD", B_GLO},
+             {SEC_BIT + TESS_SEC_SETUP, "SETUP", "TEMPO, SYSTEM, MIDI IN, MIDI OUT   KEY: 9   RIGHT-CLICK: GLO HELD", B_GLO}}};
+        const int sx = x ? XS_X : 566, sstep = XS_STEP, sw = XS_W;
+        for (int r = 0; r < 2; r++)
+            for (int i = 0; i < 5; i++)
+                buttons.push_back({sx + i * sstep, 174 + r * 62, sw, 48, SEC[r][i].bit, SEC[r][i].face, nullptr,
+                                   SEC[r][i].card, SEC[r][i].hold});
+        // under them a slim row: SAVE, then PLAY and REC at the right (Theo 2026-11-26: the sections given room)
+        buttons.push_back({sx, TR_Y, sw, TR_H, B_SAVE, "SAVE", nullptr, "KEY: -"});
+        buttons.push_back({sx + 3 * sstep, TR_Y, sw, TR_H, B_PLAY, "PLAY", nullptr,
+                           standalone_ ? "KEY: SPACE" : "THE DAW'S TRANSPORT RUNS IT TOO"});
+        buttons.push_back({sx + 4 * sstep, TR_Y, sw, TR_H, B_REC, "REC", nullptr, "KEY: ="});
         const int oy = KEYBED[1] + KEYBED[3] / 2;   // (OCT+ over OCT-, at the keys' left, round the keybed's middle)
         buttons.push_back({KEYBED[0], oy - 5 - OCT_H, OCT_W, OCT_H, BIT_OCT_UP, "OCT+", nullptr, "THE KEYS AN OCTAVE UP   KEY: PAGE UP"});
         buttons.push_back({KEYBED[0], oy + 5, OCT_W, OCT_H, BIT_OCT_DOWN, "OCT-", nullptr, "THE KEYS AN OCTAVE DOWN   KEY: PAGE DOWN"});
@@ -306,10 +328,11 @@ void Panel::layout()
 // on USB plays the instance (its OCT- / OCT+ as ever)
 void Panel::key_words()
 {
-    const bool words = native() && !(fm1_on && fm1_mine);
-    if (words != input.key_words)
+    const bool words = native() && !(fm1_on && fm1_mine && fm1_live);   // (LOOKING for one: still ours)
+    if (words != input.key_words || native() != input.sections)
     {
         input.key_words = words;
+        input.sections = native();   // (the section buttons stay while an FM-1 plays it: the footer theirs)
         input.changed = true;
     }
 }
@@ -352,7 +375,7 @@ void Panel::note(const std::string &text)
     note_text.clear();
     for (char ch : text)   // (the Mono face: capitals)
         note_text += ch >= 'a' && ch <= 'z' ? (char)(ch - 32) : ch;
-    note_frames = 150;     // (5 s at the window's 30 frames a second)
+    note_frames = NOTE_FRAMES;
 }
 
 void Panel::draw(uint32_t *px, const tess_view_t &v, const tess_tracks_t *t2)
@@ -364,13 +387,131 @@ void Panel::draw(uint32_t *px, const tess_view_t &v, const tess_tracks_t *t2)
         key_short[k][sizeof key_short[k] - 1] = key_long[k][sizeof key_long[k] - 1] = 0;
     }
     zones.assign(v.zones, v.zones + (v.zone_count < (uint32_t)TESS_ZONES ? v.zone_count : (uint32_t)TESS_ZONES));
+    locked = v.locked, dice_back = v.dice_back != 0;
+    std::memcpy(map_n, v.map_n, sizeof map_n);
+    std::memcpy(map_name, v.map_name, sizeof map_name);
+    map_sec = v.map_sec, map_at = v.map_at;
+    if (map_open && !map_has()) map_open = false;   // (the sections gone: an FM-1 shell)
+    lit_seen = v.lit_buttons;
     if (expanded() && t2 && t2->w == TESS_TRACKS_W)
         zones2.assign(t2->zones, t2->zones + (t2->zone_count < (uint32_t)TESS_TRACKS_ZONES ? t2->zone_count
                                                                                           : (uint32_t)TESS_TRACKS_ZONES));
     else
         zones2.clear();
     draw_body(px, v, t2);
-    draw_hover(px);
+    overlay_inks(v);
+    if (locked)   // LOCKed values: a padlock at each one's top right, on the screen (Cosmati audit G6)
+    {
+        static const char *const LOCK[8] = {"..###..", ".#...#.", ".#...#.", "#######", "###.###", "###.###", "#######",
+                                            "#######"};
+        const int ox = SCREEN_X + SCREEN_S / 32, oy = SCREEN_Y + SCREEN_S / 32, w = width();
+        for (size_t i = 0; i < zones.size() && i < 64; i++)
+            if (locked >> i & 1u)
+                for (int r = 0; r < 8; r++)
+                    for (int c = 0; c < 7; c++)
+                        if (LOCK[r][c] == '#')
+                        {
+                            int x = ox + zones[i].x + zones[i].w - 9 + c, y = oy + zones[i].y + 2 + r;
+                            if (x >= 0 && x < w && y >= 0 && y < H) px[y * w + x] = ink_edge;
+                        }
+    }
+    if (map_open)   // the page map over everything
+    {
+        draw_map(px);
+        return;
+    }
+    if (entry_on && zone_like(entry_zone) < 0) entry_on = false;   // (its value gone from the screen: the box too)
+    if (ctx_kind == CTX_VALUE && zone_like(ctx_zone) < 0) ctx_kind = 0;
+    if (ctx_kind)
+    {
+        ctx_draw(px);
+        return;
+    }
+    if ((drag == SOUND || drag == CORD) && sound_live)
+    {
+        sound_draw(px);
+        return;
+    }
+    if (!entry_on)
+    {
+        draw_hover(px);
+        return;
+    }
+    // a value's box: under the screen, centred on the value, its name, the text typed and a cursor, what the keys do
+    Canvas c{px, width()};
+    const uint32_t YEL = ink_hot, WORD = ink_word, BLACK = ink_card, EDGE = ink_edge;
+    const tess_zone_t &z = entry_zone;
+    std::string name = z.name, typed = entry_text + "_";
+    for (auto &ch : name) ch = ch >= 'a' && ch <= 'z' ? (char)(ch - 32) : ch;
+    const char *hint = entry_find ? "ENTER: KEEP   ESC: CLEAR" : "ENTER: SET   ESC: NOT";
+    int nw = Canvas::ptext_w(name.c_str(), 2), tw = Canvas::ptext_w(typed.c_str(), 3), hw = Canvas::ptext_w(hint, 2);
+    int w = nw + 14 + (tw > 120 ? tw : 120) + 14 + hw + 20, h = 34;
+    int ox = SCREEN_X + SCREEN_S / 32, x = ox + z.x + z.w / 2 - w / 2, y = SCREEN_Y + SCREEN_S + 3;
+    if (x < 8) x = 8;
+    if (x + w > width() - 8) x = width() - 8 - w;
+    {   // (the value boxed, two pixels)
+        int zx = ox + z.x, zy = SCREEN_Y + SCREEN_S / 32 + z.y;
+        c.box(zx, zy, z.w, 2, EDGE), c.box(zx, zy + z.h - 2, z.w, 2, EDGE);
+        c.box(zx, zy, 2, z.h, EDGE), c.box(zx + z.w - 2, zy, 2, z.h, EDGE);
+    }
+    c.box(x, y, w, h, BLACK);
+    c.box(x, y, w, 2, YEL), c.box(x, y + h - 2, w, 2, YEL);
+    c.box(x, y, 2, h, YEL), c.box(x + w - 2, y, 2, h, YEL);
+    c.ptext(x + 10, y + 11, name.c_str(), 2, WORD);
+    c.ptext(x + 10 + nw + 14, y + 7, typed.c_str(), 3, YEL);
+    c.ptext(x + w - 10 - hw, y + 11, hint, 2, WORD);
+}
+
+// a browser's sound dragged: its name in a box under the mouse; the TRACKS row under it framed (let go there: loaded)
+void Panel::sound_draw(uint32_t *px)
+{
+    Canvas c{px, width()};
+    const uint32_t YEL = ink_hot, WORD = ink_word, BLACK = ink_card, EDGE = ink_edge;
+    if (drag == CORD)   // a MATRIX cell: the target cell framed, "T1 > T3" by the mouse
+    {
+        const int ox = SCREEN_X + SCREEN_S / 32, oy = SCREEN_Y + SCREEN_S / 32;
+        int zi = zone_at(last_x, last_y);
+        bool on = zi >= 0 && zones[zi].kind == TESS_ZONE_CELL && zones[zi].name[0] == 'T' && zones[zi].name[2] == '>' &&
+                  std::strcmp(zones[zi].name, drag_zone.name);
+        char t[24];
+        std::snprintf(t, sizeof t, "MOD T%c > %s", drag_zone.name[1], on ? zones[zi].name + 3 : "?");
+        for (int k = 0; k < 2; k++)   // (from: the cell pressed; to: the one under the mouse)
+        {
+            const tess_zone_t *z = k ? (on ? &zones[zi] : nullptr) : &drag_zone;
+            if (!z) continue;
+            int zx = ox + z->x, zy = oy + z->y;
+            c.box(zx, zy, z->w, 2, EDGE), c.box(zx, zy + z->h - 2, z->w, 2, EDGE);
+            c.box(zx, zy, 2, z->h, EDGE), c.box(zx + z->w - 2, zy, 2, z->h, EDGE);
+        }
+        int w = Canvas::ptext_w(t, 2) + 20, h = 26, x = last_x + 14, y = last_y + 10;
+        if (x + w > width() - 4) x = width() - 4 - w;
+        c.box(x, y, w, h, BLACK);
+        c.box(x, y, w, 2, YEL), c.box(x, y + h - 2, w, 2, YEL);
+        c.box(x, y, 2, h, YEL), c.box(x + w - 2, y, 2, h, YEL);
+        c.ptext(x + 10, y + 7, t, 2, on ? YEL : WORD);
+        return;
+    }
+    int z2 = zone2_at(last_x, last_y);
+    bool on = z2 >= 0 && zones2[z2].kind == TESS_ZONE_TRACK && zones2[z2].row >= 0;
+    if (on)
+    {
+        const tess_zone_t &z = zones2[z2];
+        int zx = T2_X + T2_IN + z.x, zy = T2_Y + T2_IN + z.y;
+        c.box(zx, zy, z.w, 2, EDGE), c.box(zx, zy + z.h - 2, z.w, 2, EDGE);
+        c.box(zx, zy, 2, z.h, EDGE), c.box(zx + z.w - 2, zy, 2, z.h, EDGE);
+    }
+    std::string name = drag_zone.value[0] ? drag_zone.value : "SOUND";
+    char row[24] = "";
+    if (on) std::snprintf(row, sizeof row, "  > T%d", zones2[z2].row + 1);
+    int nw = Canvas::ptext_w(name.c_str(), 2), rw = row[0] ? Canvas::ptext_w(row, 2) : 0, w = nw + rw + 20, h = 26;
+    int x = last_x + 14, y = last_y + 10;
+    if (x + w > width() - 4) x = width() - 4 - w;
+    if (y + h > H - 4) y = last_y - 10 - h;
+    c.box(x, y, w, h, BLACK);
+    c.box(x, y, w, 2, YEL), c.box(x, y + h - 2, w, 2, YEL);
+    c.box(x, y, 2, h, YEL), c.box(x + w - 2, y, 2, h, YEL);
+    c.ptext(x + 10, y + 7, name.c_str(), 2, YEL);
+    if (row[0]) c.ptext(x + 10 + nw, y + 7, row, 2, WORD);
 }
 
 void Panel::draw_body(uint32_t *px, const tess_view_t &v, const tess_tracks_t *t2)
@@ -658,6 +799,33 @@ void Panel::merge_held()
 // buttons on the number row in the panel's order, [ ] OCT
 bool Panel::text(uint32_t ch)
 {
+    if (entry_on && ch)   // a value's box (Ctrl / Cmd-click): every character its, Enter sets it, Esc not
+    {
+        if (entry_find)   // FIND: the list follows each key; Enter keeps it, Esc clears it
+        {
+            if (ch == TESS_TEXT_OK) entry_on = false;
+            else if (ch == TESS_TEXT_CANCEL) entry_text.clear(), entry_on = false;
+            else if (ch == TESS_TEXT_BACK || ch == TESS_TEXT_DELETE) { if (!entry_text.empty()) entry_text.pop_back(); }
+            else if (ch >= 32 && ch < 127 && entry_text.size() < 14) entry_text += (char)ch;
+            PanelInput::Typed t{entry_zone, {}};
+            std::snprintf(t.text, sizeof t.text, "%s", entry_text.c_str());
+            input.typed.push_back(t);
+            input.changed = true;
+            return true;
+        }
+        if (ch == TESS_TEXT_OK)
+        {
+            PanelInput::Typed t{entry_zone, {}};
+            std::snprintf(t.text, sizeof t.text, "%s", entry_text.c_str());
+            if (!entry_text.empty()) input.typed.push_back(t);
+            entry_on = false;
+        }
+        else if (ch == TESS_TEXT_CANCEL) entry_on = false;
+        else if (ch == TESS_TEXT_BACK || ch == TESS_TEXT_DELETE) { if (!entry_text.empty()) entry_text.pop_back(); }
+        else if (ch >= 32 && ch < 127 && entry_text.size() < 20) entry_text += (char)ch;
+        input.changed = true;
+        return true;
+    }
     if (!typing_ || !keys_on_ || menu_open || !ch) return false;
     input.text.push_back(ch);
     input.changed = true;
@@ -672,10 +840,29 @@ bool Panel::key(int code, bool down)
     static const int BTN_SC[12] = {0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D};   // 1 .. 0 - =
     static const int BTN_BIT[12] = {B_FX, B_SCL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B_SAVE, B_ARP, B_SEQ, B_PLAY, B_REC};
     int k = -1, b = -1;
+    if (code == 0x2A || code == 0x36) shift_held_ = down;   // (Shift: the arrows' other jobs, G12)
     for (int i = 0; i < 10; i++) if (code == WHITE_SC[i]) k = WHITE_K[i];
     for (int i = 0; i < 8; i++) if (code == BLACK_SC[i][0]) k = BLACK_SC[i][1];
     for (int i = 0; i < 9; i++) if (code == TOP_SC[i]) k = 18 + i;
     for (int i = 0; i < 12; i++) if (code == BTN_SC[i]) b = BTN_BIT[i];
+    if (native())   // (TESSERA's shell: 1-9 the sections, 0 HOME, - SAVE, = REC)
+    {
+        static const int SEC_KEY[12] = {SEC_BIT + SEC_ORDER[0], SEC_BIT + SEC_ORDER[1], SEC_BIT + SEC_ORDER[2],
+                                        SEC_BIT + SEC_ORDER[3], SEC_BIT + SEC_ORDER[4], SEC_BIT + SEC_ORDER[5],
+                                        SEC_BIT + SEC_ORDER[6], SEC_BIT + SEC_ORDER[7], SEC_BIT + SEC_ORDER[8], B_HOME,
+                                        B_SAVE, B_REC};   // (1-9 in the panel's order, SEC_ORDER)
+        for (int i = 0; i < 12; i++) if (code == BTN_SC[i]) b = SEC_KEY[i];
+    }
+    if (code == 0x01 && map_open)    // Esc: the page map shut
+    {
+        if (down) map_open = false;
+        return false;
+    }
+    if (code == 0x01 && ctx_kind)    // Esc: a right-click's menu shut
+    {
+        if (down) ctx_kind = 0;
+        return false;
+    }
     if (code == 0x01 && menu_open)   // Esc: the menu shut
     {
         if (down) menu_open = false;
@@ -713,12 +900,47 @@ bool Panel::key(int code, bool down)
         input.changed = true;
         return true;
     }
-    if (code == KEY_UP || code == KEY_DOWN || code == KEY_LEFT || code == KEY_RIGHT)
+    if (code == KEY_UP || code == KEY_DOWN || code == KEY_LEFT || code == KEY_RIGHT)   // the arrows (G12, Theo 2026-11-26)
     {
-        if (!down) return false;
-        int role = code == KEY_UP || code == KEY_DOWN ? 0 : 1;   // SELECT, ALGORITHM
+        const bool side = code == KEY_LEFT || code == KEY_RIGHT;
+        const int dir = code == KEY_RIGHT || code == KEY_DOWN ? 1 : -1;
+        if (!down)   // (a section's button the arrow held: let go)
+        {
+            if (arrow_sec < 0) return false;
+            kbd_buttons &= ~(1u << (SEC_BIT + arrow_sec));
+            arrow_sec = -1;
+            merge_held();
+            return true;
+        }
+        if (side && shift_held_ && native())   // Shift+Left / Right: the section before / after (from HOME: SCALE, SETUP)
+        {
+            if (arrow_sec >= 0) return true;   // (a repeat: once a press)
+            int cur = -1;   // (in the panel's order, SEC_ORDER)
+            for (int s = 0; s < TESS_SEC_N; s++)
+                if (lit_seen & TESS_BTN_SECTION(SEC_ORDER[s])) cur = s;
+            arrow_sec = SEC_ORDER[cur < 0 ? (dir > 0 ? 0 : TESS_SEC_N - 1) : (cur + dir + TESS_SEC_N) % TESS_SEC_N];
+            kbd_buttons |= 1u << (SEC_BIT + arrow_sec);
+            merge_held();
+            return true;
+        }
+        if (side)   // Left / Right: the page before / after among the footer's tabs
+        {
+            page_step(dir);
+            return true;
+        }
+        if (shift_held_ && tracks_ > 1)   // Shift+Up / Down: the track before / after
+        {
+            input.track = (track_now + dir + tracks_) % tracks_;
+            track_now = input.track;
+            input.changed = true;
+            return true;
+        }
+        int role = 0;   // Up / Down: a list's row (its KNOB), else SELECT as before (Up turning it up)
+        bool list = false;
+        for (const auto &z : zones)
+            if (z.kind == TESS_ZONE_ROW && z.role >= 0) { role = z.role; list = true; break; }
         for (size_t i = 0; i < knobs.size(); i++)
-            if (knobs[i].role == role) turn((int)i, code == KEY_UP || code == KEY_RIGHT ? 1 : -1);
+            if (knobs[i].role == role) turn((int)i, list ? dir : -dir);
         return true;
     }
     uint32_t was_k = kbd_keys, was_b = kbd_buttons;
@@ -733,6 +955,37 @@ bool Panel::key(int code, bool down)
 // its own). true: the window should take the file request now
 bool Panel::shortcut(char c)
 {
+    if (c == 'R' || c == 'r')   // DICE the page (Ctrl+R), MUTATE the selected track (Ctrl+Shift+R): Cosmati audit G6
+    {
+        if (typing()) return false;
+        tess_zone_t z{};
+        if (c == 'r') z.kind = TESS_ZONE_TRACK, z.row = (int16_t)track_now;
+        zone_act(z, TESS_ZA_DICE, c == 'r' ? MUTATE_PCT : 0);
+        char said[24];
+        std::snprintf(said, sizeof said, c == 'r' ? "MUTATED T%d" : "DICED THE PAGE", track_now + 1);
+        note(said);
+        return true;
+    }
+    if (c == 'B')   // Ctrl+B: the sound browser on the selected track (Theo 2026-11-27: since the sections, only in
+    {               // SAVE's round; now SOUND's first page too)
+        if (typing() || !native()) return false;
+        open_browser(track_now);
+        return true;
+    }
+    if (c == 'M')   // Ctrl+M: the page map (Cosmati audit G11)
+    {
+        if (typing()) return false;
+        bool was = map_open;
+        map_toggle();
+        return was || map_open;
+    }
+    static const char TR_KEYS[] = "CVv^_";
+    if (const char *k = c ? std::strchr(TR_KEYS, c) : nullptr)   // TRACK's: not while NAME takes the keys
+    {
+        if (typing_) return false;
+        track_req = {TR_COPY + (int)(k - TR_KEYS), track_now};
+        return true;
+    }
     if (!standalone_ || (c != 'O' && c != 'S'))
         return false;
     file_req = c == 'O' ? FILE_OPEN : FILE_SAVE;
@@ -741,6 +994,7 @@ bool Panel::shortcut(char c)
 
 bool Panel::release_keys()
 {
+    shift_held_ = false, arrow_sec = -1;
     if (!kbd_keys && !kbd_buttons) return false;
     kbd_keys = kbd_buttons = 0;
     merge_held();
@@ -771,12 +1025,40 @@ bool Panel::down(int x, int y)
     last_x = x;
     last_y = y;
     acc = acc_y = 0;
+    if (map_open)   // the page map: a page goes there, anywhere else shuts it
+    {
+        drag = NONE;
+        return map_click(x, y);
+    }
+    if (ctx_kind)   // the right-click's menu: a row does its job, anywhere else shuts it
+    {
+        int r = ctx_row_at(x, y);
+        if (r >= 0) ctx_do(r);
+        ctx_kind = 0;
+        drag = NONE;
+        input.changed = true;
+        return true;
+    }
+    if (entry_on)   // (a click anywhere: a value's box shut, unset)
+    {
+        entry_on = false;
+        drag = NONE;
+        input.changed = true;
+        return true;
+    }
     if (native() && menu_open)   // (a click with the menu open is the menu's, inside or out)
     {
         drag = NONE;
         return menu_click(x, y);
     }
-    if (native() && skin_x > 0 && x >= skin_x - 2 && x < skin_x + 18 && y >= 12 && y < 36)   // the sun / moon: the other skin
+    if (native() && map_has() && x >= SCREEN_X && x < SCREEN_X + SCREEN_S && y >= SCREEN_Y &&
+        y < SCREEN_Y + SCREEN_S / 32 + 18 && zone_at(x, y) < 0)   // the screen's title: the page map (G11)
+    {
+        drag = NONE;
+        map_toggle();
+        return true;
+    }
+    if (native() && skin_x > 0 && x >= skin_x - 7 && x < skin_x + 23 && y >= 9 && y < 39)   // the sun / moon: the other skin
     {
         drag = NONE;
         int j = day() ? 0 : shell_count() - 1;
@@ -795,6 +1077,22 @@ bool Panel::down(int x, int y)
             gen_ask(GEN_SET);
         }
         return false;
+    }
+    switch (snap_part_at(x, y))   // A / B (EXPANDED's header)
+    {
+    case 0: case 1:
+        drag = NONE;
+        snap_req = {mod_fine ? SNAP_STORE : SNAP_CLICK, snap_part_at(x, y), 0};   // (Shift-click: stored, as a right-click)
+        input.changed = true;
+        return true;
+    case 2:
+        if (!snaps.has[0] || !snaps.has[1]) { note("MORPH: STORE A AND B FIRST (RIGHT-CLICK)"); return true; }
+        drag = SNAP_DRAG;
+        snaps.morph = snap_value(x), snaps.active = -1;
+        snap_req = {SNAP_MORPH, 0, snaps.morph};
+        input.changed = true;
+        return true;
+    default: break;
     }
     switch (gen_part_at(x, y))   // GENERATE's strip
     {
@@ -829,12 +1127,13 @@ bool Panel::down(int x, int y)
     if (z2 >= 0)   // TRACKS (EXPANDED): a row, M, S (a click each; the level: the wheel)
     {
         drag = NONE;
-        if (zones2[z2].kind == TESS_ZONE_LEVEL) return false;
-        if (zones2[z2].kind == TESS_ZONE_TEMPO)   // (the tempo: dragged as a value, a double-click 120)
-        {
-            double t = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-            bool dbl = row2_last == -2 && t - row2_t < 0.4;
-            row2_last = dbl ? -1 : -2, row2_t = t;
+        uint32_t k2 = zones2[z2].kind;
+        if (k2 == TESS_ZONE_TEMPO || k2 == TESS_ZONE_LEVEL || k2 == TESS_ZONE_PAN)   // (the tempo, MIXER's faders, sends
+        {                                                                          // and PAN: dragged, a double-click
+            double t = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();   // its default)
+            int mark = -2 - z2;
+            bool dbl = row2_last == mark && t - row2_t < 0.4;
+            row2_last = dbl ? -1 : mark, row2_t = t;
             if (dbl) { input.tzones.push_back({zones2[z2], TESS_ZA_DOUBLE, 0}); input.changed = true; return true; }
             drag = ZONE2;
             drag_zone = zones2[z2];
@@ -853,24 +1152,60 @@ bool Panel::down(int x, int y)
     if (zi >= 0)   // the screen: a zone (a double-click: the same zone, soon, where the first was)
     {
         const tess_zone_t z = zones[zi];
+        if (z.kind == TESS_ZONE_CELL && !std::strcmp(z.name, "FIND"))
+        {   // the browser's count: FIND, a box to type a name in (Cosmati audit G5)
+            entry_on = entry_find = true;
+            entry_zone = z;
+            entry_text = z.value;
+            drag = NONE;
+            input.changed = true;
+            return true;
+        }
+        if (mod_type && (z.kind == TESS_ZONE_KNOB || z.kind == TESS_ZONE_LEVEL || z.kind == TESS_ZONE_PAN))
+        {   // Ctrl / Cmd-click a value: a box to type it in (Cosmati audit G1)
+            entry_on = true, entry_find = false;
+            entry_zone = z;
+            entry_text.clear();
+            drag = NONE;
+            input.changed = true;
+            return true;
+        }
         double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
         bool dbl = click_known && zone_like(click_zone) == zi && now - click_t < 0.4 && std::abs(x - click_x) < 6 &&
                    std::abs(y - click_y) < 6;
         click_known = !dbl;
         click_zone = z;
         click_t = now, click_x = x, click_y = y;
+        if (z.kind == TESS_ZONE_SLIDER)   // a bar (MORPH's POS): its value where it is pressed, then where dragged
+        {
+            drag = ZONE;
+            drag_zone = z;
+            zone_still = false;
+            zone_act(z, dbl ? TESS_ZA_DOUBLE : TESS_ZA_SET, slider_at(z, x));
+            return true;
+        }
+        if (z.kind == TESS_ZONE_POINT && (z.row & 0x1000) && !dbl)   // a map (ATLAS's): the cross-hair where it is
+        {                                                         // pressed, then where dragged
+            drag = ZONE;
+            drag_zone = z;
+            zone_still = false;
+            zone_act(z, TESS_ZA_SET, place_at(z, x, y));
+            return true;
+        }
         if (z.kind == TESS_ZONE_ROLL)   // NOTES' steps: the note there grabbed; dragged up or down, its pitch; let go
         {                               // unmoved, a click (a note there)
             drag = ZONE;
             drag_zone = zone_here(zi, x, y);
             zone_still = true;
             acc = 0;
+            roll_way = RW_NONE, roll_x0 = paint_x = x, roll_y0 = y;
             zone_act(drag_zone, TESS_ZA_GRAB, 0);
             return true;
         }
         if (z.kind == TESS_ZONE_KNOB || z.kind == TESS_ZONE_LEVEL || z.kind == TESS_ZONE_PAN ||
             z.kind == TESS_ZONE_SCROLL || z.kind == TESS_ZONE_TEMPO || z.kind == TESS_ZONE_POINT ||
-            z.kind == TESS_ZONE_CHORD)   // (a value, a text, the tempo, a marker, CHORD USER's card: its root)
+            z.kind == TESS_ZONE_CHORD || z.kind == TESS_ZONE_SEND)   // (a value, a text, the tempo, a marker, CHORD USER's
+                                                             // card: its root, NOTES' SEND lane: a step's send)
         {
             drag = ZONE;
             drag_zone = z;
@@ -887,18 +1222,37 @@ bool Panel::down(int x, int y)
             return true;
         }
         drag = NONE;
+        if (z.kind == TESS_ZONE_CELL && z.name[0] == 'T' && z.name[2] == '>' && !dbl)   // a MATRIX cell: clicked when let
+        {                                  // go still (its mod opened); dragged onto another cell, a mod from its row's
+            drag = CORD;                   // track to that cell's column's
+            drag_zone = z;
+            sound_live = false;
+            roll_x0 = x, roll_y0 = y;
+            return false;
+        }
+        if (z.kind == TESS_ZONE_CELL && !std::strcmp(z.name, "SOUND") && !dbl && expanded())   // the browser's sound: picked
+        {                                  // (the click), then held, it can be dragged onto a TRACKS row (EXPANDED)
+            zone_act(z, TESS_ZA_CLICK, 0);
+            drag = SOUND;
+            drag_zone = z;
+            sound_live = false;
+            roll_x0 = x, roll_y0 = y;
+            return true;
+        }
         if (dbl && z.kind != TESS_ZONE_ROW && z.kind != TESS_ZONE_TRACK && z.kind != TESS_ZONE_CELL && z.kind != TESS_ZONE_OP &&
-            !(z.kind == TESS_ZONE_MUTE && z.role == 1))
+            z.kind != TESS_ZONE_EGRID && !(z.kind == TESS_ZONE_MUTE && z.role == 1))
             return false;   // (OK, YES: once, however often clicked; MIXER's MUTE word: double-click SOLO; HOME's track:
-                            // double-click its sounds; a cell: the browser's sound kept)
+                            // double-click its sounds; a cell: the browser's sound kept; ENTRIES' grid: each click
+                            // its next kind)
         zone_act(z, dbl ? TESS_ZA_DOUBLE : TESS_ZA_CLICK, 0);
         return true;
     }
     if ((drag_i = knob_at(x, y)) >= 0) { drag = KNOB; return false; }
-    if ((drag_i = button_at(x, y)) >= 0 && (latch_buttons >> buttons[drag_i].bit & 1u))   // a latched one: let go
-    {
+    if ((drag_i = button_at(x, y)) >= 0 &&
+        (latch_buttons >> (buttons[drag_i].hold >= 0 ? buttons[drag_i].hold : buttons[drag_i].bit) & 1u))
+    {   // a latched one (a section: its FM-1 button latched): let go
         drag = NONE;
-        latch_buttons &= ~(1u << buttons[drag_i].bit);
+        latch_buttons &= ~(1u << (buttons[drag_i].hold >= 0 ? buttons[drag_i].hold : buttons[drag_i].bit));
         merge_held();
         return true;
     }
@@ -960,7 +1314,10 @@ bool Panel::down(int x, int y)
         if (x >= files[i].x && x < files[i].x + files[i].w && y >= files[i].y && y < files[i].y + files[i].h)
         {
             file_held = (int)i;
-            file_req = files[i].action;
+            if (files[i].action == FILE_MIDI)   // (asked when let go or dragged: move, up)
+                midi_press = true, midi_x0 = x, midi_y0 = y;
+            else
+                file_req = files[i].action;
             hit = true;
         }
     if (!native() && x >= usb.x && x < usb.x + usb.w && y >= usb.y && y < usb.y + usb.h)
@@ -980,6 +1337,26 @@ bool Panel::down(int x, int y)
 
 bool Panel::move(int x, int y)
 {
+    if (map_open)   // the page map: the page under the mouse lit
+    {
+        int h = -1;
+        for (size_t i = 0; i < map_rects.size(); i++)
+        {
+            const MapRect &r = map_rects[i];
+            if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) h = (int)i;
+        }
+        last_x = x, last_y = y;
+        if (h == map_hover) return false;
+        map_hover = h;
+        return true;
+    }
+    if (ctx_kind)   // a right-click's menu: the row under the mouse lit
+    {
+        ctx_hover = ctx_row_at(x, y);
+        last_x = x;
+        last_y = y;
+        return false;
+    }
     if (native() && menu_open)
     {
         menu_hover = menu_row_at(x, y);
@@ -1009,40 +1386,101 @@ bool Panel::move(int x, int y)
     int dx = x - last_x, dy = last_y - y;   // up or right: clockwise (the larger of the two)
     last_x = x;
     last_y = y;
-    if (drag == ZONE2)   // TRACKS' tempo: a detent every 8 px
+    if (midi_press && std::abs(x - midi_x0) + std::abs(y - midi_y0) >= 8)   // MIDI dragged off: the clip, to drop
     {
+        midi_press = false;
+        file_req = FILE_MIDI_DRAG;
+        return true;
+    }
+    if (drag == ZONE2)   // TRACKS' tempo: a detent every 8 px; MIXER's faders and sends every 2, PAN every 3 (Shift:
+    {                    // four times as far)
+        int step = (drag_zone.kind == TESS_ZONE_TEMPO ? 8 : drag_zone.kind == TESS_ZONE_PAN ? 3 : 2) * (mod_fine ? 4 : 1);
         acc += std::abs(dx) > std::abs(dy) ? dx : dy;
-        int n = acc / 8;
-        if (n) { acc -= n * 8; input.tzones.push_back({drag_zone, TESS_ZA_TURN, n}); input.changed = true; return true; }
+        int n = acc / step;
+        if (n) { acc -= n * step; input.tzones.push_back({drag_zone, TESS_ZA_TURN, n}); input.changed = true; return true; }
         return false;
     }
+    if (drag == SNAP_DRAG)   // MORPH: its value follows the mouse, asked each time it changes
+    {
+        int m = snap_value(x);
+        if (m == snaps.morph) return false;
+        snaps.morph = m;
+        snap_req = {SNAP_MORPH, 0, m};
+        input.changed = true;
+        return true;
+    }
+    if (drag == SOUND || drag == CORD)   // a browser's sound, a MATRIX cell on its way: past 5 px it follows the mouse
+    {
+        if (!sound_live && std::abs(x - roll_x0) < 5 && std::abs(y - roll_y0) < 5) return false;
+        sound_live = true;
+        return true;
+    }
+    if (drag == ZONE && drag_zone.kind == TESS_ZONE_SLIDER)   // a bar: its value follows the mouse
+    {
+        if (!dx) return false;
+        zone_act(drag_zone, TESS_ZA_SET, slider_at(drag_zone, x));
+        return true;
+    }
+    if (drag == ZONE && drag_zone.kind == TESS_ZONE_POINT && (drag_zone.row & 0x1000))   // a map: the cross-hair follows
+    {
+        if (!dx && !dy) return false;
+        zone_act(drag_zone, TESS_ZA_SET, place_at(drag_zone, x, y));
+        return true;
+    }
     if (drag == ZONE && drag_zone.kind == TESS_ZONE_POINT)   // a picture's marker: each way its own knob, a detent
-    {                                                        // every 3 px (+ right, + up)
+    {                                                        // every 2 px (Shift: fine, every 8), never sped up (the
+        const int step = mod_fine ? 8 : 2;                   // core), so 0..127 takes ~256 px (+ right, + up)
         acc += dx;
         acc_y += dy;
-        int nx = acc / 3, ny = acc_y / 3;
-        if (nx) { acc -= nx * 3; zone_act(drag_zone, TESS_ZA_TURN, nx); }
-        if (ny) { acc_y -= ny * 3; zone_act(drag_zone, TESS_ZA_TURN_Y, ny); }
+        int nx = acc / step, ny = acc_y / step;
+        if (nx) { acc -= nx * step; zone_act(drag_zone, TESS_ZA_TURN, nx); }
+        if (ny) { acc_y -= ny * step; zone_act(drag_zone, TESS_ZA_TURN_Y, ny); }
         if (nx || ny) { zone_still = click_known = false; return true; }
         return false;
     }
-    if (drag == ZONE && drag_zone.kind == TESS_ZONE_ROLL)   // a note: a row every 6 px up or down; with SHIFT (held,
-    {                                                      // latched or the Shift key) its whole chord
-        acc += dy;
-        int n = acc / 6;
-        if (n)
+    if (drag == ZONE && drag_zone.kind == TESS_ZONE_ROLL)   // the first 5 px pick the way: up or down, a note's pitch
+    {                                                      // (Alt: its velocity); across, a stroke (Alt: its length)
+        if (roll_way == RW_NONE)
         {
-            acc -= n * 6;
+            int tx = x - roll_x0, ty = roll_y0 - y;
+            if (std::abs(tx) < 5 && std::abs(ty) < 5)
+                return false;
+            roll_way = std::abs(tx) > std::abs(ty) ? (mod_alt ? RW_LENGTH : RW_PAINT) : (mod_alt ? RW_VEL : RW_PITCH);
+            acc = roll_way == RW_LENGTH ? tx : roll_way == RW_PAINT ? 0 : ty;
+            paint_x = roll_x0;
             zone_still = click_known = false;
-            zone_act(drag_zone, input.buttons >> BIT_SHIFT & 1u ? (uint32_t)TESS_ZA_TURN_CHORD : (uint32_t)TESS_ZA_TURN, n);
+        }
+        else
+            acc += roll_way == RW_LENGTH ? dx : dy;
+        if (roll_way == RW_PAINT)   // the place, each 3 px across (the core paints each step crossed once)
+        {
+            if (std::abs(x - paint_x) < 3)
+                return false;
+            paint_x = x;
+            tess_zone_t at = drag_zone;
+            at.x = (uint16_t)std::clamp(x - (SCREEN_X + SCREEN_S / 32), 0, 65535);
+            at.y = (uint16_t)std::clamp(y - (SCREEN_Y + SCREEN_S / 32), 0, 65535);
+            zone_act(at, TESS_ZA_PAINT, 0);
             return true;
         }
+        // a row every 6 px up or down (with SHIFT, held, latched or the Shift key: the whole chord); a step every 14 px
+        // across (a column of the roll)
+        const int step = roll_way == RW_LENGTH ? 14 : 6, n = acc / step;
+        if (n)
+        {
+            acc -= n * step;
+            zone_act(drag_zone, roll_way == RW_LENGTH ? (uint32_t)TESS_ZA_LENGTH : roll_way == RW_VEL ? (uint32_t)TESS_ZA_VELOCITY :
+                                input.buttons >> BIT_SHIFT & 1u ? (uint32_t)TESS_ZA_TURN_CHORD : (uint32_t)TESS_ZA_TURN, n);
+            return true;
+        }
+        return false;
     }
-    else if (drag == ZONE)   // a value's column: as a knob, a detent every 8 px
+    else if (drag == ZONE)   // a value's column: as a knob, a detent every 8 px (Shift: fine, every 32, never sped up)
     {
+        const int step = mod_fine ? 32 : 8;
         acc += std::abs(dx) > std::abs(dy) ? dx : dy;
-        int n = acc / 8;
-        if (n) { acc -= n * 8; zone_still = click_known = false; zone_act(drag_zone, TESS_ZA_TURN, n); return true; }   // (turned: no click, nor half a double-click)
+        int n = acc / step;
+        if (n) { acc -= n * step; zone_still = click_known = false; zone_act(drag_zone, mod_fine ? (uint32_t)TESS_ZA_TURN_FINE : (uint32_t)TESS_ZA_TURN, n); return true; }   // (turned: no click, nor half a double-click)
     }
     else if (drag == GEN_VAR)   // VAR: 5 a detent, a detent every 8 px
     {
@@ -1090,7 +1528,46 @@ bool Panel::latch(int x, int y)
 {
     if (native() && menu_open)
         return false;
+    if (ctx_kind || entry_on)   // (a menu or a value's box open: a right-click shuts it)
+    {
+        ctx_kind = 0, entry_on = false;
+        return true;
+    }
+    if (int sp = snap_part_at(x, y); sp == 0 || sp == 1)   // A / B right-clicked: the project stored there
+    {
+        snap_req = {SNAP_STORE, sp, 0};
+        input.changed = true;
+        return true;
+    }
     int zi = zone_at(x, y);
+    if (zi >= 0 && (zones[zi].kind == TESS_ZONE_KNOB || zones[zi].kind == TESS_ZONE_LEVEL || zones[zi].kind == TESS_ZONE_PAN))
+    {   // a value: its menu (HELP first)
+        ctx_zone = zones[zi];
+        ctx_locked = zi < 64 && (locked >> zi & 1u);
+        ctx_open(CTX_VALUE, x, y);
+        return true;
+    }
+    if (zi >= 0 && zones[zi].kind == TESS_ZONE_EGRID && zones[zi].row >= 0 && (zones[zi].row & 0x100))
+    {   // ENTRIES grid's letter head (8 tracks): AUTO, DROP THIS SECTION, the dub FORMs (only here, not on a click)
+        ctx_zone = zones[zi];
+        ctx_open(CTX_GRID, x, y);
+        return true;
+    }
+    if (zi >= 0 && zones[zi].kind == TESS_ZONE_TRACK && zones[zi].row >= 0)   // HOME's track: its menu
+    {
+        ctx_track = zones[zi].row;
+        ctx_open(CTX_TRACK, x, y);
+        return true;
+    }
+    {
+        int z2 = zone2_at(x, y);   // a TRACKS row (EXPANDED): its track's menu
+        if (z2 >= 0 && zones2[z2].kind == TESS_ZONE_TRACK && zones2[z2].row >= 0)
+        {
+            ctx_track = zones2[z2].row;
+            ctx_open(CTX_TRACK, x, y);
+            return true;
+        }
+    }
     if (zi >= 0)   // the screen: a value's column or a list's row, its help card (tess_core_zone_do TESS_ZA_HELP)
     {
         const tess_zone_t &z = zones[zi];
@@ -1100,14 +1577,16 @@ bool Panel::latch(int x, int y)
             return true;
         }
         if (z.kind != TESS_ZONE_KNOB && !(z.kind == TESS_ZONE_ROW && z.vrole >= 0) &&
-            !(z.kind == TESS_ZONE_MUTE && z.role == 1) && !(z.kind == TESS_ZONE_POINT && (z.row & 0x200)))
-            return false;   // (MIXER's MUTE word: its solo; BOUNCE's picture: a ball less)
+            !(z.kind == TESS_ZONE_MUTE && z.role == 1) && !(z.kind == TESS_ZONE_POINT && (z.row & 0x200)) &&
+            z.kind != TESS_ZONE_CHORD && z.kind != TESS_ZONE_SEND && z.kind != TESS_ZONE_EGRID)
+            return false;   // (MIXER's MUTE word: its solo; BOUNCE's picture: a ball less; CHORD USER's card: the
+                            // chord taken; NOTES' SEND lane: the step's send gone; ENTRIES' cell: AUTO)
         zone_act(z, TESS_ZA_HELP, 0);
         return true;
     }
     int i;
     if ((i = button_at(x, y)) >= 0)
-        latch_buttons ^= 1u << buttons[i].bit;
+        latch_buttons ^= 1u << (buttons[i].hold >= 0 ? buttons[i].hold : buttons[i].bit);   // (a section: its FM-1 button)
     else if ((i = key_at(x, y)) >= 0)
         latch_keys ^= 1u << keys[i].k;
     else
@@ -1116,7 +1595,7 @@ bool Panel::latch(int x, int y)
     return true;
 }
 
-bool Panel::up(int, int)
+bool Panel::up(int x, int y)
 {
     bool ch = false;
     if (drag == GEN_BUTTON && !gen_swapped)   // GENERATE let go before half a second: a new piece
@@ -1124,9 +1603,35 @@ bool Panel::up(int, int)
     gen_swapped = false;
     if (drag == BUTTON) { mouse_buttons &= ~(1u << buttons[drag_i].bit); merge_held(); ch = true; }
     if (drag == KEY) { mouse_keys &= ~(1u << keys[drag_i].k); merge_held(); ch = true; }
+    if (drag == ZONE && drag_zone.kind == TESS_ZONE_ROLL && !zone_still) { zone_act(drag_zone, TESS_ZA_DROP, 0); ch = true; }   // (a
+    // drag on NOTES' steps let go: its edits one undo step)
+    if (drag == SOUND && sound_live)   // let go on a TRACKS row: that track loads it (the sound shown, the click's)
+    {
+        int z2 = zone2_at(x, y);
+        if (z2 >= 0 && zones2[z2].kind == TESS_ZONE_TRACK && zones2[z2].row >= 0)
+        {
+            input.tzones.push_back({zones2[z2], TESS_ZA_SOUND, 0});
+            input.changed = true;
+        }
+        ch = true;
+    }
+    if (drag == CORD)   // a MATRIX cell: let go still, a click; on another cell, a mod from its FROM to that one's TO
+    {
+        int zi = zone_at(x, y);
+        if (!sound_live)
+            zone_act(drag_zone, TESS_ZA_CLICK, 0);
+        else if (zi >= 0 && zones[zi].kind == TESS_ZONE_CELL && zones[zi].name[0] == 'T' && zones[zi].name[2] == '>' &&
+                 std::strcmp(zones[zi].name, drag_zone.name))
+            zone_act(zones[zi], TESS_ZA_LINK, (int8_t)(uint8_t)((uint16_t)drag_zone.row & 0xFFu));
+        ch = true;
+    }
+    sound_live = false;
     if (drag == ZONE && zone_still) { zone_act(drag_zone, TESS_ZA_CLICK, 0); ch = true; }   // (a help card's text, a
     zone_still = false;                                                                       // knob's column: a click)
     drag = NONE;
+    if (midi_press)   // MIDI let go where pressed: the clip saved
+        file_req = FILE_MIDI, ch = true;
+    midi_press = false;
     file_held = bank_held = -1;
     return ch;
 }
@@ -1143,15 +1648,30 @@ bool Panel::wheel(int x, int y, int notches)
     int z2 = zone2_at(x, y);
     if (z2 >= 0 && notches)   // TRACKS: a level turned (elsewhere on a row: nothing)
     {
-        if (zones2[z2].kind != TESS_ZONE_LEVEL && zones2[z2].kind != TESS_ZONE_TEMPO) return false;
+        if (zones2[z2].kind != TESS_ZONE_LEVEL && zones2[z2].kind != TESS_ZONE_TEMPO && zones2[z2].kind != TESS_ZONE_PAN)
+            return false;
         input.tzones.push_back({zones2[z2], TESS_ZA_TURN, notches});
         input.changed = true;
         return true;
     }
     int zi = zone_at(x, y);
+    if (notches && (zi < 0 || zones[zi].kind == TESS_ZONE_TAB) && on_screen(x, y))
+    {   // on the screen, over nothing or the footer's tabs, on a page with a list (MODS' mods, a picker, the browser):
+        // the list moves (Theo 2026-11-27: MODS' empty space paged on, he wanted its mods to scroll)
+        for (size_t i = 0; i < zones.size(); i++)
+            if (zones[i].kind == TESS_ZONE_ROW)
+            {
+                zone_act(zones[i], TESS_ZA_WHEEL, notches);
+                return true;
+            }
+    }
+    if (zi >= 0 && notches && zones[zi].kind == TESS_ZONE_TAB)   // the footer's tabs: the pages, as sideways (down: on;
+        return hwheel(-notches);                                // a page without a list)
     if (zi >= 0 && notches)   // a value: as its knob turned; a list: it moves (a row a notch)
     {
-        zone_act(zone_here(zi, x, y), TESS_ZA_WHEEL, notches);   // (NOTES' steps: the note under the mouse)
+        const tess_zone_t &zw = zones[zi];
+        bool fine = mod_fine && (zw.kind == TESS_ZONE_KNOB || zw.kind == TESS_ZONE_LEVEL || zw.kind == TESS_ZONE_PAN);
+        zone_act(zone_here(zi, x, y), fine ? (uint32_t)TESS_ZA_TURN_FINE : (uint32_t)TESS_ZA_WHEEL, notches);   // (NOTES' steps: the note under the mouse; Shift: a value a detent at a time)
         return true;
     }
     int i = knob_at(x, y);
@@ -1165,11 +1685,17 @@ bool Panel::hwheel(int notches)
 {
     if (!notches || (hwheel_at && frame - hwheel_at < 8u))   // (8 frames at 30 a second)
         return false;
-    const int want = notches > 0 ? 1 : -1;
+    if (!page_step(notches > 0 ? 1 : -1))
+        return false;
+    hwheel_at = frame ? frame : 1u;
+    return true;
+}
+
+bool Panel::page_step(int dir)   // the footer's tab next to the shown one that way (or the arrow to it): its page
+{
     for (auto &z : zones)
-        if (z.kind == TESS_ZONE_TAB && z.row == want)   // (the tab next to the shown one, or the arrow to it)
+        if (z.kind == TESS_ZONE_TAB && z.row == dir)
         {
-            hwheel_at = frame ? frame : 1u;
             zone_act(z, TESS_ZA_CLICK, 0);
             return true;
         }
@@ -1202,19 +1728,27 @@ void skin(const Skin &k)
 {
     T_YEL = k.yel, T_DIM = k.dim, T_HELD = k.held, T_WORD = k.word, T_OFF = k.off, T_BLACK = k.black, T_BODY = k.body;
 }
-const int MENU_X = 36, MENU_Y = 46, MENU_W = 300, MENU_ROWS = 11, ROW_H = 36, SUB_X = MENU_X + MENU_W + 8, SUB_ROW = 30,
+const int MENU_X = 36, MENU_Y = 46, MENU_W = 300, MENU_ROWS = 14, ROW_H = 34, SUB_X = MENU_X + MENU_W + 8, SUB_ROW = 30,
           INK_COLS = 5, INK_S = 32, INK_GAP = 12, FM1_LINE = 22;
-// SHELL, INK; MODE, SIZE; FM-1 USB and its state, KEYS, LISTEN, SPLIT; ABOUT (a dotted line between each group)
-enum { ROW_SHELL, ROW_INK, ROW_MODE, ROW_SIZE, ROW_FM1, ROW_KEYS, ROW_HOVER, ROW_LISTEN, ROW_SPLIT, ROW_OUTS, ROW_ABOUT };
+// SHELL, INK; MODE, SIZE; FM-1 USB and its state, KEYS, LISTEN, SPLIT, TRACK, OUTPUTS, CLOCK; MANUAL, ABOUT (a dotted
+// line between each group). ROW_H 34 (36 until CLOCK): fourteen rows end at 618, inside the window's 624
+enum { ROW_SHELL, ROW_INK, ROW_MODE, ROW_SIZE, ROW_FM1, ROW_KEYS, ROW_HOVER, ROW_LISTEN, ROW_SPLIT, ROW_TRACK, ROW_OUTS,
+       ROW_CLOCK, ROW_MANUAL, ROW_ABOUT };
 int row_y(int i)
 {
     return MENU_Y + 10 + i * ROW_H + (i >= ROW_MODE ? 18 : 0) + (i >= ROW_FM1 ? 18 : 0) + (i >= ROW_KEYS ? FM1_LINE : 0) +
-           (i >= ROW_ABOUT ? 18 : 0);
+           (i >= ROW_MANUAL ? 18 : 0);
 }
 const int MENU_H = 2 + 8 + MENU_ROWS * ROW_H + 3 * 18 + FM1_LINE + 8 + 2;
 // FM-1 USB's two words, right to left from the row's right edge: ON, then OFF
 const int SEG_RIGHT = MENU_X + MENU_W - 16;
 int seg_w(const char *t) { return Canvas::ptext_w(t, 2) + 12; }
+// CLOCK's words, right to left: PULSE, MIDI, OFF; which one x is on (0 OFF, 1 MIDI, 2 PULSE, -1 none)
+int clock_seg_at(int x)
+{
+    int p_l = SEG_RIGHT - seg_w("PULSE"), m_r = p_l - 4, m_l = m_r - seg_w("MIDI"), o_r = m_l - 4, o_l = o_r - seg_w("OFF");
+    return x >= p_l && x < SEG_RIGHT ? 2 : x >= m_l && x < m_r ? 1 : x >= o_l && x < o_r ? 0 : -1;
+}
 // SIZE's choices, right to left: FM-1 mode's presets 200 150 100 75, EXPANDED's 150 125 100 75, and last (leftmost)
 // the size now when it is none of those (a frame dragged to it); into out, how many
 int size_choices(bool expanded, int now, int *out)
@@ -1240,6 +1774,11 @@ const int GEN_Y = 10, GEN_H = 28, GB_X = 316, GB_W = 112, GS_X = 436, GS_W = 168
           GD_X = 708, GD_W = 112, GL_Y = GEN_Y + GEN_H + 6, GL_ROW = 26;
 
 int ink_sub_y() { return row_y(ROW_INK) - 10; }
+// TRACK's list: what each does to the selected track (%d: its number), and its key (Cmd / Option on a Mac)
+const char *const TRACK_DO[5] = {"COPY T%d", "PASTE ONTO T%d", "PASTE SOUND ONTO T%d", "MOVE T%d UP", "MOVE T%d DOWN"},
+                  *const TRACK_KEY[5] = {"CTRL+C", "CTRL+V", "CTRL+SHIFT+V", "ALT+UP", "ALT+DOWN"};
+const int TRACK_SUB_W = 420;
+int track_sub_y() { return row_y(ROW_TRACK) - 10; }
 
 // a box with its corners cut a dot (2 px): border, then the fill inside, `bottom` its lower edge's width
 void nbox(Canvas &c, int x, int y, int w, int h, uint32_t border, uint32_t fill, int bottom = 2)
@@ -1296,18 +1835,35 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
     // the skin's switch left of the version: the sun by night, the moon by day (the skin a click gives, as the project
     // page's LIGHT / DARK buttons)
     skin_x = vx - 30;
-    if (day())
-    {
-        c.circle(skin_x + 8, 24, 7, T_WORD);
-        c.circle(skin_x + 11, 21, 6, T_BODY);
-    }
-    else
-    {
-        c.circle(skin_x + 8, 24, 4, T_WORD);
-        for (int k = 0; k < 8; k++)
+    {   // LANDSCAPE's own sun and moon (ui_land.c), cell for cell, a cell 2 px: the moon a disc of 5 cut by one of 4 up
+        // and right; the sun a ring of 4 (3 cut) and eight rays two cells long, 6 and 7 out
+        const int mx = skin_x + 8, my = 24;
+        auto cell = [&](int x, int y, uint32_t ink) { c.box(mx + 2 * x - 1, my + 2 * y - 1, 2, 2, ink); };
+        auto disc = [&](int ox, int oy, int r, uint32_t ink) {   // (mo_disc's rows)
+            for (int y = -r; y <= r; y++)
+            {
+                int w = 0;
+                while ((w + 1) * (w + 1) + y * y <= r * r + r)
+                    w++;
+                for (int x = -w; x <= w; x++)
+                    cell(ox + x, oy + y, ink);
+            }
+        };
+        if (day())
         {
-            double a = k * kPi / 4;
-            c.box(skin_x + 7 + (int)std::lround(std::cos(a) * 7), 23 + (int)std::lround(std::sin(a) * 7), 2, 2, T_WORD);
+            disc(0, 0, 5, T_WORD);
+            disc(3, -2, 4, T_BODY);
+        }
+        else
+        {
+            disc(0, 0, 4, T_WORD);
+            disc(0, 0, 3, T_BODY);
+            for (int i = 0; i < 16; i++)   // (mo_cos / mo_sin: 127 a unit, an eighth of a turn apart)
+            {
+                int r = 6 + (i & 1);
+                double a = (i >> 1) * kPi / 4;
+                cell(r * (int)std::lround(std::cos(a) * 127) / 127, r * (int)std::lround(std::sin(a) * 127) / 127, T_WORD);
+            }
         }
     }
 
@@ -1321,12 +1877,15 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
             uint32_t r = (p >> 11 & 31) * 255 / 31, g = (p >> 5 & 63) * 255 / 63, b = (p & 31) * 255 / 31;
             px[(SCREEN_Y + inset + y) * PW + SCREEN_X + inset + x] = 0xFF000000u | r << 16 | g << 8 | b;
         }
+    const bool toast = note_frames > 0;   // (a toast in the row under the screen, in place of its words: G9)
     char cap[8];
     std::snprintf(cap, sizeof cap, "T%d", track_now + 1);
-    c.ptext(SCREEN_X + 2, SCREEN_Y + SCREEN_S + 8, cap, 2, T_WORD);
+    if (!toast)
+        c.ptext(SCREEN_X + 2, SCREEN_Y + SCREEN_S + 8, cap, 2, T_WORD);
     if (expanded())   // EXPANDED: PAGE under the page; TRACKS beside it, 1-8 (or 1-4) under it
     {
-        c.ptext(SCREEN_X + SCREEN_S - 2 - Canvas::ptext_w("PAGE", 2), SCREEN_Y + SCREEN_S + 8, "PAGE", 2, T_WORD);
+        if (!toast)
+            c.ptext(SCREEN_X + SCREEN_S - 2 - Canvas::ptext_w("PAGE", 2), SCREEN_Y + SCREEN_S + 8, "PAGE", 2, T_WORD);
         nbox(c, T2_X, T2_Y, T2_W, T2_H, T_DIM, T_BODY);
         c.box(T2_X + T2_IN, T2_Y + T2_IN, TESS_TRACKS_W, TESS_TRACKS_H, T_BLACK);
         if (t2 && t2->w == TESS_TRACKS_W && t2->h == TESS_TRACKS_H)
@@ -1338,10 +1897,12 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
                     px[(T2_Y + T2_IN + y) * PW + T2_X + T2_IN + x] = 0xFF000000u | r << 16 | g << 8 | b;
                 }
         const char *all = tracks_ > 4 ? "1-8" : "1-4";
-        c.ptext(T2_X + 2, T2_Y + T2_H + 8, "TRACKS", 2, T_WORD);
-        c.ptext(T2_X + T2_W - 2 - Canvas::ptext_w(all, 2), T2_Y + T2_H + 8, all, 2, T_WORD);
+        if (!toast || Canvas::ptext_w(note_text.c_str(), 2) + 16 < T2_X - SCREEN_X)
+            c.ptext(T2_X + 2, T2_Y + T2_H + 8, "TRACKS", 2, T_WORD);
+        if (!toast || Canvas::ptext_w(note_text.c_str(), 2) + 16 < T2_X + T2_W - SCREEN_X - 40)
+            c.ptext(T2_X + T2_W - 2 - Canvas::ptext_w(all, 2), T2_Y + T2_H + 8, all, 2, T_WORD);
     }
-    else if (tracks_ > 4)
+    else if (tracks_ > 4 && !toast)
     {
         const char *bank = track_now & 4 ? "5-8" : "1-4";
         c.ptext(SCREEN_X + SCREEN_S - 2 - Canvas::ptext_w(bank, 2), SCREEN_Y + SCREEN_S + 8, bank, 2, T_WORD);
@@ -1366,6 +1927,27 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
             c.ptext_c(k.x, k.y + k.r + 8, kz->value, Canvas::ptext_w(kz->value, 2) <= room ? 2 : 1, T_YEL);
         c.circle(k.x, k.y, k.r, ring);
         c.circle(k.x, k.y, k.r - 4, T_BLACK);
+        if (k.role >= 3 && k.role <= 6 && v.knob_at[k.role - 3] >= 0)   // live motion (Cosmati audit G8): outside the
+        {   // ring, the value a tick on a 270-degree sweep from 7:30; the mods' place now a thin arc from it, in white
+            auto at = [&](int pm, int r, int *x, int *y) {
+                double a = (-225 + 270 * pm / 1000.0) * kPi / 180;
+                *x = k.x + (int)std::lround(std::cos(a) * r), *y = k.y + (int)std::lround(std::sin(a) * r);
+            };
+            int val = v.knob_at[k.role - 3], mod = v.knob_mod[k.role - 3], x0, y0, x1, y1;
+            at(val, k.r + 3, &x0, &y0), at(val, k.r + 8, &x1, &y1);
+            c.line(x0, y0, x1, y1, 2, T_WORD);
+            if (mod >= 0 && mod != val)
+            {
+                int lo = mod < val ? mod : val, hi = mod < val ? val : mod;
+                for (int pm = lo; pm <= hi; pm += 4)
+                {
+                    at(pm, k.r + 5, &x0, &y0);
+                    c.box(x0 - 1, y0 - 1, 2, 2, T_HELD);
+                }
+                at(mod, k.r + 2, &x0, &y0), at(mod, k.r + 9, &x1, &y1);
+                c.line(x0, y0, x1, y1, 2, T_HELD);
+            }
+        }
         if (k.role < 0 || turning)
         {
             double a = (k.angle - 90) * kPi / 180;
@@ -1380,7 +1962,7 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
     {
         uint32_t bit = 1u << b.bit;
         bool lit = (v.lit_buttons & bit) || (b.bit == B_PLAY && (v.lit_buttons >> PLAY_GREEN & 1));
-        bool held = input.buttons & bit, down = lit || held;
+        bool held = input.buttons & (bit | (b.hold >= 0 ? 1u << b.hold : 0u)), down = lit || held;
         uint32_t border = T_DIM, fill = T_BLACK, ink = T_WORD;
         if (held) border = fill = T_HELD, ink = T_BLACK;
         else if (lit) border = fill = T_YEL, ink = T_BLACK;
@@ -1412,16 +1994,28 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
         else if (v.lit_keys & bit) border = T_YEL, led = T_YEL;
         else if (v.breath_keys & bit) border = T_YEL, led = mix(base, T_YEL, 0.6 * breath);
         else if (v.dim_keys & bit) border = T_YEL;
+        else if (v.key_dim & bit)   // (out of the scale, G10: faded into the body)
+            border = mix(T_BODY, T_DIM, 0.45), fill = natural ? mix(T_BODY, T_BLACK, 0.5) : mix(T_BODY, T_DIM, 0.35);
         nbox(c, k.cx - kw / 2, k.cy - kh / 2, kw, kh, border, fill);
-        if (led)
+        if (led)   // (as far from the key's top as from its sides)
         {
             int lw = kw * 2 / 3, lh = kh / 8 < 4 ? 4 : kh / 8;
-            c.box(k.cx - lw / 2, k.cy - kh / 2 + 6, lw, lh, led);
+            c.box(k.cx - lw / 2, k.cy - kh / 2 + (kw - lw) / 2, lw, lh, led);
         }
+        if (v.key_root & bit)   // the scale's root: a dot near the key's foot
+        {
+            int d = kw / 5 < 6 ? 6 : kw / 5;
+            c.box(k.cx - d / 2, k.cy + kh / 2 - d - 8, d, d, (input.keys & bit) ? T_BLACK : T_YEL);
+        }
+    }
+    if (v.key_chord[0])   // the CHORD track's chord, above OCT+ (G10)
+    {
+        c.ptext(KEYBED[0], KEYBED[1] + 18, "CHORD", 1, T_WORD);
+        c.ptext(KEYBED[0], KEYBED[1] + 32, v.key_chord, 3, T_YEL);
     }
     draw_key_labels(px, mix(T_BODY, T_YEL, 0.62));
     for (auto &b : buttons)   // the page has a sheet: say so under OK (held: the sheet; the mouse holds it as long)
-        if (b.bit == B_OCTUP && sheet_ && !(fm1_on && fm1_mine))
+        if (b.bit == B_OCTUP && sheet_ && !(fm1_on && fm1_mine && fm1_live))
             c.ptext_c(b.x + b.w / 2, b.y + b.h + 6, "HOLD: MORE", 1, T_YEL);
 
     // OPEN, SAVE and the bank switch, centred under the keys; what the last one did beside them
@@ -1440,26 +2034,34 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
             nbox(c, b.x, b.y, b.w, b.h, T_YEL, lit ? T_YEL : T_BODY);
             c.ptext_c(b.x + b.w / 2, b.y + b.h / 2 - 7, b.face, 2, lit ? T_BLACK : T_YEL);
         }
-    if (note_frames > 0)
-    {
+    if (note_frames > 0)   // the toast: a lit tag under the screen (EXPANDED: it may run on under TRACKS), its last
+    {                      // third an outline
         note_frames--;
-        const FileButton &last = banked() ? banks[1] : files.back();
-        c.ptext(last.x + last.w + 16, last.y + last.h / 2 - 7, note_text.c_str(), 2, T_WORD);
+        int room = (expanded() ? T2_X + T2_W : SCREEN_X + SCREEN_S) - SCREEN_X;
+        std::string t = note_text;
+        while (!t.empty() && Canvas::ptext_w(t.c_str(), 2) + 12 > room)
+            t.pop_back();
+        int w = Canvas::ptext_w(t.c_str(), 2) + 12, y = UNDER_Y;
+        bool lit = note_frames > NOTE_FRAMES / 3;
+        nbox(c, SCREEN_X, y, w, UNDER_H, T_YEL, lit ? T_YEL : T_BODY);
+        c.ptext(SCREEN_X + 6, y + 7, t.c_str(), 2, lit ? T_BLACK : T_YEL);
     }
 
     draw_gen(px);
+    draw_snaps(px);
     if (!menu_open)
         return;
 
     // the menu: SHELL, INK; MODE, SIZE; ABOUT
     nbox(c, MENU_X, MENU_Y, MENU_W, MENU_H, T_DIM, T_BLACK);
     static const char *NAMES[MENU_ROWS] = {"SKIN", "INK", "MODE", "SIZE", "FM-1 USB", "KEYS", "HOVER HELP",
-                                                "LISTEN", "SPLIT", "OUTPUTS", "ABOUT"};
+                                                "LISTEN", "SPLIT", "TRACK", "OUTPUTS", "CLOCK", "MANUAL", "ABOUT"};
     for (int r = 0; r < MENU_ROWS; r++)
     {
         int y = row_y(r);
-        bool on = menu_hover == r || (r == ROW_SHELL && menu_sub == 1) || (r == ROW_INK && menu_sub == 2);
-        bool active = r == ROW_SHELL || r == ROW_INK;
+        bool on = menu_hover == r || (r == ROW_SHELL && menu_sub == 1) || (r == ROW_INK && menu_sub == 2) ||
+                  (r == ROW_TRACK && menu_sub == 3);
+        bool active = r == ROW_SHELL || r == ROW_INK || r == ROW_TRACK;
         if (on && active) c.box(MENU_X + 2, y, MENU_W - 4, ROW_H, T_DIM);
         c.ptext(MENU_X + 16, y + 11, NAMES[r], 2, on && active ? T_YEL : T_WORD);
         int right = MENU_X + MENU_W - 16;
@@ -1471,12 +2073,18 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
             c.ptext(right + 6, y + 11, t, 2, chosen ? T_BLACK : there ? T_WORD : T_OFF);
             right -= 4;
         };
-        if (r == ROW_SHELL || r == ROW_INK)
+        if (r == ROW_SHELL || r == ROW_INK || r == ROW_TRACK)
         {
             c.ptext(right - Canvas::ptext_w(">", 2), y + 11, ">", 2, T_YEL);
             right -= Canvas::ptext_w(">", 2) + 10;
             if (r == ROW_SHELL)
                 c.ptext(right - Canvas::ptext_w(day() ? "DAY" : "NIGHT", 2), y + 11, day() ? "DAY" : "NIGHT", 2, T_YEL);
+            else if (r == ROW_TRACK)   // (the selected track: its list copies, pastes, moves it)
+            {
+                char t[8];
+                std::snprintf(t, sizeof t, "T%d", track_now + 1);
+                c.ptext(right - Canvas::ptext_w(t, 2), y + 11, t, 2, T_YEL);
+            }
             else if (ink_now >= 0 && ink_now < (int)inks.size())   // (as its swatch: a four-ink palette in quarters)
             {
                 const uint32_t *k = inks[ink_now].rgb;
@@ -1524,6 +2132,14 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
             seg("STEREO", !outs_mono_, true);
             seg("MONO", outs_mono_, true);
         }
+        else if (r == ROW_CLOCK)   // MIDI clock (the standalone app's; greyed in a DAW) and PULSE on CLOCK: each on/off
+        {
+            seg("PULSE", (clock_bits_ & 2) != 0, true);
+            seg("MIDI", (clock_bits_ & 1) != 0, clock_standalone_);
+            seg("OFF", !clock_bits_, true);
+        }
+        else if (r == ROW_MANUAL)   // a click opens the Cosmati manual's web page
+            c.ptext(right - Canvas::ptext_w("OPENS A WEB PAGE", 2), y + 11, "OPENS A WEB PAGE", 2, T_DIM);
         else if (r == ROW_LISTEN || r == ROW_SPLIT)   // < OFF > / < CH 16 >, < 48 >: fixed widths (LISTEN_SEG)
         {
             char t[8];
@@ -1550,7 +2166,7 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
     }
     dotted(c, MENU_X + 16, MENU_X + MENU_W - 16, row_y(ROW_INK) + ROW_H + 8, T_DIM);
     dotted(c, MENU_X + 16, MENU_X + MENU_W - 16, row_y(ROW_SIZE) + ROW_H + 8, T_DIM);
-    dotted(c, MENU_X + 16, MENU_X + MENU_W - 16, row_y(ROW_OUTS) + ROW_H + 8, T_DIM);
+    dotted(c, MENU_X + 16, MENU_X + MENU_W - 16, row_y(ROW_CLOCK) + ROW_H + 8, T_DIM);
 
     if (menu_sub == 1)   // the skins, NIGHT and DAY, the one shown marked (the FM-1's shells are no longer offered)
     {
@@ -1562,6 +2178,21 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
             if (sub_hover == j) c.box(SUB_X + 2, y, 228, SUB_ROW, T_DIM);
             if (j == (day() ? 1 : 0)) c.box(SUB_X + 16, y + 11, 8, 8, T_YEL);
             c.ptext(SUB_X + 34, y + 8, j ? "DAY" : "NIGHT", 2, sub_hover == j ? T_YEL : T_WORD);
+        }
+    }
+    else if (menu_sub == 3)   // TRACK's list, each with its key
+    {
+        int y0 = track_sub_y(), h = 20 + 5 * SUB_ROW;
+        nbox(c, SUB_X, y0, TRACK_SUB_W, h, T_DIM, T_BLACK);
+        for (int j = 0; j < 5; j++)
+        {
+            int y = y0 + 10 + j * SUB_ROW;
+            char t[32];
+            std::snprintf(t, sizeof t, TRACK_DO[j], track_now + 1);
+            bool there = !(j == 3 && track_now == 0) && !(j == 4 && track_now == tracks_ - 1);   // (no place to go)
+            if (sub_hover == j && there) c.box(SUB_X + 2, y, TRACK_SUB_W - 4, SUB_ROW, T_DIM);
+            c.ptext(SUB_X + 18, y + 8, t, 2, !there ? T_OFF : sub_hover == j ? T_YEL : T_WORD);
+            c.ptext(SUB_X + TRACK_SUB_W - 16 - Canvas::ptext_w(TRACK_KEY[j], 1), y + 11, TRACK_KEY[j], 1, T_OFF);
         }
     }
     else if (menu_sub == 2 && !inks.empty())   // the inks as swatches (a four-ink palette in quarters), the name below
@@ -1645,6 +2276,56 @@ void Panel::gen_var_step(int n)
     gen_ask(GEN_SET);
 }
 
+// ---- A / B (Cosmati audit G7): EXPANDED's header, between GENERATE's strip and the skin's switch: A, MORPH's word and
+// its rail, B (B's right edge 12 px left of the switch, so a longer version text moves it)
+namespace
+{
+const int SN_Y = 10, SN_H = 28, SA_X = 842, SN_W = 34, SM_X = SA_X + SN_W + 92;   // (MORPH's word in the 92)
+}
+int Panel::snap_b_x() const { return (skin_x > 0 ? skin_x : width() - 180) - 12 - SN_W; }
+int Panel::snap_part_at(int x, int y) const
+{
+    if (!native() || !expanded() || y < SN_Y || y >= SN_Y + SN_H)
+        return -1;
+    int bx = snap_b_x();
+    if (x >= SA_X && x < SA_X + SN_W) return 0;
+    if (x >= bx && x < bx + SN_W) return 1;
+    if (x >= SA_X + SN_W && x < bx) return 2;
+    return -1;
+}
+int Panel::snap_value(int x) const
+{
+    int w = snap_b_x() - 10 - SM_X;
+    int v = w > 0 ? (x - SM_X) * 100 / w : 0;
+    return v < 0 ? 0 : v > 100 ? 100 : v;
+}
+void Panel::draw_snaps(uint32_t *px)
+{
+    if (!native() || !expanded())
+        return;
+    Canvas c{px, width()};
+    int bx = snap_b_x();
+    for (int k = 0; k < 2; k++)   // A, B: stored in the word colour, the one shown filled yellow; empty, dim
+    {
+        int x = k ? bx : SA_X;
+        bool on = snaps.active == k, has = snaps.has[k];
+        uint32_t edge = on ? T_YEL : has ? T_WORD : T_DIM;
+        nbox(c, x, SN_Y, SN_W, SN_H, edge, on ? T_YEL : T_BODY);
+        const char *t = k ? "B" : "A";
+        c.ptext(x + (SN_W - Canvas::ptext_w(t, 2)) / 2, SN_Y + 8, t, 2, on ? T_BLACK : has ? T_WORD : T_DIM);
+    }
+    bool both = snaps.has[0] && snaps.has[1];
+    uint32_t ink = both ? T_WORD : T_DIM;
+    int ly = SN_Y + SN_H / 2 - 1, w = bx - 10 - SM_X;
+    c.ptext(SA_X + SN_W + 12, SN_Y + 8, "MORPH", 2, ink);
+    if (w < 20) return;
+    c.box(SM_X, ly, w, 2, ink);   // the rail, its ends, the handle where MORPH is
+    c.box(SM_X, ly - 5, 2, 12, ink);
+    c.box(SM_X + w - 2, ly - 5, 2, 12, ink);
+    if (both && snaps.morph >= 0)
+        c.box(SM_X + w * snaps.morph / 100 - 4, SN_Y + 2, 8, SN_H - 4, T_YEL);
+}
+
 void Panel::draw_gen(uint32_t *px)
 {
     Canvas c{px, width()};
@@ -1713,6 +2394,12 @@ int Panel::sub_at(int x, int y) const
         if (x >= SUB_X && x < SUB_X + 232 && y >= shell_sub_y() + 10 && j >= 0 && j < 2)
             return j;
     }
+    else if (menu_sub == 3)
+    {
+        int j = (y - track_sub_y() - 10) / SUB_ROW;
+        if (x >= SUB_X && x < SUB_X + TRACK_SUB_W && y >= track_sub_y() + 10 && j >= 0 && j < 5)
+            return j;
+    }
     else if (menu_sub == 2)
         for (int j = 0; j < (int)inks.size(); j++)
         {
@@ -1736,6 +2423,14 @@ bool Panel::menu_click(int x, int y)
             set_shell(j);
             shell_req = j;
         }
+        return false;
+    }
+    if (j >= 0 && menu_sub == 3)   // (a move with no place to go: nothing)
+    {
+        if ((j == 3 && track_now == 0) || (j == 4 && track_now == tracks_ - 1)) return false;
+        menu_open = false;
+        menu_sub = 0;
+        track_req = {TR_COPY + j, track_now};
         return false;
     }
     if (j >= 0 && menu_sub == 2)
@@ -1791,6 +2486,13 @@ bool Panel::menu_click(int x, int y)
         menu_sub = 0;
         return false;
     }
+    if (r == ROW_MANUAL)   // the Cosmati manual in the browser (the window opens it: FILE_MANUAL)
+    {
+        file_req = FILE_MANUAL;
+        menu_open = false;
+        menu_sub = 0;
+        return false;
+    }
     if (r == ROW_OUTS)   // STEREO (the right) or MONO: the setting; the ports change when the DAW loads Cosmati again
     {
         int st_l = SEG_RIGHT - seg_w("STEREO"), mo_r = st_l - 4, mo_l = mo_r - seg_w("MONO");
@@ -1802,6 +2504,22 @@ bool Panel::menu_click(int x, int y)
             if (outs_mono_ != outs_live_)
                 note(outs_mono_ ? "TRACK OUTPUTS MONO WHEN THE DAW LOADS COSMATI AGAIN"
                                 : "TRACK OUTPUTS STEREO WHEN THE DAW LOADS COSMATI AGAIN");
+        }
+        menu_sub = 0;
+        return false;
+    }
+    if (r == ROW_CLOCK)   // OFF: both off; MIDI, PULSE: that one on or off again
+    {
+        int sg = clock_seg_at(x), bits = sg == 0 ? 0 : sg > 0 ? clock_bits_ ^ sg : clock_bits_;
+        if (bits != clock_bits_)
+        {
+            clock_bits_ = bits;
+            clock_req = bits;
+            if (sg == 1 && (bits & 1))   // (MIDI on: where it goes out; PULSE on: what the port carries)
+                note(clock_standalone_ ? "MIDI CLOCK AND START FROM THE NEXT PLAY"
+                                       : "MIDI CLOCK: THE STANDALONE APP ONLY (IN A DAW, THE DAW'S)");
+            else if (sg == 2 && (bits & 2))
+                note("CLOCK OUTPUT: 4 PULSES A BEAT LEFT, RESET RIGHT");
         }
         menu_sub = 0;
         return false;
@@ -1842,6 +2560,7 @@ bool Panel::menu_click(int x, int y)
     }
     if (r == ROW_SHELL) menu_sub = menu_sub == 1 ? 0 : 1;
     else if (r == ROW_INK) menu_sub = menu_sub == 2 ? 0 : 2;
+    else if (r == ROW_TRACK) menu_sub = menu_sub == 3 ? 0 : 3;
     else if (r < 0) menu_open = false;   // (ABOUT: nothing to pick)
     sub_hover = -1;
     return false;
@@ -1937,6 +2656,12 @@ int Panel::zone2_at(int x, int y) const
     return -1;
 }
 
+bool Panel::on_screen(int x, int y) const   // (x, y) on the FM-1's screen
+{
+    int sx = x - (SCREEN_X + SCREEN_S / 32), sy = y - (SCREEN_Y + SCREEN_S / 32);
+    return !(native() && menu_open) && sx >= 0 && sy >= 0 && sx < TESS_SCREEN && sy < TESS_SCREEN;
+}
+
 int Panel::zone_at(int x, int y) const
 {
     if (native() && menu_open) return -1;
@@ -1960,6 +2685,19 @@ int Panel::zone_like(const tess_zone_t &z) const
 
 // NOTES' roll (TESS_ZONE_ROLL): the core reads the step and the pitch from the place, so it goes in the zone's x, y (in
 // screen pixels); any other zone as it is
+int Panel::slider_at(const tess_zone_t &z, int x) const   // where x is across a bar, 0..1000
+{
+    int at = x - (SCREEN_X + SCREEN_S / 32) - z.x - 2, w = z.w - 4;   // (inside its outline, a cell each side)
+    return w <= 0 ? 0 : at <= 0 ? 0 : at >= w ? 1000 : at * 1000 / w;
+}
+
+int Panel::place_at(const tess_zone_t &z, int x, int y) const   // where (x, y) is on a map: across << 11 | down, 0..1000
+{
+    int ax = slider_at(z, x), at = y - (SCREEN_Y + SCREEN_S / 32) - z.y - 2, h = z.h - 4;
+    int ay = h <= 0 ? 0 : at <= 0 ? 0 : at >= h ? 1000 : at * 1000 / h;
+    return ax << 11 | ay;
+}
+
 tess_zone_t Panel::zone_here(int zi, int x, int y) const
 {
     tess_zone_t z = zones[zi];
@@ -1977,20 +2715,232 @@ const tess_zone_t *Panel::knob_zone(int role) const
     return nullptr;
 }
 
+// ---- a right-click's menu (Cosmati audit G2)
+namespace
+{
+const int CTX_W = 230, CTX_RH = 28;
+}
+void Panel::ctx_open(int kind, int x, int y)
+{
+    static const char *const VAL[] = {"HELP", "DEFAULT", "COPY VALUE", "PASTE VALUE", "RANDOM", "TYPE A VALUE", "LOCK",
+                                      "DICE THE PAGE", "PUT BACK"};
+    static const char *const TRK[] = {"SOUNDS...", "COPY TRACK", "PASTE TRACK", "PASTE SOUND", "MOVE UP", "MOVE DOWN",
+                                      "MUTATE", "PUT BACK"};
+    static const char *const GRID[] = {"AUTO", "DROP THIS SECTION", "PIECE: VERSION", "PIECE: SHOWCASE", "PIECE: ROCKERS",
+                                       "PIECE: ROOTS", "PIECE: STEPPERS"};   // (entries.c DUB_FORMS' order: zones_test)
+    ctx_row.clear();
+    if (kind == CTX_VALUE)
+        for (const char *r : VAL) ctx_row.push_back(r);
+    else if (kind == CTX_GRID)
+    {
+        char t[24];
+        std::snprintf(t, sizeof t, "SECTION %c", 'A' + (ctx_zone.row & 0xFF));   // (whose: its letter over the rows)
+        ctx_row.push_back(t);
+        for (const char *r : GRID) ctx_row.push_back(r);
+    }
+    else
+        for (const char *r : TRK) ctx_row.push_back(r);
+    if (kind == CTX_VALUE && ctx_locked)
+        ctx_row[6] = "UNLOCK";
+    if (kind == CTX_TRACK)
+    {
+        char t[24];
+        std::snprintf(t, sizeof t, "T%d", ctx_track + 1);   // (whose: its number over the rows)
+        ctx_row.insert(ctx_row.begin(), t);
+    }
+    int h = (int)ctx_row.size() * CTX_RH + 8;
+    ctx_x = x + CTX_W > width() - 8 ? width() - 8 - CTX_W : x;
+    ctx_y = y + h > H - 8 ? H - 8 - h : y;
+    ctx_kind = kind;
+    ctx_hover = -1;
+    drag = NONE;
+    input.changed = true;
+}
+int Panel::ctx_row_at(int x, int y) const
+{
+    if (!ctx_kind || x < ctx_x || x >= ctx_x + CTX_W || y < ctx_y + 4) return -1;
+    int r = (y - ctx_y - 4) / CTX_RH;
+    if (r < 0 || r >= (int)ctx_row.size()) return -1;
+    if ((ctx_kind == CTX_TRACK || ctx_kind == CTX_GRID) && r == 0) return -1;   // (the track's number, the letter: no job)
+    if (ctx_kind == CTX_GRID) return r;
+    if (ctx_kind == CTX_VALUE && r == 3 && clip_value.empty()) return -1;   // (PASTE VALUE: nothing copied yet)
+    if (r == (int)ctx_row.size() - 1 && !dice_back) return -1;   // (PUT BACK: no DICE or MUTATE to put back)
+    return r;
+}
+bool Panel::ctx_row_on(int r) const
+{
+    return ctx_kind && r >= 0 && r < (int)ctx_row.size() && ctx_row_at(ctx_x + 4, ctx_y + 4 + r * CTX_RH + 2) == r;
+}
+void Panel::ctx_do(int r)
+{
+    if (ctx_kind == CTX_VALUE)
+    {
+        switch (r)
+        {
+        case 0: zone_act(ctx_zone, TESS_ZA_HELP, 0); break;
+        case 1: zone_act(ctx_zone, TESS_ZA_DOUBLE, 0); break;   // (a double-click: its default)
+        case 2: clip_value = ctx_zone.value, note("COPIED " + clip_value); break;
+        case 3:
+        {
+            PanelInput::Typed t{ctx_zone, {}};
+            std::snprintf(t.text, sizeof t.text, "%s", clip_value.c_str());
+            input.typed.push_back(t);
+            break;
+        }
+        case 4: zone_act(ctx_zone, TESS_ZA_RANDOM, 0); break;
+        case 5: entry_on = true, entry_find = false, entry_zone = ctx_zone, entry_text.clear(); break;
+        case 6: zone_act(ctx_zone, TESS_ZA_LOCK, 0); break;
+        case 7: zone_act(tess_zone_t{}, TESS_ZA_DICE, 0), note("DICED THE PAGE"); break;
+        case 8: zone_act(tess_zone_t{}, TESS_ZA_DICE, -1), note("PUT BACK"); break;
+        default: break;
+        }
+    }
+    else if (ctx_kind == CTX_GRID && r == 1)
+        zone_act(ctx_zone, TESS_ZA_HELP, 0);   // (AUTO: the column, as a right-click on the head did)
+    else if (ctx_kind == CTX_GRID && r >= 2)
+        zone_act(ctx_zone, TESS_ZA_DUB, r - 2);   // (0 DROP THIS SECTION, 1.. a dub FORM for the piece)
+    else if (ctx_kind == CTX_TRACK && r == 1)   // SOUNDS...: that track's sounds in the browser
+        open_browser(ctx_track);
+    else if (ctx_kind == CTX_TRACK && r >= 2 && r <= 6)
+        track_req = {TR_COPY + (r - 2), ctx_track};
+    else if (ctx_kind == CTX_TRACK && r >= 7)   // MUTATE that track, or PUT BACK
+    {
+        tess_zone_t z{};
+        z.kind = TESS_ZONE_TRACK, z.row = (int16_t)ctx_track;
+        zone_act(z, TESS_ZA_DICE, r == 7 ? MUTATE_PCT : -1);
+        char said[24];
+        std::snprintf(said, sizeof said, r == 7 ? "MUTATED T%d" : "PUT BACK T%d", ctx_track + 1);
+        note(said);
+    }
+    input.changed = true;
+}
+void Panel::ctx_draw(uint32_t *px)
+{
+    Canvas c{px, width()};
+    const uint32_t YEL = ink_hot, WORD = ink_word, DIM = ink_dim, BLACK = ink_card;
+    int h = (int)ctx_row.size() * CTX_RH + 8;
+    c.box(ctx_x, ctx_y, CTX_W, h, BLACK);
+    c.box(ctx_x, ctx_y, CTX_W, 2, YEL), c.box(ctx_x, ctx_y + h - 2, CTX_W, 2, YEL);
+    c.box(ctx_x, ctx_y, 2, h, YEL), c.box(ctx_x + CTX_W - 2, ctx_y, 2, h, YEL);
+    for (int r = 0; r < (int)ctx_row.size(); r++)
+    {
+        int y = ctx_y + 4 + r * CTX_RH;
+        bool head = (ctx_kind == CTX_TRACK || ctx_kind == CTX_GRID) && r == 0, off = !head && ctx_row_at(ctx_x + 4, y + 4) < 0;
+        if (r == ctx_hover && !off && !head) c.box(ctx_x + 4, y, CTX_W - 8, CTX_RH - 2, YEL);
+        c.ptext(ctx_x + 12, y + 7, ctx_row[r].c_str(), 2, head ? YEL : off ? DIM : r == ctx_hover ? BLACK : WORD);
+    }
+}
+
 void Panel::zone_act(const tess_zone_t &z, uint32_t action, int n)
 {
     input.zones.push_back({z, action, n});
     input.changed = true;
 }
+void Panel::open_browser(int track)
+{
+    if (track >= 0 && track < tracks_ && track != track_now)   // (the track first: the browser shows the selected one's)
+        input.track = track, track_now = track;
+    tess_zone_t z{};
+    z.kind = TESS_ZONE_MAP, z.role = TESS_SEC_SOUND, z.row = 0;   // (SOUND's first page: PRESETS, ui.c cs_pages)
+    zone_act(z, TESS_ZA_CLICK, 0);
+}
+
+// the page map (Cosmati audit G11): a card over the panel, a block a section (its name, then its pages, a column of 11
+// at most, more in a second), SCALE .. PIECE on the first row, SOUND .. SETUP on the second (SEC_ORDER); the shown page inverted, the
+// one under the mouse outlined. In the shell's inks (DAY: paper, amber, dark words)
+void Panel::draw_map(uint32_t *px)
+{
+    static const char *const SEC[TESS_SEC_N] = {"GEN", "SOUND", "MOD", "FX", "SHAPE", "PIECE", "MIX", "SCALE", "SETUP"};
+    Canvas c{px, width()};
+    const bool nat = native();
+    const uint32_t BG = nat ? T_BLACK : 0xFF000000u, HOT = nat ? T_YEL : 0xFFFFD020u, WORD = nat ? T_WORD : 0xFFB9B2A0u,
+                   DIM = nat ? T_DIM : 0xFF3B3007u;
+    const int ROWS = 11, LH = 20, CW = 150, HEAD = 30, PAD = 16;
+    auto cols = [&](int s) { return map_n[s] > ROWS ? 2 : 1; };
+    int rw[2] = {0, 0}, rn[2] = {1, 1};   // (each row of blocks as wide as its columns, as tall as its longest)
+    for (int i = 0; i < TESS_SEC_N; i++)   // (the panel's order: SCALE .. PIECE, then SOUND .. SETUP; SEC_ORDER)
+    {
+        const int s = SEC_ORDER[i], r = i >= 4;
+        rw[r] += cols(s) * CW;
+        int n = map_n[s] > ROWS ? ROWS : map_n[s];
+        if (n > rn[r]) rn[r] = n;
+    }
+    const int rh0 = HEAD + rn[0] * LH + 12, rh1 = HEAD + rn[1] * LH;
+    int w = (rw[0] > rw[1] ? rw[0] : rw[1]) + 2 * PAD, h = 44 + rh0 + rh1 + PAD, W = width();
+    int x0 = (W - w) / 2, y0 = (H - h) / 2;
+    if (x0 < 4) x0 = 4;
+    if (y0 < 4) y0 = 4;
+    c.box(x0, y0, w, h, BG);
+    c.box(x0, y0, w, 2, HOT), c.box(x0, y0 + h - 2, w, 2, HOT);
+    c.box(x0, y0, 2, h, HOT), c.box(x0 + w - 2, y0, 2, h, HOT);
+    c.ptext(x0 + PAD, y0 + 12, "PAGES", 2, HOT);
+    const char *hint = "CLICK A PAGE   ESC: CLOSE";
+    c.ptext(x0 + w - PAD - Canvas::ptext_w(hint, 2), y0 + 12, hint, 2, WORD);
+    map_rects.clear();
+    int x = x0 + PAD, y = y0 + 44;
+    for (int i = 0; i < TESS_SEC_N; i++)
+    {
+        const int s = SEC_ORDER[i];
+        if (i == 4) x = x0 + PAD, y += rh0;
+        c.ptext(x + 4, y, SEC[s], 2, s == map_sec ? HOT : WORD);
+        c.box(x + 4, y + 18, cols(s) * CW - 16, 1, DIM);
+        for (int k = 0; k < map_n[s]; k++)
+        {
+            int cx = x + (k / ROWS) * CW, cy = y + HEAD + (k % ROWS) * LH;
+            const bool on = s == map_sec && k == map_at, hov = (int)map_rects.size() == map_hover;
+            if (on) c.box(cx, cy - 3, CW - 12, LH - 2, HOT);
+            else if (hov)
+            {
+                c.box(cx, cy - 3, CW - 12, 1, HOT), c.box(cx, cy + LH - 6, CW - 12, 1, HOT);
+                c.box(cx, cy - 3, 1, LH - 2, HOT), c.box(cx + CW - 13, cy - 3, 1, LH - 2, HOT);
+            }
+            c.ptext(cx + 4, cy + 1, map_name[s][k], 2, on ? BG : hov ? HOT : WORD);
+            map_rects.push_back({cx, cy - 3, CW - 12, LH - 2, s, k});
+        }
+        x += cols(s) * CW;
+    }
+}
+
+bool Panel::map_click(int x, int y)
+{
+    for (const MapRect &r : map_rects)
+        if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)
+        {
+            tess_zone_t z{};
+            z.kind = TESS_ZONE_MAP, z.role = (int8_t)r.sec, z.row = (int16_t)r.at;
+            zone_act(z, TESS_ZA_CLICK, 0);
+            break;
+        }
+    map_open = false;
+    map_hover = -1;
+    input.changed = true;
+    return true;
+}
 
 // the zone under the mouse (or being dragged): a hairline round it on the screen, and under the screen a card with its
 // name and its value large (the readability the FM-1's 5 x 7 text lacks), black with Tessera yellow
+// the overlays' inks: the shell's (DAY: paper, amber, dark words); the outline on the screen by its ground
+void Panel::overlay_inks(const tess_view_t &v)
+{
+    uint32_t luma = 0;
+    for (int y = 8; y < TESS_SCREEN; y += 16)
+        for (int x = 8; x < TESS_SCREEN; x += 16)
+        {
+            uint16_t q = v.screen[y * TESS_SCREEN + x];
+            luma += (q >> 11 & 31) * 2 + (q >> 5 & 63) * 2 + (q & 31);
+        }
+    const bool light = luma > 15u * 15u * 112u;   // (225 samples, each 0..186: paper about 175, black 0)
+    ink_card = native() ? T_BLACK : 0xFF000000u, ink_hot = native() ? T_YEL : 0xFFFFD020u;
+    ink_word = native() ? T_WORD : 0xFFB9B2A0u, ink_dim = native() ? T_OFF : 0xFF5A5446u;
+    ink_edge = light ? 0xFF9A6400u : 0xFFFFD020u;
+}
+
 void Panel::draw_hover(uint32_t *px)
 {
     int zi = drag == ZONE ? zone_like(drag_zone) : hover_in && drag == NONE ? zone_at(hover_x, hover_y) : -1;
     int z2 = zi < 0 && hover_in && drag == NONE ? zone2_at(hover_x, hover_y) : -1;   // (TRACKS, EXPANDED)
     int bi = zi < 0 && z2 < 0 && hover_in && drag == NONE && !(native() && menu_open) ? button_at(hover_x, hover_y) : -1;
-    if (bi >= 0 && buttons[bi].tip)   // a button of TESSERA's own: what it does, in a card over it
+    if (bi >= 0 && buttons[bi].tip && hover_help_)   // a button of TESSERA's own: what it does, in a card over it
     {
         Canvas c{px, width()};
         const Button &b = buttons[bi];
@@ -2005,7 +2955,7 @@ void Panel::draw_hover(uint32_t *px)
     }
     int ki = zi < 0 && z2 < 0 && bi < 0 && hover_in && drag == NONE && !(native() && menu_open) ? key_at(hover_x, hover_y)
                                                                                                  : -1;
-    if (ki >= 0 && key_long[keys[ki].k][0])   // a key with a job on this page: its meaning, in a card over it
+    if (ki >= 0 && key_long[keys[ki].k][0] && hover_help_)   // a key with a job on this page: its meaning, in a card over it
     {
         Canvas c{px, width()};
         const Key &k = keys[ki];
@@ -2022,29 +2972,52 @@ void Panel::draw_hover(uint32_t *px)
     if (zi < 0 && z2 < 0) return;
     const tess_zone_t &z = z2 >= 0 ? zones2[z2] : zones[zi];
     Canvas c{px, width()};
-    const uint32_t YEL = 0xFFFFD020, WORD = 0xFFB9B2A0, BLACK = 0xFF000000;
+    const uint32_t YEL = ink_hot, WORD = ink_word, BLACK = ink_card, EDGE = ink_edge;
     const int SX = z2 >= 0 ? T2_X : SCREEN_X, SW = z2 >= 0 ? T2_W : SCREEN_S;   // (the screen it is on)
     int ox = z2 >= 0 ? T2_X + T2_IN : SCREEN_X + SCREEN_S / 32, oy = z2 >= 0 ? T2_Y + T2_IN : SCREEN_Y + SCREEN_S / 32;
-    c.box(ox + z.x, oy + z.y, z.w, 1, YEL);
-    c.box(ox + z.x, oy + z.y + z.h - 1, z.w, 1, YEL);
-    c.box(ox + z.x, oy + z.y, 1, z.h, YEL);
-    c.box(ox + z.x + z.w - 1, oy + z.y, 1, z.h, YEL);
+    {   // the outline a pixel outside the zone, and only on the screen's ground (black, or the LIGHT ground's paper):
+        // never over a line, a box or a letter
+        const int x0 = ox + z.x - 1, y0 = oy + z.y - 1, x1 = ox + z.x + z.w, y1 = oy + z.y + z.h, W = width();
+        uint32_t ground = 0;   // (the ring's most common colour: the ground, whatever its colour)
+        {
+            int votes = 0;
+            auto vote = [&](int x, int y) {
+                if (x < 0 || y < 0 || x >= W || y >= H) return;
+                const uint32_t q = px[y * W + x] & 0xFFFFFFu;
+                if (!votes) ground = q, votes = 1;
+                else votes += q == ground ? 1 : -1;
+            };
+            for (int x = x0; x <= x1; x++) vote(x, y0), vote(x, y1);
+            for (int y = y0; y <= y1; y++) vote(x0, y), vote(x1, y);
+        }
+        auto dot = [&](int x, int y) {
+            if (x >= 0 && y >= 0 && x < W && y < H && (px[y * W + x] & 0xFFFFFFu) == ground) px[y * W + x] = EDGE;
+        };
+        for (int x = x0; x <= x1; x++) dot(x, y0), dot(x, y1);
+        for (int y = y0; y <= y1; y++) dot(x0, y), dot(x1, y);
+    }
     if (!z.name[0] && !z.value[0]) return;
-    // the card: under the screen (it never covers it), centred on the zone, one line: the name, then the value large
+    if (!hover_help_ && drag != ZONE) return;   // (HOVER HELP OFF: the card only while a value is dragged)
+    // the card: under the screen (it never covers it), centred on the zone, one line: the name, then the value large;
+    // in the gap between the screen's edge and the dotted line over the keys, 2 px from each
     std::string name = z.name, value = z.value;
     for (auto &ch : name) ch = ch >= 'a' && ch <= 'z' ? (char)(ch - 32) : ch;
     if (input.key_words && z.kind == TESS_ZONE_KEY)   // (BACK / OK of its own: named as the screen names them)
         value = value == "OCT+" ? "OK" : value == "OCT-" ? "BACK" : value;
     int nw = Canvas::ptext_w(name.c_str(), 2), vw = value.empty() ? 0 : Canvas::ptext_w(value.c_str(), 3);
-    int w = nw + (vw ? vw + 14 : 0) + 20, h = 34;
-    int x = ox + z.x + z.w / 2 - w / 2, y = SCREEN_Y + SCREEN_S + 3;
+    int w = nw + (vw ? vw + 14 : 0) + 20, h = UNDER_H;
+    int x = ox + z.x + z.w / 2 - w / 2, y = UNDER_Y;
+    if (native())   // (the row's words and a toast (G9) gone while the card is up, not cut short round it)
+        c.box(SCREEN_X, y, (expanded() ? T2_X + T2_W : SCREEN_X + SCREEN_S) - SCREEN_X, h, T_BODY);
     if (x < SX - 80) x = SX - 80;
     if (x + w > SX + SW + 80) x = SX + SW + 80 - w;
-    c.box(x, y, w, h, BLACK);
-    c.box(x, y, w, 2, YEL), c.box(x, y + h - 2, w, 2, YEL);
-    c.box(x, y, 2, h, YEL), c.box(x + w - 2, y, 2, h, YEL);
-    c.ptext(x + 10, y + 11, name.c_str(), 2, WORD);
-    if (vw) c.ptext(x + 10 + nw + 14, y + 7, value.c_str(), 3, YEL);
+    // (the cards in the shell's inks: DAY's paper, amber and dark words; NIGHT's and the FM-1 shells' black and yellow)
+    const uint32_t CB = BLACK, CY = YEL, CW = WORD;
+    c.box(x, y, w, h, CB);
+    c.box(x, y, w, 2, CY), c.box(x, y + h - 2, w, 2, CY);
+    c.box(x, y, 2, h, CY), c.box(x + w - 2, y, 2, h, CY);
+    c.ptext(x + 10, y + 7, name.c_str(), 2, CW);
+    if (vw) c.ptext(x + 10 + nw + 14, y + 4, value.c_str(), 3, CY);
     // HOVER HELP: resting half a second, the zone's help text in a box under the card (over the keys, never the screen)
     double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
     if (!hover_help_ || z2 >= 0 || drag != NONE || view_help.empty() || now - hover_t < 0.5 ||
@@ -2071,9 +3044,9 @@ void Panel::draw_hover(uint32_t *px)
     if (bx < 8) bx = 8;
     if (bx + hw > width() - 8) bx = width() - 8 - hw;
     if (by + bh > H - 4) by = H - 4 - bh;
-    c.box(bx, by, hw, bh, BLACK);
-    c.box(bx, by, hw, 2, YEL), c.box(bx, by + bh - 2, hw, 2, YEL);
-    c.box(bx, by, 2, bh, YEL), c.box(bx + hw - 2, by, 2, bh, YEL);
+    c.box(bx, by, hw, bh, CB);
+    c.box(bx, by, hw, 2, CY), c.box(bx, by + bh - 2, hw, 2, CY);
+    c.box(bx, by, 2, bh, CY), c.box(bx + hw - 2, by, 2, bh, CY);
     for (size_t i = 0; i < lines.size(); i++)
-        c.ptext(bx + 12, by + 9 + (int)i * lh, lines[i].c_str(), 2, WORD);
+        c.ptext(bx + 12, by + 9 + (int)i * lh, lines[i].c_str(), 2, CW);
 }

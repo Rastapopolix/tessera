@@ -54,7 +54,12 @@ _Static_assert(G_MFXTYPE == PROJ_GLOBALS && G_FXMODE==40u && G_BUDGET==41u && G_
 #define PROJ_DEF_SOUND 0xFFu                   /* preset byte: the track's power-on sound, no steps (kept from an
                                                 * import of before 1.0) */
 #define PROJ_DEF_KEEP 0xFEu                    /* .. the 808 DRUM sound, steps and the rest kept (old drums) */
+#if CORE_TRACKS > 4
+#define TSP_MAX 46048u                         /* (8 tracks: tracks 5..8 in XTRK, a full project ~50 KB; Tessera MIDI's
+                                                * project copy, storage.c, holds 46,048 B; the plugin reads as much) */
+#else
 #define TSP_MAX 34816u                         /* a TSP1 record at most (project_tsp.c): its RAM buffers are in the pool, beside the audio arena */
+#endif
 #if !defined(FM1_IRQ_TARGET)
 static uint8_t proj_bank_slot[4][TSP_MAX];    /* host-only: each slot's TSP1 record (MELODEE_FLASH 0: the slots) */
 static uint32_t proj_bank_len[4];             /* (0: empty) */
@@ -129,7 +134,8 @@ static void proj_legacy_perc(track_t *t)
     t->p[P_DEC] = pr->env[1];
     t->p[P_SUS] = pr->env[2];
     t->p[P_REL] = pr->env[3];
-    t->p[P_ED_FLT] = pr->fenv;
+    if (!TESSERA_MIDI_ONLY)                     /* (Tessera MIDI: that is ENV CC's number) */
+        t->p[P_ED_FLT] = pr->fenv;
     t->p[P_VOICE] = pr->mono ? V_LEGATO : V_POLY;
 }
 
@@ -315,7 +321,7 @@ static int project_save_as(uint32_t slot, const char *name)
     }
     int lost;
     uint32_t len = proj_pack(p, &lost);                 /* (the generators and cords in it too) */
-    if (!len) { ui_message("SAVE FORMAT ERR"); return 2; }
+    if (!len) { ui_message(tsp_full ? "PROJECT TOO BIG" : "SAVE FORMAT ERR"); return 2; }   /* (too many notes for a copy) */
     if (proj_write_slot(slot, proj_wire_u.raw, len)) { ui_message("SAVE ERROR"); return 2; }
     proj_name_get(proj_name, (const uint8_t *)p->name);
     proj_cur = (uint8_t)(slot & 3u);
@@ -427,6 +433,9 @@ static const uint8_t GLO_KEPT[4] = {G_CLOCK, G_TUNE, G_MIDI, G_ROUTE};
 static int glo_kept(uint32_t i)                   /* (G_PPQN too: the device's, saved apart, settings_ppqn) */
 {
     if (i == G_PPQN) return 1;
+#if TESSERA_MIDI_ONLY
+    if (i >= G_THRU && i <= G_THRUCH) return 1;     /* (THRU: settings_thru) */
+#endif
     for (uint32_t k = 0; k < 4u; k++)
         if (GLO_KEPT[k] == i) return 1;
     return 0;
@@ -470,6 +479,10 @@ static int project_restore_runtime(const project_t *input)
             const param_desc_t *d = param_desc_of(e, i);
             t->p[i] = param_reserved(i) ? 0 : gone && i >= P_E0 ? d->def : eng_extra_retired(e) && i >= P_E0 ? s->p[i] :
                       (int16_t)clamp(s->p[i], d->min, d->max);
+#if !TESS_LFO_SLOPE
+            if ((i == P_LWAVE || i == P_LTRIG) && s->p[i] > d->max)   /* (a SLOPE wave, TRIG ONCE: core.h; TRI, NOTE) */
+                t->p[i] = i == P_LWAVE;
+#endif
         }
         t->preset = gone ? 0u : eng_extra_retired(e) ? s->preset : (uint8_t)(ENGINES[e]->npresets ? (s->preset >= PROJ_DEF_KEEP ? 0u : s->preset) % ENGINES[e]->npresets : 0u);
         t->pattern = p->pattern[k];
@@ -526,6 +539,10 @@ static void project_load(uint32_t slot)
     if (!project_restore_runtime(&proj_scratch)) {
         tsp_restore(proj_wire_u.raw);                  /* (the other patterns, the generators and the cords) */
         proj_cur = (uint8_t)(slot & 3u);
+#if TESSERA_MIDI_ONLY
+        cord_mix_resend();                              /* (its LEVEL / PAN out as CC 7 / 10) */
+        mo_prog_reload();                               /* (each PROGRAM out again: midi_out.c) */
+#endif
         if (proj_ext >> proj_cur & 1u) ui_message("EXTRAS KEPT");   /* (another target's tracks 5.. or settings) */
 #if MELODEE_FLASH
         if (st_older & (1u << (slot & 3u))) ui_message("OLD SAVE LOADED");   /* #609: its last save is damaged */
@@ -638,6 +655,10 @@ static void glo_restore(void)                     /* power-on: the device's as l
     for (k = 0; k < 4u; k++)
         song.g[GLO_KEPT[k]] = (int16_t)clamp(settings_glo[k], GP[GLO_KEPT[k]].min, GP[GLO_KEPT[k]].max);
     song.g[G_PPQN] = (int16_t)clamp(settings_ppqn, GP[G_PPQN].min, GP[G_PPQN].max);
+#if TESSERA_MIDI_ONLY
+    for (k = 0; k < 4u; k++)
+        song.g[G_THRU + k] = (int16_t)clamp(settings_thru[k], GP[G_THRU + k].min, GP[G_THRU + k].max);
+#endif
 }
 /* main loop: a kept value changed (a knob, the editor, a project load): saved 1.5 s after the last change, stopped */
 static void glo_poll(void)
@@ -656,6 +677,22 @@ static void glo_poll(void)
         dirty = 1;
         t = fm1_ms;
     }
+#if TESSERA_MIDI_ONLY
+    for (k = 0; k < 4u; k++)
+        if (song.g[G_THRU + k] != settings_thru[k]) {
+            settings_thru[k] = (uint8_t)song.g[G_THRU + k];
+            dirty = 1;
+            t = fm1_ms;
+        }
+#if MELODEE_USB_HOST && UH_MULTI
+    if (memcmp(settings_devs, uh_mid, sizeof uh_mid)) {   /* (a new device took a port, DEVICES moved one: saved when
+                                                         * stopped, settings_store copies them) */
+        memcpy(settings_devs, uh_mid, sizeof uh_mid);
+        dirty = 1;
+        t = fm1_ms;
+    }
+#endif
+#endif
     if (dirty && fm1_ms - t > 1500u && !song.playing && !seq_counting() && !momentary.active) {
         dirty = 0;
         settings_save();
@@ -965,7 +1002,12 @@ static void persist_boot(void)                    /* before settings_init / pane
                 proj_fetch(i);
     }
     settings_init();                               /* maintenance uses the saved palette */
+#if TESSERA_MIDI_ONLY
+    up_cache_reset();                              /* (Tessera MIDI: no presets, their storage the projects', storage.c;
+                                                    * no boot work for them, which would show before the splash) */
+#else
     up_boot();                                     /* user presets */
+#endif
 #endif
 }
 
@@ -1008,7 +1050,10 @@ static void settings_poll(void)
         return;
 #ifdef FM1_IRQ_TARGET
     /* Live preference edits queue their flash save until audio is idle. */
+#if !TESSERA_MIDI_ONLY                             /* (Tessera MIDI: no sound, and its voices never end: mix_block runs no
+                                                    * envelope, so this would wait for good, #1110; stopped is enough) */
     for(uint32_t k=0;k<NPART;k++)for(uint32_t i=0;i<NVOICE;i++)if(trk[k].v[i].active)return;
+#endif
 #if MELODEE_USB_AUDIO
     if(ua.play_alt || ua.cap_alt)return;
 #endif
