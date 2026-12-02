@@ -1,0 +1,8 @@
+{
+  "version": "3.7.6",
+  "product": "FM-1_837",
+  "pkg": {
+    "dual": "../../firmware/tessera-3.7.6.fwsc",
+    "single": "../../firmware/tessera-3.7.6-1core.fwsc"
+  }
+}
