@@ -575,7 +575,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                "C2 a short note each 1/4 .. 1/32 or each clock pulse, C#2 held while playing (RUN), D2 "
                                "at PLAY (RESET). TRANSPOSE moves all three."),
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_CHORD6
     T_(P_CHRD, "CHORD",
         "One key plays a chord: in the scale (DIA3, DIA7; 2NDS, 4THS, 5THS stacked) or a fixed kind (MAJ, MIN, "
         "7ths, SUS4, POWER, SUS2, 7SUS4, ADD9, MAJ6, 9TH, 11TH, 13TH, MIN9, DIM, AUG, M7B5, 6/9: up to six notes); "

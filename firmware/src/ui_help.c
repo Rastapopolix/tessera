@@ -19,8 +19,8 @@ enum {
     HP_BROWSE_LIST, HP_BROWSE_SOUND, HP_BROWSE_FAV, HP_BROWSE_ENGINE, HP_LIST_SOUND,
     HP_CORD_SRC, HP_CORD_MOD, HP_CORD_DST, HP_CORD_AMT, HP_MX_FROM, HP_MX_TO, HP_MX_MOD, HP_MX_OPEN,
     HP_SV_CLEAR, HP_FORM_CLEAR, HP_QUAD_COL, HP_AWAKE_A, HP_AWAKE_B, HP_POLY_RHY, HP_CONSTEL_SPEED,
-#if TESSERA_MIDI_ONLY
-    HP_CH_STYPE, HP_CH_SINV,                            /* STEPS, OCT- held: a step's chord type, inversion (Tessera MIDI) */
+#if TESS_CHORD6
+    HP_CH_STYPE, HP_CH_SINV,                            /* STEPS, OCT- held: a step's chord type, inversion (8 tracks) */
 #endif
     HP_FMOP,                                            /* FM6's operator pages: FP_R1 .. FP_OP from here */
     HP_FMVOICE = HP_FMOP + FP_OP + 1,                   /* .. the voice's: FP_PR1 .. FP_TRNSP */
@@ -150,7 +150,7 @@ static const help_t HELP_PAGE[HP_COUNT] = {
     H_(HP_MX_MOD, "MATRIX MOD", "Which of the cell's mods, when it has more than one (its number in MODS)."),
     H_(HP_MX_OPEN, "MATRIX OPEN", "OCT+ opens that mod in MODS, to change it."),
     /* GEN, EVOLVE, FORM: the knobs that are no setting */
-#if TESSERA_MIDI_ONLY
+#if TESS_CHORD6
     H_(HP_CH_STYPE, "STEP CHORD TYPE", "The chord type this step's strike plays (any HIT but HOLD, whatever MOVE BY "
                                        "says): AUTO the chord's own, else any CHRD, 9TH or DIM say, on the same root. "
                                        "STEPS, OCT- held."),
@@ -594,7 +594,7 @@ static void help_find(uint32_t k)
     else if (pg->graph == GR_NOTELEN) x = NL[k];
 #if TESS_CH_NOTES
     else if (pg->graph == GR_CHCARDS) x = k == 3u ? TX_CH_ULEN : TX_CH_PROG;
-#if TESSERA_MIDI_ONLY
+#if TESS_CHORD6
     else if (pg->graph == GR_CHSTEPS && chs_layer_on() && (k == 1u || k == 2u)) {
         help_hp(k == 1u ? HP_CH_STYPE : HP_CH_SINV);
         return;

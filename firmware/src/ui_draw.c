@@ -1785,7 +1785,7 @@ static void ch_steps_columns(void)
     fmt_int(v + 1, x < 0 ? -x : x);
     fmt_int(len, (int32_t)n);
     draw_column(0, "STEP", s, "", VAL(0u), (int32_t)at * 1000 / (TESS_CH_SLEN - 1), ICON_AUTO);
-#if TESSERA_MIDI_ONLY
+#if TESS_CHORD6
     if (chs_layer_on()) {                               /* (OCT- held: the step's TYPE and INV) */
         static const char *const INV[4] = {"ROOT", "INV1", "INV2", "INV3"};
         uint32_t q = tessera.ch_sq[tr][at] & TESS_SQ_TYPE, i = (uint32_t)tessera.ch_sq[tr][at] >> TESS_SQ_INV;

@@ -43,15 +43,15 @@ static const char *const N_QUANT[] = {"OFF", "SNAP", "WHITE", "ALL", "MPC", "CHR
 /* chord keys (chord.c): OFF, the diatonic triad / seventh of the track's ROOT and SCALE on the key, fixed shapes */
 static const char *const N_CHRD[] = {"OFF", "DIA3", "DIA7", "MAJ", "MIN", "DOM7", "MAJ7", "MIN7", "SUS4", "POW",
                                             "SUS2", "7SUS4", "ADD9", "MAJ6", "2NDS", "4THS", "5THS"
-#if TESSERA_MIDI_ONLY
+#if TESS_CHORD6
                                             , "9TH", "11TH", "13TH", "MIN9", "DIM", "AUG", "M7B5", "6/9", "USER"
 #endif
-                                            };   /* CH_OFF .. CH_5THS, TM: .. CH_PAL (chord.c; saved: append only) */
+                                            };   /* CH_OFF .. CH_5THS, 8 tracks: .. CH_PAL (chord.c; saved: append only) */
 static const char *const N_VOIC[] = {"CLOSE", "OPEN", "INV1", "INV2", "+OCT"
-#if TESSERA_MIDI_ONLY
+#if TESS_CHORD6
                                      , "DROP2", "DROP3"
 #endif
-                                     };   /* VC_CLOSE .. VC_BASS, TM: .. VC_DROP3 (saved: append only) */
+                                     };   /* VC_CLOSE .. VC_BASS, 8 tracks: .. VC_DROP3 (saved: append only) */
 static const char *const N_VOICE[] = {"POLY", "MONO", "LEG", "UNI"};   /* V_POLY .. V_UNISON */
 static const char *const N_GLMODE[] = {"RATE", "TIME"};
 static const char *const N_PRIO[] = {"LAST", "LOW", "HIGH"};
