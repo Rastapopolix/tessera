@@ -150,6 +150,13 @@ static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with th
 #else
 #define TESS_VERSION_SHOWN MELODEE_VERSION
 #endif
+/* the edition's word under TESSERA (the splash, ABOUT): the FM-1's two builds, Tessera Synth and Tessera MIDI (Theo
+ * 2026-12-03, from 3.8); none in the 8-track builds (Cosmati, Andamento: their own names) */
+#if TESSERA_MIDI_ONLY
+#define TESS_EDITION "MIDI"
+#elif CORE_TRACKS == 4
+#define TESS_EDITION "SYNTH"
+#endif
 #ifndef MELODEE_ORACLE
 #define MELODEE_ORACLE 1         /* ORACLE (eng_oracle.c): two oscillators, Poly-Mod, a 4-pole ladder (after the Prophet-5) */
 #endif

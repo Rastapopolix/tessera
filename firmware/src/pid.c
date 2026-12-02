@@ -535,28 +535,30 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                   "its own."),
     T_(P_SGATE, "PATTERN GATE", "How long each step's note lasts, as a share of the step. Each of the track's 8 "
                                 "patterns keeps its own."),
+#if TESSERA_MIDI_ONLY
+    T_(P_MECHO, "MIDI ECHO", "Repeats each note the track sends, up to 8 times: an echo for any gear. OFF: none."),
+    T_(P_METIME, "ECHO TIME", "The time between the echoes: a part of the beat, 1/32 to 1/4 (T triplet, D dotted), or 10 to 500 ms whatever the tempo."),
+    T_(P_MEFADE, "ECHO FADE", "How much softer each echo is than the one before, in %: 0 keeps them all as loud."),
+    T_(P_MEPIT, "ECHO PITCH", "How far each echo moves, in semitones: 12 climbs an octave a repeat, 0 repeats the note."),
+#endif
     T_(P_VOICE, "VOICE MODE",
         "POLY plays chords; MONO one note at a time; LEG(ATO) one at a time, a note played while one is held "
         "not starting again; UNI stacks detuned voices on one note."),
     T_(P_GLIDE, "GLIDE", "How long a note takes to slide to the next."),
     T_(P_PAN, "PAN", "The track's place from left to right."),
     T_(P_MUTE, "MUTE", "ON silences the track; it keeps playing in time."),
-#if TESSERA_MIDI_ONLY
-    T_(P_MECHO, "MIDI ECHO", "Repeats each note the track sends, up to 8 times: an echo for any gear. OFF: none."),
-    T_(P_METIME, "ECHO TIME", "The time between the echoes: a part of the beat, 1/32 to 1/4 (T triplet, D dotted), or 10 to 500 ms whatever the tempo."),
-    T_(P_MEFADE, "ECHO FADE", "How much softer each echo is than the one before, in %: 0 keeps them all as loud."),
-    T_(P_MEPIT, "ECHO PITCH", "How far each echo moves, in semitones: 12 climbs an octave a repeat, 0 repeats the note."),
-    T_(P_MSTRUM, "STRUM", "Spreads the notes of a chord out, this long apart, like a strummed guitar: a few ms tight, up to ~440 ms a slow roll. OFF: together."),
-    T_(P_MSDIR, "STRUM DIR", "The order of a strum: UP low to high, DOWN high to low, RAND a new order each chord."),
-    T_(P_MVEL, "MIDI VELOCITY", "Every note the track sends at this velocity. 0: as played."),
-    T_(P_MHUMAN, "MIDI HUMAN", "Plays each note a little late (up to 20 ms) and softer or harder (up to 20), at random."),
-#endif
     T_(P_GLMODE, "GLIDE MODE", "RATE: the slide's speed is fixed; TIME: every slide takes the same time, however far."),
     T_(P_PRIO, "NOTE PRIORITY",
         "Which note sounds in MONO when several are held: the last, the lowest or the highest."),
     T_(P_ALLOC, "VOICE ALLOCATION",
         "ROT gives each new note the next free voice; REUSE the free voice last nearest its pitch (smoother glides)."),
     T_(P_DETUNE, "UNISON DETUNE", "How far apart UNI's stacked voices are tuned."),
+#if TESSERA_MIDI_ONLY
+    T_(P_MSTRUM, "STRUM", "Spreads the notes of a chord out, this long apart, like a strummed guitar: a few ms tight, up to ~440 ms a slow roll. OFF: together."),
+    T_(P_MSDIR, "STRUM DIR", "The order of a strum: UP low to high, DOWN high to low, RAND a new order each chord."),
+    T_(P_MVEL, "MIDI VELOCITY", "Every note the track sends at this velocity. 0: as played."),
+    T_(P_MHUMAN, "MIDI HUMAN", "Plays each note a little late (up to 20 ms) and softer or harder (up to 20), at random."),
+#endif
     T_(P_M1SRC, "MOD 1 SOURCE",
         "MOD route 1: what moves the destination (LFO, envelope, velocity, key, random, the controllers)."),
     T_(P_M1DST, "MOD 1 DESTINATION",
@@ -590,10 +592,10 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                               "track, a pitch bend for the rest: set this to the synth's own bend range (most: 2)."),
     T_(P_MNUDGE, "NUDGE", "Everything the track sends goes out this many ms later, or earlier below 0, to line up gear "
                           "that answers late. While a track is earlier, all the other MIDI waits that long instead."),
-    T_(P_MSCURVE, "STRUM CURVE", "How STRUM spaces a chord's notes in its time: 0 evenly, below 0 closer and closer (the strum speeds up), above 0 further and further apart (it slows down)."),
     T_(P_MCLKN, "CLOCK NOTES", "The track also sends the clock as notes on its channel, for a MIDI-to-CV module's gates: "
                                "C2 a short note each 1/4 .. 1/32 or each clock pulse, C#2 held while playing (RUN), D2 "
                                "at PLAY (RESET). TRANSPOSE moves all three."),
+    T_(P_MSCURVE, "STRUM CURVE", "How STRUM spaces a chord's notes in its time: 0 evenly, below 0 closer and closer (the strum speeds up), above 0 further and further apart (it slows down)."),
 #endif
 #if TESS_CHORD6
     T_(P_CHRD, "CHORD",
@@ -673,7 +675,9 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     G_(G_PPQN, 0, "CLOCK PPQN",
         "MIDI clock pulses per beat, for the clock the FM-1 follows and CLOCK OUT. 24 is the MIDI standard; 48 for a "
         "clock that plays twice as fast; 4, 8 or 12 for gear that sends or expects fewer. MIDI IN, OCT- held: KNOB 4."),
+#if !TESSERA_MIDI_ONLY   /* (Tessera MIDI: after THRU, in id order) */
     G_(G_MIDI, 0, "MIDI INPUT", "Which MIDI input plays the tracks: USB or TRS."),
+#endif
 #if TESSERA_MIDI_ONLY
     G_(G_THRU, PID_F_DEVICE, "MIDI THRU", "What comes in on MIDI IN goes out again: TRACK, through the track that hears "
                                           "it (its channel, TRANSPOSE, MIDI FX and PORT: playing a synth from a keyboard "
@@ -686,6 +690,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                               "+BEND, also pitch bend and pressure; ALL, also Program Change. GLO > THRU."),
     G_(G_THRUCH, PID_F_DEVICE, "THRU CHANNEL", "RAW THRU onto one channel, 1 to 16: a keyboard on any channel plays one "
                                                "synth. AS IN: each on its own. GLO > THRU."),
+    G_(G_MIDI, 0, "MIDI INPUT", "Which MIDI input plays the tracks: USB or TRS."),
 #endif
     G_(G_DRUMCH, PID_F_DEVICE, "DRUM MIDI CHANNEL", "The MIDI channel the first drum track listens to and sends on (MIDI OUT). "
                                                     "OFF (the default): it follows ROUT like the other tracks. 10 is General MIDI's drum channel."),
@@ -1275,6 +1280,12 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                       "ratchet, accent and gate; a rest leaves a gap and the note waits. OFF: none. ARP+, "
                                       "ARP SEQ with OCT- held."),
     X_(TX_AR_STEP, "ARP STEP", "Which of the arp's steps ARP SEQ edits."),
+    X_(TX_AR_NOTE, "ARP STEP NOTE", "The step's offset, -24 to +24 semitones, added to the arp's note; all the way left: "
+                                    "REST. ARP SEQ."),
+    X_(TX_AR_RATCH, "ARP STEP RATCHET", "Plays the step's note 1 to 4 times in equal parts of it. ARP SEQ."),
+    X_(TX_AR_ACC, "ARP STEP ACCENT", "ON plays the step's note at full velocity. ARP SEQ."),
+    X_(TX_AR_GATE, "ARP STEP GATE", "The step's note length: AUTO, the arp's GATE; 10 to 100 % of the step; TIE, held "
+                                    "into the next note (a LEGATO synth slides). ARP SEQ, OCT- held."),
 #endif
 #if TESS_MIDI_FX
 #if TESSERA_MIDI_ONLY   /* (Cosmati, the Daisy: one way out, no PORT) */

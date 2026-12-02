@@ -9,7 +9,7 @@ pages around them evolve the phrases, build song forms, pass hits between tracks
 anything.
 
 This manual covers the whole firmware: the step sequencer, the generators, the sounds, the effects, patterns and
-songs. For recipes and tips, see **[RECIPES.md](RECIPES.md)**; every button and combination on one
+songs. **Tessera MIDI**, the build for driving other gear (8 tracks, no sound of its own), has [its own chapter](#tessera-midi). For recipes and tips, see **[RECIPES.md](RECIPES.md)**; every button and combination on one
 sheet, **[CHEATSHEET.md](CHEATSHEET.md)** (and [a printable PDF](docs/cheatsheet/tessera-cheatsheet.pdf)). Every
 setting, with its range and default, is listed in [docs/PARAMETERS.md](docs/PARAMETERS.md). To print this manual or
 read it offline, download it as **[a PDF](docs/manual/tessera-manual.pdf)**.
@@ -46,6 +46,7 @@ would use it, then a table of goals and where to go for each.
 - [Mod shortcut](#mod-shortcut)
 - [What a knob does](#what-a-knob-does)
 - [Menu and settings](#menu-and-settings)
+- [Tessera MIDI](#tessera-midi): the build for driving other gear
 - [Saving and older projects](#saving-and-older-projects)
 - [If something goes wrong](#if-something-goes-wrong)
 - [Glossary](#glossary): the words on the screen, A to Z
@@ -458,6 +459,8 @@ key skips it.
 > **In short:** each track's voice. FM6 for bright, glassy and bell-like sounds, ORACLE for warm analogue pads, brass
 > and basses, TRIO for simple basses and leads, PHYS for plucks, mallets and bowed sounds, DRUM for kits. Browse them
 > with PRESETS; change any of them on EDIT.
+
+*Not in Tessera MIDI: it makes no sound ([Tessera MIDI](#tessera-midi)).*
 
 Tessera has five engines on the device:
 
@@ -2523,6 +2526,8 @@ See the recipe [An LFO for another synth's filter](RECIPES.md#an-lfo-for-another
 
 ### Effects as destinations
 
+*Not in Tessera MIDI: it makes no sound ([Tessera MIDI](#tessera-midi)).*
+
 - **Names:** an effect's third and fourth knobs are named as the effect names them: on a FILTER **FX1 CUT** and
   **FX1 RES**, on an ECHO **FX1 TIM** and **FX1 RPT**. The other effects show RTE and CHR (RATE, CHAR). In Mono the
   short names are CUT1, RES1, and a send effect's S1CT ..
@@ -3061,6 +3066,8 @@ port it is on), **MIDI**, or the step that failed: **RESET FAIL**, **NOT ENABLED
 
 ### Recording the four tracks as separate stems
 
+*Not in Tessera MIDI: it makes no sound ([Tessera MIDI](#tessera-midi)).*
+
 <p><a href="https://youtu.be/ln_0NFFDc2M"><img src="assets/guides/r-stems.png" width="240" alt="Video: Four stems over USB"></a></p> <!-- guide videos -->
 
 > **In short:** set USB OUTPUT to 4 TRACKS and the computer sees **Tessera Out** as a four-channel input, one mono
@@ -3111,6 +3118,126 @@ channels 1 to 4 to one track each. The sample rate is 44.1 kHz; set the project 
 - A track at **SOUND OFF** plays its sound as usual on firmware from before SOUND.
 
 ---
+
+## Tessera MIDI
+
+> **In short:** a second build of Tessera for driving other gear. It makes no sound of its own: every track goes out
+> over MIDI (USB, or the USB host with up to four devices, crow and a grid). In return it has 8 tracks, 32 mods, no
+> voice limit, MIDI effects, routing, scenes and the modular extras. Choose it in the installer; choose the standard
+> build to go back. Same version number, same projects.
+
+Tessera MIDI is the same firmware with the sound engines and effects taken out and the room used for MIDI. The
+sequencer, the generators, the long form (EVOLVE, FORM, ENTRIES, CHAIN, PIECE, LANDSCAPE), ENERGY, harmony and the
+mods all work as this manual describes. What it adds:
+
+- **8 tracks**, four at a time: ALGORITHM picks the track (past T4: tracks 5 to 8); **PRESETS** on HOME picks the bank
+  (right 5-8, left 1-4), on MIDI OUT and MIDI IN too. The header shows the bank.
+- **32 mods** (16 in the standard build) and **no voice limit**: any track can send chords of up to six notes.
+- The 8-track features: the ATLAS genre banks, GEN LANE and RANGE, CHORD USER qualities, chord chops, FOLLOW KICK,
+  ENTRIES across 8 tracks, DROP, and the LFO's SLOPE.
+- The MIDI effects, routing, scenes, drum lanes, crow and grid support below.
+
+Not in Tessera MIDI: the sounds (FM6, ORACLE, TRIO, PHYS, DRUM), the effects and sends, PRESETS' sound browser, the
+voice BUDGET, stems over USB, GENERATE, and SysEx sounds (DX7 voices and banks). The chapters about them carry a
+*Not in Tessera MIDI* note. USB audio still works (a computer or iPad plays through the FM-1), and so does the
+AUDIO CLICK.
+
+### What changes on the panel
+
+| Where | In Tessera MIDI |
+|---|---|
+| A track's name | Its MIDI channel (CH 3, or OFF) where the sound's name was; HOME shows what plays it (STEP, TURING ..) and POLY or MONO |
+| HOME's panel | Each shown track's latest note as a bar at its pitch (lit while it sounds), in place of the waveform |
+| **EDIT** | **VOICE**: POLY or MONO, BEND (your synth's bend range, for microtonal scales) and PRIO |
+| **ENV** | ENV (ATK DEC SUS REL, started by every note) and **ENV CC**: CC number, DEPTH, BASE, SMOOTH |
+| **LFO** | **LFO CC** in place of LFO DEST: the LFO as a CC swinging around BASE |
+| **FX** | The MIDI effects and routing, nine pages (below) |
+| **MENU > MIDI SETUP** | DEVICES, MIDI OUT, MIDI IN, THRU, MONITOR, LOOPBACK, CROW, CROW IN. OCT+ opens it, SELECT turns through them; it reopens on the page you used last |
+| **MIXER** | LEVEL goes out as CC 7 and PAN as CC 10 when you move them |
+| **GLO** | MIXER, PERF, ENTRIES, CHAIN, PIECE, LANDSCAPE, **SCENES** |
+| **SAVE** | PROJECT; hold SAVE to quick-save |
+| **MODS** | Only the destinations that do something over MIDI; ENV and LFO work as sources |
+| MENU > NOTES OUT | ALL by default: the sequencer's notes go out, not only the keys |
+
+**HOME KNOBS** (MENU): each of HOME's four knobs sends a CC, plays one of the track's own controls (GEN A to C, GATE)
+or turns the scenes' **XFADE**. **MENU > MASTER KNOB** plays ENERGY or a MACRO. **MIDI PANIC**: hold STOP, or GLO +
+PLAY while stopped. On STOP every note ends, then All Notes Off.
+
+### FX: the MIDI effects and the routing
+
+Each page is per track. Every one at 0 or OFF leaves the notes as played.
+
+| Page | Knobs | What it does |
+|---|---|---|
+| **ECHO** | ECHO, TIME, FADE, PITCH | Repeats each note up to 8 times, TIME apart (1/32 to 1/4, or ms), each FADE % softer and PITCH semitones apart |
+| **FEEL** | STRUM, DIR, VEL, HUMAN | STRUM spreads a chord's notes (up to 100 ms, up, down or random); VEL sends every note at one velocity; HUMAN plays notes a little late and softer or harder |
+| **VELOCITY** | LOW, HIGH, CURVE | Squeezes every note's velocity into a range |
+| **PITCH** | DOUBLE, VEL, LOW, HIGH | DOUBLE adds a note that many semitones away at VEL % velocity; LOW and HIGH fold notes into a range |
+| **TIMING** | NUDGE, CLOCK, STRUM CURVE | NUDGE moves the track -20 to +20 ms against your other gear; CLOCK sends clock notes on its channel (C2 a clock, C#2 run, D2 reset) for MIDI-to-CV modules |
+| **CHANNELS** | SPREAD, its channels, BASS | SPREAD sends a POLY track's notes over 2 to 8 channels (by chord, or one after another), for a polysynth with a voice per channel; BASS gives the bass note its own channel |
+| **ROUTE** | PORT, SPLIT LOW, HIGH, CH | PORT sends the track to ALL devices or one; SPLIT sends a note range on its own channel. Hold OCT- for a velocity layer: notes that hard or harder on their own channel |
+| **PROGRAM** | PROGRAM, BANK, SUB | A Program Change, sent when the project loads and when you set it. Hold OCT- for one per FORM section (A, B, C) |
+| **MODULAR** | ACC CC, SLIDE CC, FINE, GATE | A step's accent and slide as CCs (127 or 0, just before the note); FINE detunes the track -50 to +50 cents with pitch bend; GATE: PLAYED, TRIG (a 10 ms trigger) or HELD (on until the next note) |
+
+### MIDI SETUP: devices, clock and thru
+
+- **USB HOST** (MENU) on: up to four MIDI devices on a powered hub (DEV 1 to 4), plugged in or out while the others
+  play. Each keeps its number by its ID, over power-off and whichever hub port it is in. **DEVICES**: KNOB k picks
+  DEV k's device; hold OCT- to forget one that is away. PORT, THRU FROM and CLOCK TO show the device's name, and
+  MENU > ABOUT shows each one's name and ID.
+- **MIDI OUT** lists all 8 tracks with their channel and device; its OCT+ sheet sets each track's PORT. **MIDI IN**
+  sets what comes in: the port, the drum channel, the routing and the clock.
+- **MENU > CLOCK TO**: the clock, START and STOP to all devices or one.
+- **THRU**: OFF, TRACK (notes come in through the track that hears them and go out on its channel) or RAW (as they
+  came, to the other devices). FROM picks where from, PASS what passes (notes, CCs, bend, all), CH a new channel.
+- **MONITOR**: the last six MIDI events in and out. **LOOPBACK**: cable MIDI out back into MIDI in and leave the page
+  open to measure the timing.
+- **The CC map**: on MODS, pick a CC mod and hold OCT-: TYPE (CC, 14-bit CC, NRPN, BEND, PRESSURE), its number and
+  channel. To learn one, hold OCT- and move a knob on your gear.
+
+### Drum tracks and lanes
+
+A drum track's 8 lanes (and any track running ATLAS) can each have their own NOTE, channel and NUDGE, CHANCE and
+COND, and their own LEN, DIV, EUCL (with ROT) and RATCH: SEQ > **LANE** and **LANE+** (hold OCT- for COND and
+NUDGE); a black key picks the lane. Extra pads **X1 to X4** (white keys 1 to 4 on LANE) send a step's other notes,
+such as a crash recorded from MIDI IN, for gear with more than 8 pads. All at 0, the grid plays as before.
+
+### Chords and the arp
+
+Chords go up to six notes, with 9TH, 11TH, 13TH, MIN9, DIM, AUG, M7B5 and 6/9; VOIC adds DROP2 and DROP3; SCL >
+CHORD adds SPREAD and BASS. The CHORD generator's STEPS page takes a chord type and an inversion per step, and
+**CHORDS** (PROG USER) writes a progression a chord at a time. The arp has a **FAST** rate past 1/32 (10 to 60 notes a
+second), the modes SHUF, CONV, DIVG, THUMB and PINKY, octaves up to 8, **ARP+** (OCT MODE, RESTART, FROM another
+track's notes, LEN) and **ARP SEQ** (16 steps of offsets, rests, ratchets and accents).
+
+### SCENES: a crossfader
+
+**GLO > SCENES**: KNOB 1 picks scene **A**, KNOB 2 scene **B** (1 to 8), KNOB 3 is **XFADE**. A scene holds every
+track's HOME knob values, MIXER LEVEL and PAN, and ENV CC's and LFO CC's BASE and DEPTH. XFADE moves each value in a
+straight line from A to B and sends it as it changes. To store, rest XFADE at an end and turn the knobs: left stores
+into A, right into B. The white keys jump to a scene. XFADE is also a mod source and can sit on a HOME knob. A loaded
+project sends nothing until XFADE moves.
+
+### crow and a grid over the USB host
+
+- **monome crow** on the powered hub: **CROW** gives its four outputs each a job from a track (PITCH at 1 V per
+  octave, GATE, TRIG, ENV, LFO, MOD, CLOCK or RESET) with SLEW; hold OCT- for RANGE, TRANSPOSE and the reference note.
+  **CROW IN** takes crow's two inputs as CV (the mod sources CROW 1 and 2), GATE or CLOCK. Nothing goes to crow until
+  you set an output, so its own script keeps playing until then.
+- **A 16x8 grid** that speaks monome's grid protocol (such as an OXI One started in its grid mode): with a drum track
+  selected it shows the lanes (a row a lane, a press turns a hit on or off); otherwise all 8 tracks, a row each. A
+  press on a row selects that track; on a step track it adds or takes away a note, and holding a note while pressing a
+  later pad on its row sets its length.
+
+### Projects and going back
+
+- Projects open in both builds. A standard project's sounds are kept unread in Tessera MIDI and saved back, so it
+  plays the same when you go back. Tracks 5 to 8 of a Tessera MIDI project are kept by the standard build and play in
+  Cosmati.
+- Tessera MIDI keeps big projects in the flash the user presets and FM6 voice banks used: once one is saved there,
+  those presets are gone when you go back to the standard build. **Back up with the web editor first.** A project of
+  more than about 38 KB opens only in Tessera MIDI.
+- The web editor's projects and steps work; its sound pages don't apply.
 
 ## Saving and older projects
 
