@@ -497,9 +497,9 @@ static uint8_t fmt_named;        /* the last param_format was a name (F_ENUM, ev
 #if TESSERA_MIDI_ONLY
 /* Tessera MIDI's HOME knobs (core.h P_HK1 ..): each of the four, on each track, sends a CC (its value kept) or is one
  * of the track's own: GEN's KNOB 2..4 (the generator's three; a STEP or ARP track's LEN DIV GATE) or the track's
- * GATE. Defaults CC 74 71 73 72 (cutoff, resonance, attack, release). Pages edit copies (ui_input.c edit_param writes
- * them back) */
-enum { TMK_GENA = 120, TMK_GENB, TMK_GENC, TMK_GATE, TMK_MAX = TMK_GATE };
+ * GATE; or the project's XFADE (GLO > SCENES). Defaults CC 74 71 73 72 (cutoff, resonance, attack, release). Pages
+ * edit copies (ui_input.c edit_param writes them back) */
+enum { TMK_GENA = 120, TMK_GENB, TMK_GENC, TMK_GATE, TMK_XFADE, TMK_MAX = TMK_XFADE };
 #define F_TMKNOB (F_ECHOMS + 1)          /* what a knob does: CC n, GEN A..C, GATE */
 #define F_DLNOTE (F_ECHOMS + 2)          /* a drum lane's NOTE: AUTO, else the note (drum_lanes.c) */
 #define F_DLLEN (F_ECHOMS + 3)           /* .. its LEN: TRACK, else steps */
@@ -514,6 +514,7 @@ static uint32_t crow_src_kind(void);     /* crow.c: 0 none, 1 a track, 2 a mod, 
 static const uint8_t TMK_ASG[4] = {P_HK1, P_HK2, P_HK3, P_HK4};
 static const uint8_t TMK_VAL[4] = {P_HV1, P_HV2, P_HV3, P_HV4};
 static int16_t tmk_cell[4];
+static uint8_t *sc_xfade(void);                         /* scene.c: XFADE (tessera.sc_x) */
 static uint32_t tmk_what(const track_t *t, uint32_t k)
 {
     static const uint8_t DEF[4] = {74, 71, 73, 72};
@@ -521,9 +522,10 @@ static uint32_t tmk_what(const track_t *t, uint32_t k)
     return v ? (uint32_t)v : DEF[k & 3u];
 }
 static uint32_t tmk_value(const track_t *t, uint32_t k) { return ((uint32_t)t->p[TMK_VAL[k & 3u]] & 127u) ^ TMK_XOR; }
-static void tmk_words(char *b, uint32_t what)       /* "CC74", "GEN A", "GATE" */
+static void tmk_words(char *b, uint32_t what)       /* "CC74", "GEN A", "GATE", "XFADE" */
 {
-    if (what >= TMK_GATE) str_cpy(b, "GATE", 8);
+    if (what == TMK_XFADE) str_cpy(b, "XFADE", 8);
+    else if (what >= TMK_GATE) str_cpy(b, "GATE", 8);
     else if (what >= TMK_GENA) {
         str_cpy(b, "GEN A", 8);
         b[4] = (char)('A' + what - TMK_GENA);
@@ -1085,6 +1087,11 @@ static const param_desc_t *tmk_desc(const page_t *pg, uint32_t slot, int16_t **v
     if (what == TMK_GATE) {
         *valp = &TSEL->p[P_SGATE];
         return track_desc(TSEL, P_SGATE);
+    }
+    if (what == TMK_XFADE) {                            /* (the project's: ui_input.c edit_param sets it) */
+        d[k] = (param_desc_t){"XFADE", F_INT, 0, 127, 0, 0, 0};
+        tmk_cell[k] = (int16_t)*sc_xfade();
+        return &d[k];
     }
     if (what >= TMK_GENA) {
         *valp = 0;

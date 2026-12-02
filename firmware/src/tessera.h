@@ -210,6 +210,8 @@ typedef struct {
 /* crow (crow.c; FX > CROW, CROW IN), the project's: all 0 as before, nothing sent to crow. Saved in TSP_CROW */
 #define TESS_CR_OUTS 4u
 #define TESS_SC_N 8u                                /* the scenes (GLO > SCENES, scene.c) */
+#define TESS_SCX_N 6u                               /* .. and each one's other values a track: LEVEL, PAN, ENV CC's and
+                                                     * LFO CC's BASE and DEPTH (scene.c SC_X) */
 enum { CR_OFF, CR_PITCH, CR_GATE, CR_TRIG, CR_ENV, CR_LFO, CR_MOD, CR_CLOCK, CR_RESET, CR_MODES };   /* (saved: append) */
 enum { CR_R_AUTO, CR_R_BI5, CR_R_UNI10, CR_R_UNI5, CR_RANGES };
 enum { CR_IN_OFF, CR_IN_STREAM, CR_IN_GATE, CR_IN_CLOCK, CR_INS };
@@ -379,6 +381,9 @@ typedef struct {
      * B crossfaded by XFADE. sc_b holds B ^ 1 (all 0: A scene 1, B scene 2), sc_set a bit a scene stored. TSP_SCENE */
     uint8_t          sc[TESS_SC_N][TESSERA_TRACKS][4];
     uint8_t          sc_a, sc_b, sc_x, sc_set;
+    uint8_t          sc_ex[TESS_SC_N][TESSERA_TRACKS][TESS_SCX_N];   /* .. each scene's other values (scene.c SC_X, each
+                                                  * + its offset: 0..127), sc_xset a bit a scene that holds them. TSP_SCENEX */
+    uint8_t          sc_xset;
     uint8_t          sc_seen;                    /* scene.c has looked since the project loaded (not saved) */
     uint8_t          cr_sel;                     /* the output FX > CROW shows (its KNOB 1), not saved */
 #endif

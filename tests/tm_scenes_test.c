@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Tessera MIDI's scenes (scene.c, GLO > SCENES): none stored, nothing moves and nothing is saved; a scene first picked
  * takes the HOME knobs as they are; XFADE resting at an end, that scene follows the knobs; XFADE between them moves
- * each CC knob (and GATE) in a straight line, a GEN knob left alone; saved (TSP_SCENE) and read back. Built as
- * Tessera MIDI by tests/run_tests.sh */
+ * each CC knob (and GATE) in a straight line, a GEN knob left alone; saved (TSP_SCENE) and read back. LEVEL, PAN, ENV /
+ * LFO CC BASE and DEPTH the same (TSP_SCENEX); a white key on the page jumps to a scene; XFADE a mod source and a HOME
+ * knob. Built as Tessera MIDI by tests/run_tests.sh */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 #include <stdio.h>
@@ -74,6 +75,48 @@ int main(void)
     hk(0, 0, 77);
     frame();
     CHECK(val(0, 0) == 77u, "  loaded: nothing played until XFADE moves");
+
+    /* the other values: LEVEL and PAN, ENV CC's DEPTH */
+    trk[0].p[P_LEVEL] = 100; trk[0].p[P_PAN] = -20; trk[0].p[P_EDEPTH] = 10;
+    frame();                                            /* (XFADE left: A takes them) */
+    CHECK(tessera.sc_xset & 1u && tessera.sc_ex[0][0][0] == 100u && tessera.sc_ex[0][0][1] == 44u, "LEVEL, PAN into A (%u %u)",
+          tessera.sc_ex[0][0][0], tessera.sc_ex[0][0][1]);
+    set(TX_SC_X, 127);
+    trk[0].p[P_LEVEL] = 40; trk[0].p[P_PAN] = 30; trk[0].p[P_EDEPTH] = -30;
+    frame();
+    set(TX_SC_X, 64);
+    CHECK(trk[0].p[P_LEVEL] == 70 && trk[0].p[P_PAN] == 5 && trk[0].p[P_EDEPTH] == -10,
+          "  XFADE half way: LEVEL %d, PAN %d, ENV DEPTH %d half way", trk[0].p[P_LEVEL], trk[0].p[P_PAN], trk[0].p[P_EDEPTH]);
+    len = pack();
+    memcpy(rec, proj_wire_u.raw, len);
+    memset(tessera.sc_ex, 0, sizeof tessera.sc_ex); tessera.sc_xset = 0;
+    CHECK(len && !load(rec, len) && tsp_seen.at[TSP_SCENEX] && tessera.sc_xset == 5u && tessera.sc_ex[2][0][0] == 40u &&
+          tessera.sc_ex[0][0][3] == 74u, "  saved and read back (TSP_SCENEX)");
+    frame();
+
+    /* the keys: white key 3 is B (scene 3): XFADE to it; white key 5: A becomes 5, XFADE to it */
+    set(TX_SC_X, 64);
+    ui.home = 0; ui.menu = 0;
+    for (ui.page = 0; ui.page < NPAGES && !(PAGES[ui.page].scope == SC_TMTX && PAGES[ui.page].id[0] == TXID_SC_A); ui.page++) {}
+    CHECK(ui.page < NPAGES && sc_keys_on(), "SCENES: its keys are the scenes'");
+    {
+        uint32_t k3 = 0, k5 = 0;
+        for (uint32_t k = 0; k < 27u; k++) if (!key_black(k)) { if (key_place(k) == 2u) k3 = k; if (key_place(k) == 4u) k5 = k; }
+        sc_keys(1u << k3);
+        CHECK(tessera.sc_x == 127u, "  white key 3 (B): XFADE to B");
+        sc_keys(1u << k5);
+        frame();
+        CHECK(tessera.sc_x == 0u && tessera.sc_a == 4u && tessera.sc_set >> 4 & 1u, "  white key 5: A is scene 5, XFADE to it");
+    }
+    /* XFADE as a mod source, and on a HOME knob */
+    set(TX_SC_X, 127);
+    CHECK(cord_src(CS_XFADE, 0) == 32767 && !strcmp(cord_src_name(CS_XFADE), "XFADE"), "XFADE: a mod source, 0..1");
+    trk[0].p[P_HK4] = TMK_XFADE;
+    {
+        char w[8];
+        tmk_words(w, TMK_XFADE);
+        CHECK(!strcmp(w, "XFADE") && tmk_what(&trk[0], 3) == TMK_XFADE, "HOME KNOB 4: XFADE");
+    }
     printf(fails ? "tm scenes test: %d FAILED\n" : "tm scenes test: ok\n", fails);
     return fails != 0;
 }
