@@ -271,7 +271,7 @@ static void fc_track_step(const track_t *t, uint32_t tr)
 static void fc_pc_tick(void)
 {
     uint32_t b = bar_n, bars = fc_bars(), c, tr, ch, sent = 0;
-#if TESSERA_MIDI_ONLY
+#if TESS_MIDI_FX
     uint32_t any = tessera.sec_pc;
     for (tr = 0; tr < TESSERA_TRACKS; tr++) any |= (uint32_t)(tessera.rt[tr].prog_s[0] | tessera.rt[tr].prog_s[1] | tessera.rt[tr].prog_s[2]);
     if (!any || !tessera.fc_form || !song.playing || b % bars) return;
@@ -283,7 +283,7 @@ static void fc_pc_tick(void)
     fchain.pc_sent = (uint8_t)(c + 1u);
     if (settings_midi_out == MIDI_OUT_OFF) return;
     for (tr = 0; tr < TESSERA_TRACKS; tr++) {
-#if TESSERA_MIDI_ONLY
+#if TESS_MIDI_FX
         if (c < 3u && tessera.rt[tr].prog_s[c] && (ch = midi_out_channel(&trk[tr])) != MIDI_OUT_NONE) {
             mo_prog_send(tr, ch, tessera.rt[tr].prog_s[c]);
             continue;

@@ -3615,12 +3615,21 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
     case TX_CH_ODEG: return tessera.ch_odeg[tr];
     case TX_CH_SLEN: return tessera.ch_slen[tr] ? tessera.ch_slen[tr] : (int32_t)TESS_CH_SDEF;
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_MIDI_FX                                        /* (Cosmati, the Daisy: an EXT track's routing) */
     case TX_CH_SPREAD: return tessera.ch_spread[tr];
     case TX_CH_BASS: return tessera.ch_bass[tr];
     case TX_CH_BASSCH: return tessera.ch_bassch[tr];
     case TX_CH_RR: return tessera.ch_rr[tr];
     case TX_CH_RRN: return tessera.ch_rrn[tr] ? tessera.ch_rrn[tr] : (int32_t)TESS_RR_DEF;
+    case TX_RT_SPHI: return 127 - (int32_t)tessera.rt[tr].sp_hi;
+    case TX_RT_PORT: case TX_RT_SPLO: case TX_RT_SPCH: case TX_RT_VLAT: case TX_RT_VLCH: case TX_RT_PROG:
+    case TX_RT_BANKM: case TX_RT_BANKL: case TX_RT_PROGA: case TX_RT_PROGB: case TX_RT_PROGC:
+        return (&tessera.rt[tr].port)[x - TX_RT_PORT];
+    case TX_MD_ACC: case TX_MD_SLIDE: return tessera.md_cc[tr][x - TX_MD_ACC];
+    case TX_MD_FINE: return tessera.md_fine[tr];
+    case TX_MD_GATE: return tessera.md_gate[tr];
+#endif
+#if TESSERA_MIDI_ONLY
     case TX_DL_NOTE: case TX_DL_CH: case TX_DL_LEN: case TX_DL_DIV: case TX_DL_EUCL: case TX_DL_ROT: case TX_DL_CHANCE:
     case TX_DL_RATCH: case TX_DL_COND: case TX_DL_NUDGE: {   /* (the lane picked: drum_lanes.c) */
         const tess_dlane_t *d = &tessera.dl[tr][tessera.dl_sel[tr] % TESS_DL_N];
@@ -3634,19 +3643,12 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
     case TX_AR_FAST: case TX_AR_OCTM: case TX_AR_RESTART: case TX_AR_SRC: case TX_AR_LEN:
         return (&tessera.ar[tr].fast)[x - TX_AR_FAST];
     case TX_AR_STEP: return tessera.ar_sel[tr] % TESS_AS_N + 1;
-    case TX_RT_SPHI: return 127 - (int32_t)tessera.rt[tr].sp_hi;
-    case TX_RT_PORT: case TX_RT_SPLO: case TX_RT_SPCH: case TX_RT_VLAT: case TX_RT_VLCH: case TX_RT_PROG:
-    case TX_RT_BANKM: case TX_RT_BANKL: case TX_RT_PROGA: case TX_RT_PROGB: case TX_RT_PROGC:
-        return (&tessera.rt[tr].port)[x - TX_RT_PORT];
     case TX_CR_OUT: return tessera.cr_sel % TESS_CR_OUTS + 1;   /* (crow's: the project's, whichever track) */
     case TX_CR_MODE: case TX_CR_SRC: case TX_CR_SLEW: case TX_CR_RANGE:
         return (&tessera.crow.o[tessera.cr_sel % TESS_CR_OUTS].mode)[x - TX_CR_MODE];
     case TX_CR_TR: return tessera.crow.o[tessera.cr_sel % TESS_CR_OUTS].tr;
     case TX_CR_REF: return 60 + tessera.crow.ref;
     case TX_CR_IN1: case TX_CR_IN2: return tessera.crow.in[x - TX_CR_IN1];
-    case TX_MD_ACC: case TX_MD_SLIDE: return tessera.md_cc[tr][x - TX_MD_ACC];
-    case TX_MD_FINE: return tessera.md_fine[tr];
-    case TX_MD_GATE: return tessera.md_gate[tr];
     case TX_SC_A: return tessera.sc_a % TESS_SC_N + 1;
     case TX_SC_B: return (tessera.sc_b ^ 1u) % TESS_SC_N + 1;
     case TX_SC_X: return tessera.sc_x;
@@ -3881,12 +3883,24 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
     case TX_CH_ODEG: tessera.ch_odeg[tr] = (uint8_t)tess_clampi(v, 0, 1); return;
     case TX_CH_SLEN: tessera.ch_slen[tr] = (uint8_t)tess_clampi(v, 1, TESS_CH_SLEN); return;
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_MIDI_FX                                        /* (Cosmati, the Daisy: an EXT track's routing) */
     case TX_CH_SPREAD: tessera.ch_spread[tr] = (uint8_t)tess_clampi(v, 0, 3); return;
     case TX_CH_BASS: tessera.ch_bass[tr] = (uint8_t)tess_clampi(v, 0, 2); return;
     case TX_CH_BASSCH: tessera.ch_bassch[tr] = (uint8_t)tess_clampi(v, 0, 16); return;
     case TX_CH_RR: tessera.ch_rr[tr] = (uint8_t)tess_clampi(v, 0, TESS_RR_ROUND); return;
     case TX_CH_RRN: tessera.ch_rrn[tr] = (uint8_t)tess_clampi(v, 2, 8); return;
+    case TX_RT_SPHI: tessera.rt[tr].sp_hi = (uint8_t)(127 - tess_clampi(v, 0, 127)); return;
+    case TX_RT_PORT: case TX_RT_SPLO: case TX_RT_SPCH: case TX_RT_VLAT: case TX_RT_VLCH: case TX_RT_PROG:
+    case TX_RT_BANKM: case TX_RT_BANKL: case TX_RT_PROGA: case TX_RT_PROGB: case TX_RT_PROGC: {
+        static const uint8_t HI[12] = {TESS_RT_PORTS, 127, 127, 16, 127, 16, 128, 128, 128, 128, 128, 128};
+        (&tessera.rt[tr].port)[x - TX_RT_PORT] = (uint8_t)tess_clampi(v, 0, HI[x - TX_RT_PORT]);
+        return;
+    }
+    case TX_MD_ACC: case TX_MD_SLIDE: tessera.md_cc[tr][x - TX_MD_ACC] = (uint8_t)tess_clampi(v, 0, 119); return;
+    case TX_MD_FINE: tessera.md_fine[tr] = (int8_t)tess_clampi(v, -50, 50); return;
+    case TX_MD_GATE: tessera.md_gate[tr] = (uint8_t)tess_clampi(v, 0, 2); return;
+#endif
+#if TESSERA_MIDI_ONLY
     case TX_DL_NOTE: case TX_DL_CH: case TX_DL_LEN: case TX_DL_DIV: case TX_DL_EUCL: case TX_DL_ROT: case TX_DL_CHANCE:
     case TX_DL_RATCH: case TX_DL_COND: case TX_DL_NUDGE: {
         tess_dlane_t *d = &tessera.dl[tr][tessera.dl_sel[tr] % TESS_DL_N];
@@ -3912,13 +3926,6 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
         return;
     }
     case TX_AR_STEP: tessera.ar_sel[tr] = (uint8_t)(tess_clampi(v, 1, TESS_AS_N) - 1); return;
-    case TX_RT_SPHI: tessera.rt[tr].sp_hi = (uint8_t)(127 - tess_clampi(v, 0, 127)); return;
-    case TX_RT_PORT: case TX_RT_SPLO: case TX_RT_SPCH: case TX_RT_VLAT: case TX_RT_VLCH: case TX_RT_PROG:
-    case TX_RT_BANKM: case TX_RT_BANKL: case TX_RT_PROGA: case TX_RT_PROGB: case TX_RT_PROGC: {
-        static const uint8_t HI[12] = {TESS_RT_PORTS, 127, 127, 16, 127, 16, 128, 128, 128, 128, 128, 128};
-        (&tessera.rt[tr].port)[x - TX_RT_PORT] = (uint8_t)tess_clampi(v, 0, HI[x - TX_RT_PORT]);
-        return;
-    }
     case TX_CR_OUT: tessera.cr_sel = (uint8_t)(tess_clampi(v, 1, TESS_CR_OUTS) - 1); return;
     case TX_CR_MODE: case TX_CR_SRC: case TX_CR_SLEW: case TX_CR_RANGE: case TX_CR_TR: {
         tess_crout_t *c = &tessera.crow.o[tessera.cr_sel % TESS_CR_OUTS];
@@ -3932,9 +3939,6 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
     }
     case TX_CR_REF: tessera.crow.ref = (int8_t)(tess_clampi(v, 0, 127) - 60); return;
     case TX_CR_IN1: case TX_CR_IN2: tessera.crow.in[x - TX_CR_IN1] = (uint8_t)tess_clampi(v, 0, CR_INS - 1); return;
-    case TX_MD_ACC: case TX_MD_SLIDE: tessera.md_cc[tr][x - TX_MD_ACC] = (uint8_t)tess_clampi(v, 0, 119); return;
-    case TX_MD_FINE: tessera.md_fine[tr] = (int8_t)tess_clampi(v, -50, 50); return;
-    case TX_MD_GATE: tessera.md_gate[tr] = (uint8_t)tess_clampi(v, 0, 2); return;
     case TX_SC_A: tessera.sc_a = (uint8_t)(tess_clampi(v, 1, TESS_SC_N) - 1); return;   /* (scene.c plays them) */
     case TX_SC_B: tessera.sc_b = (uint8_t)((tess_clampi(v, 1, TESS_SC_N) - 1) ^ 1); return;
     case TX_SC_X: tessera.sc_x = (uint8_t)tess_clampi(v, 0, 127); return;

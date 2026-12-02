@@ -235,8 +235,8 @@ static void ext_fx(void)
         song.sel = 2; pages[1] += mfx_page(i) && page_visible(i);
     }
     song.sel = 0;
-    if (pages[0] != 5u || pages[1]) printf("  pages %u %u\n", (unsigned)pages[0], (unsigned)pages[1]);
-    check(pages[0] == 5u && !pages[1], "EXT FX: ECHO, FEEL, VELOCITY, PITCH, TIMING on the EXT track only");
+    if (pages[0] != 11u || pages[1]) printf("  pages %u %u\n", (unsigned)pages[0], (unsigned)pages[1]);
+    check(pages[0] == 11u && !pages[1], "EXT FX: ECHO .. TIMING, CHANNELS .. MODULAR on the EXT track only");
     t->p[P_MECHO] = u->p[P_MECHO] = 2; t->p[P_METIME] = u->p[P_METIME] = 8;   /* (2 repeats 10 ms apart) */
     t->p[P_MEPIT] = 4; t->p[P_MDBL] = -12;
     midi_out_seq = 1;
@@ -275,6 +275,56 @@ static void ext_fx(void)
 #endif
 }
 
+/* an EXT track's routing (TX_*: SPLIT, VEL LAYER, CHANNELS ROUND, PROGRAM, MODULAR's ACC CC and GATE TRIG): the
+ * channels its notes go out on, the Program Change, the CC before the first note, each note's off 10 ms on; saved */
+static void ext_route(void)
+{
+    double pk = 0, ms = 0;
+    uint32_t i, rate = tess_core_rate(), na, nb;
+    track_t *t = &trk[1];
+    tess_core_boot();
+    tess_core_transport(0);
+    for (i = 0; i < NTRK; i++) trk[i].p[P_MUTE] = i != 1u;
+    engine_load_of(t, ENGI_EXT, 0);
+    tessera_param_set(1, TX_RT_SPLO, 72); tessera_param_set(1, TX_RT_SPCH, 5);
+    tessera_param_set(1, TX_RT_VLAT, 120); tessera_param_set(1, TX_RT_VLCH, 7);
+    tessera_param_set(1, TX_CH_RR, TESS_RR_ROUND); tessera_param_set(1, TX_CH_RRN, 3);
+    tessera_param_set(1, TX_RT_PROG, 10); tessera_param_set(1, TX_MD_ACC, 20); tessera_param_set(1, TX_MD_GATE, 1);
+#ifdef TESS_PLUGIN_IO
+    {
+        uint32_t pkt, fr, got = 0, offs = 0, bad = 0;
+        play(rate / 8u, &pk, &ms);
+        while (tess_core_midi_out(&pkt, &fr)) {}
+        play(rate / 2u, &pk, &ms);                /* (PROGRAM: once the knob rests) */
+        midi_out_seq = 1;
+        trk_note_on(t, 60, 100); trk_note_on(t, 62, 100); trk_note_on(t, 74, 100); trk_note_on(t, 64, 125);
+        midi_out_seq = 0;
+        play(rate / 8u, &pk, &ms);
+        trk_note_off(t, 60); trk_note_off(t, 62); trk_note_off(t, 74); trk_note_off(t, 64);
+        play(rate / 8u, &pk, &ms);
+        while (tess_core_midi_out(&pkt, &fr)) {
+            uint32_t st = pkt >> 8 & 0xF0u, ch = pkt >> 8 & 15u, n = pkt >> 16 & 0x7Fu, v = pkt >> 24;
+            if (st == 0xC0u) got |= (ch == 1u && n == 9u) << 0;
+            else if (st == 0xB0u) got |= (ch == 1u && n == 20u && !v && !(got & 0x3Cu)) << 1;   /* (before the notes) */
+            else if (st == 0x90u && v) {
+                got |= (n == 60u && ch == 1u) << 2 | (n == 62u && ch == 2u) << 3 | (n == 74u && ch == 4u) << 4 |
+                       (n == 64u && ch == 6u) << 5;
+                bad += n != 60u && n != 62u && n != 74u && n != 64u;
+            } else if (st == 0x80u || st == 0x90u) offs++;
+        }
+        if (got != 63u || offs != 4u || bad) printf("  route %02X offs %u bad %u\n", (unsigned)got, (unsigned)offs, (unsigned)bad);
+        check(got == 63u && offs == 4u && !bad, "EXT ROUTE: PROGRAM, ACC CC first, ROUND, SPLIT, VEL LAYER; TRIG's offs");
+    }
+#endif
+    na = tess_core_save(tsp_a, sizeof tsp_a);
+    tess_core_boot();
+    nb = !tess_core_load(tsp_a, na) ? tess_core_save(tsp_b, sizeof tsp_b) : 0;
+    check(tessera_param_get(1, TX_RT_SPHI) == 127 && tessera_param_get(1, TX_RT_SPCH) == 5 &&
+          tessera_param_get(1, TX_CH_RRN) == 3 && tessera_param_get(1, TX_MD_GATE) == 1 &&
+          tessera_param_get(1, TX_RT_PROG) == 10 && na && nb == na && !memcmp(tsp_a, tsp_b, na),
+          "EXT ROUTE: saved and loaded as it was");
+}
+
 int main(void)
 {
     printf("engines_extra: rate %u\n", (unsigned)tess_core_rate());
@@ -294,6 +344,7 @@ int main(void)
     one("DRUM SID DIGI", 3, ENGI_DRUM, 3, 38);
     ext();
     ext_fx();
+    ext_route();
     printf(fails ? "engines_extra: %d FAILED\n" : "engines_extra: all passed\n", fails);
     return fails != 0;
 }
