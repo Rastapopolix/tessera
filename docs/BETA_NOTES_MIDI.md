@@ -90,6 +90,9 @@ the steps, what you expected and what happened).
 - NEW > ROLES shows only the roles (DRUMS, BASS, CHORDS, LEAD, PAD), no sound names.
 
 ## New in tm11
+- Device ports: each USB device keeps its DEV 1 to 4 by its ID, over power-off and whichever hub port it is in. FX > DEVICES swaps two or forgets one; PORT, THRU FROM and CLOCK TO show the device's name, and MIDI OUT shows each track's device (its OCT+ sheet sets each track's PORT).
+- Every FX page shows its place (1/15 to 15/15) in the header, and the footer tabs read MOUT, MIN and CRIN.
+- NEW > ROLES reaches tracks 5 to 8: PRESETS picks the bank, as on HOME.
 - A grid over the USB host: a 16x8 grid that speaks monome's grid protocol, such as an OXI One started in its grid mode. Plug it into the FM-1's hub and turn USB HOST on; MENU > ABOUT shows "DEV n GRID". It works beside crow and your MIDI devices.
 - With a drum track selected the grid shows its lanes: a row a lane (KICK at the top), a column a step of the page you are on. A press turns that lane's hit on or off. Hits are lit, accents brighter, the playing step a dim column.
 - With any other track selected it shows all 8 tracks: a row a track, a column a step of the page each plays. On a step track a press adds a note (the last note you played or set) or takes the whole note away; ties show dimmer. Drum tracks show their steps with hits, generators the steps they played on their last pass (both read only). A muted track is dim.
