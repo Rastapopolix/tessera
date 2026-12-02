@@ -32,7 +32,7 @@ ESC = {"\\\"": "\"", "\\\\": "\\", "\\'": "'", "\\n": "\n"}
 # A flag not listed here stops the script: add it with the FM-1's value
 FM1 = {"TESSERA_MIDI_ONLY": 0, "TESS_MIDI_FX": 0, "MELODEE_EXT": 0, "CORE_TRACKS": 4, "TESS_LFO_SLOPE": 0,
        "TESS_ATLAS_BANKS": 0, "TESS_FLOURISH": 0, "TESS_GEN_FIT": 0, "TESS_CH_NOTES": 0, "TESS_CH_CARDS": 0,
-       "TESS_CHORD6": 0, "TESS_ARP_X": 0, "TESS_DLANES": 0, "TESS_BUS_CD": 0, "TESS_DUB": 0}
+       "TESS_CHORD6": 0, "TESS_CH_SQ": 0, "TESS_ARP_X": 0, "TESS_DLANES": 0, "TESS_BUS_CD": 0, "TESS_DUB": 0}
 
 
 def fm1_lines(body):
