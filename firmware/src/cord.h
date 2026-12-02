@@ -192,7 +192,10 @@ enum {
 #if TESSERA_MIDI_ONLY
     CS_CROW1 = 40, CS_CROW2,      /* (Tessera MIDI) crow's inputs 1, 2 (crow.c: FX > CROW IN), the project's: CV -5..5 V
                                    * as -1..1, GATE / CLOCK 0 / 1 */
-    CS_XFADE,                     /* (Tessera MIDI) GLO > SCENES' XFADE, 0 (A) .. 1 (B), the project's (scene.c) */
+#endif
+#if TESS_MIDI_FX
+    CS_XFADE = 42,                /* (Tessera MIDI; Cosmati, the Daisy) SCENES' XFADE, 0 (A) .. 1 (B), the project's
+                                   * (scene.c); 40-41 CROW 1, 2 (Tessera MIDI's) */
 #endif
     CS_N
 };

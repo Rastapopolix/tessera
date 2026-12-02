@@ -406,9 +406,13 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_CR_IN1] = PE("IN 1", TX_N_CRIN, 0),
     [TX_CR_IN2] = PE("IN 2", TX_N_CRIN, 0),
     [TX_DX_IN] = PD("IN", F_DXIN, 0, 127, 0),
+#endif
+#if TESS_MIDI_FX
     [TX_SC_A] = PD("A", F_INT, 1, TESS_SC_N, 1),
     [TX_SC_B] = PD("B", F_INT, 1, TESS_SC_N, 2),
     [TX_SC_X] = PD("XFADE", F_INT, 0, 127, 0),
+#endif
+#if TESSERA_MIDI_ONLY
     [TX_AR_NOTE] = PD("NOTE", F_ARNOTE, TESS_AS_REST, 24, 0),
     [TX_AR_RATCH] = PE("RATCH", TX_N_ARRAT, 0),
     [TX_AR_ACC] = PE("ACC", TX_N_ARACC, 0),
@@ -511,28 +515,30 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                   "its own."),
     T_(P_SGATE, "PATTERN GATE", "How long each step's note lasts, as a share of the step. Each of the track's 8 "
                                 "patterns keeps its own."),
+#if TESSERA_MIDI_ONLY
+    T_(P_MECHO, "MIDI ECHO", "Repeats each note the track sends, up to 8 times: an echo for any gear. OFF: none."),
+    T_(P_METIME, "ECHO TIME", "The time between the echoes: a part of the beat, 1/32 to 1/4 (T triplet, D dotted), or 10 to 500 ms whatever the tempo."),
+    T_(P_MEFADE, "ECHO FADE", "How much softer each echo is than the one before, in %: 0 keeps them all as loud."),
+    T_(P_MEPIT, "ECHO PITCH", "How far each echo moves, in semitones: 12 climbs an octave a repeat, 0 repeats the note."),
+#endif
     T_(P_VOICE, "VOICE MODE",
         "POLY plays chords; MONO one note at a time; LEG(ATO) one at a time, a note played while one is held "
         "not starting again; UNI stacks detuned voices on one note."),
     T_(P_GLIDE, "GLIDE", "How long a note takes to slide to the next."),
     T_(P_PAN, "PAN", "The track's place from left to right."),
     T_(P_MUTE, "MUTE", "ON silences the track; it keeps playing in time."),
-#if TESSERA_MIDI_ONLY
-    T_(P_MECHO, "MIDI ECHO", "Repeats each note the track sends, up to 8 times: an echo for any gear. OFF: none."),
-    T_(P_METIME, "ECHO TIME", "The time between the echoes: a part of the beat, 1/32 to 1/4 (T triplet, D dotted), or 10 to 500 ms whatever the tempo."),
-    T_(P_MEFADE, "ECHO FADE", "How much softer each echo is than the one before, in %: 0 keeps them all as loud."),
-    T_(P_MEPIT, "ECHO PITCH", "How far each echo moves, in semitones: 12 climbs an octave a repeat, 0 repeats the note."),
-    T_(P_MSTRUM, "STRUM", "Spreads the notes of a chord out, this long apart, like a strummed guitar: a few ms tight, up to ~440 ms a slow roll. OFF: together."),
-    T_(P_MSDIR, "STRUM DIR", "The order of a strum: UP low to high, DOWN high to low, RAND a new order each chord."),
-    T_(P_MVEL, "MIDI VELOCITY", "Every note the track sends at this velocity. 0: as played."),
-    T_(P_MHUMAN, "MIDI HUMAN", "Plays each note a little late (up to 20 ms) and softer or harder (up to 20), at random."),
-#endif
     T_(P_GLMODE, "GLIDE MODE", "RATE: the slide's speed is fixed; TIME: every slide takes the same time, however far."),
     T_(P_PRIO, "NOTE PRIORITY",
         "Which note sounds in MONO when several are held: the last, the lowest or the highest."),
     T_(P_ALLOC, "VOICE ALLOCATION",
         "ROT gives each new note the next free voice; REUSE the free voice last nearest its pitch (smoother glides)."),
     T_(P_DETUNE, "UNISON DETUNE", "How far apart UNI's stacked voices are tuned."),
+#if TESSERA_MIDI_ONLY
+    T_(P_MSTRUM, "STRUM", "Spreads the notes of a chord out, this long apart, like a strummed guitar: a few ms tight, up to ~440 ms a slow roll. OFF: together."),
+    T_(P_MSDIR, "STRUM DIR", "The order of a strum: UP low to high, DOWN high to low, RAND a new order each chord."),
+    T_(P_MVEL, "MIDI VELOCITY", "Every note the track sends at this velocity. 0: as played."),
+    T_(P_MHUMAN, "MIDI HUMAN", "Plays each note a little late (up to 20 ms) and softer or harder (up to 20), at random."),
+#endif
     T_(P_M1SRC, "MOD 1 SOURCE",
         "MOD route 1: what moves the destination (LFO, envelope, velocity, key, random, the controllers)."),
     T_(P_M1DST, "MOD 1 DESTINATION",
@@ -566,10 +572,10 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                               "track, a pitch bend for the rest: set this to the synth's own bend range (most: 2)."),
     T_(P_MNUDGE, "NUDGE", "Everything the track sends goes out this many ms later, or earlier below 0, to line up gear "
                           "that answers late. While a track is earlier, all the other MIDI waits that long instead."),
-    T_(P_MSCURVE, "STRUM CURVE", "How STRUM spaces a chord's notes in its time: 0 evenly, below 0 closer and closer (the strum speeds up), above 0 further and further apart (it slows down)."),
     T_(P_MCLKN, "CLOCK NOTES", "The track also sends the clock as notes on its channel, for a MIDI-to-CV module's gates: "
                                "C2 a short note each 1/4 .. 1/32 or each clock pulse, C#2 held while playing (RUN), D2 "
                                "at PLAY (RESET). TRANSPOSE moves all three."),
+    T_(P_MSCURVE, "STRUM CURVE", "How STRUM spaces a chord's notes in its time: 0 evenly, below 0 closer and closer (the strum speeds up), above 0 further and further apart (it slows down)."),
 #endif
 #if TESSERA_MIDI_ONLY
     T_(P_CHRD, "CHORD",
@@ -649,7 +655,9 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     G_(G_PPQN, 0, "CLOCK PPQN",
         "MIDI clock pulses per beat, for the clock the FM-1 follows and CLOCK OUT. 24 is the MIDI standard; 48 for a "
         "clock that plays twice as fast; 4, 8 or 12 for gear that sends or expects fewer. MIDI IN, OCT- held: KNOB 4."),
+#if !TESSERA_MIDI_ONLY   /* (Tessera MIDI: after THRU, in id order) */
     G_(G_MIDI, 0, "MIDI INPUT", "Which MIDI input plays the tracks: USB or TRS."),
+#endif
 #if TESSERA_MIDI_ONLY
     G_(G_THRU, PID_F_DEVICE, "MIDI THRU", "What comes in on MIDI IN goes out again: TRACK, through the track that hears "
                                           "it (its channel, TRANSPOSE, MIDI FX and PORT: playing a synth from a keyboard "
@@ -662,6 +670,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                               "+BEND, also pitch bend and pressure; ALL, also Program Change. GLO > THRU."),
     G_(G_THRUCH, PID_F_DEVICE, "THRU CHANNEL", "RAW THRU onto one channel, 1 to 16: a keyboard on any channel plays one "
                                                "synth. AS IN: each on its own. GLO > THRU."),
+    G_(G_MIDI, 0, "MIDI INPUT", "Which MIDI input plays the tracks: USB or TRS."),
 #endif
     G_(G_DRUMCH, PID_F_DEVICE, "DRUM MIDI CHANNEL", "The MIDI channel the first drum track listens to and sends on (MIDI OUT). "
                                                     "OFF (the default): it follows ROUT like the other tracks. 10 is General MIDI's drum channel."),
@@ -1245,6 +1254,12 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                       "ratchet, accent and gate; a rest leaves a gap and the note waits. OFF: none. ARP+, "
                                       "ARP SEQ with OCT- held."),
     X_(TX_AR_STEP, "ARP STEP", "Which of the arp's steps ARP SEQ edits."),
+    X_(TX_AR_NOTE, "ARP STEP NOTE", "The step's offset, -24 to +24 semitones, added to the arp's note; all the way left: "
+                                    "REST. ARP SEQ."),
+    X_(TX_AR_RATCH, "ARP STEP RATCHET", "Plays the step's note 1 to 4 times in equal parts of it. ARP SEQ."),
+    X_(TX_AR_ACC, "ARP STEP ACCENT", "ON plays the step's note at full velocity. ARP SEQ."),
+    X_(TX_AR_GATE, "ARP STEP GATE", "The step's note length: AUTO, the arp's GATE; 10 to 100 % of the step; TIE, held "
+                                    "into the next note (a LEGATO synth slides). ARP SEQ, OCT- held."),
 #endif
 #if TESS_MIDI_FX
 #if TESSERA_MIDI_ONLY   /* (Cosmati, the Daisy: one way out, no PORT) */
@@ -1298,14 +1313,23 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_DX_IN, "EXTRA PAD IN", "On a drum or ATLAS track, an extra pad X1 to X4 (SEQ > LANE, white keys 1 to 4): the "
                                  "note in the steps it catches, beside the 8 lanes (a crash, another pad recorded from "
                                  "MIDI IN). It goes out as NOTE (AUTO: the same) on CH. OFF: none."),
+#endif
+#if TESS_MIDI_FX
+#if TESSERA_MIDI_ONLY
     X_(TX_SC_A, "SCENE A", "The scene at XFADE's left end, 1 to 8: every track's four HOME knob values (a CC's value or "
                            "GATE). With XFADE all the way left, turning a HOME knob stores it in A. GLO > SCENES."),
     X_(TX_SC_B, "SCENE B", "The scene at XFADE's right end, 1 to 8; with XFADE all the way right, turning a HOME knob "
                            "stores it in B. GLO > SCENES."),
     X_(TX_SC_X, "XFADE", "Crossfades every track's HOME knobs from scene A (0) to scene B (127), sending each CC as it "
                          "moves, as a crossfader between two mixes. GLO > SCENES."),
+#else
+    X_(TX_SC_A, "SCENE A", "The scene at XFADE's left end, 1 to 8: every track's LEVEL, PAN and SEND 1 to 3, and the "
+                           "four MACROs. With XFADE all the way left, what you set there goes into A. SCENES."),
+    X_(TX_SC_B, "SCENE B", "The scene at XFADE's right end, 1 to 8; with XFADE all the way right, what you set there "
+                           "goes into B. SCENES."),
+    X_(TX_SC_X, "XFADE", "Crossfades every track's LEVEL, PAN and sends and the four MACROs from scene A (0) to scene "
+                         "B (127), as a crossfader between two mixes; a mod source too. SCENES."),
 #endif
-#if TESS_MIDI_FX
     X_(TX_MD_ACC, "ACCENT CC", "A CC that tells the track's accents apart: 127 just before an accented step's note, 0 "
                                "before the others (sent when it changes), for an accent input through a MIDI-to-CV "
                                "module. OFF: none. FX > MODULAR."),
@@ -1320,14 +1344,6 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                 "10 ms each, for an envelope or drum module that wants a trigger. HELD: until the "
                                 "track's next note, a gate always open between notes (LEGATO or UNISON: the next note "
                                 "first, so the gear glides). FX > MODULAR."),
-#endif
-#if TESSERA_MIDI_ONLY
-    X_(TX_AR_NOTE, "ARP STEP NOTE", "The step's offset, -24 to +24 semitones, added to the arp's note; all the way left: "
-                                    "REST. ARP SEQ."),
-    X_(TX_AR_RATCH, "ARP STEP RATCHET", "Plays the step's note 1 to 4 times in equal parts of it. ARP SEQ."),
-    X_(TX_AR_ACC, "ARP STEP ACCENT", "ON plays the step's note at full velocity. ARP SEQ."),
-    X_(TX_AR_GATE, "ARP STEP GATE", "The step's note length: AUTO, the arp's GATE; 10 to 100 % of the step; TIE, held "
-                                    "into the next note (a LEGATO synth slides). ARP SEQ, OCT- held."),
 #endif
 #undef FC_KEY_TEXT
 #undef QD_MOVE_TEXT
@@ -1375,6 +1391,7 @@ const pid_entry_t *pid_find(uint32_t pid)
 
 #if TESS_MIDI_FX
 _Static_assert(TXID_CH_RR == TX_CH_RR && TXID_CH_RRN == TX_CH_RRN, "FX > CHANNELS: its ids (params.c)");
+_Static_assert(TXID_SC_A == TX_SC_A && TXID_SC_B == TX_SC_B && TXID_SC_X == TX_SC_X, "SCENES: their ids (params.c)");
 _Static_assert(TXID_RT_PORT == TX_RT_PORT && TXID_RT_SPCH == TX_RT_SPCH && TXID_RT_PROG == TX_RT_PROG &&
                TXID_RT_BANKL == TX_RT_BANKL && TXID_RT_SPLO == TX_RT_SPLO && TXID_RT_SPHI == TX_RT_SPHI &&
                TXID_RT_BANKM == TX_RT_BANKM, "ROUTE, PROGRAM: their ids (params.c)");
@@ -1392,7 +1409,6 @@ static int dx_on(void) { return song.sel < TESSERA_TRACKS && tessera.dl_sel[song
 _Static_assert(TXID_CR_OUT == TX_CR_OUT && TXID_CR_MODE == TX_CR_MODE && TXID_CR_SRC == TX_CR_SRC &&
                TXID_CR_SLEW == TX_CR_SLEW && TXID_CR_IN1 == TX_CR_IN1 && TXID_CR_IN2 == TX_CR_IN2,
                "CROW, CROW IN: their ids (params.c)");
-_Static_assert(TXID_SC_A == TX_SC_A && TXID_SC_B == TX_SC_B && TXID_SC_X == TX_SC_X, "SCENES: their ids (params.c)");
 static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc) */
 {
     if (pg->scope == SC_TMTX && (pg->id[0] == TX_DL_NOTE || pg->id[0] == TX_DL_EUCL) && dx_on())   /* (an extra pad:

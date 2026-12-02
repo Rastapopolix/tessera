@@ -1,0 +1,35 @@
+**Tessera 3.8** follows [Tessera 3.7.6](https://github.com/Rastapopolix/tessera/releases/tag/v3.7.6) and comes in two builds: the standard one you know, and **Tessera MIDI**, a new build that turns the FM-1 into a sequencer for your other gear. Same version, same projects, one installer. Everything in the [3.7](https://github.com/Rastapopolix/tessera/releases/tag/v3.7) to [3.7.6](https://github.com/Rastapopolix/tessera/releases/tag/v3.7.6) notes still applies.
+
+### 🎛️ Tessera MIDI
+A second build for driving synths, drum machines and modulars. It makes no sound of its own: every track goes out over MIDI, on USB or through the USB host. In return it gets room for things the standard build has no space for. Choose **Tessera MIDI** in the installer; choose the standard build to go back. The manual has [a chapter on it](https://rastapopolix.github.io/tessera/manual/#tessera-midi).
+
+* **8 tracks**, four at a time (PRESETS on HOME picks 1-4 or 5-8), **32 mods**, and **no voice limit**: chords of up to six notes on any track.
+* **The 8-track features**: the ATLAS genre banks, GEN LANE and RANGE, CHORD USER qualities, chord chops, FOLLOW KICK, ENTRIES across 8 tracks with a grid you set by hand, DROP, and the LFO's SLOPE.
+* **MIDI effects** on FX, per track: ECHO, FEEL (strum, fixed velocity, humanise), VELOCITY and PITCH ranges with a DOUBLE note, TIMING (NUDGE -20 to +20 ms, clock notes for MIDI-to-CV modules).
+* **Routing**: CHANNELS spreads a polysynth's notes over several channels; ROUTE sends a track to one device, a SPLIT range or a velocity layer to their own channels; PROGRAM sends a Program Change at load and one for each FORM section.
+* **The USB host**: up to four devices on a powered hub, each keeping its number by its ID (MIDI SETUP > DEVICES), with CLOCK TO, THRU (TRACK or RAW), a MIDI MONITOR and a LOOPBACK timing check.
+* **For modulars**: monome crow over the USB host (four outputs as pitch, gates, triggers, envelopes, LFOs, clock; two inputs as CV, gate or clock), and FX > MODULAR (accent and slide as CCs, FINE tune, GATE as played, trigger or held). A 16x8 monome-style grid (such as an OXI One in grid mode) shows a drum track's lanes or all 8 tracks.
+* **SCENES**: GLO > SCENES crossfades every track's HOME knobs, level, pan and CC envelopes between two of eight scenes; XFADE is also a mod source and a HOME knob.
+* **Drum lanes**: each lane of a drum track (or any ATLAS track) with its own note, channel, NUDGE, length and Euclid, plus four extra pads.
+* **ENV CC and LFO CC**: each track's envelope and LFO as CCs; MIXER's LEVEL and PAN go out as CC 7 and 10.
+* **HOME** shows each track's notes where the waveform was; **MIDI PANIC**: hold STOP.
+
+### 🔊 Sound (standard build)
+* **ORACLE doesn't click on a fast sub bass**: its amp envelope takes at least 2 ms to rise and about 3 ms to fall.
+* **A voice taken by BUDGET fades over about 3 ms** instead of one block, so a low BUDGET no longer clicks on every note. Quiet tails end sooner while the voices are nearly all in use, and the FM-1 does less work when nothing is sounding.
+
+### 🧭 Pages and screens
+* **GLO's long-form pages go smallest to biggest**: ENTRIES, CHAIN, PIECE, then LANDSCAPE. LANDSCAPE's bridges always reach the land.
+* **FM6's STORE page is last** of its EDIT pages, after VOICE.
+* **MIXER and PERF follow MENU > LIGHTS**: at OFF their keys no longer blink.
+* **GLO > SYSTEM shows CPU 1 CORE** when the second core has retired, so a crackle on a light load can be told apart.
+
+### 📦 Installation
+Open **[rastapopolix.github.io/tessera](https://rastapopolix.github.io/tessera/)** in Chrome or Edge, connect the FM-1 by USB, pick the build and press **Install**, then keep the tab open and the FM-1 connected until the install window says Done. The installer can also put the official M-VAVE firmware back. Or take one of the files from this release: `tessera-3.8.fwsc` (dual core) or `tessera-3.8-1core.fwsc`, and for Tessera MIDI `tessera-midi-3.8.fwsc` or `tessera-midi-3.8-1core.fwsc`.
+
+### ⚠️ Good to know
+* **Projects from 3.7.6 load and play the same** in both builds. A project saved in the standard 3.8 opens on 3.7.6.
+* **Before you try Tessera MIDI, back up with the web editor.** It keeps big projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build. A project of more than about 38 KB opens only in Tessera MIDI.
+* A Tessera MIDI project opens in the standard build and in Cosmati: tracks 5 to 8 are kept (Cosmati plays them), and its MIDI settings are kept for when it goes back. Settings added in the test builds after 3.7.7-tm12 (scenes' extra values, MODULAR) are skipped by older Tessera MIDI test builds.
+* A very long project saved in slot C or D of Tessera MIDI, or user presets U33 to U64 in the standard build, can overwrite the official firmware's radio calibration. Tessera never uses it, but back on the official firmware its Bluetooth MIDI may not work as well.
+* The identity is **FM-1_838** for both builds: M-UPGRADE 3.11 and later recognise it, and the web installer offers 3.8 as an update.

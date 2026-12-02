@@ -1,6 +1,7 @@
 name: Release Tessera
 
-# A tag vX.Y[.Z][-suffix] on main: builds both firmware variants (dual core and MELODEE_DUAL_CORE=0), runs the full host
+# A tag vX.Y[.Z][-suffix] on main: builds both firmware variants (dual core and MELODEE_DUAL_CORE=0), and both again
+# as Tessera MIDI (TESSERA_MIDI_ONLY=1: tessera-midi-X.Y.fwsc and -1core), runs the full host
 # suite, checks the two packages as the site does (web/make_site.py: one identity, two distinct builds, Tessera's own
 # loader) and publishes a GitHub release with both packages, SHA256SUMS and the notes in docs/RELEASE_X.Y.md (a
 # suffix, as 2.0-rc1, is a prerelease). A tag's packages get a GitHub build provenance attestation (signed for this
@@ -77,15 +78,23 @@ jobs:
           cp "build/tessera-$V.fwsc" build/release-assets/
           MELODEE_DUAL_CORE=0 MELODEE_LOOK=1 ./build.sh --release "$V" 2>&1 | tee single.log
           cp "build/tessera-$V-1core.fwsc" build/release-assets/
+      - name: Build both Tessera MIDI variants
+        run: |
+          TESSERA_MIDI_ONLY=1 MELODEE_LOOK=1 ./build.sh --release "$V" 2>&1 | tee midi-dual.log   # (3.8: the build for other gear)
+          cp "build/tessera-$V.fwsc" "build/release-assets/tessera-midi-$V.fwsc"
+          TESSERA_MIDI_ONLY=1 MELODEE_DUAL_CORE=0 MELODEE_LOOK=1 ./build.sh --release "$V" 2>&1 | tee midi-single.log
+          cp "build/tessera-$V-1core.fwsc" "build/release-assets/tessera-midi-$V-1core.fwsc"
       - name: Check the packages as the site does, checksums
         run: |
           python web/make_site.py "build/release-assets/tessera-$V.fwsc" \
             "build/release-assets/tessera-$V-1core.fwsc" "$V" build/site-check
+          python web/make_site.py "build/release-assets/tessera-midi-$V.fwsc" \
+            "build/release-assets/tessera-midi-$V-1core.fwsc" "$V" build/site-check-midi
           (cd build/release-assets && sha256sum *.fwsc > SHA256SUMS && cat SHA256SUMS)
           {
             echo "### Tessera $V"
             echo '```'
-            grep -h -E "audio working arena|^app |^package " dual.log single.log
+            grep -h -E "audio working arena|^app |^package " dual.log single.log midi-dual.log midi-single.log
             cat build/release-assets/SHA256SUMS
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

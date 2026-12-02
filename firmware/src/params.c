@@ -822,6 +822,9 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #define TXID_MD_SLIDE 0xF3u
 #define TXID_MD_FINE 0xF4u
 #define TXID_MD_GATE 0xF5u
+#define TXID_SC_A 0xEFu                                  /* (the scenes: TX_SC_A ..) */
+#define TXID_SC_B 0xF0u
+#define TXID_SC_X 0xF1u
 #endif
 #if TESSERA_MIDI_ONLY
 #define TXID_CH_BASSCH 0xBFu                             /* (tessera.h, after this: TX_CH_BASSCH ..; pid.c checks) */
@@ -847,9 +850,6 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #define TXID_CR_SLEW 0xE8u
 #define TXID_CR_IN1 0xECu
 #define TXID_CR_IN2 0xEDu
-#define TXID_SC_A 0xEFu                                  /* (the scenes: TX_SC_A ..) */
-#define TXID_SC_B 0xF0u
-#define TXID_SC_X 0xF1u
 #endif
 enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE, FAM_ARP, FAM_SEQ, FAM_TRK,
        FAM_FX, FAM_COUNT };
@@ -1006,6 +1006,10 @@ static const page_t PAGES[] = {
                                                                        * OCT- held USER's levels (planner.c) */
     {"LANDSCAPE", FAM_GLO, SC_GLOBAL, GR_LAND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: rain on water, played by the
                                                                          * music (ui_land.c; the Mono look only) */
+#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
+    {"SCENES", FAM_GLO, SC_TMTX, GR_NONE, {TXID_SC_A, TXID_SC_B, TXID_SC_X, 0xFF}},   /* A, B, XFADE: every track's mix
+                                                         * and the MACROs (scene.c), on every track */
+#endif
     {"SYSTEM", FAM_GLO, SC_GLOBAL, GR_NONE, {MELODEE_VOICE_BUDGET ? G_BUDGET : 0xFF, G_INFO, G_A4, G_TUNE}},   /* the voices and the CPU they cost,
                                                                                * the tuning (ui_mono.c mo_pic_system) */
     {"MIDI IN", FAM_GLO, SC_GLOBAL, GR_NONE, {G_MIDI, G_DRUMCH, G_ROUTE, G_CLOCK}},   /* what comes in: the port, DRUM's

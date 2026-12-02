@@ -66,6 +66,10 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
 #if TESS_MIDI_FX
        TSP_MODX = 69,                                 /* .. and FX > MODULAR's CCs: every track's, as tessera.md_cc */
        TSP_SCENEX = 70,                               /* .. and the scenes' other values: tessera.sc_ex, sc_xset */
+#if !TESSERA_MIDI_ONLY
+       TSP_SCENEC = 71,                               /* Cosmati's and the Daisy's scenes: A, B, XFADE, stored; each track's
+                                                       * LEVEL, PAN, SEND 1..3 (sc_ex); the MACROs (sc_mc); sc_xset */
+#endif
 #endif
        TSP_PARTS };   /* (TSP_SUB: each track's SHAPE; none: EVEN;
                                               * TSP_MIDI: each track's MIDI OUT channel; none: AUTO; TSP_KEY: KEY LINK; none: OWN;
@@ -195,6 +199,11 @@ _Static_assert(TSP_TMVOX == 61 && 5u * TESSERA_TRACKS <= 255u, "the parts' numbe
 _Static_assert(TSP_ROUTE == 65 && sizeof tessera.rt == 12u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 #define TSP_ROUTE_LEN (sizeof tessera.rt + 3u * CORD_MAX)  /* (the routing, then each mod's CC TYPE, channel, NRPN high) */
 _Static_assert(TSP_MODX == 69 && sizeof tessera.md_cc + sizeof tessera.md_fine + sizeof tessera.md_gate == 4u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
+#if !TESSERA_MIDI_ONLY
+#define TSP_SCENEC_LEN (4u + sizeof tessera.sc_ex + sizeof tessera.sc_mc + 1u)
+_Static_assert(TSP_SCENEC == 71 && TSP_SCENEC_LEN == 4u + 6u * TESS_SC_N * TESSERA_TRACKS + 4u * TESS_SC_N + 1u,
+               "the parts' numbers are stored: never renumbered");
+#endif
 #endif
 #if TESSERA_MIDI_ONLY
 _Static_assert(TESS_CH_NOTES, "Tessera MIDI's voices: CHORD's notes");
@@ -856,6 +865,15 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
                 tsp_end(&w);
                 break;
             }
+        if (tessera.sc_set | tessera.sc_xset | tessera.sc_x | tessera.sc_a | tessera.sc_b) {   /* (the scenes: only when
+                                                         * one is stored or picked) */
+            tsp_begin(&w, TSP_SCENEC, 1);
+            tsp_bytes(&w, &tessera.sc_a, 4u);
+            tsp_bytes(&w, tessera.sc_ex, sizeof tessera.sc_ex);
+            tsp_bytes(&w, tessera.sc_mc, sizeof tessera.sc_mc);
+            tsp_bytes(&w, &tessera.sc_xset, 1u);
+            tsp_end(&w);
+        }
 #endif
 #endif
 #if TESSERA_MIDI_ONLY
@@ -1090,6 +1108,9 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_ROUTE, 255u, 255u, 0, TSP_ROUTE_LEN},      /* (any byte: each clamped as read) */
     {TSP_MODX, 255u, 255u, 0, sizeof tessera.md_cc + sizeof tessera.md_fine + sizeof tessera.md_gate},   /* (any byte:
                                                          * each clamped as read) */
+#if !TESSERA_MIDI_ONLY
+    {TSP_SCENEC, 255u, 255u, 0, TSP_SCENEC_LEN},    /* (any byte: each clamped as read) */
+#endif
 #endif
 #if TESSERA_MIDI_ONLY
     {TSP_CHSQI, 127u, 0, TESS_CH_SLEN * TESSERA_TRACKS, TESS_CH_SLEN * TESSERA_TRACKS},   /* (a type past CH_N: AUTO) */
@@ -1549,6 +1570,19 @@ static void tsp_restore(const uint8_t *raw)
             tessera.md_fine[t] = (int8_t)(c ? clamp((int8_t)c[sizeof tessera.md_cc + t], -50, 50) : 0);
             tessera.md_gate[t] = (uint8_t)(c && c[sizeof tessera.md_cc + sizeof tessera.md_fine + t] <= 2u ?
                                            c[sizeof tessera.md_cc + sizeof tessera.md_fine + t] : 0u);
+        }
+        c = tsp_seen.at[TSP_SCENEC] ? raw + tsp_seen.at[TSP_SCENEC] : 0;   /* (the scenes; none: none stored, XFADE 0) */
+        tessera.sc_a = tessera.sc_b = tessera.sc_x = tessera.sc_set = tessera.sc_xset = tessera.sc_seen = 0;
+        memset(tessera.sc_ex, 0, sizeof tessera.sc_ex);
+        memset(tessera.sc_mc, 0, sizeof tessera.sc_mc);
+        if (c) {
+            tessera.sc_a = (uint8_t)(c[0] % TESS_SC_N), tessera.sc_b = (uint8_t)(c[1] % TESS_SC_N);
+            tessera.sc_x = (uint8_t)(c[2] <= 127u ? c[2] : 0u), tessera.sc_set = c[3];
+            c += 4u;
+            for (t = 0; t < sizeof tessera.sc_ex; t++) (&tessera.sc_ex[0][0][0])[t] = (uint8_t)(c[t] <= 127u ? c[t] : 127u);
+            c += sizeof tessera.sc_ex;
+            for (t = 0; t < sizeof tessera.sc_mc; t++) (&tessera.sc_mc[0][0])[t] = (uint8_t)(c[t] <= 100u ? c[t] : 100u);
+            tessera.sc_xset = c[sizeof tessera.sc_mc];
         }
     }
 #endif

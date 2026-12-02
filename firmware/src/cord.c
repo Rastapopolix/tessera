@@ -191,6 +191,8 @@ static const char *const CORD_SRC_NAME[CS_N] = {"--", "LFO", "ENV", "VEL", "KEY"
 #endif
 #if TESSERA_MIDI_ONLY
                                                 [CS_CROW1] = "CROW 1", [CS_CROW2] = "CROW 2", [CS_XFADE] = "XFADE",
+#elif TESS_MIDI_FX
+                                                [CS_XFADE] = "XFADE",   /* (Cosmati, the Daisy: SCENES' XFADE) */
 #endif
                                                 };   /* (TIDE by speed: CS_TORPOR 1, CS_INERTIA 2, CS_APATHY 3) */
 const char *cord_src_name(uint32_t code) { return code < CS_N ? CORD_SRC_NAME[code] : 0; }
@@ -297,6 +299,8 @@ static int32_t cord_src(uint32_t s, uint32_t tr)
     const track_t *t = &trk[tr % NTRK];
 #if TESSERA_MIDI_ONLY
     if (s == CS_CROW1 || s == CS_CROW2) return crow_src(s - CS_CROW1);
+#endif
+#if TESS_MIDI_FX
     if (s == CS_XFADE) return tessera.sc_x * 32767 / 127;
 #endif
     if (s == CS_GATE)                                   /* (a STEP track's: while its step's notes or its ARP's sound) */

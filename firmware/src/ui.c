@@ -563,7 +563,8 @@ static int mfx_page(uint32_t i)                         /* Cosmati's ECHO, FEEL,
                                                          * MODULAR (params.c) */
 {
     const uint8_t *d = PAGES[i].id;
-    if (PAGES[i].scope == SC_TMTX) return 1;           /* (and its routing: CHANNELS .. MODULAR) */
+    if (PAGES[i].scope == SC_TMTX) return PAGES[i].id[0] != TXID_SC_A;   /* (and its routing: CHANNELS .. MODULAR;
+                                                         * SCENES, the project's, on every track) */
     return PAGES[i].fam == FAM_EDIT && PAGES[i].scope == SC_TRACK &&
            (d[0] == P_MECHO || d[0] == P_MSTRUM || (d[0] == P_MVMIN && d[1] == P_MVMAX) ||
             (d[0] == P_MDBL && d[1] == P_MDVEL) || d[0] == P_MNUDGE);
@@ -1007,6 +1008,9 @@ static uint32_t cs_of(uint32_t i)                       /* page i's section, UI_
     case FAM_SCL: return UI_SEC_SCALE;
     case FAM_SAVE: return g == GR_BROWSE ? UI_SEC_SOUND : UI_SEC_N;   /* (USER, PROJECT: SAVE's alone) */
     case FAM_GLO:
+#if TESS_MIDI_FX
+        if (p->scope == SC_TMTX && p->id[0] == TXID_SC_A) return UI_SEC_MIX;   /* (SCENES: beside MIXER, PERF) */
+#endif
         return g == GR_TRK || g == GR_PERF ? UI_SEC_MIX :
                g == GR_PIECE || g == GR_CHAIN || g == GR_ENTRIES || g == GR_LAND ? UI_SEC_PIECE : UI_SEC_SETUP;
     case FAM_SEQ:
