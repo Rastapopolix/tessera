@@ -3152,7 +3152,7 @@ AUDIO CLICK.
 | **ENV** | ENV (ATK DEC SUS REL, started by every note) and **ENV CC**: CC number, DEPTH, BASE, SMOOTH |
 | **LFO** | **LFO CC** in place of LFO DEST: the LFO as a CC swinging around BASE |
 | **FX** | The MIDI effects and routing, nine pages (below) |
-| **MENU > MIDI SETUP** | DEVICES, MIDI OUT, MIDI IN, THRU, MONITOR, LOOPBACK, CROW, CROW IN. OCT+ opens it, SELECT turns through them; it reopens on the page you used last |
+| **MENU > MIDI SETUP** | DEVICES, MIDI OUT, MIDI IN, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW, CROW IN. OCT+ opens it, SELECT turns through them; it reopens on the page you used last |
 | **MIXER** | LEVEL goes out as CC 7 and PAN as CC 10 when you move them |
 | **GLO** | MIXER, PERF, ENTRIES, CHAIN, PIECE, LANDSCAPE, **SCENES** |
 | **SAVE** | PROJECT; hold SAVE to quick-save |
@@ -3190,6 +3190,9 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
 - **MENU > CLOCK TO**: the clock, START and STOP to all devices or one.
 - **THRU**: OFF, TRACK (notes come in through the track that hears them and go out on its channel) or RAW (as they
   came, to the other devices). FROM picks where from, PASS what passes (notes, CCs, bend, all), CH a new channel.
+- **KEY TRNS**: a keyboard transposes the playing tracks. Set IN to its channel: each note there plays nothing and
+  moves every track but the drums by its distance from C4 (D4: up 2), until the next note; C4 puts them back. NOW
+  shows the transpose and turns it by hand. IN is kept with the device; NOW starts at 0.
 - **MONITOR**: the last six MIDI events in and out. **LOOPBACK**: cable MIDI out back into MIDI in and leave the page
   open to measure the timing.
 - **The CC map**: on MODS, pick a CC mod and hold OCT-: TYPE (CC, 14-bit CC, NRPN, BEND, PRESSURE), its number and
