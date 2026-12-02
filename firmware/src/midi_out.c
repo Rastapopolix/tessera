@@ -307,6 +307,7 @@ static uint32_t mo_bend_want;                           /* the pitch bend the ne
 static uint8_t mo_md_want[2][2];                        /* FX > MODULAR's CCs the next mfx_on1 sends just before its
                                                          * note: the CC, the value + 1 (0: none; mo_mdcc) */
 static uint8_t mo_bend_after;                           /* the next mfx_off ends the bent note: the centre after it */
+static uint32_t mo_trig;                                /* GATE TRIG: the next off this long after its on, samples */
 /* an event of the queue: a note, or (ch bit 7) a pitch bend, note its low 7 bits, vel its high; (bit 6) the clock's,
  * note its status - 0x80 (MO_RT); (bit 5) a CC, note its number, vel its value */
 #define MO_RT 0x40u
@@ -484,7 +485,7 @@ static void mfx_off1(uint32_t k, uint32_t ch, uint32_t note, uint32_t centre)   
     uint32_t i;
     for (i = 0; i < mfx_npend[k]; i++)                   /* its on not out yet (STRUM): it ends right after it */
         if (mfx_pend[k][i].note == note) { mfx_pend[k][i].off = (uint8_t)(1u + centre); return; }
-    i = mfx_ms(mfx_late[k][note & 127u]);
+    i = mfx_ms(mfx_late[k][note & 127u]) + mo_trig;
     mfx_gone[0][k][(note >> 5) & 3u] |= 1u << (note & 31u);
     if (mfx_legato && i < mfx_last[k] + mfx_ms(1u))     /* LEGATO: after the new note's on, whatever HUMAN did */
         i = mfx_last[k] + mfx_ms(1u);
@@ -718,6 +719,8 @@ static void tm_mod_tick(uint32_t n)                     /* (mix.c mix_block, eac
 #endif
 
 #if TESSERA_MIDI_ONLY
+static uint8_t mo_hold[NTRK][8], mo_hold_n[NTRK];      /* GATE HELD: the notes left sounding, as played */
+static uint32_t mo_hold_at[NTRK];                       /* (when the latest went on: a chord's notes share it) */
 static uint8_t mo_mono[NTRK][8], mo_mono_n[NTRK], mo_mono_out[NTRK], mo_mono_vel[NTRK];   /* VOICE MONO over MIDI
                                                          * (midi_out_note): the notes held, the one out + 1, its velocity */
 /* microtonal over MIDI (midi_out_note1): a microtonal track's notes are its degrees (microtonal.h); each goes out as
@@ -789,7 +792,7 @@ static void midi_out_flush(uint32_t k)
 {
 #if TESSERA_MIDI_ONLY
     mfx_purge(k);
-    mo_mono_n[k % NTRK] = 0; mo_mono_out[k % NTRK] = 0;
+    mo_mono_n[k % NTRK] = 0; mo_mono_out[k % NTRK] = 0; mo_hold_n[k % NTRK] = 0;
 #endif
     for (uint32_t w = 0; w < 4u; w++)
         for (uint32_t b = midi_out_held[k][w]; b; b &= b - 1u)
@@ -976,9 +979,60 @@ static void mo_mono_to(const track_t *t, uint32_t k, uint32_t from, uint32_t to,
     midi_out_note1(t, to, vel);
 }
 
+/* FX > MODULAR's GATE (tessera.md_gate): TRIG ends each note 10 ms after its on, whatever the step's length (the
+ * offs played: none); HELD leaves it sounding until the track's next note (a chord: its notes together), on a
+ * LEGATO or UNISON track the new note's on first (an overlap: the gear glides), else the old notes' offs first. STOP,
+ * a mute or a channel change ends them (midi_out_flush). VOICE's MONO stack is not used: the track's notes as played */
+static void mo_hold_end(const track_t *t, uint32_t k, uint32_t keep)   /* keep + 1: a note not to end (0: none) */
+{
+    mo_bend_keep = 1;                                   /* (the next note sends its own bend) */
+    for (uint32_t i = 0; i < mo_hold_n[k]; i++)
+        if (mo_hold[k][i] + 1u != keep) midi_out_note1(t, mo_hold[k][i], 0);
+    mo_bend_keep = 0;
+    mo_hold_n[k] = 0;
+}
+static int mo_gate(const track_t *t, uint32_t k, uint32_t note, uint32_t vel)   /* 1: done here */
+{
+    uint32_t g = k < TESSERA_TRACKS ? tessera.md_gate[k] : 0u, i, leg = trk_vmode(t) >= V_LEGATO;
+    if (!g) return 0;
+    mo_mono_n[k] = 0; mo_mono_out[k] = 0;
+    if (!vel) return 1;                                 /* (the off played: TRIG's went already, HELD's waits) */
+    note &= 127u;
+    if (g == 1u) {
+        midi_out_note1(t, note, vel);
+        mo_trig = mfx_ms(10u);
+        midi_out_note1(t, note, 0);
+        mo_trig = 0;
+        return 1;
+    }
+    if (mo_hold_at[k] != mfx_now || !mo_hold_n[k]) {   /* (a new step: the notes held end) */
+        if (!leg) mo_hold_end(t, k, 0u);
+        else {
+            midi_out_note1(t, note, vel);
+            mfx_legato = 1;
+            mo_hold_end(t, k, note + 1u);
+            mfx_legato = 0;
+            vel = 0;                                    /* (on already) */
+        }
+    }
+    for (i = 0; i < mo_hold_n[k] && mo_hold[k][i] != note; i++) {}
+    if (vel) midi_out_note1(t, note, vel);
+    if (i == mo_hold_n[k]) {
+        if (i >= sizeof mo_hold[k]) {                   /* (full: the oldest ends) */
+            midi_out_note1(t, mo_hold[k][0], 0);
+            memmove(mo_hold[k], mo_hold[k] + 1, --i);
+        }
+        mo_hold[k][i] = (uint8_t)note;
+        mo_hold_n[k] = (uint8_t)(i + 1u);
+    }
+    mo_hold_at[k] = mfx_now;
+    return 1;
+}
+
 static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
 {
     uint32_t k = trk_index(t) % NTRK, out, want;
+    if (mo_gate(t, k, note, vel)) return;
     if (trk_vmode(t) == V_POLY) {                       /* (a mode change: the stack starts afresh) */
         mo_mono_n[k] = 0; mo_mono_out[k] = 0;
         midi_out_note1(t, note, vel);

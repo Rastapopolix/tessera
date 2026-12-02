@@ -584,6 +584,49 @@ static void accent(void)
     tessera_param_set(0, TX_MD_FINE, 0);
 }
 
+/* 12: FX > MODULAR's GATE: TRIG ends each note 10 ms after its on (the off played: none), HELD leaves it on until the
+ * track's next note (a chord together; LEGATO: the new on first); saved */
+static int off_at(int32_t n, uint32_t from)             /* the first off of note n at or after from; -1 none */
+{
+    for (uint32_t i = from; i < ln; i++) if (is_off(i) && d1(i) == (uint32_t)n) return (int)i;
+    return -1;
+}
+static void gate_modes(void)
+{
+    int i, j, a;
+    uint32_t len;
+    reset();
+    tessera_param_set(0, TX_MD_GATE, 1);
+    key(0, 60, 100); halves(3);
+    i = find(0x90, 60, 0); j = off_at(60, (uint32_t)i + 1u);
+    CHECK(i >= 0 && is_on((uint32_t)i) && j > i && lt[j] > lt[i], "GATE TRIG: the note's off by itself, a half or more after its on (%d %d)", i, j);
+    a = (int)ln;
+    key(0, 60, 0); halves(2);
+    CHECK(off_at(60, (uint32_t)a) < 0, "  the off played: nothing more");
+    reset();
+    tessera_param_set(0, TX_MD_GATE, 2);
+    key(0, 60, 100); key(0, 60, 0); halves(2);
+    CHECK(off_at(60, 0) < 0, "GATE HELD: the off played: the note stays on");
+    midi_out_key(&trk[0], 64, 100); midi_out_key(&trk[0], 67, 100); halves(1);
+    i = off_at(60, 0); j = find(0x90, 64, 0);
+    CHECK(i >= 0 && j > i && off_at(64, 0) < 0 && off_at(67, 0) < 0, "  the next notes end it, before them; a chord's notes all on (%d %d)", i, j);
+    key(0, 64, 0); key(0, 67, 0); key(0, 62, 100);
+    j = find(0x90, 62, 0);
+    CHECK(off_at(64, 0) >= 0 && off_at(64, 0) < j && off_at(67, 0) >= 0 && off_at(67, 0) < j, "  the chord ends together before the next note");
+    trk[0].p[P_VOICE] = V_LEGATO;
+    a = (int)ln;
+    key(0, 65, 100); halves(2);
+    i = find(0x90, 65, (uint32_t)a); j = off_at(62, (uint32_t)a);
+    CHECK(i >= 0 && j > i, "  LEGATO: the new note's on first, the old one's off after it (%d %d)", i, j);
+    trk[0].p[P_VOICE] = V_POLY;
+    len = rt_pack();
+    tessera.md_gate[0] = 0;
+    CHECK(len && !rt_load(proj_wire_u.raw, len) && tessera.md_gate[0] == 2u, "  GATE saved and read back");
+    midi_out_stop(); halves(1);
+    CHECK(off_at(65, 0) >= 0, "  STOP ends the note held");
+    tessera_param_set(0, TX_MD_GATE, 0);
+}
+
 int main(void)
 {
     ui_power_on();
@@ -598,6 +641,7 @@ int main(void)
     pages();
     devices();
     accent();
+    gate_modes();
     printf(fails ? "tm routing test: %d FAILED\n" : "tm routing test: ok\n", fails);
     return fails != 0;
 }

@@ -12,6 +12,7 @@ static const char *const TX_N_QDIR[] = {"FWD", "BACK", "PEND", "RAND", "HOLD"};
 static const char *const TX_N_DIV[] = {"OFF", "/1", "/2", "/3", "/4", "/5", "/6", "/7", "/8", "/9", "/10", "/11", "/12",
                                          "/13", "/14", "/15", "/16"};   /* (every n steps: no unit, "st" read as semitones) */
 static const char *const TX_N_EVERY[] = {"OFF", "1", "2", "4", "8", "16"};
+static const char *const TX_N_MDGATE[] = {"PLAYED", "TRIG", "HELD"};   /* (FX > MODULAR's GATE: midi_out.c mo_gate) */
 static const char *const TX_N_FORM[] = {"OFF", "AB", "ABAC", "ABCB", "AABA", "ABCA", "AABC"};
 #if CORE_TRACKS > 4
 static const char *const TX_N_FOLLOW[] = {"OFF", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"};
@@ -392,6 +393,7 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_MD_ACC] = PD("ACC CC", F_DLOFF, 0, 119, 0),
     [TX_MD_SLIDE] = PD("SLD CC", F_DLOFF, 0, 119, 0),
     [TX_MD_FINE] = {"FINE", F_INT, -50, 50, 0, 0, "ct"},
+    [TX_MD_GATE] = {"GATE", F_ENUM, 0, 2, 0, TX_N_MDGATE, ""},
     [TX_AR_NOTE] = PD("NOTE", F_ARNOTE, TESS_AS_REST, 24, 0),
     [TX_AR_RATCH] = PE("RATCH", TX_N_ARRAT, 0),
     [TX_AR_ACC] = PE("ACC", TX_N_ARACC, 0),
@@ -1279,6 +1281,10 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                 "FX > MODULAR."),
     X_(TX_MD_FINE, "FINE TUNE", "Tunes the track's notes -50 to +50 cents, as a pitch bend sent before them (EDIT > "
                                 "VOICE's BEND sets the synth's bend range), to tune an oscillator by ear. FX > MODULAR."),
+    X_(TX_MD_GATE, "GATE MODE", "How long the track's notes stay on. PLAYED: as the steps and keys play them. TRIG: "
+                                "10 ms each, for an envelope or drum module that wants a trigger. HELD: until the "
+                                "track's next note, a gate always open between notes (LEGATO or UNISON: the next note "
+                                "first, so the gear glides). FX > MODULAR."),
     X_(TX_AR_NOTE, "ARP STEP NOTE", "The step's offset, -24 to +24 semitones, added to the arp's note; all the way left: "
                                     "REST. ARP SEQ."),
     X_(TX_AR_RATCH, "ARP STEP RATCHET", "Plays the step's note 1 to 4 times in equal parts of it. ARP SEQ."),
@@ -1345,7 +1351,8 @@ _Static_assert(TXID_RT_PORT == TX_RT_PORT && TXID_RT_SPCH == TX_RT_SPCH && TXID_
 _Static_assert(TXID_CR_OUT == TX_CR_OUT && TXID_CR_MODE == TX_CR_MODE && TXID_CR_SRC == TX_CR_SRC &&
                TXID_CR_SLEW == TX_CR_SLEW && TXID_CR_IN1 == TX_CR_IN1 && TXID_CR_IN2 == TX_CR_IN2,
                "CROW, CROW IN: their ids (params.c)");
-_Static_assert(TXID_MD_ACC == TX_MD_ACC && TXID_MD_SLIDE == TX_MD_SLIDE && TXID_MD_FINE == TX_MD_FINE, "ACCENT: its ids (params.c)");
+_Static_assert(TXID_MD_ACC == TX_MD_ACC && TXID_MD_SLIDE == TX_MD_SLIDE && TXID_MD_FINE == TX_MD_FINE &&
+               TXID_MD_GATE == TX_MD_GATE, "MODULAR: its ids (params.c)");
 static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc) */
 {
     if (pg->scope == SC_TMTX && (pg->id[0] == TX_DL_NOTE || pg->id[0] == TX_DL_EUCL) && dx_on())   /* (an extra pad:
