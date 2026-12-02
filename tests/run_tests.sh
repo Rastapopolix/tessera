@@ -186,6 +186,7 @@ eng() { QENG="$QENG $1"; shift; QSEL="$QSEL regress target_budget $*"; }
 qmap() {
     case $1 in
         docs/PARAMETERS.md) QSEL="$QSEL pid_test" ;;
+        docs/PARAMETERS_MIDI.md) QSEL="$QSEL pid_midi_test" ;;
         *.md | LICENSE* | LICENSES/* | docs/design/* | docs/*.txt) ;;  # prose: nothing to run
         web/sim/build.sh | tools/build.py) QSEL="$QSEL sim_flags_test web_tests" ;;
         docs/* | web/*) QSEL="$QSEL web_tests nightly_site_test" ;;
@@ -206,7 +207,7 @@ qmap() {
         firmware/src/ui_cords.c | firmware/src/cord.[ch]) QSEL="$QSEL $G_UI cord_test mod_test recipes_test" ;;
         firmware/src/ui_speak.c) QSEL="$QSEL $G_UI" ;;
         firmware/src/ui_help.c | firmware/src/pid.[ch] | firmware/src/pid_help_unpack.h | firmware/src/params.c)
-            QSEL="$QSEL $G_UI pid_test help_pack_test cord_test" ;;
+            QSEL="$QSEL $G_UI pid_test pid_midi_test help_pack_test cord_test" ;;
         firmware/src/ui*.c | firmware/src/gfx.c | firmware/src/icons.c | firmware/src/screen.c | firmware/src/splash.c | \
             firmware/src/panel.c | firmware/src/browse.c) QSEL="$QSEL $G_UI" ;;
         firmware/src/lcd.c) QSEL="$QSEL $G_UI lcd_overlap_test" ;;
@@ -227,7 +228,7 @@ qmap() {
         firmware/src/scale*.[ch] | firmware/src/microtonal.h | firmware/src/tun*.h | firmware/src/uscale.h) QSEL="$QSEL $G_SCALE" ;;
         tests/golden.txt | tests/cpu_baseline.txt | tests/regress.c) QREG=1; QSEL="$QSEL regress" ;;
         tests/tessera_baseline.txt) QSEL="$QSEL tessera_test" ;;
-        tests/pid_ids.txt) QSEL="$QSEL pid_test" ;;
+        tests/pid_ids.txt) QSEL="$QSEL pid_test pid_midi_test" ;;
         tests/cord_dests.txt) QSEL="$QSEL cord_test" ;;
         tests/target_budget.txt) QSEL="$QSEL target_budget" ;;
         tests/ui_render.*) QSEL="$QSEL ui_renders" ;;
@@ -798,6 +799,10 @@ if core && [ $TABLES = 1 ]; then
         -O2 $FW -- env LF_JOBS=2 "$OUT/longform_test" 8 build/longform_report.txt
     t "PARAMETER IDS: every setting numbered, ranges, get/set, frozen against tests/pid_ids.txt" pid_test \
         -O1 $FW -- "$OUT/pid_test" tests/pid_ids.txt docs/PARAMETERS.md
+    t "PARAMETER IDS, Tessera MIDI: its reference docs/PARAMETERS_MIDI.md up to date" pid_midi_test:pid_test \
+        -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"' -- "$OUT/pid_midi_test" - docs/PARAMETERS_MIDI.md
     t "HELP: the device's packed help texts expand to pid.c's (tools/gen_help.py)" help_pack_test -O1 $FW
     t "TABLES: the computed readouts (TIME, LFO Hz, CUTOFF, dB) equal the tables they replace" tables_test -O1 $FW
     t "CORDS: the destination table, frozen against tests/cord_dests.txt" cord_test \

@@ -6,6 +6,11 @@ two-page version is [docs/cheatsheet/tessera-cheatsheet.pdf](docs/cheatsheet/tes
 **A + B**: hold A, then press or turn B. **Held**: about 0.7 s (the GLO and SEL layers: MENU > HOLD, 0.3 to 0.6 s);
 ARP, FX, LFO and OCT- on GEN work as soon as they are down. Page buttons act when let go. KNOB 1 to 4 are the four knobs from the left.
 
+**Tessera MIDI** (the build for driving other gear): FX opens the MIDI effects and routing (ECHO .. MODULAR), MENU >
+MIDI SETUP the devices, MIDI OUT / IN, THRU, MONITOR, LOOPBACK and crow; EDIT is VOICE; GLO adds SCENES; PRESETS on
+HOME picks tracks 1-4 or 5-8; hold STOP for MIDI PANIC. The sound pages are not there. See the manual's
+[Tessera MIDI](MANUAL.md#tessera-midi) chapter.
+
 ## Getting around
 
 | Do this | And this happens |
