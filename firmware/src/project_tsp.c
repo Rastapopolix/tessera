@@ -50,16 +50,18 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
        TSP_CHOFS = 59,
        TSP_CHSTEP = 60,
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_MIDI_FX                                        /* (Cosmati, the Daisy: an EXT track's CH SPREAD, routing, MODULAR) */
        TSP_TMVOX = 61,                                /* Tessera MIDI's voices: SPREAD, BASS, CH SPREAD, COUNT, BASS CH */
+       TSP_ROUTE = 65,                                /* .. and the routing: every track's, as tessera.rt (B5) */
+       TSP_MODX = 69,                                 /* .. and FX > MODULAR's CCs: every track's, as tessera.md_cc */
+#endif
+#if TESSERA_MIDI_ONLY
        TSP_CHSQI = 62,                                /* .. and MOVE BY STEPS' chord type and inversion a step */
        TSP_DLANE = 63,                                /* .. and the drum lanes: every track's 8, as tessera.dl */
        TSP_ARP = 64,                                  /* .. and the arp's own: every track's, as tessera.ar */
-       TSP_ROUTE = 65,                                /* .. and the routing: every track's, as tessera.rt (B5) */
        TSP_CROW = 66,                                 /* .. and crow's outputs and inputs, the project's: tessera.crow */
        TSP_DXTRA = 67,                                /* .. and the extra drum pads X1..X4: every track's, as tessera.dx */
        TSP_SCENE = 68,                                /* .. and the scenes (GLO > SCENES), the project's: tessera.sc .. */
-       TSP_MODX = 69,                                 /* .. and FX > MODULAR's CCs: every track's, as tessera.md_cc */
 #endif
        TSP_PARTS };   /* (TSP_SUB: each track's SHAPE; none: EVEN;
                                               * TSP_MIDI: each track's MIDI OUT channel; none: AUTO; TSP_KEY: KEY LINK; none: OWN;
@@ -184,14 +186,17 @@ _Static_assert(TSP_CHOP == 54 && GEN_CH_HITS == 6u, "the parts' numbers are stor
 #if TESS_CH_NOTES
 _Static_assert(TSP_CHOFS == 59 && TSP_CHSTEP == 60 && (2u + TESS_CH_SLEN) * TESSERA_TRACKS <= 255u, "the parts' numbers are stored: never renumbered");
 #endif
-#if TESSERA_MIDI_ONLY
-_Static_assert(TESS_CH_NOTES && TSP_TMVOX == 61 && 5u * TESSERA_TRACKS <= 255u, "the parts' numbers are stored: never renumbered");
-_Static_assert(TSP_DLANE == 63 && sizeof tessera.dl == 640u, "the parts' numbers are stored: never renumbered");
-_Static_assert(TSP_ARP == 64 && sizeof tessera.ar == 37u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
+#if TESS_MIDI_FX
+_Static_assert(TSP_TMVOX == 61 && 5u * TESSERA_TRACKS <= 255u, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_ROUTE == 65 && sizeof tessera.rt == 12u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 #define TSP_ROUTE_LEN (sizeof tessera.rt + 3u * CORD_MAX)  /* (the routing, then each mod's CC TYPE, channel, NRPN high) */
-_Static_assert(TSP_CROW == 66 && sizeof tessera.crow == 24u, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_MODX == 69 && sizeof tessera.md_cc + sizeof tessera.md_fine + sizeof tessera.md_gate == 4u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
+#endif
+#if TESSERA_MIDI_ONLY
+_Static_assert(TESS_CH_NOTES, "Tessera MIDI's voices: CHORD's notes");
+_Static_assert(TSP_DLANE == 63 && sizeof tessera.dl == 640u, "the parts' numbers are stored: never renumbered");
+_Static_assert(TSP_ARP == 64 && sizeof tessera.ar == 37u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
+_Static_assert(TSP_CROW == 66 && sizeof tessera.crow == 24u, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_DXTRA == 67 && sizeof tessera.dx == 3u * TESS_DX_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_SCENE == 68 && sizeof tessera.sc == 4u * TESS_SC_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_CHSQI == 62 && TESS_CH_SLEN * TESSERA_TRACKS <= 255u && CH_QMAX <= TESS_SQ_TYPE,
@@ -814,7 +819,7 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
             }
         }
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_MIDI_FX
         for (t = 0; t < TESSERA_TRACKS; t++)           /* (Tessera MIDI's voices: only when a track has one) */
             if (tessera.ch_spread[t] | tessera.ch_bass[t] | tessera.ch_rr[t] | tessera.ch_rrn[t] | tessera.ch_bassch[t]) {
                 tsp_begin(&w, TSP_TMVOX, 1);
@@ -826,6 +831,29 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
                 tsp_end(&w);
                 break;
             }
+#if !TESSERA_MIDI_ONLY
+        for (t = 0; t < sizeof tessera.rt; t++)        /* (the routing: only when one is set; no CC map, its bytes 0) */
+            if ((&tessera.rt[0].port)[t]) {
+                tsp_begin(&w, TSP_ROUTE, 1);
+                tsp_bytes(&w, &tessera.rt[0].port, sizeof tessera.rt);
+                for (t = 0; t < 3u * CORD_MAX; t++) tsp_byte(&w, 0);
+                tsp_end(&w);
+                break;
+            }
+        for (t = 0; t < sizeof tessera.md_cc + sizeof tessera.md_fine + sizeof tessera.md_gate; t++)   /* (FX > MODULAR: only
+                                                         * when one is set) */
+            if (t < sizeof tessera.md_cc ? (&tessera.md_cc[0][0])[t] : t < sizeof tessera.md_cc + sizeof tessera.md_fine ?
+                tessera.md_fine[t - sizeof tessera.md_cc] : tessera.md_gate[t - sizeof tessera.md_cc - sizeof tessera.md_fine]) {
+                tsp_begin(&w, TSP_MODX, 1);
+                tsp_bytes(&w, tessera.md_cc, sizeof tessera.md_cc);
+                tsp_bytes(&w, tessera.md_fine, sizeof tessera.md_fine);
+                tsp_bytes(&w, tessera.md_gate, sizeof tessera.md_gate);
+                tsp_end(&w);
+                break;
+            }
+#endif
+#endif
+#if TESSERA_MIDI_ONLY
         for (t = 0; t < TESSERA_TRACKS * TESS_CH_SLEN; t++)   /* (the steps' types, inversions: only when one is set) */
             if (tessera.ch_sq[t / TESS_CH_SLEN][t % TESS_CH_SLEN]) {
                 tsp_begin(&w, TSP_CHSQI, 1);
@@ -1045,17 +1073,19 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_CHSTEP, 1u, 24u, TESSERA_TRACKS, (2u + TESS_CH_SLEN) * TESSERA_TRACKS},   /* (STEPS 0..1; lengths 1..16
                                                                                     * and offsets + 12, 0..24) */
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_MIDI_FX
     {TSP_TMVOX, 8u, 16u, 4u * TESSERA_TRACKS, 5u * TESSERA_TRACKS},   /* (SPREAD 0..3, BASS 0..2, CH SPREAD 0..2,
                                                                       * COUNT 0 or 2..8: clamped as read; BASS CH 0..16) */
+    {TSP_ROUTE, 255u, 255u, 0, TSP_ROUTE_LEN},      /* (any byte: each clamped as read) */
+    {TSP_MODX, 255u, 255u, 0, sizeof tessera.md_cc + sizeof tessera.md_fine + sizeof tessera.md_gate},   /* (any byte:
+                                                         * each clamped as read) */
+#endif
+#if TESSERA_MIDI_ONLY
     {TSP_CHSQI, 127u, 0, TESS_CH_SLEN * TESSERA_TRACKS, TESS_CH_SLEN * TESSERA_TRACKS},   /* (a type past CH_N: AUTO) */
     {TSP_DLANE, 255u, 255u, 0, sizeof tessera.dl},  /* (any byte: each clamped as read) */
     {TSP_ARP, 255u, 255u, 0, sizeof tessera.ar},    /* (any byte: each clamped as read) */
-    {TSP_ROUTE, 255u, 255u, 0, TSP_ROUTE_LEN},      /* (any byte: each clamped as read) */
     {TSP_CROW, 255u, 255u, 0, sizeof tessera.crow}, /* (any byte: each clamped as read) */
     {TSP_DXTRA, 255u, 255u, 0, sizeof tessera.dx},  /* (any byte: each clamped as read) */
-    {TSP_MODX, 255u, 255u, 0, sizeof tessera.md_cc + sizeof tessera.md_fine + sizeof tessera.md_gate},   /* (any byte:
-                                                         * each clamped as read) */
     {TSP_SCENE, 255u, 255u, 0, sizeof tessera.sc + 4u},   /* (any byte: each clamped as read) */
 #endif
 #if TESS_GEN_FIT
@@ -1483,6 +1513,30 @@ static void tsp_restore(const uint8_t *raw)
             tessera.ch_slen[t] = (uint8_t)(len > TESS_CH_SLEN ? TESS_CH_SLEN : len);
             for (uint32_t j = 0; j < TESS_CH_SLEN; j++)
                 tessera.ch_stp[t][j] = (int8_t)(c ? (int32_t)c[2u * TESSERA_TRACKS + TESS_CH_SLEN * t + j] - 12 : 0);
+        }
+    }
+#endif
+#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
+    {   /* (an EXT track's CH SPREAD, routing, MODULAR: as Tessera MIDI's below; its SPREAD, BASS, the CC map not used) */
+        const uint8_t *c = tsp_seen.at[TSP_TMVOX] ? raw + tsp_seen.at[TSP_TMVOX] : 0;
+        static const uint8_t HI[12] = {TESS_RT_PORTS, 127, 127, 16, 127, 16, 128, 128, 128, 128, 128, 128};
+        for (t = 0; t < TESSERA_TRACKS; t++) {
+            tessera.ch_spread[t] = c ? (uint8_t)(c[t] > 3u ? 3u : c[t]) : 0u;
+            tessera.ch_bass[t] = c ? (uint8_t)(c[TESSERA_TRACKS + t] > 2u ? 2u : c[TESSERA_TRACKS + t]) : 0u;
+            tessera.ch_rr[t] = c ? (uint8_t)(c[2u * TESSERA_TRACKS + t] > TESS_RR_ROUND ? TESS_RR_ROUND : c[2u * TESSERA_TRACKS + t]) : 0u;
+            tessera.ch_rrn[t] = c && c[3u * TESSERA_TRACKS + t] ? (uint8_t)clamp(c[3u * TESSERA_TRACKS + t], 2, 8) : 0u;
+            tessera.ch_bassch[t] = c ? c[4u * TESSERA_TRACKS + t] : 0u;
+        }
+        c = tsp_seen.at[TSP_ROUTE] ? raw + tsp_seen.at[TSP_ROUTE] : 0;
+        for (t = 0; t < TESSERA_TRACKS; t++)
+            for (b = 0; b < sizeof tessera.rt[0]; b++)
+                (&tessera.rt[t].port)[b] = c && c[t * sizeof tessera.rt[0] + b] <= HI[b] ? c[t * sizeof tessera.rt[0] + b] : 0u;
+        c = tsp_seen.at[TSP_MODX] ? raw + tsp_seen.at[TSP_MODX] : 0;
+        for (t = 0; t < sizeof tessera.md_cc; t++) (&tessera.md_cc[0][0])[t] = (uint8_t)(c && c[t] <= 119u ? c[t] : 0u);
+        for (t = 0; t < TESSERA_TRACKS; t++) {
+            tessera.md_fine[t] = (int8_t)(c ? clamp((int8_t)c[sizeof tessera.md_cc + t], -50, 50) : 0);
+            tessera.md_gate[t] = (uint8_t)(c && c[sizeof tessera.md_cc + sizeof tessera.md_fine + t] <= 2u ?
+                                           c[sizeof tessera.md_cc + sizeof tessera.md_fine + t] : 0u);
         }
     }
 #endif
