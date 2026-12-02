@@ -50,10 +50,10 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
        TSP_CHOFS = 59,
        TSP_CHSTEP = 60,
 #endif
-#if TESS_MIDI_FX                                        /* (Cosmati, the Daisy: an EXT track's CH SPREAD, routing, MODULAR) */
+#if TESS_MIDI_FX                                        /* (Cosmati, the Daisy: an EXT track's CH SPREAD, routing, MODULAR;
+                                                         * the highest last: TSP_PARTS follows it) */
        TSP_TMVOX = 61,                                /* Tessera MIDI's voices: SPREAD, BASS, CH SPREAD, COUNT, BASS CH */
        TSP_ROUTE = 65,                                /* .. and the routing: every track's, as tessera.rt (B5) */
-       TSP_MODX = 69,                                 /* .. and FX > MODULAR's CCs: every track's, as tessera.md_cc */
 #endif
 #if TESSERA_MIDI_ONLY
        TSP_CHSQI = 62,                                /* .. and MOVE BY STEPS' chord type and inversion a step */
@@ -62,6 +62,9 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
        TSP_CROW = 66,                                 /* .. and crow's outputs and inputs, the project's: tessera.crow */
        TSP_DXTRA = 67,                                /* .. and the extra drum pads X1..X4: every track's, as tessera.dx */
        TSP_SCENE = 68,                                /* .. and the scenes (GLO > SCENES), the project's: tessera.sc .. */
+#endif
+#if TESS_MIDI_FX
+       TSP_MODX = 69,                                 /* .. and FX > MODULAR's CCs: every track's, as tessera.md_cc */
 #endif
        TSP_PARTS };   /* (TSP_SUB: each track's SHAPE; none: EVEN;
                                               * TSP_MIDI: each track's MIDI OUT channel; none: AUTO; TSP_KEY: KEY LINK; none: OWN;
