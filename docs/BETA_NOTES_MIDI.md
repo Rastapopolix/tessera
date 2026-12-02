@@ -12,7 +12,7 @@ the steps, what you expected and what happened).
 - 32 mods instead of 16, and no voice limit: any track can send full chords.
 - The 8-track features: the ATLAS genre banks, GEN LANE and RANGE, CHORD USER qualities, chord chops, FOLLOW KICK, ENTRIES across 8 tracks, DROP.
 - SLOPE (a rise and fall LFO) and Program Change in.
-- The buttons: FX opens ECHO, FEEL, VELOCITY, PITCH, TIMING (the MIDI FX), CHANNELS, ROUTE and PROGRAM. MENU > MIDI SETUP opens DEVICES, MIDI OUT, MIDI IN, THRU, MONITOR, LOOPBACK, CROW and CROW IN. EDIT opens VOICE (POLY or MONO, PRIO, ALLOC, MUTE). SAVE opens PROJECT; hold SAVE to quick-save. The sound and effect pages are gone.
+- The buttons: FX opens ECHO, FEEL, VELOCITY, PITCH, TIMING (the MIDI FX), CHANNELS, ROUTE, PROGRAM and MODULAR. MENU > MIDI SETUP opens DEVICES, MIDI OUT, MIDI IN, THRU, MONITOR, LOOPBACK, CROW and CROW IN. EDIT opens VOICE (POLY or MONO, PRIO, ALLOC, MUTE). SAVE opens PROJECT; hold SAVE to quick-save. The sound and effect pages are gone.
 - Where a sound's name was, a track shows its MIDI channel (CH 3, or OFF); HOME shows what plays each track (STEP, TURING ..).
 - NOTES OUT is ALL: the sequencer's notes go out, not only the keys.
 

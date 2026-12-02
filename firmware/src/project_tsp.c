@@ -59,6 +59,7 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
        TSP_CROW = 66,                                 /* .. and crow's outputs and inputs, the project's: tessera.crow */
        TSP_DXTRA = 67,                                /* .. and the extra drum pads X1..X4: every track's, as tessera.dx */
        TSP_SCENE = 68,                                /* .. and the scenes (GLO > SCENES), the project's: tessera.sc .. */
+       TSP_MODX = 69,                                 /* .. and FX > MODULAR's CCs: every track's, as tessera.md_cc */
 #endif
        TSP_PARTS };   /* (TSP_SUB: each track's SHAPE; none: EVEN;
                                               * TSP_MIDI: each track's MIDI OUT channel; none: AUTO; TSP_KEY: KEY LINK; none: OWN;
@@ -190,6 +191,7 @@ _Static_assert(TSP_ARP == 64 && sizeof tessera.ar == 37u * TESSERA_TRACKS, "the 
 _Static_assert(TSP_ROUTE == 65 && sizeof tessera.rt == 12u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 #define TSP_ROUTE_LEN (sizeof tessera.rt + 3u * CORD_MAX)  /* (the routing, then each mod's CC TYPE, channel, NRPN high) */
 _Static_assert(TSP_CROW == 66 && sizeof tessera.crow == 24u, "the parts' numbers are stored: never renumbered");
+_Static_assert(TSP_MODX == 69 && sizeof tessera.md_cc + sizeof tessera.md_fine == 3u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_DXTRA == 67 && sizeof tessera.dx == 3u * TESS_DX_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_SCENE == 68 && sizeof tessera.sc == 4u * TESS_SC_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_CHSQI == 62 && TESS_CH_SLEN * TESSERA_TRACKS <= 255u && CH_QMAX <= TESS_SQ_TYPE,
@@ -863,6 +865,14 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
                 tsp_end(&w);
                 break;
             }
+        for (t = 0; t < sizeof tessera.md_cc + sizeof tessera.md_fine; t++)   /* (FX > MODULAR: only when one is set) */
+            if (t < sizeof tessera.md_cc ? (&tessera.md_cc[0][0])[t] : tessera.md_fine[t - sizeof tessera.md_cc]) {
+                tsp_begin(&w, TSP_MODX, 1);
+                tsp_bytes(&w, tessera.md_cc, sizeof tessera.md_cc);
+                tsp_bytes(&w, tessera.md_fine, sizeof tessera.md_fine);
+                tsp_end(&w);
+                break;
+            }
         if (tessera.sc_set) {                          /* (the scenes: only when one is stored) */
             tsp_begin(&w, TSP_SCENE, 1);
             tsp_bytes(&w, tessera.sc, sizeof tessera.sc);
@@ -1041,6 +1051,7 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_ROUTE, 255u, 255u, 0, TSP_ROUTE_LEN},      /* (any byte: each clamped as read) */
     {TSP_CROW, 255u, 255u, 0, sizeof tessera.crow}, /* (any byte: each clamped as read) */
     {TSP_DXTRA, 255u, 255u, 0, sizeof tessera.dx},  /* (any byte: each clamped as read) */
+    {TSP_MODX, 255u, 255u, 0, sizeof tessera.md_cc + sizeof tessera.md_fine},   /* (any byte: each clamped as read) */
     {TSP_SCENE, 255u, 255u, 0, sizeof tessera.sc + 4u},   /* (any byte: each clamped as read) */
 #endif
 #if TESS_GEN_FIT
@@ -1526,6 +1537,10 @@ static void tsp_restore(const uint8_t *raw)
             uint32_t v = c ? c[t] : 0u;
             (&tessera.dx[0][0].in)[t] = (uint8_t)(t % 3u == 2u ? (v <= 16u ? v : 0u) : (v <= 127u ? v : 0u));
         }
+        c = tsp_seen.at[TSP_MODX] ? raw + tsp_seen.at[TSP_MODX] : 0;   /* (FX > MODULAR's; none: OFF) */
+        for (t = 0; t < sizeof tessera.md_cc; t++) (&tessera.md_cc[0][0])[t] = (uint8_t)(c && c[t] <= 119u ? c[t] : 0u);
+        for (t = 0; t < TESSERA_TRACKS; t++)
+            tessera.md_fine[t] = (int8_t)(c ? clamp((int8_t)c[sizeof tessera.md_cc + t], -50, 50) : 0);
         c = tsp_seen.at[TSP_CROW] ? raw + tsp_seen.at[TSP_CROW] : 0;   /* (crow's; none: all OFF, nothing to crow) */
         memset(&tessera.crow, 0, sizeof tessera.crow);
         if (c) {

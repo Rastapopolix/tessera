@@ -389,6 +389,9 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_CR_IN1] = PE("IN 1", TX_N_CRIN, 0),
     [TX_CR_IN2] = PE("IN 2", TX_N_CRIN, 0),
     [TX_DX_IN] = PD("IN", F_DXIN, 0, 127, 0),
+    [TX_MD_ACC] = PD("ACC CC", F_DLOFF, 0, 119, 0),
+    [TX_MD_SLIDE] = PD("SLD CC", F_DLOFF, 0, 119, 0),
+    [TX_MD_FINE] = {"FINE", F_INT, -50, 50, 0, 0, "ct"},
     [TX_SC_A] = PD("A", F_INT, 1, TESS_SC_N, 1),
     [TX_SC_B] = PD("B", F_INT, 1, TESS_SC_N, 2),
     [TX_SC_X] = PD("XFADE", F_INT, 0, 127, 0),
@@ -1277,6 +1280,14 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                            "stores it in B. GLO > SCENES."),
     X_(TX_SC_X, "XFADE", "Crossfades every track's HOME knobs from scene A (0) to scene B (127), sending each CC as it "
                          "moves, as a crossfader between two mixes. GLO > SCENES."),
+    X_(TX_MD_ACC, "ACCENT CC", "A CC that tells the track's accents apart: 127 just before an accented step's note, 0 "
+                               "before the others (sent when it changes), for an accent input through a MIDI-to-CV "
+                               "module. OFF: none. FX > MODULAR."),
+    X_(TX_MD_SLIDE, "SLIDE CC", "A CC that tells the track's slides apart: 127 just before a sliding step's note, 0 "
+                                "before the others, for a slide or glide input through a MIDI-to-CV module. OFF: none. "
+                                "FX > MODULAR."),
+    X_(TX_MD_FINE, "FINE TUNE", "Tunes the track's notes -50 to +50 cents, as a pitch bend sent before them (EDIT > "
+                                "VOICE's BEND sets the synth's bend range), to tune an oscillator by ear. FX > MODULAR."),
     X_(TX_AR_NOTE, "ARP STEP NOTE", "The step's offset, -24 to +24 semitones, added to the arp's note; all the way left: "
                                     "REST. ARP SEQ."),
     X_(TX_AR_RATCH, "ARP STEP RATCHET", "Plays the step's note 1 to 4 times in equal parts of it. ARP SEQ."),
@@ -1343,6 +1354,7 @@ _Static_assert(TXID_RT_PORT == TX_RT_PORT && TXID_RT_SPCH == TX_RT_SPCH && TXID_
 _Static_assert(TXID_CR_OUT == TX_CR_OUT && TXID_CR_MODE == TX_CR_MODE && TXID_CR_SRC == TX_CR_SRC &&
                TXID_CR_SLEW == TX_CR_SLEW && TXID_CR_IN1 == TX_CR_IN1 && TXID_CR_IN2 == TX_CR_IN2,
                "CROW, CROW IN: their ids (params.c)");
+_Static_assert(TXID_MD_ACC == TX_MD_ACC && TXID_MD_SLIDE == TX_MD_SLIDE && TXID_MD_FINE == TX_MD_FINE, "ACCENT: its ids (params.c)");
 _Static_assert(TXID_SC_A == TX_SC_A && TXID_SC_B == TX_SC_B && TXID_SC_X == TX_SC_X, "SCENES: their ids (params.c)");
 static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc) */
 {
