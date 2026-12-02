@@ -102,6 +102,14 @@ the steps, what you expected and what happened).
 - The headers agree: every page with others shows its place (ENTRIES too), and FX, MIDI SETUP and GLO pages no longer show the channel where the place goes.
 - The grid: every row lights now (the OXI showed only the top row in tm11).
 
+## New in tm13
+- GLO > SCENES: a crossfader. KNOB 1 picks scene A, KNOB 2 scene B (1 to 8), KNOB 3 is XFADE. A scene holds every track's HOME knob values, MIXER LEVEL and PAN, and ENV CC's and LFO CC's BASE and DEPTH; XFADE moves them from A to B and sends each as it changes.
+- To store a scene, rest XFADE at an end and turn the knobs: all the way left stores into A, right into B. On SCENES the white keys jump to a scene. A loaded project sends nothing until XFADE moves.
+- XFADE is also a mod source (after CROW 1 and CROW 2), and HOME KNOBS can put it on a HOME knob.
+- FX > MODULAR (the last FX page): ACC CC and SLIDE CC send a step's accent and slide as a CC (127 or 0, just before the note); FINE tunes the track -50 to +50 cents with pitch bend; GATE: PLAYED, TRIG (10 ms, for envelopes and drum modules) or HELD (on until the track's next note).
+- HOME: each track's latest note shows as a bar at its pitch where the flat waveform was, lit while it sounds.
+- The grid: a press in the 8-track view selects that row's track (a drum row shows its lanes). Hold a note's pad and press a later pad on its row to set its length.
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
@@ -126,5 +134,6 @@ the steps, what you expected and what happened).
 - The USB host, in this order: your one device as before (ABOUT's first line should read ROOT FS HUB 09, not HUB FAIL); two devices, each track on its own PORT; plugging one in or out while the other plays; a fourth device.
 - Device ports: each device keeps its DEV 1 to 4 by its ID, over power-off and whichever hub port it is in. FX > DEVICES: KNOB k picks DEV k's device, OCT- held forgets one that is away. PORT, THRU FROM and CLOCK TO show the device's name; MIDI OUT shows each track's device, and its OCT+ sheet sets each track's PORT.
 - A grid (an OXI One in grid mode): hits on and off while playing, notes on a step track from the overview, generators lighting up as they play, LEN shorter than 16, page 2 of a 32-step track, with crow and a MIDI device on the hub too, and unplugged and back.
+- SCENES: store two scenes, crossfade them by hand and with XFADE as a mod; MODULAR's accent and slide CCs into a MIDI-to-CV module, TRIG and HELD gates, FINE against another oscillator.
 - Known: copying a track does not copy its routing yet.
 - Known: copying a track does not copy its lane settings; a negative NUDGE on a lane with its own LEN or DIV plays on time.
