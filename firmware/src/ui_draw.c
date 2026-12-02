@@ -2129,6 +2129,10 @@ static void ui_draw(void)                               /* (gfx.c: the fills wai
 {
     gfx_frame(1);
     ui_draw_frame();
+#if TESSERA_MIDI_ONLY && MELODEE_LOOK
+    if (dice.frame != 0xFFu)
+        mo_dice();                                      /* (DICE's roll over whatever is shown: seq_tools.c) */
+#endif
     gfx_frame(0);
 }
 static void ui_draw_frame(void)
