@@ -6,11 +6,16 @@
  * says 0x21 x y at a key's press, 0x20 x y at its release; an LED row is 0x1B x y and 8 levels (0..15), two to a
  * byte, the first in the high nibble.
  *
- * The drum lanes (the only layout so far): row y is lane y + 1, column x step x of the page; a press toggles the
- * lane's hit at that step (as a white key on the DRUM grid: grid_hit, ui.c), past the track's LEN nothing. Which
- * track: the selected one when it is a drum track, else the first drum track (none: the grid dark). Which page: the
- * panel's (ui.bank) on the selected track, else the page the track is playing. A hit is lit (an accented one
- * brighter), the playing step's column dim, a hit there bright. Nothing is saved: no project or settings change.
+ * Two layouts, chosen by the selected track (as a norns script's grid follows its page):
+ * - The drum lanes (a drum track selected): row y is lane y + 1, column x step x of the panel's page (ui.bank); a press
+ *   toggles the lane's hit at that step (as a white key on the DRUM grid: grid_hit, ui.c), past the track's LEN
+ *   nothing. A hit is lit (an accented one brighter), the playing step's column dim, a hit there bright.
+ * - The overview (any other track selected): row y is track y + 1, column x step x of the page it plays (the selected
+ *   track's: the panel's). A step track's notes are lit (a tie dim) and a press sets a note there (the last note
+ *   played or set) or takes the whole note away; a drum track shows its steps with hits, a generator the steps it
+ *   played a note on in its last pass (read only: select a drum track for its lanes). The playing step bright (dim when
+ *   empty), a muted track all dim, past LEN dark.
+ * Nothing is saved: no project or settings change.
  *
  * Contexts: TIMER5 (usb_host.c) takes the LED messages (grid_take) and hands the grid's bytes in (grid_in: key
  * presses into a small queue); grid_task (main loop) plays the presses and sends the rows that changed, at most
@@ -32,6 +37,7 @@ static struct {
     uint8_t in[3], inn;                                 /* a message coming in: its bytes so far */
     uint8_t skip;                                       /* bytes still to come of a message that is not a key */
     uint8_t shown[8][16];                               /* the level each LED has (GD_NONE: not known) */
+    uint16_t at[8];                                     /* each track's step at the last look (the overview) */
     uint32_t ms;
 } gd TM_POOL;
 
@@ -73,22 +79,18 @@ static void grid_in(const uint8_t *b, uint32_t n)
 }
 
 /* ------------------------------------------------------ main loop --- */
-static track_t *gd_track(void)                          /* the drum track the grid is, 0: none */
-{
-    uint32_t k;
-    if (drum_track(TSEL)) return TSEL;
-    for (k = 0; k < NTRK; k++)
-        if (drum_track(&trk[k])) return &trk[k];
-    return 0;
-}
-static uint32_t gd_page(const track_t *t)
+static uint32_t gd_page(const track_t *t)               /* the page of t the grid shows */
 {
     uint32_t len = (uint32_t)t->p[P_SLEN];
     if (t == TSEL) return ui.bank;
     return song.playing && t->seq_idx < len ? t->seq_idx / 16u : 0u;
 }
-/* the level of lane y's LED at column x */
-static uint32_t gd_level(const track_t *t, uint32_t page, uint32_t x, uint32_t y)
+static int gd_steps(const track_t *t, uint32_t k)       /* an overview row whose steps a press edits */
+{
+    return k < TESSERA_TRACKS && tessera.mode[k] == TESS_ENG_OFF && !drum_track(t) && !notes_have_recording(t);
+}
+/* the drum lanes: the level of lane y's LED at column x */
+static uint32_t gd_lane(const track_t *t, uint32_t page, uint32_t x, uint32_t y)
 {
     uint32_t i = page * 16u + x, len = (uint32_t)t->p[P_SLEN], b = 1u << y, at;
     const step_t *s;
@@ -98,10 +100,41 @@ static uint32_t gd_level(const track_t *t, uint32_t page, uint32_t x, uint32_t y
     if (step_lanes(s) & b) return at || (step_accents(s) & b) ? 15u : 9u;
     return at ? 3u : 0u;
 }
+/* the overview: the level of track y's LED at column x. A step track's notes (a tie dimmer), a drum track's steps
+ * with a hit; a generator's (or a recording's) the steps it played on its last pass (tm_played, midi_out.c); a muted
+ * track all dim */
+static uint32_t gd_track(uint32_t x, uint32_t y)
+{
+    const track_t *t = &trk[y % NTRK];
+    uint32_t page = gd_page(t), i = page * 16u + x, len = (uint32_t)t->p[P_SLEN], at, on, v;
+    const step_t *s;
+    if (y >= NTRK || i >= len) return 0;
+    at = song.playing && t->seq_idx == i;
+    s = &seq_steps(t)[i];
+    if (y < TESSERA_TRACKS && tessera.mode[y] != TESS_ENG_OFF && !drum_track(t)) on = (tm_played[y] >> x & 1u) * 2u;
+    else if (notes_have_recording(t)) on = (tm_played[y] >> x & 1u) * 2u;
+    else on = step_on(s) ? 2u : s->time == ST_TIE ? 1u : 0u;
+    v = on == 2u ? (at ? 15u : 9u) : on ? 4u : at ? 3u : 0u;
+    return t->p[P_MUTE] && v > 3u ? 3u : v;
+}
+/* an overview press: a step track's note at the step on (the last note played or set, as a mouse on NOTES does) or
+ * off (the whole note, its ties too: step_delete) */
+static void gd_note(track_t *t, uint32_t i)
+{
+    step_t *s = &t->step[i % NSTEP];
+    if (s->flags & SF_RECORDED) return;
+    if (step_on(s) || (s->time == ST_TIE && step_note_start(t, i) < NSTEP)) {
+        step_delete(t, i);
+        return;
+    }
+    step_clear(s);
+    s->note[0] = last_note ? last_note : 60u, s->n = 1, s->time = ST_NOTE;
+}
+/* the layout: the drum lanes while a drum track is selected, else the overview of the tracks */
 static void grid_task(uint32_t now)
 {
     track_t *t;
-    uint32_t page, x, y, k, i, ch;
+    uint32_t page, x, y, k, i, ch, lanes;
     uint8_t lv[16];
     if (!uh_grid) {                                     /* (none: when one comes, every LED again) */
         memset(gd.shown, GD_NONE, sizeof gd.shown);
@@ -110,26 +143,37 @@ static void grid_task(uint32_t now)
         gd.inn = gd.skip = 0;
         return;
     }
-    t = gd_track();
-    while (gd_kr != gd_kw) {                            /* the presses: the lane's hit at the step */
+    lanes = (uint32_t)drum_track(TSEL);
+    for (k = 0; k < NTRK && k < 8u; k++)                /* (the overview's played steps: the column ahead cleared) */
+        if (song.playing && trk[k].seq_idx != gd.at[k]) {
+            gd.at[k] = trk[k].seq_idx;
+            tm_played[k] &= (uint16_t)~(1u << ((trk[k].seq_idx + 1u) & 15u));
+        }
+    while (gd_kr != gd_kw) {                            /* the presses */
         RING_PUBLISH();
         k = gd_k[gd_kr % GD_K];
         gd_kr++;
-        if (!t || chain_busy() || notes_have_recording(t)) continue;
         x = k & 15u;
         y = k >> 4;
+        t = lanes ? TSEL : &trk[y % NTRK];
         i = gd_page(t) * 16u + x;
-        if (i >= (uint32_t)t->p[P_SLEN]) continue;      /* (past LEN: no step there) */
-        grid_hit(t, i, y, 2);
-        if (t == TSEL) ui.lane = (uint8_t)y, cursor_set((int32_t)i);
+        if (chain_busy() || i >= (uint32_t)t->p[P_SLEN]) continue;   /* (past LEN: no step there) */
+        if (lanes) {                                    /* the lane's hit at the step */
+            if (notes_have_recording(t)) continue;
+            grid_hit(t, i, y, 2);
+            ui.lane = (uint8_t)y, cursor_set((int32_t)i);
+        } else if (y < NTRK && gd_steps(t, y)) {
+            gd_note(t, i);
+            if (t == TSEL) cursor_set((int32_t)i);
+        }
     }
     if (now - gd.ms < GD_EVERY) return;
     gd.ms = now;
-    page = t ? gd_page(t) : 0u;
+    page = lanes ? gd_page(TSEL) : 0u;
     for (y = 0; y < 8u; y++)
         for (x = 0; x < 16u; x += 8u) {                 /* each half row that changed: its message */
             for (ch = 0, k = 0; k < 8u; k++) {
-                lv[k] = (uint8_t)(t ? gd_level(t, page, x + k, y) : 0u);
+                lv[k] = (uint8_t)(lanes ? gd_lane(TSEL, page, x + k, y) : gd_track(x + k, y));
                 ch |= lv[k] != gd.shown[y][x + k];
             }
             if (!ch) continue;
