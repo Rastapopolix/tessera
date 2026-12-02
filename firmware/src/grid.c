@@ -3,8 +3,9 @@
 /* A grid (Tessera MIDI): the FM-1, as the USB host, takes a 16x8 grid that speaks monome's serial protocol ("mext":
  * a monome grid, or an OXI One in its grid mode, which names itself "monome") in usb_host.c's serial slot, beside
  * crow. The protocol as libmonome writes it (monome/libmonome, src/proto/mext.c; no code of it used here): the grid
- * says 0x21 x y at a key's press, 0x20 x y at its release; an LED row is 0x1B x y and 8 levels (0..15), two to a
- * byte, the first in the high nibble.
+ * says 0x21 x y at a key's press, 0x20 x y at its release; an 8x8 quad's LEDs are 0x1A x y and 64 levels
+ * (0..15, row by row), two to a byte, the first in the high nibble: the level map norns sends (an OXI One took the
+ * level row 0x1B on its first row only).
  *
  * Two layouts, chosen by the selected track (as a norns script's grid follows its page):
  * - The drum lanes (a drum track selected): row y is lane y + 1, column x step x of the panel's page (ui.bank); a press
@@ -26,7 +27,7 @@ static uint8_t uh_grid;                                 /* (no USB host here: th
 #endif
 #define GD_Q 128u                                       /* LED messages, bytes (a power of two) */
 #define GD_K 16u                                        /* key presses (a power of two) */
-#define GD_ROW 7u                                       /* a row of 8 levels: 0x1B x y, 4 bytes */
+#define GD_MSG 35u                                      /* an 8x8 quad's levels: 0x1A x y, 32 bytes */
 #define GD_EVERY 10u                                    /* ms between two looks */
 #define GD_NONE 16u                                     /* a level the grid may not have (sent again) */
 static uint8_t gd_q[GD_Q] TM_POOL;
@@ -47,10 +48,10 @@ static uint32_t grid_take(uint8_t *b, uint32_t max)     /* whole rows, as many a
 {
     uint32_t n = 0, r = gd_qr, w = gd_qw;
     RING_PUBLISH();
-    while (r != w && n + GD_ROW <= max) {
-        for (uint32_t i = 0; i < GD_ROW; i++) b[n + i] = gd_q[(r + i) % GD_Q];
-        n += GD_ROW;
-        r += GD_ROW;
+    while (r != w && n + GD_MSG <= max) {
+        for (uint32_t i = 0; i < GD_MSG; i++) b[n + i] = gd_q[(r + i) % GD_Q];
+        n += GD_MSG;
+        r += GD_MSG;
     }
     gd_qr = r;
     return n;
@@ -135,7 +136,6 @@ static void grid_task(uint32_t now)
 {
     track_t *t;
     uint32_t page, x, y, k, i, ch, lanes;
-    uint8_t lv[16];
     if (!uh_grid) {                                     /* (none: when one comes, every LED again) */
         memset(gd.shown, GD_NONE, sizeof gd.shown);
         gd_kr = gd_kw;
@@ -170,22 +170,21 @@ static void grid_task(uint32_t now)
     if (now - gd.ms < GD_EVERY) return;
     gd.ms = now;
     page = lanes ? gd_page(TSEL) : 0u;
-    for (y = 0; y < 8u; y++)
-        for (x = 0; x < 16u; x += 8u) {                 /* each half row that changed: its message */
-            for (ch = 0, k = 0; k < 8u; k++) {
-                lv[k] = (uint8_t)(lanes ? gd_lane(TSEL, page, x + k, y) : gd_track(x + k, y));
-                ch |= lv[k] != gd.shown[y][x + k];
+    for (x = 0; x < 16u; x += 8u) {                     /* each 8x8 quad that changed: its whole map (as norns sends) */
+        uint8_t lv[64], m[GD_MSG];
+        for (ch = 0, y = 0; y < 8u; y++)
+            for (k = 0; k < 8u; k++) {
+                lv[y * 8u + k] = (uint8_t)(lanes ? gd_lane(TSEL, page, x + k, y) : gd_track(x + k, y));
+                ch |= lv[y * 8u + k] != gd.shown[y][x + k];
             }
-            if (!ch) continue;
-            if (GD_Q - (gd_qw - gd_qr) < GD_ROW) return;   /* (no room: the rest next time) */
-            {
-                uint8_t m[GD_ROW] = {0x1Bu, (uint8_t)x, (uint8_t)y};
-                for (k = 0; k < 4u; k++) m[3 + k] = (uint8_t)(lv[2u * k] << 4 | lv[2u * k + 1u]);
-                for (k = 0; k < GD_ROW; k++) gd_q[(gd_qw + k) % GD_Q] = m[k];
-                RING_PUBLISH();
-                gd_qw += GD_ROW;
-            }
-            memcpy(&gd.shown[y][x], lv, 8);
-        }
+        if (!ch) continue;
+        if (GD_Q - (gd_qw - gd_qr) < GD_MSG) return;    /* (no room: the rest next time) */
+        m[0] = 0x1Au, m[1] = (uint8_t)x, m[2] = 0;
+        for (k = 0; k < 32u; k++) m[3 + k] = (uint8_t)(lv[2u * k] << 4 | lv[2u * k + 1u]);
+        for (k = 0; k < GD_MSG; k++) gd_q[(gd_qw + k) % GD_Q] = m[k];
+        RING_PUBLISH();
+        gd_qw += GD_MSG;
+        for (y = 0; y < 8u; y++) memcpy(&gd.shown[y][x], &lv[y * 8u], 8);
+    }
 }
 #endif

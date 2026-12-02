@@ -24,11 +24,11 @@ static void take(void)                                  /* TIMER5's turns: packe
     uint8_t b[64];
     uint32_t n, i, k;
     while ((n = grid_take(b, sizeof b)) != 0) {
-        if (n % 7u) bad++;
-        for (i = 0; i + 7u <= n; i += 7u, msgs++) {
-            if (b[i] != 0x1Bu || b[i + 1] % 8u || b[i + 1] > 8u || b[i + 2] > 7u) { bad++; continue; }
-            for (k = 0; k < 8u; k++)
-                led[b[i + 2]][b[i + 1] + k] = (uint8_t)(k & 1u ? b[i + 3 + k / 2u] & 15u : b[i + 3 + k / 2u] >> 4);
+        if (n % 35u) bad++;
+        for (i = 0; i + 35u <= n; i += 35u, msgs++) {
+            if (b[i] != 0x1Au || b[i + 1] % 8u || b[i + 1] > 8u || b[i + 2]) { bad++; continue; }
+            for (k = 0; k < 64u; k++)
+                led[k / 8u][b[i + 1] + k % 8u] = (uint8_t)(k & 1u ? b[i + 3 + k / 2u] & 15u : b[i + 3 + k / 2u] >> 4);
         }
     }
 }
@@ -63,7 +63,7 @@ int main(void)
     CHECK(!msgs && !grid_wants(), "no grid: nothing sent");
     uh_grid = 1;
     tick();
-    CHECK(msgs == 16u && !bad, "a grid: every half row at first (%u)", msgs);
+    CHECK(msgs == 2u && !bad, "a grid: both quads at first (%u)", msgs);
     CHECK(led[0][0] == 9 && led[0][4] == 9 && led[0][12] == 9 && lit() == 4u, "kicks lit on lane 1, the rest dark (%u)", lit());
     msgs = 0; tick();
     CHECK(!msgs, "nothing changed: nothing sent");
@@ -71,7 +71,7 @@ int main(void)
     gpress(2, 1);
     msgs = 0; tick();
     CHECK(hit(t, 2, 1) && !hit(t, 3, 1), "a press: lane 2's hit at step 3");
-    CHECK(msgs == 1u && led[1][2] == 9, "  its half row sent alone (%u)", msgs);
+    CHECK(msgs == 1u && led[1][2] == 9, "  its quad sent alone (%u)", msgs);
     CHECK(ui.lane == 1 && ui.cursor == 2, "  the selected track: lane and cursor follow");
     gpress(2, 1);
     tick();
@@ -159,7 +159,7 @@ int main(void)
     uh_grid = 1;
     msgs = 0;
     tick();
-    CHECK(msgs == 16u && !bad, "unplugged and back: every half row again (%u)", msgs);
+    CHECK(msgs == 2u && !bad, "unplugged and back: both quads again (%u)", msgs);
     printf(fails ? "tm grid test: %d FAILED\n" : "tm grid test: ok\n", fails);
     return fails != 0;
 }
