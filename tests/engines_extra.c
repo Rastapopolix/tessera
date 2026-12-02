@@ -325,6 +325,46 @@ static void ext_route(void)
           "EXT ROUTE: saved and loaded as it was");
 }
 
+/* SCENES (Cosmati, the Daisy): every track's LEVEL, PAN, sends and the four MACROs; an end follows what is set there,
+ * XFADE between; XFADE a mod source; saved */
+static void scenes(void)
+{
+    double pk = 0, ms = 0;
+    uint32_t rate = tess_core_rate(), na, nb, lv, mc;
+    tess_core_boot();
+    tess_core_transport(0);
+    trk[0].p[P_LEVEL] = 100; trk[0].p[P_FXSEND2] = 40; tessera_param_set(0, TX_MACRO1, 10);
+    play(rate / 50u, &pk, &ms);                   /* (the first look, then A takes them) */
+    play(rate / 50u, &pk, &ms);
+    tessera_param_set(0, TX_SC_X, 127);
+    play(rate / 50u, &pk, &ms);
+    trk[0].p[P_LEVEL] = 20; trk[0].p[P_FXSEND2] = 0; tessera_param_set(0, TX_MACRO1, 90);
+    play(rate / 50u, &pk, &ms);                   /* (B follows) */
+    tessera_param_set(0, TX_SC_X, 0);
+    play(rate / 50u, &pk, &ms);
+    check(trk[0].p[P_LEVEL] == 100 && trk[0].p[P_FXSEND2] == 40 && tessera.macro[0] == 10, "SCENES: XFADE 0 plays A");
+    tessera_param_set(0, TX_SC_X, 64);
+    play(rate / 50u, &pk, &ms);
+    lv = (uint32_t)trk[0].p[P_LEVEL]; mc = tessera.macro[0];
+    if (lv < 55u || lv > 65u || mc < 45u || mc > 55u) printf("  xfade %u %u\n", (unsigned)lv, (unsigned)mc);
+    check(lv >= 55u && lv <= 65u && mc >= 45u && mc <= 55u, "SCENES: XFADE 64 halfway (LEVEL, MACRO 1)");
+    check(cord_src_name(CS_XFADE) && str_eq(cord_src_name(CS_XFADE), "XFADE") && cord_src(CS_XFADE, 0) > 16000,
+          "SCENES: XFADE a mod source");
+#if TESS_CORE_UI
+    {
+        uint32_t i, n = 0;
+        song.sel = 0;
+        for (i = 0; i < NPAGES; i++) n += page_visible(i) && PAGES[i].scope == SC_TMTX && PAGES[i].id[0] == TXID_SC_A;
+        check(n == 1u && trk[0].eng_req != ENGI_EXT, "SCENES: its page on a synth track");
+    }
+#endif
+    na = tess_core_save(tsp_a, sizeof tsp_a);
+    tess_core_boot();
+    nb = !tess_core_load(tsp_a, na) ? tess_core_save(tsp_b, sizeof tsp_b) : 0;
+    check(tessera.sc_x == 64u && tessera.sc_ex[1][0][0] == 20u && tessera.sc_mc[1][0] == 90u && tessera.sc_mc[0][0] == 10u &&
+          na && nb == na && !memcmp(tsp_a, tsp_b, na), "SCENES: saved and loaded as they were");
+}
+
 int main(void)
 {
     printf("engines_extra: rate %u\n", (unsigned)tess_core_rate());
@@ -345,6 +385,7 @@ int main(void)
     ext();
     ext_fx();
     ext_route();
+    scenes();
     printf(fails ? "engines_extra: %d FAILED\n" : "engines_extra: all passed\n", fails);
     return fails != 0;
 }

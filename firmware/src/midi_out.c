@@ -539,7 +539,7 @@ static void mfx_purge(uint32_t k)
 }
 
 /* mix_block, each block after its notes: STRUM's spread, then the time on and what is due out */
-static void mo_prog_tick(uint32_t k, uint32_t ch);
+static void mo_prog_tick(uint32_t k, uint32_t ch), scene_tick(void);   /* (scene.c) */
 static uint16_t tm_blocks;                              /* the blocks played (mfx_tick, tm_mod_tick) */
 static void mfx_tick(uint32_t n)
 {
@@ -551,6 +551,7 @@ static void mfx_tick(uint32_t n)
     for (k = 0; k < TESSERA_TRACKS && settings_midi_out != MIDI_OUT_OFF; k++)   /* (an EXT track's PROGRAM: tm_mod_tick's
                                                          * in Tessera MIDI) */
         if (trk[k].eng_req == ENGI_EXT) mo_prog_tick(k, midi_out_channel(&trk[k]));
+    scene_tick();                                       /* (SCENES: XFADE played; the FM-1's main loop in Tessera MIDI) */
 #endif
     for (k = 0; k < NTRK; k++) {
         uint32_t c = mfx_npend[k], gap = mfx_strum(trk[k].p[P_MSTRUM]), dir = (uint32_t)trk[k].p[P_MSDIR];

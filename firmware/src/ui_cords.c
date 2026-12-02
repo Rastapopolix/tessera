@@ -38,7 +38,13 @@ static void cu_adopt(void)
 #endif
 #define CU_NPRJ0 (CS_EOC - CS_ENERGY)                  /* the project's sources: ENERGY .. BUS B, */
 #define CU_NPRJ1 (CU_NPRJ0 + (TESS_BUS_CD ? 2u : 0u))   /* .. then BUS C, BUS D, */
-#define CU_NPRJ (CU_NPRJ1 + (TESSERA_MIDI_ONLY ? 3u : 0u))   /* .. then CROW 1, CROW 2, XFADE (Tessera MIDI) */
+#define CU_NPRJ (CU_NPRJ1 + (TESSERA_MIDI_ONLY ? 3u : TESS_MIDI_FX ? 1u : 0u))   /* .. then CROW 1, CROW 2, XFADE (Tessera
+                                                         * MIDI; Cosmati, the Daisy: XFADE alone) */
+#if TESSERA_MIDI_ONLY
+#define CU_XF0 CS_CROW1                                 /* (the first of them) */
+#else
+#define CU_XF0 CS_XFADE
+#endif
 #define CU_NSRC (1u + NTRK * CU_SPT + CU_NPRJ)          /* KNOB 1's list: --, track by track from the selected
                                                          * one on (T3: T3, T4, T1, T2), then the project's
                                                          * (ENERGY, the MACROs) once */
@@ -154,8 +160,8 @@ static uint32_t cu_src_of(const cord_t *c)
 #if TESS_BUS_CD
                               : c->src >= CS_BUSC && c->src <= CS_BUSD ? 1u + NTRK * CU_SPT + CU_NPRJ0 + (c->src - CS_BUSC)
 #endif
-#if TESSERA_MIDI_ONLY
-                              : c->src >= CS_CROW1 && c->src <= CS_XFADE ? 1u + NTRK * CU_SPT + CU_NPRJ1 + (c->src - CS_CROW1)
+#if TESS_MIDI_FX
+                              : c->src >= CU_XF0 && c->src <= CS_XFADE ? 1u + NTRK * CU_SPT + CU_NPRJ1 + (c->src - CU_XF0)
 #endif
                               : 1u + NTRK * CU_SPT + c->src - CS_ENERGY;
 }
@@ -164,8 +170,8 @@ static uint32_t cu_src_at(uint32_t v, uint8_t *tr)     /* entry v of KNOB 1's li
     *tr = 0;
     if (!v) return CS_OFF;
     v--;
-#if TESSERA_MIDI_ONLY
-    if (v >= NTRK * CU_SPT + CU_NPRJ1) return CS_CROW1 + v - NTRK * CU_SPT - CU_NPRJ1;
+#if TESS_MIDI_FX
+    if (v >= NTRK * CU_SPT + CU_NPRJ1) return CU_XF0 + v - NTRK * CU_SPT - CU_NPRJ1;
 #endif
 #if TESS_BUS_CD
     if (v >= NTRK * CU_SPT + CU_NPRJ0) return CS_BUSC + v - NTRK * CU_SPT - CU_NPRJ0;
