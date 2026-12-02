@@ -778,6 +778,8 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #define TXID_CR_SLEW 0xE8u
 #define TXID_CR_IN1 0xECu
 #define TXID_CR_IN2 0xEDu
+#define TXID_MD_ACC 0xF2u                                /* (FX > ACCENT: TX_MD_ACC ..) */
+#define TXID_MD_SLIDE 0xF3u
 #endif
 enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE, FAM_ARP, FAM_SEQ, FAM_TRK,
        FAM_FX, FAM_COUNT };
@@ -941,6 +943,8 @@ static const page_t PAGES[] = {
                                                          * held: VEL AT, VEL CH (pid.c page_tx; midi_out.c mo_route) */
     {"PROGRAM", FAM_GLO, SC_TMTX, GR_NONE, {TXID_RT_PROG, TXID_RT_BANKM, TXID_RT_BANKL, 0xFF}},   /* OCT- held: PROGRAM A,
                                                          * B, C (midi_out.c mo_prog_tick, form_chain.c fc_pc_tick) */
+    {"ACCENT", FAM_GLO, SC_TMTX, GR_NONE, {TXID_MD_ACC, TXID_MD_SLIDE, 0xFF, 0xFF}},   /* ACC CC, SLIDE CC (midi_out.c
+                                                         * mo_mdcc) */
     {"CROW", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CR_OUT, TXID_CR_MODE, TXID_CR_SRC, TXID_CR_SLEW}},   /* crow's outputs (the
                                                          * project's; OCT- held: RANGE, TRANSPOSE, REF: pid.c page_tx) */
     {"CROW IN", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CR_IN1, TXID_CR_IN2, 0xFF, 0xFF}},   /* its inputs (crow.c) */

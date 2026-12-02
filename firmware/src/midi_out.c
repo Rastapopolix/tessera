@@ -206,6 +206,11 @@ static uint32_t mo_kind(uint32_t pkt)                   /* 0 the clock .. 4 a co
 {
     uint32_t s = pkt >> 8 & 0xF0u, cc = pkt >> 16 & 0x7Fu;
     if (s == 0xF0u) return 0u;
+#if TESSERA_MIDI_ONLY
+    if (s == 0xB0u && cc)                               /* (FX > ACCENT's CCs: a switch, before the note, never thinned) */
+        for (uint32_t k = 0; k < 2u * TESSERA_TRACKS; k++)
+            if ((&tessera.md_cc[0][0])[k] == cc) return 2u;
+#endif
     if (s == 0x80u || (s == 0x90u && !(pkt >> 24))) return 1u;
     if (s == 0xC0u) return 2u;
     if (s == 0xB0u)
@@ -299,6 +304,8 @@ static int8_t mfx_fold[NTRK][128] TM_POOL,
 static uint32_t mfx_last[NTRK];                         /* the latest note on went out this late, samples (HUMAN's) */
 static uint32_t mo_bend_want;                           /* the pitch bend the next mfx_on sends just before its note + 1
                                                          * (0: none; midi_out_note1, microtonal) */
+static uint8_t mo_md_want[2][2];                        /* FX > ACCENT's CCs the next mfx_on1 sends just before its
+                                                         * note: the CC, the value + 1 (0: none; mo_mdcc) */
 static uint8_t mo_bend_after;                           /* the next mfx_off ends the bent note: the centre after it */
 /* an event of the queue: a note, or (ch bit 7) a pitch bend, note its low 7 bits, vel its high; (bit 6) the clock's,
  * note its status - 0x80 (MO_RT); (bit 5) a CC, note its number, vel its value */
@@ -382,6 +389,11 @@ static void mfx_on1(uint32_t k, uint32_t ch, uint32_t note, int32_t v, uint32_t 
         if (late < h) late = h;
     }
     mfx_last[k] = late;
+    for (w = 0; w < 2u; w++)                            /* (FX > ACCENT's CCs first, as late: mo_mdcc) */
+        if (mo_md_want[w][1]) {
+            mfx_put(k, MO_KCC | ch, mo_md_want[w][0], mo_md_want[w][1] - 1u, late);
+            mo_md_want[w][1] = 0;
+        }
     if (mo_bend_want) {                                 /* microtonal: its bend first, as late (STRUM: no earlier; the
                                                          * DOUBLE after it shares it, a channel's bend) */
         mfx_put(k, ch | 0x80u, (mo_bend_want - 1u) & 127u, (mo_bend_want - 1u) >> 7, late);
@@ -814,6 +826,20 @@ static uint32_t midi_out_map(uint32_t dm, uint32_t note)
 static uint8_t midi_out_dm[NTRK];                        /* the DRUM MAP the notes held went out with */
 
 #if TESSERA_MIDI_ONLY
+/* FX > ACCENT (tessera.md_cc): before a note, ACC CC 127 if the playing step has an accent, else 0, SLIDE CC the same
+ * for a slide; each sent only when it changes, with the note just after it (mfx_on1) */
+static uint8_t mo_mdv[NTRK][2];                         /* the value each sent last + 1 (0: none yet) */
+static void mo_mdcc(const track_t *t, uint32_t k)
+{
+    uint32_t j, cc, v, f = song.playing ? t->step[t->seq_idx % NSTEP].flags : 0u;
+    for (j = 0; k < TESSERA_TRACKS && j < 2u; j++) {
+        if (!(cc = tessera.md_cc[k][j])) continue;
+        v = f & (j ? SF_SLIDE : SF_ACCENT) ? 127u : 0u;
+        if (mo_mdv[k][j] == v + 1u) continue;
+        mo_mdv[k][j] = (uint8_t)(v + 1u);
+        mo_md_want[j][0] = (uint8_t)cc, mo_md_want[j][1] = (uint8_t)(v + 1u);
+    }
+}
 static void midi_out_note1(const track_t *t, uint32_t note, uint32_t vel)   /* (midi_out_note: MONO's choice first) */
 #else
 static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
@@ -893,7 +919,9 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
 #endif
 #if TESSERA_MIDI_ONLY
     mo_dl_ms = dlms;                              /* (a drum lane's NUDGE: mo_lead) */
+    mo_mdcc(t, k);                                /* (FX > ACCENT's CCs, before the note: mfx_on1) */
     MFX_ON(k, chn, (uint32_t)s, vel > 127u ? 127u : vel);
+    mo_md_want[0][1] = mo_md_want[1][1] = 0;
     mo_bend_want = 0;
     mo_dl_ms = 0;
 #else

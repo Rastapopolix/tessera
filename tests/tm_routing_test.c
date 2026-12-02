@@ -547,6 +547,33 @@ static void devices(void)
     ui.home = 1; frame();
 }
 
+/* 11: FX > ACCENT: ACC CC and SLIDE CC before the notes, 127 on an accented (sliding) step, 0 elsewhere, each sent when it
+ * changes; saved (TSP_MODX) */
+static void accent(void)
+{
+    int i, j;
+    uint32_t len;
+    reset();
+    tessera_param_set(0, TX_MD_ACC, 20);
+    tessera_param_set(0, TX_MD_SLIDE, 21);
+    key(0, 60, 100); key(0, 60, 0); key(0, 62, 100); key(0, 62, 0);
+    i = find(0xB0, 20, 0); j = find(0x90, 60, 0);
+    CHECK(i >= 0 && j > i && !d2((uint32_t)i) && find(0xB0, 21, 0) >= 0 && find(0xB0, 20, (uint32_t)i + 1u) < 0,
+          "ACC CC 20, SLIDE CC 21: 0 before the first note, not again (%d %d)", i, j);
+    for (uint32_t k = 0; k < NSTEP; k++) trk[0].step[k].flags = SF_ACCENT;
+    song.playing = 1;
+    ln = 0;
+    key(0, 64, 100); key(0, 64, 0);
+    song.playing = 0;
+    i = find(0xB0, 20, 0); j = find(0x90, 64, 0);
+    CHECK(i >= 0 && j > i && d2((uint32_t)i) == 127u && find(0xB0, 21, 0) < 0, "  an accented step: ACC CC 127 before it, SLIDE CC unchanged");
+    len = rt_pack();
+    tessera.md_cc[0][0] = 0;
+    CHECK(len && !rt_load(proj_wire_u.raw, len) && tessera.md_cc[0][0] == 20u && tessera.md_cc[0][1] == 21u, "  saved and read back");
+    tessera_param_set(0, TX_MD_ACC, 0);
+    tessera_param_set(0, TX_MD_SLIDE, 0);
+}
+
 int main(void)
 {
     ui_power_on();
@@ -560,6 +587,7 @@ int main(void)
     saved();
     pages();
     devices();
+    accent();
     printf(fails ? "tm routing test: %d FAILED\n" : "tm routing test: ok\n", fails);
     return fails != 0;
 }
