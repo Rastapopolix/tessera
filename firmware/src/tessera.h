@@ -172,8 +172,10 @@ typedef struct {
     uint8_t ch;           /* 0 the track's channel, else 1..16 */
 } tess_dxpad_t;
 
-/* Tessera MIDI's arp beyond the ARP page (seq.c arp_step; ARP's RATE past 1/32, ARP+, ARP SEQ). All 0: the arp
- * plays as ever */
+#endif
+#if TESS_ARP_X
+/* the arp beyond the ARP page (Tessera MIDI's, the 8-track builds': arp_tm.c; ARP's RATE past 1/32, ARP+, ARP SEQ). All
+ * 0: the arp plays as ever */
 #define TESS_AS_N 16u                               /* arp steps at most */
 #define TESS_AS_REST (-25)                          /* a step's NOTE: a rest (the arp's notes wait for the next step) */
 #define TESS_AF_N 9u                                /* FAST's rates: 10 12 15 20 25 30 40 50 60 Hz (seq.c ARP_FAST) */
@@ -382,8 +384,12 @@ typedef struct {
     uint8_t          dl_sel[TESSERA_TRACKS];     /* the lane LANE and LANE+ edit (the black keys; 8..11 the white keys'
                                                   * X1..X4), not saved */
     tess_dxpad_t     dx[TESSERA_TRACKS][TESS_DX_N];   /* the extra pads (above); the record's TSP_DXTRA */
+#endif
+#if TESS_ARP_X
     tess_arp_t       ar[TESSERA_TRACKS];         /* the arp's (above); the record's TSP_ARP */
     uint8_t          ar_sel[TESSERA_TRACKS];     /* the arp step ARP SEQ edits (its STEP), not saved */
+#endif
+#if TESSERA_MIDI_ONLY
     tess_crow_t      crow;                       /* crow's outputs and inputs (above); TSP_CROW */
 #endif
 #if TESS_MIDI_FX
@@ -744,6 +750,8 @@ enum {
     TX_ET_CELLA = 0xCC, TX_ET_CELLB, TX_ET_CELLC,   /* (0x2CC..0x2CE: ENTRIES' grid, the track's cell for FORM letter A,
                                                      * B, C: AUTO IN OUT FADE, a view of tessera.et_grid (saved in
                                                      * TSP_EGRID); Tessera MIDI. 0x2C2..0x2CB: tm/b4-drums' lanes) */
+#endif
+#if TESS_ARP_X
     TX_AR_FAST = 0xCF,                              /* (0x2CF..0x2D8: the arp's, tessera.ar: ARP's RATE past 1/32, */
     TX_AR_OCTM, TX_AR_RESTART, TX_AR_SRC, TX_AR_LEN,   /* ARP+, */
     TX_AR_STEP, TX_AR_NOTE, TX_AR_RATCH, TX_AR_ACC, TX_AR_GATE,   /* ARP SEQ: the step tessera.ar_sel picks) */
@@ -799,6 +807,9 @@ _Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD && TX_CH_BASSCH == 0xBF && 
                TX_MD_FINE == 0xF4 && TX_MD_GATE == 0xF5,
                "parameter ids are stored: never renumbered");
 _Static_assert(sizeof(tess_crow_t) == 24u, "TSP_CROW: its bytes");
+#endif
+#if TESS_ARP_X
+_Static_assert(TX_AR_FAST == 0xCF && TX_AR_GATE == 0xD8, "parameter ids are stored: never renumbered");
 #endif
 #if TESS_CHORD6
 #define TESS_SQ_TYPE 31u                            /* tessera.ch_sq: the type's bits, the inversion's from bit 5 */

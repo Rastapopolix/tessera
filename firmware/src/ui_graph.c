@@ -105,12 +105,16 @@ static int dl_layer_on(void)
     return !ui.home && !ui.menu && !ui.confirm && cur_page()->scope == SC_TMTX && cur_page()->id[0] == TXID_DL_EUCL &&
            oct_dn_only();
 }
+#endif
+#if TESS_ARP_X
 /* ARP SEQ with OCT- held: KNOB 1 the arp's LEN, KNOB 2 the step's GATE (pid.c page_tx) */
 static int ar_layer_on(void)
 {
     return !ui.home && !ui.menu && !ui.confirm && cur_page()->scope == SC_TMTX && cur_page()->id[0] == TXID_AR_STEP &&
            oct_dn_only();
 }
+#endif
+#if TESSERA_MIDI_ONLY
 /* ROUTE with OCT- held: VEL AT, VEL CH; PROGRAM with OCT- held: PROGRAM A, B, C; CROW: RANGE, TRANSPOSE, REF (pid.c
  * page_tx) */
 static int rt_layer_on(void)

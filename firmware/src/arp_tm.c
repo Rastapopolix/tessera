@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Theo Dainis (melodee-tess) */
-/* Tessera MIDI's arp (B3b; included by seq.c in place of its arp_step: the synth builds keep theirs). The ARP page's
+/* The 8-track builds' arp (Tessera MIDI's B3b, Cosmati's, the Daisy's: TESS_ARP_X; included by seq.c in place of its
+ * arp_step: the FM-1 synth keeps its own). The ARP page's
  * MODE RATE OCT GATE and ARP 2's SWG PROB HOLD ORD as ever, and the track's tessera.ar (tessera.h tess_arp_t), all 0
  * as before:
  *   MODE past RND1: SHUF (a new shuffle each pass), CONV (outside in), DIVG (inside out), THUMB (the first note of the
