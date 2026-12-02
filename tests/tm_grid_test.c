@@ -2,9 +2,10 @@
 /* Tessera MIDI's grid (grid.c): with none plugged in nothing is sent; a grid gets every LED at first, then only the
  * half rows that changed, as whole level-row messages (0x1B x y, 8 levels two to a byte, the first high); the drum
  * lanes: a hit lit, an accent and the playing step brighter, past LEN dark; a press (0x21 x y) toggles the lane's hit
- * at the step of the page, a release and the system's answers passed over, a message split over packets put
+ * at the step of the page, the system's answers passed over, a message split over packets put
  * together; the overview (any other track selected): step tracks' notes set and taken away, ties, mutes, a drum
- * track's steps, a generator's played steps (read only). Built as Tessera MIDI by
+ * track's steps, a generator's played steps (read only); a press selects the row's track (a drum track's: its lanes);
+ * a pad held and a later one pressed: the note's length. Built as Tessera MIDI by
  * tests/run_tests.sh (the USB side, the grid on the host: tests/usb_host_test.c, UH_CDC) */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
@@ -132,9 +133,28 @@ int main(void)
     tick();
     CHECK(led[3][2] == 3, "  a muted track dim");
     trk[3].p[P_MUTE] = 0;
+    {   /* a press selects the row's track; a pad held, a later pad of its row: the held note's length */
+        uint8_t d1[3] = {0x21, 2, 3}, u1[3] = {0x20, 2, 3}, d2[3] = {0x21, 5, 3}, u2[3] = {0x20, 5, 3}, d3[3] = {0x21, 3, 3};
+        say(d1, 3);
+        tick();
+        CHECK(song.sel == 3u && step_on(&trk[3].step[2]), "  a press on track 4's row: track 4 selected, its note kept while held");
+        say(d2, 3); say(u2, 3); say(u1, 3);
+        tick();
+        CHECK(step_on(&trk[3].step[2]) && trk[3].step[3].time == ST_TIE && trk[3].step[5].time == ST_TIE &&
+              trk[3].step[6].time != ST_TIE && led[3][5] == 4 && led[3][2] == 9, "  held, a later pad: the note lasts to it (ties), kept");
+        say(d1, 3); say(d3, 3); say(u1, 3);
+        tick();
+        CHECK(trk[3].step[3].time == ST_TIE && trk[3].step[4].time != ST_TIE && !led[3][4], "  shorter the same way");
+        gpress(3, 3);
+        tick();
+        CHECK(!step_on(&trk[3].step[2]) && trk[3].step[3].time != ST_TIE && !led[3][2], "  a tap on it: the whole note gone");
+        song.sel = 0;
+    }
     gpress(4, 2);
     tick();
-    CHECK(!hit(t, 4, 1) && hit(t, 4, 0), "  a press on a drum track's row: nothing (its lanes when selected)");
+    CHECK(!hit(t, 4, 1) && hit(t, 4, 0) && song.sel == 2u && led[0][0] == 9 && led[0][4] == 15,
+          "  a press on a drum track's row: its steps kept, the track selected, its lanes shown");
+    song.sel = 0;
     tessera.mode[1] = TESS_ENG_TURING;
     trk[1].seq_idx = 9;
     tm_gate(&trk[1], 60, 1);
@@ -143,7 +163,8 @@ int main(void)
     CHECK((tm_played[1] >> 9 & 1u) && led[1][9] == 9, "  a generator: the steps it played lit");
     gpress(9, 1);
     tick();
-    CHECK(!trk[1].step[9].n && !led[1][8], "  a press there: nothing (read only)");
+    CHECK(!trk[1].step[9].n && !led[1][8] && song.sel == 1u, "  a press there: no note (read only), the track selected");
+    song.sel = 0;
     song.playing = 1; trk[1].seq_idx = 7;
     tick();
     CHECK(!(tm_played[1] >> 8 & 1u) && led[1][7] == 3 && led[1][9] == 9, "  playing: the step ahead cleared, the playing step dim");
@@ -151,7 +172,7 @@ int main(void)
     t->eng_req = ENGI_FM6;
     song.sel = 2;
     tick();
-    CHECK(lit() == 6u && led[3][2] == 9 && led[2][0] == 9, "no drum track at all: the overview (%u)", lit());
+    CHECK(lit() == 5u && led[2][0] == 9, "no drum track at all: the overview (%u)", lit());
     t->eng_req = ENGI_DRUM;
 
     uh_grid = 0;
