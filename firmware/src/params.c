@@ -930,8 +930,6 @@ static const page_t PAGES[] = {
     {"PROG ABC", FAM_EDIT, SC_TMTX, GR_NONE, {TXID_RT_PROGA, TXID_RT_PROGA + 1u, TXID_RT_PROGA + 2u, 0xFF}},   /* (a FORM
                                                          * section's: form_chain.c fc_pc_tick) */
     {"MODULAR", FAM_EDIT, SC_TMTX, GR_NONE, {TXID_MD_ACC, TXID_MD_SLIDE, TXID_MD_GATE, 0xFF}},
-    {"SCENES", FAM_GLO, SC_TMTX, GR_NONE, {TXID_SC_A, TXID_SC_B, TXID_SC_X, 0xFF}},   /* A, B, XFADE: every track's mix
-                                                         * and the MACROs (scene.c), on every track */
 #endif
     {"DRUM SOUND",FAM_EDIT,SC_DRUM,GR_NONE,{0,1,2,3}},
     {"DRUM MIX",FAM_EDIT,SC_DRUM,GR_NONE,{0,4,255,255}},
@@ -1000,6 +998,10 @@ static const page_t PAGES[] = {
                                                         * solo, FILL, TAP (ui_input.c tracks_edit) */
     {"PERF", FAM_GLO, SC_GLOBAL, GR_PERF, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: MACRO 1..4, the project's cord sources
                                                                    * (cord.c CS_MACRO1; the Mono look only) */
+#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
+    {"SCENES", FAM_GLO, SC_TMTX, GR_NONE, {TXID_SC_A, TXID_SC_B, TXID_SC_X, 0xFF}},   /* A, B, XFADE: every track's mix
+                                                         * and the MACROs (scene.c), on every track */
+#endif
     {"ENTRIES", FAM_GLO, SC_GLOBAL, GR_ENTRIES, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: ENTRIES DWELL STYLE FADE; OCT+
                                                                            * held each track's ROLE (entries.c) */
     {"CHAIN", FAM_GLO, SC_GLOBAL, GR_CHAIN, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: the project's FORM PHRASE WANDER; OCT+
