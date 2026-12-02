@@ -9,7 +9,8 @@
  * USB VOLUME (the computer's audio through the FM-1, 0..100 %, apart from MASTER; usb_audio_stream.c),
  * NOTES OUT (KEYS, ALL or OFF: the notes sent over USB MIDI; MIDI OUT until 3.3, renamed apart from GLO > MIDI OUT)
  * and CLOCK OUT (midi_out.c), MIDI CC IN (ON or OFF: CCs and
- * NRPNs that set parameters; midi_cc.c), MIDI LEARN (a knob, then a CC; midi_learn.c, ui_learn.c), MUTES (GLO's
+ * NRPNs that set parameters; midi_cc.c), MIDI SETUP (Tessera MIDI: the pages DEVICES .. CROW IN, FX's until tm12;
+ * ui.c tm_setup_open), MIDI LEARN (a knob, then a CC; midi_learn.c, ui_learn.c), MUTES (GLO's
  * mute keys while playing: NOW, on the next BAR or PHRASE; entries.c mute_press), USB HOST (the USB-C port hosts a USB-MIDI device instead of talking to a
  * computer; not saved; usb_host.c), SIM CONTROL (the panel plays the web simulator only, while it mirrors the panel; not
  * saved; panel.c sim, ui_input.c sim_enter),
@@ -48,6 +49,9 @@ enum { MI_COLOR,
        MI_MASTER,
 #endif
        MI_MUTES, MI_CLICK, MI_CLICK_LEVEL, MI_COUNTIN, MI_PREVIEW, MI_ADD, MI_AUTOSAVE,
+#if TESSERA_MIDI_ONLY
+       MI_SETUP,
+#endif
        MI_MIDI_OUT,
 #if !TESS_HOSTED
        MI_CLOCK_OUT,
@@ -100,6 +104,9 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR",
 #endif
                                               "MUTES", "AUDIO CLICK", "CLICK LEVEL", "COUNT-IN", "NOTE PREVIEW", "CHORD ENTRY",
                                               "AUTOSAVE",
+#if TESSERA_MIDI_ONLY
+                                              "MIDI SETUP",
+#endif
                                               "NOTES OUT",
 #if !TESS_HOSTED
                                               "CLOCK OUT",
@@ -571,6 +578,7 @@ static const char *menu_value(uint32_t i, char *b, uint32_t size)
     if (i == MI_CLOCK_OUT) value = settings_clock_out ? "ON" : "OFF";
 #endif
 #if TESSERA_MIDI_ONLY
+    if (i == MI_SETUP) value = "OCT+";                  /* (opens its pages: ui.c tm_setup_open) */
     if (i == MI_CLOCK_TO)                               /* (the USB host's devices: midi_out.c mo_clk_port) */
         value = mo_clk_port ? tm_dev_nm[__builtin_ctz(mo_clk_port) & 3] : "ALL";   /* (the device's name: uh_names) */
 #endif
@@ -900,6 +908,14 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
         enc_drop();
         return;
     }
+#if TESSERA_MIDI_ONLY
+    if ((s > 0 || ok) && ui.menu == 1 && ui.menu_sel == MI_SETUP) {   /* KNOB 2 right or OCT+: DEVICES .. CROW IN,
+                                                         * the page last used (SELECT turns them; ui.c tm_fx_at) */
+        menu_close();
+        tm_setup_open();
+        return;
+    }
+#endif
     if ((s > 0 || ok) && ui.menu == 1 && ui.menu_sel == MI_MIDI_LEARN) {
         mlearn_ask = 0;
         menu_close();                                   /* KNOB 2 right or OCT+: learn (a knob, then a CC, as often as

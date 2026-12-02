@@ -12,7 +12,7 @@ the steps, what you expected and what happened).
 - 32 mods instead of 16, and no voice limit: any track can send full chords.
 - The 8-track features: the ATLAS genre banks, GEN LANE and RANGE, CHORD USER qualities, chord chops, FOLLOW KICK, ENTRIES across 8 tracks, DROP.
 - SLOPE (a rise and fall LFO) and Program Change in.
-- The buttons: FX opens ECHO, FEEL, VELOCITY, PITCH, TIMING and CHANNELS (the MIDI FX), MIDI OUT (each track's channel and transpose), MIDI IN, then LOOPBACK. EDIT opens VOICE (POLY or MONO, PRIO, ALLOC, MUTE). SAVE opens PROJECT; hold SAVE to quick-save. The sound and effect pages are gone.
+- The buttons: FX opens ECHO, FEEL, VELOCITY, PITCH, TIMING (the MIDI FX), CHANNELS, ROUTE and PROGRAM. MENU > MIDI SETUP opens DEVICES, MIDI OUT, MIDI IN, THRU, MONITOR, LOOPBACK, CROW and CROW IN. EDIT opens VOICE (POLY or MONO, PRIO, ALLOC, MUTE). SAVE opens PROJECT; hold SAVE to quick-save. The sound and effect pages are gone.
 - Where a sound's name was, a track shows its MIDI channel (CH 3, or OFF); HOME shows what plays each track (STEP, TURING ..).
 - NOTES OUT is ALL: the sequencer's notes go out, not only the keys.
 
@@ -38,7 +38,7 @@ the steps, what you expected and what happened).
 - USB audio is back: a computer or iPad can play through the FM-1 while it sends MIDI.
 - AUDIO CLICK stays, for recording along with the FM-1 itself. GLD and GLMOD are gone from VOICE.
 - Steadier timing: clock first, then note offs, ons and CCs; CCs thinned when the cable is busy; a repeated note waits 1.5 ms after its off; a smoother clock in; Song Position before START; ECHO's synced TIME follows the tempo (or set it in ms).
-- FX > LOOPBACK measures the timing: cable MIDI out back into MIDI in and leave the page open.
+- MIDI SETUP > LOOPBACK measures the timing: cable MIDI out back into MIDI in and leave the page open.
 
 ## New in tm5
 - Fixed: NOTES OUT could come up KEYS (only the keys went out) on a unit set to ALL in the standard build. It now starts at ALL and keeps what you choose in MENU > NOTES OUT.
@@ -112,7 +112,7 @@ the steps, what you expected and what happened).
 - Stop with chords, ECHO, STRUM and DOUBLE playing: nothing should hang.
 - Microtonal on a MONO track into a synth with the same bend range.
 - The click while recording, and USB audio from a computer or iPad together with MIDI.
-- NUDGE against your other gear, and FX > LOOPBACK: send us its figures.
+- NUDGE against your other gear, and MIDI SETUP > LOOPBACK: send us its figures.
 - Drum lanes into a drum machine: a lane on its own note and channel, polymeter lengths, EUCL; ATLAS on tracks 5 to 8 with a channel a drum; an extra pad (X1) on a crash recorded from MIDI IN.
 - Six-note chords and channel SPREAD into a polysynth with a voice per channel.
 - The FAST arp into a MONO or LEGATO synth, and with an external clock; the arp FROM a CHORD track.

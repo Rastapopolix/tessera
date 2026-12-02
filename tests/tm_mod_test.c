@@ -109,12 +109,25 @@ int main(void)
         for (k = 0; k < n; k++) bad += tm_fx_at(pg[k]) != 0;
         for (k = 0; k < 40u; k++) { open_family(FAM_GLO); bad += tm_fx_at(ui.page) != 0; }
         mcheck("GLO never reaches ECHO, FEEL, VELOCITY, PITCH, MIDI OUT, MIDI IN", !bad);
-        n = tm_fx_pages(pg);
-        mcheck("FX's six pages all there, VELOCITY and PITCH third and fourth", n == TM_FX_N
+        n = tm_fx_pages(pg, FAM_FX);
+        mcheck("FX's eight pages all there, VELOCITY and PITCH third and fourth", n == TM_FX_E
                && str_eq(PAGES[pg[2]].title, "VELOCITY") && str_eq(PAGES[pg[3]].title, "PITCH"));
         open_family(FAM_FX);
-        for (k = 0; k < 8u; k++) { page_scroll(1); bad += !tm_fx_at(ui.page); }
-        mcheck("SELECT on FX's pages stays in them", !bad);
+        for (k = 0; k < 12u; k++) { page_scroll(1); bad += tm_fx_fam(ui.page) != FAM_FX || !tm_fx_at(ui.page); }
+        for (k = 0; k < 12u; k++) { open_family(FAM_FX); bad += tm_fx_fam(ui.page) != FAM_FX || !tm_fx_at(ui.page); }
+        mcheck("SELECT and the FX button on FX's pages stay in them", !bad);
+        n = tm_fx_pages(pg, FAM_TMSET);
+        mcheck("MIDI SETUP's eight pages, DEVICES first", n == TM_FX_N - TM_FX_E && str_eq(PAGES[pg[0]].title, "DEVICES"));
+        ui.menu = 1; ui.menu_sel = MI_SETUP; menu_input(2u);
+        mcheck("MENU > MIDI SETUP, OCT+: DEVICES, the menu shut", !ui.menu && !ui.home && str_eq(cur_page()->title, "DEVICES"));
+        for (k = 0; k < 5u; k++) page_scroll(1);
+        mcheck("  SELECT five on: LOOPBACK", str_eq(cur_page()->title, "LOOPBACK") && page_nf() == FAM_TMSET);
+        for (k = 0; k < 12u; k++) { page_scroll(1); bad += tm_fx_fam(ui.page) != FAM_TMSET; }
+        mcheck("  SELECT stays in MIDI SETUP's, stops at CROW IN", !bad && str_eq(cur_page()->title, "CROW IN"));
+        go_home(); tm_setup_open();
+        mcheck("  opened again: the page last used", str_eq(cur_page()->title, "CROW IN"));
+        open_family(FAM_FX);
+        mcheck("  FX from there: an FX page", tm_fx_fam(ui.page) == FAM_FX);
     }
     printf(mfails ? "tm_mod_test FAILED\n" : "tm_mod_test passed\n");
     return mfails != 0;

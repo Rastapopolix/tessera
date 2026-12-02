@@ -401,27 +401,33 @@ static int arp_page(uint32_t i)
            g == GR_TIMING || g == GR_ENERGY;
 }
 #if TESSERA_MIDI_ONLY
-/* the FX button's pages in Tessera MIDI (tm_midi_pages), in turn; their place in it + 1, 0: not one */
+/* the FX button's pages in Tessera MIDI (tm_midi_pages), in turn; their place in it + 1, 0: not one. The first TM_FX_E
+ * are FX's (the effects and the routing), the rest MENU > MIDI SETUP's (the devices, crow: Theo 2026-12-02, sixteen on
+ * one button were too many): FAM_TMSET, a family of its own for SELECT and the footer (fam_pages, page_nf) */
 #define TM_FX_N 16u
+#define TM_FX_E 8u
+#define FAM_TMSET 0x30u
+static uint8_t tm_set_last;                             /* MIDI SETUP's page last used (0: its first) */
 static uint32_t tm_fx_at(uint32_t i)
 {
     static const char *const ORDER[TM_FX_N] = {"ECHO", "FEEL", "VELOCITY", "PITCH", "TIMING", "CHANNELS", "ROUTE",
-                                               "PROGRAM", "CROW", "CROW IN", "DEVICES", "MIDI OUT", "MIDI IN", "THRU",
-                                               "MONITOR", "LOOPBACK"};
+                                               "PROGRAM", "DEVICES", "MIDI OUT", "MIDI IN", "THRU", "MONITOR",
+                                               "LOOPBACK", "CROW", "CROW IN"};
     uint32_t j;
     for (j = 0; i < NPAGES && j < TM_FX_N; j++)
         if (str_eq(PAGES[i].title, ORDER[j]) && PAGES[i].fam == FAM_GLO) return j + 1u;
     return 0;
 }
-static int tm_devs_page(void)                           /* FX > DEVICES open (its knobs, columns, picture) */
+static uint32_t tm_fx_fam(uint32_t i) { return tm_fx_at(i) > TM_FX_E ? FAM_TMSET : FAM_FX; }   /* (one of them) */
+static int tm_devs_page(void)                           /* MIDI SETUP > DEVICES open (its knobs, columns, picture) */
 {
     return !ui.home && !ui.menu && cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "DEVICES");
 }
-static uint32_t tm_fx_pages(uint8_t *pg)
+static uint32_t tm_fx_pages(uint8_t *pg, uint32_t fam)  /* FX's (FAM_FX) or MIDI SETUP's (FAM_TMSET) */
 {
-    uint32_t i, n = 0;
+    uint32_t i, j, n = 0, set = fam == FAM_TMSET;
     for (i = 0; i < NPAGES; i++)
-        if (tm_fx_at(i)) pg[tm_fx_at(i) - 1u] = (uint8_t)i, n++;
+        if ((j = tm_fx_at(i)) != 0u && (j > TM_FX_E) == set) pg[j - 1u - (set ? TM_FX_E : 0u)] = (uint8_t)i, n++;
     return n;
 }
 #endif
@@ -1051,7 +1057,7 @@ static uint32_t page_nf(void)
 #endif
     if ((ui.via == FAM_ENV || ui.via == FAM_LFO) && native_page(ui.page, ui.via)) return ui.via;
 #if TESSERA_MIDI_ONLY
-    if (tm_fx_at(ui.page)) return FAM_FX;               /* (the FX button's pages: tm_midi_pages) */
+    if (tm_fx_at(ui.page)) return tm_fx_fam(ui.page);   /* (FX's pages, MIDI SETUP's: tm_midi_pages) */
 #endif
     if (arp_page(ui.page)) return FAM_ARP;              /* (ARP, ARP 2: fam_pages) */
     return (fam == FAM_ENV || fam == FAM_LFO) && native_titles(fam) ? fam : 0u;
@@ -1080,6 +1086,15 @@ static void page_scroll(int32_t dir)
     if (i == ui.page)
         return;
     ui.page = (uint8_t)i;
+#if TESSERA_MIDI_ONLY
+    if (fam == FAM_TMSET) {                             /* (MIDI SETUP's: its own last, FX's family for the rest) */
+        tm_set_last = ui.page;
+        fam = FAM_FX;
+        page_entered();
+        ui.via = (uint8_t)fam;
+        return;
+    }
+#endif
 #if TESS_HAS_POINTER
     if (fam >= FAM_CS) {                                /* (a section's: its last, and the page's family's) */
         cs_last[fam - FAM_CS] = ui.page;
@@ -1097,7 +1112,7 @@ static uint32_t fam_pages(uint32_t fam, uint8_t *pg)
 {
     uint32_t i, n = 0;
 #if TESSERA_MIDI_ONLY
-    if (fam == FAM_FX) return tm_fx_pages(pg);
+    if (fam == FAM_FX || fam == FAM_TMSET) return tm_fx_pages(pg, fam);
 #endif
 #if TESS_HAS_POINTER
     if (fam >= FAM_CS) return cs_pages(fam - FAM_CS, pg);
@@ -1126,15 +1141,14 @@ static int fam_has(uint32_t fam, uint32_t page)         /* page: one the family'
  * one, after the last the first (the button wraps; SELECT stops at the ends: page_scroll). One routine for every
  * group (Theo 2026-11-26: the buttons act alike) */
 #if TESSERA_MIDI_ONLY
-/* Tessera MIDI's FX button (no effects): ECHO, FEEL, VELOCITY, PITCH, TIMING (the MIDI FX), MIDI OUT, MIDI IN,
- * LOOPBACK, in turn: its
- * own family (fam_pages FAM_FX, page_nf, so SELECT, the footer's tabs and the position count these, not GLO's), from
- * elsewhere the one last used */
+/* Tessera MIDI's FX button (no effects): ECHO .. TIMING (the MIDI FX), CHANNELS, ROUTE, PROGRAM, in turn: its own
+ * family (fam_pages FAM_FX, page_nf, so SELECT, the footer's tabs and the position count these, not GLO's), from
+ * elsewhere the one last used. MENU > MIDI SETUP opens the rest (tm_setup_open) */
 static int tm_midi_pages(void)
 {
     uint8_t pg[TM_FX_N];
-    uint32_t k, n = tm_fx_pages(pg);
-    if (n < TM_FX_N) return 0;
+    uint32_t k, n = tm_fx_pages(pg, FAM_FX);
+    if (n < TM_FX_E) return 0;
     for (k = 0; k < n && pg[k] != ui.page; k++) {}
     if (!ui.home && k < n) ui.page = pg[(k + 1u) % n];
     else {
@@ -1146,6 +1160,17 @@ static int tm_midi_pages(void)
     page_entered();
     ui.via = (uint8_t)FAM_FX;
     return 1;
+}
+static void tm_setup_open(void)                         /* MENU > MIDI SETUP: its page last used, first time DEVICES */
+{
+    uint8_t pg[TM_FX_N];
+    uint32_t k, n = tm_fx_pages(pg, FAM_TMSET);
+    if (!n) return;
+    for (k = 0; k < n && pg[k] != tm_set_last; k++) {}
+    ui.page = tm_set_last = pg[k < n ? k : 0u];
+    ui.home = 0;
+    page_entered();
+    ui.via = (uint8_t)FAM_FX;
 }
 #endif
 static void open_family(uint32_t fam)
