@@ -1423,6 +1423,12 @@ static void edit_param(uint32_t slot, int32_t steps)
         return;
     }
 #endif
+#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
+    if (vp == &tmx_cell[slot & 3u]) {                   /* (a copy: an EXT track's routing, pid.c page_tx) */
+        tessera_param_set(song.sel % TESSERA_TRACKS, page_tx(pg, slot), v);
+        return;
+    }
+#endif
 #if !TESSERA_MIDI_ONLY   /* (Tessera MIDI: no FM6, ORACLE or engine page, midi_page_gone) */
     if (pg->scope == SC_FM6 || pg->scope == SC_FMOP) {   /* (a copy of FM6's value: written back there) */
         uint8_t old[MO_NATIVE_N];

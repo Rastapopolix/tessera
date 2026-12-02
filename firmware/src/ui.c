@@ -559,9 +559,11 @@ static int midi_page_gone(uint32_t i)
 }
 #endif
 #if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
-static int mfx_page(uint32_t i)                         /* Cosmati's ECHO, FEEL, VELOCITY, PITCH, TIMING (params.c) */
+static int mfx_page(uint32_t i)                         /* Cosmati's ECHO, FEEL, VELOCITY, PITCH, TIMING, CHANNELS ..
+                                                         * MODULAR (params.c) */
 {
     const uint8_t *d = PAGES[i].id;
+    if (PAGES[i].scope == SC_TMTX) return 1;           /* (and its routing: CHANNELS .. MODULAR) */
     return PAGES[i].fam == FAM_EDIT && PAGES[i].scope == SC_TRACK &&
            (d[0] == P_MECHO || d[0] == P_MSTRUM || (d[0] == P_MVMIN && d[1] == P_MVMAX) ||
             (d[0] == P_MDBL && d[1] == P_MDVEL) || d[0] == P_MNUDGE);

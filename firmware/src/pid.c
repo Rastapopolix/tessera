@@ -1189,6 +1189,8 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_CH_BASSCH, "BASS CHANNEL", "The MIDI channel BASS's note goes out on: SAME, the track's own, or 1 to 16. The "
                                      "chords the track makes as it plays (keys, MIDI in, the CHORD generator); notes "
                                      "recorded into steps go out as they are. FX > CHANNELS."),
+#endif
+#if TESS_MIDI_FX
     X_(TX_CH_RR, "CHANNEL SPREAD", "Spreads a POLY track's notes over COUNT channels from its own, for a synth with a "
                                    "voice a channel: CHORD puts each note of a chord (played, or a step's) on the next "
                                    "channel up (the lowest on the track's), ROUND each new note on the next channel with nothing playing. A "
@@ -1196,6 +1198,8 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                    "on one channel; ECHO's repeats follow their note. OFF: one channel. FX > CHANNELS."),
     X_(TX_CH_RRN, "CHANNEL COUNT", "How many channels SPREAD uses, 2 to 8, from the track's own up (past 16: round to "
                                    "1). FX > CHANNELS."),
+#endif
+#if TESSERA_MIDI_ONLY
     X_(TX_DL_NOTE, "LANE NOTE", "The note a drum lane sends: AUTO, the track's DRUM MAP (GM: the kick 36, the snare 38 "
                                 ".. ROW: a row from 36), or any note, for a drum machine with its own map. The black keys "
                                 "pick the lane. SEQ > LANE."),
@@ -1241,9 +1245,13 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                       "ratchet, accent and gate; a rest leaves a gap and the note waits. OFF: none. ARP+, "
                                       "ARP SEQ with OCT- held."),
     X_(TX_AR_STEP, "ARP STEP", "Which of the arp's steps ARP SEQ edits."),
+#endif
+#if TESS_MIDI_FX
+#if TESSERA_MIDI_ONLY   /* (Cosmati, the Daisy: one way out, no PORT) */
     X_(TX_RT_PORT, "PORT", "Where the track's MIDI goes with the USB HOST on and several devices on the hub: ALL, to every "
                            "device; DEV 1 to DEV 4, to that device only (ABOUT lists them by name). The computer, with the "
                            "FM-1 as a USB device, gets every track. FX > ROUTE."),
+#endif
     X_(TX_RT_SPLO, "SPLIT LOW", "The lowest note (as played) of the SPLIT's range. FX > ROUTE."),
     X_(TX_RT_SPHI, "SPLIT HIGH", "The highest note (as played) of the SPLIT's range. FX > ROUTE."),
     X_(TX_RT_SPCH, "SPLIT CHANNEL", "The notes from LOW to HIGH go out on this channel instead of the track's, the rest on "
@@ -1263,6 +1271,8 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                  "SECTION PC's. FX > PROGRAM, OCT- held."),
     X_(TX_RT_PROGC, "PROGRAM C", "The Program Change the track sends when the FORM goes to a C section. OFF: none, or "
                                  "SECTION PC's. FX > PROGRAM, OCT- held."),
+#endif
+#if TESSERA_MIDI_ONLY
     X_(TX_CR_OUT, "CROW OUTPUT", "Which of crow's four outputs FX > CROW sets. crow (monome) on the USB host's hub takes "
                                  "lines of Lua over USB: the FM-1 plays its outputs and reads its inputs."),
     X_(TX_CR_MODE, "CROW MODE", "What the output plays. PITCH: the track's latest note, 1 V an octave (REF 0 V). GATE: "
@@ -1294,18 +1304,24 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                            "stores it in B. GLO > SCENES."),
     X_(TX_SC_X, "XFADE", "Crossfades every track's HOME knobs from scene A (0) to scene B (127), sending each CC as it "
                          "moves, as a crossfader between two mixes. GLO > SCENES."),
+#endif
+#if TESS_MIDI_FX
     X_(TX_MD_ACC, "ACCENT CC", "A CC that tells the track's accents apart: 127 just before an accented step's note, 0 "
                                "before the others (sent when it changes), for an accent input through a MIDI-to-CV "
                                "module. OFF: none. FX > MODULAR."),
     X_(TX_MD_SLIDE, "SLIDE CC", "A CC that tells the track's slides apart: 127 just before a sliding step's note, 0 "
                                 "before the others, for a slide or glide input through a MIDI-to-CV module. OFF: none. "
                                 "FX > MODULAR."),
+#if TESSERA_MIDI_ONLY   /* (Cosmati, the Daisy: no FINE, its bend TM's) */
     X_(TX_MD_FINE, "FINE TUNE", "Tunes the track's notes -50 to +50 cents, as a pitch bend sent before them (EDIT > "
                                 "VOICE's BEND sets the synth's bend range), to tune an oscillator by ear. FX > MODULAR."),
+#endif
     X_(TX_MD_GATE, "GATE MODE", "How long the track's notes stay on. PLAYED: as the steps and keys play them. TRIG: "
                                 "10 ms each, for an envelope or drum module that wants a trigger. HELD: until the "
                                 "track's next note, a gate always open between notes (LEGATO or UNISON: the next note "
                                 "first, so the gear glides). FX > MODULAR."),
+#endif
+#if TESSERA_MIDI_ONLY
     X_(TX_AR_NOTE, "ARP STEP NOTE", "The step's offset, -24 to +24 semitones, added to the arp's note; all the way left: "
                                     "REST. ARP SEQ."),
     X_(TX_AR_RATCH, "ARP STEP RATCHET", "Plays the step's note 1 to 4 times in equal parts of it. ARP SEQ."),
@@ -1357,23 +1373,25 @@ const pid_entry_t *pid_find(uint32_t pid)
     return 0;
 }
 
+#if TESS_MIDI_FX
+_Static_assert(TXID_CH_RR == TX_CH_RR && TXID_CH_RRN == TX_CH_RRN, "FX > CHANNELS: its ids (params.c)");
+_Static_assert(TXID_RT_PORT == TX_RT_PORT && TXID_RT_SPCH == TX_RT_SPCH && TXID_RT_PROG == TX_RT_PROG &&
+               TXID_RT_BANKL == TX_RT_BANKL && TXID_RT_SPLO == TX_RT_SPLO && TXID_RT_SPHI == TX_RT_SPHI &&
+               TXID_RT_BANKM == TX_RT_BANKM, "ROUTE, PROGRAM: their ids (params.c)");
+_Static_assert(TXID_MD_ACC == TX_MD_ACC && TXID_MD_SLIDE == TX_MD_SLIDE && TXID_MD_FINE == TX_MD_FINE &&
+               TXID_MD_GATE == TX_MD_GATE, "MODULAR: its ids (params.c)");
+#endif
 #if TESSERA_MIDI_ONLY
-_Static_assert(TXID_CH_BASSCH == TX_CH_BASSCH && TXID_CH_RR == TX_CH_RR && TXID_CH_RRN == TX_CH_RRN,
-               "FX > CHANNELS: its ids (params.c)");
+_Static_assert(TXID_CH_BASSCH == TX_CH_BASSCH, "FX > CHANNELS: its ids (params.c)");
 _Static_assert(TXID_DL_NOTE == TX_DL_NOTE && TXID_DL_DIV == TX_DL_DIV && TXID_DL_EUCL == TX_DL_EUCL &&
                TXID_DL_RATCH == TX_DL_RATCH, "SEQ > LANE, LANE+: their ids (params.c)");
 _Static_assert(TXID_AR_OCTM == TX_AR_OCTM && TXID_AR_LEN == TX_AR_LEN && TXID_AR_STEP == TX_AR_STEP &&
                TXID_AR_ACC == TX_AR_ACC, "ARP+, ARP SEQ: their ids (params.c)");
 static int dl_layer_on(void), ar_layer_on(void), rt_layer_on(void);   /* (ui_graph.c) */
 static int dx_on(void) { return song.sel < TESSERA_TRACKS && tessera.dl_sel[song.sel] >= TESS_DL_N; }   /* (LANE on X1..X4) */
-_Static_assert(TXID_RT_PORT == TX_RT_PORT && TXID_RT_SPCH == TX_RT_SPCH && TXID_RT_PROG == TX_RT_PROG &&
-               TXID_RT_BANKL == TX_RT_BANKL && TXID_RT_SPLO == TX_RT_SPLO && TXID_RT_SPHI == TX_RT_SPHI &&
-               TXID_RT_BANKM == TX_RT_BANKM, "ROUTE, PROGRAM: their ids (params.c)");
 _Static_assert(TXID_CR_OUT == TX_CR_OUT && TXID_CR_MODE == TX_CR_MODE && TXID_CR_SRC == TX_CR_SRC &&
                TXID_CR_SLEW == TX_CR_SLEW && TXID_CR_IN1 == TX_CR_IN1 && TXID_CR_IN2 == TX_CR_IN2,
                "CROW, CROW IN: their ids (params.c)");
-_Static_assert(TXID_MD_ACC == TX_MD_ACC && TXID_MD_SLIDE == TX_MD_SLIDE && TXID_MD_FINE == TX_MD_FINE &&
-               TXID_MD_GATE == TX_MD_GATE, "MODULAR: its ids (params.c)");
 _Static_assert(TXID_SC_A == TX_SC_A && TXID_SC_B == TX_SC_B && TXID_SC_X == TX_SC_X, "SCENES: their ids (params.c)");
 static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc) */
 {
@@ -1395,6 +1413,19 @@ static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_des
     if (pg->graph == GR_CHORD && (slot & 3u) >= 2u) return (slot & 1u) ? TX_CH_BASS : TX_CH_SPREAD;   /* (SCL > CHORD) */
     if (pg->scope == SC_TMTX) return pg->id[slot & 3u];   /* (FX > CHANNELS) */
     return 0xFFu;
+}
+static const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **valp)
+{
+    tmx_cell[slot & 3u] = (int16_t)tessera_param_get(song.sel % TESSERA_TRACKS, x);
+    *valp = &tmx_cell[slot & 3u];
+    return &TX_DESC[x];
+}
+#elif TESS_MIDI_FX
+_Static_assert(TXID_RT_VLAT == TX_RT_VLAT && TXID_RT_VLCH == TX_RT_VLCH && TXID_RT_PROGA == TX_RT_PROGA,
+               "Cosmati's VEL LAYER, PROG ABC: their ids (params.c)");
+static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc: an EXT track's routing pages) */
+{
+    return pg->scope == SC_TMTX ? pg->id[slot & 3u] : 0xFFu;
 }
 static const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **valp)
 {

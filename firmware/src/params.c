@@ -565,6 +565,10 @@ static void tmk_words(char *b, uint32_t what)       /* "CC74", "GEN A", "GATE" *
         fmt_int(b + 2, (int32_t)what);
     }
 }
+#elif TESS_MIDI_FX
+#define F_DLOFF (F_ECHOMS + 4)           /* (as Tessera MIDI's: an EXT track's routing, pid.c TX_DESC) OFF, else the value */
+#define F_RTNOTE (F_ECHOMS + 6)          /* SPLIT LO / HI: the note */
+#define F_RTBANK (F_ECHOMS + 7)          /* BANK: OFF, else the value - 1 (0..127) */
 #endif
 
 /* value string (<= 5 chars) and unit for a parameter value */
@@ -642,7 +646,12 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         return;
     }
 #elif TESS_MIDI_FX
-    if (d == mfx_ed(P_MRLO) || d == mfx_ed(P_MRHI)) {   /* (an EXT track's, as Tessera MIDI's above) */
+    if (d->fmt == F_DLOFF || d->fmt == F_RTBANK) {    /* (an EXT track's routing, as Tessera MIDI's above) */
+        if (!v) { str_cpy(val, "OFF", 8); fmt_named = 1; return; }
+        fmt_int(val, d->fmt == F_RTBANK ? v - 1 : v);
+        return;
+    }
+    if (d == mfx_ed(P_MRLO) || d == mfx_ed(P_MRHI) || d->fmt == F_RTNOTE) {   /* (an EXT track's, as Tessera MIDI's above) */
         str_cpy(val, N_NOTE[v % 12], 6);
         fmt_int(val + str_len(val), v / 12 - 1);
         fmt_named = 1;
@@ -794,10 +803,26 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 }
 
 /* ------------------------------------------------------------ pages --- */
-#if TESSERA_MIDI_ONLY
-#define TXID_CH_BASSCH 0xBFu                             /* (tessera.h, after this: TX_CH_BASSCH ..; pid.c checks) */
+#if TESS_MIDI_FX
 #define TXID_CH_RR 0xC0u
 #define TXID_CH_RRN 0xC1u
+#define TXID_RT_PORT 0xD9u                               /* (the routing's: TX_RT_PORT ..) */
+#define TXID_RT_SPLO 0xDAu
+#define TXID_RT_SPHI 0xDBu
+#define TXID_RT_SPCH 0xDCu
+#define TXID_RT_PROG 0xDFu
+#define TXID_RT_BANKM 0xE0u
+#define TXID_RT_BANKL 0xE1u
+#define TXID_RT_VLAT 0xDDu                               /* (Cosmati's VEL LAYER, PROG ABC: pages of their own) */
+#define TXID_RT_VLCH 0xDEu
+#define TXID_RT_PROGA 0xE2u
+#define TXID_MD_ACC 0xF2u                                /* (FX > MODULAR: TX_MD_ACC ..) */
+#define TXID_MD_SLIDE 0xF3u
+#define TXID_MD_FINE 0xF4u
+#define TXID_MD_GATE 0xF5u
+#endif
+#if TESSERA_MIDI_ONLY
+#define TXID_CH_BASSCH 0xBFu                             /* (tessera.h, after this: TX_CH_BASSCH ..; pid.c checks) */
 #define TXID_DL_NOTE 0xC2u                               /* (a drum lane's: TX_DL_NOTE ..) */
 #define TXID_DL_CH 0xC3u
 #define TXID_DL_LEN 0xC4u
@@ -814,23 +839,12 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #define TXID_AR_NOTE 0xD5u
 #define TXID_AR_RATCH 0xD6u
 #define TXID_AR_ACC 0xD7u
-#define TXID_RT_PORT 0xD9u                               /* (the routing's: TX_RT_PORT ..) */
-#define TXID_RT_SPLO 0xDAu
-#define TXID_RT_SPHI 0xDBu
-#define TXID_RT_SPCH 0xDCu
-#define TXID_RT_PROG 0xDFu
-#define TXID_RT_BANKM 0xE0u
-#define TXID_RT_BANKL 0xE1u
 #define TXID_CR_OUT 0xE5u                                /* (crow's: TX_CR_OUT ..) */
 #define TXID_CR_MODE 0xE6u
 #define TXID_CR_SRC 0xE7u
 #define TXID_CR_SLEW 0xE8u
 #define TXID_CR_IN1 0xECu
 #define TXID_CR_IN2 0xEDu
-#define TXID_MD_ACC 0xF2u                                /* (FX > MODULAR: TX_MD_ACC ..) */
-#define TXID_MD_SLIDE 0xF3u
-#define TXID_MD_FINE 0xF4u
-#define TXID_MD_GATE 0xF5u
 #define TXID_SC_A 0xEFu                                  /* (the scenes: TX_SC_A ..) */
 #define TXID_SC_B 0xF0u
 #define TXID_SC_X 0xF1u
@@ -906,6 +920,14 @@ static const page_t PAGES[] = {
     {"VELOCITY", FAM_EDIT, SC_TRACK, GR_NONE, {P_MVMIN, P_MVMAX, P_MVCURVE, 0xFF}},
     {"PITCH", FAM_EDIT, SC_TRACK, GR_NONE, {P_MDBL, P_MDVEL, P_MRLO, P_MRHI}},
     {"TIMING", FAM_EDIT, SC_TRACK, GR_NONE, {P_MNUDGE, P_MSCURVE, 0xFF, 0xFF}},   /* NUDGE, STRUM CURVE */
+    {"CHANNELS", FAM_EDIT, SC_TMTX, GR_NONE, {TXID_CH_RR, TXID_CH_RRN, 0xFF, 0xFF}},   /* its routing (TX_* ids: pid.c
+                                                         * page_tx; midi_out.c mo_route, mo_prog_tick, mo_mdcc, mo_gate) */
+    {"SPLIT", FAM_EDIT, SC_TMTX, GR_NONE, {TXID_RT_SPLO, TXID_RT_SPHI, TXID_RT_SPCH, 0xFF}},
+    {"VEL LAYER", FAM_EDIT, SC_TMTX, GR_NONE, {TXID_RT_VLAT, TXID_RT_VLCH, 0xFF, 0xFF}},
+    {"PROGRAM", FAM_EDIT, SC_TMTX, GR_NONE, {TXID_RT_PROG, TXID_RT_BANKM, TXID_RT_BANKL, 0xFF}},
+    {"PROG ABC", FAM_EDIT, SC_TMTX, GR_NONE, {TXID_RT_PROGA, TXID_RT_PROGA + 1u, TXID_RT_PROGA + 2u, 0xFF}},   /* (a FORM
+                                                         * section's: form_chain.c fc_pc_tick) */
+    {"MODULAR", FAM_EDIT, SC_TMTX, GR_NONE, {TXID_MD_ACC, TXID_MD_SLIDE, TXID_MD_GATE, 0xFF}},
 #endif
     {"DRUM SOUND",FAM_EDIT,SC_DRUM,GR_NONE,{0,1,2,3}},
     {"DRUM MIX",FAM_EDIT,SC_DRUM,GR_NONE,{0,4,255,255}},
@@ -1158,9 +1180,10 @@ static uint32_t page_id(const page_t *pg, uint32_t slot)
 {
     return gen_pattern_page(pg) ? GEN_PATTERN_ID[slot & 3u] : pg->id[slot & 3u];
 }
-#if TESSERA_MIDI_ONLY
-/* Tessera MIDI: a page's column that is one of Tessera's own settings (TX_*, the selected track's), else 0xFF (pid.c
- * page_tx). page_desc shows a copy of it (tmx_cell), ui_input.c edit_param writes it back */
+#if TESS_MIDI_FX
+/* Tessera MIDI (and Cosmati's EXT track pages): a page's column that is one of Tessera's own settings (TX_*, the
+ * selected track's), else 0xFF (pid.c page_tx). page_desc shows a copy of it (tmx_cell), ui_input.c edit_param writes
+ * it back */
 static uint32_t page_tx(const page_t *pg, uint32_t slot);
 #if TESSERA_MIDI_ONLY
 /* SEQ > LANE, LANE+: a drum lane's pages (the lane tessera.dl_sel, ui.lane, picks) */
@@ -1180,6 +1203,11 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     if ((id = page_tx(pg, slot)) != 0xFFu)
         return page_tx_desc(id, slot, valp);
     if (pg->scope == SC_TMTX) { *valp = 0; return 0; }   /* (an empty column: none of the track's own) */
+    id = page_id(pg, slot);
+#elif TESS_MIDI_FX
+    if ((id = page_tx(pg, slot)) != 0xFFu)
+        return page_tx_desc(id, slot, valp);
+    if (pg->scope == SC_TMTX) { *valp = 0; return 0; }
     id = page_id(pg, slot);
 #endif
     if (pg->scope == SC_ORACLE)
