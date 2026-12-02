@@ -126,10 +126,10 @@ static int midi_layer_on(void)
 {
     return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_MIDICH && oct_dn_only();
 }
-/* the STEPS page with OCT- held (Tessera MIDI): KNOB 2 the step's chord TYPE, KNOB 3 its INV */
+/* the STEPS page with OCT- held (the 8-track builds): KNOB 2 the step's chord TYPE, KNOB 3 its INV */
 static int chs_layer_on(void)
 {
-#if TESSERA_MIDI_ONLY
+#if TESS_CH_SQ
     return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_CHSTEPS && oct_dn_only();
 #else
     return 0;
@@ -226,8 +226,11 @@ static int gen_layer_on(void)
 {
     return quad_cols_on() || cs_layer_on() || ch_layer_on() || gr_layer_on() || an_layer_on() || sd_layer_on() ||
            sv_layer_on() || ev_layer_on() || tw_layer_on() || fm_layer_on() || en_layer_on() || tm_layer_on() ||
+#if TESS_CH_SQ
+           chs_layer_on() ||
+#endif
 #if TESSERA_MIDI_ONLY
-           chs_layer_on() || dl_layer_on() || rt_layer_on() ||
+           dl_layer_on() || rt_layer_on() ||
 #endif
            midi_layer_on() || chain_layer_on() || entries_layer_on() || piece_layer();
 }
@@ -2130,7 +2133,7 @@ static uint32_t graph_sig(int play)
                                           (uint32_t)tessera.ch_slen[tr] << 24;
         const gen_chord_t *g = &tessera.chord[tr];
         for (i = 0; i < TESS_CH_SLEN; i++) v = v * 31u + (uint8_t)tessera.ch_stp[tr][i];
-#if TESSERA_MIDI_ONLY
+#if TESS_CH_SQ
         for (i = 0; i < TESS_CH_SLEN; i++) v = v * 31u + tessera.ch_sq[tr][i];
         v ^= (uint32_t)chs_layer_on() * 977u;
 #endif

@@ -89,6 +89,15 @@ static int8_t fl_semi[NTRK];
 #ifndef TESS_CH_NOTES
 #define TESS_CH_NOTES TESS_GEN_FIT
 #endif
+/* the chords' extras (Tessera MIDI's B3, Cosmati's and the Daisy's too): six-note chords, the shapes after 5THS
+ * (9TH..6/9) and USER, the palette (chord.c), DROP2 / DROP3; and in the 8-track builds (their STEPS page) STEPS' chord
+ * type and inversion a step (TESS_CH_SQ: tessera.ch_sq, TSP_CHSQI) */
+#ifndef TESS_CHORD6
+#define TESS_CHORD6 TESS_MIDI_FX
+#endif
+#ifndef TESS_CH_SQ
+#define TESS_CH_SQ (TESS_CHORD6 && TESS_CH_NOTES)
+#endif
 #if TESS_DUB
 static uint8_t dub_throw;                /* the tracks thrown now (bit per track) */
 static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with them */

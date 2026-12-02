@@ -211,7 +211,7 @@ qmap() {
         firmware/src/ui*.c | firmware/src/gfx.c | firmware/src/icons.c | firmware/src/screen.c | firmware/src/splash.c | \
             firmware/src/panel.c | firmware/src/browse.c) QSEL="$QSEL $G_UI" ;;
         firmware/src/lcd.c) QSEL="$QSEL $G_UI lcd_overlap_test" ;;
-        firmware/src/chord.c) QSEL="$QSEL chord_test" ;;
+        firmware/src/chord.c) QSEL="$QSEL chord_test chord_test_8 chord_test_ext4" ;;
         firmware/src/seq*.c | firmware/src/step_*.[ch] | firmware/src/note_*.c | firmware/src/pattern.c | \
             firmware/src/recording*) QSEL="$QSEL $G_SEQ" ;;
         firmware/src/song_chain.c) QSEL="$QSEL $G_SEQ ui_test" ;;
@@ -624,6 +624,10 @@ if core && [ $TABLES = 1 ]; then
     t "USER scales: picked on the keys, QNT and a generator in one, the settings record, the project part, older firmware" \
         uscale_test -O1 $FW
     t "chord keys: diatonic and fixed chords, voicings, MONO root, releases, recording, ARP, MIDI IN, kits" chord_test $FW
+    t "chord keys at 8 tracks (Cosmati, the Daisy): six notes, 9TH .. 6/9, DROP2 / DROP3, USER, a step's type and inversion" \
+        chord_test_8:chord_test $FW -DCORE_TRACKS=8 -DMELODEE_EXT=1 -DMELODEE_VOICE_BUDGET=0
+    t "chord keys at 4 tracks with EXT (the Daisy): six notes, 9TH .. 6/9, DROP2 / DROP3, USER" \
+        chord_test_ext4:chord_test $FW -DMELODEE_EXT=1
     t "motion, whole-step chance, an older parameter count, song restore and ARP repeat" motion_test -O1 $FW
     t "32 pattern banks: chords, ties, independent loop switching, copy and persistence" pattern_test \
         -O1 -DMELODEE_USB_AUDIO=1 $FW

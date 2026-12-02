@@ -577,7 +577,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                "at PLAY (RESET). TRANSPOSE moves all three."),
     T_(P_MSCURVE, "STRUM CURVE", "How STRUM spaces a chord's notes in its time: 0 evenly, below 0 closer and closer (the strum speeds up), above 0 further and further apart (it slows down)."),
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_CHORD6
     T_(P_CHRD, "CHORD",
         "One key plays a chord: in the scale (DIA3, DIA7; 2NDS, 4THS, 5THS stacked) or a fixed kind (MAJ, MIN, "
         "7ths, SUS4, POWER, SUS2, 7SUS4, ADD9, MAJ6, 9TH, 11TH, 13TH, MIN9, DIM, AUG, M7B5, 6/9: up to six notes); "
