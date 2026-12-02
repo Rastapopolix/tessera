@@ -372,8 +372,9 @@ static void mo_place(char *at)
     uint16_t idx[16];
     uint32_t cur, n = mo_tabs(idx, &cur);
     at[0] = 0;
-#if TESS_HAS_POINTER
-    if (n < 2u || &PAGES[idx[cur]] != cur_page())     /* (a front end: on every page that has others, all alike) */
+#if TESS_HAS_POINTER || TESSERA_MIDI_ONLY
+    if (n < 2u || &PAGES[idx[cur]] != cur_page())     /* (a front end, Tessera MIDI: on every page that has others, all
+                                                         * alike: Theo 2026-12-02, ENTRIES had none) */
         return;
 #else
     if (!n || &PAGES[idx[cur]] != cur_page() || mo_tabs_fit(idx, n))
@@ -503,15 +504,13 @@ static void mo_head(void)
                 str_cpy(t, TX_N_MODE[tessera.mode[song.sel] % TESS_ENG_COUNT], 8);
         }
 #if TESSERA_MIDI_ONLY
-        if (page_nf() == FAM_FX) {                      /* (the FX button's 15: the channel gives way first, the
-                                                         * position stays on every one; their titles fit beside it) */
-            if (bat >= 0 && str_len(t) > (uint32_t)room / 6u && sub[0]) {
-                room = right - (at[0] ? mo_tw(at) + 1 : 0);
-                sub[0] = 0;
-            }
-        } else if (bat >= 0 && str_len(t) > (uint32_t)room / 6u && at[0]) {   /* (Tessera MIDI: the position gives way */
-            room = right - mo_tw(sub) - 4;              /* first, then the channel: tracks 5..8's bank takes room too) */
-            at[0] = 0;
+        if ((page_nf() == FAM_FX || page_nf() == FAM_GLO) && sub[0]) {   /* (FX's and GLO's pages: no channel, so the position is
+            room += mo_tw(sub) + 4;                     /* always where it is on the others: Theo 2026-12-02) */
+            sub[0] = 0;
+        }
+        if (bat >= 0 && str_len(t) > (uint32_t)room / 6u && sub[0]) {   /* (elsewhere the channel gives way first, the */
+            room += mo_tw(sub) + 4;                     /* position stays) */
+            sub[0] = 0;
         }
         if (bat >= 0 && str_len(t) > (uint32_t)room / 6u) {
             room = right;
