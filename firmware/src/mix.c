@@ -398,6 +398,8 @@ static __attribute__((noinline,section(".dsp_text"))) void master_samples(int32_
 }
 #if TESSERA_MIDI_ONLY
 static void mfx_tick(uint32_t n), tm_mod_tick(uint32_t n), mo_block_end(void);   /* midi_out.c */
+#elif TESS_MIDI_FX
+static void mfx_tick(uint32_t n);                       /* midi_out.c */
 #endif
 static __attribute__((noinline)) void mix_block(int32_t *out,uint32_t n)
 {
@@ -424,6 +426,9 @@ static __attribute__((noinline)) void mix_block(int32_t *out,uint32_t n)
 #endif
     memset(mix_l,0,n*sizeof *mix_l);memset(mix_r,0,n*sizeof *mix_r);
     AP_START(events_start);events_block(n);AP_END(AP_EVENTS,events_start);
+#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
+    mfx_tick(n);                                        /* (an EXT track's MIDI FX: midi_out.c) */
+#endif
     cord_tick();                                        /* (Tessera: DRIFT's clock, cord.c) */
     fx_bus_select();fx_send_on=(uint8_t)fx_bus_active();if(fx_send_on){memset(fx_send_l,0,n*sizeof *fx_send_l);memset(fx_send_r,0,n*sizeof *fx_send_r);
         if(fx_bus_separate){memset(fx_send_extra_l,0,sizeof fx_send_extra_l);memset(fx_send_extra_r,0,sizeof fx_send_extra_r);}}

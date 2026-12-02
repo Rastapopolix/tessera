@@ -558,6 +558,15 @@ static int midi_page_gone(uint32_t i)
     return pg->fam == FAM_EDIT && !str_eq(pg->title, "VOICE") && pg->scope != SC_TMKNOBS;
 }
 #endif
+#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
+static int mfx_page(uint32_t i)                         /* Cosmati's ECHO, FEEL, VELOCITY, PITCH, TIMING (params.c) */
+{
+    const uint8_t *d = PAGES[i].id;
+    return PAGES[i].fam == FAM_EDIT && PAGES[i].scope == SC_TRACK &&
+           (d[0] == P_MECHO || d[0] == P_MSTRUM || (d[0] == P_MVMIN && d[1] == P_MVMAX) ||
+            (d[0] == P_MDBL && d[1] == P_MDVEL) || d[0] == P_MNUDGE);
+}
+#endif
 static int page_visible(uint32_t i)
 {
 #if TESSERA_MIDI_ONLY
@@ -593,6 +602,10 @@ static int page_visible(uint32_t i)
 #endif
     if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] >= P_LN0 && PAGES[i].id[0] <= P_LN7)
         return drum_track(TSEL);
+#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
+    if (mfx_page(i)) return TSEL->eng_req == ENGI_EXT;   /* an EXT track's MIDI FX, in place of its sound's pages */
+    if (PAGES[i].scope == SC_ENGINE && TSEL->eng_req == ENGI_EXT) return 0;
+#endif
     if (PAGES[i].scope == SC_FM6 || PAGES[i].scope == SC_FMOP)
         return TSEL->eng_req == ENGI_FM6;              /* FM6's patch, operators and functions */
     if (PAGES[i].scope == SC_ORACLE)
@@ -1611,6 +1624,11 @@ static void engine_load_of(track_t *t, uint32_t ei, uint32_t pi)
     uint32_t i;
     load_begin(t, UNDO_SOUND);
     fm1_irq_off();
+#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
+    if (ei % NENGINES == ENGI_EXT && t->eng_req != ENGI_EXT)   /* (to EXT: its MIDI FX off, the slots another
+                                                                * engine's until now) */
+        for (i = 0; i < sizeof MFX_ID; i++) t->p[MFX_ID[i]] = MFX_ED[i].def;
+#endif
     t->eng_req = (uint8_t)(ei % NENGINES);
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = e->edit[i].def;
