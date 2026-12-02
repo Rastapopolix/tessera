@@ -134,6 +134,16 @@ static const char *const TX_N_CRRANGE[] = {"AUTO", "5V BI", "0-10V", "0-5V"};   
 static const char *const TX_N_CRIN[] = {"OFF", "CV", "GATE", "CLOCK"};          /* (CR_IN_*) */
 #endif
 #endif
+#if TESS_MIDI_FX && !TESSERA_MIDI_ONLY                  /* (Cosmati's and the Daisy's routing, an EXT track's) */
+static const char *const TX_N_CHSPR[] = {"OFF", "+1", "+2", "+3"};
+static const char *const TX_N_CHBASS[] = {"OFF", "-1", "-2"};
+static const char *const TX_N_CHRR[] = {"OFF", "CHORD", "ROUND"};
+static const char *const TX_N_CHBCH[] = {"SAME", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
+                                         "14", "15", "16"};
+static const char *const TX_N_RTPORT[] = {"ALL", "DEV 1", "DEV 2", "DEV 3", "DEV 4"};
+static const char *const TX_N_RTCH[] = {"OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
+                                        "14", "15", "16"};
+#endif
 static const char *const TX_N_BUSMODE[] = {"SUM", "MAX", "MIN", "DIFF"};   /* (cord.h CB_*) */
 static const char *const TX_N_BUSLAG[] = {"OFF", "10 ms", "20 ms", "50 ms", "100 ms", "200 ms", "500 ms", "1 s", "2 s",
                                           "5 s", "10 s", "20 s"};   /* (cord.c CORD_LAG_STEP) */
@@ -343,12 +353,30 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_CH_ODEG] = PE("IN", TX_N_CHODEG, 0),
     [TX_CH_SLEN] = PD("STEPS", F_INT, 1, 16, 4),
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_MIDI_FX
     [TX_CH_SPREAD] = PE("SPREAD", TX_N_CHSPR, 0),
     [TX_CH_BASS] = PE("BASS", TX_N_CHBASS, 0),
     [TX_CH_BASSCH] = PE("BASS", TX_N_CHBCH, 0),
     [TX_CH_RR] = PE("SPREAD", TX_N_CHRR, 0),
     [TX_CH_RRN] = PD("COUNT", F_INT, 2, 8, 6),
+    [TX_RT_PORT] = PE("PORT", TX_N_RTPORT, 0),
+    [TX_RT_SPLO] = PD("LO", F_RTNOTE, 0, 127, 0),
+    [TX_RT_SPHI] = PD("HI", F_RTNOTE, 0, 127, 127),
+    [TX_RT_SPCH] = PE("SPLIT", TX_N_RTCH, 0),
+    [TX_RT_VLAT] = PD("VEL AT", F_DLOFF, 0, 127, 0),
+    [TX_RT_VLCH] = PE("VEL CH", TX_N_RTCH, 0),
+    [TX_RT_PROG] = PD("PROG", F_DLOFF, 0, 128, 0),
+    [TX_RT_BANKM] = PD("BANK", F_RTBANK, 0, 128, 0),
+    [TX_RT_BANKL] = PD("SUB", F_RTBANK, 0, 128, 0),
+    [TX_RT_PROGA] = PD("A", F_DLOFF, 0, 128, 0),
+    [TX_RT_PROGB] = PD("B", F_DLOFF, 0, 128, 0),
+    [TX_RT_PROGC] = PD("C", F_DLOFF, 0, 128, 0),
+    [TX_MD_ACC] = PD("ACC CC", F_DLOFF, 0, 119, 0),
+    [TX_MD_SLIDE] = PD("SLD CC", F_DLOFF, 0, 119, 0),
+    [TX_MD_FINE] = {"FINE", F_INT, -50, 50, 0, 0, "ct"},
+    [TX_MD_GATE] = {"GATE", F_ENUM, 0, 2, 0, TX_N_MDGATE, ""},
+#endif
+#if TESSERA_MIDI_ONLY
     [TX_DL_NOTE] = PD("NOTE", F_DLNOTE, 0, 127, 0),
     [TX_DL_CH] = PE("CH", TX_N_CHBCH, 0),
     [TX_DL_LEN] = PD("LEN", F_DLLEN, 0, 64, 0),
@@ -368,18 +396,6 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_AR_SRC] = PE("FROM", TX_N_ARSRC, 0),
     [TX_AR_LEN] = PD("LEN", F_DLOFF, 0, TESS_AS_N, 0),
     [TX_AR_STEP] = PD("STEP", F_INT, 1, TESS_AS_N, 1),
-    [TX_RT_PORT] = PE("PORT", TX_N_RTPORT, 0),
-    [TX_RT_SPLO] = PD("LO", F_RTNOTE, 0, 127, 0),
-    [TX_RT_SPHI] = PD("HI", F_RTNOTE, 0, 127, 127),
-    [TX_RT_SPCH] = PE("SPLIT", TX_N_RTCH, 0),
-    [TX_RT_VLAT] = PD("VEL AT", F_DLOFF, 0, 127, 0),
-    [TX_RT_VLCH] = PE("VEL CH", TX_N_RTCH, 0),
-    [TX_RT_PROG] = PD("PROG", F_DLOFF, 0, 128, 0),
-    [TX_RT_BANKM] = PD("BANK", F_RTBANK, 0, 128, 0),
-    [TX_RT_BANKL] = PD("SUB", F_RTBANK, 0, 128, 0),
-    [TX_RT_PROGA] = PD("A", F_DLOFF, 0, 128, 0),
-    [TX_RT_PROGB] = PD("B", F_DLOFF, 0, 128, 0),
-    [TX_RT_PROGC] = PD("C", F_DLOFF, 0, 128, 0),
     [TX_CR_OUT] = PD("OUT", F_INT, 1, TESS_CR_OUTS, 1),
     [TX_CR_MODE] = PE("MODE", TX_N_CRMODE, 0),
     [TX_CR_SRC] = PD("FROM", F_CRSRC, 0, CORD_MAX - 1, 0),
@@ -390,10 +406,6 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_CR_IN1] = PE("IN 1", TX_N_CRIN, 0),
     [TX_CR_IN2] = PE("IN 2", TX_N_CRIN, 0),
     [TX_DX_IN] = PD("IN", F_DXIN, 0, 127, 0),
-    [TX_MD_ACC] = PD("ACC CC", F_DLOFF, 0, 119, 0),
-    [TX_MD_SLIDE] = PD("SLD CC", F_DLOFF, 0, 119, 0),
-    [TX_MD_FINE] = {"FINE", F_INT, -50, 50, 0, 0, "ct"},
-    [TX_MD_GATE] = {"GATE", F_ENUM, 0, 2, 0, TX_N_MDGATE, ""},
     [TX_SC_A] = PD("A", F_INT, 1, TESS_SC_N, 1),
     [TX_SC_B] = PD("B", F_INT, 1, TESS_SC_N, 2),
     [TX_SC_X] = PD("XFADE", F_INT, 0, 127, 0),

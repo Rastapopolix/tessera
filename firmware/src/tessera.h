@@ -192,8 +192,10 @@ typedef struct {
     int8_t  note[TESS_AS_N];   /* a step's offset, -24..+24 semitones, or TESS_AS_REST */
     uint8_t fl[TESS_AS_N];     /* a step's ratchet, accent, gate (TESS_AS_*) */
 } tess_arp_t;
-/* Tessera MIDI's routing, a track's (FX > ROUTE, PROGRAM; midi_out.c mo_port, mo_route, mo_prog_tick). All 0: as
- * before, the track's notes on its channel to every device */
+#endif
+#if TESS_MIDI_FX
+/* Tessera MIDI's routing, a track's (FX > ROUTE, PROGRAM; midi_out.c mo_port, mo_route, mo_prog_tick; Cosmati's and
+ * the Daisy's on an EXT track, PORT left out). All 0: as before, the track's notes on its channel to every device */
 #define TESS_RT_PORTS 4u                            /* PORT: ALL, or one of the USB host's devices 1..4 */
 typedef struct {
     uint8_t port;         /* 0 ALL (every device on the USB host; the computer as a device), else 1..4: DEV n only */
@@ -207,6 +209,8 @@ typedef struct {
     uint8_t bank_l;
     uint8_t prog_s[3];    /* PROGRAM A, B, C: sent when the FORM goes to that section (0 OFF, else + 1) */
 } tess_rt_t;
+#endif
+#if TESSERA_MIDI_ONLY
 /* crow (crow.c; FX > CROW, CROW IN), the project's: all 0 as before, nothing sent to crow. Saved in TSP_CROW */
 #define TESS_CR_OUTS 4u
 #define TESS_SC_N 8u                                /* the scenes (GLO > SCENES, scene.c) */
@@ -351,7 +355,7 @@ typedef struct {
     int8_t           ch_stp[TESSERA_TRACKS][TESS_CH_SLEN];   /* -12..12 */
     uint8_t          ch_at[TESSERA_TRACKS], ch_nx[TESSERA_TRACKS];
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_MIDI_FX
     /* Tessera MIDI's voicing (SCL > CHORD; chord.c chord_make_as): SPREAD 0..3 octaves, 0 as VOIC leaves it; BASS the
      * chord's root 1..2 octaves below it, 0 none; BASS CH its channel (FX > CHANNELS), 0 the track's, else 1..16 */
     uint8_t          ch_spread[TESSERA_TRACKS], ch_bass[TESSERA_TRACKS], ch_bassch[TESSERA_TRACKS];
@@ -364,6 +368,9 @@ typedef struct {
     uint8_t          md_cc[TESSERA_TRACKS][2];
     int8_t           md_fine[TESSERA_TRACKS];    /* FINE: cents, -50..50, as a pitch bend (midi_out.c mo_centre); TSP_MODX */
     uint8_t          md_gate[TESSERA_TRACKS];    /* GATE: 0 PLAYED, 1 TRIG, 2 HELD (midi_out.c mo_gate); TSP_MODX */
+    tess_rt_t        rt[TESSERA_TRACKS];         /* the routing (above); the record's TSP_ROUTE */
+#endif
+#if TESSERA_MIDI_ONLY
     /* STEPS' chord type and inversion a step (the STEPS page, OCT- held; whatever MOVE BY says): the low 5 bits a CHRD (chord.c CH_*;
      * 0 AUTO: the chord's own), TESS_SQ_INV the times its lowest note goes up an octave (0..3). The record's TSP_CHSQI */
     uint8_t          ch_sq[TESSERA_TRACKS][TESS_CH_SLEN];
@@ -373,7 +380,6 @@ typedef struct {
     tess_dxpad_t     dx[TESSERA_TRACKS][TESS_DX_N];   /* the extra pads (above); the record's TSP_DXTRA */
     tess_arp_t       ar[TESSERA_TRACKS];         /* the arp's (above); the record's TSP_ARP */
     uint8_t          ar_sel[TESSERA_TRACKS];     /* the arp step ARP SEQ edits (its STEP), not saved */
-    tess_rt_t        rt[TESSERA_TRACKS];         /* the routing (above); the record's TSP_ROUTE */
     tess_crow_t      crow;                       /* crow's outputs and inputs (above); TSP_CROW */
     /* the scenes (scene.c; GLO > SCENES), the project's: each track's four HOME knob values (a CC's value or GATE), A and
      * B crossfaded by XFADE. sc_b holds B ^ 1 (all 0: A scene 1, B scene 2), sc_set a bit a scene stored. TSP_SCENE */
@@ -707,12 +713,16 @@ enum {
     TX_CH_ODEG,                                     /* 0x2BB: in semitones or degrees; an 8-track build's) */
     TX_CH_SLEN,                                     /* 0x2BC: CHORD MOVE BY STEPS' length, 1..16 strikes */
 #endif
-#if TESSERA_MIDI_ONLY
-    TX_CH_SPREAD,                                   /* (0x2BD: SCL > CHORD's SPREAD, 0..3 octaves: chord.c; Tessera MIDI) */
+#if TESS_MIDI_FX                                    /* (Tessera MIDI's; the routing, CHANNELS and MODULAR Cosmati's and
+                                                     * the Daisy's too, on an EXT track: the ids between, Tessera MIDI's
+                                                     * only, are gaps there) */
+    TX_CH_SPREAD = 0xBD,                            /* (0x2BD: SCL > CHORD's SPREAD, 0..3 octaves: chord.c; Tessera MIDI) */
     TX_CH_BASS, TX_CH_BASSCH,                       /* (0x2BE, 0x2BF: its BASS, OFF / 1 / 2 octaves down, and FX >
                                                      * CHANNELS' BASS CH, SAME or 1..16: midi_out.c mo_route) */
     TX_CH_RR, TX_CH_RRN,                            /* (0x2C0, 0x2C1: FX > CHANNELS' SPREAD, OFF / CHORD / ROUND, over
                                                      * COUNT 2..8 channels from the track's: midi_out.c mo_route) */
+#endif
+#if TESSERA_MIDI_ONLY
     TX_DL_NOTE, TX_DL_CH, TX_DL_LEN, TX_DL_DIV,     /* (0x2C2..0x2CB: a drum lane's, the one tessera.dl_sel picks: */
     TX_DL_EUCL, TX_DL_ROT, TX_DL_CHANCE, TX_DL_RATCH,   /* SEQ > LANE, LANE+ and its OCT- layer; drum_lanes.c) */
     TX_DL_COND, TX_DL_NUDGE,
@@ -722,11 +732,15 @@ enum {
     TX_AR_FAST = 0xCF,                              /* (0x2CF..0x2D8: the arp's, tessera.ar: ARP's RATE past 1/32, */
     TX_AR_OCTM, TX_AR_RESTART, TX_AR_SRC, TX_AR_LEN,   /* ARP+, */
     TX_AR_STEP, TX_AR_NOTE, TX_AR_RATCH, TX_AR_ACC, TX_AR_GATE,   /* ARP SEQ: the step tessera.ar_sel picks) */
+#endif
+#if TESS_MIDI_FX
     TX_RT_PORT = 0xD9,                              /* (0x2D9..0x2E4: the routing, tessera.rt: FX > ROUTE's PORT, */
     TX_RT_SPLO, TX_RT_SPHI, TX_RT_SPCH,             /* SPLIT, */
     TX_RT_VLAT, TX_RT_VLCH,                         /* VEL LAYER (OCT- held), */
     TX_RT_PROG, TX_RT_BANKM, TX_RT_BANKL,           /* FX > PROGRAM's, */
     TX_RT_PROGA, TX_RT_PROGB, TX_RT_PROGC,          /* and its OCT- layer: a section's) */
+#endif
+#if TESSERA_MIDI_ONLY
     TX_CR_OUT = 0xE5,                               /* (0x2E5..0x2ED: crow, tessera.crow, the project's: FX > CROW's */
     TX_CR_MODE, TX_CR_SRC, TX_CR_SLEW,              /* OUT (tessera.cr_sel, not saved), the output's MODE, SOURCE, SLEW, */
     TX_CR_RANGE, TX_CR_TR, TX_CR_REF,               /* OCT- held: RANGE, TRANSPOSE, REF NOTE (everyone's); */
@@ -734,6 +748,8 @@ enum {
     TX_DX_IN = 0xEE,                                /* (0x2EE: SEQ > LANE on X1..X4, the extra pad's IN; its NOTE and CH
                                                      * are TX_DL_NOTE's and TX_DL_CH's: tessera.dx) */
     TX_SC_A = 0xEF, TX_SC_B, TX_SC_X,               /* (0x2EF..0x2F1: GLO > SCENES, the project's: A, B, XFADE; scene.c) */
+#endif
+#if TESS_MIDI_FX
     TX_MD_ACC = 0xF2, TX_MD_SLIDE, TX_MD_FINE,      /* (0x2F2..0x2F5: FX > MODULAR, the track's ACC CC, SLIDE CC, FINE, */
     TX_MD_GATE,                                     /* GATE: tessera.md_cc, md_fine, md_gate) */
 #endif
@@ -768,10 +784,14 @@ _Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD && TX_CH_BASSCH == 0xBF && 
                TX_MD_FINE == 0xF4 && TX_MD_GATE == 0xF5,
                "parameter ids are stored: never renumbered");
 _Static_assert(sizeof(tess_crow_t) == 24u, "TSP_CROW: its bytes");
-enum { TESS_RR_OFF, TESS_RR_CHORD, TESS_RR_ROUND };   /* TX_CH_RR (saved: append only) */
-#define TESS_RR_DEF 6u                              /* TX_CH_RRN when 0: six channels (a six-voice synth, a voice a channel) */
 #define TESS_SQ_TYPE 31u                            /* tessera.ch_sq: the type's bits, the inversion's from bit 5 */
 #define TESS_SQ_INV 5u
+#endif
+#if TESS_MIDI_FX
+_Static_assert(TX_CH_SPREAD == 0xBD && TX_CH_RRN == 0xC1 && TX_RT_PORT == 0xD9 && TX_RT_PROGC == 0xE4 &&
+               TX_MD_ACC == 0xF2 && TX_MD_GATE == 0xF5, "parameter ids are stored: never renumbered");
+enum { TESS_RR_OFF, TESS_RR_CHORD, TESS_RR_ROUND };   /* TX_CH_RR (saved: append only) */
+#define TESS_RR_DEF 6u                              /* TX_CH_RRN when 0: six channels (a six-voice synth, a voice a channel) */
 #endif
 /* TX_SEQ_DIR: the order a STEP pattern plays its steps in (seq_dir.c) */
 enum { SEQ_FWD, SEQ_BACK, SEQ_PEND, SEQ_FOLD, SEQ_RAND, SEQ_DRUNK, SEQ_DIRS };
