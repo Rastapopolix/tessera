@@ -97,6 +97,11 @@ the steps, what you expected and what happened).
 - With a drum track selected the grid shows its lanes: a row a lane (KICK at the top), a column a step of the page you are on. A press turns that lane's hit on or off. Hits are lit, accents brighter, the playing step a dim column.
 - With any other track selected it shows all 8 tracks: a row a track, a column a step of the page each plays. On a step track a press adds a note (the last note you played or set) or takes the whole note away; ties show dimmer. Drum tracks show their steps with hits, generators the steps they played on their last pass (both read only). A muted track is dim.
 
+## New in tm12
+- Fewer pages on FX: ECHO, FEEL, VELOCITY, PITCH, TIMING, CHANNELS, ROUTE and PROGRAM. The setup pages (DEVICES, MIDI OUT, MIDI IN, THRU, MONITOR, LOOPBACK, CROW, CROW IN) moved to MENU > MIDI SETUP: OCT+ opens it, SELECT turns through them, and it reopens on the page you used last.
+- The headers agree: every page with others shows its place (ENTRIES too), and FX, MIDI SETUP and GLO pages no longer show the channel where the place goes.
+- The grid: every row lights now (the OXI showed only the top row in tm11).
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
