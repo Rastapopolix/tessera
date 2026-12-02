@@ -91,7 +91,8 @@ the steps, what you expected and what happened).
 
 ## New in tm11
 - A grid over the USB host: a 16x8 grid that speaks monome's grid protocol, such as an OXI One started in its grid mode. Plug it into the FM-1's hub and turn USB HOST on; MENU > ABOUT shows "DEV n GRID". It works beside crow and your MIDI devices.
-- The grid shows the drum lanes: a row a lane (KICK at the top), a column a step of the page. A press turns that lane's hit on or off. Hits are lit, accents brighter, the playing step a dim column. It follows the selected track when that is a drum track (and the page you are on), else the first drum track.
+- With a drum track selected the grid shows its lanes: a row a lane (KICK at the top), a column a step of the page you are on. A press turns that lane's hit on or off. Hits are lit, accents brighter, the playing step a dim column.
+- With any other track selected it shows all 8 tracks: a row a track, a column a step of the page each plays. On a step track a press adds a note (the last note you played or set) or takes the whole note away; ties show dimmer. Drum tracks show their steps with hits, generators the steps they played on their last pass (both read only). A muted track is dim.
 
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
@@ -116,6 +117,6 @@ the steps, what you expected and what happened).
 - crow: GATE then PITCH from a track into an oscillator (an octave is an octave), TRIG and CLOCK into a clocked module, ENV and LFO as smooth voltages, crow's inputs as CV and clock; crow together with a MIDI device on the hub, and unplugged and back while playing.
 - The USB host, in this order: your one device as before (ABOUT's first line should read ROOT FS HUB 09, not HUB FAIL); two devices, each track on its own PORT; plugging one in or out while the other plays; a fourth device.
 - Device ports: each device keeps its DEV 1 to 4 by its ID, over power-off and whichever hub port it is in. FX > DEVICES: KNOB k picks DEV k's device, OCT- held forgets one that is away. PORT, THRU FROM and CLOCK TO show the device's name; MIDI OUT shows each track's device, and its OCT+ sheet sets each track's PORT.
-- A grid (an OXI One in grid mode): hits on and off while playing, LEN shorter than 16, page 2 of a 32-step track, with crow and a MIDI device on the hub too, and unplugged and back.
+- A grid (an OXI One in grid mode): hits on and off while playing, notes on a step track from the overview, generators lighting up as they play, LEN shorter than 16, page 2 of a 32-step track, with crow and a MIDI device on the hub too, and unplugged and back.
 - Known: copying a track does not copy its routing yet.
 - Known: copying a track does not copy its lane settings; a negative NUDGE on a lane with its own LEN or DIV plays on time.
