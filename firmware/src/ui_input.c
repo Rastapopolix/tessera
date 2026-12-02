@@ -1401,7 +1401,7 @@ static void edit_param(uint32_t slot, int32_t steps)
     v = d->fmt == F_INT && d->names ? zone_step(d, *vp, steps)
                                     : enum_order(d) ? enum_turn(d, *vp, steps)
                                     : enum_step(d, *vp, clamp(*vp + accel(EN_K1 + slot, steps, desc_range(d)), d->min, d->max));
-#if TESSERA_MIDI_ONLY
+#if TESS_ARP_X
     if (vp == &TSEL->p[P_ARATE] && steps > 0 && v == *vp && v == 3 && song.sel < TESSERA_TRACKS) {
         tessera_param_set(song.sel, TX_AR_FAST, 1);     /* (RATE past 1/32, its fastest: FAST, 10 Hz; back left past
                                                          * 10 Hz: FAST OFF, RATE 1/32 again; pid.c page_tx) */
@@ -1429,7 +1429,10 @@ static void edit_param(uint32_t slot, int32_t steps)
     }
 #endif
 #if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
-    if (vp == &tmx_cell[slot & 3u]) {                   /* (a copy: an EXT track's routing, pid.c page_tx) */
+    if (vp == &tmx_cell[slot & 3u]) {                   /* (a copy: an EXT track's routing, the arp's, pid.c page_tx) */
+#if TESS_ARP_X
+        if (ar_layer_on()) oct_eat |= 2u, ui.oct_t0 |= 2u, oct_deferred = 0;   /* (ARP SEQ's layer: OCT- moves nothing) */
+#endif
         tessera_param_set(song.sel % TESSERA_TRACKS, page_tx(pg, slot), v);
         return;
     }

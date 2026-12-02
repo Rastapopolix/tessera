@@ -365,6 +365,56 @@ static void scenes(void)
           na && nb == na && !memcmp(tsp_a, tsp_b, na), "SCENES: saved and loaded as they were");
 }
 
+#if TESS_ARP_X
+/* the arp's extras (Tessera MIDI's, arp_tm.c): ARP SEQ's steps (an offset, a REST), FAST (a rate in Hz, whatever the
+ * tempo), the new MODEs and OCT past 4 offered, all saved */
+static void arp_x(void)
+{
+    double pk = 0, ms = 0;
+    uint32_t i, rate = tess_core_rate(), bad = 0, n = 0, ch = 0, prev = 0;
+    uint8_t seen[128] = {0};
+    track_t *t = &trk[0];
+    tess_core_boot();
+    tess_core_transport(0);
+    for (i = 0; i < NTRK; i++) trk[i].p[P_MUTE] = i != 0u;
+    engine_load_of(t, ENGI_FM6, 0);
+    check(TP[P_AMODE].max == 13 && TP[P_AOCT].max == 8, "ARP: MODE to PINKY, OCT to 8");
+    t->p[P_AMODE] = 1; t->p[P_ARATE] = 2; t->p[P_AOCT] = 1;   /* (UP, 1/16) */
+    tessera_param_set(0, TX_AR_LEN, 2);
+    tessera_param_set(0, TX_AR_STEP, 1); tessera_param_set(0, TX_AR_NOTE, 12);
+    tessera_param_set(0, TX_AR_STEP, 2); tessera_param_set(0, TX_AR_NOTE, TESS_AS_REST);
+    play(4096u, &pk, &ms);                        /* (the engine loaded: its switch done) */
+    tess_core_transport(1);                       /* (the plugin's clock is the DAW's: playing) */
+    arp_add(t, 60); arp_add(t, 64); arp_add(t, 67);
+    for (i = 0; i < 2u * rate / 512u; i++) {      /* (two seconds: 16 steps at 120) */
+        play(512u, &pk, &ms);
+        if (t->arp_note) seen[t->arp_note & 127u] = 1;
+    }
+    for (i = 0; i < 128u; i++) bad += seen[i] && i != 72u && i != 76u && i != 79u, n += seen[i];
+    if (bad || n != 3u) for (i = 0; i < 128u; i++) if (seen[i]) printf("  arp played %u\n", (unsigned)i);
+    check(!bad && n == 3u, "ARP SEQ: +12 then REST, UP over C E G: C5 E5 G5 only");
+    check(fabs(pk) <= 1.0, "  sounding within full scale");
+    tessera_param_set(0, TX_AR_LEN, 0);
+    tessera_param_set(0, TX_AR_FAST, 1);          /* (FAST: 10 Hz) */
+    for (i = 0; i < rate / 512u; i++) {
+        play(512u, &pk, &ms);
+        if (t->arp_note && t->arp_note != prev) ch++;
+        prev = t->arp_note;
+    }
+    if (ch < 8u || ch > 12u) printf("  FAST: %u notes\n", (unsigned)ch);
+    check(ch >= 8u && ch <= 12u, "FAST 10 Hz: about 10 notes in a second");
+    {
+        uint32_t len = tess_core_save(tsp_a, sizeof tsp_a);
+        tessera.ar[0].fast = 0, tessera.ar[0].len = 0, tessera.ar[0].note[0] = 0, tessera.ar[0].note[1] = 0;
+        tess_core_load(tsp_a, len);
+        check(tessera.ar[0].fast == 1u && tessera.ar[0].len == 0u && tessera.ar[0].note[0] == 12 &&
+              tessera.ar[0].note[1] == TESS_AS_REST, "the arp's settings and steps saved (TSP_ARP)");
+    }
+    arp_remove(t, 60); arp_remove(t, 64); arp_remove(t, 67);
+    tess_core_transport(0);
+}
+#endif
+
 int main(void)
 {
     printf("engines_extra: rate %u\n", (unsigned)tess_core_rate());
@@ -386,6 +436,9 @@ int main(void)
     ext_fx();
     ext_route();
     scenes();
+#if TESS_ARP_X
+    arp_x();
+#endif
     printf(fails ? "engines_extra: %d FAILED\n" : "engines_extra: all passed\n", fails);
     return fails != 0;
 }

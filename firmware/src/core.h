@@ -98,6 +98,12 @@ static int8_t fl_semi[NTRK];
 #ifndef TESS_CH_SQ
 #define TESS_CH_SQ (TESS_CHORD6 && TESS_CH_NOTES)
 #endif
+/* the arp's extras (Tessera MIDI's B3b, Cosmati's and the Daisy's too: arp_tm.c): RATE's FAST rates in Hz, ARP+ (OCT
+ * MODE, RESTART, FROM another track, LEN), ARP SEQ (the arp steps), SHUF CONV DIVG THUMB PINKY, OCT up to 8. TSP_ARP.
+ * (Their pages are Tessera's own settings: TESS_MIDI_FX's page_tx) */
+#ifndef TESS_ARP_X
+#define TESS_ARP_X TESS_MIDI_FX
+#endif
 #if TESS_DUB
 static uint8_t dub_throw;                /* the tracks thrown now (bit per track) */
 static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with them */

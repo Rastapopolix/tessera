@@ -2681,7 +2681,7 @@ static void mo_pic_arp(const track_t *t)
 {
     static const uint8_t DEF[3] = {48, 52, 55};
     uint8_t base[16], seq[16];
-#if TESSERA_MIDI_ONLY
+#if TESS_ARP_X
     uint32_t nb = t->nheld ? t->nheld : 3u, n = 0, i, j, oct = (uint32_t)clamp(t->p[P_AOCT], 1, 8), mode = (uint32_t)t->p[P_AMODE];
 #else
     uint32_t nb = t->nheld ? t->nheld : 3u, n = 0, o, i, j, oct = (uint32_t)clamp(t->p[P_AOCT], 1, 4), mode = (uint32_t)t->p[P_AMODE];
@@ -2693,8 +2693,8 @@ static void mo_pic_arp(const track_t *t)
     if (mode != 5u)                                     /* (ORD: as played; the others from the lowest) */
         for (i = 1; i < nb; i++)
             for (j = i; j > 0 && base[j - 1] > base[j]; j--) { uint8_t x = base[j]; base[j] = base[j - 1]; base[j - 1] = x; }
-#if TESSERA_MIDI_ONLY
-    {   /* (Tessera MIDI: the arp's own list, OCT to 8 in OCT MODE's order, and its MODE's order: arp_tm.c; the random
+#if TESS_ARP_X
+    {   /* (the 8-track builds: the arp's own list, OCT to 8 in OCT MODE's order, and its MODE's order: arp_tm.c; the random
          * ones as one of their orders) */
         uint8_t full[ARP_LMAX];
         uint32_t len = arp_list(t, song.sel, base, nb, full), cyc = len > 1u && (mode == 3u || mode == 7u || mode == 12u ||
@@ -2737,7 +2737,7 @@ static void mo_pic_arp(const track_t *t)
     fmt_int(b + 1, (int32_t)oct);
     mo_textr(b, 118, 56, MO_DIM);
 }
-#if TESSERA_MIDI_ONLY
+#if TESS_ARP_X
 /* ARP SEQ: the arp's steps, a block a step at its offset's height (+24 at the top, -24 at the bottom), a REST a line
  * at the foot, an accent a tick above; the step being edited in ink, the rest dim; past LEN a dot. STEP and LEN above */
 static void mo_pic_arpseq(void)
@@ -3230,7 +3230,7 @@ static void mo_picture(void)
 #if !TESSERA_MIDI_ONLY
         if (pic == 3u) { mo_pic_filter(cut, res, type); return; }
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_ARP_X
         if (pic == 5u && ar_page(pg) && pg->id[0] == TXID_AR_STEP) { mo_pic_arpseq(); return; }
 #endif
         if (pic == 5u) { mo_pic_arp(t); return; }

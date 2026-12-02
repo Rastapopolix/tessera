@@ -111,13 +111,8 @@ static const char *const TX_N_DLRAT[] = {"STEP", "x1", "x2", "x3", "x4", "x5", "
 static const char *const TX_N_DLCOND[] = {"OFF", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "1:8",
                                           "8:8", "FILL", "!FILL", "FIRST", "!FIRST"};   /* (core.h SC_*) */
 static const char *const TX_N_CHRR[] = {"OFF", "CHORD", "ROUND"};
-static const char *const TX_N_ARFAST[] = {"OFF", "10HZ", "12HZ", "15HZ", "20HZ", "25HZ", "30HZ", "40HZ", "50HZ", "60HZ"};
-static const char *const TX_N_AROCT[] = {"UP", "BOUNCE", "EACH"};   /* (TESS_AO_*) */
-static const char *const TX_N_ARRST[] = {"OFF", "CHORD", "BAR"};    /* (TESS_AR_*) */
-static const char *const TX_N_ARSRC[] = {"KEYS", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"};
-static const char *const TX_N_ARRAT[] = {"x1", "x2", "x3", "x4"};
-static const char *const TX_N_ARACC[] = {"OFF", "ON"};
-static const char *const TX_N_ARGATE[] = {"AUTO", "10%", "25%", "50%", "75%", "100%", "TIE"};
+#endif
+#if TESSERA_MIDI_ONLY
 static const char *const TX_N_CHBCH[] = {"SAME", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                          "14", "15", "16"};
 static const char *const TX_N_ETCELL[] = {"AUTO", "IN", "OUT", "FADE"};   /* (entries.c ET_G_*) */
@@ -133,6 +128,19 @@ static const char *const TX_N_CRMODE[] = {"OFF", "PITCH", "GATE", "TRIG", "ENV",
 static const char *const TX_N_CRRANGE[] = {"AUTO", "5V BI", "0-10V", "0-5V"};   /* (tessera.h CR_R_*) */
 static const char *const TX_N_CRIN[] = {"OFF", "CV", "GATE", "CLOCK"};          /* (CR_IN_*) */
 #endif
+#endif
+#if TESS_ARP_X
+static const char *const TX_N_ARFAST[] = {"OFF", "10HZ", "12HZ", "15HZ", "20HZ", "25HZ", "30HZ", "40HZ", "50HZ", "60HZ"};
+static const char *const TX_N_AROCT[] = {"UP", "BOUNCE", "EACH"};   /* (TESS_AO_*) */
+static const char *const TX_N_ARRST[] = {"OFF", "CHORD", "BAR"};    /* (TESS_AR_*) */
+static const char *const TX_N_ARSRC[] = {"KEYS", "T1", "T2", "T3", "T4"
+#if TESSERA_TRACKS > 4
+                                         , "T5", "T6", "T7", "T8"
+#endif
+                                         };
+static const char *const TX_N_ARRAT[] = {"x1", "x2", "x3", "x4"};
+static const char *const TX_N_ARACC[] = {"OFF", "ON"};
+static const char *const TX_N_ARGATE[] = {"AUTO", "10%", "25%", "50%", "75%", "100%", "TIE"};
 #endif
 #if TESS_MIDI_FX && !TESSERA_MIDI_ONLY                  /* (Cosmati's and the Daisy's routing, an EXT track's) */
 static const char *const TX_N_CHSPR[] = {"OFF", "+1", "+2", "+3"};
@@ -390,12 +398,16 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_ET_CELLA] = PE("A", TX_N_ETCELL, 0),
     [TX_ET_CELLB] = PE("B", TX_N_ETCELL, 0),
     [TX_ET_CELLC] = PE("C", TX_N_ETCELL, 0),
+#endif
+#if TESS_ARP_X
     [TX_AR_FAST] = PE("FAST", TX_N_ARFAST, 0),
     [TX_AR_OCTM] = PE("OCT MODE", TX_N_AROCT, 0),
     [TX_AR_RESTART] = PE("RESTART", TX_N_ARRST, 0),
     [TX_AR_SRC] = PE("FROM", TX_N_ARSRC, 0),
     [TX_AR_LEN] = PD("LEN", F_DLOFF, 0, TESS_AS_N, 0),
     [TX_AR_STEP] = PD("STEP", F_INT, 1, TESS_AS_N, 1),
+#endif
+#if TESSERA_MIDI_ONLY
     [TX_CR_OUT] = PD("OUT", F_INT, 1, TESS_CR_OUTS, 1),
     [TX_CR_MODE] = PE("MODE", TX_N_CRMODE, 0),
     [TX_CR_SRC] = PD("FROM", F_CRSRC, 0, CORD_MAX - 1, 0),
@@ -412,16 +424,18 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_SC_B] = PD("B", F_INT, 1, TESS_SC_N, 2),
     [TX_SC_X] = PD("XFADE", F_INT, 0, 127, 0),
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_ARP_X
     [TX_AR_NOTE] = PD("NOTE", F_ARNOTE, TESS_AS_REST, 24, 0),
     [TX_AR_RATCH] = PE("RATCH", TX_N_ARRAT, 0),
     [TX_AR_ACC] = PE("ACC", TX_N_ARACC, 0),
     [TX_AR_GATE] = PE("GATE", TX_N_ARGATE, 0),
 #endif
 };
-#if TESSERA_MIDI_ONLY
+#if TESS_ARP_X
 _Static_assert(sizeof TX_N_ARFAST / sizeof TX_N_ARFAST[0] == TESS_AF_N + 1u && sizeof TX_N_ARSRC / sizeof TX_N_ARSRC[0] ==
                TESSERA_TRACKS + 1u && sizeof TX_N_ARGATE / sizeof TX_N_ARGATE[0] == TESS_AG_TIE + 1u, "the arp's: a name a value");
+#endif
+#if TESSERA_MIDI_ONLY
 _Static_assert(sizeof TX_N_DLCOND / sizeof TX_N_DLCOND[0] == SC_COUNT && sizeof TX_N_DLDIV / sizeof TX_N_DLDIV[0] == 11u,
                "a drum lane's COND, DIV: a name a value");
 #endif
@@ -477,7 +491,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     T_(P_LD_SHP, "LFO TO SHAPE", "How far the LFO moves the engine's SHAPE."),
 #endif
     T_(P_LD_AMP, "LFO TO LEVEL", "How far the LFO moves the level (tremolo)."),
-#if TESSERA_MIDI_ONLY
+#if TESS_ARP_X
     T_(P_AMODE, "ARP MODE",
         "The arpeggio: UP, DN down, UPDN up then down, DNUP down then up, RND a new random note each step, RND1 one "
         "random order kept until the held notes change, ORD as the keys were pressed, REPEAT the last note, SHUF a new "
@@ -1240,6 +1254,8 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_ET_CELLB, "ENTRIES B", "What the track does in the FORM's B sections. " ET_CELL_TEXT ", KNOB 3."),
     X_(TX_ET_CELLC, "ENTRIES C", "What the track does in the FORM's C sections. " ET_CELL_TEXT ", KNOB 4."),
 #undef ET_CELL_TEXT
+#endif
+#if TESS_ARP_X
     X_(TX_AR_FAST, "ARP FAST", "The arp at 10 to 60 notes a second, whatever the tempo: chords that buzz as one tone. "
                                "Turn ARP's RATE past 1/32. At the top of GATE each note is tied to the next, so a LEGATO "
                                "synth slides without starting its envelope again. OFF: RATE's division."),
@@ -1398,12 +1414,14 @@ _Static_assert(TXID_RT_PORT == TX_RT_PORT && TXID_RT_SPCH == TX_RT_SPCH && TXID_
 _Static_assert(TXID_MD_ACC == TX_MD_ACC && TXID_MD_SLIDE == TX_MD_SLIDE && TXID_MD_FINE == TX_MD_FINE &&
                TXID_MD_GATE == TX_MD_GATE, "MODULAR: its ids (params.c)");
 #endif
+#if TESS_ARP_X
+_Static_assert(TXID_AR_OCTM == TX_AR_OCTM && TXID_AR_LEN == TX_AR_LEN && TXID_AR_STEP == TX_AR_STEP &&
+               TXID_AR_ACC == TX_AR_ACC, "ARP+, ARP SEQ: their ids (params.c)");
+#endif
 #if TESSERA_MIDI_ONLY
 _Static_assert(TXID_CH_BASSCH == TX_CH_BASSCH, "FX > CHANNELS: its ids (params.c)");
 _Static_assert(TXID_DL_NOTE == TX_DL_NOTE && TXID_DL_DIV == TX_DL_DIV && TXID_DL_EUCL == TX_DL_EUCL &&
                TXID_DL_RATCH == TX_DL_RATCH, "SEQ > LANE, LANE+: their ids (params.c)");
-_Static_assert(TXID_AR_OCTM == TX_AR_OCTM && TXID_AR_LEN == TX_AR_LEN && TXID_AR_STEP == TX_AR_STEP &&
-               TXID_AR_ACC == TX_AR_ACC, "ARP+, ARP SEQ: their ids (params.c)");
 static int dl_layer_on(void), ar_layer_on(void), rt_layer_on(void);   /* (ui_graph.c) */
 static int dx_on(void) { return song.sel < TESSERA_TRACKS && tessera.dl_sel[song.sel] >= TESS_DL_N; }   /* (LANE on X1..X4) */
 _Static_assert(TXID_CR_OUT == TX_CR_OUT && TXID_CR_MODE == TX_CR_MODE && TXID_CR_SRC == TX_CR_SRC &&
@@ -1439,8 +1457,18 @@ static const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **val
 #elif TESS_MIDI_FX
 _Static_assert(TXID_RT_VLAT == TX_RT_VLAT && TXID_RT_VLCH == TX_RT_VLCH && TXID_RT_PROGA == TX_RT_PROGA,
                "Cosmati's VEL LAYER, PROG ABC: their ids (params.c)");
-static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc: an EXT track's routing pages) */
+#if TESS_ARP_X
+static int ar_layer_on(void);                           /* (ui_graph.c) */
+#endif
+static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc: an EXT track's routing pages; ARP+,
+                                                         * ARP SEQ, ARP's FAST as Tessera MIDI's) */
 {
+#if TESS_ARP_X
+    if (pg->scope == SC_TMTX && pg->id[0] == TX_AR_STEP && ar_layer_on())   /* (ARP SEQ, OCT- held: LEN, GATE) */
+        return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_AR_GATE : TX_AR_LEN;
+    if (pg->graph == GR_ARP && (slot & 3u) == 1u && song.sel < TESSERA_TRACKS && tessera.ar[song.sel].fast)
+        return TX_AR_FAST;                              /* (ARP's RATE past 1/32: FAST, ui_input.c edit_param) */
+#endif
     return pg->scope == SC_TMTX ? pg->id[slot & 3u] : 0xFFu;
 }
 static const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **valp)

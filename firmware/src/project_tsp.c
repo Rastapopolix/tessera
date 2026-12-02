@@ -60,7 +60,11 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
 #endif
 #if TESSERA_MIDI_ONLY
        TSP_DLANE = 63,                                /* .. and the drum lanes: every track's 8, as tessera.dl */
-       TSP_ARP = 64,                                  /* .. and the arp's own: every track's, as tessera.ar */
+#endif
+#if TESS_ARP_X
+       TSP_ARP = 64,                                  /* the arp's own: every track's, as tessera.ar (the 8-track builds) */
+#endif
+#if TESSERA_MIDI_ONLY
        TSP_CROW = 66,                                 /* .. and crow's outputs and inputs, the project's: tessera.crow */
        TSP_DXTRA = 67,                                /* .. and the extra drum pads X1..X4: every track's, as tessera.dx */
        TSP_SCENE = 68,                                /* .. and the scenes (GLO > SCENES), the project's: tessera.sc .. */
@@ -210,11 +214,16 @@ _Static_assert(TSP_SCENEC == 71 && TSP_SCENEC_LEN == 4u + 6u * TESS_SC_N * TESSE
 #if TESSERA_MIDI_ONLY
 _Static_assert(TESS_CH_NOTES, "Tessera MIDI's voices: CHORD's notes");
 _Static_assert(TSP_DLANE == 63 && sizeof tessera.dl == 640u, "the parts' numbers are stored: never renumbered");
-_Static_assert(TSP_ARP == 64 && sizeof tessera.ar == 37u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_CROW == 66 && sizeof tessera.crow == 24u, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_DXTRA == 67 && sizeof tessera.dx == 3u * TESS_DX_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_SCENE == 68 && sizeof tessera.sc == 4u * TESS_SC_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_SCENEX == 70 && sizeof tessera.sc_ex == 6u * TESS_SC_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
+#endif
+#if TESS_ARP_X
+_Static_assert(TSP_ARP == 64 && sizeof tessera.ar == 37u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
+#define TSP_ARP_LEN (37u * 8u)                          /* (8 tracks' in every build: a 4-track build's, the Daisy's, pads
+                                                         * with 0 and reads its 4, so the plugin's and the Daisy's
+                                                         * projects load in each other) */
 #endif
 #if TESS_CH_SQ
 _Static_assert(TSP_CHSQI == 62 && TESS_CH_SLEN * TESSERA_TRACKS <= 255u && CH_QMAX <= TESS_SQ_TYPE,
@@ -880,6 +889,17 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
         }
 #endif
 #endif
+#if TESS_ARP_X
+        for (t = 0; t < sizeof tessera.ar; t++)        /* (the arp's: only when one is set) */
+            if ((&tessera.ar[0].fast)[t]) {
+                static const uint8_t ZERO[37];
+                tsp_begin(&w, TSP_ARP, 1);
+                tsp_bytes(&w, &tessera.ar[0].fast, sizeof tessera.ar);
+                for (t = TESSERA_TRACKS; t < 8u; t++) tsp_bytes(&w, ZERO, sizeof ZERO);
+                tsp_end(&w);
+                break;
+            }
+#endif
 #if TESS_CH_SQ
         for (t = 0; t < TESSERA_TRACKS * TESS_CH_SLEN; t++)   /* (the steps' types, inversions: only when one is set) */
             if (tessera.ch_sq[t / TESS_CH_SLEN][t % TESS_CH_SLEN]) {
@@ -894,13 +914,6 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
             if ((&tessera.dl[0][0].note)[t]) {
                 tsp_begin(&w, TSP_DLANE, 1);
                 tsp_bytes(&w, &tessera.dl[0][0].note, sizeof tessera.dl);
-                tsp_end(&w);
-                break;
-            }
-        for (t = 0; t < sizeof tessera.ar; t++)        /* (the arp's: only when one is set) */
-            if ((&tessera.ar[0].fast)[t]) {
-                tsp_begin(&w, TSP_ARP, 1);
-                tsp_bytes(&w, &tessera.ar[0].fast, sizeof tessera.ar);
                 tsp_end(&w);
                 break;
             }
@@ -1118,12 +1131,14 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_SCENEC, 255u, 255u, 0, TSP_SCENEC_LEN},    /* (any byte: each clamped as read) */
 #endif
 #endif
+#if TESS_ARP_X
+    {TSP_ARP, 255u, 255u, 0, TSP_ARP_LEN},          /* (any byte: each clamped as read) */
+#endif
 #if TESS_CH_SQ
     {TSP_CHSQI, 127u, 0, TESS_CH_SLEN * TESSERA_TRACKS, TESS_CH_SLEN * TESSERA_TRACKS},   /* (a type past CH_N: AUTO) */
 #endif
 #if TESSERA_MIDI_ONLY
     {TSP_DLANE, 255u, 255u, 0, sizeof tessera.dl},  /* (any byte: each clamped as read) */
-    {TSP_ARP, 255u, 255u, 0, sizeof tessera.ar},    /* (any byte: each clamped as read) */
     {TSP_CROW, 255u, 255u, 0, sizeof tessera.crow}, /* (any byte: each clamped as read) */
     {TSP_DXTRA, 255u, 255u, 0, sizeof tessera.dx},  /* (any byte: each clamped as read) */
     {TSP_SCENE, 255u, 255u, 0, sizeof tessera.sc + 4u},   /* (any byte: each clamped as read) */
@@ -1594,6 +1609,24 @@ static void tsp_restore(const uint8_t *raw)
         }
     }
 #endif
+#if TESS_ARP_X
+    {   /* (the arp's; none: all 0, as before) */
+        const uint8_t *c = tsp_seen.at[TSP_ARP] ? raw + tsp_seen.at[TSP_ARP] : 0;
+        uint32_t b;
+        for (t = 0; t < TESSERA_TRACKS; t++) {
+            static const uint8_t HI[5] = {TESS_AF_N, TESS_AO_EACH, TESS_AR_BAR, TESSERA_TRACKS, TESS_AS_N};
+            tess_arp_t *a = &tessera.ar[t];
+            const uint8_t *p = c ? c + t * sizeof *a : 0;
+            for (b = 0; b < 5u; b++) (&a->fast)[b] = p && p[b] <= HI[b] ? p[b] : 0u;
+            for (b = 0; b < TESS_AS_N; b++) {
+                uint32_t g = p ? p[5u + TESS_AS_N + b] : 0u;
+                a->note[b] = (int8_t)(p ? clamp((int8_t)p[5u + b], TESS_AS_REST, 24) : 0);
+                a->fl[b] = (uint8_t)((g >> TESS_AS_GSH & 7u) > TESS_AG_TIE ? g & (TESS_AS_RAT | TESS_AS_ACC) :
+                                     g & (TESS_AS_RAT | TESS_AS_ACC | 7u << TESS_AS_GSH));
+            }
+        }
+    }
+#endif
 #if TESS_CH_SQ
     {   /* (STEPS' chord types, inversions; none: all AUTO, ROOT) */
         const uint8_t *c = tsp_seen.at[TSP_CHSQI] ? raw + tsp_seen.at[TSP_CHSQI] : 0;
@@ -1621,19 +1654,6 @@ static void tsp_restore(const uint8_t *raw)
             for (b = 0; b < TX_DL_NUDGE - TX_DL_NOTE; b++)
                 fl[b] = c && c[t * sizeof *d + b] <= TESS_DL_HI[b] ? c[t * sizeof *d + b] : 0u;
             d->nudge = (int8_t)(c ? clamp((int8_t)c[t * sizeof *d + b], -TESS_DL_MS, TESS_DL_MS) : 0);
-        }
-        c = tsp_seen.at[TSP_ARP] ? raw + tsp_seen.at[TSP_ARP] : 0;   /* (the arp's; none: all 0, as before) */
-        for (t = 0; t < TESSERA_TRACKS; t++) {
-            static const uint8_t HI[5] = {TESS_AF_N, TESS_AO_EACH, TESS_AR_BAR, TESSERA_TRACKS, TESS_AS_N};
-            tess_arp_t *a = &tessera.ar[t];
-            const uint8_t *p = c ? c + t * sizeof *a : 0;
-            for (b = 0; b < 5u; b++) (&a->fast)[b] = p && p[b] <= HI[b] ? p[b] : 0u;
-            for (b = 0; b < TESS_AS_N; b++) {
-                uint32_t g = p ? p[5u + TESS_AS_N + b] : 0u;
-                a->note[b] = (int8_t)(p ? clamp((int8_t)p[5u + b], TESS_AS_REST, 24) : 0);
-                a->fl[b] = (uint8_t)((g >> TESS_AS_GSH & 7u) > TESS_AG_TIE ? g & (TESS_AS_RAT | TESS_AS_ACC) :
-                                     g & (TESS_AS_RAT | TESS_AS_ACC | 7u << TESS_AS_GSH));
-            }
         }
         c = tsp_seen.at[TSP_ROUTE] ? raw + tsp_seen.at[TSP_ROUTE] : 0;   /* (the routing; none: all 0, as before) */
         for (t = 0; t < TESSERA_TRACKS; t++) {
