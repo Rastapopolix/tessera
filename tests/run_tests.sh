@@ -713,7 +713,7 @@ if core && [ $TABLES = 1 ]; then
     t "GENERATE: every style repeatable, before / after exact, plays in key, no clipping or hanging notes (the plugin's build)" \
         generate_test -O1 $FW -Iplatform/core -DTESS_GENERATE=1 -DTESS_TARGET=TESS_T_PLUGIN -DTESS_HOST_CLOCK=1 \
         -DTESS_PLUGIN_IO=1 -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_LOOK=1 -DMELODEE_FM6=1 -DMELODEE_PHYS=1 \
-        -DMELODEE_SID=1 -DMELODEE_SID_KIT=1 -DMELODEE_PHASE=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 \
+        -DMELODEE_SID=1 -DMELODEE_SID_KIT=1 -DMELODEE_PHASE=1 -DMELODEE_EXT=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 \
         '-DMELODEE_VERSION="plugin"'
     t "GENERATE, 4 tracks with a voice budget: the cost rules; repeatable, before / after exact" \
         generate_test_4:generate_test -O1 $FW -Iplatform/core -DTESS_GENERATE=1 -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 \

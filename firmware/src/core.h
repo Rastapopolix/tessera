@@ -169,13 +169,17 @@ static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with th
 #define MELODEE_SMF 0            /* a Standard MIDI File writer (smf.c, tess_core_smf): never on the FM-1 (no files there);
                                   * on in the Daisy build for Andamento. The plugin includes smf.c itself (midifile.cpp) */
 #endif
+#ifndef MELODEE_EXT
+#define MELODEE_EXT 0            /* EXT (engines.c ENG_EXT): a track that makes no sound and only sends its notes (MIDI OUT),
+                                  * to play a DAW's or a synth's instrument. Plugin and Daisy builds; never on the FM-1 */
+#endif
 #ifndef MELODEE_PHASE
 #define MELODEE_PHASE 0          /* PHASE (eng_phase.c): the CZ-1's phase distortion, on the CZ-1's ID (15). Out of the FM-1
                                   * since 2026-10-22 (its tracks load FM6's INIT there); back 2026-11-21 for the plugin and
                                   * the Daisy (core_defs.txt, Makefile) */
 #endif
 #define ENG_BUILT(e) ((e) == 3u ? MELODEE_SID : (e) == 9u ? PHYS_ON : (e) == 12u ? MELODEE_FM6 : (e) == 15u ? MELODEE_PHASE : (e) == 19u ? MELODEE_ORACLE : \
-                      (e) == 21u ? MELODEE_PLAITS : 1)   /* SID PHYS FM6 PHASE ORACLE MACRO (PHYS: left out, not retired,
+                      (e) == 21u ? MELODEE_PLAITS : (e) == 22u ? MELODEE_EXT : 1)   /* SID PHYS FM6 PHASE ORACLE MACRO (PHYS: left out, not retired,
                                                    * since 2026-10-21: its tracks load FM's first voice) */
 #define TRIO_ON (MELODEE_TRIO || MELODEE_LEGACY_EXTRAS)
 #define PHYS_ON (MELODEE_PHYS || MELODEE_LEGACY_EXTRAS)
@@ -189,8 +193,9 @@ static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with th
 #define ENGI_ORACLE 19u  /* ORACLE (the Prophet's ID until 2026-10-22); 16..18 reserved: historical preset namespaces */
 #define USER_GENERAL 16u
 #define USER_NATIVE_P5 20u
-#define NENGINES 22               /* 13 SLICE and 14 OBXF reserved; 15 native CZ-1; 20 reserved (USER_NATIVE_P5's
-                                   * namespace in the browser); 21 MACRO (Tessera) */
+#define NENGINES (22 + MELODEE_EXT)   /* 13 SLICE and 14 OBXF reserved; 15 native CZ-1; 20 reserved (USER_NATIVE_P5's
+                                   * namespace in the browser); 21 MACRO (Tessera); 22 EXT (MELODEE_EXT builds only) */
+#define ENGI_EXT 22u
 #define USER_NATIVE_FM 17u
 #define USER_NATIVE_CZ 18u
 #define USER_NONE 256u
@@ -198,7 +203,7 @@ static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with th
 #define ENGI_DIGITAL 1u          /* retired: never selectable (eng_ok), its stored sounds play silent */
 #define NENG_SHOWN (NENGINES - 10u - !MELODEE_ORACLE - !MELODEE_SLICE - (MELODEE_LEGACY_EXTRAS ? 1u : 6u - MELODEE_TRIO - MELODEE_PHYS) - !MELODEE_SID - !MELODEE_FM6 - \
                     !MELODEE_PLAITS + MELODEE_PHASE)   /* the engines one can pick: PRESETS, the EDIT
-                                                * layer, the editor, in the display order of engines.c ENGINE_ORDER */
+                                                * layer, the editor, in the display order of engines.c ENGINE_ORDER; EXT counted in NENGINES */
 #define ENGI_SLICE 13u           /* reserved without MELODEE_SLICE: never selectable (eng_ok) */
 #ifdef SMP_USER_SLOTS
 #undef SMP_USER_SLOTS

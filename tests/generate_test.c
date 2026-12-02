@@ -167,6 +167,16 @@ int main(void)
             checks += 5;
         }
     }
+#if MELODEE_EXT
+    {                                               /* EXT: a track set to it stays EXT through GENERATE, none rolled */
+        uint32_t t, others = 0;
+        engine_load_of(&trk[2], ENGI_EXT, 0);
+        generate(0, 7, 50, 0);
+        for (t = 0; t < NTRK; t++) others += t != 2u && trk[t].eng_req == ENGI_EXT;
+        CHECK(trk[2].eng_req == ENGI_EXT && !others, "EXT: GENERATE keeps track 3 EXT and makes no other track EXT");
+        checks++;
+    }
+#endif
     printf("generate: %u styles, %u checks, %u failed\n", (unsigned)generate_styles(), (unsigned)checks, (unsigned)fails);
     return fails != 0;
 }
