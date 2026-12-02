@@ -781,6 +781,9 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #define TXID_MD_ACC 0xF2u                                /* (FX > MODULAR: TX_MD_ACC ..) */
 #define TXID_MD_SLIDE 0xF3u
 #define TXID_MD_FINE 0xF4u
+#define TXID_SC_A 0xEFu                                  /* (the scenes: TX_SC_A ..) */
+#define TXID_SC_B 0xF0u
+#define TXID_SC_X 0xF1u
 #endif
 enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE, FAM_ARP, FAM_SEQ, FAM_TRK,
        FAM_FX, FAM_COUNT };
@@ -951,6 +954,7 @@ static const page_t PAGES[] = {
     {"CROW IN", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CR_IN1, TXID_CR_IN2, 0xFF, 0xFF}},   /* its inputs (crow.c) */
     {"LOOPBACK", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the timing measured, MIDI OUT into MIDI IN
                                                                          * (midi_out.c lb_*, ui_mono.c mo_pic_loop) */
+    {"SCENES", FAM_GLO, SC_TMTX, GR_NONE, {TXID_SC_A, TXID_SC_B, TXID_SC_X, 0xFF}},   /* A, B, XFADE (scene.c) */
 #endif
     {"PRESETS", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* browser: KNOB 1 LIST, 2 / PRESETS the sounds */
     {"USER", FAM_SAVE, SC_GLOBAL, GR_USER, {0xFF, 0xFF, 0xFF, 0xFF}},       /* user presets: SLOT LOAD ERASE SAVE */

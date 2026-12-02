@@ -3646,6 +3646,9 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
     case TX_CR_IN1: case TX_CR_IN2: return tessera.crow.in[x - TX_CR_IN1];
     case TX_MD_ACC: case TX_MD_SLIDE: return tessera.md_cc[tr][x - TX_MD_ACC];
     case TX_MD_FINE: return tessera.md_fine[tr];
+    case TX_SC_A: return tessera.sc_a % TESS_SC_N + 1;
+    case TX_SC_B: return (tessera.sc_b ^ 1u) % TESS_SC_N + 1;
+    case TX_SC_X: return tessera.sc_x;
     case TX_DX_IN: return tessera.dl_sel[tr] >= TESS_DL_N ? tessera.dx[tr][(tessera.dl_sel[tr] - TESS_DL_N) % TESS_DX_N].in : 0;
     case TX_AR_NOTE: return tessera.ar[tr].note[tessera.ar_sel[tr] % TESS_AS_N];
     case TX_AR_RATCH: case TX_AR_ACC: case TX_AR_GATE: {   /* (the step picked: its fl, tessera.h TESS_AS_*) */
@@ -3930,6 +3933,9 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
     case TX_CR_IN1: case TX_CR_IN2: tessera.crow.in[x - TX_CR_IN1] = (uint8_t)tess_clampi(v, 0, CR_INS - 1); return;
     case TX_MD_ACC: case TX_MD_SLIDE: tessera.md_cc[tr][x - TX_MD_ACC] = (uint8_t)tess_clampi(v, 0, 119); return;
     case TX_MD_FINE: tessera.md_fine[tr] = (int8_t)tess_clampi(v, -50, 50); return;
+    case TX_SC_A: tessera.sc_a = (uint8_t)(tess_clampi(v, 1, TESS_SC_N) - 1); return;   /* (scene.c plays them) */
+    case TX_SC_B: tessera.sc_b = (uint8_t)((tess_clampi(v, 1, TESS_SC_N) - 1) ^ 1); return;
+    case TX_SC_X: tessera.sc_x = (uint8_t)tess_clampi(v, 0, 127); return;
     case TX_DX_IN:
         if (tessera.dl_sel[tr] >= TESS_DL_N)
             tessera.dx[tr][(tessera.dl_sel[tr] - TESS_DL_N) % TESS_DX_N].in = (uint8_t)tess_clampi(v, 0, 127);

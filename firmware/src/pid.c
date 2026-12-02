@@ -392,6 +392,9 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_MD_ACC] = PD("ACC CC", F_DLOFF, 0, 119, 0),
     [TX_MD_SLIDE] = PD("SLD CC", F_DLOFF, 0, 119, 0),
     [TX_MD_FINE] = {"FINE", F_INT, -50, 50, 0, 0, "ct"},
+    [TX_SC_A] = PD("A", F_INT, 1, TESS_SC_N, 1),
+    [TX_SC_B] = PD("B", F_INT, 1, TESS_SC_N, 2),
+    [TX_SC_X] = PD("XFADE", F_INT, 0, 127, 0),
     [TX_AR_NOTE] = PD("NOTE", F_ARNOTE, TESS_AS_REST, 24, 0),
     [TX_AR_RATCH] = PE("RATCH", TX_N_ARRAT, 0),
     [TX_AR_ACC] = PE("ACC", TX_N_ARACC, 0),
@@ -1271,6 +1274,12 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_DX_IN, "EXTRA PAD IN", "On a drum or ATLAS track, an extra pad X1 to X4 (SEQ > LANE, white keys 1 to 4): the "
                                  "note in the steps it catches, beside the 8 lanes (a crash, another pad recorded from "
                                  "MIDI IN). It goes out as NOTE (AUTO: the same) on CH. OFF: none."),
+    X_(TX_SC_A, "SCENE A", "The scene at XFADE's left end, 1 to 8: every track's four HOME knob values (a CC's value or "
+                           "GATE). With XFADE all the way left, turning a HOME knob stores it in A. GLO > SCENES."),
+    X_(TX_SC_B, "SCENE B", "The scene at XFADE's right end, 1 to 8; with XFADE all the way right, turning a HOME knob "
+                           "stores it in B. GLO > SCENES."),
+    X_(TX_SC_X, "XFADE", "Crossfades every track's HOME knobs from scene A (0) to scene B (127), sending each CC as it "
+                         "moves, as a crossfader between two mixes. GLO > SCENES."),
     X_(TX_MD_ACC, "ACCENT CC", "A CC that tells the track's accents apart: 127 just before an accented step's note, 0 "
                                "before the others (sent when it changes), for an accent input through a MIDI-to-CV "
                                "module. OFF: none. FX > MODULAR."),
@@ -1346,6 +1355,7 @@ _Static_assert(TXID_CR_OUT == TX_CR_OUT && TXID_CR_MODE == TX_CR_MODE && TXID_CR
                TXID_CR_SLEW == TX_CR_SLEW && TXID_CR_IN1 == TX_CR_IN1 && TXID_CR_IN2 == TX_CR_IN2,
                "CROW, CROW IN: their ids (params.c)");
 _Static_assert(TXID_MD_ACC == TX_MD_ACC && TXID_MD_SLIDE == TX_MD_SLIDE && TXID_MD_FINE == TX_MD_FINE, "ACCENT: its ids (params.c)");
+_Static_assert(TXID_SC_A == TX_SC_A && TXID_SC_B == TX_SC_B && TXID_SC_X == TX_SC_X, "SCENES: their ids (params.c)");
 static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc) */
 {
     if (pg->scope == SC_TMTX && (pg->id[0] == TX_DL_NOTE || pg->id[0] == TX_DL_EUCL) && dx_on())   /* (an extra pad:
