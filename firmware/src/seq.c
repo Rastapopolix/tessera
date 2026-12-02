@@ -521,6 +521,24 @@ static cap_ev_t cap_ev[CAP_N];
 static uint32_t cap_w, cap_from;                /* events written; the first of this run of the transport */
 static uint16_t cap_step[NTRK];                 /* the step playing, counted from PLAY (65535 before the first) */
 static uint32_t seq_run_step[NTRK];             /* the same, not wrapping: a generator joining (tessera.c tess_join) */
+#if TESSERA_MIDI_ONLY
+/* PATTERNS' sheet, CHANGE ON (Tessera MIDI, OXI style): a pattern picked while playing starts at the end of the loop
+ * playing (LOOP, as always), on the next bar line (BAR) or on the next phrase line (PHRASE: FORM's PHRASE bars), the
+ * lines counted from PLAY in the track's own steps (tessera.c tess_steps_per_bar). The device's (settings_persist.c) */
+enum { PQ_LOOP, PQ_BAR, PQ_PHRASE, PQ_N };
+static uint8_t settings_pat_q;
+static uint32_t fc_bars(void);                          /* (form_chain.c) */
+static uint32_t tess_steps_per_bar(const track_t *t);   /* (tessera.c) */
+static int seq_pat_line(const track_t *t, uint32_t k)   /* 1: track k's new step may start the pattern waiting */
+{
+    uint32_t n;
+    if (settings_pat_q % PQ_N == PQ_LOOP) return !SEQ_D(t).slot;
+    n = tess_steps_per_bar(t) * (settings_pat_q % PQ_N == PQ_PHRASE ? fc_bars() : 1u);
+    return !((seq_run_step[k] + 1u) % (n ? n : 1u));
+}
+#else
+#define seq_pat_line(t, k) (!SEQ_D(t).slot)
+#endif
 static uint32_t cap_frac(const track_t *t)      /* RECORD_UNIT fraction of the step playing */
 {
     uint32_t span = step_samples(t, seq_div_samples((uint32_t)t->p[P_SDIV]), SEQ_D(t).slot);
@@ -1373,7 +1391,7 @@ static void seq_grid_tick(track_t *t, uint32_t n)
                 punch_in = 1;
             }
         }
-        if (!SEQ_D(t).slot && !chain.running && t->pattern_next < NPAT) {
+        if (!chain.running && t->pattern_next < NPAT && seq_pat_line(t, trk_index(t))) {
             pattern_switch(t, t->pattern_next);
             seq_dir_first(t, (uint32_t)t->p[P_SLEN], seq_run_step[trk_index(t)] + 1u);   /* (its first step, its DIR) */
             period = seq_div_samples((uint32_t)t->p[P_SDIV]);
