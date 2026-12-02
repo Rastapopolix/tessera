@@ -504,7 +504,7 @@ static void mo_head(void)
                 str_cpy(t, TX_N_MODE[tessera.mode[song.sel] % TESS_ENG_COUNT], 8);
         }
 #if TESSERA_MIDI_ONLY
-        if ((page_nf() == FAM_FX || page_nf() == FAM_GLO) && sub[0]) {   /* (FX's and GLO's pages: no channel, so the position is
+        if ((page_nf() == FAM_FX || page_nf() == FAM_TMSET || page_nf() == FAM_GLO) && sub[0]) {   /* (FX's and GLO's pages: no channel, so the position is
             room += mo_tw(sub) + 4;                     /* always where it is on the others: Theo 2026-12-02) */
             sub[0] = 0;
         }

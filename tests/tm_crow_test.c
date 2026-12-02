@@ -279,7 +279,7 @@ static void saved(void)
     memset(&tessera.crow, 0, sizeof tessera.crow);
 }
 
-/* 10: the pages: CROW and CROW IN in the FX walk, their knobs, CROW's OCT- layer */
+/* 10: the pages: CROW and CROW IN in MIDI SETUP's walk, their knobs, CROW's OCT- layer */
 static int go(const char *title)
 {
     for (uint32_t i = 0; i < NPAGES; i++)
@@ -298,12 +298,12 @@ static void pages(void)
     reset();
     song.sel = 2;
     ui.home = 1; frame();
-    for (taps = 0; taps < 18u; taps++) {
-        press(B_FX);
+    tm_setup_open();                                    /* (MENU > MIDI SETUP) */
+    for (taps = 0; taps < 10u; taps++, page_scroll(1)) {
         if (!ui.home && str_eq(cur_page()->title, "CROW")) seen |= 1u;
         if (!ui.home && str_eq(cur_page()->title, "CROW IN")) seen |= 2u;
     }
-    CHECK(seen == 3u, "FX tapped: CROW and CROW IN in its walk (%u)", seen);
+    CHECK(seen == 3u, "MIDI SETUP: CROW and CROW IN in its walk (%u)", seen);
     CHECK(go("CROW"), "CROW shown");
     turn(EN_K1, 2); turn(EN_K2, 6); turn(EN_K3, 40); turn(EN_K4, 10);
     CHECK(tessera.cr_sel == 2u && tessera.crow.o[2].mode == CR_MOD && tessera.crow.o[2].src == 31u &&

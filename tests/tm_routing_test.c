@@ -497,7 +497,9 @@ static void devices(void)
         press(B_FX);
         if (!ui.home && str_eq(cur_page()->title, "DEVICES")) seen = 1;
     }
-    CHECK(seen, "FX tapped: DEVICES in its walk");
+    CHECK(!seen, "FX tapped: DEVICES not in its walk (MIDI SETUP's)");
+    tm_setup_open();
+    CHECK(!ui.home && str_eq(cur_page()->title, "DEVICES"), "MENU > MIDI SETUP: DEVICES first");
     CHECK(go("DEVICES"), "DEVICES shown");
     CHECK(tm_dev(0, &id) == 0u && !id, "  nothing known: DEV 1 none");
     str_cpy(tm_dev_nm[1], "DIGITONE", sizeof tm_dev_nm[1]);   /* (as uh_names leaves it, the Digitone in DEV 2) */
