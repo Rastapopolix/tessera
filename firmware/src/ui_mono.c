@@ -2873,7 +2873,7 @@ static void mo_pic_steps(void)
         else mo_fill(x + 1, 78, w - 2, 3, c);
         if (i == at) mo_box(x, 53, w, 53, MO_INK);
         if (song.playing && i == tessera.ch_at[tr]) mo_fill(x, 107, w - 1, 2, MO_INK);
-#if TESS_CHORD6
+#if TESS_CH_SQ
         if (tessera.ch_sq[tr][i]) mo_fill(x + w / 2 - 1, 102, 2, 2, c);   /* (a type or inversion of its own) */
 #endif
     }

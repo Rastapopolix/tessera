@@ -2078,7 +2078,7 @@ static void ch_steps_knob(uint32_t slot, int32_t s)
     uint32_t tr = song.sel, at = ch_step_at();
     int32_t d = s > 0 ? 1 : -1;
     if (slot == 0u) ch_step_cur = (uint8_t)clamp((int32_t)at + d, 0, (int32_t)ch_steps_len() - 1);
-#if TESS_CHORD6
+#if TESS_CH_SQ
     else if (chs_layer_on()) {                          /* (OCT- held: KNOB 2 the step's TYPE, 3 its INV) */
         if (slot == 1u || slot == 2u) tessera_chord_sq(tr, at, slot == 2u, d);
         oct_eat |= 2u;

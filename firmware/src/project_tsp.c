@@ -50,7 +50,7 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
        TSP_CHOFS = 59,
        TSP_CHSTEP = 60,
 #endif
-#if TESS_CHORD6
+#if TESS_CH_SQ
        TSP_CHSQI = 62,                                /* MOVE BY STEPS' chord type and inversion a step (the 8-track builds) */
 #endif
 #if TESS_MIDI_FX                                        /* (Cosmati, the Daisy: an EXT track's CH SPREAD, routing, MODULAR;
@@ -216,7 +216,7 @@ _Static_assert(TSP_DXTRA == 67 && sizeof tessera.dx == 3u * TESS_DX_N * TESSERA_
 _Static_assert(TSP_SCENE == 68 && sizeof tessera.sc == 4u * TESS_SC_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_SCENEX == 70 && sizeof tessera.sc_ex == 6u * TESS_SC_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 #endif
-#if TESS_CHORD6
+#if TESS_CH_SQ
 _Static_assert(TSP_CHSQI == 62 && TESS_CH_SLEN * TESSERA_TRACKS <= 255u && CH_QMAX <= TESS_SQ_TYPE,
                "the parts' numbers are stored: never renumbered");
 #endif
@@ -880,7 +880,7 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
         }
 #endif
 #endif
-#if TESS_CHORD6
+#if TESS_CH_SQ
         for (t = 0; t < TESSERA_TRACKS * TESS_CH_SLEN; t++)   /* (the steps' types, inversions: only when one is set) */
             if (tessera.ch_sq[t / TESS_CH_SLEN][t % TESS_CH_SLEN]) {
                 tsp_begin(&w, TSP_CHSQI, 1);
@@ -1118,7 +1118,7 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_SCENEC, 255u, 255u, 0, TSP_SCENEC_LEN},    /* (any byte: each clamped as read) */
 #endif
 #endif
-#if TESS_CHORD6
+#if TESS_CH_SQ
     {TSP_CHSQI, 127u, 0, TESS_CH_SLEN * TESSERA_TRACKS, TESS_CH_SLEN * TESSERA_TRACKS},   /* (a type past CH_N: AUTO) */
 #endif
 #if TESSERA_MIDI_ONLY
@@ -1594,7 +1594,7 @@ static void tsp_restore(const uint8_t *raw)
         }
     }
 #endif
-#if TESS_CHORD6
+#if TESS_CH_SQ
     {   /* (STEPS' chord types, inversions; none: all AUTO, ROOT) */
         const uint8_t *c = tsp_seen.at[TSP_CHSQI] ? raw + tsp_seen.at[TSP_CHSQI] : 0;
         for (t = 0; t < TESSERA_TRACKS * TESS_CH_SLEN; t++) {
