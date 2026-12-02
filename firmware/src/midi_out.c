@@ -1094,7 +1094,7 @@ static void mo_hold_end(const track_t *t, uint32_t k, uint32_t keep)   /* keep +
 }
 static int mo_gate(const track_t *t, uint32_t k, uint32_t note, uint32_t vel)   /* 1: done here */
 {
-    uint32_t g = k < TESSERA_TRACKS ? tessera.md_gate[k] : 0u, i, leg = trk_vmode(t) >= V_LEGATO;
+    uint32_t g = k < TESSERA_TRACKS ? tessera.md_gate[k] : 0u, i, j, leg = trk_vmode(t) >= V_LEGATO;
 #if TESSERA_MIDI_ONLY
     if (!g) return 0;
     mo_mono_n[k] = 0; mo_mono_out[k] = 0;
@@ -1125,7 +1125,7 @@ static int mo_gate(const track_t *t, uint32_t k, uint32_t note, uint32_t vel)   
     if (i == mo_hold_n[k]) {
         if (i >= sizeof mo_hold[k]) {                   /* (full: the oldest ends) */
             midi_out_note1(t, mo_hold[k][0], 0);
-            memmove(mo_hold[k], mo_hold[k] + 1, --i);
+            for (--i, j = 0; j < i; j++) mo_hold[k][j] = mo_hold[k][j + 1u];   /* (no memmove in libc.c) */
         }
         mo_hold[k][i] = (uint8_t)note;
         mo_hold_n[k] = (uint8_t)(i + 1u);

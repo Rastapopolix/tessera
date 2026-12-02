@@ -336,16 +336,16 @@ static int32_t menu_document(int32_t y, int draw)
 {
     uint32_t i;
 #if MELODEE_LOOK                                        /* (Mono: the name twice the size, the QR code under the tempo) */
-#if TESSERA_MIDI_ONLY
-#define ABOUT_MIDI_H 34                                 /* (Tessera MIDI: MIDI under the name, as on the splash) */
+#ifdef TESS_EDITION
+#define ABOUT_MIDI_H 34                                 /* (SYNTH or MIDI under the name, as on the splash) */
 #else
 #define ABOUT_MIDI_H 0
 #endif
     if (draw) {
         char d[16];
         mo_text_s("TESSERA", 3, (y + 4) / 2, 2, MO_INK);
-#if TESSERA_MIDI_ONLY
-        mo_text_s("MIDI", 3, (y + 38) / 2, 2, MO_INK);
+#ifdef TESS_EDITION
+        mo_text_s(TESS_EDITION, 3, (y + 38) / 2, 2, MO_INK);
 #endif
         mo_text("FOR THE FM-1", 3, (y + ABOUT_MIDI_H + 38) / 2, MO_INK);
         mo_text(TESS_VERSION_SHOWN, 3, (y + ABOUT_MIDI_H + 58) / 2, MO_INK);
@@ -354,7 +354,8 @@ static int32_t menu_document(int32_t y, int draw)
         draw_about_qr(158, y + 38);
     }
     y += 124 + ABOUT_MIDI_H;
-    y = menu_text(TESSERA_MIDI_ONLY ? "TESSERA MIDI by Theo Dainis (Rastapopolix)" : "TESSERA by Theo Dainis (Rastapopolix)", y,
+    y = menu_text(TESSERA_MIDI_ONLY ? "TESSERA MIDI by Theo Dainis (Rastapopolix)" : CORE_TRACKS == 4 ?
+                  "TESSERA SYNTH by Theo Dainis (Rastapopolix)" : "TESSERA by Theo Dainis (Rastapopolix)", y,
                   T_TEXT, draw);
     y = menu_text("Thanks: Inputsignwave", y, T_SEC, draw);
     y = menu_text("Based on MELODEE by Kerem Kilic", y, T_TEXT, draw);
