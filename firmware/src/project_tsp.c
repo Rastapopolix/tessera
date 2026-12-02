@@ -221,6 +221,9 @@ _Static_assert(TSP_SCENEX == 70 && sizeof tessera.sc_ex == 6u * TESS_SC_N * TESS
 #endif
 #if TESS_ARP_X
 _Static_assert(TSP_ARP == 64 && sizeof tessera.ar == 37u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
+#define TSP_ARP_LEN (37u * 8u)                          /* (8 tracks' in every build: a 4-track build's, the Daisy's, pads
+                                                         * with 0 and reads its 4, so the plugin's and the Daisy's
+                                                         * projects load in each other) */
 #endif
 #if TESS_CHORD6
 _Static_assert(TSP_CHSQI == 62 && TESS_CH_SLEN * TESSERA_TRACKS <= 255u && CH_QMAX <= TESS_SQ_TYPE,
@@ -889,8 +892,10 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
 #if TESS_ARP_X
         for (t = 0; t < sizeof tessera.ar; t++)        /* (the arp's: only when one is set) */
             if ((&tessera.ar[0].fast)[t]) {
+                static const uint8_t ZERO[37];
                 tsp_begin(&w, TSP_ARP, 1);
                 tsp_bytes(&w, &tessera.ar[0].fast, sizeof tessera.ar);
+                for (t = TESSERA_TRACKS; t < 8u; t++) tsp_bytes(&w, ZERO, sizeof ZERO);
                 tsp_end(&w);
                 break;
             }
@@ -1127,7 +1132,7 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
 #endif
 #endif
 #if TESS_ARP_X
-    {TSP_ARP, 255u, 255u, 0, sizeof tessera.ar},    /* (any byte: each clamped as read) */
+    {TSP_ARP, 255u, 255u, 0, TSP_ARP_LEN},          /* (any byte: each clamped as read) */
 #endif
 #if TESS_CHORD6
     {TSP_CHSQI, 127u, 0, TESS_CH_SLEN * TESSERA_TRACKS, TESS_CH_SLEN * TESSERA_TRACKS},   /* (a type past CH_N: AUTO) */

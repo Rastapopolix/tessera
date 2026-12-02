@@ -653,7 +653,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #elif TESS_MIDI_FX
 #if TESS_ARP_X
     if (d->fmt == F_ARNOTE) {                          /* (an arp step's NOTE, as Tessera MIDI's above) */
-        if (v == TESS_AS_REST) { str_cpy(val, "REST", 8); fmt_named = 1; return; }
+        if (v == -25) { str_cpy(val, "REST", 8); fmt_named = 1; return; }   /* (tessera.h TESS_AS_REST) */
         if (v > 0) str_cpy(val, "+", 2); else val[0] = 0;
         fmt_int(val + str_len(val), v);
         *unit = "st";

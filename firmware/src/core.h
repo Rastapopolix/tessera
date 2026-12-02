@@ -98,7 +98,7 @@ static int8_t fl_semi[NTRK];
  * MODE, RESTART, FROM another track, LEN), ARP SEQ (the arp steps), SHUF CONV DIVG THUMB PINKY, OCT up to 8. TSP_ARP.
  * (Their pages are Tessera's own settings: TESS_MIDI_FX's page_tx) */
 #ifndef TESS_ARP_X
-#define TESS_ARP_X (TESS_CH_NOTES && TESS_MIDI_FX)
+#define TESS_ARP_X TESS_MIDI_FX
 #endif
 #if TESS_DUB
 static uint8_t dub_throw;                /* the tracks thrown now (bit per track) */

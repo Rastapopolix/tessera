@@ -112,15 +112,6 @@ static const char *const TX_N_DLCOND[] = {"OFF", "1:2", "2:2", "1:3", "2:3", "3:
                                           "8:8", "FILL", "!FILL", "FIRST", "!FIRST"};   /* (core.h SC_*) */
 static const char *const TX_N_CHRR[] = {"OFF", "CHORD", "ROUND"};
 #endif
-#if TESS_ARP_X
-static const char *const TX_N_ARFAST[] = {"OFF", "10HZ", "12HZ", "15HZ", "20HZ", "25HZ", "30HZ", "40HZ", "50HZ", "60HZ"};
-static const char *const TX_N_AROCT[] = {"UP", "BOUNCE", "EACH"};   /* (TESS_AO_*) */
-static const char *const TX_N_ARRST[] = {"OFF", "CHORD", "BAR"};    /* (TESS_AR_*) */
-static const char *const TX_N_ARSRC[] = {"KEYS", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"};
-static const char *const TX_N_ARRAT[] = {"x1", "x2", "x3", "x4"};
-static const char *const TX_N_ARACC[] = {"OFF", "ON"};
-static const char *const TX_N_ARGATE[] = {"AUTO", "10%", "25%", "50%", "75%", "100%", "TIE"};
-#endif
 #if TESSERA_MIDI_ONLY
 static const char *const TX_N_CHBCH[] = {"SAME", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                          "14", "15", "16"};
@@ -137,6 +128,19 @@ static const char *const TX_N_CRMODE[] = {"OFF", "PITCH", "GATE", "TRIG", "ENV",
 static const char *const TX_N_CRRANGE[] = {"AUTO", "5V BI", "0-10V", "0-5V"};   /* (tessera.h CR_R_*) */
 static const char *const TX_N_CRIN[] = {"OFF", "CV", "GATE", "CLOCK"};          /* (CR_IN_*) */
 #endif
+#endif
+#if TESS_ARP_X
+static const char *const TX_N_ARFAST[] = {"OFF", "10HZ", "12HZ", "15HZ", "20HZ", "25HZ", "30HZ", "40HZ", "50HZ", "60HZ"};
+static const char *const TX_N_AROCT[] = {"UP", "BOUNCE", "EACH"};   /* (TESS_AO_*) */
+static const char *const TX_N_ARRST[] = {"OFF", "CHORD", "BAR"};    /* (TESS_AR_*) */
+static const char *const TX_N_ARSRC[] = {"KEYS", "T1", "T2", "T3", "T4"
+#if TESSERA_TRACKS > 4
+                                         , "T5", "T6", "T7", "T8"
+#endif
+                                         };
+static const char *const TX_N_ARRAT[] = {"x1", "x2", "x3", "x4"};
+static const char *const TX_N_ARACC[] = {"OFF", "ON"};
+static const char *const TX_N_ARGATE[] = {"AUTO", "10%", "25%", "50%", "75%", "100%", "TIE"};
 #endif
 #if TESS_MIDI_FX && !TESSERA_MIDI_ONLY                  /* (Cosmati's and the Daisy's routing, an EXT track's) */
 static const char *const TX_N_CHSPR[] = {"OFF", "+1", "+2", "+3"};
