@@ -427,8 +427,13 @@ static int param_reserved(uint32_t id)
 #define G_THRUPASS G_RESERVED7             /* what: NOTES, +CC, +BEND (and pressure), ALL (and Program Change) */
 #define G_THRUCH G_RESERVED8               /* RAW: AS IN, or onto channel 1..16 */
 enum { THRU_OFF, THRU_TRACK, THRU_RAW };
+/* MIDI SETUP > KEY TRNS (midi_control.c, midi_out.c): a keyboard's notes on channel IN transpose the playing tracks
+ * (OXI One style); NOW the transpose they set, semitones from C4. Two more retired slots, the device's: IN saved apart
+ * (settings_ktrn), NOW not saved (0 at power-on); older firmware reads them from a project as nothing */
+#define G_KTRNIN G_RESERVED9               /* OFF, or the channel 1..16 whose notes transpose */
+#define G_KTRN G_RESERVED10                /* -24..+24: what the last such note set */
 static int global_reserved(uint32_t id)
-{ return (id>=G_RESERVED9 && id<=G_RESERVED11) || (id>=G_RESERVED24 && id<=G_RESERVED26); }
+{ return id == G_RESERVED11 || (id>=G_RESERVED24 && id<=G_RESERVED26); }
 #else
 static int global_reserved(uint32_t id)
 { return (id>=G_RESERVED5 && id<=G_RESERVED11) || (id>=G_RESERVED24 && id<=G_RESERVED26); }

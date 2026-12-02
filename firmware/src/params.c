@@ -360,8 +360,15 @@ static const param_desc_t GP[G_COUNT] = {
 #else
     [G_RESERVED8] = PD("", F_INT, 0, 127, 0),
 #endif
+#if TESSERA_MIDI_ONLY
+    [G_KTRNIN] = {"IN", F_ENUM, 0, 16, 0, (const char *const []){"OFF", "CH1", "CH2", "CH3", "CH4", "CH5", "CH6", "CH7",
+                                                                 "CH8", "CH9", "CH10", "CH11", "CH12", "CH13", "CH14",
+                                                                 "CH15", "CH16"}, 0},
+    [G_KTRN] = PD("NOW", F_SEMI, -24, 24, 0),
+#else
     [G_RESERVED9] = PD("", F_INT, 0, 127, 0),
     [G_RESERVED10] = PD("", F_INT, 0, 127, 0),
+#endif
     [G_RESERVED11] = PD("", F_INT, 0, 127, 0),
     [G_MIDI] = PE("MIDI", N_MIDI_INPUT, 0),
     [G_DRUMCH] = PE("DRUM", N_DRUMCH, 0),
@@ -1047,6 +1054,8 @@ static const page_t PAGES[] = {
     {"MIDI OUT", FAM_GLO, SC_GLOBAL, GR_MIDICH, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: KNOB k track k's channel (midi_out.c) */
 #if TESSERA_MIDI_ONLY
     {"THRU", FAM_GLO, SC_GLOBAL, GR_NONE, {G_THRU, G_THRUFROM, G_THRUPASS, G_THRUCH}},   /* MIDI IN out again (midi_control.c) */
+    {"KEY TRNS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_KTRNIN, G_KTRN, 0xFF, 0xFF}},   /* a keyboard transposes the tracks
+                                                         * (midi_control.c, midi_out.c) */
     {"DEVICES", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the USB host's DEV 1..4: KNOB k port k's
                                                          * device (midi_out.c tm_dev_knob, ui_mono.c mo_pic_devs) */
     {"MONITOR", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the last MIDI in and out (midi_out.c mon,

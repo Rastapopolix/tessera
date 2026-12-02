@@ -435,6 +435,7 @@ static int glo_kept(uint32_t i)                   /* (G_PPQN too: the device's, 
     if (i == G_PPQN) return 1;
 #if TESSERA_MIDI_ONLY
     if (i >= G_THRU && i <= G_THRUCH) return 1;     /* (THRU: settings_thru) */
+    if (i == G_KTRNIN || i == G_KTRN) return 1;     /* (KEY TRNS: settings_ktrn; NOW: not saved) */
 #endif
     for (uint32_t k = 0; k < 4u; k++)
         if (GLO_KEPT[k] == i) return 1;
@@ -658,6 +659,8 @@ static void glo_restore(void)                     /* power-on: the device's as l
 #if TESSERA_MIDI_ONLY
     for (k = 0; k < 4u; k++)
         song.g[G_THRU + k] = (int16_t)clamp(settings_thru[k], GP[G_THRU + k].min, GP[G_THRU + k].max);
+    song.g[G_KTRNIN] = (int16_t)clamp(settings_ktrn, 0, 16);
+    song.g[G_KTRN] = 0;
 #endif
 }
 /* main loop: a kept value changed (a knob, the editor, a project load): saved 1.5 s after the last change, stopped */
@@ -684,6 +687,11 @@ static void glo_poll(void)
             dirty = 1;
             t = fm1_ms;
         }
+    if (song.g[G_KTRNIN] != settings_ktrn) {
+        settings_ktrn = (uint8_t)song.g[G_KTRNIN];
+        dirty = 1;
+        t = fm1_ms;
+    }
 #if MELODEE_USB_HOST && UH_MULTI
     if (memcmp(settings_devs, uh_mid, sizeof uh_mid)) {   /* (a new device took a port, DEVICES moved one: saved when
                                                          * stopped, settings_store copies them) */

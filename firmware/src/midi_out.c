@@ -946,6 +946,8 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
     uint32_t dm = k < TESSERA_TRACKS && (drum_track(t) || tessera.mode[k] == TESS_ENG_GRIDS) ? tessera.midi_dmap[k] : 0u;
     int32_t tr = k < TESSERA_TRACKS ? tessera.midi_tr[k] : 0, s;
 #if TESSERA_MIDI_ONLY
+    if (k < TESSERA_TRACKS && !drum_track(t) && tessera.mode[k] != TESS_ENG_GRIDS)
+        tr += song.g[G_KTRN];                          /* KEY TRNS (midi_control.c): every track but the drums */
     uint32_t bend = mo_centre(t, k), in = note & 127u, chn;
     int8_t dlms = 0;
     note &= 127u;
