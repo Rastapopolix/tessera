@@ -321,9 +321,15 @@ static int param_master_fx(uint32_t id){return id>=G_MFXTYPE && id<=G_MFX3CHAR;}
 #define G_DRLVL G_RESERVED25         /* (their meaning in a project from before 1.0: proj_drums_to_part) */
 #define G_DRREV G_RESERVED26
 
-#if TESSERA_MIDI_ONLY
+#ifndef TESS_MIDI_FX
+#define TESS_MIDI_FX (TESSERA_MIDI_ONLY || MELODEE_EXT)   /* the MIDI FX below (midi_out.c mfx_*): Tessera MIDI's on
+                                          * every track; Cosmati's and the Daisy's (MELODEE_EXT) on EXT tracks, whose
+                                          * engine leaves these slots free (params.c mfx_ed: their names and ranges) */
+#endif
+#if TESS_MIDI_FX
 /* Tessera MIDI's MIDI FX (midi_out.c mfx_*): a track's, in the eight reserved slots, so they save with its
- * parameters (no new save part). The standard build zeroes them on load: they are Tessera MIDI's only */
+ * parameters (no new save part). The FM-1's build zeroes them on load: they are Tessera MIDI's, Cosmati's and the
+ * Daisy's only */
 #define P_MECHO P_RESERVED33     /* ECHO: repeats of each note, 0 OFF .. 8 */
 #define P_METIME P_RESERVED34    /* TIME: between them, a beat's 1/32 .. 1/4, then 10 .. 500 ms */
 #define P_MEFADE P_RESERVED35    /* FADE: each repeat this % softer (0: as loud; a project from before: 0) */
@@ -332,6 +338,26 @@ static int param_master_fx(uint32_t id){return id>=G_MFXTYPE && id<=G_MFX3CHAR;}
 #define P_MSDIR P_RESERVED46     /* DIR: UP, DOWN, RAND */
 #define P_MVEL P_RESERVED47      /* VEL: 0 as played, 1..127 every note's */
 #define P_MHUMAN P_RESERVED48    /* HUMAN: % of 20 ms late, and of 20 velocity either way, at random */
+/* VELOCITY and PITCH (midi_out.c mfx_on), in the retired OP ENV / OP LEVEL slots (params.c: inert in the FM-1's
+ * build; PHASE's EG SPLIT on a PHASE track). Each one's off is the value those slots always held (0, or 127), so a
+ * project from before plays as it did */
+#define P_MVMIN P_FM1_ATK        /* LOW: the softest velocity, 1..127 */
+#define P_MVCURVE P_FM1_DEC      /* CURVE: LIN, SOFT, HARD */
+#define P_MVMAX P_FM1_LEVEL      /* HIGH: the hardest */
+#define P_MRLO P_FM1_REL         /* LOW: notes below it climb by octaves, 0..127 (0: none) */
+#define P_MRHI P_FM2_SUS         /* HIGH: notes above it fall by octaves (127: none) */
+#define P_MDBL P_FM2_ATK         /* DOUBLE: every note also this many semitones on, -24..24 (0: none) */
+#define P_MDVEL P_FM2_LEVEL      /* its VEL: % of the note's, 1..100 */
+/* BEND RANGE (midi_out.c, microtonal over MIDI): in a retired OP ENV slot; its 0, what that slot always held, is 2
+ * semitones, the default of most synths */
+#define P_MBEND P_FM3_ATK        /* the pitch bend's range, -1..22: 1..24 semitones */
+/* NUDGE (TIMING; midi_out.c mo_nudge): 0, what the slot always held, is off */
+#define P_MNUDGE P_FM4_DEC       /* NUDGE: everything the track sends this many ms later (-20..20; below 0: earlier) */
+/* STRUM CURVE (midi_out.c mfx_tick): 127, what the slot always held, is even; 27..227 read -100..100 %: below, the
+ * gaps shrink (the strum speeds up), above, they grow (it slows down) */
+#define P_MSCURVE P_FM4_LEVEL
+#endif
+#if TESSERA_MIDI_ONLY
 /* ENV CC and LFO CC (voice.c tm_mod_tick): each a CC number, a DEPTH (0: none sent) and a BASE, in ENV DEST's and
  * LFO DEST's slots (no sound to move). The standard build reads them as those depths */
 #define P_ECC P_ED_FLT           /* ENV CC: its CC number, 1..119 */
@@ -340,20 +366,8 @@ static int param_master_fx(uint32_t id){return id>=G_MFXTYPE && id<=G_MFX3CHAR;}
 #define P_LCC P_LD_PIT           /* LFO CC: the same for the track's LFO */
 #define P_LDEPTH P_LD_FLT
 #define P_LBASE P_LD_SHP
-/* VELOCITY and PITCH (midi_out.c mfx_on) and CC SMOOTH (tm_slew), in the retired OP ENV / OP LEVEL slots (params.c:
- * inert in the standard build). Each one's off is the value those slots always held (0, or 127), so a project from
- * before plays as it did */
-#define P_MVMIN P_FM1_ATK        /* LOW: the softest velocity, 1..127 */
-#define P_MVCURVE P_FM1_DEC      /* CURVE: LIN, SOFT, HARD */
-#define P_MVMAX P_FM1_LEVEL      /* HIGH: the hardest */
-#define P_MRLO P_FM1_REL         /* LOW: notes below it climb by octaves, 0..127 (0: none) */
-#define P_MRHI P_FM2_SUS         /* HIGH: notes above it fall by octaves (127: none) */
-#define P_MDBL P_FM2_ATK         /* DOUBLE: every note also this many semitones on, -24..24 (0: none) */
-#define P_MDVEL P_FM2_LEVEL      /* its VEL: % of the note's, 1..100 */
+/* CC SMOOTH (tm_slew), in a retired OP ENV slot as VELOCITY's (above) */
 #define P_MSMOOTH P_FM2_DEC      /* SMOOTH: the CCs ease to each new value this long (GLIDE's curve; 0: none) */
-/* BEND RANGE (midi_out.c, microtonal over MIDI): in a retired OP ENV slot (params.c: inert in the standard build); its
- * 0, what that slot always held, is 2 semitones, the default of most synths */
-#define P_MBEND P_FM3_ATK        /* the pitch bend's range, -1..22: 1..24 semitones */
 /* HOME's four knobs (params.c tmk_*): what each does and a CC knob's value, in more of DIGITAL's retired operator
  * envelope slots (on no page and inert in the standard build, which keeps them: 0..127). As above, what each slot
  * always held means the default, so a project from before has each knob its default CC, at 64 */
@@ -366,14 +380,12 @@ static int param_master_fx(uint32_t id){return id>=G_MFXTYPE && id<=G_MFX3CHAR;}
 #define P_HV3 P_FM3_LEVEL
 #define P_HV4 P_FM4_SUS
 #define TMK_XOR 63
-/* TIMING (midi_out.c mo_nudge, mo_clock_notes), in the last two retired operator slots; 0, what they always held, is
- * off. Older firmware reads them as nothing (inert), so a project using them plays there without them */
-#define P_MNUDGE P_FM4_DEC       /* NUDGE: everything the track sends this many ms later (-20..20; below 0: earlier) */
+/* TIMING's CLOCK (midi_out.c mo_clock_notes), in a retired operator slot; 0, what it always held, is off. Older
+ * firmware reads it as nothing (inert), so a project using it plays there without it */
 #define P_MCLKN P_FM4_REL        /* CLOCK: the clock, run and reset as notes on the track's channel (TMC_*) */
-/* STRUM CURVE (midi_out.c mfx_tick), the last retired operator slot: 127, what it always held, is even; 27..227
- * read -100..100 %: below, the gaps shrink (the strum speeds up), above, they grow (it slows down) */
-#define P_MSCURVE P_FM4_LEVEL
 enum { TMC_OFF, TMC_4, TMC_8, TMC_16, TMC_32, TMC_PPQN, TMC_N };
+#endif
+#if TESS_MIDI_FX
 static int param_reserved(uint32_t id) { (void)id; return 0; }
 #else
 static int param_reserved(uint32_t id)

@@ -270,9 +270,18 @@ static void midi_out_send(uint32_t ch, uint32_t note, uint32_t vel)   /* vel 0: 
 {
     midi_out_event(vel ? 0x09u | (0x90u | ch) << 8 | note << 16 | vel << 24 : 0x08u | (0x80u | ch) << 8 | note << 16);
 }
+#if TESS_MIDI_FX
+/* (Cosmati, the Daisy: one way out, nothing owed) */
+static uint8_t mo_cab;
+#define mo_port(k) 0u
+static void mo_bend_out(uint32_t ch, uint32_t v)
+{
+    midi_out_event(0x0Eu | (0xE0u | (ch & 15u)) << 8 | (v & 127u) << 16 | (v >> 7 & 127u) << 24);
+}
+#endif
 #endif
 
-#if TESSERA_MIDI_ONLY
+#if TESS_MIDI_FX
 /* Tessera MIDI's MIDI FX, a track's (ECHO, FEEL, VELOCITY, PITCH under the FX button; core.h P_MECHO ..). Every note the
  * track sends passes here (midi_out_note): VEL fixes its velocity, HUMAN plays it up to 20 ms late and up to 20
  * softer or harder, VELOCITY fits it into LOW..HIGH on a CURVE, PITCH folds the note into LOW..HIGH by octaves and
@@ -282,7 +291,8 @@ static void midi_out_send(uint32_t ch, uint32_t note, uint32_t vel)   /* vel 0: 
  * after its off (a repeated or tied step) waits 1.5 ms after it, so the envelope on the other side fires again (an
  * off and an on in one USB packet are one event to many synths). The queue: 96 events; full, a
  * repeat is dropped, never an off. STOP, a channel or TRANSPOSE change (midi_out_flush) sends the offs waiting and
- * drops the notes not out yet */
+ * drops the notes not out yet. Cosmati and the Daisy (TESS_MIDI_FX): an EXT track's (mfx_plain: the others as
+ * played); NUDGE only later (no mo_delay), no MODULAR, no microtonal bend */
 #define MFX_Q 96u
 typedef struct { uint32_t due; uint8_t k, ch, note, vel; } mfx_ev_t;   /* vel 0: an off */
 static mfx_ev_t mfx_q[MFX_Q];
@@ -438,6 +448,9 @@ static uint32_t mo_delay;                               /* samples */
 static int8_t mo_dl_ms;                                 /* the drum lane's NUDGE of the note going out (drum_lanes.c) */
 static uint32_t mo_delay_now(void)
 {
+#if !TESSERA_MIDI_ONLY
+    return 0;                                           /* (Cosmati: NUDGE 0..20, nothing waits) */
+#else
     int32_t m = 0, x, l;
     for (uint32_t k = 0; k < NTRK; k++)
         if (midi_out_channel(&trk[k]) != MIDI_OUT_NONE) {
@@ -448,17 +461,20 @@ static uint32_t mo_delay_now(void)
             if (x < m) m = x;
         }
     return mfx_ms((uint32_t)-clamp(m, -20 - TESS_DL_MS, 0));
+#endif
 }
 static uint32_t mo_lead(uint32_t k)                     /* track k's: the wait and its NUDGE (a drum lane's too), samples */
 {
     int32_t v = (int32_t)mo_delay + (clamp(trk[k % NTRK].p[P_MNUDGE], -20, 20) + mo_dl_ms) * 441 / 10;
     return v > 0 ? (uint32_t)v : 0u;
 }
+#if TESSERA_MIDI_ONLY
 static void mo_rt(uint32_t status)                      /* the clock out's (START, a pulse, STOP, Song Position), as
                                                          * late as mo_delay */
 {
     mfx_put(NTRK, MO_RT, status - 0x80u, 0, mo_delay);
 }
+#endif
 
 /* a note on: VEL or as played, HUMAN, VELOCITY; PITCH's LOW and HIGH, and its DOUBLE at VEL % of it (a drum track:
  * neither, its notes are its drums) */
@@ -526,7 +542,9 @@ static void mfx_purge(uint32_t k)
 static void mfx_tick(uint32_t n)
 {
     uint32_t k, i, j;
+#if TESSERA_MIDI_ONLY
     if (mo_owed_n | mo_owed_ano) mo_owed_drain();      /* (the offs owed first) */
+#endif
     for (k = 0; k < NTRK; k++) {
         uint32_t c = mfx_npend[k], gap = mfx_strum(trk[k].p[P_MSTRUM]), dir = (uint32_t)trk[k].p[P_MSDIR];
         uint8_t ord[8];
@@ -564,9 +582,21 @@ static void mfx_tick(uint32_t n)
     }
     mfx_n = j;
 }
+#if TESSERA_MIDI_ONLY
 #define MFX_ON(k, ch, note, vel) mfx_on(k, ch, note, vel)
+#else
+static void mfx_plain(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel)   /* (a track not EXT: as played) */
+{
+    mfx_fold[k][note & 127u] = 0; mfx_dbl[k][note & 127u] = 0; mfx_late[k][note & 127u] = 0;
+    midi_out_send(ch, note, vel);
+}
+#define MFX_ON(k, ch, note, vel) (trk[k].eng_req == ENGI_EXT ? mfx_on(k, ch, note, vel) : mfx_plain(k, ch, note, vel))
+#endif
 #define MFX_OFF(k, ch, note) mfx_off(k, ch, note)
 #define MFX_END(k, ch, note) mfx_end(k, ch, note)
+#endif
+
+#if TESSERA_MIDI_ONLY
 
 /* ENV CC and LFO CC (core.h P_ECC ..): with no voices, each track's envelope runs here, at control rate: ATK DEC SUS
  * REL as straight segments (ENV_LIN, the times the voices' have), every note starting it again from where it is,
@@ -715,7 +745,7 @@ static void tm_mod_tick(uint32_t n)                     /* (mix.c mix_block, eac
     tm_peak = 0;
     crow_tick();                                        /* (crow's lines: crow.c) */
 }
-#else
+#elif !TESS_MIDI_FX
 #define MFX_ON(k, ch, note, vel) midi_out_send(ch, note, vel)
 #define MFX_OFF(k, ch, note) midi_out_send(ch, note, 0)
 #define MFX_END(k, ch, note) midi_out_send(ch, note, 0)
@@ -793,8 +823,10 @@ static uint32_t mo_route(const track_t *t, uint32_t k, uint32_t note, uint32_t v
 /* every note track k still has on goes off */
 static void midi_out_flush(uint32_t k)
 {
-#if TESSERA_MIDI_ONLY
+#if TESS_MIDI_FX
     mfx_purge(k);
+#endif
+#if TESSERA_MIDI_ONLY
     mo_mono_n[k % NTRK] = 0; mo_mono_out[k % NTRK] = 0; mo_hold_n[k % NTRK] = 0;
 #endif
     for (uint32_t w = 0; w < 4u; w++)
