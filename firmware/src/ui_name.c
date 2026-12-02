@@ -57,12 +57,15 @@ static void name_close(void)
     nm.kind = NK_NONE; ui.name_active = 0;
 }
 /* the keys: 2 = NAME's or AWAKE's (silent), 1 = the DRUM grid, 0 = notes (seq.c keyboard_block reads song.grid) */
-#if TESSERA_MIDI_ONLY
+#if TESS_DLANES
 #define dl_keys_on() (!ui.home && !ui.menu && !ui.confirm && dl_page(cur_page()))   /* (SEQ > LANE, LANE+) */
+#else
+#define dl_keys_on() 0
+#endif
+#if TESSERA_MIDI_ONLY
 #define sc_keys_on() (!ui.home && !ui.menu && !ui.confirm && cur_page()->scope == SC_TMTX && \
                       cur_page()->id[0] == TXID_SC_A)   /* (GLO > SCENES: the white keys the scenes, scene.c) */
 #else
-#define dl_keys_on() 0
 #define sc_keys_on() 0
 #endif
 static uint32_t keys_mode(void) { return name_on() || awake_entry_on() || ch_user_entry_on() || gr_layer_on() || dl_keys_on() || sc_keys_on() ? 2u : (uint32_t)grid_on(); }   /* (AWAKE's

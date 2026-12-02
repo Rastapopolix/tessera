@@ -1018,7 +1018,7 @@ static __attribute__((noinline)) void audition_tick(uint32_t n)
 }
 /* -------------------------------------------------------- sequencer --- */
 static void seq_sub_clear(void);                    /* (seq_sub.c, below) */
-#if TESSERA_MIDI_ONLY
+#if TESS_DLANES
 static void dl_clear(void);                         /* (drum_lanes.c, below) */
 #endif
 static void seq_dir_seek(track_t *t, uint32_t len, uint32_t k);   /* (seq_dir.c, below) */
@@ -1026,7 +1026,7 @@ static void seq_start(void)
 {
     tessera_ensure_init();
     seq_sub_clear();
-#if TESSERA_MIDI_ONLY
+#if TESS_DLANES
     dl_clear();
 #endif
     organic_play();                                 /* (SLOTH and OCHD from each track's SEED: a piece replays) */
@@ -1119,7 +1119,7 @@ static void seq_release(track_t *t)
 #include "seq_strum.c"                             /* STRUM: a CHORD strike's notes a few ms apart */
 #include "seq_sub.c"                               /* SUB: a step's notes again within it (RATCH) */
 #include "seq_dir.c"                               /* DIR: the order a STEP pattern plays its steps in */
-#include "drum_lanes.c"                            /* Tessera MIDI's drum lanes: each lane its own NOTE .. LEN, EUCL */
+#include "drum_lanes.c"                            /* the drum lanes (TESS_DLANES): each lane its own LEN, EUCL .. */
 
 /* Map a quantized onset back to the compact tempo-relative event format. The
  * inverse swung pair calculation is constant-time, even at a 64-step boundary. */
@@ -1209,7 +1209,7 @@ static void seq_stop(void)
         trk[i].rh_n = 0;                           /* a recorded note held over the stop: as far as it got */
     }
     seq_sub_clear();
-#if TESSERA_MIDI_ONLY
+#if TESS_DLANES
     dl_clear();
 #endif
     chain_stop();

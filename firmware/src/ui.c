@@ -600,7 +600,7 @@ static int page_visible(uint32_t i)
     if (PAGES[i].fam == FAM_ENV && native_titles(FAM_ENV))   /* (the track's ADSR, ENV DEST: nothing there) */
         return 0;
     if(PAGES[i].scope==SC_DRUM || PAGES[i].scope==SC_DRUMHIT)return drum_track(TSEL);
-#if TESSERA_MIDI_ONLY
+#if TESS_DLANES
     if (dl_page(&PAGES[i])) return dl_track(TSEL, song.sel);   /* (SEQ > LANE, LANE+: a drum or ATLAS track's) */
 #endif
     if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] >= P_LN0 && PAGES[i].id[0] <= P_LN7)

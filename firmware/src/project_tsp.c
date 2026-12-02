@@ -58,7 +58,7 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
        TSP_TMVOX = 61,                                /* Tessera MIDI's voices: SPREAD, BASS, CH SPREAD, COUNT, BASS CH */
        TSP_ROUTE = 65,                                /* .. and the routing: every track's, as tessera.rt (B5) */
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_DLANES
        TSP_DLANE = 63,                                /* .. and the drum lanes: every track's 8, as tessera.dl */
 #endif
 #if TESS_ARP_X
@@ -213,11 +213,14 @@ _Static_assert(TSP_SCENEC == 71 && TSP_SCENEC_LEN == 4u + 6u * TESS_SC_N * TESSE
 #endif
 #if TESSERA_MIDI_ONLY
 _Static_assert(TESS_CH_NOTES, "Tessera MIDI's voices: CHORD's notes");
-_Static_assert(TSP_DLANE == 63 && sizeof tessera.dl == 640u, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_CROW == 66 && sizeof tessera.crow == 24u, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_DXTRA == 67 && sizeof tessera.dx == 3u * TESS_DX_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_SCENE == 68 && sizeof tessera.sc == 4u * TESS_SC_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_SCENEX == 70 && sizeof tessera.sc_ex == 6u * TESS_SC_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
+#endif
+#if TESS_DLANES
+_Static_assert(TSP_DLANE == 63 && sizeof tessera.dl == 80u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
+#define TSP_DLANE_LEN (80u * 8u)                        /* (8 tracks' in every build, as TSP_ARP_LEN) */
 #endif
 #if TESS_ARP_X
 _Static_assert(TSP_ARP == 64 && sizeof tessera.ar == 37u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
@@ -909,14 +912,18 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
                 break;
             }
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_DLANES
         for (t = 0; t < sizeof tessera.dl; t++)        /* (the drum lanes: only when one is set) */
             if ((&tessera.dl[0][0].note)[t]) {
+                static const uint8_t ZERO[80];
                 tsp_begin(&w, TSP_DLANE, 1);
                 tsp_bytes(&w, &tessera.dl[0][0].note, sizeof tessera.dl);
+                for (t = TESSERA_TRACKS; t < 8u; t++) tsp_bytes(&w, ZERO, sizeof ZERO);
                 tsp_end(&w);
                 break;
             }
+#endif
+#if TESSERA_MIDI_ONLY
         for (t = 0; t < sizeof tessera.rt + CORD_MAX; t++)   /* (the routing and the CC map: only when one is set) */
             if (t < sizeof tessera.rt ? (&tessera.rt[0].port)[t] : cord_cct[t - sizeof tessera.rt] |
                                         cord_cch[t - sizeof tessera.rt] | cord_cnm[t - sizeof tessera.rt]) {
@@ -1131,6 +1138,9 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_SCENEC, 255u, 255u, 0, TSP_SCENEC_LEN},    /* (any byte: each clamped as read) */
 #endif
 #endif
+#if TESS_DLANES
+    {TSP_DLANE, 255u, 255u, 0, TSP_DLANE_LEN},      /* (any byte: each clamped as read) */
+#endif
 #if TESS_ARP_X
     {TSP_ARP, 255u, 255u, 0, TSP_ARP_LEN},          /* (any byte: each clamped as read) */
 #endif
@@ -1138,7 +1148,6 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_CHSQI, 127u, 0, TESS_CH_SLEN * TESSERA_TRACKS, TESS_CH_SLEN * TESSERA_TRACKS},   /* (a type past CH_N: AUTO) */
 #endif
 #if TESSERA_MIDI_ONLY
-    {TSP_DLANE, 255u, 255u, 0, sizeof tessera.dl},  /* (any byte: each clamped as read) */
     {TSP_CROW, 255u, 255u, 0, sizeof tessera.crow}, /* (any byte: each clamped as read) */
     {TSP_DXTRA, 255u, 255u, 0, sizeof tessera.dx},  /* (any byte: each clamped as read) */
     {TSP_SCENE, 255u, 255u, 0, sizeof tessera.sc + 4u},   /* (any byte: each clamped as read) */
@@ -1609,6 +1618,19 @@ static void tsp_restore(const uint8_t *raw)
         }
     }
 #endif
+#if TESS_DLANES
+    {   /* (the drum lanes; none: all 0, the grid) */
+        const uint8_t *c = tsp_seen.at[TSP_DLANE] ? raw + tsp_seen.at[TSP_DLANE] : 0;
+        uint32_t b;
+        for (t = 0; t < TESSERA_TRACKS * TESS_DL_N; t++) {
+            tess_dlane_t *d = &tessera.dl[t / TESS_DL_N][t % TESS_DL_N];
+            uint8_t *fl = &d->note;
+            for (b = 0; b < TX_DL_NUDGE - TX_DL_NOTE; b++)
+                fl[b] = c && c[t * sizeof *d + b] <= TESS_DL_HI[b] ? c[t * sizeof *d + b] : 0u;
+            d->nudge = (int8_t)(c ? clamp((int8_t)c[t * sizeof *d + b], -TESS_DL_MS, TESS_DL_MS) : 0);
+        }
+    }
+#endif
 #if TESS_ARP_X
     {   /* (the arp's; none: all 0, as before) */
         const uint8_t *c = tsp_seen.at[TSP_ARP] ? raw + tsp_seen.at[TSP_ARP] : 0;
@@ -1646,14 +1668,6 @@ static void tsp_restore(const uint8_t *raw)
             tessera.ch_rr[t] = c ? (uint8_t)(c[2u * TESSERA_TRACKS + t] > TESS_RR_ROUND ? TESS_RR_ROUND : c[2u * TESSERA_TRACKS + t]) : 0u;
             tessera.ch_rrn[t] = c && c[3u * TESSERA_TRACKS + t] ? (uint8_t)clamp(c[3u * TESSERA_TRACKS + t], 2, 8) : 0u;
             tessera.ch_bassch[t] = c ? c[4u * TESSERA_TRACKS + t] : 0u;
-        }
-        c = tsp_seen.at[TSP_DLANE] ? raw + tsp_seen.at[TSP_DLANE] : 0;   /* (the drum lanes; none: all 0, the grid) */
-        for (t = 0; t < TESSERA_TRACKS * TESS_DL_N; t++) {
-            tess_dlane_t *d = &tessera.dl[t / TESS_DL_N][t % TESS_DL_N];
-            uint8_t *fl = &d->note;
-            for (b = 0; b < TX_DL_NUDGE - TX_DL_NOTE; b++)
-                fl[b] = c && c[t * sizeof *d + b] <= TESS_DL_HI[b] ? c[t * sizeof *d + b] : 0u;
-            d->nudge = (int8_t)(c ? clamp((int8_t)c[t * sizeof *d + b], -TESS_DL_MS, TESS_DL_MS) : 0);
         }
         c = tsp_seen.at[TSP_ROUTE] ? raw + tsp_seen.at[TSP_ROUTE] : 0;   /* (the routing; none: all 0, as before) */
         for (t = 0; t < TESSERA_TRACKS; t++) {

@@ -104,6 +104,12 @@ static int8_t fl_semi[NTRK];
 #ifndef TESS_ARP_X
 #define TESS_ARP_X TESS_MIDI_FX
 #endif
+/* the drum lanes (Tessera MIDI's B4, Cosmati's and the Daisy's too: drum_lanes.c): a drum track's lanes each with its
+ * own LEN, DIV, EUCL, ROT, CHANCE, RATCH, COND (SEQ > LANE, LANE+). TSP_DLANE. NOTE, CH, NUDGE and the extra pads
+ * X1..X4 (TSP_DXTRA) are MIDI OUT's, Tessera MIDI's only */
+#ifndef TESS_DLANES
+#define TESS_DLANES TESS_MIDI_FX
+#endif
 #if TESS_DUB
 static uint8_t dub_throw;                /* the tracks thrown now (bit per track) */
 static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with them */
