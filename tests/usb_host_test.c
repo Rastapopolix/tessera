@@ -19,8 +19,8 @@
 #pragma GCC diagnostic pop
 
 /* ------------------------------------------------------- the devices --- */
-enum { KBD, HUB, STICK, HUB2, HUB3, KBD2, KBD3, KBD4, KBD5, CROW, SERIAL, NDEV };   /* (KBD2..5: more MIDI devices,
-                                                         * UH_MULTI; CROW, SERIAL: USB serial devices, UH_CDC) */
+enum { KBD, HUB, STICK, HUB2, HUB3, KBD2, KBD3, KBD4, KBD5, CROW, SERIAL, GRID, NDEV };   /* (KBD2..5: more MIDI devices,
+                                                         * UH_MULTI; CROW, SERIAL, GRID: USB serial devices, UH_CDC) */
 typedef struct {
     uint8_t addr, cfg, alt, present, in_default;
     uint8_t cls, mps0;
@@ -32,6 +32,7 @@ typedef struct {
     uint16_t pid;                       /* (0: 1) */
     const char *name;                   /* its product string (0: none, a stall) */
     uint8_t nak_out;                    /* NAKs every OUT */
+    uint16_t line_state;                /* CDC's SET_CONTROL_LINE_STATE, as last set (+ 0x100: set) */
 } dev_t_;
 static dev_t_ dev[NDEV];
 static uint8_t kbd_cfg[128], stick_cfg[64], hub_cfg[32];
@@ -100,6 +101,9 @@ static void devices_init(void)
                          .name = "crow: telephone line"};
     dev[SERIAL] = dev[CROW];                            /* (another serial gadget: not crow, left alone) */
     dev[SERIAL].name = "USB Serial";
+    dev[GRID] = dev[CROW];                              /* (an OXI One in grid mode: CDC-ACM, "monome", 28E9:1111) */
+    dev[GRID].pid = 0x1111;
+    dev[GRID].name = "monome";
     root = -1;
     dflt = 0;
 }
@@ -190,6 +194,8 @@ static int answer(dev_t_ *d, const uint8_t *s)
     } else if (rt == 0x00 && rq == 9) {
         d->cfg = (uint8_t)val;
         d->seen_set_cfg++;
+    } else if (rt == 0x21 && rq == 0x22) {               /* CDC: SET_CONTROL_LINE_STATE */
+        d->line_state = (uint16_t)(0x100u | val);
     } else if (rt == 0x01 && rq == 11) {
         d->alt = (uint8_t)val;
         d->seen_set_if++;
@@ -1177,6 +1183,22 @@ static void crow_in(const uint8_t *b, uint32_t n)
     ct_in[ct_inn] = 0;
 }
 static void ct_send(const char *t) { uint32_t n = (uint32_t)strlen(t); memcpy(ct_q + ct_qn, t, n); ct_qn += n; }
+static uint8_t gt_q[64], gt_in[64], gt_got[256];        /* grid.c's side: messages to send, bytes that came, what the
+                                                         * grid took */
+static uint32_t gt_qn, gt_inn, gt_gotn;
+static int grid_wants(void) { return gt_qn != 0; }
+static uint32_t grid_take(uint8_t *b, uint32_t max)
+{
+    uint32_t n = gt_qn < max ? gt_qn : max;
+    memcpy(b, gt_q, n);
+    memmove(gt_q, gt_q + n, gt_qn - n);
+    gt_qn -= n;
+    return n;
+}
+static void grid_in(const uint8_t *b, uint32_t n)
+{
+    for (uint32_t i = 0; i < n && gt_inn < sizeof gt_in; i++) gt_in[gt_inn++] = b[i];
+}
 static void ct_pump(int n)                              /* TIMER5's turns (a ms each); what crow takes (ACKed) kept as
                                                          * text */
 {
@@ -1278,6 +1300,67 @@ static void test_crow(void)
     assert(!uh_crow);
     puts("USB host (UH_CDC): crow found beside a keyboard, CROW, whole lines on its turns, NAK held, its text in, "
          "another serial left, unplug and back, one crow: OK");
+}
+
+/* a grid (an OXI One in grid mode: a serial device named "monome") beside crow and a keyboard: a slot of the same
+ * kind named GRID, DTR set as a computer's driver does, its OUT grid.c's messages, its IN to grid.c, never the MIDI
+ * ring; a second grid left alone; unplugged: gone, crow kept */
+static void test_grid(void)
+{
+    uint32_t s, gs = 0, ga, e;
+    static const uint8_t row[7] = {0x1B, 0, 0, 0xF0, 0, 0, 0x09}, key[6] = {0x21, 3, 2, 0x20, 3, 2};
+    connect(HUB);
+    dev[HUB].port_dev[1] = GRID + 1;                    /* port 1 the grid, 2 crow, 3 the keyboard */
+    dev[HUB].port_dev[2] = CROW + 1;
+    host_on();
+    assert(enumerate());
+    tick_main(30);
+    uh.msg = 0;
+    ga = dev[GRID].addr;
+    for (s = 0; s < UH_DEVS; s++) if (uh_d[s].addr == ga) gs = s + 1u;
+    assert(gs && uh_grid == gs && uh_d[gs - 1u].cdc == UH_GRID && !strcmp(uh_d[gs - 1u].name, "GRID"));
+    assert(uh_crow && uh_crow != gs && dev[GRID].line_state == 0x103 && !dev[CROW].line_state);
+    /* MIDI: the keyboard's, never the grid's */
+    got_clear(); gt_gotn = 0;
+    assert(midi_track_emit(0x643C9009u));
+    pump(20);
+    assert(mo_r == mo_w && got_n[dev[KBD].addr] == 1 && !got_n[ga]);
+    /* grid.c's rows: on the grid's turns */
+    memcpy(gt_q, row, 7); gt_qn = 7;
+    for (int n = 20; n--;) {
+        fm1_ms++;
+        usb_poll();
+        deliver_rx();
+        for (e = 1; e <= 4; e++)
+            if ((regs[e][17] & 1u) && !(regs[e][17] & 0x80u) && tx_at[e] == ga) {
+                memcpy(gt_got + gt_gotn, ep_tadr[e], ep_cnt[e]);
+                gt_gotn += ep_cnt[e];
+                regs[e][17] = 0;
+            } else if (regs[e][17] & 1u) {
+                regs[e][17] = 0;
+            }
+    }
+    assert(!gt_qn && gt_gotn == 7 && !memcmp(gt_got, row, 7));
+    /* the grid's keys: to grid.c, the MIDI ring untouched */
+    gt_inn = 0;
+    memcpy(rx_q[GRID][rx_head[GRID] % 8], key, 6);
+    rx_n[GRID][rx_head[GRID] % 8] = 6;
+    rx_head[GRID]++;
+    pump(20);
+    assert(gt_inn == 6 && !memcmp(gt_in, key, 6) && mi_w == mi_r);
+    /* a second grid: one at a time */
+    dev[SERIAL].name = "monome";
+    dev[HUB].port_dev[4] = SERIAL + 1; dev[HUB].port_chg[4] |= 1;
+    tick_main(30);
+    for (s = 0; s < UH_DEVS; s++) assert(!uh_d[s].addr || uh_d[s].addr != dev[SERIAL].addr);
+    /* unplugged: gone, crow and the keyboard kept */
+    dev[HUB].port_dev[1] = 0; dev[HUB].port_en[1] = 0; dev[HUB].port_chg[1] |= 1;
+    tick_main(30);
+    assert(!uh_grid && uh_crow && !uh_d[gs - 1u].addr);
+    uh.want = 0; uh_task(fm1_ms); uh.msg = 0; midi_in_overflow = 0;
+    assert(!uh_grid && !uh_crow);
+    puts("USB host (UH_CDC): a grid (\"monome\") beside crow and a keyboard, GRID, DTR, its rows out, its keys in, "
+         "one grid, unplug: OK");
 }
 #endif
 
@@ -1574,6 +1657,7 @@ int main(void)
 #endif
 #if UH_CDC
     test_crow();
+    test_grid();
 #endif
     puts("USB host: all OK");
     return 0;

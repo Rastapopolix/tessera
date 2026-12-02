@@ -310,6 +310,9 @@ static void fm1_main(void)
                 str_cpy(ui.msg2, "USB SCAN: ABOUT", sizeof ui.msg2);
             uh.msg = 0;
         }
+#if TESSERA_MIDI_ONLY && UH_CDC
+        grid_task(fm1_ms);                              /* (a grid's presses and LEDs: grid.c) */
+#endif
 #endif
         usb_retry(fm1_ms);
 #if MELODEE_USB_AUDIO

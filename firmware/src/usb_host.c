@@ -138,7 +138,8 @@ typedef struct {
     uint8_t lp;                                         /* its port (DEV lp + 1: the cable bits it takes, in and out) */
     char name[UH_NAME + 1];                             /* its product string as capitals ("DIGITONE"), or "" */
 #if UH_CDC
-    uint8_t cdc;                                        /* crow (USB serial): its OUT from crow.c's lines, not the queue */
+    uint8_t cdc;                                        /* a USB serial device, not the queue's: UH_CROW crow (crow.c's
+                                                         * lines), UH_GRID a grid (grid.c's LED messages) */
 #endif
 } uh_dev_t;
 static uh_dev_t uh_d[UH_DEVS];
@@ -150,6 +151,13 @@ static uint8_t uh_crow;                                 /* crow's slot + 1 (0: n
 static int crow_wants(void);                            /* crow.c: a line waits */
 static uint32_t crow_take(uint8_t *b, uint32_t max);    /* crow.c: whole lines into b, up to max bytes */
 static void crow_in(const uint8_t *b, uint32_t n);      /* crow.c: crow's text, as it came */
+/* a grid (monome's serial protocol, "mext": an OXI One in its grid mode names itself "monome"), one at a time beside
+ * crow, in a slot of the same kind: its OUT packets are grid.c's whole LED messages, its IN grid.c's key presses */
+enum { UH_CROW = 1, UH_GRID = 2 };
+static uint8_t uh_grid;                                 /* the grid's slot + 1 (0: none) */
+static int grid_wants(void);                            /* grid.c: an LED message waits */
+static uint32_t grid_take(uint8_t *b, uint32_t max);    /* grid.c: whole messages into b, up to max bytes */
+static void grid_in(const uint8_t *b, uint32_t n);      /* grid.c: what the grid said (keys), as it came */
 #define UH_MIDI_OUT(d) ((d).out_mps && !(d).cdc)
 #else
 #define UH_MIDI_OUT(d) ((d).out_mps)
@@ -448,7 +456,8 @@ static uint32_t uh_dev_add(uint8_t addr, uint8_t at, const uh_midi_t *m, uint32_
     uh_name_fit(d->name, nm);
 #if UH_CDC
     d->cdc = (uint8_t)cdc;
-    if (cdc) uh_crow = (uint8_t)e;
+    if (cdc == UH_CROW) uh_crow = (uint8_t)e;
+    else if (cdc) uh_grid = (uint8_t)e;
 #else
     (void)cdc;
 #endif
@@ -488,7 +497,8 @@ static void uh_dev_drop(uint32_t s)
     if (uh_d[s].out_mps) sie_wr(S_TXCSR1, 0x08u);       /* (flushed: nothing more goes to its address) */
     if (uh_d[s].in_ep) sie_wr(S_RXCSR1, 0x10u);
 #if UH_CDC
-    if (uh_d[s].cdc) uh_crow = 0;
+    if (uh_d[s].cdc == UH_CROW) uh_crow = 0;
+    else if (uh_d[s].cdc) uh_grid = 0;
 #endif
     uh_d[s].addr = 0;
     uh_d[s].busy = uh_d[s].held = uh_d[s].dead = 0;
@@ -522,8 +532,8 @@ static void uh_dev_reap(void)                           /* main loop: the device
 }
 
 /* the device just configured at addr (uh_probe): its identity and name, then a slot. cdc: a serial device, taken only
- * when it is crow (its product string "crow: telephone line"; its VID:PID is ST's, shared) and none is in use yet:
- * 1 taken */
+ * when it is crow (its product string "crow: telephone line"; its VID:PID is ST's, shared) or a grid (its product
+ * string "monome": a monome grid, an OXI One in grid mode, 28E9:1111) and none of its kind is in use yet: 1 taken */
 static int uh_dev_found(uint8_t addr, uint8_t mps, uint8_t at, const uh_midi_t *m, uint32_t cdc)
 {
     uint8_t dd[18], sd[2 + 2 * UH_NAME_READ];
@@ -538,8 +548,13 @@ static int uh_dev_found(uint8_t addr, uint8_t mps, uint8_t at, const uh_midi_t *
 #if UH_CDC
     if (cdc) {
         uh_midi_t c = {.in_ep = m->c_in, .out_ep = m->c_out, .out_mps = m->c_mps};
+        if (!uh_grid && !memcmp(nm, "MONOME", 6)) {
+            uh_ctl(addr, 0x21, 0x22, 3, 0, 0, 0, mps);  /* SET_CONTROL_LINE_STATE: DTR, RTS (as a computer's driver
+                                                         * opening the port: a device may wait for it; refused: on) */
+            return uh_dev_add(addr, at, &c, id, "GRID", UH_GRID) != 0;
+        }
         if (uh_crow || nm[0] != 'C' || nm[1] != 'R' || nm[2] != 'O' || nm[3] != 'W') return 0;
-        return uh_dev_add(addr, at, &c, id, "CROW", 1) != 0;
+        return uh_dev_add(addr, at, &c, id, "CROW", UH_CROW) != 0;
     }
 #endif
     return uh_dev_add(addr, at, m, id, nm, cdc) != 0;
@@ -593,9 +608,9 @@ static int uh_probe(uint8_t depth, uint8_t up, uh_midi_t *m)
         return r;
     }
     if (!m->found) {
-#if UH_CDC                                              /* (crow: its configuration, then its slot; CDC's line state
-                                                         * and coding are not needed: crow ignores both) */
-        if (m->c_in && m->c_out && !uh_crow && uh_ctl(addr, 0x00, 9, m->cfg, 0, 0, 0, mps) >= 0 &&
+#if UH_CDC                                              /* (crow, a grid: its configuration, then its slot; CDC's line
+                                                         * coding is not needed: both ignore it) */
+        if (m->c_in && m->c_out && (!uh_crow || !uh_grid) && uh_ctl(addr, 0x00, 9, m->cfg, 0, 0, 0, mps) >= 0 &&
             uh_dev_found(addr, mps, depth ? (uint8_t)(depth << 4 | up) : 0u, m, 1)) {
             uh.dev = addr;
             return UH_R_MIDI;
@@ -968,7 +983,7 @@ static void uh_session_end(void)
         uh_d[s].addr = uh_d[s].busy = uh_d[s].held = uh_d[s].dead = 0;
     uh_names();
 #if UH_CDC
-    uh_crow = 0;
+    uh_crow = uh_grid = 0;
 #endif
     uh_cur = 0xFFu;
     uh_lock = uh_locked = 0;
@@ -1205,7 +1220,7 @@ static int uh_out_wants(uh_dev_t *d, uint32_t s)
     (void)s;                                            /* (its port, d->lp, picks its events) */
     if (d->held) return 1;
 #if UH_CDC
-    if (d->cdc) return crow_wants();
+    if (d->cdc) return d->cdc == UH_CROW ? crow_wants() : grid_wants();
 #endif
     while (d->rk != mo_w) {
         c = midi_out_q[d->rk % MQ] >> 4 & 15u;
@@ -1221,8 +1236,9 @@ static void uh_out_load(uh_dev_t *d, uint32_t s)
     uint32_t n = 0, i = d->rk, p, c;
     uint8_t *b = uh_txb[s];
 #if UH_CDC
-    if (!d->held && d->cdc) {                           /* (crow: its lines, as many whole ones as fit) */
-        n = crow_take(b, d->out_mps);
+    if (!d->held && d->cdc) {                           /* (crow: its lines, as many whole ones as fit; a grid: its
+                                                         * messages) */
+        n = d->cdc == UH_CROW ? crow_take(b, d->out_mps) : grid_take(b, d->out_mps);
         d->tx_ms = fm1_ms;
         uh_ep_send(s + 1u, b, n);
     } else
@@ -1277,7 +1293,8 @@ static void uh_mdone(uh_dev_t *d, uint32_t s)
             if (n > 64u) n = 64u;
             fm1_usb_rx_sync();
 #if UH_CDC
-            if (d->cdc) crow_in(uh_rxb[s], n);          /* (crow's text: its line reader) */
+            if (d->cdc) (d->cdc == UH_CROW ? crow_in : grid_in)(uh_rxb[s], n);   /* (crow's text: its line reader;
+                                                         * a grid's keys) */
             else
 #endif
             {
