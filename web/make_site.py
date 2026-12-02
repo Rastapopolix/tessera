@@ -179,7 +179,7 @@ def main(pkg, single, version, out, nightly=None, installer_only=False, synth=No
     branch's web/ for its editor); None keeps what the site has. sim: web/sim/build.sh's output (build/sim); None
     keeps what the site has. beta_sim: the beta's simulator (web/sim/build.sh --release, its version), to
     webapp/sim-beta/ with a beta published now; a beta published without one, or none, drops the old one. midi: Tessera
-    MIDI's test build (as beta, version X.Y[.Z]-tmN: publish_midi.py), a channel of its own beside the beta; None keeps
+    MIDI's release (version X.Y[.Z]) or test build (X.Y[.Z]-tmN; publish_midi.py), a channel of its own beside the beta; None keeps
     what the site has, False drops it (a release does not end it)"""
     pkg, single, out = Path(pkg), Path(single), Path(out)
     raw, product = check_package(pkg)
@@ -200,9 +200,11 @@ def main(pkg, single, version, out, nightly=None, installer_only=False, synth=No
         beta_meta["editor"] = "../editor-beta/"
     if midi is None:
         midi = published(out, "midi")
-    if midi and not re.fullmatch(r"\d+\.\d+(\.\d+)?-tm[0-9]+", midi["version"]):
-        raise SystemExit(f"Tessera MIDI version {midi['version']!r}: use X.Y[.Z]-tmN, e.g. 3.7.7-tm1")
-    midi_files, midi_meta = channel(midi, "midi", "tessera-midi", "feat/tessera-midi") if midi else ({}, None)
+    if midi and not re.fullmatch(r"\d+\.\d+(\.\d+)?(-tm[0-9]+)?", midi["version"]):
+        raise SystemExit(f"Tessera MIDI version {midi['version']!r}: use X.Y[.Z] (a release's) or X.Y[.Z]-tmN (a test "
+                         "build's, e.g. 3.7.7-tm1)")
+    midi_files, midi_meta = (channel(midi, "midi", "tessera-midi", "develop" if "-tm" in midi["version"] else
+                                     "v" + midi["version"]) if midi else ({}, None))
     if nightly is None:
         nightly = published(out, "nightly")
     nightly_files, nightly_meta = channel(nightly, "nightly", "melodee-nightly", "next") if nightly else ({}, None)
