@@ -243,6 +243,9 @@ static uint32_t rnd_engine(uint32_t *fm6s, uint32_t *phys, uint32_t *oracles, ui
     for (k = 0; k < NENG_SHOWN; k++) {
         uint32_t e = eng_vis(k), wt = rnd_engine_weight(e, role);
         if (!eng_ok(e) || e == ENGI_DRUM || !ENGINES[e]->npresets) continue;
+#if MELODEE_EXT
+        if (e == ENGI_EXT) continue;                    /* (EXT: never rolled, a routing, not a sound) */
+#endif
         if (e == ENGI_PHASE || e == ENGI_SID || e == ENGI_MACRO) continue;   /* (GENERATE: the engines the rolls were
                                                      * never heard on, the FM-1 has none of them: picked by ear later) */
         if (e == RND_FM6 && (*fm6s || !rnd_fm6_ok())) wt = 0u;
@@ -4572,8 +4575,15 @@ static const char *generate_style_name(uint32_t s) { return s < generate_styles(
 static uint32_t generate(uint32_t style, uint32_t seed, uint32_t variation, uint32_t flags)
 {
     uint32_t len, tr, playing = song.playing;
+#if MELODEE_EXT
+    uint32_t ext = 0;
+#endif
     int16_t bpm = song.g[G_BPM];
     if (style >= generate_styles()) return 1;
+#if MELODEE_EXT
+    for (tr = 0; tr < NTRK; tr++) ext |= (uint32_t)(trk[tr].eng_req == ENGI_EXT) << tr;   /* (EXT tracks stay EXT: a
+                                                     * routing to the gear, not a sound; their notes roll) */
+#endif
     len = gen_pack_now();
     if (!len) return 1;
     memcpy(gen_before, proj_wire_u.raw, len);
@@ -4591,6 +4601,10 @@ static uint32_t generate(uint32_t style, uint32_t seed, uint32_t variation, uint
         if (!pid_get(PID_TESS(TX_EV_SEED), tr)) rnd_tx(tr, TX_EV_SEED, sd);
     }
     gen_alternates();                               /* (tracks 5..8: an 8-track build's) */
+#if MELODEE_EXT
+    for (tr = 0; tr < NTRK; tr++)
+        if (ext >> tr & 1u) engine_load_of(&trk[tr], ENGI_EXT, 0);
+#endif
     if (flags & GEN_KEEP_TEMPO) song.g[G_BPM] = bpm;
     sync_reload = 1;
     gen_last.style = (uint8_t)style; gen_last.seed = rnd_seed; gen_last.var = rnd_var; gen_last.made = 1;

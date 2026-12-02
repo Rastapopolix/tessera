@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Theo Dainis */
 /* The engines the FM-1 leaves out for flash, built where they fit: SID (engine 3), DRUM's SID KIT and SID DIGI, and
- * MACRO (engine 21, Plaits) and PHASE (engine 15, the CZ-1's phase distortion). On in the plugin (platform/plugin/core_defs.txt) and the Daisy (platform/daisy, Andamento),
+ * MACRO (engine 21, Plaits), PHASE (engine 15, the CZ-1's phase distortion) and EXT (engine 22, no sound: the notes go
+ * out only). On in the plugin (platform/plugin/core_defs.txt) and the Daisy (platform/daisy, Andamento),
  * off on the FM-1 (core.h). Built with a target's options (tests/tsp_cross.sh: plugin at 44.1 kHz, daisy at 48 kHz),
  * with MELODEE_SID, MELODEE_SID_KIT, MELODEE_PLAITS and MELODEE_PHASE on and Plaits' objects linked. For each: the engine is offered
  * (eng_ok, in the engine order), a track of it plays a held note (sounding, finite, within full scale) and stops after
@@ -9,8 +10,8 @@
  *   engines_extra        exit 0: passed */
 #include "../platform/core/core_unit.c"
 
-#if !MELODEE_SID || !MELODEE_SID_KIT || !MELODEE_PLAITS || !MELODEE_PHASE
-#error "engines_extra.c: build with -DMELODEE_SID=1 -DMELODEE_SID_KIT=1 -DMELODEE_PLAITS=1 -DMELODEE_PHASE=1"
+#if !MELODEE_SID || !MELODEE_SID_KIT || !MELODEE_PLAITS || !MELODEE_PHASE || !MELODEE_EXT
+#error "engines_extra.c: build with -DMELODEE_SID=1 -DMELODEE_SID_KIT=1 -DMELODEE_PLAITS=1 -DMELODEE_PHASE=1 -DMELODEE_EXT=1"
 #endif
 
 static uint8_t tsp_a[65536], tsp_b[65536];
@@ -166,6 +167,45 @@ static void phase_bank(void)
     check(!ringing, "PHASE: every preset silent 3.5 s after its release");
 }
 
+/* EXT: offered last, a held note silent while its note goes out on the track's channel (the plugin's MIDI out), saved
+ * and loaded as EXT; GENERATE keeps an EXT track EXT */
+static void ext(void)
+{
+    double pk = 0, ms = 0;
+    uint32_t i, na, nb, rate = tess_core_rate(), on = 0;
+    track_t *t = &trk[1];
+    tess_core_boot();
+    tess_core_transport(0);
+    for (i = 0; i < NTRK; i++) trk[i].p[P_MUTE] = i != 1u;
+    engine_load_of(t, ENGI_EXT, 0);
+    play(rate / 4u, &pk, &ms);
+    check(offered(ENGI_EXT) && ENGINE_ORDER[NENG_SHOWN - 1u] == ENGI_EXT && t->engine == ENGI_EXT &&
+          str_eq(ENGINES[ENGI_EXT]->name, "EXT"), "EXT: offered, last in the engine list, the track's engine");
+    midi_out_seq = 1;
+    trk_note_on(t, 60, 100);
+    midi_out_seq = 0;
+    int fin = play(rate, &pk, &ms);
+#ifdef TESS_PLUGIN_IO
+    {
+        uint32_t pkt, fr;
+        while (tess_core_midi_out(&pkt, &fr)) on |= (pkt >> 8 & 0xF0u) == 0x90u && (pkt >> 16 & 0x7Fu) == 60u && pkt >> 24;
+    }
+#else
+    on = 1;                                       /* (a build without the plugin's MIDI out ring) */
+#endif
+    trk_note_off(t, 60);
+    play(rate / 2u, &pk, &ms);
+    check(fin && pk < 0.0001 && on, "EXT: a held note silent, its note on out on MIDI");
+    na = tess_core_save(tsp_a, sizeof tsp_a);
+    tess_core_boot();
+    nb = !tess_core_load(tsp_a, na) && trk[1].engine == ENGI_EXT ? tess_core_save(tsp_b, sizeof tsp_b) : 0;
+    check(na && nb == na && !memcmp(tsp_a, tsp_b, na), "EXT: saved as .tsp, loaded: EXT, the same bytes");
+#if TESS_GENERATE
+    generate(0, 7, 50, 0);
+    check(trk[1].eng_req == ENGI_EXT && trk[0].eng_req != ENGI_EXT, "EXT: GENERATE keeps the EXT track EXT, rolls no other");
+#endif
+}
+
 int main(void)
 {
     printf("engines_extra: rate %u\n", (unsigned)tess_core_rate());
@@ -183,6 +223,7 @@ int main(void)
     phase_bank();
     one("DRUM SID KIT", 3, ENGI_DRUM, 2, 36);
     one("DRUM SID DIGI", 3, ENGI_DRUM, 3, 38);
+    ext();
     printf(fails ? "engines_extra: %d FAILED\n" : "engines_extra: all passed\n", fails);
     return fails != 0;
 }
