@@ -575,7 +575,7 @@ static void sp_screen(void)
             }
         return;
     }
-#if TESSERA_MIDI_ONLY
+#if TESS_DLANES
     if (!ui.home && dl_page(cur_page())) {             /* (SEQ > LANE, LANE+: the lane first, "SNARE LANE") */
         uint32_t sl = tessera.dl_sel[song.sel % TESSERA_TRACKS];
         if (sl >= TESS_DL_N) { char m[8] = "EXTRA "; m[6] = (char)('1' + (sl - TESS_DL_N) % TESS_DX_N); sp_add(m); }

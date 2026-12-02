@@ -101,15 +101,17 @@ static const char *const TX_N_CBY[] = {"-2 ST", "-1 ST", "+1 ST", "+2 ST", "+3 S
 #endif
                                        };   /* (TESS_CB_*) */
 _Static_assert(sizeof TX_N_CBY / sizeof TX_N_CBY[0] == TESS_CB_N, "CHORD MOVE BY: a name a move");
+#if TESS_DLANES                                         /* (a drum lane's: SEQ > LANE, LANE+) */
+static const char *const TX_N_DLDIV[] = {"TRACK", "1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/2", "1/1", "2BAR", "4BAR"};
+static const char *const TX_N_DLRAT[] = {"STEP", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8"};
+static const char *const TX_N_DLCOND[] = {"OFF", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "1:8",
+                                          "8:8", "FILL", "!FILL", "FIRST", "!FIRST"};   /* (core.h SC_*) */
+#endif
 #if TESS_CH_NOTES
 static const char *const TX_N_CHODEG[] = {"ST", "DEG"};
 #if TESSERA_MIDI_ONLY
 static const char *const TX_N_CHSPR[] = {"OFF", "+1", "+2", "+3"};   /* (octaves: a column holds five letters) */
 static const char *const TX_N_CHBASS[] = {"OFF", "-1", "-2"};
-static const char *const TX_N_DLDIV[] = {"TRACK", "1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/2", "1/1", "2BAR", "4BAR"};
-static const char *const TX_N_DLRAT[] = {"STEP", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8"};
-static const char *const TX_N_DLCOND[] = {"OFF", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "1:8",
-                                          "8:8", "FILL", "!FILL", "FIRST", "!FIRST"};   /* (core.h SC_*) */
 static const char *const TX_N_CHRR[] = {"OFF", "CHORD", "ROUND"};
 #endif
 #if TESSERA_MIDI_ONLY
@@ -387,6 +389,8 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
 #if TESSERA_MIDI_ONLY
     [TX_DL_NOTE] = PD("NOTE", F_DLNOTE, 0, 127, 0),
     [TX_DL_CH] = PE("CH", TX_N_CHBCH, 0),
+#endif
+#if TESS_DLANES
     [TX_DL_LEN] = PD("LEN", F_DLLEN, 0, 64, 0),
     [TX_DL_DIV] = PE("DIV", TX_N_DLDIV, 0),
     [TX_DL_EUCL] = PD("EUCL", F_DLOFF, 0, 64, 0),
@@ -394,6 +398,8 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_DL_CHANCE] = {"CHANCE", F_INT, 0, 100, 100, 0, "%"},
     [TX_DL_RATCH] = PE("RATCH", TX_N_DLRAT, 0),
     [TX_DL_COND] = PE("COND", TX_N_DLCOND, 0),
+#endif
+#if TESSERA_MIDI_ONLY
     [TX_DL_NUDGE] = {"NUDGE", F_INT, -TESS_DL_MS, TESS_DL_MS, 0, 0, "ms"},
     [TX_ET_CELLA] = PE("A", TX_N_ETCELL, 0),
     [TX_ET_CELLB] = PE("B", TX_N_ETCELL, 0),
@@ -435,7 +441,7 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
 _Static_assert(sizeof TX_N_ARFAST / sizeof TX_N_ARFAST[0] == TESS_AF_N + 1u && sizeof TX_N_ARSRC / sizeof TX_N_ARSRC[0] ==
                TESSERA_TRACKS + 1u && sizeof TX_N_ARGATE / sizeof TX_N_ARGATE[0] == TESS_AG_TIE + 1u, "the arp's: a name a value");
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_DLANES
 _Static_assert(sizeof TX_N_DLCOND / sizeof TX_N_DLCOND[0] == SC_COUNT && sizeof TX_N_DLDIV / sizeof TX_N_DLDIV[0] == 11u,
                "a drum lane's COND, DIV: a name a value");
 #endif
@@ -1223,6 +1229,8 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                 "pick the lane. SEQ > LANE."),
     X_(TX_DL_CH, "LANE CHANNEL", "The MIDI channel a drum lane sends on: SAME, the track's, or 1 to 16, so one drum track "
                                  "plays several machines. SEQ > LANE."),
+#endif
+#if TESS_DLANES
     X_(TX_DL_LEN, "LANE LENGTH", "A drum lane's own length, 1 to 64 steps, against the track's: a lane of 3 or 7 steps "
                                  "drifts over a bar of 16 (polymeter). It reads the grid's steps from the first. 0: the "
                                  "track's LEN. SEQ > LANE."),
@@ -1237,8 +1245,10 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_DL_RATCH, "LANE RATCHET", "Plays each hit of the lane 1 to 8 times in equal parts of its step, in place of the "
                                     "step's RATCH: rolls on the hats only. STEP: the step's own. SEQ > LANE+."),
     X_(TX_DL_COND, "LANE CONDITION", "A condition the lane's hits must meet as well as the step's: 1:2 every other pass of "
-                                     "the lane, FILL while FILL is held, FIRST the first pass. OFF: every pass. SEQ > LANE "
-                                     "PLAY, OCT- held."),
+                                     "the lane, FILL while FILL is held, FIRST the first pass. OFF: every pass. SEQ > LANE+ "
+                                     "(Tessera MIDI: OCT- held)."),
+#endif
+#if TESSERA_MIDI_ONLY
     X_(TX_DL_NUDGE, "LANE NUDGE", "Sends the lane's notes up to 20 ms late or early, on top of the step's NUDGE and the "
                                   "track's: a hat a little behind the beat, or a slow machine lined up. Early makes the "
                                   "others wait (as the track's NUDGE). SEQ > LANE+, OCT- held."),
@@ -1454,6 +1464,10 @@ static const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **val
 #elif TESS_MIDI_FX
 _Static_assert(TXID_RT_VLAT == TX_RT_VLAT && TXID_RT_VLCH == TX_RT_VLCH && TXID_RT_PROGA == TX_RT_PROGA,
                "Cosmati's VEL LAYER, PROG ABC: their ids (params.c)");
+#if TESS_DLANES
+_Static_assert(TXID_DL_LEN == TX_DL_LEN && TXID_DL_CHANCE == TX_DL_CHANCE && TXID_DL_COND == TX_DL_COND,
+               "Cosmati's LANE, LANE+: their ids (params.c)");
+#endif
 #if TESS_ARP_X
 static int ar_layer_on(void);                           /* (ui_graph.c) */
 #endif

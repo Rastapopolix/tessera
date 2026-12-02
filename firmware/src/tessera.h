@@ -145,9 +145,10 @@ typedef struct {
     uint8_t  vel[16];     /* 4 bits per step */
 } tessera_sec_t;
 
-#if TESSERA_MIDI_ONLY
-/* Tessera MIDI's drum lanes (drum_lanes.c; SEQ > LANE, LANE+): a drum track's 8 lanes, each its own. All 0: the
- * lane plays the grid as ever (the track's length, division, the steps' chance, condition, ratchet, nudge) */
+#if TESS_DLANES
+/* the drum lanes (Tessera MIDI's B4, Cosmati's and the Daisy's too: drum_lanes.c; SEQ > LANE, LANE+): a drum track's
+ * 8 lanes, each its own. All 0: the lane plays the grid as ever (the track's length, division, the steps' chance,
+ * condition, ratchet, nudge). NOTE, CH and NUDGE are MIDI OUT's (Tessera MIDI's only; kept, unused, elsewhere) */
 #define TESS_DL_N 8u                                /* lanes a track (core.h NLANE) */
 #define TESS_DL_MS 20                               /* NUDGE: -20..+20 ms */
 typedef struct {
@@ -162,10 +163,12 @@ typedef struct {
     uint8_t cond;         /* a condition (core.h SC_*) on top of the step's, 0 OFF */
     int8_t  nudge;        /* ms, -TESS_DL_MS..+TESS_DL_MS, on top of the step's NUDGE */
 } tess_dlane_t;
+#define TESS_DX_N 4u                                /* the extra pads X1..X4 (below; Tessera MIDI's: tessera.dl_sel 8..11) */
+#endif
+#if TESSERA_MIDI_ONLY
 /* the extra drum pads X1..X4 of a track with lanes (drum_lanes.c dx_pad; SEQ > LANE, a white key 1..4): a note the
  * steps hold beside the lane hits (a crash, a Rytm's or an EP's other pads, recorded from MIDI IN) goes out as NOTE on
  * CH. All 0: as before, the track's channel. The user, 2026-12-01 (12 pads on a Rytm, 10 on an EP-40) */
-#define TESS_DX_N 4u
 typedef struct {
     uint8_t in;           /* the note it catches, 1..127; 0 OFF */
     uint8_t note;         /* 0 AUTO (IN's), else the note sent */
@@ -379,10 +382,12 @@ typedef struct {
      * 0 AUTO: the chord's own), TESS_SQ_INV the times its lowest note goes up an octave (0..3). The record's TSP_CHSQI */
     uint8_t          ch_sq[TESSERA_TRACKS][TESS_CH_SLEN];
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_DLANES
     tess_dlane_t     dl[TESSERA_TRACKS][TESS_DL_N];   /* the drum lanes (above); the record's TSP_DLANE */
     uint8_t          dl_sel[TESSERA_TRACKS];     /* the lane LANE and LANE+ edit (the black keys; 8..11 the white keys'
-                                                  * X1..X4), not saved */
+                                                  * X1..X4, Tessera MIDI's), not saved */
+#endif
+#if TESSERA_MIDI_ONLY
     tess_dxpad_t     dx[TESSERA_TRACKS][TESS_DX_N];   /* the extra pads (above); the record's TSP_DXTRA */
 #endif
 #if TESS_ARP_X
@@ -743,10 +748,12 @@ enum {
     TX_CH_RR, TX_CH_RRN,                            /* (0x2C0, 0x2C1: FX > CHANNELS' SPREAD, OFF / CHORD / ROUND, over
                                                      * COUNT 2..8 channels from the track's: midi_out.c mo_route) */
 #endif
-#if TESSERA_MIDI_ONLY
-    TX_DL_NOTE, TX_DL_CH, TX_DL_LEN, TX_DL_DIV,     /* (0x2C2..0x2CB: a drum lane's, the one tessera.dl_sel picks: */
+#if TESS_DLANES
+    TX_DL_NOTE = 0xC2, TX_DL_CH, TX_DL_LEN, TX_DL_DIV,   /* (0x2C2..0x2CB: a drum lane's, the one tessera.dl_sel picks: */
     TX_DL_EUCL, TX_DL_ROT, TX_DL_CHANCE, TX_DL_RATCH,   /* SEQ > LANE, LANE+ and its OCT- layer; drum_lanes.c) */
     TX_DL_COND, TX_DL_NUDGE,
+#endif
+#if TESSERA_MIDI_ONLY
     TX_ET_CELLA = 0xCC, TX_ET_CELLB, TX_ET_CELLC,   /* (0x2CC..0x2CE: ENTRIES' grid, the track's cell for FORM letter A,
                                                      * B, C: AUTO IN OUT FADE, a view of tessera.et_grid (saved in
                                                      * TSP_EGRID); Tessera MIDI. 0x2C2..0x2CB: tm/b4-drums' lanes) */
@@ -807,6 +814,9 @@ _Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD && TX_CH_BASSCH == 0xBF && 
                TX_MD_FINE == 0xF4 && TX_MD_GATE == 0xF5,
                "parameter ids are stored: never renumbered");
 _Static_assert(sizeof(tess_crow_t) == 24u, "TSP_CROW: its bytes");
+#endif
+#if TESS_DLANES
+_Static_assert(TX_DL_NOTE == 0xC2 && TX_DL_NUDGE == 0xCB, "parameter ids are stored: never renumbered");
 #endif
 #if TESS_ARP_X
 _Static_assert(TX_AR_FAST == 0xCF && TX_AR_GATE == 0xD8, "parameter ids are stored: never renumbered");

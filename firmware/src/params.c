@@ -569,6 +569,9 @@ static void tmk_words(char *b, uint32_t what)       /* "CC74", "GEN A", "GATE", 
 }
 #elif TESS_MIDI_FX
 #define F_DLOFF (F_ECHOMS + 4)           /* (as Tessera MIDI's: an EXT track's routing, pid.c TX_DESC) OFF, else the value */
+#if TESS_DLANES
+#define F_DLLEN (F_ECHOMS + 3)           /* a drum lane's LEN: TRACK, else steps (as Tessera MIDI's) */
+#endif
 #define F_RTNOTE (F_ECHOMS + 6)          /* SPLIT LO / HI: the note */
 #define F_RTBANK (F_ECHOMS + 7)          /* BANK: OFF, else the value - 1 (0..127) */
 #if TESS_ARP_X
@@ -657,6 +660,13 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         if (v > 0) str_cpy(val, "+", 2); else val[0] = 0;
         fmt_int(val + str_len(val), v);
         *unit = "st";
+        return;
+    }
+#endif
+#if TESS_DLANES
+    if (d->fmt == F_DLLEN) {                           /* (a drum lane's LEN: TRACK, else steps) */
+        if (!v) { str_cpy(val, "TRACK", 8); fmt_named = 1; return; }
+        fmt_int(val, v);
         return;
     }
 #endif
@@ -840,6 +850,8 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #endif
 #if TESSERA_MIDI_ONLY
 #define TXID_CH_BASSCH 0xBFu                             /* (tessera.h, after this: TX_CH_BASSCH ..; pid.c checks) */
+#endif
+#if TESS_DLANES
 #define TXID_DL_NOTE 0xC2u                               /* (a drum lane's: TX_DL_NOTE ..) */
 #define TXID_DL_CH 0xC3u
 #define TXID_DL_LEN 0xC4u
@@ -848,6 +860,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #define TXID_DL_ROT 0xC7u
 #define TXID_DL_CHANCE 0xC8u
 #define TXID_DL_RATCH 0xC9u
+#define TXID_DL_COND 0xCAu
 #endif
 #if TESS_ARP_X
 #define TXID_AR_OCTM 0xD0u                               /* (the arp's: TX_AR_OCTM ..) */
@@ -1077,6 +1090,10 @@ static const page_t PAGES[] = {
                                                          * black keys pick it (drum_lanes.c, dl_page) */
     {"LANE+", FAM_SEQ, SC_TMTX, GR_NONE, {TXID_DL_EUCL, TXID_DL_ROT, TXID_DL_CHANCE, TXID_DL_RATCH}},   /* OCT- held:
                                                          * COND, NUDGE (pid.c page_tx) */
+#elif TESS_DLANES
+    {"LANE", FAM_SEQ, SC_TMTX, GR_NONE, {TXID_DL_LEN, TXID_DL_DIV, TXID_DL_EUCL, TXID_DL_ROT}},   /* (Cosmati's, the
+                                                         * Daisy's: no MIDI OUT NOTE, CH, NUDGE) */
+    {"LANE+", FAM_SEQ, SC_TMTX, GR_NONE, {TXID_DL_CHANCE, TXID_DL_RATCH, TXID_DL_COND, 0xFF}},
 #endif
     {"EVOLVE", FAM_GEN, SC_TRACK, GR_EVOLVE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: LOCK EVERY AMOUNT SEED (tessera_evolve_knob) */
     {"FORM", FAM_GEN, SC_TRACK, GR_FORM, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: FORM CONTRAST CLEAR (tessera_form_knob) */
@@ -1212,9 +1229,13 @@ static uint32_t page_id(const page_t *pg, uint32_t slot)
  * selected track's), else 0xFF (pid.c page_tx). page_desc shows a copy of it (tmx_cell), ui_input.c edit_param writes
  * it back */
 static uint32_t page_tx(const page_t *pg, uint32_t slot);
-#if TESSERA_MIDI_ONLY
+#if TESS_DLANES
 /* SEQ > LANE, LANE+: a drum lane's pages (the lane tessera.dl_sel, ui.lane, picks) */
+#if TESSERA_MIDI_ONLY
 static int dl_page(const page_t *pg) { return pg->scope == SC_TMTX && (pg->id[0] == TXID_DL_NOTE || pg->id[0] == TXID_DL_EUCL); }
+#else
+static int dl_page(const page_t *pg) { return pg->scope == SC_TMTX && (pg->id[0] == TXID_DL_LEN || pg->id[0] == TXID_DL_CHANCE); }
+#endif
 #endif
 #if TESS_ARP_X
 /* ARP+, ARP SEQ: the arp's pages (an ARP track's, beside ARP) */

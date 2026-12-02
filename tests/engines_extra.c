@@ -415,6 +415,69 @@ static void arp_x(void)
 }
 #endif
 
+#if TESS_DLANES
+/* the drum lanes (Tessera MIDI's, drum_lanes.c): a DRUM track's lane with its own LEN (polymeter), EUCL over it, DIV;
+ * all 0 the grid as ever; saved (TSP_DLANE, 8 tracks wide in every build). Each lane's hits counted as they start
+ * (drum_lanes.c dl_on: on for half a hit) */
+static uint32_t dl_count(uint32_t tr, uint32_t lane, uint32_t steps)
+{
+    double pk = 0, ms = 0;
+    uint32_t rate = tess_core_rate(), step = rate * 15u / 120u, n = 0, f, was = 0;
+    tess_core_transport(1);
+    for (f = 0; f + 512u <= steps * step - step / 8u; f += 512u) {
+        uint32_t on;
+        play(512u, &pk, &ms);
+        on = dl_on[tr] >> lane & 1u;
+        n += on && !was;
+        was = on;
+    }
+    tess_core_transport(0);
+    play(8192u, &pk, &ms);
+    return n;
+}
+static void dlanes(void)
+{
+    double pk = 0, ms = 0;
+    uint32_t i, a, b, c, d, len;
+    track_t *t = &trk[3];
+    tess_core_boot();
+    tess_core_transport(0);
+    for (i = 0; i < NTRK; i++) trk[i].p[P_MUTE] = i != 3u;
+    engine_load_of(t, ENGI_DRUM, 0);
+    play(4096u, &pk, &ms);
+    tessera.mode[3] = TESS_ENG_OFF;
+    song.g[G_BPM] = 120; song.g[G_SWING] = 0;
+    t->p[P_SLEN] = 16; t->p[P_SDIV] = 2; t->p[P_SSWING] = 0;
+    memset(seq_steps(t), 0, sizeof(step_t) * NSTEP);
+    for (i = 0; i < 16u; i++) {
+        step_t *s = &seq_steps(t)[i];
+        s->time = ST_NOTE;
+        s->hit = (uint8_t)((i == 0u) | 1u << 3);    /* (the kick on the first step, the hat on every one) */
+    }
+    a = dl_count(3, 0, 16);
+    tessera_param_set(3, TX_DL_LEN, 3);           /* (on lane 0, the kick: tessera.dl_sel 0) */
+    b = dl_count(3, 0, 16);
+    tessera.dl_sel[3] = 1;
+    tessera_param_set(3, TX_DL_LEN, 8);
+    tessera_param_set(3, TX_DL_EUCL, 3);          /* (the snare: no hits on the grid, EUCL plays) */
+    c = dl_count(3, 1, 16);
+    tessera.dl_sel[3] = 3;
+    tessera_param_set(3, TX_DL_DIV, 1 + 3);       /* (the hat in 1/32: core.h N_DIV 3) */
+    d = dl_count(3, 3, 16);
+    if (a || b != 6u || c != 6u || d != 32u) printf("  lanes: %u %u %u %u\n", (unsigned)a, (unsigned)b, (unsigned)c, (unsigned)d);
+    check(!a && b == 6u, "LANE: all 0 the grid's (none here); LEN 3 against 16, 6 kicks");
+    check(c == 6u, "LANE+: EUCL 3 over LEN 8, 6 snares in 16 steps");
+    check(d == 32u, "LANE: DIV 1/32 on a 1/16 track, 32 hats");
+    check(tessera_param_get(3, TX_DL_DIV) == 4 && tessera_param_get(3, TX_DL_CHANCE) == 100, "  the knobs read the lane picked");
+    len = tess_core_save(tsp_a, sizeof tsp_a);
+    memset(tessera.dl, 0, sizeof tessera.dl);
+    tess_core_load(tsp_a, len);
+    check(tessera.dl[3][0].len == 3u && tessera.dl[3][1].len == 8u && tessera.dl[3][1].eucl == 3u &&
+          tessera.dl[3][3].div == 4u && tessera.dl[0][0].len == 0u, "the lanes saved (TSP_DLANE)");
+    memset(tessera.dl, 0, sizeof tessera.dl);
+}
+#endif
+
 int main(void)
 {
     printf("engines_extra: rate %u\n", (unsigned)tess_core_rate());
@@ -438,6 +501,9 @@ int main(void)
     scenes();
 #if TESS_ARP_X
     arp_x();
+#endif
+#if TESS_DLANES
+    dlanes();
 #endif
     printf(fails ? "engines_extra: %d FAILED\n" : "engines_extra: all passed\n", fails);
     return fails != 0;

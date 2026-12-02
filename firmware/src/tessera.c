@@ -3551,7 +3551,7 @@ static int tess_px(uint32_t x)                         /* x's row in TESS_PX, -1
     return -1;
 }
 
-#if TESSERA_MIDI_ONLY
+#if TESS_DLANES
 /* a drum lane's fields at most, NOTE .. COND (tess_dlane_t; NUDGE signed: TESS_DL_MS); project_tsp.c reads by it too */
 static const uint8_t TESS_DL_HI[TX_DL_NUDGE - TX_DL_NOTE] = {127, 16, 64, 10, 64, 63, 100, 8, SC_COUNT - 1u};
 #endif
@@ -3629,16 +3629,20 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
     case TX_MD_FINE: return tessera.md_fine[tr];
     case TX_MD_GATE: return tessera.md_gate[tr];
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_DLANES
     case TX_DL_NOTE: case TX_DL_CH: case TX_DL_LEN: case TX_DL_DIV: case TX_DL_EUCL: case TX_DL_ROT: case TX_DL_CHANCE:
     case TX_DL_RATCH: case TX_DL_COND: case TX_DL_NUDGE: {   /* (the lane picked: drum_lanes.c) */
         const tess_dlane_t *d = &tessera.dl[tr][tessera.dl_sel[tr] % TESS_DL_N];
+#if TESSERA_MIDI_ONLY
         if (tessera.dl_sel[tr] >= TESS_DL_N) {          /* (X1..X4: NOTE, CH; the rest none) */
             const tess_dxpad_t *p = &tessera.dx[tr][(tessera.dl_sel[tr] - TESS_DL_N) % TESS_DX_N];
             return x == TX_DL_NOTE ? p->note : x == TX_DL_CH ? p->ch : x == TX_DL_CHANCE ? 100 : 0;
         }
+#endif
         return x == TX_DL_CHANCE ? 100 - (int32_t)d->skip : x == TX_DL_NUDGE ? d->nudge : (int32_t)(&d->note)[x - TX_DL_NOTE];
     }
+#endif
+#if TESSERA_MIDI_ONLY
     case TX_ET_CELLA: case TX_ET_CELLB: case TX_ET_CELLC: return tessera.et_grid[x - TX_ET_CELLA] >> (2u * tr) & 3u;
 #endif
 #if TESS_ARP_X
@@ -3910,21 +3914,25 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
     case TX_MD_FINE: tessera.md_fine[tr] = (int8_t)tess_clampi(v, -50, 50); return;
     case TX_MD_GATE: tessera.md_gate[tr] = (uint8_t)tess_clampi(v, 0, 2); return;
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_DLANES
     case TX_DL_NOTE: case TX_DL_CH: case TX_DL_LEN: case TX_DL_DIV: case TX_DL_EUCL: case TX_DL_ROT: case TX_DL_CHANCE:
     case TX_DL_RATCH: case TX_DL_COND: case TX_DL_NUDGE: {
         tess_dlane_t *d = &tessera.dl[tr][tessera.dl_sel[tr] % TESS_DL_N];
+#if TESSERA_MIDI_ONLY
         if (tessera.dl_sel[tr] >= TESS_DL_N) {
             tess_dxpad_t *p = &tessera.dx[tr][(tessera.dl_sel[tr] - TESS_DL_N) % TESS_DX_N];
             if (x == TX_DL_NOTE) p->note = (uint8_t)tess_clampi(v, 0, 127);
             else if (x == TX_DL_CH) p->ch = (uint8_t)tess_clampi(v, 0, 16);
             return;
         }
+#endif
         if (x == TX_DL_NUDGE) d->nudge = (int8_t)tess_clampi(v, -TESS_DL_MS, TESS_DL_MS);
         else if (x == TX_DL_CHANCE) d->skip = (uint8_t)(100 - tess_clampi(v, 0, 100));
         else (&d->note)[x - TX_DL_NOTE] = (uint8_t)tess_clampi(v, 0, TESS_DL_HI[x - TX_DL_NOTE]);
         return;
     }
+#endif
+#if TESSERA_MIDI_ONLY
     case TX_ET_CELLA: case TX_ET_CELLB: case TX_ET_CELLC: {   /* (ENTRIES' grid: two bits a track, AUTO..FADE) */
         uint32_t s = x - TX_ET_CELLA, sh = 2u * tr;
         tessera.et_grid[s] = (uint16_t)((tessera.et_grid[s] & ~(3u << sh)) | (uint32_t)tess_clampi(v, 0, 3) << sh);
