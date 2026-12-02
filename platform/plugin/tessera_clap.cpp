@@ -78,6 +78,7 @@ constexpr uint32_t NTRACKS = 8;   // (the core's tracks: core_defs.txt CORE_TRAC
 constexpr uint32_t PARAM_SLOTS = NTRACKS + 1;   // (the tracks' slots and the song's)
 constexpr uint32_t slot_track(uint32_t slot) { return slot < PARAM_SONG ? slot : slot - 1u; }   // (a track's slot)
 constexpr uint32_t PID_MOD_SLOT = 0x31;   // (MOD 1 SOURCE, core.h P_M1SRC: then DESTINATION, AMOUNT and MOD 2..4)
+constexpr uint32_t PID_AR_STEP = 0x2D4;   // (ARP STEP, pid.h PID_TESS(TX_AR_STEP), params.c TXID_AR_STEP)
 struct Param
 {
     clap_id id;
@@ -1220,6 +1221,8 @@ void Tessera::params_make()
                 continue;   // (MACRO 1..4: ids 1..4 already)
             if (pid >= PID_MOD_SLOT && pid < PID_MOD_SLOT + 12u)
                 continue;   // (MOD 1..4's routes: the core makes each a cord at once (cord.c cord_adopt) and clears it)
+            if (pid == PID_AR_STEP)
+                continue;   // (ARP SEQ's edit cursor, tessera.h ar_sel: not saved, so not a value a project keeps)
             Param q{PARAM_PID + slot * 0x1000u + pid, pid, trk, info.span_min, info.span_max, info.def, "", ""};
             if (!song)
             {
