@@ -290,6 +290,12 @@ enum { TESS_PAD_TUNE, TESS_PAD_LEVEL, TESS_PAD_DECAY, TESS_PAD_START, TESS_PAD_V
        TESS_PAD_LEN };
 int32_t tess_core_pad_get(uint32_t tr, uint32_t pad, uint32_t which);
 uint32_t tess_core_pad_set(uint32_t tr, uint32_t pad, uint32_t which, int32_t v);
+/* track tr a DRUM track playing KIT USER (its engine changed to DRUM first when it is not one; its pads kept): 0 done,
+ * 1 refused (no such track, or a build without the USER kit) */
+uint32_t tess_core_kit_user(uint32_t tr);
+/* the DRUM grid's lane (0 KICK .. 7 BELL) under (x, y), in screen pixels, while the selected track's grid is on the
+ * screen (NOTES of a DRUM track); -1 elsewhere. For a front end's drop of a sample on a lane */
+int32_t tess_core_lane_at(int32_t x, int32_t y);
 /* the selected track (0 .. tess_core_tracks() - 1), and selecting one as KNOB 1 on TRACKS does (its sound, pages and
  * pattern; 8 tracks: the panel's bank of four with it). The selection happens at the UI's next pass */
 uint32_t tess_core_track(void);

@@ -1743,6 +1743,32 @@ uint32_t tess_core_pad_set(uint32_t tr, uint32_t pad, uint32_t which, int32_t v)
     return 1;
 #endif
 }
+uint32_t tess_core_kit_user(uint32_t tr)
+{
+#if TESS_KIT_USER
+    track_t *t;
+    if (tr >= NTRK)
+        return 1;
+    t = &trk[tr];
+    if (t->eng_req % NENGINES != ENGI_DRUM)
+        set_engine_of(t, ENGI_DRUM);                    /* (ui.c's engine change: DRUM's 808 kit, then USER) */
+    t->p[P_E0] = DK_USER;
+    ui.force = 1;
+    return 0;
+#else
+    (void)tr;
+    return 1;
+#endif
+}
+int32_t tess_core_lane_at(int32_t x, int32_t y)
+{
+#if TESS_KIT_USER && TESS_HAS_POINTER
+    return lane_at(x, y);
+#else
+    (void)x, (void)y;
+    return -1;
+#endif
+}
 void tess_core_track_select(uint32_t t)
 {
     if (t < NTRK)

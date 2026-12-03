@@ -1,0 +1,314 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Theo Dainis */
+// User drum samples, the plugin's side: see samples.h
+#include "samples.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <mutex>
+
+namespace fs = std::filesystem;
+
+namespace samples
+{
+namespace
+{
+std::string lower(std::string s)
+{
+    for (char &c : s) c = (char)std::tolower((unsigned char)c);
+    return s;
+}
+std::string ext_of(const std::string &path)
+{
+    size_t slash = path.find_last_of("/\\"), dot = path.find_last_of('.');
+    if (dot == std::string::npos || (slash != std::string::npos && dot < slash)) return "";
+    return lower(path.substr(dot + 1));
+}
+uint32_t le16(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
+uint32_t le32(const uint8_t *p) { return le16(p) | le16(p + 2) << 16; }
+uint32_t be16(const uint8_t *p) { return (uint32_t)p[0] << 8 | (uint32_t)p[1]; }
+uint32_t be32(const uint8_t *p) { return be16(p) << 16 | be16(p + 2); }
+
+// one sample of a frame as -1..1: bits 8 (unsigned in WAV, signed in AIFF), 16, 24, 32 integer, 32 or 64 float; big:
+// big-endian bytes
+double sample_at(const uint8_t *p, int bits, bool fl, bool big, bool u8)
+{
+    const int nb = bits / 8;
+    uint8_t b[8];
+    for (int i = 0; i < nb; i++) b[i] = big ? p[nb - 1 - i] : p[i];   // (little-endian from here)
+    if (fl)
+    {
+        if (bits == 32) { float f; std::memcpy(&f, b, 4); return std::isfinite(f) ? f : 0.0; }
+        double d; std::memcpy(&d, b, 8);
+        return std::isfinite(d) ? d : 0.0;
+    }
+    if (bits == 8) return u8 ? ((int)b[0] - 128) / 128.0 : (int8_t)b[0] / 128.0;
+    if (bits == 16) return (int16_t)(b[0] | b[1] << 8) / 32768.0;
+    if (bits == 24)
+    {
+        int32_t v = (int32_t)((uint32_t)b[0] << 8 | (uint32_t)b[1] << 16 | (uint32_t)b[2] << 24) >> 8;
+        return v / 8388608.0;
+    }
+    int32_t v = (int32_t)((uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24);
+    return v / 2147483648.0;
+}
+
+// frames of interleaved samples to mono at the file's rate, then to rate (a 4-point Hermite read, as eng_drum.c's pads
+// play), at most MAX_SECONDS
+void to_out(const uint8_t *d, size_t frames, int ch, int bits, bool fl, bool big, bool u8, double from, uint32_t rate,
+            std::vector<int16_t> &out)
+{
+    const size_t fb = (size_t)ch * (size_t)(bits / 8);
+    const size_t keep = std::min(frames, (size_t)(from * MAX_SECONDS) + 4);
+    std::vector<float> mono(keep);
+    for (size_t i = 0; i < keep; i++)
+    {
+        double s = 0;
+        for (int c = 0; c < ch; c++) s += sample_at(d + i * fb + (size_t)c * (size_t)(bits / 8), bits, fl, big, u8);
+        mono[i] = (float)(s / ch);
+    }
+    const double step = from / rate;
+    size_t n = keep ? (size_t)((double)(keep - 1) / step) + 1 : 0;
+    n = std::min(n, (size_t)rate * MAX_SECONDS);
+    out.resize(n);
+    auto at = [&](long i) { return i < 0 ? mono[0] : i >= (long)keep ? 0.0f : mono[(size_t)i]; };
+    for (size_t k = 0; k < n; k++)
+    {
+        double pos = (double)k * step;
+        long i = (long)pos;
+        float f = (float)(pos - (double)i), y0 = at(i - 1), y1 = at(i), y2 = at(i + 1), y3 = at(i + 2);
+        float c1 = 0.5f * (y2 - y0), c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3, c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
+        float y = step == 1.0 ? y1 : ((c3 * f + c2) * f + c1) * f + y1;
+        long v = std::lround(y * 32767.0f);
+        out[k] = (int16_t)(v < -32768 ? -32768 : v > 32767 ? 32767 : v);
+    }
+}
+
+bool decode_wav(const uint8_t *b, size_t n, uint32_t rate, std::vector<int16_t> &out, std::string &err)
+{
+    int fmt = 0, ch = 0, bits = 0;
+    uint32_t sr = 0;
+    const uint8_t *data = nullptr;
+    size_t dlen = 0;
+    for (size_t p = 12; p + 8 <= n;)
+    {
+        uint32_t len = le32(b + p + 4);
+        const uint8_t *c = b + p + 8;
+        size_t avail = std::min((size_t)len, n - p - 8);
+        if (!std::memcmp(b + p, "fmt ", 4) && avail >= 16)
+        {
+            fmt = (int)le16(c), ch = (int)le16(c + 2), sr = le32(c + 4), bits = (int)le16(c + 14);
+            if (fmt == 0xFFFE && avail >= 26) fmt = (int)le16(c + 24);   // (WAVE_FORMAT_EXTENSIBLE: its sub-format)
+        }
+        else if (!std::memcmp(b + p, "data", 4))
+            data = c, dlen = avail;
+        p += 8 + (size_t)len + (len & 1);
+    }
+    if (!data || !ch || !sr) { err = "NOT A WAV I CAN READ"; return false; }
+    const bool fl = fmt == 3;
+    if (!(fmt == 1 && (bits == 8 || bits == 16 || bits == 24 || bits == 32)) && !(fl && (bits == 32 || bits == 64)))
+    {
+        err = "WAV: " + std::to_string(bits) + "-BIT TYPE " + std::to_string(fmt) + " NOT READ";
+        return false;
+    }
+    to_out(data, dlen / ((size_t)ch * (size_t)(bits / 8)), ch, bits, fl, false, true, sr, rate, out);
+    return true;
+}
+
+double ext80(const uint8_t *p)   // AIFF's sample rate: an 80-bit IEEE extended
+{
+    int e = (int)((p[0] & 0x7F) << 8 | p[1]) - 16383 - 63;
+    uint64_t m = 0;
+    for (int i = 0; i < 8; i++) m = m << 8 | p[2 + i];
+    return std::ldexp((double)m, e) * ((p[0] & 0x80) ? -1 : 1);
+}
+
+bool decode_aiff(const uint8_t *b, size_t n, bool aifc, uint32_t rate, std::vector<int16_t> &out, std::string &err)
+{
+    int ch = 0, bits = 0;
+    double sr = 0;
+    bool fl = false, little = false;
+    const uint8_t *data = nullptr;
+    size_t dlen = 0;
+    for (size_t p = 12; p + 8 <= n;)
+    {
+        uint32_t len = be32(b + p + 4);
+        const uint8_t *c = b + p + 8;
+        size_t avail = std::min((size_t)len, n - p - 8);
+        if (!std::memcmp(b + p, "COMM", 4) && avail >= 18)
+        {
+            ch = (int)be16(c), bits = (int)be16(c + 6), sr = ext80(c + 8);
+            if (aifc && avail >= 22)
+            {
+                std::string comp(reinterpret_cast<const char *>(c + 18), 4);
+                if (comp == "sowt") little = true;
+                else if (comp == "fl32" || comp == "FL32") fl = true, bits = 32;
+                else if (comp == "fl64" || comp == "FL64") fl = true, bits = 64;
+                else if (comp != "NONE" && comp != "twos") { err = "AIFC " + comp + " NOT READ"; return false; }
+            }
+        }
+        else if (!std::memcmp(b + p, "SSND", 4) && avail >= 8)
+        {
+            uint32_t off = be32(c);
+            if (8 + (size_t)off <= avail) data = c + 8 + off, dlen = avail - 8 - off;
+        }
+        p += 8 + (size_t)len + (len & 1);
+    }
+    if (!data || !ch || !(sr > 0)) { err = "NOT AN AIFF I CAN READ"; return false; }
+    if (!fl && bits != 8 && bits != 16 && bits != 24 && bits != 32) { err = "AIFF: " + std::to_string(bits) + "-BIT NOT READ"; return false; }
+    to_out(data, dlen / ((size_t)ch * (size_t)(bits / 8)), ch, bits, fl, !little, false, sr, rate, out);
+    return true;
+}
+
+struct Entry { std::weak_ptr<const std::vector<int16_t>> data; };
+std::mutex cache_lock;
+std::map<std::string, Entry> cache;
+}
+
+const char *lane_name(int lane)
+{
+    static const char *const N[LANES] = {"KICK", "SNARE", "CLAP", "HAT C", "HAT O", "TOM", "RIM", "BELL"};
+    return lane >= 0 && lane < LANES ? N[lane] : "";
+}
+
+bool is_audio(const std::string &path)
+{
+    std::string e = ext_of(path);
+    return e == "wav" || e == "wave" || e == "aif" || e == "aiff" || e == "aifc";
+}
+
+std::string stem(const std::string &path)
+{
+    size_t slash = path.find_last_of("/\\");
+    std::string s = slash == std::string::npos ? path : path.substr(slash + 1);
+    size_t dot = s.find_last_of('.');
+    return dot == std::string::npos || dot == 0 ? s : s.substr(0, dot);
+}
+
+bool decode(const uint8_t *b, size_t n, uint32_t rate, std::vector<int16_t> &out, std::string &err)
+{
+    out.clear();
+    if (!rate) { err = "NO RATE"; return false; }
+    if (n >= 12 && !std::memcmp(b, "RIFF", 4) && !std::memcmp(b + 8, "WAVE", 4)) return decode_wav(b, n, rate, out, err);
+    if (n >= 12 && !std::memcmp(b, "FORM", 4) && (!std::memcmp(b + 8, "AIFF", 4) || !std::memcmp(b + 8, "AIFC", 4)))
+        return decode_aiff(b, n, !std::memcmp(b + 8, "AIFC", 4), rate, out, err);
+    err = "NOT A WAV OR AIFF";
+    return false;
+}
+
+Data load(const std::string &path, uint32_t rate, std::string &err)
+{
+    std::error_code ec;
+    const fs::path fp = fs::u8path(path);
+    const uintmax_t size = fs::file_size(fp, ec);
+    if (ec || size == 0 || size > (uintmax_t)512 << 20) { err = ec ? "CAN'T READ " + stem(path) : "TOO BIG: " + stem(path); return nullptr; }
+    auto t = fs::last_write_time(fp, ec).time_since_epoch().count();
+    const std::string key = path + "|" + std::to_string(size) + "|" + std::to_string((long long)t) + "|" + std::to_string(rate);
+    {
+        std::lock_guard<std::mutex> g(cache_lock);
+        auto it = cache.find(key);
+        if (it != cache.end())
+            if (Data d = it->second.data.lock()) return d;
+    }
+    std::ifstream f(fp, std::ios::binary);
+    std::vector<uint8_t> bytes((size_t)size);
+    if (!f.read(reinterpret_cast<char *>(bytes.data()), (std::streamsize)size)) { err = "CAN'T READ " + stem(path); return nullptr; }
+    auto v = std::make_shared<std::vector<int16_t>>();
+    if (!decode(bytes.data(), bytes.size(), rate, *v, err)) return nullptr;
+    if (v->empty()) { err = "EMPTY: " + stem(path); return nullptr; }
+    Data d = v;
+    std::lock_guard<std::mutex> g(cache_lock);
+    for (auto it = cache.begin(); it != cache.end();)   // (the ones no pad holds any more)
+        it = it->second.data.expired() ? cache.erase(it) : std::next(it);
+    cache[key].data = d;
+    return d;
+}
+
+size_t cached()
+{
+    std::lock_guard<std::mutex> g(cache_lock);
+    size_t n = 0;
+    for (auto &e : cache) n += !e.second.data.expired();
+    return n;
+}
+
+int lane_of(const std::string &path)
+{
+    // the name's words: letters only, split at anything else ("BD_808-01" -> bd), each a token
+    std::string s = lower(stem(path));
+    std::vector<std::string> words;
+    std::string w;
+    for (char c : s + " ")
+        if (std::isalpha((unsigned char)c)) w += c;
+        else if (!w.empty()) words.push_back(w), w.clear();
+    struct Rule { int lane; const char *exact[4]; const char *part[5]; };   // (each list ends at a null)
+    // in this order: an open hat before a closed one (HAT C's "hat" alone), then the rest
+    static const Rule R[] = {
+        {4, {"ohh", "oh", nullptr}, {"open", nullptr}},
+        {3, {"chh", "ch", "hh", nullptr}, {"closed", "hat", nullptr}},
+        {0, {"bd", "kik", nullptr}, {"kick", nullptr}},
+        {1, {"sd", "snr", nullptr}, {"snare", nullptr}},
+        {2, {"cp", nullptr}, {"clap", nullptr}},
+        {5, {"lt", "mt", "ht", nullptr}, {"tom", nullptr}},
+        {6, {"rs", nullptr}, {"rim", "stick", "side", nullptr}},
+        {7, {"cb", nullptr}, {"bell", "cow", "perc", "shaker", nullptr}},
+    };
+    for (const Rule &r : R)
+        for (const std::string &t : words)
+        {
+            for (int i = 0; r.exact[i]; i++)
+                if (t == r.exact[i]) return r.lane;
+            for (int i = 0; r.part[i]; i++)
+                if (t.find(r.part[i]) != std::string::npos) return r.lane;
+        }
+    return -1;
+}
+
+std::vector<std::string> expand(const std::vector<std::string> &paths)
+{
+    std::vector<std::string> files;
+    for (const std::string &p : paths)
+    {
+        std::error_code ec;
+        const fs::path fp = fs::u8path(p);
+        if (fs::is_directory(fp, ec))
+        {
+            for (const auto &e : fs::directory_iterator(fp, ec))
+                if (e.is_regular_file(ec) && is_audio(e.path().u8string())) files.push_back(e.path().u8string());
+        }
+        else if (is_audio(p))
+            files.push_back(p);
+    }
+    std::sort(files.begin(), files.end(), [](const std::string &a, const std::string &b) {
+        std::string x = lower(stem(a)), y = lower(stem(b));
+        return x != y ? x < y : a < b;
+    });
+    files.erase(std::unique(files.begin(), files.end()), files.end());
+    return files;
+}
+
+std::array<int, LANES> assign(const std::vector<std::string> &files)
+{
+    std::array<int, LANES> got;
+    got.fill(-1);
+    std::vector<bool> used(files.size(), false);
+    for (size_t i = 0; i < files.size(); i++)
+    {
+        int l = lane_of(files[i]);
+        if (l >= 0 && got[(size_t)l] < 0) got[(size_t)l] = (int)i, used[i] = true;
+    }
+    size_t next = 0;
+    for (int l = 0; l < LANES; l++)
+        if (got[(size_t)l] < 0)
+        {
+            while (next < files.size() && used[next]) next++;
+            if (next < files.size()) got[(size_t)l] = (int)next, used[next] = true;
+        }
+    return got;
+}
+}

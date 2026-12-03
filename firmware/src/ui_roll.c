@@ -319,6 +319,18 @@ static void lane_cell(track_t *t, int32_t c, int32_t cy)
     if (si < (uint32_t)t->p[P_SLEN] && si < NSTEP && !(t->step[si].flags & SF_RECORDED))
         grid_hit(t, si, (uint32_t)lane_now, roll_paint.mode == 1);
 }
+#if TESS_KIT_USER
+/* the lane under (x, y) in screen pixels while the selected DRUM track's grid is shown (a sample dropped there), -1 none */
+static int32_t lane_at(int32_t x, int32_t y)
+{
+    int32_t cy = y / 2, l = cy >= LANE_Y ? (cy - LANE_Y) / LANE_DY : -1;
+    (void)x;
+    if (ui.home || cur_page()->graph != GR_ROLL || cur_page()->scope != SC_STEP || !grid_on() || ui.menu || ui.confirm ||
+        pop.on)
+        return -1;
+    return l >= 0 && l < NLANE ? l : -1;
+}
+#endif
 /* what the mouse did over the grid: op ROLL_* as on the roll, a hit for a note */
 static void lane_do(uint32_t op, int32_t x, int32_t y, int32_t n)
 {
