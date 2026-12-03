@@ -169,6 +169,10 @@ enum { TESS_ZONE_DROP = 22 };
  * SEND). CLICK: no event there, one at 127; one there, gone. HELP (a right-click): gone. TURN or WHEEL n: the step's
  * send n x 4 up (- down), an event made from the track's own send where there was none */
 enum { TESS_ZONE_SEND = 23 };
+/* TLOCK: a TRACKS row's L (Cosmati audit J14; TESS_HAS_POINTER), row the track. CLICK: the track LOCKed, or unlocked:
+ * DICE and MUTATE leave its values alone (kept with the locks, tess_core_locks). TRACKS' header has an L too, and an M
+ * and an S: those kinds, row -1. CLICK there: every track's on (muted, soloed, LOCKed), or, all on already, off */
+enum { TESS_ZONE_TLOCK = 24 };
 typedef struct {
     uint16_t x, y, w, h;
     uint8_t kind, group;
