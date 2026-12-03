@@ -69,6 +69,13 @@ static int16_t settings_ppqn;                      /* G_PPQN as last used (proje
 #define THRU_TAG 0x7Eu
 #define CLKTO_TAG 0xD0u
 static uint8_t settings_thru[4] = {THRU_TRACK, 0, 0, 0};
+/* KEY TRNS's IN (G_KTRNIN), the device's: favorites.factory[1] (DIGITAL's, retired) byte 9, KTRN_TAG | 0..16 (OFF,
+ * CH1..16); untagged OFF. Older firmware keeps it with the favorites, unread */
+#define KTRN_TAG 0xE0u
+static uint8_t settings_ktrn;
+/* PATTERNS' CHANGE ON (seq.c settings_pat_q), the device's: favorites.factory[1] (DIGITAL's, retired) byte 10, PATQ_TAG
+ * | 0..2 (LOOP, BAR, PHRASE); untagged LOOP. Older firmware keeps it with the favorites, unread */
+#define PATQ_TAG 0xC4u
 #if MELODEE_USB_HOST && UH_MULTI
 /* the USB host's ports (usb_host.c uh_mid: DEV 1..4's devices, VID:PID): favorites.factory[1] (DIGITAL's, retired:
  * no engine's stars) byte 8 DEVS_TAG, bytes 12..27 the four, low byte first. Untagged: none known (the devices take
@@ -154,6 +161,10 @@ static int settings_import(persist_t *p, int n)
         for (uint32_t k = 0; k < 4u; k++)
             settings_thru[k] = (uint8_t)(u[18] == THRU_TAG && u[19 + k] <= HI[k] ? u[19 + k] :
                                          k ? 0u : settings_in_out ? THRU_TRACK : THRU_OFF);
+        settings_ktrn = (uint8_t)((p->favorites.factory[1][9] & 0xE0u) == KTRN_TAG && (p->favorites.factory[1][9] & 31u) <= 16u ?
+                                  p->favorites.factory[1][9] & 31u : 0u);
+        settings_pat_q = (uint8_t)((p->favorites.factory[1][10] & 0xFCu) == PATQ_TAG && (p->favorites.factory[1][10] & 3u) < PQ_N ?
+                                   p->favorites.factory[1][10] & 3u : PQ_LOOP);
         mo_clk_port = (uint8_t)((u[23] & 0xF0u) == CLKTO_TAG && (u[23] & 15u) && (u[23] & 15u) <= 4u ?
                                 1u << ((u[23] & 15u) - 1u) : 0u);
     }
@@ -256,6 +267,8 @@ static void settings_export(persist_t *p)
     p->favorites.factory[8][16] = settings_thru[0] == THRU_TRACK ? 0u : IN_OUT_OFF_TAG;   /* (older firmware's NOTES THRU) */
     p->favorites.factory[8][18] = THRU_TAG;
     for (uint32_t k = 0; k < 4u; k++) p->favorites.factory[8][19 + k] = settings_thru[k];
+    p->favorites.factory[1][9] = (uint8_t)(KTRN_TAG | settings_ktrn);
+    p->favorites.factory[1][10] = (uint8_t)(PATQ_TAG | settings_pat_q % PQ_N);
     p->favorites.factory[8][23] = (uint8_t)(CLKTO_TAG | (mo_clk_port ? (uint32_t)__builtin_ctz(mo_clk_port) + 1u : 0u));
 #if MELODEE_USB_HOST && UH_MULTI
     p->favorites.factory[1][8] = DEVS_TAG;

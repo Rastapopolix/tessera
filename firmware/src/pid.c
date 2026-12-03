@@ -694,6 +694,15 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                               "+BEND, also pitch bend and pressure; ALL, also Program Change. GLO > THRU."),
     G_(G_THRUCH, PID_F_DEVICE, "THRU CHANNEL", "RAW THRU onto one channel, 1 to 16: a keyboard on any channel plays one "
                                                "synth. AS IN: each on its own. GLO > THRU."),
+    G_(G_KTRNIN, PID_F_DEVICE, "KEY TRANSPOSE IN", "A keyboard transposes the playing tracks: its notes on this channel "
+                                                   "play nothing, each one moves every track but the drums by its distance "
+                                                   "from C4, until the next. OFF: none. MIDI SETUP > KEY TRNS."),
+    G_(G_KTRN, PID_F_DEVICE, "KEY TRANSPOSE", "The transpose the last note on KEY TRANSPOSE IN set, in semitones (C4: "
+                                              "none); turn it by hand too. Not saved. MIDI SETUP > KEY TRNS."),
+    G_(G_GROOVE, 0, "GROOVE", "A feel over every track's sequenced notes, a 16-step template of small delays and "
+                              "accents from PLAY: LAID (2 and 4 behind), DRAG, SHUF8 (eighths swung), DILLA, SAMBA, "
+                              "SKANK (the offbeat late), HUMAN, ACCENT (velocity only). Live keys stay as played. "
+                              "Saved with the project. SEQ > TEMPO."),
     G_(G_MIDI, 0, "MIDI INPUT", "Which MIDI input plays the tracks: USB or TRS."),
 #endif
     G_(G_DRUMCH, PID_F_DEVICE, "DRUM MIDI CHANNEL", "The MIDI channel the first drum track listens to and sends on (MIDI OUT). "

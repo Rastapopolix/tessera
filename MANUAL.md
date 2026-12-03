@@ -3152,12 +3152,17 @@ AUDIO CLICK.
 | **ENV** | ENV (ATK DEC SUS REL, started by every note) and **ENV CC**: CC number, DEPTH, BASE, SMOOTH |
 | **LFO** | **LFO CC** in place of LFO DEST: the LFO as a CC swinging around BASE |
 | **FX** | The MIDI effects and routing, nine pages (below) |
-| **MENU > MIDI SETUP** | DEVICES, MIDI OUT, MIDI IN, THRU, MONITOR, LOOPBACK, CROW, CROW IN. OCT+ opens it, SELECT turns through them; it reopens on the page you used last |
+| **MENU > MIDI SETUP** | DEVICES, MIDI OUT, MIDI IN, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW, CROW IN. OCT+ opens it, SELECT turns through them; it reopens on the page you used last |
 | **MIXER** | LEVEL goes out as CC 7 and PAN as CC 10 when you move them |
 | **GLO** | MIXER, PERF, ENTRIES, CHAIN, PIECE, LANDSCAPE, **SCENES** |
 | **SAVE** | PROJECT; hold SAVE to quick-save |
 | **MODS** | Only the destinations that do something over MIDI; ENV and LFO work as sources |
 | MENU > NOTES OUT | ALL by default: the sequencer's notes go out, not only the keys |
+| PATTERNS, OCT+ held | **Change on**: a pattern you pick while playing starts at the end of the loop (LOOP, as always), on the next bar line (BAR) or on the next phrase line (PHRASE, FORM's PHRASE length), counted from PLAY. Kept with the device |
+| SEQ > TEMPO > **GROOVE** | A feel over every track's sequenced notes: a 16-step template, from PLAY, of small delays and accents. LAID (2 and 4 behind), DRAG, SHUF8 (eighths swung), DILLA, SAMBA, SKANK (the offbeat late), HUMAN, ACCENT (velocity only). The steps follow each track's DIV; notes keep their length; the keys stay as played. Saved with the project; OFF as played |
+| GLO + **D5** / **E5** held | **ROLL** (beat repeat): the selected track's last step again every 1/16 (D5) or 1/32 (E5) while held; the track plays on underneath and comes back when you let go (on the synth these keys are THROW) |
+| A step's **Condition** | Two more: **PRE** plays when the track's last step with a condition of its own played, **!PRE** when it did not (as on Elektron boxes) |
+| A step's **Random note** | On: the step plays one of its notes at random each time, or with one note one of the scale's from it up to the octave. Older firmware opens the project and plays these steps plainly |
 | NOTES / PATTERN, OCT+ held | **Dice** rolls a new line: each step of LEN plays at the density (KNOB 2), a note of the track's scale inside **Dice range** octaves round C4; on a drum track the selected lane's hits. Hold EDIT to undo it |
 | TIMING SHAPE | Two more: **SWELL** and **FADE** space a ratchet's hits evenly, each one louder (from 30 % of the step's velocity) or softer (down to 30 %): rolls that build or die away |
 
@@ -3192,6 +3197,9 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
 - **MENU > CLOCK TO**: the clock, START and STOP to all devices or one.
 - **THRU**: OFF, TRACK (notes come in through the track that hears them and go out on its channel) or RAW (as they
   came, to the other devices). FROM picks where from, PASS what passes (notes, CCs, bend, all), CH a new channel.
+- **KEY TRNS**: a keyboard transposes the playing tracks. Set IN to its channel: each note there plays nothing and
+  moves every track but the drums by its distance from C4 (D4: up 2), until the next note; C4 puts them back. NOW
+  shows the transpose and turns it by hand. IN is kept with the device; NOW starts at 0.
 - **MONITOR**: the last six MIDI events in and out. **LOOPBACK**: cable MIDI out back into MIDI in and leave the page
   open to measure the timing.
 - **The CC map**: on MODS, pick a CC mod and hold OCT-: TYPE (CC, 14-bit CC, NRPN, BEND, PRESSURE), its number and

@@ -1,0 +1,109 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Tessera MIDI's KEY TRNS (MIDI SETUP; midi_control.c, midi_out.c): notes on channel IN play nothing and transpose
+ * every track but the drums by their distance from C4, until the next; OFF: those notes play as before; a note held
+ * across a change still ends; IN saved with the settings, NOW not; a project load leaves both. Built as Tessera MIDI
+ * by tests/run_tests.sh */
+#define UI_TEST_NO_MAIN 1
+#include "ui_test.c"
+#include <stdio.h>
+
+static int mfails;
+static void mcheck(const char *what, int ok) { printf("%-72s %s\n", what, ok ? "ok" : "FAIL"); mfails += !ok; }
+
+static uint32_t ons, offs, got_ch, got_note;
+static void drain(void)
+{
+    while (mo_r != mo_w) {
+        uint32_t e = midi_out_q[mo_r++ % MQ], st = (e >> 8) & 0xF0u;
+        if (st == 0x90u && (e >> 24)) { ons++; got_ch = (e >> 8) & 15u; got_note = (e >> 16) & 127u; }
+        else if (st == 0x80u || st == 0x90u) offs++;
+    }
+}
+static void in_note(uint32_t ch, uint32_t note, uint32_t vel)   /* a USB MIDI packet, as the host sends it */
+{
+    midi_in_event((vel ? 0x09u | (0x90u | ch) << 8 : 0x08u | (0x80u | ch) << 8) | note << 16 | vel << 24);
+    for (uint32_t i = 0; i < 4u; i++) { events_block(CTL); frame(); }
+}
+static void clear(void) { drain(); mo_r = mo_w; ons = offs = 0; }
+
+int main(void)
+{
+    uint32_t k;
+    char line[96];
+    ui_power_on();
+    tessera_ensure_init();
+    usb.config = 1;
+    settings_midi_out = MIDI_OUT_ALL;
+    for (k = 0; k < NTRK; k++) {
+        trk[k].p[P_MUTE] = 0;
+        trk[k].p[P_SCALE] = 0;                          /* (CHR: every note its own) */
+        tessera.midi_ch[k] = (uint8_t)(k + 1u);
+    }
+    song.g[G_ROUTE] = 0;                                /* CH1-8: channel k, track k */
+    mcheck("power-on: KEY TRNS IN OFF, NOW 0", song.g[G_KTRNIN] == 0 && song.g[G_KTRN] == 0);
+    clear();
+    in_note(7, 65, 100);
+    drain();
+    mcheck("IN OFF: a note on ch 8 plays T8 as before", ons == 1u && got_note == 65u && song.g[G_KTRN] == 0);
+    in_note(7, 65, 0);
+    song.g[G_KTRNIN] = 8;
+    clear();
+    in_note(7, 65, 100);
+    drain();
+    mcheck("IN CH8: the same note plays nothing", ons == 0u && song.g[G_KTRN] == 5);
+    in_note(7, 65, 0);
+    song.g[G_KTRN] = 0;
+
+    song.g[G_KTRNIN] = 16;
+    clear();
+    in_note(15, 65, 100);
+    drain();
+    mcheck("IN CH16: F4 on ch 16 plays nothing, NOW +5", ons == 0u && song.g[G_KTRN] == 5);
+    in_note(15, 65, 0);
+    mcheck("... its note-off: NOW stays +5 (latched)", song.g[G_KTRN] == 5);
+    clear();
+    in_note(1, 60, 100);
+    drain();
+    snprintf(line, sizeof line, "T2: C4 in goes out as F4 (got %u: note %u)", (unsigned)ons, (unsigned)got_note);
+    mcheck(line, ons == 1u && got_note == 65u);
+    clear();
+    in_note(15, 57, 100);                               /* (A3: -3, while T2's F4 is held) */
+    in_note(15, 57, 0);
+    mcheck("A3 on ch 16: NOW -3", song.g[G_KTRN] == -3);
+    in_note(1, 60, 0);
+    drain();
+    mcheck("T2's held note still ends", offs >= 1u);
+    clear();
+    in_note(1, 62, 100);
+    drain();
+    mcheck("T2: D4 now goes out as B3", ons == 1u && got_note == 59u);
+    in_note(1, 62, 0);
+    clear();
+    in_note(3, 36, 100);                                /* (T4: the drum track) */
+    drain();
+    mcheck("the drum track (T4): not moved", ons == 1u && got_note == 36u);
+    in_note(3, 36, 0);
+    in_note(15, 108, 100);
+    in_note(15, 108, 0);
+    mcheck("C8: at most +24", song.g[G_KTRN] == 24);
+    in_note(15, 60, 100);
+    in_note(15, 60, 0);
+    mcheck("C4: back to 0", song.g[G_KTRN] == 0);
+    {
+        persist_t p;                                    /* IN saved and back (settings_persist.c), NOW not */
+        memset(&p, 0, sizeof p);
+        settings_ktrn = 16;
+        settings_export(&p);
+        settings_ktrn = 0;
+        p.magic = PERSIST_MAGIC; settings_import(&p, (int)sizeof p);
+        mcheck("IN CH16 saved and back", settings_ktrn == 16u);
+        memset(&p, 0, sizeof p);
+        p.magic = PERSIST_MAGIC; settings_import(&p, (int)sizeof p);
+        mcheck("untagged: OFF", settings_ktrn == 0u);
+    }
+    song.g[G_KTRNIN] = 3, song.g[G_KTRN] = 7;
+    mcheck("both kept on a project load (the device's)", glo_kept(G_KTRNIN) && glo_kept(G_KTRN));
+    mcheck("found by id, named", pid_find(PID_GLOBAL(G_KTRNIN)) && pid_find(PID_GLOBAL(G_KTRN)));
+    printf("%s\n", mfails ? "TM KEYTRN TEST FAILED" : "tm keytrn test passed");
+    return mfails != 0;
+}

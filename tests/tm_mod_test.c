@@ -117,11 +117,11 @@ int main(void)
         for (k = 0; k < 12u; k++) { open_family(FAM_FX); bad += tm_fx_fam(ui.page) != FAM_FX || !tm_fx_at(ui.page); }
         mcheck("SELECT and the FX button on FX's pages stay in them", !bad);
         n = tm_fx_pages(pg, FAM_TMSET);
-        mcheck("MIDI SETUP's eight pages, DEVICES first", n == TM_FX_N - TM_FX_E && str_eq(PAGES[pg[0]].title, "DEVICES"));
+        mcheck("MIDI SETUP's nine pages, DEVICES first", n == TM_FX_N - TM_FX_E && str_eq(PAGES[pg[0]].title, "DEVICES"));
         ui.menu = 1; ui.menu_sel = MI_SETUP; menu_input(2u);
         mcheck("MENU > MIDI SETUP, OCT+: DEVICES, the menu shut", !ui.menu && !ui.home && str_eq(cur_page()->title, "DEVICES"));
-        for (k = 0; k < 5u; k++) page_scroll(1);
-        mcheck("  SELECT five on: LOOPBACK", str_eq(cur_page()->title, "LOOPBACK") && page_nf() == FAM_TMSET);
+        for (k = 0; k < 6u; k++) page_scroll(1);
+        mcheck("  SELECT six on: LOOPBACK", str_eq(cur_page()->title, "LOOPBACK") && page_nf() == FAM_TMSET);
         for (k = 0; k < 12u; k++) { page_scroll(1); bad += tm_fx_fam(ui.page) != FAM_TMSET; }
         mcheck("  SELECT stays in MIDI SETUP's, stops at CROW IN", !bad && str_eq(cur_page()->title, "CROW IN"));
         go_home(); tm_setup_open();

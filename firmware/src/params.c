@@ -360,9 +360,21 @@ static const param_desc_t GP[G_COUNT] = {
 #else
     [G_RESERVED8] = PD("", F_INT, 0, 127, 0),
 #endif
+#if TESSERA_MIDI_ONLY
+    [G_KTRNIN] = {"IN", F_ENUM, 0, 16, 0, (const char *const []){"OFF", "CH1", "CH2", "CH3", "CH4", "CH5", "CH6", "CH7",
+                                                                 "CH8", "CH9", "CH10", "CH11", "CH12", "CH13", "CH14",
+                                                                 "CH15", "CH16"}, 0},
+    [G_KTRN] = PD("NOW", F_SEMI, -24, 24, 0),
+#else
     [G_RESERVED9] = PD("", F_INT, 0, 127, 0),
     [G_RESERVED10] = PD("", F_INT, 0, 127, 0),
+#endif
+#if TESSERA_MIDI_ONLY
+    [G_GROOVE] = {"GRV", F_ENUM, 0, 8, 0, (const char *const []){"OFF", "LAID", "DRAG", "SHUF8", "DILLA", "SAMBA",
+                                                                 "SKANK", "HUMAN", "ACCENT"}, 0},
+#else
     [G_RESERVED11] = PD("", F_INT, 0, 127, 0),
+#endif
     [G_MIDI] = PE("MIDI", N_MIDI_INPUT, 0),
     [G_DRUMCH] = PE("DRUM", N_DRUMCH, 0),
     [G_ROUTE] = PE("ROUT", N_ROUTE, 0),          /* (was "--": stored 0 = CH1-4, as MIDI IN always was) */
@@ -1047,6 +1059,8 @@ static const page_t PAGES[] = {
     {"MIDI OUT", FAM_GLO, SC_GLOBAL, GR_MIDICH, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: KNOB k track k's channel (midi_out.c) */
 #if TESSERA_MIDI_ONLY
     {"THRU", FAM_GLO, SC_GLOBAL, GR_NONE, {G_THRU, G_THRUFROM, G_THRUPASS, G_THRUCH}},   /* MIDI IN out again (midi_control.c) */
+    {"KEY TRNS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_KTRNIN, G_KTRN, 0xFF, 0xFF}},   /* a keyboard transposes the tracks
+                                                         * (midi_control.c, midi_out.c) */
     {"DEVICES", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the USB host's DEV 1..4: KNOB k port k's
                                                          * device (midi_out.c tm_dev_knob, ui_mono.c mo_pic_devs) */
     {"MONITOR", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the last MIDI in and out (midi_out.c mon,
@@ -1111,8 +1125,13 @@ static const page_t PAGES[] = {
                                                          * OCT- held: LEN, the step's GATE (pid.c page_tx) */
 #endif
     {"PATTERN", FAM_SEQ, SC_TRACK, GR_STEPS, {P_SLEN, P_SDIV, P_SSWING, P_SGATE}},
-    {"TEMPO", FAM_SEQ, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_TRK_RECQ, 0xFF}},   /* the project's: saved with it; QNT: the
-                                                                                  * selected track's (TIMING's, folded in) */
+    /* TEMPO: the project's, saved with it; QNT: the selected track's (TIMING's, folded in); GROOVE (Tessera MIDI):
+     * midi_out.c mo_groove */
+#if TESSERA_MIDI_ONLY
+    {"TEMPO", FAM_SEQ, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_TRK_RECQ, G_GROOVE}},
+#else
+    {"TEMPO", FAM_SEQ, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_TRK_RECQ, 0xFF}},
+#endif
     {"PATTERNS", FAM_SEQ, SC_GLOBAL, GR_PATGRID, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the 4 x 8 grid: KNOB k track k's (ui_stage.c) */
     {"SONG", FAM_SEQ, SC_GLOBAL, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},
     {"MOTION", FAM_SEQ, SC_TRACK, GR_MOTION, {0xFF, 0xFF, 0xFF, 0xFF}},

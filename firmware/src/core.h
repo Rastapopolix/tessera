@@ -427,8 +427,16 @@ static int param_reserved(uint32_t id)
 #define G_THRUPASS G_RESERVED7             /* what: NOTES, +CC, +BEND (and pressure), ALL (and Program Change) */
 #define G_THRUCH G_RESERVED8               /* RAW: AS IN, or onto channel 1..16 */
 enum { THRU_OFF, THRU_TRACK, THRU_RAW };
+/* MIDI SETUP > KEY TRNS (midi_control.c, midi_out.c): a keyboard's notes on channel IN transpose the playing tracks
+ * (OXI One style); NOW the transpose they set, semitones from C4. Two more retired slots, the device's: IN saved apart
+ * (settings_ktrn), NOW not saved (0 at power-on); older firmware reads them from a project as nothing */
+#define G_KTRNIN G_RESERVED9               /* OFF, or the channel 1..16 whose notes transpose */
+#define G_KTRN G_RESERVED10                /* -24..+24: what the last such note set */
+/* SEQ > TEMPO > GROOVE (midi_out.c mo_groove): a 16-step timing and accent template over every track's sequenced
+ * notes. A retired slot, the project's: older firmware reads it from a project as nothing (no groove) */
+#define G_GROOVE G_RESERVED11
 static int global_reserved(uint32_t id)
-{ return (id>=G_RESERVED9 && id<=G_RESERVED11) || (id>=G_RESERVED24 && id<=G_RESERVED26); }
+{ return (id>=G_RESERVED24 && id<=G_RESERVED26); }
 #else
 static int global_reserved(uint32_t id)
 { return (id>=G_RESERVED5 && id<=G_RESERVED11) || (id>=G_RESERVED24 && id<=G_RESERVED26); }
@@ -574,7 +582,7 @@ enum { ST_NOTE, ST_TIE, ST_REST };
 #define SF_ACCENT 1u
 #define SF_SLIDE 2u
 #define SF_RECORDED 4u                         /* step is a view of timed notes, played by recording.c */
-#define SF_COND_SHIFT 3u                       /* bits 3..6: the step's condition (SC_*), 0 every pass; bit 7 spare */
+#define SF_COND_SHIFT 3u                       /* bits 3..6: the step's condition (SC_*), 0 every pass; bit 7 SF_PRE */
 #define SF_COND (15u << SF_COND_SHIFT)
 /* a step's condition (Elektron's trig conditions, Tessera 2.1): a:b plays in pass a of every b of its pattern, counted
  * from PLAY (a pattern change or a song's section starts again at the first); FILL while FILL is held (GLO + E4),
@@ -655,8 +663,8 @@ typedef struct {                 /* acid-style step: up to 4 notes (POLY), time,
     uint8_t acc;                 /* hit != 0: lane accents; hit == 0: recorded gate, 1..255 of a step (0 legacy) */
     uint8_t probability;         /* 0 = legacy 100%; 1..100 = percent, 101 = silent */
     uint8_t sub;                 /* SUB (Tessera): bits 0..1 and 6 RATCH - 1 (x1..x8; bit 6 its high bit, x5..x8),
-                                  * 2..5 NUDGE in 16ths of the step, -8..+7 (two's complement); 7 spare. 0: once, on the
-                                  * step (every older step) */
+                                  * 2..5 NUDGE in 16ths of the step, -8..+7 (two's complement); 7 Tessera MIDI's
+                                  * STEP_RND (else spare). 0: once, on the step (every older step) */
 } step_t;
 _Static_assert(sizeof(step_t) == 12u, "step v2 (docs/design/PROJECT_FORMAT.md in tessera-notes)");
 static uint32_t step_ratch(const step_t *s) { return ((s->sub & 3u) | (s->sub >> 4 & 4u)) + 1u; }   /* the hits, 1..8 */
@@ -682,6 +690,24 @@ static void step_set_cond(step_t *s, uint32_t c)
 {
     s->flags = (uint8_t)((s->flags & ~SF_COND) | ((c < SC_COUNT ? c : 0u) << SF_COND_SHIFT));
 }
+#if TESSERA_MIDI_ONLY
+/* Tessera MIDI's step extras (OXI style; saved apart, project_tsp.c TSP_STEPX: older firmware plays the step plainly):
+ * PRE / !PRE, the condition SF_PRE marks (its SC_ bits 0 / 1): the step plays when the track's last step with a
+ * condition of its own played (PRE) or did not (!PRE), seq.c seq_cond_step; RANDOM (sub bit 7): one of the step's
+ * notes, or with one note one of the scale's within the octave from it, picked each time it plays */
+#define SF_PRE 128u
+#define STEP_RND 128u
+enum { SC_PRE = SC_COUNT, SC_NPRE, SC_XCOUNT };
+#define SF_COND_KEEP (SF_COND | SF_PRE)
+static uint32_t step_condx(const step_t *s) { return s->flags & SF_PRE ? SC_PRE + (step_cond(s) & 1u) : step_cond(s); }
+static void step_set_condx(step_t *s, uint32_t c)
+{
+    step_set_cond(s, c >= SC_PRE ? (c - SC_PRE) & 1u : c);
+    s->flags = (uint8_t)(c >= SC_PRE && c < SC_XCOUNT ? s->flags | SF_PRE : s->flags & ~SF_PRE);
+}
+#else
+#define SF_COND_KEEP SF_COND
+#endif
 static int step_acc_valid(const step_t *s) { return s->hit ? !(s->acc & ~s->hit) : s->time != ST_REST || !s->acc; }
 #define MOTION_MAX 64u
 /* Four tracks x64 steps fit one byte. Values retain their signed parameter range. */
