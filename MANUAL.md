@@ -3158,11 +3158,9 @@ AUDIO CLICK.
 | **SAVE** | PROJECT; hold SAVE to quick-save |
 | **MODS** | Only the destinations that do something over MIDI; ENV and LFO work as sources |
 | MENU > NOTES OUT | ALL by default: the sequencer's notes go out, not only the keys |
-<<<<<<< HEAD
 | SEQ > TEMPO > **GROOVE** | A feel over every track's sequenced notes: a 16-step template, from PLAY, of small delays and accents. LAID (2 and 4 behind), DRAG, SHUF8 (eighths swung), DILLA, SAMBA, SKANK (the offbeat late), HUMAN, ACCENT (velocity only). The steps follow each track's DIV; notes keep their length; the keys stay as played. Saved with the project; OFF as played |
-=======
+| NOTES / PATTERN, OCT+ held | **Dice** rolls a new line: each step of LEN plays at the density (KNOB 2), a note of the track's scale inside **Dice range** octaves round C4; on a drum track the selected lane's hits. Hold EDIT to undo it |
 | TIMING SHAPE | Two more: **SWELL** and **FADE** space a ratchet's hits evenly, each one louder (from 30 % of the step's velocity) or softer (down to 30 %): rolls that build or die away |
->>>>>>> origin/develop
 
 **HOME KNOBS** (MENU): each of HOME's four knobs sends a CC, plays one of the track's own controls (GEN A to C, GATE)
 or turns the scenes' **XFADE**. **MENU > MASTER KNOB** plays ENERGY or a MACRO. **MIDI PANIC**: hold STOP, or GLO +

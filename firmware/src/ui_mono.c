@@ -3412,6 +3412,52 @@ static void mo_sheet(void)
             first + rows < n);
 }
 
+#if TESSERA_MIDI_ONLY
+/* DICE's roll (Theo 2026-12-03): two dice tumble over the page for ~0.8 s, then the page again. Drawn, not stored:
+ * a 12-cell square with a face's pips (2 x 2 cells on a 3 x 3 grid), or on the turns between a diamond. The faces are
+ * for show, not the notes drawn. A 44 x 22 cell canvas every frame (the page may draw under it; the same place each
+ * time, so the SPI diff sends only what changed) */
+#define DICE_MS 70u
+#define DICE_TUMBLE 8u
+static const uint16_t DICE_PIPS[6] = {0x010, 0x101, 0x111, 0x145, 0x155, 0x16D};   /* (bit r * 3 + c) */
+static void mo_die(int32_t x, int32_t y, uint32_t face, int turn)
+{
+    uint32_t k;
+    if (turn) {                                         /* (mid-turn: a diamond, its corner pip) */
+        mo_line(x + 6, y, x + 12, y + 6, MO_INK), mo_line(x + 12, y + 6, x + 6, y + 12, MO_INK);
+        mo_line(x + 6, y + 12, x, y + 6, MO_INK), mo_line(x, y + 6, x + 6, y, MO_INK);
+        mo_fill(x + 5, y + 5, 3, 3, MO_INK);
+        return;
+    }
+    mo_box(x, y, 12, 12, MO_INK);
+    for (k = 0; k < 9u; k++)
+        if ((DICE_PIPS[face % 6u] >> k) & 1u)
+            mo_fill(x + 2 + 3 * (int32_t)(k % 3u), y + 2 + 3 * (int32_t)(k / 3u), 2, 2, MO_INK);
+}
+static void mo_dice(void)
+{
+    static const uint8_t HOP[DICE_TUMBLE] = {0, 4, 6, 4, 0, 3, 1, 0};
+    uint32_t f = (fm1_ms - dice.t0) / DICE_MS, r;
+    int32_t x0 = 38, y0 = 49, i;
+    if (f > DICE_TUMBLE + 3u) {                         /* (done: the sheet over it again) */
+        dice.frame = 0xFF;
+        ui.force = 1;
+        return;
+    }
+    dice.frame = (uint8_t)f;
+    r = gen_stream(dice.n * 31u + (f < DICE_TUMBLE ? f : DICE_TUMBLE));
+    cv_begin(88, 44, MO_BG);
+    mo_box(0, 0, 44, 22, MO_INK);
+    for (i = 0; i < 2; i++) {
+        uint32_t g = f < DICE_TUMBLE ? f : DICE_TUMBLE - 1u;
+        int32_t x = 4 + i * 21 + (int32_t)(DICE_TUMBLE - 1u - g) * (i ? 1 : -1) / 3,
+                hop = f < DICE_TUMBLE ? HOP[(g + (uint32_t)i * 3u) % DICE_TUMBLE] : 0;   /* (landed: side by side) */
+        mo_die(x, 5 - hop / 2, r >> (i * 8), f < DICE_TUMBLE && ((f + (uint32_t)i) & 1u));
+    }
+    cv_blit((uint32_t)x0 * 2u, (uint32_t)y0 * 2u);
+}
+#endif
+
 /* what the page shows: drawn again only when it changes */
 static uint32_t mo_hold_sig(void)
 {
