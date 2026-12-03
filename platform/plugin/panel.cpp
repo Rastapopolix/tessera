@@ -2795,6 +2795,8 @@ namespace
 {
 const int CTX_W = 230, CTX_RH = 28, CTX_IN = 12, CTX_GAP = 24;   // (J1: a row's text CTX_IN in from the card's edge,
                                                                 // its key as far in from the other, CTX_GAP between)
+const int CTX_SEP = 6;   // (J2: a group's line takes CTX_SEP more: 2 px of dots, 3 px clear either side of them past
+                         // the 2 px under a row's bar)
 }
 void Panel::ctx_open(int kind, int x, int y)
 {
@@ -2834,6 +2836,10 @@ void Panel::ctx_open(int kind, int x, int y)
         ctx_row.insert(ctx_row.begin(), t);
         ctx_key.insert(ctx_key.begin(), "");
     }
+    // (J2) the groups: HELP DEFAULT | COPY PASTE | RANDOM TYPE LOCK | DICE PUT BACK; T3 | SOUNDS | COPY PASTE PASTE SOUND
+    // | MOVE UP MOVE DOWN | MUTATE PUT BACK; SECTION A | AUTO | DROP THIS SECTION | the PIECE forms
+    ctx_sep = kind == CTX_VALUE ? std::vector<int>{1, 3, 6} : kind == CTX_GRID ? std::vector<int>{0, 1, 2}
+                                                                               : std::vector<int>{0, 1, 4, 6};
     drop_on = drop_req = false;   // (a word value's list: shut)
     ctx_w = CTX_W;   // (J1: wide enough for the longest row and the longest key, a gap between)
     {
@@ -2845,7 +2851,7 @@ void Panel::ctx_open(int kind, int x, int y)
         }
         if (kw) ctx_w = std::max(ctx_w, CTX_IN + tw + CTX_GAP + kw + CTX_IN);
     }
-    int h = (int)ctx_row.size() * CTX_RH + 8;
+    int h = (int)ctx_row.size() * CTX_RH + (int)ctx_sep.size() * CTX_SEP + 8;
     ctx_x = x + ctx_w > width() - 8 ? width() - 8 - ctx_w : x;
     ctx_y = y + h > H - 8 ? H - 8 - h : y;
     ctx_kind = kind;
@@ -2853,10 +2859,19 @@ void Panel::ctx_open(int kind, int x, int y)
     drag = NONE;
     input.changed = true;
 }
+int Panel::ctx_top(int r) const
+{
+    int n = 0;
+    for (int s : ctx_sep) n += s < r;
+    return ctx_y + 4 + r * CTX_RH + n * CTX_SEP;
+}
+int Panel::ctx_row_mid(int r) const { return ctx_top(r) + CTX_RH / 2 - 1; }
 int Panel::ctx_row_at(int x, int y) const
 {
     if (!ctx_kind || x < ctx_x || x >= ctx_x + ctx_w || y < ctx_y + 4) return -1;
-    int r = (y - ctx_y - 4) / CTX_RH;
+    int r = -1;
+    for (int i = 0; i < (int)ctx_row.size(); i++)   // (a group's line: no row)
+        if (y >= ctx_top(i) && y < ctx_top(i) + CTX_RH) r = i;
     if (r < 0 || r >= (int)ctx_row.size()) return -1;
     if ((ctx_kind == CTX_TRACK || ctx_kind == CTX_GRID) && r == 0) return -1;   // (the track's number, the letter: no job)
     if (ctx_kind == CTX_GRID) return r;
@@ -2866,7 +2881,7 @@ int Panel::ctx_row_at(int x, int y) const
 }
 bool Panel::ctx_row_on(int r) const
 {
-    return ctx_kind && r >= 0 && r < (int)ctx_row.size() && ctx_row_at(ctx_x + 4, ctx_y + 4 + r * CTX_RH + 2) == r;
+    return ctx_kind && r >= 0 && r < (int)ctx_row.size() && ctx_row_at(ctx_x + 4, ctx_top(r) + 2) == r;
 }
 void Panel::ctx_do(int r)
 {
@@ -2915,13 +2930,15 @@ void Panel::ctx_draw(uint32_t *px)
 {
     Canvas c{px, width()};
     const uint32_t YEL = ink_hot, WORD = ink_word, DIM = ink_dim, BLACK = ink_card;
-    int h = (int)ctx_row.size() * CTX_RH + 8;
+    int h = (int)ctx_row.size() * CTX_RH + (int)ctx_sep.size() * CTX_SEP + 8;
     c.box(ctx_x, ctx_y, ctx_w, h, BLACK);
     c.box(ctx_x, ctx_y, ctx_w, 2, YEL), c.box(ctx_x, ctx_y + h - 2, ctx_w, 2, YEL);
     c.box(ctx_x, ctx_y, 2, h, YEL), c.box(ctx_x + ctx_w - 2, ctx_y, 2, h, YEL);
     for (int r = 0; r < (int)ctx_row.size(); r++)
     {
-        int y = ctx_y + 4 + r * CTX_RH;
+        int y = ctx_top(r);
+        if (std::find(ctx_sep.begin(), ctx_sep.end(), r) != ctx_sep.end() && r + 1 < (int)ctx_row.size())
+            dotted(c, ctx_x + 8, ctx_x + ctx_w - 8, y + CTX_RH + 1, DIM);   // (J2: the group ends here)
         bool head = (ctx_kind == CTX_TRACK || ctx_kind == CTX_GRID) && r == 0, off = !head && ctx_row_at(ctx_x + 4, y + 4) < 0;
         if (r == ctx_hover && !off && !head) c.box(ctx_x + 4, y, ctx_w - 8, CTX_RH - 2, YEL);
         c.ptext(ctx_x + CTX_IN, y + 7, ctx_row[r].c_str(), 2, head ? YEL : off ? DIM : r == ctx_hover ? BLACK : WORD);
