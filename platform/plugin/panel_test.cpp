@@ -1864,6 +1864,42 @@ int main(int argc, char **argv)
             CHECK(!q.map_shown() && v.map_sec == TESS_SEC_PIECE && !std::strcmp(v.map_name[TESS_SEC_PIECE][v.map_at], "LANDSCAPE"),
                   "LANDSCAPE clicked: its page, the map shut (%d %d)", v.map_sec, v.map_at);
             CHECK(q.shortcut('M') && q.map_shown() && !q.key(0x01, true) && !q.map_shown(), "Esc shuts the map");
+            {   // J6: Ctrl+K the command palette: typed words filter pages, actions and tracks; Enter goes; FIND a sound
+                auto type = [&](const char *t) { for (; *t; t++) q.text((uint32_t)(unsigned char)*t); };
+                CHECK(q.shortcut('K') && q.pal_shown() && q.typing(), "J6: Ctrl+K opens the palette (the keys type into it)");
+                std::vector<std::string> all = q.pal_rows();
+                CHECK(all.size() > 20 && all[0] == "DICE THE PAGE", "J6: every action, track and page (%zu rows, %s first)",
+                      all.size(), all.empty() ? "-" : all[0].c_str());
+                type("land");
+                std::vector<std::string> r = q.pal_rows();
+                CHECK(!r.empty() && r[0] == "LANDSCAPE" && r.back() == "FIND SOUNDS: LAND",
+                      "J6: LAND: LANDSCAPE first, FIND SOUNDS last (%s .. %s)", r.empty() ? "-" : r[0].c_str(),
+                      r.empty() ? "-" : r.back().c_str());
+                frames(1);
+                if (!out.empty()) ppm(out + "/36_palette.ppm", px);
+                CHECK(q.key(0x1C, true) && !q.pal_shown(), "J6: Enter goes, the palette shut");
+                run(q, 0.3);
+                frames(1);
+                CHECK(v.map_sec == TESS_SEC_PIECE && !std::strcmp(v.map_name[TESS_SEC_PIECE][v.map_at], "LANDSCAPE"),
+                      "J6: LANDSCAPE shown (%d %d)", v.map_sec, v.map_at);
+                q.shortcut('K');
+                type("t2");
+                r = q.pal_rows();
+                CHECK(!r.empty() && r[0] == "T2", "J6: T2 typed: the track first (%s)", r.empty() ? "-" : r[0].c_str());
+                q.text(TESS_TEXT_BACK), q.text(TESS_TEXT_BACK);
+                type("mutate");
+                r = q.pal_rows();
+                CHECK(r.size() == 2 && r[0].rfind("MUTATE T", 0) == 0, "J6: MUTATE typed: MUTATE and FIND (%zu)", r.size());
+                q.key(Panel::KEY_DOWN, true), q.key(Panel::KEY_DOWN, false);
+                CHECK(q.pal_lit() == 1, "J6: Down lights the next row (%d)", q.pal_lit());
+                q.text(TESS_TEXT_CANCEL);
+                CHECK(!q.pal_shown() && !q.typing(), "J6: Esc shuts it, nothing done");
+                q.shortcut('K');
+                type("qqzz");
+                r = q.pal_rows();
+                CHECK(r.size() == 1 && r[0] == "FIND SOUNDS: QQZZ", "J6: nothing by that name: FIND only (%zu)", r.size());
+                CHECK(q.shortcut('K') && !q.pal_shown(), "J6: Ctrl+K again shuts it");
+            }
             {   // the map's keys (G11 x G12): the first arrow lights the shown page, Up the one above it, Enter goes there
                 const int was = v.map_at;
                 CHECK(q.shortcut('M') && q.map_shown(), "Ctrl+M: the map again");

@@ -3495,7 +3495,7 @@ void Panel::draw_pal(uint32_t *px)
     c.box(fx, fy, fw, 1, DIM), c.box(fx, fy + fh - 1, fw, 1, DIM), c.box(fx, fy, 1, fh, DIM), c.box(fx + fw - 1, fy, 1, fh, DIM);
     c.ptext(fx + 6, fy + 4, pal_text.c_str(), 2, WORD);
     const int tx = fx + 6 + (pal_text.empty() ? -2 : Canvas::ptext_w(pal_text.c_str(), 2));
-    c.box(tx + 2, fy + 4, 2, 14, YEL);
+    c.box(tx + 4, fy + 4, 2, 14, YEL);   // (2 px of black between the text and the caret)
     if (pal_text.empty()) c.ptext(fx + 14, fy + 4, "TYPE A PAGE, AN ACTION, A TRACK OR A SOUND", 2, DIM);
     pal_rects.clear();
     if (!n) c.ptext(x + 14, y + PAL_HEAD + 6, "NOTHING BY THAT NAME", 2, DIM);
