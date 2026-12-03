@@ -1231,6 +1231,8 @@ static void mo_roll_tick(uint32_t n)
 static void midi_out_on(const track_t *t, uint32_t note, uint32_t vel)
 {
 #if TESSERA_MIDI_ONLY
+    if (seq_sub_swell >> (trk_index(t) % NTRK) & 1u)   /* (SWELL: a ratchet's first hit, seq_sub.c) */
+        vel = vel * 30u / 100u ? vel * 30u / 100u : 1u;
     if (trk_index(t) % NTRK == song.sel % NTRK && vel) {   /* (ROLL: the selected track's last step kept; rolling, its
                                                          * own notes held back) */
         if (mo_roll.rate && mo_roll.trk == song.sel % NTRK) return;
