@@ -541,11 +541,15 @@ static void mfx_purge(uint32_t k)
 /* mix_block, each block after its notes: STRUM's spread, then the time on and what is due out */
 static void mo_prog_tick(uint32_t k, uint32_t ch), scene_tick(void);   /* (scene.c) */
 static uint16_t tm_blocks;                              /* the blocks played (mfx_tick, tm_mod_tick) */
+#if TESSERA_MIDI_ONLY
+static void mo_roll_tick(uint32_t n);                   /* (ROLL, below) */
+#endif
 static void mfx_tick(uint32_t n)
 {
     uint32_t k, i, j;
 #if TESSERA_MIDI_ONLY
     if (mo_owed_n | mo_owed_ano) mo_owed_drain();      /* (the offs owed first) */
+    mo_roll_tick(n);
 #else
     tm_blocks++;
     for (k = 0; k < TESSERA_TRACKS && settings_midi_out != MIDI_OUT_OFF; k++)   /* (an EXT track's PROGRAM: tm_mod_tick's
@@ -1181,9 +1185,59 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
 }
 #endif
 
+#if TESSERA_MIDI_ONLY
+/* GLO + D5 / E5 held (ui_layer.c layer_keys): ROLL, OXI's beat repeat. The selected track's last step (its notes, up to
+ * 4, from one block) goes out again every 1/16 (D5) or 1/32 (E5), each half that long, from the press until let go;
+ * the track's own sequenced notes are held back meanwhile, so it plays on underneath and comes back in place */
+static struct { uint8_t note[4], vel[4], n; uint32_t at; } mo_last;   /* the selected track's last step */
+static struct { uint8_t trk, rate, n, sent, note[4], vel[4]; uint32_t t; } mo_roll;
+static void mo_roll_send(uint32_t on)
+{
+    const track_t *t = &trk[mo_roll.trk % NTRK];
+    for (uint32_t i = 0; i < mo_roll.n; i++) midi_out_note(t, mo_roll.note[i], on ? mo_roll.vel[i] : 0u);
+    mo_roll.sent = (uint8_t)on;
+}
+static void mo_roll_set(uint32_t rate)                  /* 0 let go, 1 1/16, 2 1/32 */
+{
+    if (rate == mo_roll.rate) return;
+    if (!rate) {
+        if (mo_roll.sent) mo_roll_send(0);
+        mo_roll.rate = 0;
+        return;
+    }
+    if (!mo_roll.rate) {                                /* (pressed: the last step, now) */
+        mo_roll.trk = (uint8_t)(song.sel % NTRK);
+        mo_roll.n = mo_last.n;
+        memcpy(mo_roll.note, mo_last.note, sizeof mo_roll.note);
+        memcpy(mo_roll.vel, mo_last.vel, sizeof mo_roll.vel);
+        mo_roll.t = 0xFFFFFFFFu;
+    }
+    mo_roll.rate = (uint8_t)rate;
+}
+static void mo_roll_tick(uint32_t n)
+{
+    uint32_t per = beat_samples() >> (mo_roll.rate + 1u);
+    if (!mo_roll.rate || !mo_roll.n || !per) return;
+    mo_roll.t = mo_roll.t == 0xFFFFFFFFu ? per : mo_roll.t + n;
+    if (mo_roll.sent && mo_roll.t >= per / 2u) mo_roll_send(0);
+    if (mo_roll.t >= per) {
+        mo_roll.t %= per;
+        mo_roll_send(1);
+    }
+}
+#endif
+
 /* voice.c trk_note_on / trk_note_off: the sequencer's notes (ALL) */
 static void midi_out_on(const track_t *t, uint32_t note, uint32_t vel)
 {
+#if TESSERA_MIDI_ONLY
+    if (trk_index(t) % NTRK == song.sel % NTRK && vel) {   /* (ROLL: the selected track's last step kept; rolling, its
+                                                         * own notes held back) */
+        if (mo_roll.rate && mo_roll.trk == song.sel % NTRK) return;
+        if (mo_last.at != mfx_now) mo_last.n = 0, mo_last.at = mfx_now;
+        if (mo_last.n < 4u) mo_last.note[mo_last.n] = (uint8_t)note, mo_last.vel[mo_last.n++] = (uint8_t)(vel > 127u ? 127u : vel);
+    }
+#endif
     if (midi_out_seq && settings_midi_out == MIDI_OUT_ALL && vel && !t->p[P_MUTE])
         midi_out_note(t, note, vel);
 }

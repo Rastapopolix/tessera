@@ -401,8 +401,12 @@ static void layer_keys(uint32_t keys)
     seq_fill = lys.fill != 0u;
 #if TESS_DUB
     lys.thr &= kb_layer;                                /* (D5 THROW, E5 THROW + REPEAT: the selected track, while held) */
+#if TESSERA_MIDI_ONLY
+    mo_roll_set(!lys.thr ? 0u : lys.thr >> 23 & 1u ? 2u : 1u);   /* (no echo bus: D5 ROLL 1/16, E5 1/32, midi_out.c) */
+#else
     dub_throw = lys.thr ? (uint8_t)(1u << song.sel % NTRK) : 0u;
     dub_throw_fb = (uint8_t)(lys.thr >> 23 & 1u);       /* (E5 is key 23, D5 key 21) */
+#endif
 #endif
     glo_hold_pass();
     for (k = 0; k < 27u; k++)
