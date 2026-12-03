@@ -1389,6 +1389,47 @@ int main(int argc, char **argv)
                   e.input.tzones.back().action == TESS_ZA_TURN,
               "the wheel on T4's level turns it");
         run(e, 0.1);
+        {   // J14: the rows' M S L and the header's, clicked on the panel (TRACKS at 568,52, 2 px a cell; the toggles' letters
+            // at cells 216, 224, 232; row k from cell 14 + 11 k)
+            auto cell = [](int cx, int cy, int &wx, int &wy) { wx = 568 + cx * 2 + 4, wy = 52 + cy * 2 + 4; };
+            auto click = [&](int cx, int cy) { int wx, wy; cell(cx, cy, wx, wy); e.down(wx, wy); e.up(wx, wy); run(e, 0.2); };
+            const int nt = (int)tess_core_tracks();
+            click(232, 2);                         // the header's L: every track LOCKed
+            CHECK(tess_core_locks(nullptr, 0) == 3u * (uint32_t)nt, "J14: the header's L clicked LOCKs all %d (%u)", nt,
+                  tess_core_locks(nullptr, 0) / 3u);
+            click(224, 14 + 11 * 1 + 2);           // T2's S
+            click(216, 14 + 11 * 4 + 2);           // T5's M
+            run(e, 0.3);
+            tess_core_view(&v);
+            tess_core_tracks_view(&t2, TESS_TRACKS_W, TESS_TRACKS_H);
+            e.draw(wide.data(), v, &t2);
+            if (!out.empty()) ppm(out + "/33_track_toggles.ppm", wide, Panel::W_EXPANDED);
+            int m5 = -1, s2 = -1, hl = -1;
+            for (uint32_t i = 0; i < t2.zone_count; i++)
+            {
+                const tess_zone_t &z = t2.zones[i];
+                if (z.kind == TESS_ZONE_MUTE && z.row == 4) m5 = !std::strcmp(z.value, "ON");
+                if (z.kind == TESS_ZONE_SOLO && z.row == 1) s2 = !std::strcmp(z.value, "ON");
+                if (z.kind == TESS_ZONE_TLOCK && z.row == -1) hl = !std::strcmp(z.value, "ON");
+            }
+            CHECK(m5 == 1 && s2 == 1 && hl == 1, "J14: T5 muted, T2 soloed, the header's L lit (%d %d %d)", m5, s2, hl);
+            int lit = 0;   // the header's L inverted: its bar in full ink round a black letter
+            for (int y = 2; y < 18; y++)
+                for (int x = 462; x < 476; x++) lit += t2.screen[y * TESS_TRACKS_W + x] != t2.screen[0];
+            CHECK(lit > 60 && lit < 14 * 16, "J14: the header's L drawn inverted (%d pixels of ink)", lit);
+            tess_core_transport(1);                // playing: bar.beat left of the header's M S L
+            run(e, 2.6);
+            tess_core_view(&v);
+            tess_core_tracks_view(&t2, TESS_TRACKS_W, TESS_TRACKS_H);
+            e.draw(wide.data(), v, &t2);
+            if (!out.empty()) ppm(out + "/33b_track_toggles_playing.ppm", wide, Panel::W_EXPANDED);
+            tess_core_transport(0);
+            run(e, 0.2);
+            click(232, 2);                         // and all back: none LOCKed, T2's S and T5's M off
+            click(224, 14 + 11 * 1 + 2);
+            click(216, 14 + 11 * 4 + 2);
+            CHECK(!tess_core_locks(nullptr, 0), "J14: the header's L again: none LOCKed");
+        }
         CHECK(!e.key(0x0F, true), "no bank switch in EXPANDED (Tab: nothing)");
         e.down(1396, 524);   // the top key, G5, at the right of the wide keybed
         CHECK(e.input.keys >> 26 & 1u, "the keys across the window: G5 at the right (%08X)", e.input.keys);

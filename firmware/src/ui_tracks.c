@@ -277,8 +277,10 @@ static void tracks_draw(int32_t w, int32_t h, uint32_t blink)
     fmt_int(b, song.g[G_BPM]);
     t2_text(b, 108, 2, MO_DIM);
     t2_zone(UZ_TEMPO, 98, 0, 30, 11, 0, "TEMPO", b);    /* (dragged, the wheel: the BPM, as the FM-1 screen's) */
-    if (song.playing) {                                 /* bar.beat (left of the header's M S L, J14) */
-        fmt_int(b, (int32_t)bar_n + 1);
+    if (song.playing) {                                 /* BAR bar.beat (TRACKS: the number alone, left of the
+                                                         * header's M S L, J14) */
+        str_cpy(b, mixer ? "BAR " : "", sizeof b);
+        fmt_int(b + str_len(b), (int32_t)bar_n + 1);
         k = str_len(b);
         b[k++] = '.', b[k++] = (char)('1' + beat_n % 4u), b[k] = 0;
         t2_textr(b, mixer ? 236 : 212, 2, MO_DIM);
