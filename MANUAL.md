@@ -3159,6 +3159,7 @@ AUDIO CLICK.
 | **MODS** | Only the destinations that do something over MIDI; ENV and LFO work as sources |
 | MENU > NOTES OUT | ALL by default: the sequencer's notes go out, not only the keys |
 | PATTERNS, OCT+ held | **Change on**: a pattern you pick while playing starts at the end of the loop (LOOP, as always), on the next bar line (BAR) or on the next phrase line (PHRASE, FORM's PHRASE length), counted from PLAY. Kept with the device |
+| NOTES / PATTERN, OCT+ held | **Dice** rolls a new line: each step of LEN plays at the density (KNOB 2), a note of the track's scale inside **Dice range** octaves round C4; on a drum track the selected lane's hits. Hold EDIT to undo it |
 | TIMING SHAPE | Two more: **SWELL** and **FADE** space a ratchet's hits evenly, each one louder (from 30 % of the step's velocity) or softer (down to 30 %): rolls that build or die away |
 
 **HOME KNOBS** (MENU): each of HOME's four knobs sends a CC, plays one of the track's own controls (GEN A to C, GATE)

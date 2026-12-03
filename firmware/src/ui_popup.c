@@ -236,9 +236,17 @@ static void nt_swing(int32_t s)
     {"Direction", nt_dir_v, nt_dir, 0, 0}, \
     {"Accum limit", nt_acclim_v, nt_acclim, 0, 0}, {"Accum mode", nt_accmode_v, nt_accmode, 0, 0}, \
     {"Swing", nt_swing_v, nt_swing, 0, 0}, {"Clear pattern", 0, 0, 0, CF_CLEAR_SEQ}, {"Clear motion", 0, 0, 0, CF_CLEAR_MOTION}
+#if TESSERA_MIDI_ONLY                                   /* (DICE: KNOB 2 its density / octaves, OCT+ rolls) */
+#define SHEET_DICE {"Dice", seqt_dens_v, seqt_dens_turn, seqt_dice, 0},
+#define SHEET_DICE_OCT {"Dice range", seqt_oct_v, seqt_oct_turn, seqt_dice, 0},
+#else
+#define SHEET_DICE
+#define SHEET_DICE_OCT
+#endif
 static const sheet_row_t SHEET_PATTERN[] = {{"Quantize",nt_quantize_v,nt_quantize_grid,nt_quantize,0},
-    {"Snap to scale", 0, 0, seqt_snap, 0}, SHEET_PATTERN_ROWS};
-static const sheet_row_t SHEET_PATTERN_KIT[] = {{"Quantize",nt_quantize_v,nt_quantize_grid,nt_quantize,0}, SHEET_PATTERN_ROWS};
+    {"Snap to scale", 0, 0, seqt_snap, 0}, SHEET_DICE SHEET_DICE_OCT SHEET_PATTERN_ROWS};
+static const sheet_row_t SHEET_PATTERN_KIT[] = {{"Quantize",nt_quantize_v,nt_quantize_grid,nt_quantize,0}, SHEET_DICE
+    SHEET_PATTERN_ROWS};
 /* PATTERNS' (OCT+): the selected track's pattern; Copy to: its place picked on the grid (ui_patterns.c). Tessera MIDI:
  * Change on, when a pattern picked while playing starts (seq.c settings_pat_q, the device's: KNOB 2 / OCT+ turn it) */
 #if TESSERA_MIDI_ONLY
