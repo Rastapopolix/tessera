@@ -1,3 +1,4 @@
+<!-- Draft for the first Tessera MIDI release (was RELEASE_3.8.md, the joint release dropped 2026-12-03: Tessera Synth shipped as 3.7.7 and Tessera MIDI gets its own version numbers). Rename to docs/RELEASE_<version>.md when it is cut; the Tessera Synth parts below already shipped in 3.7.7. -->
 **Tessera 3.8** follows [Tessera 3.7.6](https://github.com/Rastapopolix/tessera/releases/tag/v3.7.6) and comes in two builds: the standard one you know, and **Tessera MIDI**, a new build that turns the FM-1 into a sequencer for your other gear. Same version, same projects, one installer. Everything in the [3.7](https://github.com/Rastapopolix/tessera/releases/tag/v3.7) to [3.7.6](https://github.com/Rastapopolix/tessera/releases/tag/v3.7.6) notes still applies.
 
 ### 🎛️ Tessera MIDI
