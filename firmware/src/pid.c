@@ -1209,7 +1209,8 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_FL_WHERE, "FLOURISH WHERE", "When the track plays its FLOURISH: on the last bar of every 2, 4 or 8 bars since "
                                       "PLAY, every time, so the piece stays a composition. OFF: never. TIMING sheet."),
     X_(TX_FL_WHAT, "FLOURISH WHAT", "The move, after whatever the generator or the steps play: DOUBLE each note twice "
-                                    "(drums a roll), DROP silent, ECHO the track thrown to the echo, OCTAVE an octave "
+                                    "(drums a roll), DROP silent, ECHO the track thrown to the echo (over MIDI: its notes "
+                                    "repeat, as FX > ECHO), OCTAVE an octave "
                                     "away (bass down, the rest up; drums a roll). Always in key. TIMING sheet."),
     X_(TX_FL_HEAT, "FLOURISH HEAT", "How much: 1 the bar's last step, 2 its last two, 3 the last two harder (a faster "
                                     "roll, ECHO with REPEAT lifted). TIMING sheet."),
