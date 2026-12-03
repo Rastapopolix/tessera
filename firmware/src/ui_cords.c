@@ -38,12 +38,14 @@ static void cu_adopt(void)
 #endif
 #define CU_NPRJ0 (CS_EOC - CS_ENERGY)                  /* the project's sources: ENERGY .. BUS B, */
 #define CU_NPRJ1 (CU_NPRJ0 + (TESS_BUS_CD ? 2u : 0u))   /* .. then BUS C, BUS D, */
-#define CU_NPRJ (CU_NPRJ1 + (TESSERA_MIDI_ONLY ? 3u : TESS_MIDI_FX ? 1u : 0u))   /* .. then CROW 1, CROW 2, XFADE (Tessera
-                                                         * MIDI; Cosmati, the Daisy: XFADE alone) */
+#define CU_NPRJ (CU_NPRJ1 + (TESSERA_MIDI_ONLY ? 6u : TESS_MIDI_FX ? 1u : 0u))   /* .. then CROW 1, CROW 2, XFADE, SECTION,
+                                                         * PHRASE, PIECE (Tessera MIDI; Cosmati, the Daisy: XFADE alone) */
 #if TESSERA_MIDI_ONLY
 #define CU_XF0 CS_CROW1                                 /* (the first of them) */
+#define CU_XF1 CS_PIECE                                 /* (the last) */
 #else
 #define CU_XF0 CS_XFADE
+#define CU_XF1 CS_XFADE
 #endif
 #define CU_NSRC (1u + NTRK * CU_SPT + CU_NPRJ)          /* KNOB 1's list: --, track by track from the selected
                                                          * one on (T3: T3, T4, T1, T2), then the project's
@@ -161,7 +163,7 @@ static uint32_t cu_src_of(const cord_t *c)
                               : c->src >= CS_BUSC && c->src <= CS_BUSD ? 1u + NTRK * CU_SPT + CU_NPRJ0 + (c->src - CS_BUSC)
 #endif
 #if TESS_MIDI_FX
-                              : c->src >= CU_XF0 && c->src <= CS_XFADE ? 1u + NTRK * CU_SPT + CU_NPRJ1 + (c->src - CU_XF0)
+                              : c->src >= CU_XF0 && c->src <= CU_XF1 ? 1u + NTRK * CU_SPT + CU_NPRJ1 + (c->src - CU_XF0)
 #endif
                               : 1u + NTRK * CU_SPT + c->src - CS_ENERGY;
 }
