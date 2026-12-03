@@ -48,13 +48,27 @@ struct CoreDirect
     decltype(&tess_core_param_at) param_at = tess_core_param_at;
     decltype(&tess_core_param_text) param_text = tess_core_param_text;
     decltype(&tess_core_param_set) param_set = tess_core_param_set;
+    decltype(&tess_core_track) track = tess_core_track;   // (samples 1c: a pad's card)
+    decltype(&tess_core_lane_at) lane_at = tess_core_lane_at;
+    decltype(&tess_core_pad_get) pad_get = tess_core_pad_get;
+    decltype(&tess_core_pad_set) pad_set = tess_core_pad_set;
 };
+static std::string pad_title;   // (the last pad card's title, as gui.h gets it)
 static void props_tick(Panel &p)   // as the window's tick (gui.h gui_props_tick): the card's rows read, or its changes set
 {
     int track = 0;
     std::vector<Panel::PropRow> rows;
     int w = p.take_props_request(track, rows);
-    if (w == Panel::PROPS_READ)
+    if (w == Panel::PROPS_PAD_READ)
+    {
+        int sx, sy, pad = -1;
+        p.props_pad_place(sx, sy);
+        if (!Panel::pad_props_read(CoreDirect{}, sx, sy, track, pad, rows, pad_title)) rows.clear();
+        p.props_show_pad(track, pad, pad_title, rows);
+    }
+    else if (w == Panel::PROPS_APPLY && p.props_pad() >= 0)
+        Panel::pad_props_apply(CoreDirect{}, track, p.props_pad(), rows);
+    else if (w == Panel::PROPS_READ)
     {
         Panel::props_read(CoreDirect{}, track, rows);
         p.props_show(rows);
@@ -2387,6 +2401,77 @@ int main(int argc, char **argv)
             run(q, 0.3);
         }
         press(1u << 6);   // HOME
+    }
+
+    {   // samples 1c: a right-click on a lane's name in a KIT USER track's GRID: that pad's card; OK sets it
+        Panel q;
+        q.set_shell(1);
+        tess_core_project_new();
+        run(q, 0.3);
+        int dt = -1;
+        tess_param_t in{};
+        for (uint32_t tr = 0; tr < tess_core_tracks() && dt < 0; tr++)
+            if (tess_core_param_info(0x6F, tr, &in) && in.min == 4) dt = (int)tr;
+        CHECK(dt >= 0, "1c: a DRUM track in a new project");
+        static int16_t sine[4410];
+        for (int i = 0; i < 4410; i++) sine[i] = (int16_t)(16000.0 * std::sin(i * 0.05));
+        int gz = -1;
+        if (dt >= 0)
+        {
+            tess_core_param_set(0x6F, (uint32_t)dt, 7);
+            tess_core_pad((uint32_t)dt, 0, sine, 4410, "SINE");
+            tess_core_track_select((uint32_t)dt);
+            for (int i = 0; i < 12 && gz < 0; i++)
+            {
+                tess_core_buttons(1u << 9), run(q, 0.05), tess_core_buttons(0), run(q, 0.2);   // (SEQ)
+                tess_core_view(&v);
+                q.draw(px.data(), v);
+                for (uint32_t k = 0; k < v.zone_count; k++)
+                    if (v.zones[k].kind == TESS_ZONE_ROLL && (v.zones[k].row & 0x4000)) gz = (int)k;
+            }
+        }
+        CHECK(gz >= 0, "1c: the DRUM track's GRID");
+        if (gz >= 0)
+        {
+            const tess_zone_t g = v.zones[gz];
+            const int nx = 292 + 8 + g.x - 6, ly = 44 + 8 + g.y;   // (left of the grid: the lanes' names)
+            int lane_y[8], seen = 0;
+            for (int yy = g.y; yy < g.y + g.h; yy++)
+            {
+                int l = tess_core_lane_at(10, yy);
+                if (l >= 0 && !(seen >> l & 1)) lane_y[l] = 44 + 8 + yy + 4, seen |= 1 << l;
+            }
+            (void)ly;
+            CHECK(seen == 0xFF, "1c: every lane found down the grid (%02X)", seen);
+            CHECK(q.latch(nx, lane_y[0]), "1c: a right-click on KICK's name is taken");
+            props_tick(q);
+            std::vector<Panel::PropRow> pr = q.props_rows();
+            CHECK(q.props_shown() && q.props_pad() == 0 && pr.size() == 7 && pr[0].name == "TUNE" && pr[1].name == "LEVEL" &&
+                      pr[5].name == "CHOKE" && pad_title == "T" + std::to_string(dt + 1) + " KICK",
+                  "1c: KICK's card: TUNE .. REVERSE (%zu rows, %s)", pr.size(), pad_title.c_str());
+            q.draw(px.data(), v);
+            if (!out.empty()) ppm(out + "/40_pad_card.ppm", px);
+            const int lv0 = tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_LEVEL);
+            q.key(Panel::KEY_DOWN, true), q.key(Panel::KEY_DOWN, false);   // LEVEL
+            for (int i = 0; i < 3; i++) q.key(Panel::KEY_LEFT, true), q.key(Panel::KEY_LEFT, false);
+            CHECK(tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_LEVEL) == lv0, "1c: the card only, the pad not yet");
+            q.key(0x1C, true), q.key(0x1C, false);   // Enter: OK
+            props_tick(q);
+            CHECK(!q.props_shown() && tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_LEVEL) == lv0 - 3,
+                  "1c: OK: KICK's LEVEL set (%d, was %d)", tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_LEVEL), lv0);
+            CHECK(q.latch(nx, lane_y[4]), "1c: HAT O's name");
+            props_tick(q);
+            CHECK(q.props_shown() && q.props_pad() == 4 && q.props_rows()[5].v == 1, "1c: HAT O's card, CHOKE A (%s)",
+                  pad_title.c_str());
+            q.key(0x01, true), q.key(0x01, false);   // Esc: CANCEL
+            props_tick(q);
+            tess_core_param_set(0x6F, (uint32_t)dt, 4);   // 808: no card
+            run(q, 0.2);
+            CHECK(q.latch(nx, lane_y[0]), "1c: 808's KICK name: taken");
+            props_tick(q);
+            CHECK(!q.props_shown() && pad_title == "PADS: KIT USER ONLY", "1c: ..no card, why (%s)", pad_title.c_str());
+            tess_core_pad((uint32_t)dt, 0, nullptr, 0, nullptr);
+        }
     }
 
     std::printf(fails ? "panel test: %d FAILED\n" : "panel test: ok\n", fails);

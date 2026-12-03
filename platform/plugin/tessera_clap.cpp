@@ -399,6 +399,21 @@ struct Tessera : GuiLink
         Panel::props_read(*core, track, rows);
         return !rows.empty();
     }
+    bool pad_props(int &track, int &pad, int sx, int sy, std::vector<Panel::PropRow> &rows, std::string &title,
+                   bool apply) override
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        if (!core) return false;
+        if (apply)
+        {
+            title = "T" + std::to_string(track + 1) + " PAD";
+            return Panel::pad_props_apply(*core, track, pad, rows) > 0;
+        }
+        if (!Panel::pad_props_read(*core, sx, sy, track, pad, rows, title)) return false;
+        const std::string &n = track >= 0 && track < 8 ? pad_name[track][pad] : std::string();
+        title += ": " + (pad_data[track][pad] && !n.empty() ? n : std::string("EMPTY"));
+        return true;
+    }
     std::string gen_recall(int dir) override;
     void gen_pick(int style, int variation) override;
     Panel::GenState gen_state() override;
@@ -426,6 +441,7 @@ struct Tessera : GuiLink
     /* user samples (step 1b): the pads' data this instance's core plays (core_lock: set with tess_core_pad, let go
      * after it), loaded by a thread of their own, one drop at a time */
     samples::Data pad_data[8][samples::LANES];
+    std::string pad_name[8][samples::LANES];   // (core_lock: each pad's file's name, upper case, as on the card)
     std::thread loader;
     std::atomic<bool> loading{false};
     std::string drop_samples(int track, int sx, int sy, const std::vector<std::string> &paths) override;
@@ -770,6 +786,7 @@ void Tessera::load_pads(int track, int lane, const std::vector<std::string> &fil
                 core->pad((uint32_t)track, (uint32_t)l, got[l]->data(), (uint32_t)got[l]->size(), name.c_str());
                 old[l] = std::move(pad_data[track][l]);
                 pad_data[track][l] = got[l];
+                pad_name[track][l] = name;
             }
     }   // (old: let go here, the core no longer reads it)
     std::string msg;
@@ -794,7 +811,7 @@ void Tessera::pads_clear()
     for (uint32_t tr = 0; tr < 8; tr++)
         for (uint32_t l = 0; l < samples::LANES; l++)
             if (pad_data[tr][l])
-                core->pad(tr, l, nullptr, 0, ""), pad_data[tr][l].reset();
+                core->pad(tr, l, nullptr, 0, ""), pad_data[tr][l].reset(), pad_name[tr][l].clear();
 }
 
 // TRACK's copy: one for every Cosmati in this process (a track copied in one pastes into another; the copies are the

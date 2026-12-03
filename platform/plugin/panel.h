@@ -204,7 +204,7 @@ class Panel
      * window only */
     struct PropRow { std::string name; uint32_t pid = 0; int32_t now = 0, v = 0, min = 0, max = 0; bool adv = false;
                      std::vector<std::string> text; };   // (text: each value's, min..max, as the screen shows it)
-    enum { PROPS_NONE, PROPS_READ, PROPS_APPLY };
+    enum { PROPS_NONE, PROPS_READ, PROPS_APPLY, PROPS_PAD_READ };
     template <class Core>
     static void props_read(const Core &core, int track, std::vector<PropRow> &rows)
     {
@@ -245,6 +245,52 @@ class Panel
             if (r.v != r.now) n += core.param_set(r.pid, (uint32_t)track, r.v) != 0;
         return n;
     }
+    /* a pad's card (user samples, step 1c): a right-click on a lane's name in a KIT USER track's GRID asks for it
+     * (PROPS_PAD_READ, the place on the screen: props_pad_place); the window's tick reads the pad's settings
+     * (pad_props_read: the selected track, the lane at the place) and answers props_show_pad; OK sets the changed ones
+     * (PROPS_APPLY with props_pad() >= 0: pad_props_apply). Rows' pid: tess_core.h's TESS_PAD_* */
+    template <class Core>
+    static bool pad_props_read(const Core &core, int sx, int sy, int &track, int &pad, std::vector<PropRow> &rows,
+                               std::string &title)
+    {
+        static const char *const LANE[8] = {"KICK", "SNARE", "CLAP", "HAT C", "HAT O", "TOM", "RIM", "BELL"};
+        rows.clear(), title.clear();
+        track = (int)core.track(), pad = -1;
+        tess_param_t in{};
+        if (!(core.param_info(0x6F, (uint32_t)track, &in) && in.min == 4))   // (0x6F: P_E0, a DRUM track's KIT, 808 4)
+            return false;
+        pad = (int)core.lane_at(sx, sy);
+        if (pad < 0 || pad > 7) return false;
+        if (core.param_get(0x6F, (uint32_t)track) != 7) { title = "PADS: KIT USER ONLY"; return false; }
+        title = "T" + std::to_string(track + 1) + " " + LANE[pad];
+        auto row = [&](const char *name, uint32_t which, int32_t lo, int32_t hi, auto word) {
+            PropRow r;
+            r.name = name, r.pid = which, r.min = lo, r.max = hi;
+            r.now = r.v = core.pad_get((uint32_t)track, (uint32_t)pad, which);
+            for (int32_t v = lo; v <= hi; v++) r.text.push_back(word(v));
+            rows.push_back(r);
+        };
+        auto num = [](int32_t v) { return std::to_string(v); };
+        row("TUNE", TESS_PAD_TUNE, -24, 24, [](int32_t v) { return v > 0 ? "+" + std::to_string(v) : std::to_string(v); });
+        row("LEVEL", TESS_PAD_LEVEL, 0, 127, num);
+        row("DECAY", TESS_PAD_DECAY, 0, 127, [](int32_t v) { return v == 127 ? std::string("END") : std::to_string(v); });
+        row("START", TESS_PAD_START, 0, 100, [](int32_t v) { return std::to_string(v) + "%"; });
+        row("VELOCITY", TESS_PAD_VEL, 0, 127, num);
+        row("CHOKE", TESS_PAD_CHOKE, 0, 2, [](int32_t v) { return std::string(v == 1 ? "A" : v == 2 ? "B" : "OFF"); });
+        row("REVERSE", TESS_PAD_REV, 0, 1, [](int32_t v) { return std::string(v ? "ON" : "OFF"); });
+        return true;
+    }
+    template <class Core>
+    static int pad_props_apply(const Core &core, int track, int pad, const std::vector<PropRow> &rows)   // (how many)
+    {
+        int n = 0;
+        for (const PropRow &r : rows)
+            if (r.v != r.now) n += core.pad_set((uint32_t)track, (uint32_t)pad, r.pid, r.v) == 0;
+        return n;
+    }
+    void props_pad_place(int &sx, int &sy) const { sx = props_sx, sy = props_sy; }
+    int props_pad() const { return props_pad_; }
+    void props_show_pad(int track, int pad, const std::string &title, const std::vector<PropRow> &rows);
     int take_props_request(int &track, std::vector<PropRow> &rows)
     {
         int w = props_req;
@@ -494,6 +540,8 @@ class Panel
   private:
     // (J12) the properties card: its rows, the lit one (props_row.size(): ADVANCED's fold), ADVANCED open, what to ask
     bool props_on = false, props_adv = false;
+    int props_pad_ = -1, props_sx = -1, props_sy = -1;   // (samples 1c: a pad's card, its pad; the place asked at)
+    std::string props_title;
     int props_req = PROPS_NONE, props_track = 0, props_sel = 0, props_x = 0, props_y = 0, props_w = 0, props_h = 0;
     std::vector<PropRow> props_row;
     std::vector<int> props_vis;   // (the rows shown, in order: props_row's index, -1 the ADVANCED fold)
