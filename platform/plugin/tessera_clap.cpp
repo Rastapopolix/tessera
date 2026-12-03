@@ -384,6 +384,15 @@ struct Tessera : GuiLink
         std::lock_guard<std::mutex> g(core_lock);
         return core && Panel::drop_words(*core, z, words, cur);
     }
+    // a track's properties card (Cosmati audit J12): its rows, or the changed ones set, under the core's lock
+    bool track_props(int track, std::vector<Panel::PropRow> &rows, bool apply) override
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        if (!core) return false;
+        if (apply) return Panel::props_apply(*core, track, rows) > 0;
+        Panel::props_read(*core, track, rows);
+        return !rows.empty();
+    }
     std::string gen_recall(int dir) override;
     void gen_pick(int style, int variation) override;
     Panel::GenState gen_state() override;

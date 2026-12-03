@@ -185,6 +185,67 @@ class Panel
         }
         return true;
     }
+    /* a track's properties card (Cosmati audit J12): its settings as aligned rows, the last few under an ADVANCED fold;
+     * changed on the card (the wheel, Left / Right), set together by OK, dropped by CANCEL or Esc. The panel can't ask
+     * the core: opening it, and OK, wait for the window's tick (take_props_request), which reads the rows (props_read,
+     * from the core under the instance's lock) or sets the changed ones (props_apply) and answers props_show. Mouse and
+     * window only */
+    struct PropRow { std::string name; uint32_t pid = 0; int32_t now = 0, v = 0, min = 0, max = 0; bool adv = false;
+                     std::vector<std::string> text; };   // (text: each value's, min..max, as the screen shows it)
+    enum { PROPS_NONE, PROPS_READ, PROPS_APPLY };
+    template <class Core>
+    static void props_read(const Core &core, int track, std::vector<PropRow> &rows)
+    {
+        static const char *const MAIN[] = {"LEVEL", "PAN", "MIDI OUT CHANNEL", "VOICE MODE", "GENERATOR MODE"},
+                                 *const ADV[] = {"TRANSPOSE", "PATTERN SWING", "PATTERN LENGTH", "PATTERN DIVISION", "GLIDE"};
+        rows.clear();
+        for (int pass = 0; pass < 2; pass++)
+            for (const char *want : pass ? ADV : MAIN)
+            {
+                if (!want) continue;
+                tess_param_t in{};
+                for (uint32_t n = 0; n < core.param_count(); n++)
+                {
+                    uint32_t pid = core.param_at(n, (uint32_t)track, &in);
+                    if (!in.name || std::strcmp(in.name, want) || !in.settable || !in.per_track || in.max - in.min > 255) continue;
+                    PropRow r;
+                    r.name = want, r.pid = pid, r.min = in.min, r.max = in.max, r.adv = pass == 1;
+                    r.now = r.v = core.param_get(pid, (uint32_t)track);
+                    for (int32_t v = in.min; v <= in.max; v++)
+                    {
+                        char t[24] = "";
+                        core.param_word(pid, (uint32_t)track, v, t, sizeof t);   // (whole words: LEGATO, not LEG)
+                        std::string w = t;
+                        while (!w.empty() && w.back() == ' ') w.pop_back();
+                        while (!w.empty() && w[0] == ' ') w.erase(0, 1);
+                        r.text.push_back(w.empty() ? std::to_string(v) : w);
+                    }
+                    rows.push_back(r);
+                    break;
+                }
+            }
+    }
+    template <class Core>
+    static int props_apply(const Core &core, int track, const std::vector<PropRow> &rows)   // (how many it set)
+    {
+        int n = 0;
+        for (const PropRow &r : rows)
+            if (r.v != r.now) n += core.param_set(r.pid, (uint32_t)track, r.v) != 0;
+        return n;
+    }
+    int take_props_request(int &track, std::vector<PropRow> &rows)
+    {
+        int w = props_req;
+        props_req = PROPS_NONE;
+        track = props_track;
+        if (w == PROPS_APPLY) rows = props_row;
+        return w;
+    }
+    void props_show(const std::vector<PropRow> &rows);   // (the rows read: the card shown; none: not)
+    void props_open_track(int track);                    // (asks for the rows: shown at the window's next tick)
+    bool props_shown() const { return props_on; }
+    std::vector<PropRow> props_rows() const { return props_on ? props_row : std::vector<PropRow>{}; }
+    int props_lit() const { return props_on ? props_sel : -1; }
     /* the standalone app (no DAW: tessera_clap.cpp's free-running host): Space plays and stops, Ctrl+O / Ctrl+S (Cmd on
      * a Mac) open and save; in a DAW those keys stay the DAW's */
     void set_standalone(bool on) { if (on != standalone_) { standalone_ = on; layout(); } }   // (PLAY's card)
@@ -371,6 +432,17 @@ class Panel
     int ctx_kind = 0, ctx_x = 0, ctx_y = 0, ctx_track = 0, ctx_hover = -1;   // (the right-click's menu: none, a value's, a track's)
     tess_zone_t ctx_zone = {};
     std::vector<std::string> ctx_row, ctx_key;
+    // (J12) the properties card: its rows, the lit one (props_row.size(): ADVANCED's fold), ADVANCED open, what to ask
+    bool props_on = false, props_adv = false;
+    int props_req = PROPS_NONE, props_track = 0, props_sel = 0, props_x = 0, props_y = 0, props_w = 0, props_h = 0;
+    std::vector<PropRow> props_row;
+    std::vector<int> props_vis;   // (the rows shown, in order: props_row's index, -1 the ADVANCED fold)
+    struct PropsHit { int x, y, w, h, what; };   // (what: a props_vis place, or -2 OK, -3 CANCEL)
+    std::vector<PropsHit> props_hits;
+    void props_layout();
+    void props_close(bool ok);
+    void props_step(int d);   // (the lit row's value d steps)
+    void draw_props(uint32_t *px);
     int ctx_w = 0;
     std::string clip_value;   // (COPY VALUE: the value as shown, PASTE VALUE types it)
     void ctx_open(int kind, int x, int y);

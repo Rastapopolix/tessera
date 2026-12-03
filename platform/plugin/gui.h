@@ -7,6 +7,7 @@
 #include <clap/clap.h>
 
 #include <memory>
+#include <cstdio>
 #include <string>
 
 #include "fm1_link.h"
@@ -79,6 +80,14 @@ struct GuiLink
     {
         (void)z, (void)cur;
         words.clear();
+        return false;
+    }
+    /* a track's properties card (Cosmati audit J12; on the host's main thread): apply false, the rows read (Panel::
+     * props_read); true, the changed ones set (Panel::props_apply), both from the core under the instance's lock */
+    virtual bool track_props(int track, std::vector<Panel::PropRow> &rows, bool apply)
+    {
+        (void)track, (void)apply;
+        rows.clear();
         return false;
     }
     /* a toast (Cosmati audit G9): what happened out of the window's view since its last tick (empty: nothing) */
@@ -164,9 +173,30 @@ inline void gui_drop_tick(Panel &panel, GuiLink *link)
 
 /* each window's tick: GENERATE's strip (its styles once; a press handed on, its answer shown; the state shown); TRACK's
  * picks handed on; a word value's list (gui_drop_tick) */
+/* each window's tick: a track's properties card asked for (J12): its rows read and shown, or its changes set */
+inline void gui_props_tick(Panel &panel, GuiLink *link)
+{
+    int track = 0;
+    std::vector<Panel::PropRow> rows;
+    int w = panel.take_props_request(track, rows);
+    if (w == Panel::PROPS_READ)
+    {
+        if (!link->track_props(track, rows, false))
+            rows.clear();
+        panel.props_show(rows);
+    }
+    else if (w == Panel::PROPS_APPLY && link->track_props(track, rows, true))
+    {
+        char said[24];
+        std::snprintf(said, sizeof said, "T%d CHANGED", track + 1);
+        panel.note(said);
+    }
+}
+
 inline void gui_gen_tick(Panel &panel, GuiLink *link)
 {
     gui_drop_tick(panel, link);
+    gui_props_tick(panel, link);
     if (!panel.gen_known())
     {
         panel.set_gen_styles(link->gen_styles());
