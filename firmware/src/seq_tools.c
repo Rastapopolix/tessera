@@ -286,3 +286,57 @@ static void seqt_snap(void)
     fmt_int(b, (int32_t)off);
     ui_say("SNAPPED ", b);
 }
+
+#if TESSERA_MIDI_ONLY
+/* -------------------------------------------------------------- DICE --- */
+/* DICE (Tessera MIDI, after the OXI One's pattern generator): a new written line in one press. Each of LEN's steps
+ * plays at DENSITY % (none drawn: step 1 does), a note of the track's scale from ROOT (SNAP TO SCALE's notes: a
+ * CHORD track's chord with QNT CHRD) inside RANGE octaves around octave 4; a DRUM track: the lane's hits. What was
+ * there goes (past LEN stays, hidden). One level EDIT held undoes, as EUCLID. Not saved */
+static struct { uint8_t dens, oct, frame; uint32_t n, t0; } dice = {50, 2, 0xFF, 0, 0};   /* the roll: t0 its start, frame
+                                                         * the last drawn, 0xFF none (ui_mono.c mo_dice) */
+static uint32_t dice_rnd(uint32_t k) { return gen_stream(TESS_ENTROPY() + dice.n * 0x9E3779B9u + k * 0x85EBCA6Bu); }
+static void seqt_dice_do(track_t *t)
+{
+    uint32_t len = step_pattern_len(t), pcs = seqt_snap_scale(t) & 0xFFFu, lo, span, i, x, any = 0, on;
+    lo = 60u + (uint32_t)clamp(t->p[P_ROOT], 0, 11) - 12u * (dice.oct / 2u);
+    span = 12u * dice.oct;
+    if (!pcs) pcs = 0xFFFu;
+    for (i = 0; i < len; i++) {
+        on = dice_rnd(2u * i) % 100u < dice.dens || (i + 1u == len && !any);
+        any |= on;
+        if (drum_track(t)) {
+            grid_hit(t, i, ui.lane, on);
+            continue;
+        }
+        step_clear(&t->step[i]);                        /* (every step of LEN written: no tie left over) */
+        if (!on)
+            continue;
+        for (x = dice_rnd(2u * i + 1u) % span; !((pcs >> ((lo + x) % 12u)) & 1u); x = (x + 1u) % span)
+            ;                                           /* (the next scale note up, round the range) */
+        t->step[i].time = ST_NOTE;
+        t->step[i].note[0] = (uint8_t)(lo + x);
+        t->step[i].n = 1;
+    }
+}
+static void seqt_dice(void)
+{
+    ui.note_copy = ui.note_move = 0;
+    if (chain_busy() || live_rec_sel()) {
+        ui_message("STOP TO EDIT");
+        return;
+    }
+    if (notes_have_recording(TSEL)) {                   /* (their steps are the recorded notes' view) */
+        ui_message("RECORDED NOTES");
+        return;
+    }
+    dice.n++;
+    seqt_load(TSEL, seqt_dice_do);
+    dice.t0 = fm1_ms, dice.frame = 0;
+    ui_message("DICED");
+}
+static void seqt_dens_v(char *b) { fmt_int(b, dice.dens); str_cpy(b + str_len(b), "% dense", 8); }
+static void seqt_dens_turn(int32_t s) { dice.dens = (uint8_t)clamp((int32_t)dice.dens + 5 * s, 5, 100); ui.force = 1; }
+static void seqt_oct_v(char *b) { fmt_int(b, dice.oct); str_cpy(b + str_len(b), dice.oct == 1u ? " octave" : " octaves", 9); }
+static void seqt_oct_turn(int32_t s) { dice.oct = (uint8_t)clamp((int32_t)dice.oct + s, 1, 4); ui.force = 1; }
+#endif
