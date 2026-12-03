@@ -20,6 +20,7 @@
 #include <cctype>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "tess_core.h"
 #include "sim_demos.h"   // (build/gen: SIM_DEMO_A, demos/still-tide.tsp)
@@ -115,7 +116,8 @@ static void tracks(const char *ppm)
     {
         uint32_t k = tv.zones[i].kind;
         rows += k == TESS_ZONE_TRACK;
-        ms += k == TESS_ZONE_MUTE || k == TESS_ZONE_SOLO || k == TESS_ZONE_LEVEL;
+        ms += (k == TESS_ZONE_MUTE || k == TESS_ZONE_SOLO || k == TESS_ZONE_LEVEL) && tv.zones[i].row >= 0;   // (J14:
+                                                                                          // the header's M S, row -1)
         if (k == TESS_ZONE_TRACK) seen_row = true;
         else if (seen_row) order = false;
     }
@@ -2032,6 +2034,120 @@ static void dice_mutate()   // G6: MUTATE nudges a track's sound, a LOCK keeps i
     CHECK(!tess_core_locks(nullptr, 0), "locks cleared");
 }
 
+static void track_toggles()   // J14: TRACKS rows' M S L toggles; the header's set all eight, again none; a LOCKed track
+{                             // left alone by MUTATE and DICE, its lock kept with the locks
+    tess_core_project_new();
+    run(50);
+    tess_core_locks_load(nullptr, 0);
+    tap(B_HOME);
+    run(20);
+    const int nt = (int)tess_core_tracks();
+    tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+    int l3 = tfind(TESS_ZONE_TLOCK, 2), hm = tfind(TESS_ZONE_MUTE, -1), hs = tfind(TESS_ZONE_SOLO, -1),
+        hl = tfind(TESS_ZONE_TLOCK, -1);
+    CHECK(l3 >= 0 && hm >= 0 && hs >= 0 && hl >= 0, "J14: a row's L, the header's M S L (%d %d %d %d)", l3, hm, hs, hl);
+    if (l3 < 0 || hm < 0 || hs < 0 || hl < 0) return;
+    int lr = 0;
+    for (uint32_t i = 0; i < tv.zone_count; i++) lr += tv.zones[i].kind == TESS_ZONE_TLOCK && tv.zones[i].row >= 0;
+    CHECK(lr == nt, "J14: an L a track (%d of %d)", lr, nt);
+    const tess_zone_t &m3 = tv.zones[tfind(TESS_ZONE_MUTE, 2)], &t3 = tv.zones[tfind(TESS_ZONE_TRACK, 2)],
+                      &zl = tv.zones[l3], &zh = tv.zones[hm];
+    CHECK(t3.x + t3.w <= m3.x && m3.x < zl.x && zh.x == m3.x && zh.y + zh.h <= m3.y,
+          "J14: the row ends before M; L right of M; the header's M over the rows' (%d+%d %d %d %d)", t3.x, t3.w, m3.x,
+          zl.x, zh.x);
+    tact(TESS_ZONE_TLOCK, 2, TESS_ZA_CLICK);
+    CHECK(tval(TESS_ZONE_TLOCK, 2) == "ON" && tval(TESS_ZONE_TLOCK, 1) == "OFF", "J14: L LOCKs T3 (%s)",
+          tval(TESS_ZONE_TLOCK, 2).c_str());
+    {   // MUTATE on the LOCKed track: nothing moves; the lock is in the locks' state, and comes back
+        const uint32_t atk = 1 /* P_ATK */;
+        int32_t a0 = tess_core_param_get(atk, 2);
+        tess_zone_t z{};
+        z.kind = TESS_ZONE_TRACK;
+        z.row = 2;
+        for (int i = 0; i < 4; i++) { tess_core_zone_do(&z, TESS_ZA_DICE, 30); run(5); }
+        CHECK(tess_core_param_get(atk, 2) == a0, "J14: MUTATE leaves a LOCKed track alone (%d)", tess_core_param_get(atk, 2));
+        uint8_t out[48];
+        uint32_t n = tess_core_locks(out, sizeof out);
+        CHECK(n == 3 && out[0] == 0xFF && out[1] == 0xFF && out[2] == 2, "J14: the track's lock saved with the locks (%u)", n);
+        tess_core_locks_load(nullptr, 0);
+        tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+        CHECK(tval(TESS_ZONE_TLOCK, 2) == "OFF", "J14: locks cleared, L off");
+        tess_core_locks_load(out, n);
+        tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+        CHECK(tval(TESS_ZONE_TLOCK, 2) == "ON", "J14: and loaded back, on");
+        z.row = 1;
+        int moved = 0;
+        for (int i = 0; i < 6; i++) { int32_t b = tess_core_param_get(atk, 1); tess_core_zone_do(&z, TESS_ZA_DICE, 30); run(5);
+                                      moved += tess_core_param_get(atk, 1) != b; }
+        CHECK(moved > 0, "J14: an unlocked track still MUTATEs (%d of 6)", moved);
+    }
+    tact(TESS_ZONE_TLOCK, 2, TESS_ZA_CLICK);
+    CHECK(tval(TESS_ZONE_TLOCK, 2) == "OFF", "J14: L again unlocks it");
+    // the header: all, again none (stopped: mutes at once)
+    tact(TESS_ZONE_MUTE, 4, TESS_ZA_CLICK);   // (one muted already: the header mutes the rest)
+    tact(TESS_ZONE_MUTE, -1, TESS_ZA_CLICK);
+    int on = 0;
+    for (int k = 0; k < nt; k++) on += tval(TESS_ZONE_MUTE, k) == "ON";
+    CHECK(on == nt && tval(TESS_ZONE_MUTE, -1) == "ON", "J14: the header's M mutes all (%d of %d, %s)", on, nt,
+          tval(TESS_ZONE_MUTE, -1).c_str());
+    tact(TESS_ZONE_MUTE, -1, TESS_ZA_CLICK);
+    on = 0;
+    for (int k = 0; k < nt; k++) on += tval(TESS_ZONE_MUTE, k) == "ON";
+    CHECK(on == 0 && tval(TESS_ZONE_MUTE, -1) == "OFF", "J14: again, none (%d)", on);
+    tact(TESS_ZONE_SOLO, -1, TESS_ZA_CLICK);
+    run(30);
+    tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+    on = 0;
+    for (int k = 0; k < nt; k++) on += tval(TESS_ZONE_SOLO, k) == "ON";
+    CHECK(on == nt, "J14: the header's S solos all, and they stay (%d of %d)", on, nt);
+    tact(TESS_ZONE_SOLO, -1, TESS_ZA_CLICK);
+    on = 0;
+    for (int k = 0; k < nt; k++) on += tval(TESS_ZONE_SOLO, k) == "ON";
+    CHECK(on == 0, "J14: again, none soloed (%d)", on);
+    tact(TESS_ZONE_TLOCK, -1, TESS_ZA_CLICK);
+    on = 0;
+    for (int k = 0; k < nt; k++) on += tval(TESS_ZONE_TLOCK, k) == "ON";
+    CHECK(on == nt && tess_core_locks(nullptr, 0) == 3u * (uint32_t)nt, "J14: the header's L LOCKs all (%d of %d)", on, nt);
+    auto snap = [&]() {
+        std::vector<int32_t> r;
+        for (int k = 0; k < nt; k++) for (uint32_t p = 1; p < 0x300; p++) r.push_back(tess_core_param_get(p, (uint32_t)k));
+        return r;
+    };
+    auto differ = [](const std::vector<int32_t> &x, const std::vector<int32_t> &y) {
+        int n = 0;
+        for (size_t i = 0; i < x.size(); i++) n += x[i] != y[i];
+        return n;
+    };
+    int knobs = 0;   // (a track's EDIT page with values to DICE: the first that has some)
+    for (int k = 0; k < nt && !knobs; k++)
+    {
+        tact(TESS_ZONE_TRACK, k, TESS_ZA_DOUBLE);
+        run(30);
+        tess_core_view(&v);
+        for (uint32_t i = 0; i < v.zone_count; i++)
+        {
+            uint32_t pid = 0, tr = 0;
+            tess_param_t in;
+            knobs += v.zones[i].kind == TESS_ZONE_KNOB && tess_core_zone_param(&v.zones[i], &pid, &tr) &&
+                     tess_core_param_info(pid, tr, &in) && in.per_track && in.settable && in.max > in.min;
+        }
+    }
+    CHECK(knobs > 0, "J14: an EDIT page with values to DICE (%d)", knobs);
+    std::vector<int32_t> s0 = snap();
+    tess_core_zone_do(nullptr, TESS_ZA_DICE, 0);
+    run(5);
+    CHECK(differ(s0, snap()) == 0, "J14: DICE leaves every LOCKed track alone (%d changed)", differ(s0, snap()));
+    tact(TESS_ZONE_TLOCK, -1, TESS_ZA_CLICK);
+    on = 0;
+    for (int k = 0; k < nt; k++) on += tval(TESS_ZONE_TLOCK, k) == "ON";
+    CHECK(on == 0 && !tess_core_locks(nullptr, 0), "J14: again, none LOCKed (%d)", on);
+    tess_core_zone_do(nullptr, TESS_ZA_DICE, 0);
+    run(5);
+    CHECK(differ(s0, snap()) > 0, "J14: unlocked, DICE rolls the page again (%d changed)", differ(s0, snap()));
+    tess_core_tracks_view(&tv, 128, 64);   // Andamento's screen: none of it
+    CHECK(tv.zone_count == 0, "J14: Andamento's 128 x 64 TRACKS has no zones (%u)", tv.zone_count);
+}
+
 static float loud(int blocks)   // the loudest sample over 10 ms blocks
 {
     float pk = 0;
@@ -2381,6 +2497,7 @@ int main(int argc, char **argv)
     macro_mods();
     scale_keys();
     dice_mutate();
+    track_toggles();
     audition_find();
     smap();
     chord_user();
