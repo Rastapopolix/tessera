@@ -378,6 +378,12 @@ struct Tessera : GuiLink
     std::string generate(int style, int variation) override;
     std::string gen_swap() override;
     std::string track_do(int what, int track) override;
+    // a word value's list (Cosmati audit J11): its words, as the core shows them, under the core's lock
+    bool word_list(const tess_zone_t &z, std::vector<std::string> &words, int &cur) override
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        return core && Panel::drop_words(*core, z, words, cur);
+    }
     std::string gen_recall(int dir) override;
     void gen_pick(int style, int variation) override;
     Panel::GenState gen_state() override;
