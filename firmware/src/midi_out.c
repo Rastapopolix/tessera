@@ -374,14 +374,22 @@ static void mfx_on_at(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel, uint
     static const uint8_t TIME24[8] = {3, 4, 6, 8, 9, 12, 18, 24};   /* a beat's 24ths: 1/32 16T 1/16 8T 16D 1/8 8D 1/4 */
     static const uint16_t MFX_MS[12] = {10, 20, 30, 40, 50, 75, 100, 150, 200, 300, 400, 500};   /* then ms, whatever
                                                                                                 * the tempo */
-    uint32_t ti = (uint32_t)clamp(t->p[P_METIME], 0, 19);
-    uint32_t step = ti < 8u ? beat_samples() * TIME24[ti] / 24u : mfx_ms(MFX_MS[ti - 8u]);
-    int32_t v = (int32_t)vel, n = (int32_t)note;
+    uint32_t ti = (uint32_t)clamp(t->p[P_METIME], 0, 19), step;
+    int32_t v = (int32_t)vel, n = (int32_t)note, fade = clamp(t->p[P_MEFADE], 0, 100), pit = t->p[P_MEPIT];
+#if TESS_FLOURISH
+    if (DUB_FL_THROW >> k & 1u) {           /* FLOURISH's ECHO (seq_sub.c fl_step): the internal echo's throw,
+                                                         * over MIDI. The track's ECHO off: 3 repeats a dotted 1/8 apart,
+                                                         * each 30 % softer (HEAT 3: 6); on: its own, HEAT 3 all 8 */
+        if (!r) r = DUB_FL_FB >> k & 1u ? 6u : 3u, ti = 6u, fade = 30, pit = 0;
+        else if (DUB_FL_FB >> k & 1u) r = 8u;
+    }
+#endif
+    step = ti < 8u ? beat_samples() * TIME24[ti] / 24u : mfx_ms(MFX_MS[ti - 8u]);
     mfx_late[k][note & 127u] = mfx_late_ms(late);
     mfx_put(k, ch, note, vel, late);
     for (i = 1; i <= r && step; i++) {
-        v = v * (100 - clamp(t->p[P_MEFADE], 0, 100)) / 100;
-        n += t->p[P_MEPIT];
+        v = v * (100 - fade) / 100;
+        n += pit;
         if (v < 1 || n < 0 || n > 127) break;
         mfx_put(k, ch, (uint32_t)n, (uint32_t)v, late + i * step);
         mfx_put(k, ch, (uint32_t)n, 0, late + i * step + step / 2u);
