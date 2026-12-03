@@ -197,6 +197,12 @@ enum {
     CS_XFADE = 42,                /* (Tessera MIDI; Cosmati, the Daisy) SCENES' XFADE, 0 (A) .. 1 (B), the project's
                                    * (scene.c); 40-41 CROW 1, 2 (Tessera MIDI's) */
 #endif
+#if TESSERA_MIDI_ONLY
+    CS_SECTION = 43,              /* (Tessera MIDI) where the piece is, the project's, 0..1 (cord.c cord_src): the CHAIN's
+                                   * section (A 0, B 0.5, C 1; its FORM OFF or stopped: 0), */
+    CS_PHRASE,                    /* .. a ramp over each phrase (the CHAIN's PHRASE, from PLAY), */
+    CS_PIECE,                     /* .. the PIECE's time, start to LENGTH (FREE or stopped: 0) */
+#endif
     CS_N
 };
 #if TESS_MPE && TESS_LFO_SLOPE
