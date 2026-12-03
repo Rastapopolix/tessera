@@ -932,6 +932,8 @@ int main(int argc, char **argv)
                           k.size() > 7 ? k[7].c_str() : "-");
                     CHECK(q.ctx_width() >= 230, "J1: the value menu at least as wide as before (%d)", q.ctx_width());
                 }
+                CHECK(q.ctx_seps() == std::vector<int>({1, 3, 6}),
+                      "J2: the value menu's groups: HELP DEFAULT | COPY PASTE | RANDOM TYPE LOCK | DICE PUT BACK");
                 CHECK(q.down(mx + 20, my + 4 + 7) && q.input.zones.size() == 1 && q.input.zones[0].action == TESS_ZA_HELP,
                       "..its HELP row asks for its help");
                 q.up(mx + 20, my + 11);
@@ -1096,7 +1098,7 @@ int main(int argc, char **argv)
             CHECK(z.down(5, 5) && !z.entry_open(), "a click away shuts it");
             z.up(5, 5);
             // G2: the value's menu: COPY VALUE, the value turned, PASTE VALUE puts it back; RANDOM; a track's menu
-            auto row_y = [&](int r) { return my + 4 + r * 28 + 10; };
+            auto row_y = [&](int r) { return z.ctx_row_mid(r); };   // (J2: the groups' lines counted)
             run(z, 0.3);
             tess_core_view(&v);
             z.draw(px.data(), v);
@@ -1201,17 +1203,29 @@ int main(int argc, char **argv)
                           k.size() > 7 ? k[7].c_str() : "-");
                     CHECK(z.ctx_width() > 230, "J1: the track menu wider than before, for PASTE SOUND's CTRL+SHIFT+V (%d)",
                           z.ctx_width());
-                    auto ry4 = [&](int r) {
-                        return ty + 9 * 28 + 8 > Panel::H - 8 ? Panel::H - 8 - 9 * 28 - 8 + 4 + r * 28 + 10 : ty + 4 + r * 28 + 10;
-                    };
+                    auto ry4 = [&](int r) { return z.ctx_row_mid(r); };   // (J2: the groups' lines counted)
                     z.move(tx + 20, ry4(4));   // PASTE SOUND lit
                     z.draw(px.data(), v);
                     if (!out.empty()) ppm(out + "/34_menu_keys.ppm", px);
                     z.move(tx + 20, ry4(0));
                 }
-                auto ry = [&](int r) {   // (row r's middle; the menu moved up when it would run off the window)
-                    return ty + 9 * 28 + 8 > Panel::H - 8 ? Panel::H - 8 - 9 * 28 - 8 + 4 + r * 28 + 10 : ty + 4 + r * 28 + 10;
-                };
+                auto ry = [&](int r) { return z.ctx_row_mid(r); };   // (row r's middle; the menu moved up when it would run
+                                                                     // off the window; J2: the groups' lines counted)
+                {   // J2: the track menu's groups, a dotted line under each; a group's line is no row
+                    CHECK(z.ctx_seps() == std::vector<int>({0, 1, 4, 6}),
+                          "J2: the track menu's groups: T3 | SOUNDS | COPY PASTE PASTE SOUND | MOVE | MUTATE PUT BACK");
+                    CHECK(ry(2) - ry(1) == 28 + 6 && ry(3) - ry(2) == 28, "J2: a line between groups takes 6 px (%d %d)",
+                          ry(2) - ry(1), ry(3) - ry(2));
+                    z.move(tx + 20, ry(2));   // COPY TRACK lit, under the line after SOUNDS...
+                    z.draw(px.data(), v);
+                    if (!out.empty()) ppm(out + "/35_menu_groups.ppm", px);
+                    z.move(tx + 20, ry(1) + 14 + 3);   // (on the line after SOUNDS...: no row lit)
+                    std::vector<uint32_t> on_line = px;
+                    z.draw(on_line.data(), v);
+                    z.move(tx + 20, ry(0));
+                    z.draw(px.data(), v);
+                    CHECK(on_line == px, "J2: the mouse on a group's line lights no row");
+                }
                 z.down(tx + 20, ry(5)), z.up(tx + 20, ry(5));
                 Panel::TrackRequest rq = z.take_track_request();
                 CHECK(rq.what == Panel::TR_UP && rq.track == 2, "..MOVE UP: T3 asked up (%d, T%d)", rq.what, rq.track + 1);
@@ -1892,6 +1906,42 @@ int main(int argc, char **argv)
             CHECK(!q.map_shown() && v.map_sec == TESS_SEC_PIECE && !std::strcmp(v.map_name[TESS_SEC_PIECE][v.map_at], "LANDSCAPE"),
                   "LANDSCAPE clicked: its page, the map shut (%d %d)", v.map_sec, v.map_at);
             CHECK(q.shortcut('M') && q.map_shown() && !q.key(0x01, true) && !q.map_shown(), "Esc shuts the map");
+            {   // J6: Ctrl+K the command palette: typed words filter pages, actions and tracks; Enter goes; FIND a sound
+                auto type = [&](const char *t) { for (; *t; t++) q.text((uint32_t)(unsigned char)*t); };
+                CHECK(q.shortcut('K') && q.pal_shown() && q.typing(), "J6: Ctrl+K opens the palette (the keys type into it)");
+                std::vector<std::string> all = q.pal_rows();
+                CHECK(all.size() > 20 && all[0] == "DICE THE PAGE", "J6: every action, track and page (%zu rows, %s first)",
+                      all.size(), all.empty() ? "-" : all[0].c_str());
+                type("land");
+                std::vector<std::string> r = q.pal_rows();
+                CHECK(!r.empty() && r[0] == "LANDSCAPE" && r.back() == "FIND SOUNDS: LAND",
+                      "J6: LAND: LANDSCAPE first, FIND SOUNDS last (%s .. %s)", r.empty() ? "-" : r[0].c_str(),
+                      r.empty() ? "-" : r.back().c_str());
+                frames(1);
+                if (!out.empty()) ppm(out + "/36_palette.ppm", px);
+                CHECK(q.key(0x1C, true) && !q.pal_shown(), "J6: Enter goes, the palette shut");
+                run(q, 0.3);
+                frames(1);
+                CHECK(v.map_sec == TESS_SEC_PIECE && !std::strcmp(v.map_name[TESS_SEC_PIECE][v.map_at], "LANDSCAPE"),
+                      "J6: LANDSCAPE shown (%d %d)", v.map_sec, v.map_at);
+                q.shortcut('K');
+                type("t2");
+                r = q.pal_rows();
+                CHECK(!r.empty() && r[0] == "T2", "J6: T2 typed: the track first (%s)", r.empty() ? "-" : r[0].c_str());
+                q.text(TESS_TEXT_BACK), q.text(TESS_TEXT_BACK);
+                type("mutate");
+                r = q.pal_rows();
+                CHECK(r.size() == 2 && r[0].rfind("MUTATE T", 0) == 0, "J6: MUTATE typed: MUTATE and FIND (%zu)", r.size());
+                q.key(Panel::KEY_DOWN, true), q.key(Panel::KEY_DOWN, false);
+                CHECK(q.pal_lit() == 1, "J6: Down lights the next row (%d)", q.pal_lit());
+                q.text(TESS_TEXT_CANCEL);
+                CHECK(!q.pal_shown() && !q.typing(), "J6: Esc shuts it, nothing done");
+                q.shortcut('K');
+                type("qqzz");
+                r = q.pal_rows();
+                CHECK(r.size() == 1 && r[0] == "FIND SOUNDS: QQZZ", "J6: nothing by that name: FIND only (%zu)", r.size());
+                CHECK(q.shortcut('K') && !q.pal_shown(), "J6: Ctrl+K again shuts it");
+            }
             {   // the map's keys (G11 x G12): the first arrow lights the shown page, Up the one above it, Enter goes there
                 const int was = v.map_at;
                 CHECK(q.shortcut('M') && q.map_shown(), "Ctrl+M: the map again");
