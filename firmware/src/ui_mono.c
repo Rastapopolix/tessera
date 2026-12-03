@@ -504,8 +504,10 @@ static void mo_head(void)
                 str_cpy(t, TX_N_MODE[tessera.mode[song.sel] % TESS_ENG_COUNT], 8);
         }
 #if TESSERA_MIDI_ONLY
-        if ((page_nf() == FAM_FX || page_nf() == FAM_TMSET || page_nf() == FAM_GLO) && sub[0]) {   /* (FX's and GLO's pages: no channel, so the position is
-            room += mo_tw(sub) + 4;                     /* always where it is on the others: Theo 2026-12-02) */
+        if ((page_nf() == FAM_FX || page_nf() == FAM_TMSET || fam_grp(pg->fam) == FAM_GLO) && sub[0]) {   /* (FX's, MIDI SETUP's and
+                                                         * GLO's pages: no channel, so the position is always where it
+                                                         * is on the others: Theo 2026-12-02) */
+            room += mo_tw(sub) + 4;
             sub[0] = 0;
         }
         if (bat >= 0 && str_len(t) > (uint32_t)room / 6u && sub[0]) {   /* (elsewhere the channel gives way first, the */
