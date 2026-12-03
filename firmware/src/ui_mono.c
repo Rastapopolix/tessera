@@ -36,7 +36,8 @@ static uint16_t mo_tdim(uint32_t k) { return ux_mix(T_BG, T_TRK(k), UI_MID_PCT);
 static const int8_t MO_SIN[64] = {0, 12, 25, 37, 49, 60, 71, 81, 90, 98, 106, 112, 117, 122, 125, 126, 127, 126, 125, 122, 117, 112, 106, 98, 90, 81, 71, 60, 49, 37, 25, 12, 0, -12, -25, -37, -49, -60, -71, -81, -90, -98, -106, -112, -117, -122, -125, -126, -127, -126, -125, -122, -117, -112, -106, -98, -90, -81, -71, -60, -49, -37, -25, -12};
 
 static struct {
-    char label[8], val[12], unit[8];
+    char label[TESSERA_MIDI_ONLY || MELODEE_EXT ? 13 : 8], val[12], unit[8];   /* (13: the large readout's whole label,
+                                                         * OCT MODE not OCT MOD; the FM-1 Synth keeps 8) */
     int32_t ratio;                                      /* 0..1000, -1: a list value (boxed, no dial) */
     uint8_t used, dim, hot;
     uint8_t wait;                                       /* ROLL: a seed waits for the bar line (tessera.roll; mo_wait) */
@@ -3520,6 +3521,67 @@ static uint32_t mo_signature(void)
     return h;
 }
 
+#if TESSERA_MIDI_ONLY || MELODEE_EXT
+/* the large readout's label in full words where the knob's is cut short (ACC: ACCENT, PROG: PROGRAM, SRC1: SOURCE 1,
+ * VEL AT: VELOCITY AT), word by word, a number after a word set apart; longer than 12 characters (the bar at x 76): the
+ * label as the knob has it. Not on the FM-1 Synth (no flash left; Theo 2026-12-04). A word that means two things on
+ * different pages stays short. */
+static const char *const MO_LONG[][2] = {
+    {"ACC", "ACCENT"}, {"PROG", "PROGRAM"}, {"LEN", "LENGTH"}, {"DIV", "DIVISION"}, {"EUCL", "EUCLID"},
+    {"ROT", "ROTATE"}, {"RATCH", "RATCHET"}, {"COND", "CONDITION"}, {"CH", "CHANNEL"}, {"LO", "LOW"}, {"HI", "HIGH"},
+    {"VEL", "VELOCITY"}, {"OCT", "OCTAVE"}, {"TRANS", "TRANSPOSE"}, {"TRANSP", "TRANSPOSE"}, {"TRN", "TRANSPOSE"},
+    {"TRNS", "TRANSPOSE"}, {"QNT", "QUANTIZE"}, {"SWG", "SWING"}, {"PROB", "PROBABILITY"}, {"DENS", "DENSITY"},
+    {"INTV", "INTERVAL"}, {"INT", "INTERVAL"}, {"SRC", "SOURCE"}, {"DST", "DEST"}, {"AMT", "AMOUNT"},
+    {"DEG", "DEGREE"}, {"INV", "INVERSION"}, {"CHRD", "CHORD"}, {"VOIC", "VOICING"}, {"VCE", "VOICE"},
+    {"GLD", "GLIDE"}, {"GLMOD", "GLIDE MODE"}, {"PRIO", "PRIORITY"}, {"ALLOC", "ALLOCATION"}, {"DTN", "DETUNE"},
+    {"DTUN", "DETUNE"}, {"DTUNE", "DETUNE"}, {"SPRD", "SPREAD"}, {"ORD", "ORDER"}, {"POL", "POLARITY"},
+    {"PHS", "PHASE"}, {"TRIG", "TRIGGER"}, {"PIT", "PITCH"}, {"FLT", "FILTER"}, {"FILT", "FILTER"}, {"SHP", "SHAPE"},
+    {"SCL", "SCALE"}, {"CUT", "CUTOFF"}, {"RES", "RESONANCE"}, {"DRV", "DRIVE"}, {"ATK", "ATTACK"}, {"DEC", "DECAY"},
+    {"DECY", "DECAY"}, {"SUS", "SUSTAIN"}, {"REL", "RELEASE"}, {"LVL", "LEVEL"}, {"CLK", "CLOCK"}, {"GRV", "GROOVE"},
+    {"ROUT", "ROUTE"}, {"ENG", "ENGINE"}, {"ENGIN", "ENGINE"}, {"ALG", "ALGORITHM"}, {"FB", "FEEDBACK"},
+    {"FDBK", "FEEDBACK"}, {"DPTH", "DEPTH"}, {"CRS", "COARSE"}, {"KSYNC", "KEY SYNC"}, {"PMD", "PITCH MOD"},
+    {"AMD", "AMP MOD"}, {"PMS", "PITCH SENS"}, {"AMS", "AMP SENS"}, {"BRK", "BREAKPOINT"}, {"LDEP", "LEFT DEPTH"},
+    {"RDEP", "RIGHT DEPTH"}, {"LCRV", "LEFT CURVE"}, {"RCRV", "RIGHT CURVE"}, {"RSCL", "RATE SCALE"},
+    {"DXVEL", "DX VELOCITY"}, {"A.DST", "AFTER DEST"}, {"B.DST", "BREATH DEST"}, {"W.DST", "WHEEL DEST"},
+    {"F.DST", "FOOT DEST"}, {"BRTH", "BREATH"}, {"COLR", "COLOR"}, {"DRFT", "DRIFT"}, {"CRSH", "CRUSH"},
+    {"TRK", "TRACKING"}, {"CONTR", "CONTRAST"}, {"FLRSH", "FLOURISH"}, {"DEVLP", "DEVELOP"}, {"SNR", "SNARE"},
+    {"HATCL", "HAT CLOSED"}, {"HATOP", "HAT OPEN"}, {"VOWL", "VOWEL"}, {"BRIT", "BRIGHTNESS"},
+    {"STRC", "STRUCTURE"}, {"TIMBR", "TIMBRE"}, {"PW", "PULSE WIDTH"}, {"CLRSQ", "CLEAR SEQ"}, {"SEC", "SECTION"},
+    {"PAT", "PATTERN"}, {"SNP", "SNAPSHOT"}, {"FENV", "FILTER ENV"}, {"FREQ", "FREQUENCY"}, {"CHAR", "CHARACTER"},
+    {"REF", "REFERENCE"}, {"REP", "REPEAT"}, {"BR", "BRANCH"}, {"FAV", "FAVOURITE"}, {"RAND", "RANDOM"},
+    {"NOIS", "NOISE"}};
+static const char *mo_long(const char *s)
+{
+    static char b[16];
+    const char *s0 = s;
+    uint32_t o = 0, i, k, n;
+    while (*s) {
+        for (n = 0; s[n] && s[n] != ' ' && (s[n] < '0' || s[n] > '9'); n++) ;
+        if (!n) {                                       /* (a space or a digit: as it is) */
+            if (o >= 12u) return s0;
+            b[o++] = *s++;
+            continue;
+        }
+        for (i = 0; i < NELEM(MO_LONG); i++) {
+            for (k = 0; k < n && MO_LONG[i][0][k] == s[k]; k++) ;
+            if (k == n && !MO_LONG[i][0][n]) break;
+        }
+        {
+            const char *w = i < NELEM(MO_LONG) ? MO_LONG[i][1] : s;
+            uint32_t m = i < NELEM(MO_LONG) ? str_len(w) : n;
+            if (o + m + (i < NELEM(MO_LONG) && s[n] >= '0' && s[n] <= '9') > 12u) return s0;
+            for (k = 0; k < m; k++) b[o++] = w[k];
+            if (i < NELEM(MO_LONG) && s[n] >= '0' && s[n] <= '9') b[o++] = ' ';   /* (SRC1: SOURCE 1) */
+        }
+        s += n;
+    }
+    b[o] = 0;
+    return b;
+}
+#else
+#define mo_long(s) (s)
+#endif
+
 /* a knob turning: its name and value large over the picture's last rows, as HOME shows them (mo_stage_panel), until it
  * rests (ui.hot_t); the page's tabs stay under it (one rule: the tabs always show, Theo 2026-11-26); where the value sits in its range, a bar at the right.
  * Not on NOTES: it would cover the steps being placed (the column keeps the value, inverted). MENU > LARGE VALUE: AUTO
@@ -3537,7 +3599,7 @@ static int mo_turn(void)
         return 0;
     mo_fill(0, 76, 120, 32, MO_BG);
     mo_hl(0, 76, 120, MO_INK);
-    mo_text(mo_col[i].label, 2, 80, MO_DIM);
+    mo_text(mo_long(mo_col[i].label), 2, 80, MO_DIM);
     str_cpy(b, mo_col[i].val, sizeof b);
     str_cpy(b + str_len(b), mo_col[i].unit, sizeof b - str_len(b));
     b[9] = 0;                                           /* (nine large characters across) */
@@ -4068,7 +4130,7 @@ static void mo_stage_panel(void)
         if (d && vp) {
             stage_value(sp, d, *vp, b, &unit);
             str_cpy(b + str_len(b), unit, 4);
-            mo_text(stage_label(ui.hot_col & 3u, d), 2, 92, MO_DIM);
+            mo_text(mo_long(stage_label(ui.hot_col & 3u, d)), 2, 92, MO_DIM);
             mo_text_s(b, 2, 102, 2, MO_HOT);
             return;
         }
@@ -4076,7 +4138,7 @@ static void mo_stage_panel(void)
         if (!d) {                                       /* (a HOME GEN knob) */
             char gl[12], gv[16], gu[8];
             tm_gen_cap(tmk_what(TSEL, ui.hot_col & 3u) - TMK_GENA, gl, gv, gu);
-            mo_text(gl, 2, 92, MO_DIM);
+            mo_text(mo_long(gl), 2, 92, MO_DIM);
             mo_text_s(gv, 2, 102, 2, MO_HOT);
             return;
         }
