@@ -12,6 +12,8 @@ static const char *const TX_N_QDIR[] = {"FWD", "BACK", "PEND", "RAND", "HOLD"};
 static const char *const TX_N_DIV[] = {"OFF", "/1", "/2", "/3", "/4", "/5", "/6", "/7", "/8", "/9", "/10", "/11", "/12",
                                          "/13", "/14", "/15", "/16"};   /* (every n steps: no unit, "st" read as semitones) */
 static const char *const TX_N_EVERY[] = {"OFF", "1", "2", "4", "8", "16"};
+static const char *const TX_N_SCFOL[] = {"OFF", "ARC", "FORM", "1 BAR", "2 BAR", "4 BAR", "8 BAR"};   /* (SCENES FOLLOW: scene.c) */
+static const char *const TX_N_ETFCC[] = {"OFF", "CC 7", "CC 11"};   /* (ENTRIES FADE CC: cord.c cord_mix_tick) */
 static const char *const TX_N_MDGATE[] = {"PLAY", "TRIG", "HELD"};   /* (five letters at most: a knob shows five) */   /* (FX > MODULAR's GATE: midi_out.c mo_gate) */
 static const char *const TX_N_FORM[] = {"OFF", "AB", "ABAC", "ABCB", "AABA", "ABCA", "AABC"};
 #if CORE_TRACKS > 4
@@ -165,7 +167,11 @@ static const char *const TX_N_PLLEN[] = {"FREE", "1", "2", "3", "4", "5", "6", "
                                          "40", "45", "60", "75", "90", "120", "180", "240"};   /* (planner.c PL_MIN) */
 static const char *const TX_N_PLSHAPE[] = {"ARCH", "RISE", "FALL", "PLATEAU", "VALLEY", "WAVES", "BUILDS", "STEPS",
                                            "FLAT", "USER"};
+#if TESSERA_MIDI_ONLY
+static const char *const TX_N_PLEND[] = {"STOP", "LOOP", "NEW", "FREE", "NEXT"};   /* (NEXT: Tessera MIDI's, planner.c) */
+#else
 static const char *const TX_N_PLEND[] = {"STOP", "LOOP", "NEW", "FREE"};
+#endif
 static const char *const TX_N_TUNE[] = {"OFF", "USR1", "USR2", "USR3", "USR4"};   /* (tune.h: the slots' own names
                                                                                    * where shown, params.c) */
 static const char *const TX_N_ACCMODE[] = {"WRAP", "PING", "CLAMP"};    /* (TESS_ACC_*) */
@@ -433,6 +439,10 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_SC_A] = PD("A", F_INT, 1, TESS_SC_N, 1),
     [TX_SC_B] = PD("B", F_INT, 1, TESS_SC_N, 2),
     [TX_SC_X] = PD("XFADE", F_INT, 0, 127, 0),
+#endif
+#if TESSERA_MIDI_ONLY
+    [TX_SC_FOLLOW] = PE("FOLLOW", TX_N_SCFOL, 0),
+    [TX_ET_FCC] = PE("FADE CC", TX_N_ETFCC, 0),
 #endif
 #if TESS_ARP_X
     [TX_AR_NOTE] = PD("NOTE", F_ARNOTE, TESS_AS_REST, 24, 0),
@@ -1066,9 +1076,16 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                   "(62 %: the golden section). GLO > PIECE, KNOB 3."),
     XP_(TX_PL_COUNT, "PIECE COUNT", "How many swells (WAVES), builds (BUILDS) or terraces (STEPS), 2 to 8. GLO > PIECE, "
                                     "KNOB 3."),
+#if TESSERA_MIDI_ONLY
+    XP_(TX_PL_END, "PIECE END", "At the end of the LENGTH: STOP lets the tracks fade and the tails ring, then stops; "
+                                "LOOP plays the same piece again; NEW draws new SEEDs and plays a new piece; FREE plays "
+                                "on unplanned; NEXT fades out as STOP, then loads the next saved project and plays it "
+                                "(older firmware: LOOP). GLO > PIECE, KNOB 4."),
+#else
     XP_(TX_PL_END, "PIECE END", "At the end of the LENGTH: STOP lets the tracks fade and the tails ring, then stops; "
                                 "LOOP plays the same piece again; NEW draws new SEEDs and plays a new piece; FREE plays "
                                 "on unplanned. GLO > PIECE, KNOB 4."),
+#endif
     XP_(TX_PL_USER1, "PIECE USER 1", "SHAPE USER: the level at the piece's start. GLO > PIECE, OCT- held: KNOB 1 point 1, KNOB 2 its level."),
     XP_(TX_PL_USER2, "PIECE USER 2", "SHAPE USER: the level a seventh in. GLO > PIECE, OCT- held: KNOB 1 point 2, KNOB 2 its level."),
     XP_(TX_PL_USER3, "PIECE USER 3", "SHAPE USER: the level two sevenths in. GLO > PIECE, OCT- held: KNOB 1 point 3, KNOB 2 its level."),
@@ -1398,6 +1415,16 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                 "track's next note, a gate always open between notes (LEGATO or UNISON: the next note "
                                 "first, so the gear glides). FX > MODULAR."),
 #endif
+#if TESSERA_MIDI_ONLY
+    XP_(TX_SC_FOLLOW, "SCENES FOLLOW", "Moves XFADE by itself while the piece plays. ARC: with the ENERGY tide (with a "
+                                       "PIECE LENGTH, its shape), sparse at scene A, full at B. FORM: with the CHAIN's "
+                                       "section, A at scene A, B at scene B, C halfway, on the section's line; 1 to 8 BAR: "
+                                       "the same, gliding there over that many bars. OFF: XFADE as you set it. GLO > "
+                                       "SCENES, KNOB 4."),
+    XP_(TX_ET_FCC, "ENTRIES FADE CC", "How a track's ENTRIES FADE reaches the gear. OFF: by the notes' velocity. CC 7: "
+                                      "its MIXER LEVEL sent lower and higher as it fades (a held pad or drone fades too). "
+                                      "CC 11: an expression CC from 0 to 127, LEVEL left alone. GLO > ENTRIES, OCT+ held."),
+#endif
 #undef FC_KEY_TEXT
 #undef QD_MOVE_TEXT
 #undef QD_EVERY_TEXT
@@ -1445,6 +1472,9 @@ const pid_entry_t *pid_find(uint32_t pid)
 #if TESS_MIDI_FX
 _Static_assert(TXID_CH_RR == TX_CH_RR && TXID_CH_RRN == TX_CH_RRN, "FX > CHANNELS: its ids (params.c)");
 _Static_assert(TXID_SC_A == TX_SC_A && TXID_SC_B == TX_SC_B && TXID_SC_X == TX_SC_X, "SCENES: their ids (params.c)");
+#if TESSERA_MIDI_ONLY
+_Static_assert(TXID_SC_F == TX_SC_FOLLOW && NELEM(TX_N_SCFOL) == SCF_N && NELEM(TX_N_ETFCC) == FCC_N, "SCENES FOLLOW (params.c)");
+#endif
 _Static_assert(TXID_RT_PORT == TX_RT_PORT && TXID_RT_SPCH == TX_RT_SPCH && TXID_RT_PROG == TX_RT_PROG &&
                TXID_RT_BANKL == TX_RT_BANKL && TXID_RT_SPLO == TX_RT_SPLO && TXID_RT_SPHI == TX_RT_SPHI &&
                TXID_RT_BANKM == TX_RT_BANKM, "ROUTE, PROGRAM: their ids (params.c)");

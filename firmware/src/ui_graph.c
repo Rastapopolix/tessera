@@ -172,7 +172,11 @@ static int piece_k3(void)
 }
 static const char *const PL_SHAPE_NAME[PL_SHAPES] = {"ARCH", "RISE", "FALL", "PLATEAU", "VALLEY", "WAVES", "BUILDS", "STEPS",
                                                      "FLAT", "USER"};
+#if TESSERA_MIDI_ONLY
+static const char *const PL_END_NAME[PL_ENDS] = {"STOP", "LOOP", "NEW", "FREE", "NEXT"};
+#else
 static const char *const PL_END_NAME[PL_ENDS] = {"STOP", "LOOP", "NEW", "FREE"};
+#endif
 /* the time left as "12:34" ("1:02:03" past an hour) */
 static void piece_time(char *b, uint32_t s)
 {

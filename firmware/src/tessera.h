@@ -413,6 +413,8 @@ typedef struct {
 #endif
 #if TESSERA_MIDI_ONLY
     uint8_t          cr_sel;                     /* the output FX > CROW shows (its KNOB 1), not saved */
+    uint8_t          lf[4];                      /* the long-form extras (LF_*): SCENES FOLLOW, ENTRIES FADE CC; the
+                                                  * project's, TSP_LFORM (with PIECE END NEXT) */
 #endif
     /* ENERGY (energy.c; the ENERGY page), the project's, not a track's: its slow tide and its rests */
     uint8_t          en_arc;                     /* 0..100: how far the tide swings, 0 off */
@@ -783,6 +785,10 @@ enum {
     TX_MD_ACC = 0xF2, TX_MD_SLIDE, TX_MD_FINE,      /* (0x2F2..0x2F5: FX > MODULAR, the track's ACC CC, SLIDE CC, FINE, */
     TX_MD_GATE,                                     /* GATE: tessera.md_cc, md_fine, md_gate) */
 #endif
+#if TESSERA_MIDI_ONLY
+    TX_SC_FOLLOW = 0xF6, TX_ET_FCC,                 /* (0x2F6, 0x2F7: SCENES FOLLOW, ENTRIES FADE CC, the project's;
+                                                     * tessera.lf: scene.c, cord.c) */
+#endif
     TX_COUNT
 };
 _Static_assert(TX_TW_HOLD == 0x91 && TX_FC_KEYC == 0x93 && TX_SUB_SPLIT_HOW == 0x95 && TX_TW_FRHY == 0x97 &&
@@ -811,8 +817,12 @@ _Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD && TX_CH_BASSCH == 0xBF && 
                TX_DL_NOTE == 0xC2 && TX_DL_NUDGE == 0xCB && TX_ET_CELLA == 0xCC && TX_ET_CELLC == 0xCE &&
                TX_AR_FAST == 0xCF && TX_AR_GATE == 0xD8 && TX_RT_PORT == 0xD9 && TX_RT_PROGC == 0xE4 &&
                TX_CR_OUT == 0xE5 && TX_CR_IN2 == 0xED && TX_SC_A == 0xEF && TX_SC_X == 0xF1 && TX_MD_ACC == 0xF2 &&
-               TX_MD_FINE == 0xF4 && TX_MD_GATE == 0xF5,
+               TX_MD_FINE == 0xF4 && TX_MD_GATE == 0xF5 && TX_SC_FOLLOW == 0xF6 && TX_ET_FCC == 0xF7,
                "parameter ids are stored: never renumbered");
+/* the long-form extras (tessera.lf; TSP_LFORM): SCENES FOLLOW (scene.c), ENTRIES FADE CC (cord.c cord_mix_tick) */
+enum { LF_SCF, LF_FCC, LF_N = 4 };
+enum { SCF_OFF, SCF_ARC, SCF_FORM, SCF_G1, SCF_G2, SCF_G4, SCF_G8, SCF_N };   /* TX_SC_FOLLOW (saved: append only) */
+enum { FCC_OFF, FCC_7, FCC_11, FCC_N };                                       /* TX_ET_FCC (saved: append only) */
 _Static_assert(sizeof(tess_crow_t) == 24u, "TSP_CROW: its bytes");
 #endif
 #if TESS_DLANES
