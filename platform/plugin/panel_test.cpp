@@ -15,10 +15,12 @@
  *     FM-1 shell is FM-1 mode; 125 % scales;
  *   - writes the window as PPM pictures (argument: a folder) to look at.
  * usage: tessera-panel-test [out-folder] */
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "panel.h"
@@ -35,10 +37,28 @@ static int fails = 0;
         }                                    \
     } while (0)
 
+// the core as a table, as the plugin's copy has it (Panel::drop_words)
+struct CoreDirect
+{
+    decltype(&tess_core_zone_param) zone_param = tess_core_zone_param;
+    decltype(&tess_core_param_info) param_info = tess_core_param_info;
+    decltype(&tess_core_param_get) param_get = tess_core_param_get;
+    decltype(&tess_core_param_word) param_word = tess_core_param_word;
+};
+static void drop_tick(Panel &p)   // as the window's tick (gui.h gui_drop_tick): a value's words, or none (the click)
+{
+    tess_zone_t z;
+    if (!p.take_drop_request(z)) return;
+    std::vector<std::string> words;
+    int cur = -1;
+    if (!Panel::drop_words(CoreDirect{}, z, words, cur)) words.clear();
+    p.drop_show(z, words, cur);
+}
 static float L[1024], R[1024];
 static double run(Panel &p, double seconds)   // as the plugin's audio thread: input in, render, the view out
 {
     double e = 0;
+    drop_tick(p);
     PanelInput &in = p.input;
     if (in.changed)
     {
@@ -1915,6 +1935,155 @@ int main(int argc, char **argv)
         CHECK(band() != empty, "G13: a generator on: the words gone");
         tess_core_project_new();
         run(q, 0.3);
+    }
+
+    // Cosmati audit J11: a word value's list. A click on a value whose values are words opens them under it, the one
+    // it has inverted; a word clicked, or the arrows and Enter, sets it; Esc or a click elsewhere shuts it; a
+    // double-click is still its default; a value of numbers keeps its click
+    {
+        Panel q;
+        q.set_tracks((int)tess_core_tracks());
+        auto frames = [&](int n) { for (int i = 0; i < n; i++) { tess_core_view(&v); q.draw(px.data(), v); } };
+        auto press = [&](uint32_t bit) { tess_core_buttons(bit); run(q, 0.1); tess_core_buttons(0); run(q, 0.3); frames(1); };
+        auto mid = [&](const tess_zone_t &z, int &x, int &y) { x = 292 + 8 + z.x + z.w / 2, y = 44 + 8 + z.y + z.h / 2; };
+        auto slow = [] { std::this_thread::sleep_for(std::chrono::milliseconds(450)); };   // (past a double-click's 0.4 s)
+        tess_core_track_select(0);
+        int wi = -1, ni = -1;   // (a word value on the screen, and a value of numbers)
+        std::vector<std::string> words;
+        int cur = -1;
+        static const int SECS[] = {TESS_SEC_FX, TESS_SEC_SOUND, TESS_SEC_MOD, TESS_SEC_SCALE, TESS_SEC_GEN};
+        for (int s : SECS)
+        {
+            press(TESS_BTN_SECTION(s));
+            wi = ni = -1;
+            for (uint32_t i = 0; i < v.zone_count; i++)
+            {
+                std::vector<std::string> w;
+                int c = -1;
+                uint32_t pid, tr;
+                if (v.zones[i].kind != TESS_ZONE_KNOB) continue;
+                if (Panel::drop_words(CoreDirect{}, v.zones[i], w, c)) { if (wi < 0) wi = (int)i, words = w, cur = c; }
+                else if (ni < 0 && tess_core_zone_param(&v.zones[i], &pid, &tr)) ni = (int)i;
+            }
+            if (wi >= 0 && ni >= 0) break;
+        }
+        CHECK(wi >= 0 && words.size() >= 3, "J11: a word value on a page (%d words)", (int)words.size());
+        if (wi >= 0)
+        {
+            const tess_zone_t wz = v.zones[wi];
+            std::printf("J11: %s's words: %d (now %s)\n", wz.name, (int)words.size(), wz.value);
+            CHECK(cur >= 0 && words[cur] == wz.value, "J11: the word it has (%s) among them", wz.value);
+            int x, y;
+            mid(wz, x, y);
+            q.down(x, y);
+            CHECK(q.up(x, y) && q.input.zones.empty() && q.drop_rows().empty(), "J11: a click: the words asked for, no click yet");
+            drop_tick(q);
+            CHECK(q.drop_rows() == words && q.drop_now() == cur && q.drop_cursor() == cur && q.input.zones.empty(),
+                  "J11: the list shown, the word it has lit, the click not sent");
+            frames(1);
+            if (!out.empty()) ppm(out + "/32_word_list.ppm", px);
+            {   // the pixel rules: the card's edge 2 px with its corners cut; the lit word's bar keeps 3 px clear above
+                // and below its text, 6 px to its left, 2 to its right; its text inside it
+                int cx, cy, cw, ch, bx, by;
+                CHECK(q.drop_card(cx, cy, cw, ch), "J11: the card");
+                const uint32_t HOT = px[(cy) * Panel::W + cx + cw / 2], BG = px[(cy + 3) * Panel::W + cx + 3];
+                CHECK(HOT != BG && px[(cy + 1) * Panel::W + cx + cw / 2] == HOT && px[(cy + 2) * Panel::W + cx + cw / 2] == BG,
+                      "J11: the card's top edge 2 px");
+                CHECK(px[cy * Panel::W + cx] != HOT && px[(cy + 1) * Panel::W + cx + 1] != HOT && px[cy * Panel::W + cx + 2] == HOT,
+                      "J11: its corner cut a dot (2 px)");
+                q.drop_place(cur, bx, by);
+                int l = bx, r = bx;
+                while (px[(by - 10) * Panel::W + l - 1] == HOT) l--;
+                while (px[(by - 10) * Panel::W + r + 1] == HOT) r++;
+                int clear = 1, ink = 0;
+                for (int yy = by - 10; yy < by + 10; yy++)
+                    for (int xx = l; xx <= r; xx++)
+                    {
+                        bool edge = yy < by - 7 || yy >= by + 7 || xx < l + 6 || xx > r - 2;
+                        uint32_t c = px[yy * Panel::W + xx];
+                        if (edge && c != HOT) clear = 0;
+                        if (!edge && c != HOT) ink++;
+                    }
+                CHECK(clear && ink > 10 && r - l + 1 >= 20, "J11: the lit word's bar clear round its text (%d px of text, bar %d wide)",
+                      ink, r - l + 1);
+                CHECK(px[(by - 11) * Panel::W + bx] != HOT && px[(by + 10) * Panel::W + bx] != HOT,
+                      "J11: a clear row between the bar and its neighbours");
+            }
+            const int pick = cur == 0 ? 1 : 0;
+            int px_, py_;
+            q.drop_place(pick, px_, py_);
+            CHECK(q.move(px_, py_) && q.drop_cursor() == pick, "J11: the mouse over a word: the cursor there");
+            frames(1);
+            if (!out.empty()) ppm(out + "/32b_word_list_cursor.ppm", px);
+            q.down(px_, py_);
+            q.up(px_, py_);
+            CHECK(q.drop_rows().empty() && q.input.typed.size() == 1 && words[pick] == q.input.typed[0].text,
+                  "J11: a word clicked: the list shut, %s typed for the value", words[pick].c_str());
+            run(q, 0.3);
+            frames(1);
+            CHECK(words[pick] == v.zones[wi].value, "J11: the value now %s (%s)", words[pick].c_str(), v.zones[wi].value);
+            q.down(x, y), q.up(x, y);   // the keys: Down, Enter: the next word
+            run(q, 0.3);
+            frames(1);
+            CHECK(q.drop_now() == pick && q.drop_cursor() == pick, "J11: open again: the new word lit");
+            CHECK(q.key(Panel::KEY_DOWN, true) && q.drop_cursor() == pick + 1 && q.input.zones.empty() && q.input.enc[0] == 0,
+                  "J11: Down: the cursor a word on, nothing turned");
+            q.key(Panel::KEY_DOWN, false);
+            CHECK(q.key(Panel::KEY_UP, true) && q.drop_cursor() == pick, "J11: Up: back");
+            q.key(Panel::KEY_UP, false);
+            q.key(Panel::KEY_DOWN, true), q.key(Panel::KEY_DOWN, false);
+            CHECK(q.key(0x1C, true) && q.drop_rows().empty() && q.input.typed.size() == 1 &&
+                      words[pick + 1] == q.input.typed[0].text && !(q.input.buttons & (1u << 13)),
+                  "J11: Enter: %s set, not OK", words[pick + 1].c_str());
+            q.key(0x1C, false);
+            run(q, 0.3);
+            frames(1);
+            CHECK(words[pick + 1] == v.zones[wi].value, "J11: the value now %s (%s)", words[pick + 1].c_str(), v.zones[wi].value);
+            q.down(x, y), q.up(x, y);   // Esc: shut, nothing set
+            run(q, 0.1);
+            q.wheel(x, y, -1);
+            CHECK(q.drop_cursor() == pick + 2 || (int)words.size() == pick + 2, "J11: the wheel down: the cursor a word on");
+            q.key(0x01, true), q.key(0x01, false);
+            CHECK(q.drop_rows().empty() && q.input.typed.empty() && !(q.input.buttons & (1u << 12)), "J11: Esc: shut, nothing set, not BACK");
+            q.down(x, y), q.up(x, y);   // the value clicked again: shut, not opened again
+            run(q, 0.1);
+            CHECK(!q.drop_rows().empty(), "J11: open");
+            slow();
+            q.down(x, y), q.up(x, y);
+            run(q, 0.1);
+            CHECK(q.drop_rows().empty(), "J11: its value clicked again: shut, not opened again");
+            slow();
+            q.down(x, y), q.up(x, y), q.down(x, y);   // a double-click: its default, no list
+            CHECK(!q.input.zones.empty() && q.input.zones.back().action == TESS_ZA_DOUBLE, "J11: a double-click: its default");
+            q.up(x, y);
+            run(q, 0.1);
+            CHECK(q.drop_rows().empty(), "J11: ..and no list");
+            slow();
+            q.down(x, y), q.up(x, y);   // a click elsewhere (the body): shut
+            run(q, 0.1);
+            q.down(20, 600), q.up(20, 600);
+            CHECK(q.drop_rows().empty() && q.input.typed.empty(), "J11: a click elsewhere: shut, nothing set");
+            slow();
+            q.down(x, y), q.up(x, y);   // a right-click: shut
+            run(q, 0.1);
+            CHECK(q.latch(x, y) && q.drop_rows().empty(), "J11: a right-click: shut");
+            run(q, 0.3);
+            frames(1);
+        }
+        if (ni >= 0)   // a value of numbers: no list, its click goes on after the tick
+        {
+            int x, y;
+            mid(v.zones[ni], x, y);
+            const tess_zone_t nz = v.zones[ni];
+            q.input.zones.clear();
+            q.down(x, y), q.up(x, y);
+            drop_tick(q);
+            CHECK(q.drop_rows().empty() && !q.input.zones.empty() && q.input.zones.back().action == TESS_ZA_CLICK &&
+                      q.input.zones.back().z.role == nz.role,
+                  "J11: %s (numbers): no list, its click sent", nz.name);
+            run(q, 0.3);
+        }
+        press(1u << 6);   // HOME
     }
 
     std::printf(fails ? "panel test: %d FAILED\n" : "panel test: ok\n", fails);

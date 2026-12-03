@@ -1997,6 +1997,27 @@ uint32_t tess_core_param_text(uint32_t pid, uint32_t track, int32_t v, char *out
     return n;
 }
 
+#if TESS_HAS_POINTER
+uint32_t tess_core_param_word(uint32_t pid, uint32_t track, int32_t v, char *out, uint32_t cap)
+{
+    const param_desc_t *d = pid_find(pid) ? pid_desc(pid, track) : 0;
+    const char *w, *unit;
+    uint32_t n = 0, i;
+    if (!d || !cap || d->fmt != F_ENUM || !d->names || d->names == N_ROUTE ||
+        (d->names == N_SCALE && (tune_scale() || uscale_on())))   /* (as param_format: ROUTE's short forms; a TUNING
+                                                                  * or USER scale stands for every SCALE) */
+        return tess_core_param_text(pid, track, v, out, cap);
+    w = d->names[clamp(v, d->min, d->max)];
+    unit = d->unit ? d->unit : "";
+    for (i = 0; w[i] && n + 1u < cap; i++)
+        out[n++] = w[i];
+    for (i = 0; unit[i] && n + 1u < cap; i++)
+        out[n++] = unit[i];
+    out[n] = 0;
+    return n;
+}
+#endif
+
 /* ---- a value typed (Cosmati audit G1: Ctrl / Cmd-click a value, type it) */
 #if TESS_HAS_POINTER
 static void tt_norm(const char *s, char *d, uint32_t cap)   /* upper case, no spaces: "-6 dB" == "-6DB" */
@@ -2113,6 +2134,12 @@ uint32_t tess_core_zone_type(const tess_zone_t *z, const char *text)
         return 1;
     has_num = tt_num(want, &num);
     for (v = info.min; v <= info.max && v - info.min < 65536; v++) {   /* a name or a value as shown, else the nearest number */
+        tess_core_param_word(pid, tr, v, t, sizeof t);   /* (a name whole, as J11's list has it: "PHASER") */
+        tt_norm(t, got, sizeof got);
+        if (!strcmp(got, want)) {
+            bd = 0, best = v;
+            break;
+        }
         tess_core_param_text(pid, tr, v, t, sizeof t);
         tt_norm(t, got, sizeof got);
         if (!strcmp(got, want)) {

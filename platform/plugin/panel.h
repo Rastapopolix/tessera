@@ -121,7 +121,7 @@ class Panel
      * moves the cursor, Esc or a click elsewhere shuts it. The panel can't ask the core: a click on a value waits for
      * the window's tick (take_drop_request), which answers drop_show with its words (drop_words, from the core under the
      * instance's lock) or none: then the click goes on as before (a boxed value's next, a two-value word's other). A
-     * click while a help card is pinned only closes the card. Mouse and window only: no gate, nothing in the core */
+     * click while a help card is pinned only closes the card. Mouse and window only (TESS_HAS_POINTER: the core's tess_core_param_word) */
     static constexpr int DROP_ROWS = 12, DROP_MAX = 96;
     bool take_drop_request(tess_zone_t &z)
     {
@@ -134,6 +134,11 @@ class Panel
     int drop_now() const { return drop_on ? drop_cur : -1; }      // the word the value has (inverted)
     int drop_cursor() const { return drop_on ? drop_sel : -1; }   // the mouse's or the arrows' word (outlined)
     bool drop_place(int i, int &x, int &y) const;                 // (tests) word i's middle, false if not shown
+    bool drop_card(int &x, int &y, int &w, int &h) const          // (tests) the card, false if not shown
+    {
+        x = drop_x, y = drop_y, w = drop_w, h = drop_h;
+        return drop_on;
+    }
     /* a value's words, if its values are words: the zone's parameter settable, 3..DROP_MAX values, most of them
      * starting with a letter ("SAW", "MAJ", "C#"; not "1/16", "OFF 1 2 .."), each once (the first kept: a pick types
      * it); cur the one it has now. core: any table with the core API's names (the plugin's copy, tess_core_vt) */
@@ -151,7 +156,7 @@ class Panel
         for (int32_t v = in.min; v <= in.max; v++)
         {
             char t[24] = "";
-            core.param_text(pid, tr, v, t, sizeof t);
+            core.param_word(pid, tr, v, t, sizeof t);   // (a name whole: "PHASER", not the FM-1's "PHASE")
             std::string w = t;
             while (!w.empty() && w.back() == ' ') w.pop_back();
             while (!w.empty() && w[0] == ' ') w.erase(0, 1);

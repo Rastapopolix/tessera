@@ -873,7 +873,7 @@ bool Panel::key(int code, bool down)
         if (!down) return false;
         const int n = (int)drop_word.size();
         int s = drop_sel;
-        if (code == 0x01) drop_on = false;
+        if (code == 0x01) drop_on = click_known = false;
         else if (code == 0x1C) drop_pick(drop_sel);
         else if (code == KEY_UP) s = s > 0 ? s - 1 : 0;
         else if (code == KEY_DOWN) s = s < n - 1 ? s + 1 : n - 1;
@@ -2965,7 +2965,7 @@ void Panel::drop_pick(int i)
         std::snprintf(t.text, sizeof t.text, "%s", drop_word[i].c_str());
         input.typed.push_back(t);
     }
-    drop_on = false;
+    drop_on = click_known = false;   // (the next click on the value a new one, not the second of a double-click)
     input.changed = true;
 }
 void Panel::drop_draw(uint32_t *px)
