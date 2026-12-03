@@ -1229,8 +1229,8 @@ int main(int argc, char **argv)
                 auto ry = [&](int r) { return z.ctx_row_mid(r); };   // (row r's middle; the menu moved up when it would run
                                                                      // off the window; J2: the groups' lines counted)
                 {   // J2: the track menu's groups, a dotted line under each; a group's line is no row
-                    CHECK(z.ctx_seps() == std::vector<int>({0, 1, 4, 6}),
-                          "J2: the track menu's groups: T3 | SOUNDS | COPY PASTE PASTE SOUND | MOVE | MUTATE PUT BACK");
+                    CHECK(z.ctx_seps() == std::vector<int>({0, 1, 4, 6, 8}),
+                          "J2: the track menu's groups: T3 | SOUNDS | COPY PASTE PASTE SOUND | MOVE | MUTATE PUT BACK | PROPERTIES");
                     CHECK(ry(2) - ry(1) == 28 + 6 && ry(3) - ry(2) == 28, "J2: a line between groups takes 6 px (%d %d)",
                           ry(2) - ry(1), ry(3) - ry(2));
                     z.move(tx + 20, ry(2));   // COPY TRACK lit, under the line after SOUNDS...

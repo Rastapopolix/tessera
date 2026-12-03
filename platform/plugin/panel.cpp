@@ -2974,7 +2974,7 @@ void Panel::ctx_open(int kind, int x, int y)
     // (J2) the groups: HELP DEFAULT | COPY PASTE | RANDOM TYPE LOCK | DICE PUT BACK; T3 | SOUNDS | COPY PASTE PASTE SOUND
     // | MOVE UP MOVE DOWN | MUTATE PUT BACK; SECTION A | AUTO | DROP THIS SECTION | the PIECE forms
     ctx_sep = kind == CTX_VALUE ? std::vector<int>{1, 3, 6} : kind == CTX_GRID ? std::vector<int>{0, 1, 2}
-                                                                               : std::vector<int>{0, 1, 4, 6};
+                                                                               : std::vector<int>{0, 1, 4, 6, 8};   // (J12: PROPERTIES... a group of its own)
     drop_on = drop_req = false;   // (a word value's list: shut)
     ctx_w = CTX_W;   // (J1: wide enough for the longest row and the longest key, a gap between)
     {
