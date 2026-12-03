@@ -115,6 +115,10 @@ class Panel
      * elsewhere or Esc shuts it. ctx_rows: the rows shown (empty: none) */
     std::vector<std::string> ctx_rows() const { return ctx_kind ? ctx_row : std::vector<std::string>{}; }
     bool ctx_row_on(int r) const;   // row r of the open menu can be picked (PASTE VALUE, PUT BACK: when there is one)
+    // (J5) each row's letter, underlined: that key picks the row while the menu is open (-1: none; an index into the
+    // row's name); Up / Down light a row, Enter picks it
+    std::vector<int> ctx_letters() const { return ctx_kind ? ctx_hot : std::vector<int>{}; }
+    int ctx_lit() const { return ctx_kind ? ctx_hover : -1; }
     // (J2) the menu's groups: a dotted line after each row in ctx_seps(); row r's middle on the window (the menu last
     // opened, kept after it shuts, for a click's press and its let-go)
     std::vector<int> ctx_seps() const { return ctx_kind ? ctx_sep : std::vector<int>{}; }
@@ -404,6 +408,7 @@ class Panel
     int ctx_kind = 0, ctx_x = 0, ctx_y = 0, ctx_track = 0, ctx_hover = -1;   // (the right-click's menu: none, a value's, a track's)
     tess_zone_t ctx_zone = {};
     std::vector<std::string> ctx_row, ctx_key;
+    std::vector<int> ctx_hot;   // (J5: each row's underlined letter, its place in the name; -1 none)
     int ctx_w = 0;
     std::vector<int> ctx_sep;         // (J2: the rows a group ends after, a dotted line under each)
     int ctx_top(int r) const;         // (row r's top on the window, the lines above it counted)

@@ -954,6 +954,34 @@ bool Panel::key(int code, bool down)
         if (down) ctx_kind = 0;
         return false;
     }
+    if (ctx_kind)   // (J5) a right-click's menu: Up / Down light a row it can do, Enter does it, a row's letter does that
+    {               // row; any other key: the menu keeps it (nothing plays while it is open)
+        static const char LETTER_SC[] = "\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0QWERTYUIOP\0\0\0\0ASDFGHJKL\0\0\0\0\0ZXCVBNM";
+        if (!down) return true;
+        const int n = (int)ctx_row.size();
+        if (code == KEY_UP || code == KEY_DOWN)
+        {
+            const int d = code == KEY_UP ? -1 : 1;
+            int r = ctx_hover < 0 ? (d > 0 ? -1 : n) : ctx_hover;
+            for (int i = r + d; i >= 0 && i < n; i += d)
+                if (ctx_row_on(i)) { ctx_hover = i; break; }
+        }
+        else if (code == 0x1C)
+        {
+            if (ctx_row_on(ctx_hover)) ctx_do(ctx_hover), ctx_kind = 0;
+        }
+        else if (code > 0 && code < (int)sizeof LETTER_SC - 1 && LETTER_SC[code])
+        {
+            for (int r = 0; r < n; r++)
+                if (ctx_hot[r] >= 0 && ctx_row[r][(size_t)ctx_hot[r]] == LETTER_SC[code])
+                {
+                    if (ctx_row_on(r)) ctx_do(r), ctx_kind = 0;
+                    break;
+                }
+        }
+        input.changed = true;
+        return true;
+    }
     if (code == 0x01 && menu_open)   // Esc: the menu shut
     {
         if (down) menu_open = false;
@@ -2919,6 +2947,25 @@ void Panel::ctx_open(int kind, int x, int y)
         ctx_row.insert(ctx_row.begin(), t);
         ctx_key.insert(ctx_key.begin(), "");
     }
+    ctx_hot.assign(ctx_row.size(), -1);   // (J5: each row's letter: the first in its name no row above has; a GRID's
+    {                                     // PIECE forms from the form's name, after the colon)
+        std::string used;
+        const bool head = kind == CTX_TRACK || kind == CTX_GRID;
+        for (size_t r = head ? 1 : 0; r < ctx_row.size(); r++)
+        {
+            const std::string &n = ctx_row[r];
+            size_t from = n.find(": ");
+            from = from == std::string::npos ? 0 : from + 2;
+            for (int pass = 0; pass < 2 && ctx_hot[r] < 0; pass++)
+                for (size_t i = pass ? 0 : from; i < n.size(); i++)
+                    if (n[i] >= 'A' && n[i] <= 'Z' && used.find(n[i]) == std::string::npos)
+                    {
+                        ctx_hot[r] = (int)i;
+                        used += n[i];
+                        break;
+                    }
+        }
+    }
     // (J2) the groups: HELP DEFAULT | COPY PASTE | RANDOM TYPE LOCK | DICE PUT BACK; T3 | SOUNDS | COPY PASTE PASTE SOUND
     // | MOVE UP MOVE DOWN | MUTATE PUT BACK; SECTION A | AUTO | DROP THIS SECTION | the PIECE forms
     ctx_sep = kind == CTX_VALUE ? std::vector<int>{1, 3, 6} : kind == CTX_GRID ? std::vector<int>{0, 1, 2}
@@ -3025,6 +3072,12 @@ void Panel::ctx_draw(uint32_t *px)
         bool head = (ctx_kind == CTX_TRACK || ctx_kind == CTX_GRID) && r == 0, off = !head && ctx_row_at(ctx_x + 4, y + 4) < 0;
         if (r == ctx_hover && !off && !head) c.box(ctx_x + 4, y, ctx_w - 8, CTX_RH - 2, YEL);
         c.ptext(ctx_x + CTX_IN, y + 7, ctx_row[r].c_str(), 2, head ? YEL : off ? DIM : r == ctx_hover ? BLACK : WORD);
+        if (!head && r < (int)ctx_hot.size() && ctx_hot[r] >= 0)   // (J5: its letter underlined, 2 px under the text)
+        {
+            const std::string pre = ctx_row[r].substr(0, (size_t)ctx_hot[r]), ch = ctx_row[r].substr((size_t)ctx_hot[r], 1);
+            const int ux = ctx_x + CTX_IN + (pre.empty() ? 0 : Canvas::ptext_w(pre.c_str(), 2) + 2);
+            c.box(ux, y + 7 + 14 + 2, Canvas::ptext_w(ch.c_str(), 2), 2, off ? DIM : r == ctx_hover ? BLACK : WORD);
+        }
         if (r < (int)ctx_key.size() && !ctx_key[r].empty())   // (J1: its key, right-aligned, DIM; black on the lit bar)
             c.ptext(ctx_x + ctx_w - CTX_IN - Canvas::ptext_w(ctx_key[r].c_str(), 2), y + 7, ctx_key[r].c_str(), 2,
                     r == ctx_hover && !off ? BLACK : DIM);
