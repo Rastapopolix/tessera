@@ -14,6 +14,37 @@ It's a beta: expect some rough edges. Found a problem? Open an issue:
 <https://github.com/Rastapopolix/tessera/issues> (the plugin's version, your DAW and its version, your system, the
 steps, what you expected and what happened).
 
+## New in beta 15
+- **Dropdowns for word values:** click a value made of words (an FX's TYPE, GEN's MODE, an LFO's WAVE, FORM, FOLLOW,
+  VOICING ...) and its whole list opens under it; click a word, or the arrows and Enter. Esc or a click away closes it.
+- **Ctrl+K (Cmd+K): GO TO.** Type to find any page, action (DICE, MUTATE, COPY TRACK, SAVE ...) or track, Enter goes
+  there or does it; the last row searches the sounds.
+- **Right-click menus:** each row's shortcut at its right, dotted lines between the groups, an underlined letter to pick
+  a row from the keyboard (Up / Down and Enter too), and **PROPERTIES...** on a track's menu: a card with its LEVEL,
+  PAN, MIDI OUT CHANNEL, VOICE and GENERATOR MODE and an ADVANCED fold (TRANSPOSE, SWING, LENGTH, DIVISION, GLIDE);
+  OK sets them all, CANCEL leaves the track as it was.
+- **TRACKS (EXPANDED):** M, S and a new **L (LOCK)** on every row; DICE and MUTATE leave a locked track alone. The
+  header's M S L set all eight at once.
+- **A pattern row under the screen:** the track's pattern (P3, or P3>4 while the next one waits for the bar), buttons
+  for the first, previous, next and last pattern, and PLAY / STOP.
+- **PAGES card (Ctrl+M):** arrows move, Enter goes, M or Esc closes. Typed values and FIND have a proper text field.
+- **EXT, a track that only sends MIDI** (last in the engine list): its notes go out on its MIDI OUT channel for
+  another instrument. EXT tracks get MIDI FX pages (ECHO, FEEL, VELOCITY, PITCH, TIMING), channel routing (SPREAD,
+  SPLIT, VEL LAYER), PROGRAM changes, and MODULAR accent / slide CCs and GATE modes.
+- **SCENES:** two scenes of every track's LEVEL, PAN and sends plus the four MACROs, with XFADE between them (on the
+  SCENES page, as a mod source too).
+- **From Tessera MIDI:** six-note chords and new shapes (9TH, 11TH, 13TH, MIN9, DIM, AUG, M7B5, 6/9), CHRD USER,
+  DROP2 / DROP3 voicing, and on STEPS a step's own chord type and inversion; the bigger arp (more MODEs, OCT up to 8,
+  FAST rates, ARP+ and a 16-step ARP SEQ); DRUM lanes with their own LEN, DIV, EUCL + ROT, CHANCE, RATCH and COND.
+  A four-note chord with +OCT now keeps its fifth.
+- **Your own drum samples (early):** DRUM's KIT has a fourth kit, **USER**. Drop a WAV or AIFF on a drum lane of the
+  grid, on the screen or on a TRACKS row, or drop a whole folder for a kit (files go to lanes by name: kick, snare,
+  hat ...). Empty pads play the 808. **Not saved yet:** a reopened song plays the 808 again, and there's no pad page
+  yet. No file drop on Linux.
+- The big value readout names a knob in full (ACC: ACCENT, PROG: PROGRAM).
+- Projects with an EXT track don't open in beta 14 or earlier, or on the FM-1. The FM-1 plays the other new things
+  without them (KIT USER as 909).
+
 ## New in beta 14
 - **The section buttons in a new order.** Top row, the notes (what plays), from the smallest to the largest: HOME,
   SCALE, GEN, SHAPE, PIECE. Bottom row, the sound (how it sounds), in signal-flow order: SOUND, MOD, FX, MIX, SETUP.
