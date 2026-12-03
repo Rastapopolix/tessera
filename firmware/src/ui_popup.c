@@ -439,6 +439,33 @@ static void nt_chance(int32_t s)
     if (st_free())
         step_set_chance(st, (uint32_t)clamp((int32_t)step_chance(st) + s, 0, 100));
 }
+#if TESSERA_MIDI_ONLY
+static void nt_cond_v(char *b)                          /* the step's condition: "Off", "1:4", "!FILL", "PRE" */
+{
+    static const char *const SC_NAME[SC_XCOUNT] = {"Off", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "1:8",
+                                                   "8:8", "FILL", "!FILL", "FIRST", "!FIRST", "PRE", "!PRE"};
+    str_cpy(b, SC_NAME[step_condx(st_at())], 8);
+}
+static void nt_cond(int32_t s)
+{
+    step_t *st = st_at();
+    if (!st_free())
+        return;
+    fm1_irq_off();
+    step_set_condx(st, (uint32_t)clamp((int32_t)step_condx(st) + (s > 0 ? 1 : -1), SC_OFF, SC_XCOUNT - 1));
+    fm1_irq_on();
+}
+static void nt_rnd_v(char *b) { str_cpy(b, st_at()->sub & STEP_RND ? "On" : "Off", 8); }   /* RANDOM (core.h STEP_RND) */
+static void nt_rnd(void)
+{
+    if (!st_free())
+        return;
+    fm1_irq_off();
+    st_at()->sub ^= STEP_RND;
+    fm1_irq_on();
+}
+#define SHEET_NOTE_RND {"Random note", nt_rnd_v, 0, nt_rnd, 0},
+#else
 static void nt_cond_v(char *b)                          /* the step's condition: "Off", "1:4", "!FILL" */
 {
     static const char *const SC_NAME[SC_COUNT] = {"Off", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "1:8",
@@ -454,6 +481,8 @@ static void nt_cond(int32_t s)
     step_set_cond(st, (uint32_t)clamp((int32_t)step_cond(st) + (s > 0 ? 1 : -1), SC_OFF, SC_COUNT - 1));
     fm1_irq_on();
 }
+#define SHEET_NOTE_RND
+#endif
 static void nt_ratch_v(char *b) { b[0] = 'x'; fmt_int(b + 1, (int32_t)step_ratch(st_at())); }   /* the step's RATCH */
 static void nt_ratch(int32_t s)
 {
@@ -515,7 +544,7 @@ static void nt_copy(void) { if(st_free())note_copy_arm(); }
 static const sheet_row_t SHEET_NOTE[] = {{"Length", nt_len_v, nt_len, 0, 0}, {"Velocity", nt_vel_v, nt_vel, 0, 0},
     {"Chance", nt_chance_v, nt_chance, 0, 0}, {"Condition", nt_cond_v, nt_cond, 0, 0},
     {"Ratchet", nt_ratch_v, nt_ratch, 0, 0}, {"Nudge", nt_nudge_v, nt_nudge, 0, 0},
-    {"Accumulate", nt_climb_v, nt_climb, 0, 0}, {"Slide", nt_slide_v, 0, nt_slide, 0},
+    {"Accumulate", nt_climb_v, nt_climb, 0, 0}, {"Slide", nt_slide_v, 0, nt_slide, 0}, SHEET_NOTE_RND
     {"Move note",0,0,note_move_arm,0}, {"Copy note",0,0,nt_copy,0}, {"Delete note", 0, 0, nt_delete, SR_RED}};
 static const sheet_row_t SHEET_REC_NOTE[] = {{"Length", nt_len_v, nt_len, 0, 0}, {"Velocity", nt_vel_v, nt_vel, 0, 0},
     {"Move note",0,0,note_move_arm,0}, {"Copy note",0,0,nt_copy,0}, {"Delete note", 0, 0, nt_delete, SR_RED}};
