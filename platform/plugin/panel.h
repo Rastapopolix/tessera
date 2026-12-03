@@ -119,6 +119,9 @@ class Panel
     // opened, kept after it shuts, for a click's press and its let-go)
     std::vector<int> ctx_seps() const { return ctx_kind ? ctx_sep : std::vector<int>{}; }
     int ctx_row_mid(int r) const;
+    // (J1) each row's key, drawn right-aligned in DIM ("" none; Ctrl on a Mac is Cmd, Alt Option), and the menu's width
+    std::vector<std::string> ctx_keys() const { return ctx_kind ? ctx_key : std::vector<std::string>{}; }
+    int ctx_width() const { return ctx_kind ? ctx_w : 0; }
     /* a word value's list (Cosmati audit J11): a click on a value whose values are words (SCALE, ENGINE, an LFO's
      * SHAPE, FX TYPE ..) opens them all under it, in even columns of DROP_ROWS at most, the one it has now inverted; a click on one,
      * or Up / Down (Left / Right: a column) and Enter, sets it (as that word typed: tess_core_zone_type), the wheel
@@ -371,7 +374,8 @@ class Panel
     static constexpr int MUTATE_PCT = 8;   // MUTATE: each sound value nudged up to 8 % of its range
     int ctx_kind = 0, ctx_x = 0, ctx_y = 0, ctx_track = 0, ctx_hover = -1;   // (the right-click's menu: none, a value's, a track's)
     tess_zone_t ctx_zone = {};
-    std::vector<std::string> ctx_row;
+    std::vector<std::string> ctx_row, ctx_key;
+    int ctx_w = 0;
     std::vector<int> ctx_sep;         // (J2: the rows a group ends after, a dotted line under each)
     int ctx_top(int r) const;         // (row r's top on the window, the lines above it counted)
     std::string clip_value;   // (COPY VALUE: the value as shown, PASTE VALUE types it)
