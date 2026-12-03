@@ -22,6 +22,10 @@ enum {
 #if TESS_CH_SQ
     HP_CH_STYPE, HP_CH_SINV,                            /* STEPS, OCT- held: a step's chord type, inversion (8 tracks) */
 #endif
+#if TESSERA_MIDI_ONLY
+    HP_TM_KNOB, HP_TM_DEV, HP_CHAIN_NOW, HP_EN_REST,    /* HOME KNOBS' columns, DEVICES' ports, CHAIN's and ENERGY's KNOB 4 */
+    HP_CLK_NOTES, HP_CLK_OUT, HP_CLK_TO, HP_CLK_CCIN,   /* MIDI SETUP > CLOCK's (ui_menu.c tm_clk_knob) */
+#endif
     HP_FMOP,                                            /* FM6's operator pages: FP_R1 .. FP_OP from here */
     HP_FMVOICE = HP_FMOP + FP_OP + 1,                   /* .. the voice's: FP_PR1 .. FP_TRNSP */
     HP_FMFN = HP_FMVOICE + FP_TRNSP + 1 - FP_PR1,       /* .. the functions: FN_PBUP .. FN_ENGINE */
@@ -156,6 +160,25 @@ static const help_t HELP_PAGE[HP_COUNT] = {
                                        "STEPS, OCT- held."),
     H_(HP_CH_SINV, "STEP INVERSION", "How many times this step's chord has its lowest note moved an octave up: ROOT none, "
                                      "INV1 to INV3. STEPS, OCT- held."),
+#endif
+#if TESSERA_MIDI_ONLY
+    H_(HP_TM_KNOB, "HOME KNOB", "What this knob plays on HOME, for the selected track (saved with the project): CC 1 "
+                                "to 119 on the track's channel, GEN A to C (the generator's own knobs), GATE, or the "
+                                "scenes' XFADE."),
+    H_(HP_TM_DEV, "DEVICE", "Which device on the hub this DEV number is: a detent moves it to another port (the two "
+                            "swap). OCT- held: forgets one that is away, its number free again."),
+    H_(HP_CHAIN_NOW, "CHAIN NOW", "Shows the FORM's section playing now. Nothing to set."),
+    H_(HP_EN_REST, "ENERGY REST", "Shows how long the rest playing now lasts, in seconds. Nothing to set."),
+    H_(HP_CLK_NOTES, "NOTES OUT", "Which notes go out: KEYS only the ones you play on the keys, ALL the steps, the "
+                                  "arps, recordings and generators too, OFF none. Each track on its own channel (MIDI "
+                                  "OUT). Saved with the FM-1's settings."),
+    H_(HP_CLK_OUT, "CLOCK OUT", "ON sends MIDI clock (24 pulses a beat, or MIDI IN's PPQN) with START and STOP while "
+                                "the clock is INT. Saved with the FM-1's settings."),
+    H_(HP_CLK_TO, "CLOCK TO", "Where the clock, START and STOP go: ALL devices, or one of the hub's DEV 1 to 4 (its "
+                              "name). Saved with the FM-1's settings."),
+    H_(HP_CLK_CCIN, "MIDI CC IN", "ON: CCs and NRPNs coming in set the tracks' parameters. OFF: they move nothing, for a "
+                                  "sequencer that sends CCs to other gear on the same channels. Bend, mod wheel, "
+                                  "sustain and aftertouch always play. Saved with the FM-1's settings."),
 #endif
     H_(HP_SV_CLEAR, "STEP EVOLVE CLEAR", "Turn: the steps play as written again; the next round starts afresh. REC "
                                          "held instead keeps the changes playing: they become the steps (EDIT held "
@@ -547,7 +570,34 @@ static void help_find(uint32_t k)
         help.pid = (uint16_t)PID_TESS(k == 3u ? TX_ET_ROLE : k == 2u ? TX_FC_SKIP : k ? TX_FC_FOLLOW : TX_FM_DEVELOP);
         return;
     }
-    if (pg->graph == GR_PERF) {                        /* (the project's MACROs) */
+#if TESSERA_MIDI_ONLY
+    if (pg->scope == SC_TMKNOBS) {                     /* HOME KNOBS: KNOB k what HOME's knob k plays (no parameter:
+                                                        * the track's p, params.c tmk_desc) */
+        help_hp(HP_TM_KNOB);
+        str_cpy(help_nbuf, "HOME KNOB 1", sizeof help_nbuf);
+        help_nbuf[10] = (char)('1' + k);
+        help.name = help_nbuf;
+        return;
+    }
+    if (tm_devs_page()) {                              /* DEVICES: KNOB k DEV k's port (ui_input.c) */
+        help_named(HP_TM_DEV, "DEV 1 ", k);
+        return;
+    }
+    if (tm_clk_page()) {
+        help_hp(HP_CLK_NOTES + k);
+        return;
+    }
+    if (pg->graph == GR_CHAIN && !chain_layer_on() && k == 3u) {
+        help_hp(HP_CHAIN_NOW);
+        return;
+    }
+    if (pg->graph == GR_ENERGY && !en_layer_on() && k == 3u) {
+        help_hp(HP_EN_REST);
+        return;
+    }
+#endif
+    if (pg->graph == GR_PERF || (TESSERA_MIDI_ONLY && pg->graph == GR_LAND)) {   /* (the project's MACROs; LANDSCAPE's knobs
+                                                        * are them too) */
         help.pid = (uint16_t)PID_TESS(TX_MACRO1 + k);
         return;
     }

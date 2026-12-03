@@ -331,9 +331,10 @@ static void mo_tab_name(char *t, const uint16_t *idx, uint32_t i)   /* tab i's f
     char p[8] = "";
     uint32_t k = 0, j;
 #if TESSERA_MIDI_ONLY
-    static const char *const TAB[4][2] = {{"MIDI OUT", "MOUT"}, {"MIDI IN", "MIN"}, {"CROW IN", "CRIN"},
-                                          {"DEVICES", "DEVS"}};   /* (the FX button's: not MIDI, MIDN, CRON, DEVI) */
-    for (j = 0; j < 4u; j++)
+    static const char *const TAB[5][2] = {{"MIDI OUT", "MOUT"}, {"MIDI IN", "MIN"}, {"CROW IN", "CRIN"},
+                                          {"DEVICES", "DEVS"}, {"CLOCK", "CLK"}};   /* (MIDI SETUP's: not MIDI, MIDN,
+                                                         * CRON, DEVI, CLOC) */
+    for (j = 0; j < 5u; j++)
         if (str_eq(s, TAB[j][0])) { str_cpy(t, TAB[j][1], 5); return; }
 #endif
     for (; *s && k < 4u; s++)                           /* four letters, no spaces: LFO 2 -> LFO2 */

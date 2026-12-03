@@ -1187,6 +1187,15 @@ static void draw_columns_(void)
         }
         return;
     }
+    if (tm_clk_page()) {                                /* CLOCK: NOTES OUT, CLOCK OUT, CLOCK TO, CC IN */
+        static const char *const NAME[4] = {"NOTE", "CLK", "TO", "CC"};   /* (CLK as MIDI IN's) */
+        for (uint32_t k = 0; k < 4u; k++) {
+            char w[6];
+            str_cpy(w, tm_clk_value(k), sizeof w);     /* (a device's name: five letters) */
+            draw_column(k, NAME[k], w, "", VAL(k), -1, ICON_NONE);
+        }
+        return;
+    }
 #endif
 #if TESSERA_MIDI_ONLY                                   /* (the knobs' labels: T1 .. T8, as the picture; "TRACK n" reads
                                                          * TRCK four times over in four letters) */

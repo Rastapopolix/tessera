@@ -1063,6 +1063,8 @@ static const page_t PAGES[] = {
                                                          * (midi_control.c, midi_out.c) */
     {"DEVICES", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the USB host's DEV 1..4: KNOB k port k's
                                                          * device (midi_out.c tm_dev_knob, ui_mono.c mo_pic_devs) */
+    {"CLOCK", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* NOTES OUT, CLOCK OUT, CLOCK TO, CC IN: the
+                                                         * device's (the menu's rows until tm14, ui_menu.c tm_clk_knob) */
     {"MONITOR", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the last MIDI in and out (midi_out.c mon,
                                                                        * ui_mono.c mo_pic_mon) */
     {"ECHO", FAM_GLO, SC_TRACK, GR_NONE, {P_MECHO, P_METIME, P_MEFADE, P_MEPIT}},   /* Tessera MIDI: the FX button's */

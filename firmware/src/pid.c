@@ -8,8 +8,10 @@
 
 #if TESSERA_MIDI_ONLY
 #define MIDI_OUT_AT "MIDI SETUP > MIDI OUT"                 /* (the help's way to MIDI OUT: Tessera MIDI's is MIDI SETUP's) */
+#define NOTES_OUT_AT "MIDI SETUP > CLOCK's NOTES"           /* (NOTES OUT: the menu's in the Synth) */
 #else
 #define MIDI_OUT_AT "GLO > MIDI OUT"
+#define NOTES_OUT_AT "the menu's NOTES OUT"
 #endif
 static const char *const TX_N_MODE[] = {"STEP", "TURING", "EUCLID", "MARKOV", "MORPH", "ATLAS", "BOUNCE", "AWAKE", "POLY", "QUAD", "CONSTL", "SERIES",
                                         "CHORD", "ANSWER"};
@@ -950,7 +952,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_MIDI_CH, "MIDI OUT CHANNEL", "The MIDI channel this track's notes go out on over USB, so each track can play "
                                        "its own instrument. AUTO follows MIDI IN's ROUT (CH1-4: tracks on 1 to 4), a drum "
                                        "track the DRUM channel; OFF sends none of its notes. Saved with the project. "
-                                       "Which notes go out at all is the menu's NOTES OUT: KEYS, ALL or OFF. " MIDI_OUT_AT ", "
+                                       "Which notes go out at all is " NOTES_OUT_AT ": KEYS, ALL or OFF. " MIDI_OUT_AT ", "
                                        "a knob for each track."),
     XP_(TX_KEY_LINK, "KEY LINK", "LINKED: one key for the whole project. Changing ROOT on any melodic track sets it on "
                                 "the others too, as the scale always is; drum tracks keep theirs. OWN: each track its "
