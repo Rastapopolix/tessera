@@ -63,7 +63,7 @@ watches (v2, `WATCH`), the device also sends push frames (cmds 23, 24, 26) at an
 | value (v14) | 2 bytes, LSB first, holding value + 8192, so the range is -8192..8191. `[lo, hi]`: value = (lo \| hi << 7) − 8192 |
 | u32 (v7) | 5 bytes, 7 bits each, LSB first; the last byte is 0..15. Used by the backup commands |
 | string | ASCII bytes, ended by a 0 byte |
-| scope | 0 = parameter of the selected track (`P_*`, 0..P_COUNT−1); 1 = global parameter (`G_*`, 0..G_COUNT−1) |
+| scope | 0 = parameter of the selected track (`P_*`, 0..P_COUNT−1); 1 = global parameter (`G_*`, 0..G_COUNT−1); 2 and up (Tessera MIDI only, INFO tag `58`): a Tessera setting of the selected track, `TX_*` = (scope − 2) × 128 + id, its central id 0x200 + that (docs/PARAMETERS_MIDI.md) |
 | track | 0..3: tracks 1..4 (synth parts) |
 | engine byte | 0..NENGINES−1 (firmware before 1.0: NENGINES = its drum track, no engine). The numbers are fixed, new engines are appended: 0 reserved (ANALOG before 2.0), 1 reserved (DIGITAL before 1.0: see below), 2 PHASE, 3 SID (LOFI before this change), 4 reserved (SAMPLE retired), 5 VOICE, 6 reserved (TRIO retired), 7 reserved (WHEEL retired), 8 reserved (GRAIN retired), 9 reserved (PHYS retired), 10 DRUM, 11 NOISE, 12 FM6, 13 reserved (SLICE retired), 14 reserved (OBXF retired), 15 CZ-1, 16–18 reserved, 19 PROPHET (NENGINES 20). The new-sound browser order is PROPHET FM6 PHASE CZ-1 SID VOICE NOISE DRUM (`ENGINE_ORDER`). 0 ANALOG is retired since 2.0 (its stored sounds keep the number and play silent); the numbers stay |
 
@@ -928,6 +928,15 @@ With a new scale and QNT enabled, note addresses are scale degrees around addres
 C4 + TRN. Recordings and STEP/NOTES keep these 7-bit addresses. MIDI OUT does not send tuning
 messages. See [the catalogue](../assets/scales/README.md) for mapping and register limits.
 
+
+### Tessera MIDI's settings (scope 2 and up)
+
+A Tessera MIDI build (`TESSERA_MIDI_ONLY`) appends `58 01 count_hi count_lo` to INFO, right after the user tunings'
+tag (tag X, version 1, `TX_COUNT` in two 7-bit halves). GET, SET and DESC then take scope 2 and up: the selected
+track's Tessera setting `TX_*` = (scope − 2) × 128 + id, read and written as `pid_get` / `pid_set` do (clamped to its
+range; a setting the project keeps once, as crow's or the scenes', is the same on every track). The MIDI pages'
+routing, MODULAR, crow, scenes, drum lanes (the lane picked on the device) and the arpeggiator's extras live there.
+They are not pushed: the editor reads them again with its DUMP poll. The Synth build answers no scope above 1.
 
 ### User tunings (command 80)
 

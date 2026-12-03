@@ -130,6 +130,30 @@ async function nativeTests() {
 }
 await nativeTests();
 
+/* Tessera MIDI (?mock=tm): INFO's tag 0x58 and its TX settings by scope 2.. (editor.c ed_tx, tests/tm_editor_test.c);
+   no FM6 or native pools; the synth mock answers no scope 2 */
+async function editorTessMidi() {
+  const m = E.makeMockDevice({ auto: false, tm: true }), inp = [...m.access.inputs.values()][0], out = [...m.access.outputs.values()][0];
+  const link = new E.Link((d) => out.send(d), { timeout: 500 }); inp.onmidimessage = (e) => link.receive(e.data);
+  const rq = (r, o) => link.request(r, o);
+  const info = E.parse[E.CMD.INFO](await rq(E.req.info()));
+  ok(info.tx && info.tx.count === 246 && !info.fm6 && !info.native, "Tessera MIDI: INFO tag 0x58 (246 TX settings), no FM6 or native pools");
+  const gate = E.parse[E.CMD.DESC](await rq(E.req.desc(3, 0xF5 - 128)));
+  ok(gate.scope === 3 && gate.label === "GATE" && gate.names.join() === "PLAY,TRIG,HELD", "Tessera MIDI: DESC of MODULAR GATE by scope 3");
+  const set = E.parse[E.CMD.SET](await rq(E.req.set(3, 0xF5 - 128, 9)));
+  ok(set.value === 2 && E.parse[E.CMD.GET](await rq(E.req.get(3, 0xF5 - 128))).value === 2, "Tessera MIDI: SET clamps, GET reads it back");
+  await rq(E.req.track(1));
+  ok(E.parse[E.CMD.GET](await rq(E.req.get(3, 0xF5 - 128))).value === 0, "Tessera MIDI: TX settings are the selected track's");
+  link.close(); m.stop();
+  const s = E.makeMockDevice({ auto: false }), si = [...s.access.inputs.values()][0], so = [...s.access.outputs.values()][0];
+  const l2 = new E.Link((d) => so.send(d), { timeout: 200 }); si.onmidimessage = (e) => l2.receive(e.data);
+  const i2 = E.parse[E.CMD.INFO](await l2.request(E.req.info()));
+  let none = false; try { await l2.request(E.req.get(3, 0)); } catch { none = true; }
+  ok(!i2.tx && none, "Tessera MIDI: the Synth (mock) has no tag and no scope 2..");
+  l2.close(); s.stop();
+}
+await editorTessMidi();
+
 async function editorMock() {
   /* no simulated knobs: their 3 s timer would move parameters (33 and 35 among them) while a slow run reads them */
   const m = E.makeMockDevice({ auto: false });
@@ -1327,7 +1351,7 @@ async function editorSessions() {
     parse: { 1: r => r, 2: () => ({ used: false }), 3: () => ({}), 4: r => r },
     req: { info: () => "info", project: () => "project", smpInfo: () => "sample", dump: () => "dump" },
     paramKeys: noop, libAdopt: () => { adoptStarted?.(); return adopted || Promise.resolve(); },
-    buildUI: () => { shown++; }, renderPanels: noop, loadSteps: noop, readTunings: noop,
+    buildUI: () => { shown++; }, renderPanels: noop, loadSteps: noop, readTunings: noop, readTxDesc: noop, readTx: noop,
     startWatch: async () => false, renderLive: noop, renderLib: noop,
     renderBank: noop, updateBrowser: noop, renderSysinfo: noop, sayK: noop, report: noop, syncPreferences: noop,
     writesDevice: r => r === "write", t: k => k, maybeReload: noop, blockedReload: false, renderEdit: noop, setTimeout,

@@ -656,6 +656,10 @@ const parse = {
     if(pp>=0)o.namespace={general:trailer[pp+3],12:trailer[pp+4],15:trailer[pp+5],19:trailer[pp+6]};
     const tp = trailer.findIndex((x, i) => i >= (np >= 0 ? np + 6 : 19) && x === 0x54 && trailer[i + 1] === 1);   /* user tunings: command 80 */
     o.tune = tp >= 0 ? { slots: trailer[tp + 2], degrees: trailer[tp + 3] } : null;
+    /* Tessera MIDI (right after the tunings' tag): its TX settings by scope 2.. (editor.c ed_tx); no sounds, so none of
+       the FM6 or native user pools its INFO still names */
+    o.tx = tp >= 0 && trailer[tp + 4] === 0x58 && trailer[tp + 5] === 1 ? { count: trailer[tp + 6] << 7 | trailer[tp + 7] } : null;
+    if (o.tx) { o.fm6 = null; o.native = null; }
     return o;
   },
   [CMD.UI_STATE](a) {
@@ -2100,6 +2104,45 @@ function makeMockDevice(opt = {}) {
   TP.push(D("SEND",F.PCT,0,127,0),D("SEND 2",F.PCT,0,127,0),D("SEND 3",F.PCT,0,127,0));
   for(let slot=0;slot<3;slot++)GP.push(E("TYPE", ["OFF","PHASER","WIDTH","FORMANT","TAPE","SPIT","ECHO","ROOM","REVERB","CHORUS","FILTER","DRIVE","SYNC ECHO"],0),D("MIX",F.PCT,0,127,127),D("RATE",F.LFOHZ,0,127,60),D("CHAR",F.PCT,0,127,64));
   GP.push(D("RETURN",F.PCT,0,127,100),E("MODE",["CHAIN","SPLIT"],0),D("BUDGET",F.INT,8,32,16,null,"pts"));
+  /* ?mock=tm: Tessera MIDI (TESSERA_MIDI_ONLY): the track ids it gives the MIDI pages, and the TX settings it reaches
+     by scope 2.. (a few of each page; names as pid.c / docs/PARAMETERS_MIDI.md) */
+  const NCH = (first) => [first, ...Array.from({ length: 16 }, (_, i) => String(i + 1))];
+  const TM_TX = {};
+  if (opt.tm) {
+    Object.assign(TP, { 5: D("CC", F.INT, 1, 119, 74), 6: D("DEPTH", F.BIPCT, -64, 63, 0), 7: D("BASE", F.INT, 0, 127, 0),
+      13: D("CC", F.INT, 1, 119, 1), 14: D("DEPTH", F.BIPCT, -64, 63, 0), 15: D("BASE", F.INT, 0, 127, 64),
+      33: E("ECHO", ["OFF", "1", "2", "3", "4", "5", "6", "7", "8"], 0), 34: E("TIME", ["1/32", "16T", "1/16", "8T", "16D", "1/8", "8D", "1/4"], 5),
+      35: D("FADE", F.PCT, 0, 100, 30), 36: D("PITCH", F.SEMI, -12, 12, 0), 45: D("STRUM", F.INT, 0, 84, 0), 46: E("DIR", ["UP", "DOWN", "RAND"], 0),
+      47: D("VEL", F.INT, 0, 127, 0), 48: D("HUMAN", F.PCT, 0, 100, 0), 61: D("LOW", F.INT, 1, 127, 1), 62: E("CURVE", ["LIN", "SOFT", "HARD"], 0),
+      64: D("LOW", F.NOTE, 0, 127, 0), 65: D("HIGH", F.INT, 1, 127, 127), 66: D("DOUBLE", F.SEMI, -24, 24, 0), 67: D("SMOOTH", F.INT, 0, 100, 0),
+      68: D("HIGH", F.NOTE, 0, 127, 127), 70: D("VEL", F.PCT, 1, 100, 100), 71: D("BEND", F.INT, -1, 22, 0), 77: D("NUDGE", F.INT, -20, 20, 0, null, "ms"),
+      79: E("CLOCK", ["OFF", "1/4", "1/8", "1/16", "1/32", "PPQN"], 0), 80: D("CURVE", F.PCT, 27, 227, 127) });
+    for (let i = 96; i < 111; i++) TP[i] = NONE;    /* (no insert or send effects) */
+    Object.assign(GP, { 5: E("THRU", ["OFF", "TRACK", "RAW"], 1), 6: E("FROM", ["ALL", "USB", "TRS", "DEV 1", "DEV 2", "DEV 3", "DEV 4"], 0),
+      7: E("PASS", ["NOTES", "+CC", "+BEND", "ALL"], 0), 8: E("CH", NCH("AS IN"), 0), 9: E("IN", ["OFF", ...Array.from({ length: 16 }, (_, i) => "CH" + (i + 1))], 0),
+      10: D("NOW", F.SEMI, -24, 24, 0), 11: E("GRV", ["OFF", "LAID", "DRAG", "SHUF8", "DILLA", "SAMBA", "SKANK", "HUMAN", "ACCNT"], 0) });
+    Object.assign(TM_TX, { 0x63: E("CH", ["AUTO", ...NCH("1").slice(1), "OFF"], 0), 0x6F: D("TRN", F.SEMI, -48, 48, 0), 0x99: E("MAP", ["GM", "ROW"], 0),
+      0xBF: E("BASS", NCH("SAME"), 0), 0xC0: E("SPREAD", ["OFF", "CHORD", "ROUND"], 0), 0xC1: D("COUNT", F.INT, 2, 8, 2),
+      0xC2: D("NOTE", F.NOTE, 0, 127, 36), 0xC3: E("CH", NCH("SAME"), 0), 0xC4: D("LEN", F.INT, 0, 64, 0), 0xC5: E("DIV", ["TRACK", ...NDIV], 0),
+      0xC6: D("EUCL", F.INT, 0, 64, 0), 0xC7: D("ROT", F.INT, 0, 63, 0), 0xC8: D("CHANCE", F.PCT, 0, 100, 100),
+      0xC9: E("RATCH", ["STEP", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8"], 0), 0xCA: E("COND", ["OFF", "1:2", "2:2", "FILL", "!FILL"], 0),
+      0xCB: D("NUDGE", F.INT, -20, 20, 0, null, "ms"), 0xCF: E("FAST", ["OFF", "10HZ", "20HZ", "30HZ"], 0),
+      0xD0: E("OCT MODE", ["UP", "BOUNCE", "EACH"], 0), 0xD1: E("RESTART", ["OFF", "CHORD", "BAR"], 0), 0xD2: E("FROM", ["KEYS", "T1", "T2", "T3", "T4"], 0),
+      0xD3: D("LEN", F.INT, 0, 16, 0), 0xD4: D("STEP", F.INT, 1, 16, 1), 0xD5: D("NOTE", F.INT, -25, 24, 0), 0xD6: E("RATCH", ["x1", "x2", "x3", "x4"], 0),
+      0xD7: E("ACC", NONOFF, 0), 0xD8: E("GATE", ["AUTO", "10%", "25%", "50%", "75%", "100%", "TIE"], 0),
+      0xD9: E("PORT", ["ALL", "DEV 1", "DEV 2", "DEV 3", "DEV 4"], 0), 0xDA: D("LO", F.NOTE, 0, 127, 0), 0xDB: D("HI", F.NOTE, 0, 127, 127),
+      0xDC: E("SPLIT", NCH("OFF"), 0), 0xDD: D("VEL AT", F.INT, 0, 127, 0), 0xDE: E("VEL CH", NCH("OFF"), 0),
+      0xDF: D("PROG", F.INT, 0, 128, 0), 0xE0: D("BANK", F.INT, 0, 128, 0), 0xE1: D("SUB", F.INT, 0, 128, 0),
+      0xE2: D("PROG A", F.INT, 0, 128, 0), 0xE3: D("PROG B", F.INT, 0, 128, 0), 0xE4: D("PROG C", F.INT, 0, 128, 0),
+      0xE5: D("OUT", F.INT, 1, 4, 1), 0xE6: E("MODE", ["OFF", "PITCH", "GATE", "TRIG", "ENV", "LFO", "MOD", "CLOCK", "RESET"], 0),
+      0xE7: D("FROM", F.INT, 0, 31, 0), 0xE8: D("SLEW", F.INT, 0, 100, 0), 0xE9: E("RANGE", ["AUTO", "5V BI", "0-10V", "0-5V"], 0),
+      0xEA: D("TRN", F.SEMI, -24, 24, 0), 0xEB: D("REF", F.NOTE, 0, 127, 60), 0xEC: E("IN 1", ["OFF", "CV", "GATE", "CLOCK"], 0),
+      0xED: E("IN 2", ["OFF", "CV", "GATE", "CLOCK"], 0), 0xEE: D("PAD IN", F.INT, 0, 127, 0),
+      0xEF: D("A", F.INT, 1, 8, 1), 0xF0: D("B", F.INT, 1, 8, 2), 0xF1: D("XFADE", F.INT, 0, 127, 0),
+      0xF2: D("ACC CC", F.INT, 0, 119, 0), 0xF3: D("SLD CC", F.INT, 0, 119, 0), 0xF4: D("FINE", F.INT, -50, 50, 0, null, "ct"),
+      0xF5: E("GATE", ["PLAY", "TRIG", "HELD"], 0) });
+  }
+  const TX_COUNT = 246;
   const P_COUNT = 119, G_COUNT = 42, NSTEP = 64, P_E0 = 111, G_ENGSEL = 20, P_RESERVED45 = 45;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const enumOrig = (d, v) => d.fmt === F.ENUM && d.names ? aliasOf(d.names, v - d.min) + d.min : v;   /* params.c enum_orig */
@@ -2107,6 +2150,7 @@ function makeMockDevice(opt = {}) {
   const SCALE_DEGREES = [12, 7, 7, 7, 7, 5, 5, 7, 7, 7, 7, 7, 6, 6, 8, 8, 5, 7, 9, 10, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 27, 29, 31, 34, 36, 41, 53, 7, 7, 12, 12, 7, 8, 16, 43, 8, 12, 12, 12, 12, 12, 12, 12, 12, 7, 8, 22, 5, 7, 13, 13, 7, 7, 7, 7, 7, 7, 5, 5, 5, 5, 5, 5, 5]; /* generated scale degree counts */
   const NTRK = 4;
   const newTrack = () => ({ engine: 0, preset: 0, fm6: FM6.INIT_PK.slice(),
+    tx: Object.fromEntries(Object.entries(TM_TX).map(([x, d]) => [x, d.def])),
     p: TP.map((d) => d.def).concat(new Array(8).fill(0)),
     motion: {on: true, events: []},
     step: Array.from({ length: NSTEP }, () => ({ chance: 100, n: 0, notes: [0, 0, 0, 0], time: 2, flags: 0, vel: 0, hit: 0, acc: 0 })) });
@@ -2124,14 +2168,14 @@ function makeMockDevice(opt = {}) {
     favorites: Array.from({ length: ENG.length + 3 }, () => []),
     watch: false, v4: false, lastReq: 0,
   };
-  for (const k of ["engine", "preset", "p", "step"]) {
+  for (const k of ["engine", "preset", "p", "step", "tx"]) {
     Object.defineProperty(st, k, { enumerable: false, get: () => st.tracks[st.sel][k], set: (v) => { st.tracks[st.sel][k] = v; } });
   }
   const watchMs = opt.watchMs || 3000;
   const czDesc = (id) => { const n = ["W1", "W2", "A2", "P"][Math.floor((id - 61) / 5)];
     const k = (id - 61) % 5; return D(["A", "D", "S", "R", "LV"][k] + n,
       [F.TIME,F.TIME,F.PCT,F.TIME,F.PCT][k], 0,127,k === 2 || k === 4 ? 127 : 0); };
-  const desc = (scope, id) => scope === 0 && id === P_MPCDEG ? {...TP[id], max: SCALE_DEGREES[st.p[26]] ?? 12} : scope === 0 && st.engine === 2 && id >= 61 && id <= 80 ? czDesc(id) : (scope === 0 && id < P_COUNT ? (id >= P_E0 ? ENG[st.engine].edit[id - P_E0] : TP[id])
+  const desc = (scope, id) => scope >= 2 ? (opt.tm && (scope - 2) * 128 + id < TX_COUNT ? TM_TX[(scope - 2) * 128 + id] || null : null) : scope === 0 && id === P_MPCDEG ? {...TP[id], max: SCALE_DEGREES[st.p[26]] ?? 12} : scope === 0 && st.engine === 2 && id >= 61 && id <= 80 ? czDesc(id) : (scope === 0 && id < P_COUNT ? (id >= P_E0 ? ENG[st.engine].edit[id - P_E0] : TP[id])
     : scope === 1 && id < G_COUNT ? GP[id] : null);
   const EMPTY = { n: 0, notes: [0, 0, 0, 0], time: 2, flags: 0, vel: 0, hit: 0, acc: 0 };
   const isDrum = () => ENG[st.engine].name === "DRUM";
@@ -2398,18 +2442,25 @@ function makeMockDevice(opt = {}) {
         break;
       }
       case CMD.INFO:
-        s(opt.legacy ? "MELODEE 0.4 BETA (MOCK)" : "TESSERA 3.7.3 (MOCK)"); b(ENG.length); b(P_COUNT); b(G_COUNT); b(NSTEP); b(P_E0);
+        s(opt.legacy ? "MELODEE 0.4 BETA (MOCK)" : opt.tm ? "TESSERA 3.7.7 (MOCK)" : "TESSERA 3.7.3 (MOCK)"); b(ENG.length); b(P_COUNT); b(G_COUNT); b(NSTEP); b(P_E0);
         ENG.forEach((e) => s(e.name));
         if (!opt.legacy) b(NTRK);
         if (!opt.legacy && !opt.v3 && !opt.v5) {
           b(0);
-          if (st.uiCaps) { [0x55,1,st.uiCaps,0x4d,2,64,1,0x42,1,3,0x50,1,8,16].forEach(b); if (!opt.noFm6) [0x46,1,FM6.FACTORY_PK.length,FM6_BANK,0x35,1,0,16,17,18,20,0,1,0x4e,1,64,0,0,1,0x54,1,TUNE.SLOTS,TUNE.DEGREES].forEach(b); }
+          if (st.uiCaps) { [0x55,1,st.uiCaps,0x4d,2,64,1,0x42,1,3,0x50,1,8,16].forEach(b); if (!opt.noFm6) [0x46,1,FM6.FACTORY_PK.length,FM6_BANK,0x35,1,0,16,17,18,20,0,1,0x4e,1,64,0,0,1,0x54,1,TUNE.SLOTS,TUNE.DEGREES].forEach(b);
+            if (opt.tm && !opt.noFm6) [0x58, 1, TX_COUNT >> 7, TX_COUNT & 127].forEach(b); }
         }
         break;
       case CMD.GET: case CMD.SET: {
         if (a.length < 2) return null;
         const d = desc(a[0], a[1]);
         if (!d) return null;
+        if (a[0] >= 2) {                            /* Tessera MIDI's TX settings (editor.c ed_tx) */
+          const x = (a[0] - 2) * 128 + a[1];
+          if (cmd === CMD.SET && a.length >= 4 && d.max > d.min) st.tx[x] = clamp(v14dec(a[2], a[3]), d.min, d.max);
+          b(a[0]); b(a[1]); v(st.tx[x]);
+          break;
+        }
         const arr = a[0] ? st.g : st.p;
         if (cmd === CMD.SET && a.length >= 4 && !(a[0] ? globalReserved(a[1]) : paramReserved(a[1]))) {
           if (a[0] === 1 && a[1] === G_ENGSEL) setEngine(clamp(v14dec(a[2], a[3]), 0, ENG.length - 1));
@@ -3017,6 +3068,7 @@ const GLYPH = {
 };
 /* section headings (LAYOUT titles) and page titles */
 const HEAD_IC = { ENV: "function_env_adsr_exp", LFO: "waveform_sine", MOD: "symbol_waves", EDIT: "ui_knob", VOICE: "symbol_keyboard",
+  "MIDI FX": "note_eight", "DRUM LANES": "symbol_grid", "MIDI SETUP": "symbol_cog",
   SCL: "symbol_tuning", ARP: "control_arrow_up_down", "SEQ PATTERN": "symbol_grid",
   TEMPO: "note_eight", GLOBAL: "symbol_cog", INSTRUMENT: "symbol_keyboard" };
 const PAGE_IC = { FLT: "function_filter_lpf_peak", FILT: "function_filter_lpf_peak", 
@@ -3119,6 +3171,8 @@ const TEXT = {
     confirmErase: "USR{n} を消去しますか？", confirmUpload: "USR{n} に書き込みますか？ 今の内容は消えます。",
     layout: "（ファームウェアのパラメーター数が想定と違うため、簡易表示にしています）",
     ctlHelp: "スライダーはクリックしてからホイールか矢印キーで微調整（Shift で 10 ずつ）、ダブルクリックで初期値。",
+    tmSetup: "FM-1 本体で設定: MIDI SETUP の DEVICES、MONITOR、LOOPBACK、MENU のクロックと CC の設定。",
+    tmLane: "FM-1 で選んだレーン（SEQ > LANE、黒鍵）を編集します。",
     live: "● リアルタイム", polling: "○ ポーリング（古いファームウェア）",
     library: "ライブラリ", libSearch: "名前・タグで検索", allEngines: "全エンジン", allTags: "全タグ",
     sortBy: "並べ替え", sortModified: "更新順", sortCreated: "作成順", sortName: "名前順", sortEngine: "エンジン順",
@@ -3243,6 +3297,8 @@ const TEXT = {
     confirmErase: "Erase USR{n}?", confirmUpload: "Write to USR{n}? Its current contents will be replaced.",
     layout: "(The firmware has a different parameter count; showing a plain list.)",
     ctlHelp: "Sliders: click, then fine-tune with the wheel or arrow keys (Shift: steps of 10); double-click resets.",
+    tmSetup: "Set on the FM-1 itself: MIDI SETUP's DEVICES, MONITOR and LOOPBACK, and MENU's clock and CC settings.",
+    tmLane: "These edit the lane picked on the FM-1 (SEQ > LANE, the black keys).",
     live: "● Live", polling: "○ Polling (older firmware)",
     library: "Library", libSearch: "Search name or tag", allEngines: "All engines", allTags: "All tags",
     sortBy: "Sort by", sortModified: "Recently changed", sortCreated: "Recently added", sortName: "Name", sortEngine: "Engine",
@@ -3474,6 +3530,8 @@ const TEXT = {
     confirmUpload: "¿Escribir en USR{n}? Se sustituirá su contenido actual.",
     layout: "(El firmware tiene otro número de parámetros; se muestra una lista simple.)",
     ctlHelp: "Deslizadores: haz clic y ajusta con la rueda o las flechas (Mayús: pasos de 10); doble clic para restablecer.",
+    tmSetup: "Se ajustan en el FM-1: DEVICES, MONITOR y LOOPBACK de MIDI SETUP, y el reloj y los CC del MENU.",
+    tmLane: "Editan el carril elegido en el FM-1 (SEQ > LANE, las teclas negras).",
     live: "● En vivo",
     polling: "○ Consultando (firmware antiguo)",
     library: "Biblioteca",
@@ -3802,6 +3860,8 @@ const TEXT = {
     confirmUpload: "Scrivere in USR{n}? Il contenuto attuale verrà sostituito.",
     layout: "(Il firmware ha un numero diverso di parametri; viene mostrato un elenco semplice.)",
     ctlHelp: "Cursori: clicca, poi regola con la rotella o le frecce (Maiusc: passi di 10); doppio clic per azzerare.",
+    tmSetup: "Si impostano sull'FM-1: DEVICES, MONITOR e LOOPBACK di MIDI SETUP, e clock e CC del MENU.",
+    tmLane: "Modificano la corsia scelta sull'FM-1 (SEQ > LANE, i tasti neri).",
     live: "● Live",
     polling: "○ Interrogazione (firmware vecchio)",
     library: "Libreria",
@@ -4130,6 +4190,8 @@ const TEXT = {
     confirmUpload: "In USR{n} schreiben? Der jetzige Inhalt wird ersetzt.",
     layout: "(Die Firmware hat eine andere Anzahl von Parametern; es wird eine einfache Liste gezeigt.)",
     ctlHelp: "Schieberegler: anklicken, dann mit Mausrad oder Pfeiltasten feinjustieren (Umschalt: Zehnerschritte); Doppelklick setzt zurück.",
+    tmSetup: "Am FM-1 selbst einzustellen: DEVICES, MONITOR und LOOPBACK in MIDI SETUP sowie Clock und CC im MENU.",
+    tmLane: "Bearbeitet die am FM-1 gewählte Spur (SEQ > LANE, die schwarzen Tasten).",
     live: "● Live",
     polling: "○ Abfrage (ältere Firmware)",
     library: "Bibliothek",
@@ -4458,6 +4520,8 @@ const TEXT = {
     confirmUpload: "Écrire dans USR{n} ? Son contenu actuel sera remplacé.",
     layout: "(Le firmware a un autre nombre de paramètres ; une simple liste est affichée.)",
     ctlHelp: "Curseurs : cliquez, puis réglez finement à la molette ou aux flèches (Maj : pas de 10) ; double-clic pour réinitialiser.",
+    tmSetup: "Se règlent sur le FM-1 : DEVICES, MONITOR et LOOPBACK de MIDI SETUP, et l'horloge et les CC du MENU.",
+    tmLane: "Modifie la piste choisie sur le FM-1 (SEQ > LANE, les touches noires).",
     live: "● En direct",
     polling: "○ Interrogation (firmware ancien)",
     library: "Bibliothèque",
@@ -4786,6 +4850,8 @@ const TEXT = {
     confirmUpload: "Gravar em USR{n}? O conteúdo atual será substituído.",
     layout: "(O firmware tem outro número de parâmetros; mostrando uma lista simples.)",
     ctlHelp: "Controles deslizantes: clique e ajuste com a roda do mouse ou as setas (Shift: passos de 10); clique duplo restaura.",
+    tmSetup: "Ajustados no próprio FM-1: DEVICES, MONITOR e LOOPBACK do MIDI SETUP, e o clock e os CC do MENU.",
+    tmLane: "Editam a faixa escolhida no FM-1 (SEQ > LANE, as teclas pretas).",
     live: "● Ao vivo",
     polling: "○ Consultando (firmware antigo)",
     library: "Biblioteca",
@@ -5114,6 +5180,8 @@ const TEXT = {
     confirmUpload: "USR{n}에 쓸까요? 현재 내용이 바뀝니다.",
     layout: "(펌웨어의 파라미터 수가 다릅니다. 단순 목록으로 보여 줍니다.)",
     ctlHelp: "슬라이더: 클릭한 다음 휠이나 화살표 키로 미세 조정(Shift: 10단위), 더블클릭하면 초기화합니다.",
+    tmSetup: "FM-1 본체에서 설정: MIDI SETUP의 DEVICES, MONITOR, LOOPBACK, MENU의 클록과 CC 설정.",
+    tmLane: "FM-1에서 고른 레인(SEQ > LANE, 검은 건반)을 편집합니다.",
     live: "● 라이브",
     polling: "○ 폴링(이전 펌웨어)",
     library: "라이브러리",
@@ -5340,14 +5408,18 @@ function renderPanels() {
   /* the Tracks tab only with a four-track firmware */
   const tracksOk = !dev || hasTracks() || !dev.info;
   const fm6Off = !!dev && !!dev.info && !dev.info.fm6;             /* the 6-OP FM tab: firmware with FM6 */
-  const want = (tab === "tracks" && dev && dev.info && !hasTracks()) || (tab === "fm6" && fm6Off) ? "sound" : tab;
+  const tm = isTM();                                                  /* Tessera MIDI: no sounds, presets or library */
+  const want = (tab === "tracks" && dev && dev.info && !hasTracks()) || (tab === "fm6" && fm6Off) || (tab === "library" && tm) ? "sound" : tab;
   for (const b of $("tabs").querySelectorAll("button[data-tab]")) {
     const on = b.dataset.tab === want;
     b.setAttribute("aria-selected", on ? "true" : "false");
     b.tabIndex = on ? 0 : -1;
     if (b.dataset.tab === "tracks") b.hidden = !tracksOk;
     if (b.dataset.tab === "fm6") b.hidden = fm6Off;
+    if (b.dataset.tab === "library") b.hidden = tm;
   }
+  $("browser").hidden = tm;
+  $("health").hidden = tm;                                            /* (its audio counters: command 72, not in TM) */
   const ready = !!dev && !!dev.dump;
   let hint = "";
   for (const p of document.querySelectorAll(".panel")) {
@@ -5374,7 +5446,7 @@ $("tabs").addEventListener("keydown", (e) => {          /* arrow keys move betwe
 window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (TABS.includes(h) && h !== tab) showTab(h); });
 
 const QS = new URLSearchParams(location.search);
-const MOCK = QS.get("mock") === "1";
+const MOCK = QS.get("mock") === "1" || QS.get("mock") === "tm";   /* tm: a Tessera MIDI mock */
 $("mock").hidden = !MOCK;
 let mock = null;
 
@@ -5440,6 +5512,56 @@ const LAYOUT = (pe0) => [
   { t: "TEMPO", tab: "seqgroups", pages: [["TEMPO", 1, [0, 1]]] },   /* BPM SWG: the project's (SEQ > TEMPO) */
   { t: "GLOBAL", tab: "setgroups", pages: [["SYSTEM", 1, [41, 21, 3]], ["MIDI IN", 1, [14, 2, 4]]] }, /* the device's GLO > SYSTEM, MIDI IN */
 ];
+/* Tessera MIDI (INFO tag 0x58): no sound, so its own pages in place of LAYOUT's, as the device groups them (params.c,
+   ui.c tm_fx_at). A page's id is a track or global id of its scope, or tx(x): Tessera's setting x of the selected track
+   (TX_*, scope 2..: editor.c ed_tx). The drum lanes are the lane picked on the device (tessera.dl_sel); DEVICES,
+   MONITOR, LOOPBACK and MENU's clock and CC settings have no id: set on the FM-1 */
+function isTM() { return !!(dev && dev.info && dev.info.tx); }
+const tx = (x) => [2 + (x >> 7), x & 127];
+const TM_TX_USED = () => LAYOUT_TM(true).flatMap((g) => (g.pages || []).flatMap((pg) => pg[2])).filter((id) => Array.isArray(id));
+const LAYOUT_TM = (all = false) => [
+  { t: "ENV", pages: [["ENV", 0, [1, 2, 3, 4]], ["ENV CC", 0, [5, 6, 7, 67]]] },
+  { t: "LFO", pages: [["LFO", 0, [9, 10, 11, 12]], ["LFO 2", 0, [92, 93, 94]], ["LFO CC", 0, [13, 14, 15]]] },
+  { t: "MOD", mod: 49 },
+  { t: "MIDI FX", pages: [["ECHO", 0, [33, 34, 35, 36]], ["FEEL", 0, [45, 46, 47, 48]], ["VELOCITY", 0, [61, 65, 62]],
+    ["PITCH", 0, [66, 70, 64, 68]], ["NUDGE", 0, [77, 79, 80]]] },          /* (FX > TIMING on firmware before the rename) */
+  { t: "ROUTING", pages: [["MIDI OUT", 0, [tx(0x63), tx(0x6F), tx(0x99)]], ["CHANNELS", 0, [tx(0xC0), tx(0xC1), tx(0xBF)]],
+    ["ROUTE", 0, [tx(0xD9), tx(0xDA), tx(0xDB), tx(0xDC)]], ["VEL LAYER", 0, [tx(0xDD), tx(0xDE)]],
+    ["PROGRAM", 0, [tx(0xDF), tx(0xE0), tx(0xE1)]], ["PROGRAM A-C", 0, [tx(0xE2), tx(0xE3), tx(0xE4)]]] },
+  { t: "MODULAR", pages: [["MODULAR", 0, [tx(0xF2), tx(0xF3), tx(0xF4), tx(0xF5)]]] },
+  { t: "VOICE", pages: [["LEVEL", 0, [0]], ["VOICE", 0, [37, 71, 42]], ["VOICE 2", 0, [43, 44, 39, 40]]] },
+  { t: "SCL", pages: [["SCL", 0, [25, 26, 27, 28]], ["CHORD", 0, P_CHORD], ["MPC", 0, [P_MPCDEG]]] },
+  { t: "ARP", pages: [["ARP", 0, [17, 18, 19, 20]], ["ARP 2", 0, [21, 22, 23, 24]],
+    ["ARP+", 0, [tx(0xD0), tx(0xD1), tx(0xD2), tx(0xCF)]], ["ARP SEQ", 0, [tx(0xD3), tx(0xD4), tx(0xD5), tx(0xD6), tx(0xD7), tx(0xD8)]]] },
+  { t: "SEQ PATTERN", tab: "seqgroups", pages: [["PATTERN", 0, [29, 30, 31, 32]], ["TIMING", 0, [8]]] },
+  ...(all || engName() === "DRUM" ? [{ t: "DRUM LANES", tab: "seqgroups", note: "tmLane", pages: [["LANE", 0, [tx(0xC2), tx(0xC3), tx(0xC4), tx(0xC5)]],
+    ["LANE+", 0, [tx(0xC6), tx(0xC7), tx(0xC8), tx(0xC9)]], ["LANE++", 0, [tx(0xCA), tx(0xCB)]], ["EXTRA PADS", 0, [tx(0xEE)]]] }] : []),
+  { t: "TEMPO", tab: "seqgroups", pages: [["TEMPO", 1, [0, 1, 11]]] },
+  { t: "MIDI SETUP", tab: "setgroups", note: "tmSetup", pages: [["CLOCK", 1, [2, 4]], ["MIDI IN", 1, [12, 13, 14]], ["THRU", 1, [5, 6, 7, 8]],
+    ["KEY TRNS", 1, [9, 10]], ["CROW", 0, [tx(0xE5), tx(0xE6), tx(0xE7), tx(0xE8)]], ["CROW 2", 0, [tx(0xE9), tx(0xEA), tx(0xEB)]],
+    ["CROW IN", 0, [tx(0xEC), tx(0xED)]]] },
+  { t: "SCENES", tab: "setgroups", pages: [["SCENES", 0, [tx(0xEF), tx(0xF0), tx(0xF1)]]] },
+  { t: "GLOBAL", tab: "setgroups", pages: [["SYSTEM", 1, [21, 3]]] },
+];
+/* a control's value and description by scope: 0 the selected track's, 1 global, 2.. Tessera MIDI's TX (d.tv, d.tdesc) */
+function valsOf(s, d = dev, dump = d.dump) { return s >= 2 ? (d.tv[s] ||= []) : s ? dump.g : dump.p; }
+function descOf(s, id, d = dev) { return s >= 2 ? (d.tdesc[s] || [])[id] : s ? d.gdesc[id] : d.pdesc[id]; }
+/* the TX settings the pages show: their descriptions once, values on load, track change and the DUMP poll */
+async function readTxDesc(d) {
+  d.tdesc = {}; d.tv = {};
+  if (!d.info.tx) return;
+  for (const [s, id] of TM_TX_USED()) (d.tdesc[s] ||= [])[id] = await getDescOrNull(s, id, d);
+}
+async function readTx(d = dev) {
+  if (!d.info.tx) return;
+  for (const [s, id] of TM_TX_USED()) {
+    if (!descOf(s, id, d)) continue;
+    const k = key(s, id);
+    if (touched(k)) continue;
+    try { const r = parse[CMD.GET](await sessionRequest(d, req.get(s, id), { quiet: true })); valsOf(s, d)[id] = r.value; showValue(k, r.value, false); }
+    catch (e) { if (e.message === "closed") throw e; }
+  }
+}
 /* globals that are actions or placeholders on the device: buttons instead, or hidden */
 const G_SKIP = new Set(["SLOT", "NAME", "BOOT", "LOAD", "SAVE", "ENG", "SET", "CLRSQ", "INIT", "MIDI", "SYNC", "DRUM", "CPU", "CLK"]);
 const key = (s, id) => s + ":" + id;
@@ -5462,7 +5584,7 @@ async function connect() {
   sayK("connecting");
   try {
     if (!access) {
-      if (MOCK) { mock = makeMockDevice({ legacy: QS.get("legacy") === "1", auto: QS.get("mockauto") !== "0" }); access = mock.access; }
+      if (MOCK) { mock = makeMockDevice({ legacy: QS.get("legacy") === "1", tm: QS.get("mock") === "tm", auto: QS.get("mockauto") !== "0" }); access = mock.access; }
       else {
         try { access = await navigator.requestMIDIAccess({ sysex: true }); }
         catch (e) { sayK("denied"); return; }
@@ -5567,6 +5689,7 @@ async function load(d) {
     for (let i = 0; i < d.info.gcount; i++) { sayK("reading", `${d.info.pcount + i + 1}/${total}`); d.gdesc[i] = await getDescOrNull(1, i, d); }
     d.titles = [];
     for (let e = 0; e < d.info.nengines; e++) {
+      if (d.info.tx) { d.names[e] = []; d.titles[e] = []; continue; }   /* (Tessera MIDI: no presets, NAMES unanswered) */
       let r = parse[CMD.NAMES](await sessionRequest(d, req.names(e)));
       const names = r.names.slice();
       while (r.total > names.length && r.names.length) {   /* the next page */
@@ -5580,13 +5703,14 @@ async function load(d) {
       try { const r = parse[CMD.PROJECT](await sessionRequest(d, req.project(2, k))); d.slotUsed[k] = r.used; d.slotName[k] = r.name; }
       catch (e) { if (e.message === "closed") throw e; }
     }
-    try { d.smp = parse[CMD.SMP_INFO](await sessionRequest(d, req.smpInfo())); }
+    try { d.smp = d.info.tx ? null : parse[CMD.SMP_INFO](await sessionRequest(d, req.smpInfo())); }
     catch (e) { if (e.message === "closed") throw e; d.smp = null; }   /* older firmware, or no flash */
     d.keys = paramKeys(d.pdesc, d.info.pe0, d.info.pcount);
     await libAdopt(d);
     assertSession(d);
     if (d.info.ntrk) d.sel = parse[CMD.TRACK](await sessionRequest(d, req.track())).sel;   /* v3: the selected track */
     d.dump = await getDump(d);
+    await readTxDesc(d);
     if (d.info.chainRows) d.song = songParse(d, await sessionRequest(d, songRequest(d)));
     d.tunes = null;
     buildUI();
@@ -5594,13 +5718,14 @@ async function load(d) {
     await readTunings(d);
     await loadSteps(d);
     if (d.info.ntrk) await readMixer(d);
+    await readTx(d);
     /* protocol v2: live pushes and the user bank; older firmware: DUMP polling, no bank */
     const rqd = (r, o) => sessionRequest(d, r, o);
     d.watch = await startWatch(rqd);
     d.v4 = d.watch === 3;                           /* TRACK_PARAM / TRACK_CHANGED */
     if (d.watch) {
       sayK("readingBank");
-      try { d.bank = await bank.list((r, o) => sessionRequest(d, r, { ...o, quiet: true })); }
+      try { d.bank = d.info.tx ? null : await bank.list((r, o) => sessionRequest(d, r, { ...o, quiet: true })); }
       catch (e) { if (e.message === "closed") throw e; d.bank = null; }
     }
     await syncPreferences(d);
@@ -5869,7 +5994,7 @@ function buildGroups() {
   const groups = { groups: [], seqgroups: [], setgroups: [] };
   const { info } = dev;
   if (knownLayout(info)) {
-    for (const g of LAYOUT(info.pe0)) {
+    for (const g of info.tx ? LAYOUT_TM() : LAYOUT(info.pe0)) {
       if (dev.dump.engine===15 && ["ENV","EDIT"].includes(g.t)) continue;
       const div = el("div", { class: "group" }, el("h2", { ic: HEAD_IC[g.t], text: g.engine ? `EDIT ${info.engines[dev.dump.engine] || ""}` : g.t }));
       if (g.mod != null) {                          /* MOD: slot number, SRC, DST, AMT in one row */
@@ -5884,9 +6009,10 @@ function buildGroups() {
         groups.groups.push(div);
         continue;
       }
+      if (g.note) div.append(el("p", { class: "dim", text: t(g.note) }));
       for (const [title, s, ids] of g.pages) {
         if (title === "TIMING" && dev.pdesc[8]?.label !== "QNT") continue;
-        const rows = ids.map((id) => paramRow(s, id)).filter(Boolean);
+        const rows = ids.map((id) => Array.isArray(id) ? paramRow(id[0], id[1]) : paramRow(s, id)).filter(Boolean);
         if (!rows.length) continue;
         const tt = g.engine && (dev.titles[dev.dump.engine] || [])[g.pages.findIndex((x) => x[0] === title)];
         if (g.pages.length > 1) div.append(el("h3", { ic: PAGE_IC[tt || title], text: tt || title }));
@@ -5951,7 +6077,7 @@ function scalePickerRow(s, id, d) {
 }
 
 function paramRow(s, id) {
-  const d = s ? dev.gdesc[id] : dev.pdesc[id];
+  const d = descOf(s, id);
   if (!visible(d) || (s === 1 && G_SKIP.has(d.label))) return null;
   if (!s && dev.dump.engine===15 && dev.dump.p[dev.info.pe0+7]===2 && id>=dev.info.pe0 && id<dev.info.pe0+7) return null;
   if (!s && d.label === "SCL" && d.fmt === F.ENUM) return scalePickerRow(s, id, d);
@@ -6000,7 +6126,7 @@ function paramRow(s, id) {
   const out = el("span", { class: "v" });
   const row = el("div", { class: "row" }, el("span", { text: d.label }), input, out);
   ctl.set(k, { input, out, desc: d, scope: s, id, row });
-  showValue(k, s ? dev.dump.g[id] : dev.dump.p[id], true);
+  showValue(k, valsOf(s)[id], true);
   return row;
 }
 
@@ -6030,7 +6156,7 @@ window.addEventListener("pointercancel", () => { dragging = null; });
 function userSet(s, id, v, final) {
   if (!dev) return;
   const k = key(s, id);
-  (s ? dev.dump.g : dev.dump.p)[id] = v;
+  valsOf(s)[id] = v;
   showValue(k, v, false);
   mixFromDump();
   let st = sets.get(k);
@@ -6043,14 +6169,14 @@ function userSet(s, id, v, final) {
 async function sendSet(s, id, k) {
   if (!dev) return;
   const st = sets.get(k);
-  const v = (s ? dev.dump.g : dev.dump.p)[id];
+  const v = valsOf(s)[id];
   st.sent = v;
   try {
     const d = dev;
     const r = parse[CMD.SET](await rq(req.set(s, id, v), { key: k }));
     if (!s && id === 26 && d === dev) await rereadMpcDesc(d);
     if (dev && dragging !== k && st.sent === v && !dev.link.hasQueued(k)) {   /* the device's value after clamping */
-      (s ? dev.dump.g : dev.dump.p)[id] = r.value;
+      valsOf(s)[id] = r.value;
       showValue(k, r.value, false);
       mixFromDump();
     }
@@ -6092,6 +6218,8 @@ async function afterSoundChange(msg = "ready", d = dev) {
   refreshAll();
   await loadSteps(d);                                /* (a sound load keeps them; read anyway after a RELOAD) */
   if (hasTracks()) await readMixer(d);               /* the sound names and the selected strip */
+  await readTx(d);                                  /* (Tessera MIDI: the new track's; the DRUM LANES group came with
+                                                     * rereadEngineDesc's rebuild) */
   sayK(msg);
 }
 $("init").addEventListener("click", async () => {
@@ -6102,7 +6230,7 @@ $("init").addEventListener("click", async () => {
 });
 
 function refreshAll() {
-  for (const [k, c] of ctl) showValue(k, c.scope ? dev.dump.g[c.id] : dev.dump.p[c.id], false);
+  for (const [k, c] of ctl) showValue(k, valsOf(c.scope)[c.id], false);
   renderSteps();
 }
 function report(err) { if (err && err.message !== "closed") { console.warn(err); sayK("error", err.message); } }
@@ -6913,6 +7041,7 @@ setInterval(async () => {
     const oldScale = d.dump.p[26];
     const oldLen = d.dump.p[pSlen()];
     for (const [k, c] of ctl) {
+      if (c.scope >= 2) continue;                   /* (TX: readTx below) */
       const v = c.scope ? dump.g[c.id] : dump.p[c.id];
       if (touched(k)) { (c.scope ? dump.g : dump.p)[c.id] = c.scope ? d.dump.g[c.id] : d.dump.p[c.id]; continue; }
       showValue(k, v, false);
@@ -6922,6 +7051,7 @@ setInterval(async () => {
     if (engineChanged) await rereadEngineDesc();
     else if (modeChanged) buildGroups();
     if (hasTracks()) await readMixer();             /* the strips (other tracks push nothing) */
+    await readTx(d);                                /* (Tessera MIDI's TX settings push nothing) */
     if (soundChanged) { updateBrowser(); await loadSteps(); sayK("ready"); return; }
     if (dump.p[pSlen()] !== oldLen) { $("steptables").dataset.len = ""; renderSteps(); }
     if (d.watch) return;                            /* steps come as STEP_CHANGED */
