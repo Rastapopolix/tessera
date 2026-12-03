@@ -5,6 +5,7 @@
 #include "panel.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -415,6 +416,25 @@ void Panel::draw(uint32_t *px, const tess_view_t &v, const tess_tracks_t *t2)
                             if (x >= 0 && x < w && y >= 0 && y < H) px[y * w + x] = ink_edge;
                         }
     }
+    if (!find_pending.empty())   // (J6's FIND: into the browser's FIND once its count is on the screen; a second at most)
+    {
+        for (const tess_zone_t &z : zones)
+            if (z.kind == TESS_ZONE_CELL && !std::strcmp(z.name, "FIND"))
+            {
+                PanelInput::Typed t{z, {}};
+                std::snprintf(t.text, sizeof t.text, "%s", find_pending.c_str());
+                input.typed.push_back(t);
+                input.changed = true;
+                find_pending.clear();
+                break;
+            }
+        if (!find_pending.empty() && ++find_wait > 60) find_pending.clear();
+    }
+    if (pal_open)   // the command palette over everything
+    {
+        draw_pal(px);
+        return;
+    }
     if (map_open)   // the page map over everything
     {
         draw_map(px);
@@ -813,6 +833,15 @@ void Panel::merge_held()
 // buttons on the number row in the panel's order, [ ] OCT
 bool Panel::text(uint32_t ch)
 {
+    if (pal_open && ch)   // the command palette (J6): its line; Enter does the lit row, Esc shuts it
+    {
+        if (ch == TESS_TEXT_OK) pal_go(pal_sel);
+        else if (ch == TESS_TEXT_CANCEL) pal_open = false;
+        else if (ch == TESS_TEXT_BACK || ch == TESS_TEXT_DELETE) { if (!pal_text.empty()) pal_text.pop_back(), pal_filter(); }
+        else if (ch >= 32 && ch < 127 && pal_text.size() < 24) pal_text += (char)std::toupper((int)ch), pal_filter();
+        input.changed = true;
+        return true;
+    }
     if (entry_on && ch)   // a value's box (Ctrl / Cmd-click): every character its, Enter sets it, Esc not
     {
         if (entry_find)   // FIND: the list follows each key; Enter keeps it, Esc clears it
@@ -882,6 +911,22 @@ bool Panel::key(int code, bool down)
         drop_sel = s;
         return true;
     }
+    if (pal_open && (code == 0x01 || code == 0x1C || code == KEY_UP || code == KEY_DOWN || code == KEY_PGUP ||
+                     code == KEY_PGDN))   // the command palette (J6): Up / Down a row (Page: ten), Enter does it, Esc
+    {                                     // shuts it
+        if (!down) return true;
+        const int n = (int)pal_hit.size();
+        if (code == 0x01) pal_open = false;
+        else if (code == 0x1C) pal_go(pal_sel);
+        else if (n)
+        {
+            int s = pal_sel + (code == KEY_UP ? -1 : code == KEY_DOWN ? 1 : code == KEY_PGUP ? -10 : 10);
+            pal_sel = s < 0 ? 0 : s >= n ? n - 1 : s;
+        }
+        input.changed = true;
+        return true;
+    }
+    if (pal_open) return true;   // (the palette open: no key plays)
     if (code == 0x01 && map_open)    // Esc: the page map shut
     {
         if (down) map_open = false;
@@ -1010,6 +1055,12 @@ bool Panel::shortcut(char c)
         open_browser(track_now);
         return true;
     }
+    if (c == 'K')   // Ctrl+K: the command palette (Cosmati audit J6), again: shut
+    {
+        if (entry_on) return false;
+        pal_toggle();
+        return true;
+    }
     if (c == 'M')   // Ctrl+M: the page map (Cosmati audit G11)
     {
         if (typing()) return false;
@@ -1063,6 +1114,17 @@ bool Panel::down(int x, int y)
     last_x = x;
     last_y = y;
     acc = acc_y = 0;
+    if (pal_open)   // the command palette (J6): a row does its job, anywhere else shuts it
+    {
+        drag = NONE;
+        int row = -1;
+        for (const PalRect &r : pal_rects)
+            if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) row = r.row;
+        if (row >= 0) pal_go(row);
+        else pal_open = false;
+        input.changed = true;
+        return true;
+    }
     if (map_open)   // the page map: a page goes there, anywhere else shuts it
     {
         drag = NONE;
@@ -1390,6 +1452,13 @@ bool Panel::down(int x, int y)
 
 bool Panel::move(int x, int y)
 {
+    if (pal_open)   // the command palette: the row under the mouse lit
+    {
+        for (const PalRect &r : pal_rects)
+            if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) pal_sel = r.row;
+        last_x = x, last_y = y;
+        return false;
+    }
     if (map_open)   // the page map: the page under the mouse lit
     {
         int h = -1;
@@ -1706,6 +1775,12 @@ bool Panel::up(int x, int y)
 
 bool Panel::wheel(int x, int y, int notches)
 {
+    if (pal_open)   // the command palette: the lit row a notch (up: the one before)
+    {
+        const int n = (int)pal_hit.size(), s = pal_sel - notches;
+        if (n) pal_sel = s < 0 ? 0 : s >= n ? n - 1 : s;
+        return true;
+    }
     if (drop_on)   // a word value's list: the cursor a word a notch (up: the one before), set by a click or Enter
     {
         if (!notches) return false;
@@ -3291,4 +3366,149 @@ void Panel::draw_hover(uint32_t *px)
     c.box(bx, by, 2, bh, CY), c.box(bx + hw - 2, by, 2, bh, CY);
     for (size_t i = 0; i < lines.size(); i++)
         c.ptext(bx + 12, by + 9 + (int)i * lh, lines[i].c_str(), 2, CW);
+}
+
+// ---- the command palette (Cosmati audit J6)
+namespace
+{
+const int PAL_W = 560, PAL_LH = 26, PAL_ROWS = 10, PAL_HEAD = 58;
+}
+void Panel::pal_toggle()
+{
+    pal_open = !pal_open;
+    drop_on = false, map_open = false, ctx_kind = 0;
+    pal_text.clear();
+    if (pal_open) pal_build(), pal_filter();
+    input.changed = true;
+}
+// every row there is: the actions on the selected track and the page, the tracks, each section's pages (the map's);
+// the browser's FIND is added by pal_filter when something is typed
+void Panel::pal_build()
+{
+    static const char *const SEC[TESS_SEC_N] = {"GEN", "SOUND", "MOD", "FX", "SHAPE", "PIECE", "MIX", "SCALE", "SETUP"};
+    char b[40];
+    const int t = track_now + 1;
+    pal_all.clear();
+    pal_all.push_back({"DICE THE PAGE", "CTRL+R", PAL_DICE, 0, 0});
+    std::snprintf(b, sizeof b, "MUTATE T%d", t);
+    pal_all.push_back({b, "CTRL+SHIFT+R", PAL_MUTATE, 0, 0});
+    if (dice_back) pal_all.push_back({"PUT BACK", "ACTION", PAL_PUTBACK, 0, 0});
+    for (int i = 0; i < 5; i++)   // (TRACK's list: COPY, PASTE, PASTE SOUND, MOVE UP, MOVE DOWN)
+    {
+        std::snprintf(b, sizeof b, TRACK_DO[i], t);
+        pal_all.push_back({b, TRACK_KEY[i], PAL_TRACKREQ, TR_COPY + i, 0});
+    }
+    if (map_has()) pal_all.push_back({"PAGE MAP", "CTRL+M", PAL_MAP, 0, 0});
+    if (native()) pal_all.push_back({"SOUND BROWSER", "CTRL+B", PAL_BROWSER, 0, 0});
+    pal_all.push_back({"OPEN PROJECT", "FILE", PAL_FILE, FILE_OPEN, 0});
+    pal_all.push_back({"SAVE PROJECT", "FILE", PAL_FILE, FILE_SAVE, 0});
+    pal_all.push_back({"SAVE MIDI CLIP", "FILE", PAL_FILE, FILE_MIDI, 0});
+    if (native()) pal_all.push_back({"MANUAL", "HELP", PAL_FILE, FILE_MANUAL, 0});
+    for (int k = 0; k < tracks_; k++)
+    {
+        std::snprintf(b, sizeof b, "T%d", k + 1);
+        pal_all.push_back({b, "TRACK", PAL_TRACK, k, 0});
+    }
+    for (int i = 0; i < TESS_SEC_N; i++)   // (the panel's order, as the map)
+    {
+        const int sec = SEC_ORDER[i];
+        for (int k = 0; k < map_n[sec] && k < 16; k++)
+            pal_all.push_back({map_name[sec][k], SEC[sec], PAL_PAGE, sec, k});
+    }
+}
+// the rows the text keeps: each word of it in the row's name or its kind (GEN, TRACK, FILE ..), any case; the rows whose
+// name starts with the text first; then, with something typed, FIND it in the sounds
+void Panel::pal_filter()
+{
+    while (!pal_all.empty() && pal_all.back().what == PAL_FIND) pal_all.pop_back();
+    std::vector<std::string> words;
+    {
+        std::string w;
+        for (char ch : pal_text + " ")
+            if (ch == ' ') { if (!w.empty()) words.push_back(w), w.clear(); }
+            else w += ch;
+    }
+    std::vector<int> first, rest;
+    for (int i = 0; i < (int)pal_all.size(); i++)
+    {
+        const std::string hay = pal_all[i].label + " " + pal_all[i].kind;
+        bool ok = true;
+        for (const std::string &w : words) ok = ok && hay.find(w) != std::string::npos;
+        if (!ok) continue;
+        if (!pal_text.empty() && pal_all[i].label.compare(0, pal_text.size(), pal_text) == 0) first.push_back(i);
+        else rest.push_back(i);
+    }
+    pal_hit = first;
+    pal_hit.insert(pal_hit.end(), rest.begin(), rest.end());
+    if (!pal_text.empty())
+    {
+        pal_all.push_back({"FIND SOUNDS: " + pal_text, "SOUND", PAL_FIND, 0, 0});
+        pal_hit.push_back((int)pal_all.size() - 1);
+    }
+    pal_sel = 0, pal_top = 0;
+}
+void Panel::pal_go(int row)
+{
+    pal_open = false;
+    input.changed = true;
+    if (row < 0 || row >= (int)pal_hit.size()) return;
+    const PalItem it = pal_all[pal_hit[row]];
+    switch (it.what)
+    {
+    case PAL_DICE: zone_act(tess_zone_t{}, TESS_ZA_DICE, 0), note("DICED THE PAGE"); break;
+    case PAL_MUTATE: shortcut('r'); break;
+    case PAL_PUTBACK: zone_act(tess_zone_t{}, TESS_ZA_DICE, -1), note("PUT BACK"); break;
+    case PAL_TRACKREQ: track_req = {it.a, track_now}; break;
+    case PAL_MAP: map_toggle(); break;
+    case PAL_BROWSER: open_browser(track_now); break;
+    case PAL_FILE: file_req = it.a; break;
+    case PAL_TRACK: input.track = it.a, track_now = it.a; break;
+    case PAL_PAGE:
+    {
+        tess_zone_t z{};
+        z.kind = TESS_ZONE_MAP, z.role = (int8_t)it.a, z.row = (int16_t)it.b;
+        zone_act(z, TESS_ZA_CLICK, 0);
+        break;
+    }
+    case PAL_FIND:   // (the selected track's sounds in the browser, FIND set to the text)
+        open_browser(track_now);
+        find_pending = pal_text.substr(0, 14), find_wait = 0;
+        break;
+    default: break;
+    }
+}
+// a card over the panel: GO TO and the line typed (a caret after it), the rows the text keeps (ten at a time, the lit
+// one an inverted bar, its kind or key right-aligned in DIM), the keys under them. In the shell's inks, as the menus
+void Panel::draw_pal(uint32_t *px)
+{
+    Canvas c{px, width()};
+    const uint32_t YEL = ink_hot, WORD = ink_word, DIM = ink_dim, BLACK = ink_card;
+    const int n = (int)pal_hit.size(), shown = n < PAL_ROWS ? (n ? n : 1) : PAL_ROWS;
+    if (pal_sel < pal_top) pal_top = pal_sel;
+    if (pal_sel >= pal_top + PAL_ROWS) pal_top = pal_sel - PAL_ROWS + 1;
+    const int w = PAL_W, h = PAL_HEAD + shown * PAL_LH + 40, x = (width() - w) / 2, y = 60;
+    c.box(x, y, w, h, BLACK);
+    c.box(x, y, w, 2, YEL), c.box(x, y + h - 2, w, 2, YEL);
+    c.box(x, y, 2, h, YEL), c.box(x + w - 2, y, 2, h, YEL);
+    c.ptext(x + 14, y + 12, "GO TO", 2, YEL);
+    const int fx = x + 14, fy = y + 30, fw = w - 28, fh = 22;   // (the line: a 1 px DIM edge, the text, a caret)
+    c.box(fx, fy, fw, 1, DIM), c.box(fx, fy + fh - 1, fw, 1, DIM), c.box(fx, fy, 1, fh, DIM), c.box(fx + fw - 1, fy, 1, fh, DIM);
+    c.ptext(fx + 6, fy + 4, pal_text.c_str(), 2, WORD);
+    const int tx = fx + 6 + (pal_text.empty() ? -2 : Canvas::ptext_w(pal_text.c_str(), 2));
+    c.box(tx + 2, fy + 4, 2, 14, YEL);
+    if (pal_text.empty()) c.ptext(fx + 14, fy + 4, "TYPE A PAGE, AN ACTION, A TRACK OR A SOUND", 2, DIM);
+    pal_rects.clear();
+    if (!n) c.ptext(x + 14, y + PAL_HEAD + 6, "NOTHING BY THAT NAME", 2, DIM);
+    for (int r = pal_top; r < n && r < pal_top + PAL_ROWS; r++)
+    {
+        const PalItem &it = pal_all[pal_hit[r]];
+        const int ry = y + PAL_HEAD + (r - pal_top) * PAL_LH;
+        const bool lit = r == pal_sel;
+        if (lit) c.box(x + 6, ry, w - 12, PAL_LH - 2, YEL);
+        c.ptext(x + 14, ry + 6, it.label.c_str(), 2, lit ? BLACK : WORD);
+        c.ptext(x + w - 14 - Canvas::ptext_w(it.kind.c_str(), 2), ry + 6, it.kind.c_str(), 2, lit ? BLACK : DIM);
+        pal_rects.push_back({x + 6, ry, w - 12, PAL_LH, r});
+    }
+    const char *hint = n > PAL_ROWS ? "UP DOWN  ENTER: GO  ESC: CLOSE  (MORE: KEEP TYPING)" : "UP DOWN  ENTER: GO  ESC: CLOSE";
+    c.ptext(x + 14, y + h - 26, hint, 2, DIM);
 }
