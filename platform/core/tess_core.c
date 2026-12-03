@@ -494,6 +494,28 @@ static int lk_at(uint32_t pid, uint32_t tr)
             return (int)i;
     return -1;
 }
+/* a whole track LOCKed (Cosmati audit J14, TRACKS' L): a lock on this ID, no parameter's, so it rides in the same list
+ * and state (an older plugin keeps it and finds no value of it to skip) */
+#define LK_TRACK 0xFFFFu
+static uint32_t lk_track(uint32_t tr) { return lk_at(LK_TRACK, tr) >= 0; }
+static void lk_sync(void)                               /* TRACKS' L (ui_tracks.c t2_lock) */
+{
+#if TESS_SCR_COUNT > 1 && MELODEE_LOOK
+    uint32_t k, m = 0;
+    for (k = 0; k < NTRK; k++)
+        m |= lk_track(k) << k;
+    t2_lock = (uint8_t)m;
+#endif
+}
+static void lk_track_set(uint32_t tr, uint32_t on)
+{
+    int at = lk_at(LK_TRACK, tr);
+    if (!on && at >= 0)
+        lk[at] = lk[--lk_n];
+    else if (on && at < 0 && lk_n < LK_MAX)
+        lk[lk_n].pid = (uint16_t)LK_TRACK, lk[lk_n].trk = (uint8_t)(tr % NTRK), lk_n++;
+    lk_sync();
+}
 static uint32_t dk_rand(uint32_t n)                     /* 0 .. n - 1 */
 {
     dk_seed ^= fm1_ms * 2654435761u;
@@ -531,7 +553,8 @@ static void dice_page(void)
         memset(&z, 0, sizeof z);
         z.kind = uz[i].kind, z.group = uz[i].group, z.role = uz[i].role, z.vrole = uz[i].vrole, z.row = uz[i].row;
         if (!tess_core_zone_param(&z, &pid, &tr) || !tess_core_param_info(pid, tr, &in) || !in.settable ||
-            !in.per_track || in.max <= in.min || pid == P_MUTE || pid == P_LEVEL || pid == P_SLEN || lk_at(pid, tr) >= 0)
+            !in.per_track || in.max <= in.min || pid == P_MUTE || pid == P_LEVEL || pid == P_SLEN || lk_at(pid, tr) >= 0 ||
+            lk_track(tr))
             continue;
         span = (in.max - in.min) * 2 / 5;
         lo = in.def - span < in.min ? in.min : in.def - span;
@@ -551,6 +574,11 @@ static void mutate(uint32_t tr, int32_t pct)
                                     P_FM4_ATK, P_FM4_DEC, P_FM4_SUS, P_FM4_REL, P_FM4_LEVEL};
     uint32_t i, n = 0, fm = trk[tr].eng_req == ENGI_FM6;
     tess_param_t in;
+    if (lk_track(tr)) {                                 /* (J14: the track LOCKed; the last DICE can still go back) */
+        ui_say("TRACK LOCKED", "");
+        ui.force = 1;
+        return;
+    }
     dk_n = 0;
     for (i = 0; i < sizeof SOUND; i++) {
         uint32_t pid = SOUND[i];
@@ -593,6 +621,7 @@ void tess_core_locks_load(const uint8_t *in, uint32_t len)
             lk[lk_n].pid = (uint16_t)(in[i] | (uint32_t)in[i + 1u] << 8), lk[lk_n].trk = in[i + 2u];
             lk_n++;
         }
+    lk_sync();
 }
 #else
 uint32_t tess_core_locks(uint8_t *out, uint32_t cap) { (void)out, (void)cap; return 0; }
@@ -1654,6 +1683,24 @@ void tess_core_track_select(uint32_t t)
 }
 
 /* ---- screen 2, TRACKS (ui_tracks.c) */
+#if TESS_SCR_COUNT > 1 && MELODEE_LOOK && TESS_HAS_POINTER
+/* the header's M, S or L (Cosmati audit J14): every track's on, or, all on already, off. M: as each row's M (MENU MUTES'
+ * line; a track already waiting to change counts as changed) */
+static void core_all_tracks(uint32_t kind)
+{
+    uint32_t all = (1u << NTRK) - 1u, on = 0, k;
+    for (k = 0; k < NTRK; k++)
+        on |= (kind == TESS_ZONE_MUTE ? (uint32_t)((trk[k].p[P_MUTE] != 0u) ^ ((mute_waiting() >> k) & 1u)) :
+               kind == TESS_ZONE_SOLO ? ((uint32_t)track_solo >> k) & 1u : lk_track(k)) << k;
+    for (k = 0; k < NTRK; k++)
+        if (((on >> k) & 1u) == (on == all ? 1u : 0u)) {
+            if (kind == TESS_ZONE_TLOCK) lk_track_set(k, on != all);
+            else core_mute_solo(kind, k);
+        }
+    ui_say(kind == TESS_ZONE_MUTE ? "MUTE" : kind == TESS_ZONE_SOLO ? "SOLO" : "LOCK", on == all ? "NONE" : "ALL");
+    ui.force = 1;
+}
+#endif
 void tess_core_tracks_view(tess_tracks_t *v, uint32_t w, uint32_t h)
 {
 #if TESS_SCR_COUNT > 1 && MELODEE_LOOK
@@ -1661,7 +1708,8 @@ void tess_core_tracks_view(tess_tracks_t *v, uint32_t w, uint32_t h)
     _Static_assert(TESS_TRACKS_W == T2_W_MAX && TESS_TRACKS_H == T2_H_MAX && TESS_TRACKS_ZONES == T2_ZONES,
                    "tess_core.h's TRACKS sizes are ui_tracks.c's");
     _Static_assert(TESS_ZONE_MUTE == T2_Z_MUTE && TESS_ZONE_SOLO == T2_Z_SOLO && TESS_ZONE_LEVEL == T2_Z_LEVEL &&
-                   TESS_ZONE_PAN == T2_Z_PAN && TESS_ZONE_TRACK == UZ_TRACK, "tess_core.h's TRACKS zones are ui_tracks.c's");
+                   TESS_ZONE_PAN == T2_Z_PAN && TESS_ZONE_TRACK == UZ_TRACK && TESS_ZONE_TLOCK == T2_Z_TLOCK,
+                   "tess_core.h's TRACKS zones are ui_tracks.c's");
     tracks_draw((int32_t)(w < 1u ? 1u : w), (int32_t)(h < 1u ? 1u : h), (fm1_ms / 250u) & 1u);
     if (w >= TESS_TRACKS_W) t2_seen = 1, t2_seen_ms = fm1_ms;   /* (the large one: MIXER's strips there, ui.c mix_inspect) */
     v->w = (uint32_t)t2_w, v->h = (uint32_t)t2_h;
@@ -1712,6 +1760,20 @@ void tess_core_tracks_do(const tess_zone_t *z, uint32_t action, int32_t n)
     if (z && z->kind == TESS_ZONE_DROP) {             /* (the header's DROP: a click, as GLO's D#4) */
         if (click && action != TESS_ZA_HELP) {
             dub_drop_message(dub_drop_press());
+            ui.force = 1;
+        }
+        return;
+    }
+#endif
+#if TESS_HAS_POINTER
+    if (z && z->row < 0 && click && action != TESS_ZA_HELP &&
+        (z->kind == TESS_ZONE_MUTE || z->kind == TESS_ZONE_SOLO || z->kind == TESS_ZONE_TLOCK)) {
+        core_all_tracks(z->kind);                     /* (J14: the header's M, S, L) */
+        return;
+    }
+    if (z && z->kind == TESS_ZONE_TLOCK && tr < NTRK) {
+        if (click && action != TESS_ZA_HELP) {
+            lk_track_set(tr, !lk_track(tr));
             ui.force = 1;
         }
         return;
