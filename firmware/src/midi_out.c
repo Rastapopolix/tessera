@@ -1218,6 +1218,8 @@ static uint32_t mo_groove(const track_t *t, uint32_t vel)   /* the velocity; mo_
 static void midi_out_on(const track_t *t, uint32_t note, uint32_t vel)
 {
 #if TESSERA_MIDI_ONLY
+    if (seq_sub_swell >> (trk_index(t) % NTRK) & 1u)   /* (SWELL: a ratchet's first hit, seq_sub.c) */
+        vel = vel * 30u / 100u ? vel * 30u / 100u : 1u;
     if (midi_out_seq && settings_midi_out == MIDI_OUT_ALL && vel && !t->p[P_MUTE]) {
         midi_out_note(t, note, mo_groove(t, vel));
         mo_grv = 0;
