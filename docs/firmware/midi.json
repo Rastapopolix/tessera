@@ -1,9 +1,9 @@
 {
-  "version": "3.7.7-tm14",
+  "version": "3.7.7-tm15",
   "product": "FM-1_837",
   "branch": "develop",
-  "commit": "ef994e291865a2ae94f6633287a428f59efefd53",
-  "builtAt": "2026-12-03T05:35:53Z",
+  "commit": "ac4fa255319210bd08abaea26abd51f50868fcef",
+  "builtAt": "2026-12-03T17:05:01Z",
   "pkg": {
     "dual": "../../firmware/tessera-midi.fwsc",
     "single": "../../firmware/tessera-midi-1core.fwsc"
@@ -161,6 +161,19 @@
         "Every page shows its place (2/9) in the header again, FX's and GLO's too.",
         "Clearer names: MIDI OUT's knobs T1 to T8; MODULAR's ACC, SLIDE and GATE PLAY; GROOVE ACCNT; ARP+ OCT MODE UP/DN; LANE COND 1ST and !1ST; a lane's LEN TRK; THRU CH SAME; LOOPBACK says PATCH OUT TO IN.",
         "Help and the screen reader now cover HOME KNOBS, DEVICES, CLOCK, CHAIN's NOW and ENERGY's REST. LANDSCAPE's knobs are the MACROs, so MIDI LEARN works there too."
+      ]
+    ],
+    [
+      "New in tm15: long-form shaping",
+      [
+        "GLO > CHAIN, OCT+ held: Dub form. KNOB 2 picks VERSION, SHOWCASE, ROCKERS, ROOTS or STEPPERS; OCT+ sets the CHAIN and ENTRIES for it, and tracks drop in and out by role.",
+        "GLO > PIECE, OCT+ held: Roll the form picks CHAIN, ENTRIES, PIECE and ENERGY settings from a seed and leaves the tracks alone. Undo roll puts back what was there before.",
+        "PIECE END NEXT: at the end the piece fades out, then loads and plays the next saved project (A to D, round). A set of projects can play for hours.",
+        "GLO > SCENES, KNOB 4 FOLLOW: XFADE moves by itself. ARC follows the ENERGY tide; FORM follows the CHAIN's section (A, B, C); 1 to 8 BAR glide there over that many bars.",
+        "GLO > ENTRIES, OCT+ held, FADE CC: a fade can go out as CC 7 (the track's LEVEL) or CC 11 (expression), so held pads and drones fade too.",
+        "New mod sources SECTION, PHRASE and PIECE (last in MODS' list): where the piece is, to open a filter over each phrase or move a CC per section.",
+        "FLOURISH WHAT ECHO now repeats the flourish through the track's MIDI ECHO (or 3 dotted-1/8 repeats when ECHO is off).",
+        "A project using SCENES FOLLOW, FADE CC or the new mod sources opens on tm14, but without those; END NEXT plays as LOOP there."
       ]
     ],
     [
