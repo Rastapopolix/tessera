@@ -1699,6 +1699,73 @@ void tess_core_pattern(uint32_t bank)
     (void)bank;
 #endif
 }
+#if TESS_KIT_USER
+_Static_assert(TESS_PAD_TUNE == KPAD_TUNE && TESS_PAD_REV == KPAD_REV, "tess_core.h's pad settings are eng_drum.c's");
+#endif
+uint32_t tess_core_pad(uint32_t tr, uint32_t pad, const int16_t *data, uint32_t len, const char *name)
+{
+#if TESS_KIT_USER
+    if (tr >= NTRK || pad >= DV_NLANE)
+        return 1;
+    kpads_init();
+    kplay[tr][pad].on = 0;                              /* (the sample may be going: nothing reads it from here) */
+    kpad[tr][pad].data = len ? data : 0;
+    kpad[tr][pad].len = data ? len : 0u;
+    str_cpy(kpad[tr][pad].name, name && len ? name : "", sizeof kpad[tr][pad].name);
+    return 0;
+#else
+    (void)tr, (void)pad, (void)data, (void)len, (void)name;
+    return 1;
+#endif
+}
+int32_t tess_core_pad_get(uint32_t tr, uint32_t pad, uint32_t which)
+{
+#if TESS_KIT_USER
+    const kpad_t *p;
+    if (tr >= NTRK || pad >= DV_NLANE)
+        return 0;
+    kpads_init();
+    p = &kpad[tr][pad];
+    switch (which) {
+    case TESS_PAD_TUNE: return p->tune;
+    case TESS_PAD_LEVEL: return p->level;
+    case TESS_PAD_DECAY: return p->decay;
+    case TESS_PAD_START: return p->start;
+    case TESS_PAD_VEL: return p->vel;
+    case TESS_PAD_CHOKE: return p->choke;
+    case TESS_PAD_REV: return p->rev;
+    case TESS_PAD_LEN: return (int32_t)p->len;
+    default: return 0;
+    }
+#else
+    (void)tr, (void)pad, (void)which;
+    return 0;
+#endif
+}
+uint32_t tess_core_pad_set(uint32_t tr, uint32_t pad, uint32_t which, int32_t v)
+{
+#if TESS_KIT_USER
+    kpad_t *p;
+    if (tr >= NTRK || pad >= DV_NLANE)
+        return 1;
+    kpads_init();
+    p = &kpad[tr][pad];
+    switch (which) {
+    case TESS_PAD_TUNE: p->tune = (int8_t)clamp(v, -24, 24); break;
+    case TESS_PAD_LEVEL: p->level = (uint8_t)clamp(v, 0, 127); break;
+    case TESS_PAD_DECAY: p->decay = (uint8_t)clamp(v, 0, 127); break;
+    case TESS_PAD_START: p->start = (uint8_t)clamp(v, 0, 100); break;
+    case TESS_PAD_VEL: p->vel = (uint8_t)clamp(v, 0, 127); break;
+    case TESS_PAD_CHOKE: p->choke = (uint8_t)clamp(v, 0, 2); break;
+    case TESS_PAD_REV: p->rev = (uint8_t)clamp(v, 0, 1); break;
+    default: return 1;
+    }
+    return 0;
+#else
+    (void)tr, (void)pad, (void)which, (void)v;
+    return 1;
+#endif
+}
 void tess_core_track_select(uint32_t t)
 {
     if (t < NTRK)
