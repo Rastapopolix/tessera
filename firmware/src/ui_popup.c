@@ -156,6 +156,22 @@ static void ch_dub_go(void)
 }
 static const sheet_row_t SHEET_CHAIN[] = {{"Dub form", ch_dub_v, ch_dub_t, ch_dub_go, SR_RED}};
 #endif
+#if TESSERA_MIDI_ONLY
+/* PIECE (Tessera MIDI): roll the form (planner.c tessera_form_roll: CHAIN, ENTRIES, PIECE, ENERGY from a seed, the
+ * tracks left alone), or put back what was there before the last roll */
+static void pf_roll(void)
+{
+    tessera_form_roll(fm1_ms ^ (uint32_t)tessera.seed[0] << 16);
+    ui_message("FORM ROLLED");
+    ui.force = 1;
+}
+static void pf_undo(void)
+{
+    ui_message(tessera_form_unroll() ? "ROLL UNDONE" : "NOTHING TO UNDO");
+    ui.force = 1;
+}
+static const sheet_row_t SHEET_PIECE[] = {{"Roll the form", 0, 0, pf_roll, 0}, {"Undo roll", 0, 0, pf_undo, 0}};
+#endif
 
 #if TESS_CH_CARDS
 /* CHORDS: the cursor's chord (on "+": the last) copied after itself, or taken out */
@@ -667,6 +683,10 @@ static uint32_t page_sheet(void)
     if (cur_page()->graph == GR_CHAIN)
         return 14;                                      /* (CHAIN: a dub FORM, Tessera MIDI's) */
 #endif
+#if TESSERA_MIDI_ONLY
+    if (cur_page()->graph == GR_PIECE)
+        return 15;                                      /* (PIECE: roll the form, Tessera MIDI's) */
+#endif
 #if TESS_FLOURISH
     if (cur_page()->graph == GR_TIMING && song.sel < TESSERA_TRACKS)
         return 11;                                      /* (TIMING: the track's FLOURISH, an 8-track build's) */
@@ -769,6 +789,11 @@ static void page_sheet_open(void)
 #if TESS_DUB && TESSERA_MIDI_ONLY
     case 14:
         sheet_open("Chain", "dub form", SHEET_CHAIN, NELEM(SHEET_CHAIN));
+        break;
+#endif
+#if TESSERA_MIDI_ONLY
+    case 15:
+        sheet_open("Piece", "the form", SHEET_PIECE, NELEM(SHEET_PIECE));
         break;
 #endif
 #if TESS_FLOURISH
