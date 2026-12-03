@@ -319,6 +319,31 @@ static int seq_cond_met(const track_t *t, const step_t *s)
     default: return pass % AB[c][1] == AB[c][0] - 1u;
     }
 }
+#if TESSERA_MIDI_ONLY
+/* PRE / !PRE (core.h SF_PRE): bit per track, its last step with a condition of its own played (cleared at PLAY) */
+static uint8_t seq_pre;
+static int seq_cond_step(const track_t *t, const step_t *s)
+{
+    uint32_t k = trk_index(t) % NTRK;
+    int ok;
+    if (s->flags & SF_PRE) return (int)(((seq_pre >> k) ^ step_cond(s)) & 1u);
+    ok = seq_cond_met(t, s);
+    if (step_cond(s)) seq_pre = (uint8_t)(ok ? seq_pre | 1u << k : seq_pre & ~(1u << k));
+    return ok;
+}
+/* RANDOM (core.h STEP_RND): the note step s plays this time, one of its notes, or with one note one of the scale's
+ * from it up to the octave (its own too) */
+static uint8_t seq_rnd_note(const track_t *t, const step_t *s)
+{
+    uint32_t r = rng(), mask = scale_mask(t), d, n = 0, root = (uint32_t)(t->p[P_ROOT] % 12 + 12);
+    if (s->n > 1u) return s->note[r % s->n];
+    for (d = 0; d < 12u; d++) n += mask >> ((s->note[0] + d + 24u - root) % 12u) & 1u;
+    for (r = n ? r % n : 0u, d = 0; n && d < 12u; d++)
+        if ((mask >> ((s->note[0] + d + 24u - root) % 12u) & 1u) && !r--)
+            return (uint8_t)(s->note[0] + d > 127u ? s->note[0] : s->note[0] + d);
+    return s->note[0];
+}
+#endif
 static uint32_t seq_lag;                         /* the first block after PLAY: the tracks' step 0 starts after it */
 /* clock units since the last 4-bar line from PLAY: every DIV's grid divides it */
 static uint32_t seq_phase(uint32_t beat) { return (((bar_n & 3u) << 2) + beat_n) * beat + beat_pos; }
@@ -1026,6 +1051,9 @@ static void seq_start(void)
 {
     tessera_ensure_init();
     seq_sub_clear();
+#if TESSERA_MIDI_ONLY
+    seq_pre = 0;
+#endif
 #if TESS_DLANES
     dl_clear();
 #endif
@@ -1236,7 +1264,11 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
     uint32_t next_tie = seq_dir_next_tie(t, len);   /* (backwards: a tied run's step before, seq_dir.c) */
     uint8_t nn[4 + NLANE], vv[4 + NLANE];           /* the notes it plays: its notes, then its hits */
     uint32_t m = 0, sk = 0;
+#if TESSERA_MIDI_ONLY
+    if (!seq_cond_step(t, s) || (step_chance(s) < 100u && rng() % 100u >= step_chance(s))) {
+#else
     if (!seq_cond_met(t, s) || (step_chance(s) < 100u && rng() % 100u >= step_chance(s))) {
+#endif
         seq_release(t);
         return;
     }
@@ -1254,6 +1286,12 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
     uint32_t cut;
     int32_t hv = seq_human_vel(trk_index(t), &cut);  /* (TWEAK's HUMAN: the step's velocity and length, seq_sub.c) */
 #define HV(v) (uint8_t)((int32_t)(v) + hv < 1 ? 1 : (int32_t)(v) + hv > 127 ? 127 : (int32_t)(v) + hv)
+#if TESSERA_MIDI_ONLY
+    if ((s->sub & STEP_RND) && s->n) {             /* (RANDOM: one note) */
+        nn[m] = seq_rnd_note(t, s);
+        vv[m++] = HV(vel);
+    } else
+#endif
     for (i = 0; i < s->n && i < 4u; i++, m++) {
         nn[m] = s->note[i];
         vv[m] = HV(vel);
@@ -1269,7 +1307,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
 #undef HV
     if (cut) gate = gate * (100u - cut) / 100u;
 #if TESSERA_MIDI_ONLY
-    if (s->n > 1u) {                                /* (a step's chord: CHANNELS' SPREAD CHORD spreads it as one played
+    if (s->n > 1u && !(s->sub & STEP_RND)) {        /* (a step's chord: CHANNELS' SPREAD CHORD spreads it as one played
                                                      * live, from the lowest note up: chord.c chord_out, midi_out.c) */
         uint8_t c[4], x;
         for (i = 0; i < s->n && i < 4u; i++)
