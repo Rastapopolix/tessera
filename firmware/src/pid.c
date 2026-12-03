@@ -69,7 +69,11 @@ static const char *const TX_N_FRHY[] = {"OWN", "SOURCE", "BOTH"
                                        };   /* (TESS_FR_*) */
 _Static_assert(sizeof TX_N_FRHY / sizeof TX_N_FRHY[0] == TESS_FR_COUNT, "FOLLOW RHYTHM: a name a value");
 static const char *const TX_N_RATCH[] = {"x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8"};
+#if TESSERA_MIDI_ONLY
+static const char *const TX_N_SHAPE[] = {"EVEN", "ACCEL", "DECEL", "SWELL", "FADE"};   /* (SUB_EVEN ..) */
+#else
 static const char *const TX_N_SHAPE[] = {"EVEN", "ACCEL", "DECEL"};   /* (SUB_EVEN ..) */
+#endif
 static const char *const TX_N_KEYLINK[] = {"OWN", "LINKED"};
 static const char *const TX_N_MIDICH[] = {"AUTO", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                           "14", "15", "16", "OFF"};   /* (TESS_MIDI_OFF) */
@@ -924,9 +928,16 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                     "without a key ends the phrase you play. The GEN sheet (OCT+ held), Space."),
     X_(TX_AN_LEN, "ANSWER LEN", "With FADE at 100, the lengths of the four loops the notes play on, in steps: SHORT "
                                 "5 7 11 13, MID 13 17 23 29, LONG 23 29 31 37. FADE turned past 16."),
+#if TESSERA_MIDI_ONLY
+    X_(TX_SUB_SHAPE, "TIMING SHAPE", "Where a ratchet's hits fall in their step: EVEN in equal parts, ACCEL closer and "
+                                     "closer (a roll that speeds up), DECEL further and further apart (a bounce). SWELL "
+                                     "and FADE: in equal parts, each hit louder (from 30 %) or softer (down to 30 %). The "
+                                     "track's, for its RATCH and for every step's Ratchet on a STEP track."),
+#else
     X_(TX_SUB_SHAPE, "TIMING SHAPE", "Where a ratchet's hits fall in their step: EVEN in equal parts, ACCEL closer and "
                                      "closer (a roll that speeds up), DECEL further and further apart (a bounce). The "
                                      "track's, for its RATCH and for every step's Ratchet on a STEP track."),
+#endif
     X_(TX_MIDI_CH, "MIDI OUT CHANNEL", "The MIDI channel this track's notes go out on over USB, so each track can play "
                                        "its own instrument. AUTO follows MIDI IN's ROUT (CH1-4: tracks on 1 to 4), a drum "
                                        "track the DRUM channel; OFF sends none of its notes. Saved with the project. "

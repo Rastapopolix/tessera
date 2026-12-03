@@ -13,7 +13,13 @@
  * a neighbouring note, PUSH the note halfway through the step, MIX tossing again for one or the other */
 #define SUB_NOTES (4u + NLANE)
 #define SUB_HITS_MAX 8u
+#if TESSERA_MIDI_ONLY
+/* SHAPE: where the hits fall (tessera.sub_shape); Tessera MIDI's SWELL and FADE (OXI's repeat ramp): in equal parts,
+ * the velocity rising from 30 % to the step's or falling to 30 % (seq_sub_ramp). Older firmware plays them EVEN */
+enum { SUB_EVEN, SUB_ACCEL, SUB_DECEL, SUB_SWELL, SUB_FADE, SUB_SHAPES };
+#else
 enum { SUB_EVEN, SUB_ACCEL, SUB_DECEL, SUB_SHAPES };   /* SHAPE: where the hits fall (tessera.sub_shape) */
+#endif
 #define SUB_GATE_MIN 32u                                /* samples: a repeat always sounds */
 #ifndef SUB_NOTE_ON
 #define SUB_NOTE_ON trk_note_on                         /* (tests/hostsim.c: logged as a generator's notes) */
@@ -26,6 +32,22 @@ typedef struct {
     uint8_t note[SUB_NOTES], vel[SUB_NOTES];
 } seq_sub_t;
 static seq_sub_t seq_sub[NTRK] __attribute__((section(".pool")));
+#if TESSERA_MIDI_ONLY
+static uint8_t seq_sub_swell;       /* bit per track: its step's first hit goes out at SWELL's start (midi_out.c midi_out_on) */
+static uint32_t seq_sub_ramp(uint32_t shape, uint32_t k, uint32_t n)   /* hit k of n's velocity, % of the step's */
+{
+    if (n < 2u || (shape != SUB_SWELL && shape != SUB_FADE)) return 100u;
+    k = k * 70u / (n - 1u);
+    return shape == SUB_SWELL ? 30u + k : 100u - k;
+}
+static uint32_t seq_sub_shape(uint32_t tr);
+static void seq_sub_first(uint32_t tr, uint32_t hits)  /* (before a step's notes: hits it will have, 1 none) */
+{
+    seq_sub_swell = (uint8_t)(hits > 1u && seq_sub_shape(tr) == SUB_SWELL ? seq_sub_swell | 1u << tr : seq_sub_swell & ~(1u << tr));
+}
+#else
+#define seq_sub_first(tr, hits) ((void)0)
+#endif
 static uint8_t seq_sub_rec;         /* bit per track: its step is recording into seq_sub[] (the pool is not cleared at boot) */
 static uint8_t seq_sub_armed;       /* bit per track: repeats to come */
 /* NUDGE (STEP tracks): a step's notes NUDGE 16ths of a step late (> 0: held on its line, played as the step goes on) or
@@ -166,6 +188,13 @@ static uint32_t seq_sub_gap(const seq_sub_t *s, uint32_t k)   /* (from hit k to 
     return seq_sub_at(s->span, k + 1u, s->hits, s->shape) - seq_sub_at(s->span, k, s->hits, s->shape);
 }
 
+#if TESSERA_MIDI_ONLY
+static uint32_t seq_sub_shape(uint32_t tr)            /* the track's SHAPE (SPLIT: halfway, whatever the SHAPE) */
+{
+    return tr < TESSERA_TRACKS && tessera.sub_shape[tr] < SUB_SHAPES && seq_split[tr] != SPLIT_DOUBLE ?
+           tessera.sub_shape[tr] : (uint32_t)SUB_EVEN;
+}
+#endif
 /* After the step played: hits (1..8) in equal parts of span (the step's length, swing included, from where its first hit
  * played: start samples into the step, below 0 before its line); the first hit, which sounds already, gets its share of
  * the gate too. Recording ends here */
@@ -175,13 +204,20 @@ static void seq_sub_arm(track_t *t, uint32_t hits, uint32_t span, int32_t start)
     seq_sub_t *s = &seq_sub[tr];
     int can = seq_sub_can(t);
     seq_sub_rec &= (uint8_t)~(1u << tr);
+#if TESSERA_MIDI_ONLY
+    seq_sub_swell &= (uint8_t)~(1u << tr);
+#endif
     if (!can || hits < 2u) return;
     if (hits > SUB_HITS_MAX) hits = SUB_HITS_MAX;
     s->span = span;
     s->start = start;
     s->hits = (uint8_t)hits;
+#if TESSERA_MIDI_ONLY
+    s->shape = (uint8_t)seq_sub_shape(tr);
+#else
     s->shape = tr < TESSERA_TRACKS && tessera.sub_shape[tr] < SUB_SHAPES && seq_split[tr] != SPLIT_DOUBLE ?
                tessera.sub_shape[tr] : (uint8_t)SUB_EVEN;   /* (SPLIT: halfway, whatever the SHAPE) */
+#endif
     s->gate = t->seq_off / hits;                        /* (each hit's share, at most its gap: seq_sub_gap) */
     if (s->gate > span / hits && s->shape == SUB_EVEN) s->gate = span / hits;
     s->k = 1;
@@ -203,7 +239,12 @@ static void seq_sub_tick(track_t *t, uint32_t cur_len)
         seq_release(t);
         seq_st[tr].n = 0;                               /* (STRUM: the repeat strikes all of it) */
         for (i = 0; i < s->n; i++) {
+#if TESSERA_MIDI_ONLY
+            uint32_t v = s->vel[i] * seq_sub_ramp(s->shape, s->k, s->hits) / 100u;
+            SUB_NOTE_ON(t, s->note[i], v ? v : 1u);
+#else
             SUB_NOTE_ON(t, s->note[i], s->vel[i]);
+#endif
             t->seq_notes[i] = s->note[i];
         }
         t->seq_n = s->n;
@@ -224,6 +265,7 @@ static void seq_sub_play(track_t *t, const step_t *s, uint32_t period, uint32_t 
     uint32_t tr = trk_index(t), hits = fl_hits_or(tr, seq_split[tr] == SPLIT_DOUBLE ? 2u : step_ratch(s));   /* (FLOURISH's
                                                          * roll first) */
     if (hits > 1u) seq_sub_begin(t);
+    seq_sub_first(tr, hits);
     seq_step(t, s, period, skip);
     if (hits > 1u) seq_sub_arm(t, seq_sub_can(t) ? hits : 1u, span - at, (int32_t)at);
     seq_split_done(t, tr);
@@ -295,6 +337,7 @@ static void seq_nudge_tick(track_t *t, uint32_t period, uint32_t cur_len, uint32
         seq_nudge[tr].hits = (uint8_t)step_ratch(s);
         seq_nudge[tr].lead = cur_len - t->seq_pos;
         if (seq_nudge[tr].hits > 1u) seq_sub_begin(t);
+        seq_sub_first(tr, seq_nudge[tr].hits);
         seq_step(t, &seq_nudge[tr].s, step_gate(s) ? next_len : period, 0);
         t->seq_idx = was;
         SEQ_D(t).slot = was_slot;
@@ -389,7 +432,8 @@ static void seq_split_done(track_t *t, uint32_t tr)
 static void seq_gen_play(track_t *t, uint32_t tr, uint32_t span, uint32_t at)   /* the generator step, at samples in */
 {
     seq_sub_begin(t);                                   /* (SUB: the notes it plays recorded, its RATCH armed) */
-    tessera_clock_step(t);
+    seq_sub_first(tr, tr < TESSERA_TRACKS && tessera.mode[tr] != TESS_ENG_OFF ? 1u + (cord_tess_get(tr, TX_SUB_RATCH) > 0) : 1u);
+    tessera_clock_step(t);                              /* (SWELL: RATCH on, its CHANCE not drawn yet: a lone hit soft) */
     seq_sub_arm(t, !seq_sub_can(t) ? 1u : fl_hits_or(tr, seq_split[tr] == SPLIT_DOUBLE ? 2u : tessera_ratchet(tr)),
                 span > at ? span - at : 1u, (int32_t)at);
     seq_split_done(t, tr);
