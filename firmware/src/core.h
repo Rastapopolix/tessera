@@ -171,6 +171,16 @@ static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with th
 #define MELODEE_SID_KIT 0        /* DRUM's SID KIT and SID DIGI (drum_sid.c, on eng_sid.c's chip); not on the FM-1 for flash
                                   * (a stored KIT SID loads clamped there: the 909); on in the plugin and the Daisy */
 #endif
+/* DRUM's KIT USER (user drum samples, tessera-notes docs/design/SAMPLES.md): 8 pads on the 8 lanes, each a sample a
+ * front end hands the core (tess_core_pad), EMPTY playing the 808's lane. Cosmati and Andamento (an 8-track build
+ * with the SID kit before it in KIT's list); the FM-1 plays such a track's KIT as 909 (its range ends there) */
+#ifndef TESS_KIT_USER
+#if CORE_TRACKS > 4 && MELODEE_SID_KIT
+#define TESS_KIT_USER 1
+#else
+#define TESS_KIT_USER 0
+#endif
+#endif
 #ifndef MELODEE_TRIO
 #define MELODEE_TRIO 1           /* TRIO (eng_trio.c), back 2026-10-17 */
 #endif

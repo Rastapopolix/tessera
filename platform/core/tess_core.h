@@ -279,6 +279,17 @@ typedef struct {
     char map_name[TESS_SEC_N][16][12];
 } tess_view_t;
 void tess_core_view(tess_view_t *v);
+/* DRUM's KIT USER (user drum samples, an 8-track build with TESS_KIT_USER; else nothing, 0): pad (0..7, the lanes KICK
+ * SNARE CLAP HAT C HAT O TOM RIM BELL) of track tr given a sample: data, len samples, 16-bit mono at tess_core_rate,
+ * kept by the front end until the pad is given another (or 0, len 0: EMPTY, the 808's lane plays), and its name. A
+ * hit already playing it stops first. 0 done, 1 refused */
+uint32_t tess_core_pad(uint32_t tr, uint32_t pad, const int16_t *data, uint32_t len, const char *name);
+/* a pad's setting (TESS_PAD_*): its value, or set it (clamped; TUNE -24..24, LEVEL DECAY VEL 0..127, START 0..100,
+ * CHOKE 0 OFF 1 A 2 B, REVERSE 0..1); pad_get also: TESS_PAD_LEN its samples (0 EMPTY) */
+enum { TESS_PAD_TUNE, TESS_PAD_LEVEL, TESS_PAD_DECAY, TESS_PAD_START, TESS_PAD_VEL, TESS_PAD_CHOKE, TESS_PAD_REV,
+       TESS_PAD_LEN };
+int32_t tess_core_pad_get(uint32_t tr, uint32_t pad, uint32_t which);
+uint32_t tess_core_pad_set(uint32_t tr, uint32_t pad, uint32_t which, int32_t v);
 /* the selected track (0 .. tess_core_tracks() - 1), and selecting one as KNOB 1 on TRACKS does (its sound, pages and
  * pattern; 8 tracks: the panel's bank of four with it). The selection happens at the UI's next pass */
 uint32_t tess_core_track(void);
