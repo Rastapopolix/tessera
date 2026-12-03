@@ -2160,6 +2160,63 @@ static float loud(int blocks)   // the loudest sample over 10 ms blocks
     tess_core_view(&v);
     return pk;
 }
+static void kit_user()   // samples step 1a: DRUM's KIT USER: a pad with a sample plays it, EMPTY the 808's lane
+{
+    tess_core_project_new();
+    run(50);
+    int dt = -1;
+    tess_param_t in{};
+    for (uint32_t tr = 0; tr < tess_core_tracks() && dt < 0; tr++)
+        if (tess_core_param_info(0x6F, tr, &in) && in.min == 4) dt = (int)tr;   // (ENGINE 1 a DRUM track's KIT: 808 is 4)
+    CHECK(dt >= 0, "KIT USER: a DRUM track in a new project (%d)", dt);
+    if (dt < 0) return;
+    CHECK(tess_core_param_info(0x6F, (uint32_t)dt, &in) && in.max == 7, "KIT goes to 7, USER (max %d)", in.max);
+    char w[24] = "";
+    tess_core_param_word(0x6F, (uint32_t)dt, 7, w, sizeof w);
+    CHECK(!std::strcmp(w, "USER"), "KIT 7 reads USER (%s)", w);
+    tess_core_param_set(0x6F, (uint32_t)dt, 7);
+    tess_core_track_select((uint32_t)dt);
+    run(20);
+    tap(B_HOME);
+    auto kick = [&]() {   // (the kick key, 7: C2 36, a moment held, then how loud it rings)
+        loud(20);
+        tess_core_keys(1u << 7);
+        float pk = loud(5);
+        tess_core_keys(0);
+        return std::max(pk, loud(20));
+    };
+    static int16_t zero[4410], sine[44100];
+    for (int i = 0; i < 44100; i++) sine[i] = (int16_t)(20000.0 * std::sin(i * 2.0 * 3.14159265 * 220.0 / 44100.0));
+    CHECK(!tess_core_pad((uint32_t)dt, 0, zero, 4410, "ZERO") && tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_LEN) == 4410,
+          "a pad given a sample: its length (%d)", tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_LEN));
+    float silent = kick();
+    CHECK(silent < 0.001f, "KICK's pad a silent sample: the hit is silent, the 808 doesn't play (%.4f)", silent);
+    tess_core_pad((uint32_t)dt, 0, sine, 44100, "SINE");
+    float sn = kick();
+    CHECK(sn > 0.05f, "KICK's pad a sine: heard (%.3f)", sn);
+    tess_core_pad((uint32_t)dt, 0, nullptr, 0, nullptr);
+    float empty = kick();
+    CHECK(tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_LEN) == 0 && empty > 0.01f, "EMPTY: the 808's kick plays (%.3f)", empty);
+    tess_core_pad((uint32_t)dt, 0, sine, 44100, "SINE");
+    CHECK(!tess_core_pad_set((uint32_t)dt, 0, TESS_PAD_LEVEL, 0) && tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_LEVEL) == 0,
+          "LEVEL set to 0");
+    float lv0 = kick();
+    CHECK(lv0 < 0.001f, "LEVEL 0: silent (%.4f)", lv0);
+    tess_core_pad_set((uint32_t)dt, 0, TESS_PAD_LEVEL, 100);
+    tess_core_pad_set((uint32_t)dt, 0, TESS_PAD_TUNE, 99);
+    CHECK(tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_TUNE) == 24 && tess_core_pad_get((uint32_t)dt, 3, TESS_PAD_CHOKE) == 1 &&
+              tess_core_pad_get((uint32_t)dt, 4, TESS_PAD_CHOKE) == 1 && tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_CHOKE) == 0,
+          "TUNE clamps to 24; HAT C and HAT O in choke group A, KICK none");
+    tess_core_pad_set((uint32_t)dt, 0, TESS_PAD_TUNE, 0);
+    tess_core_pad_set((uint32_t)dt, 0, TESS_PAD_REV, 1);
+    float rv = kick();
+    CHECK(rv > 0.05f, "REVERSE: still heard (%.3f)", rv);
+    tess_core_pad_set((uint32_t)dt, 0, TESS_PAD_REV, 0);
+    tess_core_pad((uint32_t)dt, 0, nullptr, 0, nullptr);   // (the sample goes: the core reads it no more)
+    tess_core_param_set(0x6F, (uint32_t)dt, 4);
+    run(20);
+}
+
 static void audition_find()   // G5: a sound clicked in the browser while stopped is heard; FIND filters the list by name
 {
     tess_core_project_new();
@@ -2497,6 +2554,7 @@ int main(int argc, char **argv)
     macro_mods();
     scale_keys();
     dice_mutate();
+    kit_user();
     track_toggles();
     audition_find();
     smap();

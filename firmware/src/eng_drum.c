@@ -14,7 +14,7 @@ enum { DVT_PUNCH, DVT_ROUND, DVT_SNARE, DVT_CLAP, DVT_HATC, DVT_HATO, DVT_TOM, D
 #include "drum_808.c"
 #include "x0x/drum909.c"
 
-enum { DK_808 = 4, DK_909 = 5, DK_SID = 6 }; /* Retain the stored value of existing 808 patches. */
+enum { DK_808 = 4, DK_909 = 5, DK_SID = 6, DK_USER = 7 }; /* Retain the stored value of existing 808 patches. */
 static const uint8_t DV_TYPE_LANE[DVT_COUNT] = {
     DV_KICK, DV_KICK, DV_SNARE, DV_CLAP, DV_HATC, DV_HATO, DV_TOM, DV_TOM, DV_RIM, DV_RIM, DV_BELL, DV_BELL,
 };
@@ -42,6 +42,53 @@ static int32_t drum_event_pitch;
 static uint32_t drum_event_length;
 static int drum_is909(const track_t *t) { return t->p[P_E0] == DK_909; }
 static int drum_issid(const track_t *t) { return MELODEE_SID_KIT && t->p[P_E0] == DK_SID; }
+#if TESS_KIT_USER
+/* KIT USER: a pad a lane (DV_*), its sample the front end's (tess_core_pad: 16-bit mono at the core's rate, kept by
+ * it while set; len 0 EMPTY: the lane plays the 808's), and its settings. A hit on a pad with a sample plays it in
+ * place of the 808's circuit: the lane's voice, owner and level as ever */
+typedef struct {
+    const int16_t *data;         /* (the front end's; 0: EMPTY) */
+    uint32_t len;                /* its samples */
+    char name[16];               /* (shown: the file's name, the front end's) */
+    int8_t tune;                 /* -24..24 semitones (the kit's TUNE on top) */
+    uint8_t level;               /* 0..127 */
+    uint8_t decay;               /* 0..127: a fade out, 127 plays to the end (the kit's DECY scales it) */
+    uint8_t start;               /* 0..100 % into the sample */
+    uint8_t vel;                 /* 0..127: how much the hit's velocity sets its level (0: none) */
+    uint8_t choke;               /* 0 OFF, 1 A, 2 B: a hit cuts the group's other pads */
+    uint8_t rev;                 /* 1: played backwards */
+} kpad_t;
+enum { KPAD_TUNE, KPAD_LEVEL, KPAD_DECAY, KPAD_START, KPAD_VEL, KPAD_CHOKE, KPAD_REV, KPAD_NSET };
+typedef struct {
+    const int16_t *d;            /* the sample this hit plays (the pad's when struck) */
+    uint32_t len, pos, frac;     /* (pos: the sample now; frac Q16 past it) */
+    uint32_t step;               /* Q16 a sample */
+    int32_t gain, fade, fk;      /* Q15: the pad's level and velocity; the fade's level now, its factor a sample */
+    int32_t cut;                 /* a choke: the samples of a short fade left (0: none) */
+    uint8_t on, rev;
+} kplay_t;
+static kpad_t kpad[NTRK][DV_NLANE];
+static kplay_t kplay[NTRK][DV_NLANE];
+static int drum_isuser(const track_t *t) { return t->p[P_E0] == DK_USER; }
+static void kpad_defaults(kpad_t *p, uint32_t lane)
+{
+    p->tune = 0, p->level = 100, p->decay = 127, p->start = 0, p->vel = 100, p->rev = 0;
+    p->choke = lane == DV_HATC || lane == DV_HATO ? 1u : 0u;   /* (the 808's closed hat cutting the open) */
+}
+static uint8_t kpads_ready;
+static void kpads_init(void)                            /* (once, the first time a pad is asked for) */
+{
+    uint32_t t, l;
+    if (kpads_ready) return;
+    kpads_ready = 1;
+    for (t = 0; t < NTRK; t++)
+        for (l = 0; l < DV_NLANE; l++) {
+            memset(&kpad[t][l], 0, sizeof kpad[t][l]);
+            kpad_defaults(&kpad[t][l], l);
+            kplay[t][l].on = 0;
+        }
+}
+#endif
 #if MELODEE_SID_KIT
 typedef struct dsk_part dsk_part_t;
 static uint32_t dsk_bytes(void);
@@ -149,6 +196,9 @@ static const char *const N_DRUM_KIT[] = {"808", "808", "808", "808", "808", "909
 #if MELODEE_SID_KIT
                                               "SID",
 #endif
+#if TESS_KIT_USER
+                                              "USER",
+#endif
 };
 static const char *const N_DRUM_KICK[] = {"PUNCH", "ROUND"};
 
@@ -251,6 +301,80 @@ static drum_lane_t *drum_kit_of(const track_t *t)
 }
 
 static int drum_live(const drum_lane_t *L) { return L->r.on; }
+#if TESS_KIT_USER
+/* a pad of track tr struck at lane: its sample from the top (START, REVERSE), its pitch (TUNE and the kit's), level
+ * (LEVEL, VEL against the hit's velocity), fade (DECAY, the kit's DECY); its choke group's other pads cut short */
+static void kpad_hit(const track_t *t, uint32_t lane, uint32_t vel)
+{
+    uint32_t tr = (uint32_t)(t - trk) % NTRK, l, start;
+    const kpad_t *p;
+    kplay_t *k = &kplay[tr][lane];
+    kpads_init();
+    p = &kpad[tr][lane];
+    float st = (float)p->tune + (float)(t->p[P_E1] - 64) * 12.0f / 64.0f + (float)drum_event_pitch;
+    int32_t vlev = (int32_t)vel * 32767 / 127, g;
+    if (p->choke)
+        for (l = 0; l < DV_NLANE; l++)
+            if (l != lane && kpad[tr][l].choke == p->choke && kplay[tr][l].on && !kplay[tr][l].cut)
+                kplay[tr][l].cut = 64;
+    start = (uint32_t)((uint64_t)p->len * p->start / 100u);
+    k->d = p->data, k->len = p->len, k->rev = p->rev, k->frac = 0, k->cut = 0;
+    k->pos = p->rev ? p->len - 1u - start : start;
+    k->step = (uint32_t)(fm_exp2f(st / 12.0f) * 65536.0f);
+    if (k->step < 1024u) k->step = 1024u;
+    if (k->step > 65536u * 8u) k->step = 65536u * 8u;
+    g = 32767 - (int32_t)(((int64_t)(32767 - vlev) * p->vel) / 127);   /* (VEL 0: every hit full; 127: as hit) */
+    k->gain = (int32_t)(((int64_t)g * p->level) / 127);
+    k->fade = 32767;
+    if (p->decay >= 127u) {
+        k->fk = 32767;
+    } else {                                             /* (a time constant 5 ms .. 2.5 s, x0.25 .. x4 by DECY) */
+        float tau = 0.005f * fm_exp2f((float)p->decay * 9.0f / 127.0f) * fm_exp2f((float)(t->p[P_E3] - 64) / 32.0f);
+        k->fk = (int32_t)(32767.0f * fm_exp2f(-1.4427f / (tau * (float)FS)));
+    }
+    k->on = k->d && k->len > start;
+}
+/* the pad's samples into y (n of them, the 808's scale), a 4-point Hermite read when pitched; 0: it has ended */
+static int kpad_render(uint32_t tr, uint32_t lane, int32_t *y, uint32_t n)
+{
+    kplay_t *k = &kplay[tr % NTRK][lane & (DV_NLANE - 1u)];
+    uint32_t i;
+    if (!k->on) return 0;
+    for (i = 0; i < n; i++) {
+        int32_t s;
+        if (!k->on) { y[i] = 0; continue; }
+        if (k->step == 65536u) {
+            s = k->d[k->pos];
+        } else {                                         /* (Hermite on x[-1..2], frac Q16) */
+            int32_t d = k->rev ? -1 : 1, p0 = (int32_t)k->pos;
+            int32_t xm = k->d[clamp(p0 - d, 0, (int32_t)k->len - 1)], x0 = k->d[p0];
+            int32_t x1 = k->d[clamp(p0 + d, 0, (int32_t)k->len - 1)], x2 = k->d[clamp(p0 + 2 * d, 0, (int32_t)k->len - 1)];
+            float f = (float)k->frac / 65536.0f, c1 = 0.5f * (float)(x1 - xm),
+                  c2 = (float)xm - 2.5f * (float)x0 + 2.0f * (float)x1 - 0.5f * (float)x2,
+                  c3 = 0.5f * (float)(x2 - xm) + 1.5f * (float)(x0 - x1);
+            s = (int32_t)(((c3 * f + c2) * f + c1) * f + (float)x0);
+        }
+        s = (int32_t)(((int64_t)s * k->gain) >> 15);
+        s = (int32_t)(((int64_t)s * k->fade) >> 15);
+        if (k->cut) { s = s * k->cut / 64; if (--k->cut == 0) k->on = 0; }
+        y[i] = s * 3 / 4;                                /* (a full-scale sample near the 808's hits) */
+        k->fade = (int32_t)(((int64_t)k->fade * k->fk) >> 15);
+        if (k->fade < 8) k->on = 0;
+        k->frac += k->step;
+        {
+            uint32_t adv = k->frac >> 16;
+            k->frac &= 0xFFFFu;
+            if (k->rev) { if (adv > k->pos) k->on = 0; else k->pos -= adv; }
+            else { k->pos += adv; if (k->pos >= k->len) k->on = 0; }
+        }
+    }
+    return 1;
+}
+static int kpad_live(const track_t *t, uint32_t lane)
+{
+    return kplay[(uint32_t)(t - trk) % NTRK][lane & (DV_NLANE - 1u)].on;
+}
+#endif
 
 static void drum_choke(drum_lane_t *K)                   /* a closed hat chokes the open one */
 {
@@ -262,7 +386,11 @@ static void drum_choke(drum_lane_t *K)                   /* a closed hat chokes 
 /* the lane voice v plays, 0 when it plays none (any more) */
 static drum_lane_t *drum_lane_of(track_t *t, const voice_t *v)
 {
+#if TESS_KIT_USER
+    if ((t->p[P_E0] >= DK_909 && !drum_isuser(t)) || v->s[2] == DK_909 || v->s[2] == DK_SID) return 0;
+#else
     if (t->p[P_E0] >= DK_909 || v->s[2] == DK_909 || (MELODEE_SID_KIT && v->s[2] == DK_SID)) return 0;
+#endif
     drum_lane_t *K = drum_kit_of(t), *L;
     uint32_t i = (uint32_t)(v - t->v);
     if (!K || i >= NVOICE)
@@ -322,6 +450,19 @@ static void drum_note_on(track_t *t, voice_t *v)
     L->owner = (uint8_t)(i + 1u);                        /* (its last voice, if another, ends: drum_amp) */
     v->s[0] = (int32_t)lane;
     L->role = (uint8_t)role;
+#if TESS_KIT_USER
+    if (drum_isuser(t)) {                                /* a pad with a sample plays it; EMPTY: the 808's lane */
+        uint32_t tr = (uint32_t)(t - trk) % NTRK;
+        kpads_init();
+        kplay[tr][lane].on = 0;
+        if (kpad[tr][lane].data && kpad[tr][lane].len) {
+            L->r.on = 0;
+            kpad_hit(t, lane, v->vel);
+            v->env_out = 32767;
+            return;
+        }
+    }
+#endif
     uint32_t ins = dr8_ins(v->note, role);
     L->sound=(uint8_t)drum_sound_of(t,v->note);
     int16_t local[P_COUNT];drum808_values(t,L->sound,local);
@@ -358,6 +499,12 @@ static int32_t drum_amp(track_t *t, voice_t *v, int32_t adsr)
     (void)adsr;
     if (!v->active)                                      /* (taken for another part: env_tick ended it) */
         return 0;
+#if TESS_KIT_USER
+    if (L && drum_isuser(t) && kpad_live(t, (uint32_t)v->s[0])) {   /* (a pad's sample: its own level) */
+        v->env = 1 << 24;
+        return 32767 * 127 / (v->vel ? v->vel : 1);
+    }
+#endif
     if (!L || !drum_live(L)) {
         v->active = v->gate = 0;
         v->stage = 0;
@@ -376,7 +523,11 @@ static __attribute__((noinline)) int drum_source(track_t *t,voice_t *v,drum_lane
         drum909_part_t *k=drum909_of(t); if(!k || !k->nz)return 0;
         float f[CTL]={0}; drum909_render_voice(&k->d,v->s[1],k->nz,f,(int)n);
         for(i=0;i<n;i++)y[i]=(int32_t)(fm_clampf(f[i],-2.0f,2.0f)*12000.0f);
-    } else {int16_t local[P_COUNT];for(uint32_t k=0;k<8u;k++)local[P_E0+k]=p[P_E0+k];const int8_t *c=drum_patch[t-trk].c[L->sound];
+    }
+#if TESS_KIT_USER
+    else if(p[P_E0]==DK_USER && kpad_live(t,(uint32_t)v->s[0])) return kpad_render((uint32_t)(t-trk),(uint32_t)v->s[0],y,n);
+#endif
+    else {int16_t local[P_COUNT];for(uint32_t k=0;k<8u;k++)local[P_E0+k]=p[P_E0+k];const int8_t *c=drum_patch[t-trk].c[L->sound];
         local[P_E3]=(int16_t)clamp(local[P_E3]+c[1],0,127);
         if(L->sound==D9_SD)local[P_E4]=(int16_t)clamp(local[P_E4]+c[2],0,127);dr8_run_into(&L->r,local,y,n,scratch);}
     return 1;
@@ -419,7 +570,11 @@ static void drum_render_into(track_t *t,voice_t *v,int32_t *out,uint32_t n,const
     }
     uint32_t sound=drum_is909(t)?(uint32_t)v->s[1]:L->sound;
     const int8_t *c=drum_patch[t-trk].c[sound];
+#if TESS_KIT_USER
+    if(!drum_is909(t) && sound!=D9_SD && c[2] && !(drum_isuser(t) && kpad_live(t,(uint32_t)v->s[0])))drum_color(L,c[2],y,n);
+#else
     if(!drum_is909(t) && sound!=D9_SD && c[2])drum_color(L,c[2],y,n);
+#endif
     int32_t lv = clamp(p[P_LN0 + ((uint32_t)v->s[0] & (DV_NLANE - 1u))], 0, 127)*(127-c[3])/127;
     /* Fold lane gain into the block's amplitude ramp: no extra per-sample multiply. */
     vmod_t lane_mod;
@@ -481,7 +636,7 @@ static const engine_t ENG_DRUM = {
     .name = "DRUM",
     .page_title = {"KIT", "HIT"},
     .edit = {
-        {"KIT", F_ENUM, DK_808, MELODEE_SID_KIT ? DK_SID : DK_909, DK_808, N_DRUM_KIT, 0},
+        {"KIT", F_ENUM, DK_808, TESS_KIT_USER ? DK_USER : MELODEE_SID_KIT ? DK_SID : DK_909, DK_808, N_DRUM_KIT, 0},
         {"TUNE", F_PCT, 0, 127, 64, 0, 0},
         {"TONE", F_PCT, 0, 127, 64, 0, 0},
         {"DECY", F_PCT, 0, 127, 64, 0, 0},
