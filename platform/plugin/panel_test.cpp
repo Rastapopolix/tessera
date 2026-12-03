@@ -69,6 +69,8 @@ static double run(Panel &p, double seconds)   // as the plugin's audio thread: i
         in.master = -1;
         if (in.track >= 0) tess_core_track_select((uint32_t)in.track);
         in.track = -1;
+        if (in.pattern >= 0) tess_core_pattern((uint32_t)in.pattern);
+        in.pattern = -1;
         for (int r = 0; r < TESS_NE; r++)
             if (in.enc[r]) { tess_core_enc((uint32_t)r, in.enc[r]); in.enc[r] = 0; }
         for (auto &a : in.zones) tess_core_zone_do(&a.z, a.action, a.n);

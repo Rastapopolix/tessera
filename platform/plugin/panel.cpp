@@ -388,6 +388,7 @@ void Panel::draw(uint32_t *px, const tess_view_t &v, const tess_tracks_t *t2)
     }
     zones.assign(v.zones, v.zones + (v.zone_count < (uint32_t)TESS_ZONES ? v.zone_count : (uint32_t)TESS_ZONES));
     locked = v.locked, dice_back = v.dice_back != 0;
+    pat_now = v.pattern, pat_next = v.pattern_next, pat_playing = v.playing != 0;
     std::memcpy(map_n, v.map_n, sizeof map_n);
     std::memcpy(map_name, v.map_name, sizeof map_name);
     map_sec = v.map_sec, map_at = v.map_at;
@@ -1176,6 +1177,26 @@ bool Panel::down(int x, int y)
         menu_hover = sub_hover = -1;
         return false;
     }
+    if (int pb = pat_at(x, y); pb >= 0)   // the transport row (J15): a pattern asked, or PLAY pressed as its button
+    {
+        drag = NONE;
+        pat_held = pb;
+        const int base = pat_next < 8 ? pat_next : pat_now;
+        if (pb == 2)
+        {
+            for (size_t i = 0; i < buttons.size(); i++)
+                if (buttons[i].bit == B_PLAY)
+                {
+                    drag = BUTTON, drag_i = (int)i;
+                    mouse_buttons |= 1u << buttons[i].bit;
+                    merge_held();
+                }
+        }
+        else
+            input.pattern = pb == 0 ? 0 : pb == 4 ? 7 : std::clamp(base + (pb == 1 ? -1 : 1), 0, 7);
+        input.changed = true;
+        return true;
+    }
     int z2 = zone2_at(x, y);
     if (z2 >= 0)   // TRACKS (EXPANDED): a row, M, S (a click each; the level: the wheel)
     {
@@ -1659,6 +1680,7 @@ bool Panel::latch(int x, int y)
 bool Panel::up(int x, int y)
 {
     bool ch = false;
+    if (pat_held >= 0) pat_held = -1, ch = true;   // (J15: the transport row's button let go)
     if (drag == GEN_BUTTON && !gen_swapped)   // GENERATE let go before half a second: a new piece
         gen_ask(GEN_MAKE);
     gen_swapped = false;
@@ -1982,6 +2004,8 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
         const char *bank = track_now & 4 ? "5-8" : "1-4";
         c.ptext(SCREEN_X + SCREEN_S - 2 - Canvas::ptext_w(bank, 2), SCREEN_Y + SCREEN_S + 8, bank, 2, T_WORD);
     }
+    pat_layout();
+    if (!toast) pat_draw(px);   // (J15: the transport row, in the words' place under the screen; a toast over it)
 
     // knobs: a ring like the screen's dials; MASTER keeps its pointer, an encoder shows one (white) while it turns; the
     // pointer runs into the ring (no gap)
@@ -3291,4 +3315,57 @@ void Panel::draw_hover(uint32_t *px)
     c.box(bx, by, 2, bh, CY), c.box(bx + hw - 2, by, 2, bh, CY);
     for (size_t i = 0; i < lines.size(); i++)
         c.ptext(bx + 12, by + 9 + (int)i * lh, lines[i].c_str(), 2, CW);
+}
+
+// ---- the transport row (Cosmati audit J15): under the screen, between its track (left) and its bank or PAGE (right):
+// the selected track's pattern ("P3", "P3>4" in AMBER while one waits for the bar), then five icon buttons, |< < PLAY
+// > >|, stepping it P1..P8 (the pattern keys' change: at once stopped, at the bar playing); PLAY as the PLAY button
+namespace
+{
+const int PAT_BW = 22, PAT_BH = 22, PAT_GAP = 2, PAT_TX = SCREEN_X + 28, PAT_X0 = SCREEN_X + 78;   // (T1 at the left
+}                                                                                                      // edge, the
+void Panel::pat_layout()                                                                               // pattern, the
+{                                                                                                      // buttons; the
+    const int x0 = PAT_X0, y0 = UNDER_Y + 3;                                                         // bank or PAGE right)
+    for (int i = 0; i < 5; i++) pat_btn[i] = {x0 + i * (PAT_BW + PAT_GAP), y0, PAT_BW, PAT_BH};
+}
+int Panel::pat_at(int x, int y) const
+{
+    if (!native() || menu_open) return -1;
+    for (int i = 0; i < 5; i++)
+        if (x >= pat_btn[i].x && x < pat_btn[i].x + pat_btn[i].w && y >= pat_btn[i].y && y < pat_btn[i].y + pat_btn[i].h)
+            return i;
+    return -1;
+}
+// each button a 2 px DIM box with its corners cut (pressed: AMBER), its icon in 2 px dots, centred to the pixel: a bar
+// and a triangle (first, last), a triangle (previous, next), PLAY a triangle (playing: a square, STOP)
+void Panel::pat_draw(uint32_t *px)
+{
+    if (!native()) return;
+    Canvas c{px, width()};
+    for (int i = 0; i < 5; i++)
+    {
+        const PatRect &r = pat_btn[i];
+        const uint32_t edge = i == pat_held ? T_YEL : T_DIM, ink = i == 2 && pat_playing ? T_YEL : T_WORD;
+        c.box(r.x + 2, r.y, r.w - 4, 2, edge), c.box(r.x + 2, r.y + r.h - 2, r.w - 4, 2, edge);
+        c.box(r.x, r.y + 2, 2, r.h - 4, edge), c.box(r.x + r.w - 2, r.y + 2, 2, r.h - 4, edge);
+        const int cy = r.y + r.h / 2, cx = r.x + r.w / 2;   // (a triangle 4 dots wide, 7 tall: 8 x 14 px)
+        auto tri = [&](int left, bool right) {
+            for (int d = 0; d < 4; d++)
+            {
+                const int hh = 7 - 2 * d, col = right ? left + 2 * d : left + 6 - 2 * d;
+                c.box(col, cy - hh, 2, 2 * hh, ink);
+            }
+        };
+        if (i == 2 && pat_playing) c.box(cx - 5, cy - 5, 10, 10, ink);   // (STOP)
+        else if (i == 2) tri(cx - 4, true);
+        else if (i == 1) tri(cx - 4, false);
+        else if (i == 3) tri(cx - 4, true);
+        else if (i == 0) c.box(cx - 6, cy - 7, 2, 14, ink), tri(cx - 2, false);
+        else c.box(cx + 4, cy - 7, 2, 14, ink), tri(cx - 6, true);
+    }
+    char t[12];
+    if (pat_next < 8 && pat_next != pat_now) std::snprintf(t, sizeof t, "P%d>%d", pat_now + 1, pat_next + 1);
+    else std::snprintf(t, sizeof t, "P%d", pat_now + 1);
+    c.ptext(PAT_TX, pat_btn[0].y + 4, t, 2, pat_next < 8 ? T_YEL : T_WORD);
 }

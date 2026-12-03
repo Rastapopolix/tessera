@@ -21,6 +21,7 @@ struct PanelInput
     int32_t enc[TESS_NE] = {};        // detents turned since the last take
     int32_t master = -1;              // 0..1023 when the knob was turned, else -1
     int32_t track = -1;               // a track to select (the 1-4 / 5-8 switch: T1 or T5), else -1
+    int32_t pattern = -1;             // the selected track to this pattern (0..7; J15's transport row), else -1
     // what the mouse did on the screen's zones (tess_view_t.zones), in order, for tess_core_zone_do; and on the TRACKS
     // screen's (tess_tracks_t.zones), for tess_core_tracks_do
     struct ZoneAct { tess_zone_t z; uint32_t action; int32_t n; };
@@ -371,6 +372,25 @@ class Panel
     int ctx_kind = 0, ctx_x = 0, ctx_y = 0, ctx_track = 0, ctx_hover = -1;   // (the right-click's menu: none, a value's, a track's)
     tess_zone_t ctx_zone = {};
     std::vector<std::string> ctx_row, ctx_key;
+    // (J15) the transport row under the screen: first, previous, PLAY, next, last, stepping the selected track's pattern;
+    // the view's pattern (0..7) and the one waiting (0xFF none); the button pressed (-1 none)
+    uint8_t pat_now = 0, pat_next = 0xFF;
+    bool pat_playing = false;
+    int pat_held = -1;
+    struct PatRect { int x, y, w, h; };
+    PatRect pat_btn[5] = {};
+    void pat_layout();
+    int pat_at(int x, int y) const;
+    void pat_draw(uint32_t *px);
+  public:
+    // (tests) the transport row's button i (0 first .. 4 last): its middle, false if not shown
+    bool pat_place(int i, int &x, int &y) const
+    {
+        if (i < 0 || i > 4 || !pat_btn[i].w) return false;
+        x = pat_btn[i].x + pat_btn[i].w / 2, y = pat_btn[i].y + pat_btn[i].h / 2;
+        return true;
+    }
+  private:
     int ctx_w = 0;
     std::string clip_value;   // (COPY VALUE: the value as shown, PASTE VALUE types it)
     void ctx_open(int kind, int x, int y);
