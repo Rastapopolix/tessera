@@ -86,6 +86,8 @@ static double run(Panel &p, double seconds)   // as the plugin's audio thread: i
         in.master = -1;
         if (in.track >= 0) tess_core_track_select((uint32_t)in.track);
         in.track = -1;
+        if (in.pattern >= 0) tess_core_pattern((uint32_t)in.pattern);
+        in.pattern = -1;
         for (int r = 0; r < TESS_NE; r++)
             if (in.enc[r]) { tess_core_enc((uint32_t)r, in.enc[r]); in.enc[r] = 0; }
         for (auto &a : in.zones) tess_core_zone_do(&a.z, a.action, a.n);
@@ -1990,6 +1992,33 @@ int main(int argc, char **argv)
             CHECK(!q.map_shown() && v.map_sec == TESS_SEC_PIECE && !std::strcmp(v.map_name[TESS_SEC_PIECE][v.map_at], "LANDSCAPE"),
                   "LANDSCAPE clicked: its page, the map shut (%d %d)", v.map_sec, v.map_at);
             CHECK(q.shortcut('M') && q.map_shown() && !q.key(0x01, true) && !q.map_shown(), "Esc shuts the map");
+            {   // J15: the transport row under the screen: the selected track's pattern, first / previous / next / last; PLAY
+                auto press = [&](int i) {
+                    int bx = 0, by = 0;
+                    if (!q.pat_place(i, bx, by)) return false;
+                    q.down(bx, by);
+                    run(q, 0.05);   // (held a frame, as a click: PLAY is the button's press)
+                    q.up(bx, by);
+                    run(q, 0.1);
+                    frames(1);
+                    return true;
+                };
+                frames(1);
+                const int was = v.pattern;
+                CHECK(press(4) && v.pattern == 7, "J15: >| (stopped): P8 at once (P%d)", v.pattern + 1);
+                CHECK(press(1) && v.pattern == 6, "J15: < : P7 (P%d)", v.pattern + 1);
+                CHECK(press(0) && v.pattern == 0, "J15: |< : P1 (P%d)", v.pattern + 1);
+                CHECK(press(1) && v.pattern == 0, "J15: < on P1: stays (P%d)", v.pattern + 1);
+                CHECK(press(3) && v.pattern == 1, "J15: > : P2 (P%d)", v.pattern + 1);
+                CHECK(press(2) && v.playing, "J15: PLAY plays");
+                CHECK(press(3) && v.pattern == 1 && v.pattern_next == 2, "J15: > while playing: P3 waits for the bar (%d %d)",
+                      v.pattern + 1, v.pattern_next + 1);
+                if (!out.empty()) ppm(out + "/39_transport.ppm", px);
+                CHECK(press(2) && !v.playing, "J15: PLAY again (STOP) stops");
+                press(was == 0 ? 0 : 3);
+                for (int k = 0; k < 8 && v.pattern != was; k++) press(v.pattern < was ? 3 : 1);
+                CHECK(v.pattern == was, "J15: back to P%d", was + 1);
+            }
             {   // J6: Ctrl+K the command palette: typed words filter pages, actions and tracks; Enter goes; FIND a sound
                 auto type = [&](const char *t) { for (; *t; t++) q.text((uint32_t)(unsigned char)*t); };
                 CHECK(q.shortcut('K') && q.pal_shown() && q.typing(), "J6: Ctrl+K opens the palette (the keys type into it)");

@@ -291,6 +291,9 @@ struct Tessera : GuiLink
         if (in.track >= 0)
             pending.track = in.track;
         in.track = -1;
+        if (in.pattern >= 0)
+            pending.pattern = in.pattern;
+        in.pattern = -1;
         for (int r = 0; r < TESS_NE; r++)
         {
             pending.enc[r] += in.enc[r];
@@ -1763,6 +1766,9 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
             if (pi.track >= 0)
                 t->core->track_select((uint32_t)pi.track);
             pi.track = -1;
+            if (pi.pattern >= 0)   // (J15's transport row)
+                t->core->pattern((uint32_t)pi.pattern);
+            pi.pattern = -1;
             bool turned = master_turned || !pi.zones.empty();   // (a knob: the settings it moves are one undo step)
             for (int r = 0; r < TESS_NE; r++)
                 if (pi.enc[r])
