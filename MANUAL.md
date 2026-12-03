@@ -3123,8 +3123,8 @@ channels 1 to 4 to one track each. The sample rate is 44.1 kHz; set the project 
 
 > **In short:** a second build of Tessera for driving other gear. It makes no sound of its own: every track goes out
 > over MIDI (USB, or the USB host with up to four devices, crow and a grid). In return it has 8 tracks, 32 mods, no
-> voice limit, MIDI effects, routing, scenes and the modular extras. Choose it in the installer; choose the standard
-> build to go back. Same version number, same projects.
+> voice limit, MIDI effects, routing, scenes and the modular extras. Choose it in the installer; choose Tessera Synth
+> (the standard build) to go back. It has its own version numbers; the projects open in both.
 
 Tessera MIDI is the same firmware with the sound engines and effects taken out and the room used for MIDI. The
 sequencer, the generators, the long form (EVOLVE, FORM, ENTRIES, CHAIN, PIECE, LANDSCAPE), ENERGY, harmony and the
@@ -3136,6 +3136,8 @@ mods all work as this manual describes. What it adds:
 - The 8-track features: the ATLAS genre banks, GEN LANE and RANGE, CHORD USER qualities, chord chops, FOLLOW KICK,
   ENTRIES across 8 tracks, DROP, and the LFO's SLOPE.
 - The MIDI effects, routing, scenes, drum lanes, crow and grid support below.
+- **More long form**: scenes that follow the piece, fades as CCs, the dub FORMs, a set of projects played one after
+  another, three mod sources that know where the piece is, and a dice for the whole form (below).
 
 Not in Tessera MIDI: the sounds (FM6, ORACLE, TRIO, PHYS, DRUM), the effects and sends, PRESETS' sound browser, the
 voice BUDGET, stems over USB, GENERATE, and SysEx sounds (DX7 voices and banks). The chapters about them carry a
@@ -3230,6 +3232,23 @@ straight line from A to B and sends it as it changes. To store, rest XFADE at an
 into A, right into B. The white keys jump to a scene. XFADE is also a mod source and can sit on a HOME knob. A loaded
 project sends nothing until XFADE moves.
 
+### The long form over MIDI
+
+The long-form layers work as in the rest of this manual; Tessera MIDI adds these. Each is off until you set it.
+
+| Where | What it does |
+|---|---|
+| GLO > SCENES, KNOB 4: **FOLLOW** | XFADE moves by itself while the piece plays, once a scene is stored. **ARC**: with the ENERGY tide (or the PIECE shape, with a PIECE LENGTH): sparse at scene A, full at B. **FORM**: with the CHAIN's section: A at scene A, B at scene B, C halfway, on the section's line. **1, 2, 4 or 8 BAR**: as FORM, gliding there over that many bars. OFF, stopped, or the CHAIN's FORM OFF: XFADE stays where you set it |
+| GLO > ENTRIES, OCT+ held: **FADE CC** | How an entry's FADE reaches your gear. OFF: by note velocity. **CC 7**: the track's MIXER LEVEL, scaled by the fade, so held pads and drones fade too. **CC 11**: an expression CC, LEVEL left alone. With a CC the velocity stays as played |
+| GLO > CHAIN, OCT+ held: **Dub form** | KNOB 2 picks VERSION, SHOWCASE, ROCKERS, ROOTS or STEPPERS; OCT+ writes it: the CHAIN (FORM, PHRASE, REPEATs, WANDER 0) and ENTRIES (AMOUNT, DWELL, STYLE, the A/B/C grid by each track's ROLE). The row is red because it overwrites them; all of it stays editable |
+| GLO > PIECE, KNOB 4: END **NEXT** | At the end the piece fades out as STOP, then the next saved project (A to D, round from SLOT's) loads and plays: a set that can run for hours. With no other project saved, the same one again |
+| GLO > PIECE, OCT+ held: **Roll the form** | Rolls the long-form settings and leaves the tracks alone: CHAIN (FORM, PHRASE, WANDER, REPEATs), ENTRIES (AMOUNT, DWELL, STYLE, FADE), PIECE (SHAPE, PEAK, COUNT; a LENGTH only if it was FREE; END kept) and ENERGY (ARC, RESTS). **Undo roll** puts back what was there before the last roll |
+| MODS sources **SECTION**, **PHRASE**, **PIECE** | Where the piece is. SECTION: the CHAIN's section (A 0, B half, C full). PHRASE: a ramp from 0 to full over each phrase. PIECE: the time from the start to the PIECE's LENGTH (unlike ENERGY, which follows its shape). Stopped, FORM OFF or LENGTH FREE: 0. They come last in the list, after CROW 1, CROW 2 and XFADE |
+| FLOURISH WHAT **ECHO** | Throws the flourish through the track's MIDI ECHO: with FX > ECHO off, 3 repeats a dotted 1/8 apart, each 30 % softer (HEAT 3: 6); with ECHO on, its own repeats, TIME, FADE and PITCH (HEAT 3: all 8) |
+
+> **Try this:** store a sparse scene in A and a full one in B, set CHAIN's FORM to ABAC and SCENES FOLLOW to 2 BAR,
+> then roll the form on PIECE and let it play.
+
 ### crow and a grid over the USB host
 
 - **monome crow** on the powered hub: **CROW** gives its four outputs each a job from a track (PITCH at 1 V per
@@ -3249,7 +3268,10 @@ project sends nothing until XFADE moves.
 - Tessera MIDI keeps big projects in the flash the user presets and FM6 voice banks used: once one is saved there,
   those presets are gone when you go back to the standard build. **Back up with the web editor first.** A project of
   more than about 38 KB opens only in Tessera MIDI.
-- The web editor's projects and steps work; its sound pages don't apply.
+- The web editor's projects and steps work, and it shows Tessera MIDI's own pages (MIDI FX, routing, scenes, crow,
+  drum lanes, MIDI SETUP); its sound pages are hidden.
+- Older firmware opens a project that uses the long-form settings above and plays without them: END NEXT plays as
+  LOOP, and a mod from SECTION, PHRASE or PIECE shows its source as off.
 
 ## Saving and older projects
 
