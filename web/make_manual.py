@@ -57,6 +57,7 @@ ROW = {  # (label, link, the page it is, or "dl" for a download, title)
                 ("PDF", "../cosmati/cosmati-manual.pdf", "dl", "The Cosmati manual as a PDF"),
                 ("SHEET", "../cosmati/cosmati-cheatsheet.pdf", "dl", "Cosmati's mouse, keys and sections on two printable pages")],
 }
+BETA = {"midi"}   # (a product's tab marked BETA until it is released: take it out of this set then)
 TAGS = {"synth": "TESSERA SYNTH · FIRMWARE FOR THE FM-1, WITH ITS OWN SOUNDS",
         "midi": "TESSERA MIDI · FM-1 FIRMWARE FOR YOUR OTHER GEAR · BETA",
         "cosmati": "COSMATI · TESSERA AS A CLAP, VST3 AND AU PLUGIN AND A STANDALONE APP"}
@@ -65,7 +66,8 @@ TAGS = {"synth": "TESSERA SYNTH · FIRMWARE FOR THE FM-1, WITH ITS OWN SOUNDS",
 def header_links(page):
     """row one's product tabs and row two's pages, for the site page `page`"""
     prod = PRODUCT[page]
-    tabs = "".join(f'<a class="tab" href="{href}" title="{html.escape(t)}"' + (' aria-current="true"' if p == prod else "") + f">{label}</a>"
+    tabs = "".join(f'<a class="tab" href="{href}" title="{html.escape(t)}"' + (' aria-current="true"' if p == prod else "") + f">{label}"
+                   + ('<span class="beta"> BETA</span>' if p in BETA else "") + "</a>"
                    for p, label, href, t in PRODUCTS)
     row = "".join(f'<a href="{href}" title="{html.escape(t)}"' + (' aria-current="page"' if kind == page else " download" if kind == "dl" else "")
                   + f">{label}</a>" for label, href, kind, t in ROW[prod])
@@ -290,6 +292,8 @@ header .row {{ display: flex; gap: 14px; align-items: center; padding: 10px 16px
 header .products {{ display: flex; gap: 8px; margin-right: auto; }}
 header a.tab {{ border: 1px solid var(--mid); padding: 3px 8px 2px; }}
 header a.tab[aria-current] {{ border-color: var(--ink); }}
+header a.tab .beta {{ font-size: 10px; vertical-align: 4px; }}
+@media (max-width: 360px) {{ header a.tab .beta {{ display: none; }} }}
 header .pages {{ padding: 6px 16px 7px; border-top: 1px solid var(--line); white-space: nowrap; font-size: 15px; }}
 header .pages nav {{ display: flex; gap: 22px; flex: 1 1 auto; min-width: 0; overflow-x: auto; }}
 header .pages .contents {{ flex: none; }}
