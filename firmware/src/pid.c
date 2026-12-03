@@ -6,6 +6,11 @@
  * CPU meter. tests/pid_test.c keeps the list: an id changing meaning fails it (tests/pid_ids.txt). */
 #include "pid.h"
 
+#if TESSERA_MIDI_ONLY
+#define MIDI_OUT_AT "MIDI SETUP > MIDI OUT"                 /* (the help's way to MIDI OUT: Tessera MIDI's is MIDI SETUP's) */
+#else
+#define MIDI_OUT_AT "GLO > MIDI OUT"
+#endif
 static const char *const TX_N_MODE[] = {"STEP", "TURING", "EUCLID", "MARKOV", "MORPH", "ATLAS", "BOUNCE", "AWAKE", "POLY", "QUAD", "CONSTL", "SERIES",
                                         "CHORD", "ANSWER"};
 static const char *const TX_N_QDIR[] = {"FWD", "BACK", "PEND", "RAND", "HOLD"};
@@ -106,10 +111,10 @@ static const char *const TX_N_CBY[] = {"-2 ST", "-1 ST", "+1 ST", "+2 ST", "+3 S
                                        };   /* (TESS_CB_*) */
 _Static_assert(sizeof TX_N_CBY / sizeof TX_N_CBY[0] == TESS_CB_N, "CHORD MOVE BY: a name a move");
 #if TESS_DLANES                                         /* (a drum lane's: SEQ > LANE, LANE+) */
-static const char *const TX_N_DLDIV[] = {"TRACK", "1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/2", "1/1", "2BAR", "4BAR"};
+static const char *const TX_N_DLDIV[] = {"TRK", "1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/2", "1/1", "2BAR", "4BAR"};
 static const char *const TX_N_DLRAT[] = {"STEP", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8"};
 static const char *const TX_N_DLCOND[] = {"OFF", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "1:8",
-                                          "8:8", "FILL", "!FILL", "FIRST", "!FIRST"};   /* (core.h SC_*) */
+                                          "8:8", "FILL", "!FILL", "1ST", "!1ST"};   /* (core.h SC_*; five letters) */
 #endif
 #if TESS_CH_NOTES
 static const char *const TX_N_CHODEG[] = {"ST", "DEG"};
@@ -137,7 +142,7 @@ static const char *const TX_N_CRIN[] = {"OFF", "CV", "GATE", "CLOCK"};          
 #endif
 #if TESS_ARP_X
 static const char *const TX_N_ARFAST[] = {"OFF", "10HZ", "12HZ", "15HZ", "20HZ", "25HZ", "30HZ", "40HZ", "50HZ", "60HZ"};
-static const char *const TX_N_AROCT[] = {"UP", "BOUNCE", "EACH"};   /* (TESS_AO_*) */
+static const char *const TX_N_AROCT[] = {"UP", "UP/DN", "EACH"};   /* (TESS_AO_*; five letters: a knob shows five) */
 static const char *const TX_N_ARRST[] = {"OFF", "CHORD", "BAR"};    /* (TESS_AR_*) */
 static const char *const TX_N_ARSRC[] = {"KEYS", "T1", "T2", "T3", "T4"
 #if TESSERA_TRACKS > 4
@@ -385,8 +390,8 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_RT_PROGA] = PD("A", F_DLOFF, 0, 128, 0),
     [TX_RT_PROGB] = PD("B", F_DLOFF, 0, 128, 0),
     [TX_RT_PROGC] = PD("C", F_DLOFF, 0, 128, 0),
-    [TX_MD_ACC] = PD("ACC CC", F_DLOFF, 0, 119, 0),
-    [TX_MD_SLIDE] = PD("SLD CC", F_DLOFF, 0, 119, 0),
+    [TX_MD_ACC] = PD("ACC", F_DLOFF, 0, 119, 0),
+    [TX_MD_SLIDE] = PD("SLIDE", F_DLOFF, 0, 119, 0),
     [TX_MD_FINE] = {"FINE", F_INT, -50, 50, 0, 0, "ct"},
     [TX_MD_GATE] = {"GATE", F_ENUM, 0, 2, 0, TX_N_MDGATE, ""},
 #endif
@@ -687,13 +692,13 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                           "it (its channel, TRANSPOSE, MIDI FX and PORT: playing a synth from a keyboard "
                                           "through the FM-1); RAW, as it came, on its channel or CH's, to every device "
                                           "but the one it came from; OFF, nothing (a computer that sends the notes back). "
-                                          "GLO > THRU."),
+                                          "MIDI SETUP > THRU."),
     G_(G_THRUFROM, PID_F_DEVICE, "THRU FROM", "Which input THRU passes on: ALL, USB (a computer), TRS, or one device on "
-                                              "the USB HOST. GLO > THRU."),
+                                              "the USB HOST. MIDI SETUP > THRU."),
     G_(G_THRUPASS, PID_F_DEVICE, "THRU PASS", "What THRU passes on: NOTES; +CC, notes and controllers (the pedal too); "
-                                              "+BEND, also pitch bend and pressure; ALL, also Program Change. GLO > THRU."),
+                                              "+BEND, also pitch bend and pressure; ALL, also Program Change. MIDI SETUP > THRU."),
     G_(G_THRUCH, PID_F_DEVICE, "THRU CHANNEL", "RAW THRU onto one channel, 1 to 16: a keyboard on any channel plays one "
-                                               "synth. AS IN: each on its own. GLO > THRU."),
+                                               "synth. SAME: each on its own channel. MIDI SETUP > THRU."),
     G_(G_KTRNIN, PID_F_DEVICE, "KEY TRANSPOSE IN", "A keyboard transposes the playing tracks: its notes on this channel "
                                                    "play nothing, each one moves every track but the drums by its distance "
                                                    "from C4, until the next. OFF: none. MIDI SETUP > KEY TRNS."),
@@ -945,7 +950,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_MIDI_CH, "MIDI OUT CHANNEL", "The MIDI channel this track's notes go out on over USB, so each track can play "
                                        "its own instrument. AUTO follows MIDI IN's ROUT (CH1-4: tracks on 1 to 4), a drum "
                                        "track the DRUM channel; OFF sends none of its notes. Saved with the project. "
-                                       "Which notes go out at all is the menu's NOTES OUT: KEYS, ALL or OFF. GLO > MIDI OUT, "
+                                       "Which notes go out at all is the menu's NOTES OUT: KEYS, ALL or OFF. " MIDI_OUT_AT ", "
                                        "a knob for each track."),
     XP_(TX_KEY_LINK, "KEY LINK", "LINKED: one key for the whole project. Changing ROOT on any melodic track sets it on "
                                 "the others too, as the scale always is; drum tracks keep theirs. OWN: each track its "
@@ -998,7 +1003,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                          "semitones (12 an octave), for an instrument or a MIDI-to-CV module that "
                                          "plays them too high or too low. The track's own sound is unchanged; a note "
                                          "moved past MIDI's range is not sent. 0: as played. Saved with the project. "
-                                         "OCT- held on GLO > MIDI OUT, a knob for each track."),
+                                         "OCT- held on " MIDI_OUT_AT ", a knob for each track."),
     XP_(TX_TUNE, "TUNING", "A tuning of your own for the whole project, as the scale is: USR1 to USR4 play the "
                            "Scala (.scl) files sent from the web editor (PROJECTS, Tunings), saved with the project. The "
                            "keys, the generators, QNT and chords play its degrees; ROOT and TRN move it. OFF, or an "
@@ -1258,9 +1263,9 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
 #if TESS_DLANES
     X_(TX_DL_LEN, "LANE LENGTH", "A drum lane's own length, 1 to 64 steps, against the track's: a lane of 3 or 7 steps "
                                  "drifts over a bar of 16 (polymeter). It reads the grid's steps from the first. 0: the "
-                                 "track's LEN. SEQ > LANE."),
+                                 "track's LEN (TRK). SEQ > LANE."),
     X_(TX_DL_DIV, "LANE DIVISION", "A drum lane's own step length, 1/4 to 4 bars, against the track's DIV: hats in 1/32 "
-                                   "over a kick in 1/16. TRACK: the track's DIV and swing. SEQ > LANE."),
+                                   "over a kick in 1/16. TRK: the track's DIV and swing. SEQ > LANE."),
     X_(TX_DL_EUCL, "LANE EUCLID", "Plays this many hits spread as evenly as they go over the lane's length (a Euclidean "
                                   "rhythm) in place of the lane's hits on the grid, which stay as they were. 0: the grid. "
                                   "SEQ > LANE+."),
@@ -1270,7 +1275,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_DL_RATCH, "LANE RATCHET", "Plays each hit of the lane 1 to 8 times in equal parts of its step, in place of the "
                                     "step's RATCH: rolls on the hats only. STEP: the step's own. SEQ > LANE+."),
     X_(TX_DL_COND, "LANE CONDITION", "A condition the lane's hits must meet as well as the step's: 1:2 every other pass of "
-                                     "the lane, FILL while FILL is held, FIRST the first pass. OFF: every pass. SEQ > LANE+ "
+                                     "the lane, FILL while FILL is held, 1ST the first pass (!1ST all but). OFF: every pass. SEQ > LANE+ "
                                      "(Tessera MIDI: OCT- held)."),
 #endif
 #if TESSERA_MIDI_ONLY
@@ -1290,7 +1295,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                "Turn ARP's RATE past 1/32. At the top of GATE each note is tied to the next, so a LEGATO "
                                "synth slides without starting its envelope again. OFF: RATE's division."),
     X_(TX_AR_OCTM, "ARP OCTAVE MODE", "How the arp goes through its octaves: UP, all the notes an octave at a time, then "
-                                      "the next; BOUNCE, up and back down; EACH, each note through all its octaves before "
+                                      "the next; UP/DN, up and back down; EACH, each note through all its octaves before "
                                       "the next. ARP+."),
     X_(TX_AR_RESTART, "ARP RESTART", "When the arp's pattern (and its steps) starts again from the top: OFF, only at the "
                                      "first key; CHORD, at each new note or chord; BAR, on each bar line. ARP+."),
@@ -1334,28 +1339,28 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                  "SECTION PC's. FX > PROGRAM, OCT- held."),
 #endif
 #if TESSERA_MIDI_ONLY
-    X_(TX_CR_OUT, "CROW OUTPUT", "Which of crow's four outputs FX > CROW sets. crow (monome) on the USB host's hub takes "
+    X_(TX_CR_OUT, "CROW OUTPUT", "Which of crow's four outputs MIDI SETUP > CROW sets. crow (monome) on the USB host's hub takes "
                                  "lines of Lua over USB: the FM-1 plays its outputs and reads its inputs."),
     X_(TX_CR_MODE, "CROW MODE", "What the output plays. PITCH: the track's latest note, 1 V an octave (REF 0 V). GATE: "
                                 "5 V while a note of the track sounds. TRIG: a short pulse at each of its notes. ENV, "
                                 "LFO: the track's envelope or LFO as a voltage. MOD: a mod's value. CLOCK: a pulse each "
                                 "division from PLAY. RESET: a pulse at PLAY. OFF: nothing (all OFF: nothing goes to "
-                                "crow). The first one set stops crow's own script. FX > CROW."),
+                                "crow). The first one set stops crow's own script. MIDI SETUP > CROW."),
     X_(TX_CR_SRC, "CROW FROM", "PITCH to LFO: the track (T1 to T8). MOD: the mod (MOD 1 to 32). CLOCK: the division, "
-                               "1/4 to 1/32 or each clock pulse (PPQN). FX > CROW."),
+                               "1/4 to 1/32 or each clock pulse (PPQN). MIDI SETUP > CROW."),
     X_(TX_CR_SLEW, "CROW SLEW", "PITCH: the glide to each note. ENV, LFO, MOD: the smoothing (at least 9 ms). OFF: none. "
-                                "FX > CROW."),
+                                "MIDI SETUP > CROW."),
     X_(TX_CR_RANGE, "CROW RANGE", "ENV, LFO, MOD: the voltage they span. AUTO: 0 to 5 V, or -5 to 5 V for a two-way "
-                                  "source (the LFO); 5V BI (-5 to 5 V), 0-10V, 0-5V. FX > CROW, OCT- held."),
+                                  "source (the LFO); 5V BI (-5 to 5 V), 0-10V, 0-5V. MIDI SETUP > CROW, OCT- held."),
     X_(TX_CR_TR, "CROW TRANSPOSE", "PITCH: semitones added to the notes, -24 to 24 (the track's TRANSPOSE too). FX > "
                                    "CROW, OCT- held."),
-    X_(TX_CR_REF, "CROW REFERENCE", "The note PITCH outputs play at 0 V, every output's (C4 by default). FX > CROW, OCT- "
+    X_(TX_CR_REF, "CROW REFERENCE", "The note PITCH outputs play at 0 V, every output's (C4 by default). MIDI SETUP > CROW, OCT- "
                                     "held."),
     X_(TX_CR_IN1, "CROW INPUT 1", "What crow's input 1 does. CV: its voltage, 50 times a second, as the mod source CROW "
                                   "1 (-5 to 5 V). GATE: 1 while it is above 1 V (into a track's CLOCK mod, each gate steps "
                                   "the track). CLOCK: each rising edge a MIDI clock pulse from crow (MENU's clock in "
-                                  "follows it at its PPQN: 4 for sixteenths). OFF: none. FX > CROW IN."),
-    X_(TX_CR_IN2, "CROW INPUT 2", "As INPUT 1, for crow's input 2 (the mod source CROW 2). FX > CROW IN."),
+                                  "follows it at its PPQN: 4 for sixteenths). OFF: none. MIDI SETUP > CROW IN."),
+    X_(TX_CR_IN2, "CROW INPUT 2", "As INPUT 1, for crow's input 2 (the mod source CROW 2). MIDI SETUP > CROW IN."),
     X_(TX_DX_IN, "EXTRA PAD IN", "On a drum or ATLAS track, an extra pad X1 to X4 (SEQ > LANE, white keys 1 to 4): the "
                                  "note in the steps it catches, beside the 8 lanes (a crash, another pad recorded from "
                                  "MIDI IN). It goes out as NOTE (AUTO: the same) on CH. OFF: none."),

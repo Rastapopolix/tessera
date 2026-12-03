@@ -355,7 +355,7 @@ static const param_desc_t GP[G_COUNT] = {
     [G_RESERVED7] = PD("", F_INT, 0, 127, 0),
 #endif
 #if TESSERA_MIDI_ONLY
-    [G_THRUCH] = {"CH", F_ENUM, 0, 16, 0, (const char *const []){"AS IN", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10",
+    [G_THRUCH] = {"CH", F_ENUM, 0, 16, 0, (const char *const []){"SAME", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10",
                                                                  "11", "12", "13", "14", "15", "16"}, 0},
 #else
     [G_RESERVED8] = PD("", F_INT, 0, 127, 0),
@@ -628,7 +628,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
     if (d->fmt == F_DXIN && !v) { str_cpy(val, "OFF", 8); fmt_named = 1; return; }
     if ((d->fmt == F_DLNOTE || d->fmt == F_DLLEN || d->fmt == F_DLOFF) && !v) {   /* (a drum lane's NOTE 0: the DRUM
                                                          * MAP's; LEN 0: the track's; EUCL 0: the grid) */
-        str_cpy(val, d->fmt == F_DLNOTE ? "AUTO" : d->fmt == F_DLLEN ? "TRACK" : "OFF", 8);
+        str_cpy(val, d->fmt == F_DLNOTE ? "AUTO" : d->fmt == F_DLLEN ? "TRK" : "OFF", 8);
         fmt_named = 1;
         return;
     }
@@ -677,7 +677,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #endif
 #if TESS_DLANES
     if (d->fmt == F_DLLEN) {                           /* (a drum lane's LEN: TRACK, else steps) */
-        if (!v) { str_cpy(val, "TRACK", 8); fmt_named = 1; return; }
+        if (!v) { str_cpy(val, "TRK", 8); fmt_named = 1; return; }
         fmt_int(val, v);
         return;
     }
@@ -1069,7 +1069,7 @@ static const page_t PAGES[] = {
     {"FEEL", FAM_GLO, SC_TRACK, GR_NONE, {P_MSTRUM, P_MSDIR, P_MVEL, P_MHUMAN}},  /* (ui.c tm_midi_pages) */
     {"VELOCITY", FAM_GLO, SC_TRACK, GR_NONE, {P_MVMIN, P_MVMAX, P_MVCURVE, 0xFF}},
     {"PITCH", FAM_GLO, SC_TRACK, GR_NONE, {P_MDBL, P_MDVEL, P_MRLO, P_MRHI}},
-    {"TIMING", FAM_GLO, SC_TRACK, GR_NONE, {P_MNUDGE, P_MCLKN, P_MSCURVE, 0xFF}},
+    {"NUDGE", FAM_GLO, SC_TRACK, GR_NONE, {P_MNUDGE, P_MCLKN, P_MSCURVE, 0xFF}},   /* (not TIMING: ARP's has that name) */
     {"CHANNELS", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CH_RR, TXID_CH_RRN, TXID_CH_BASSCH, 0xFF}},   /* (TX_* ids: midi_out.c mo_route) */
     {"ROUTE", FAM_GLO, SC_TMTX, GR_NONE, {TXID_RT_PORT, TXID_RT_SPLO, TXID_RT_SPHI, TXID_RT_SPCH}},   /* PORT, SPLIT; OCT-
                                                          * held: VEL AT, VEL CH (pid.c page_tx; midi_out.c mo_route) */
