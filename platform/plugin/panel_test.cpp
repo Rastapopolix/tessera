@@ -1088,7 +1088,7 @@ int main(int argc, char **argv)
             CHECK(z.down(5, 5) && !z.entry_open(), "a click away shuts it");
             z.up(5, 5);
             // G2: the value's menu: COPY VALUE, the value turned, PASTE VALUE puts it back; RANDOM; a track's menu
-            auto row_y = [&](int r) { return my + 4 + r * 28 + 10; };
+            auto row_y = [&](int r) { return z.ctx_row_mid(r); };   // (J2: the groups' lines counted)
             run(z, 0.3);
             tess_core_view(&v);
             z.draw(px.data(), v);
@@ -1185,9 +1185,8 @@ int main(int argc, char **argv)
                       "a right-click on T3: its menu (T3, SOUNDS..., COPY .. MOVE DOWN)");
                 z.draw(px.data(), v);
                 if (!out.empty()) ppm(out + "/09c_track_menu.ppm", px);
-                auto ry = [&](int r) {   // (row r's middle; the menu moved up when it would run off the window)
-                    return ty + 9 * 28 + 8 > Panel::H - 8 ? Panel::H - 8 - 9 * 28 - 8 + 4 + r * 28 + 10 : ty + 4 + r * 28 + 10;
-                };
+                auto ry = [&](int r) { return z.ctx_row_mid(r); };   // (row r's middle; the menu moved up when it would run
+                                                                     // off the window; J2: the groups' lines counted)
                 z.down(tx + 20, ry(5)), z.up(tx + 20, ry(5));
                 Panel::TrackRequest rq = z.take_track_request();
                 CHECK(rq.what == Panel::TR_UP && rq.track == 2, "..MOVE UP: T3 asked up (%d, T%d)", rq.what, rq.track + 1);
