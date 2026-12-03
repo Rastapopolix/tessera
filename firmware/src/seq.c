@@ -536,8 +536,6 @@ static int seq_pat_line(const track_t *t, uint32_t k)   /* 1: track k's new step
     n = tess_steps_per_bar(t) * (settings_pat_q % PQ_N == PQ_PHRASE ? fc_bars() : 1u);
     return !((seq_run_step[k] + 1u) % (n ? n : 1u));
 }
-#else
-#define seq_pat_line(t, k) (!SEQ_D(t).slot)
 #endif
 static uint32_t cap_frac(const track_t *t)      /* RECORD_UNIT fraction of the step playing */
 {
@@ -1391,7 +1389,11 @@ static void seq_grid_tick(track_t *t, uint32_t n)
                 punch_in = 1;
             }
         }
+#if TESSERA_MIDI_ONLY
         if (!chain.running && t->pattern_next < NPAT && seq_pat_line(t, trk_index(t))) {
+#else
+        if (!SEQ_D(t).slot && !chain.running && t->pattern_next < NPAT) {
+#endif
             pattern_switch(t, t->pattern_next);
             seq_dir_first(t, (uint32_t)t->p[P_SLEN], seq_run_step[trk_index(t)] + 1u);   /* (its first step, its DIR) */
             period = seq_div_samples((uint32_t)t->p[P_SDIV]);
