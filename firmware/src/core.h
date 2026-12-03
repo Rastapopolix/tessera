@@ -432,8 +432,11 @@ enum { THRU_OFF, THRU_TRACK, THRU_RAW };
  * (settings_ktrn), NOW not saved (0 at power-on); older firmware reads them from a project as nothing */
 #define G_KTRNIN G_RESERVED9               /* OFF, or the channel 1..16 whose notes transpose */
 #define G_KTRN G_RESERVED10                /* -24..+24: what the last such note set */
+/* SEQ > TEMPO > GROOVE (midi_out.c mo_groove): a 16-step timing and accent template over every track's sequenced
+ * notes. A retired slot, the project's: older firmware reads it from a project as nothing (no groove) */
+#define G_GROOVE G_RESERVED11
 static int global_reserved(uint32_t id)
-{ return id == G_RESERVED11 || (id>=G_RESERVED24 && id<=G_RESERVED26); }
+{ return (id>=G_RESERVED24 && id<=G_RESERVED26); }
 #else
 static int global_reserved(uint32_t id)
 { return (id>=G_RESERVED5 && id<=G_RESERVED11) || (id>=G_RESERVED24 && id<=G_RESERVED26); }
