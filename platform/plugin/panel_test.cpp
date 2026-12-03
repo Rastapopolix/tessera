@@ -1982,6 +1982,19 @@ int main(int argc, char **argv)
                   "J11: the list shown, the word it has lit, the click not sent");
             frames(1);
             if (!out.empty()) ppm(out + "/32_word_list.ppm", px);
+            if (words.size() > Panel::DROP_ROWS)   // the columns even (13: 7 and 6); Right a column on, Left back
+            {
+                const int rn = ((int)words.size() + 1) / 2;
+                int x0, y0, x1, y1;
+                q.drop_place(0, x0, y0), q.drop_place(rn, x1, y1);
+                CHECK(x1 > x0 && y1 == y0, "J11: %d words in two even columns (%d at the top of the second)", (int)words.size(), rn);
+                const int was = q.drop_cursor();
+                CHECK(q.key(Panel::KEY_RIGHT, true) && q.drop_cursor() == (was + rn < (int)words.size() ? was + rn : was),
+                      "J11: Right: a column on (%d)", q.drop_cursor());
+                q.key(Panel::KEY_RIGHT, false);
+                q.key(Panel::KEY_LEFT, true), q.key(Panel::KEY_LEFT, false);
+                CHECK(q.drop_cursor() == was, "J11: Left: back (%d)", q.drop_cursor());
+            }
             {   // the pixel rules: the card's edge 2 px with its corners cut; the lit word's bar keeps 3 px clear above
                 // and below its text, 6 px to its left, 2 to its right; its text inside it
                 int cx, cy, cw, ch, bx, by;
@@ -2069,6 +2082,17 @@ int main(int argc, char **argv)
             CHECK(q.latch(x, y) && q.drop_rows().empty(), "J11: a right-click: shut");
             run(q, 0.3);
             frames(1);
+        }
+        {   // a page's own picker (SCALE's list of scales, a KNOB zone as tall as the page): no list over it
+            press(TESS_BTN_SECTION(TESS_SEC_SCALE));
+            for (uint32_t i = 0; i < v.zone_count; i++)
+            {
+                std::vector<std::string> w;
+                int c = -1;
+                if (v.zones[i].kind != TESS_ZONE_KNOB || v.zones[i].h <= Panel::DROP_TALL) continue;
+                CHECK(!Panel::drop_words(CoreDirect{}, v.zones[i], w, c), "J11: %s (%d px tall, a picker): no list",
+                      v.zones[i].name, v.zones[i].h);
+            }
         }
         if (ni >= 0)   // a value of numbers: no list, its click goes on after the tick
         {

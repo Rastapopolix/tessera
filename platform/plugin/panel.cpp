@@ -877,8 +877,8 @@ bool Panel::key(int code, bool down)
         else if (code == 0x1C) drop_pick(drop_sel);
         else if (code == KEY_UP) s = s > 0 ? s - 1 : 0;
         else if (code == KEY_DOWN) s = s < n - 1 ? s + 1 : n - 1;
-        else if (code == KEY_LEFT) s = s >= DROP_ROWS ? s - DROP_ROWS : s;
-        else s = s + DROP_ROWS < n ? s + DROP_ROWS : s;
+        else if (code == KEY_LEFT) s = s >= drop_rn ? s - drop_rn : s;
+        else s = s + drop_rn < n ? s + drop_rn : s;
         drop_sel = s;
         return true;
     }
@@ -2899,9 +2899,9 @@ void Panel::ctx_draw(uint32_t *px)
 }
 
 // a word value's list (Cosmati audit J11): a card under the value (above it when there is no room below), 2 px edge
-// with its corners cut, the words in columns of DROP_ROWS. A word's bar DROP_BAR tall every DROP_LH, its text 3 px in
-// from the bar's top and bottom and DROP_IN from its left (the pixel rules: an inverted bar keeps a clear pixel round
-// its text; nothing touches an edge); the card's edge, then 2 px of black, round the bars
+// with its corners cut, the words in even columns of DROP_ROWS at most. A word's bar DROP_BAR tall every DROP_LH, its
+// text 3 px in from the bar's top and bottom and DROP_IN from its left (the pixel rules: an inverted bar keeps a clear
+// pixel round its text; nothing touches an edge); the card's edge, then 2 px of black, round the bars
 namespace
 {
 const int DROP_LH = 22, DROP_BAR = 20, DROP_IN = 6, DROP_PAD = 4, DROP_GAP = 4;
@@ -2917,7 +2917,8 @@ void Panel::drop_show(const tess_zone_t &z, const std::vector<std::string> &word
     const tess_zone_t &zn = zones[zi];
     drop_zone = zn;
     drop_word.assign(words.begin(), words.begin() + (words.size() > (size_t)DROP_MAX ? (size_t)DROP_MAX : words.size()));
-    const int n = (int)drop_word.size(), cols = (n + DROP_ROWS - 1) / DROP_ROWS, rows = n < DROP_ROWS ? n : DROP_ROWS;
+    const int n = (int)drop_word.size(), cols = (n + DROP_ROWS - 1) / DROP_ROWS, rows = (n + cols - 1) / cols;
+    drop_rn = rows;   // (the columns even: 13 words 7 and 6, not 12 and 1)
     drop_cur = cur >= 0 && cur < n ? cur : -1;
     drop_sel = drop_cur >= 0 ? drop_cur : 0;
     int tw = 0;
@@ -2943,8 +2944,8 @@ void Panel::drop_show(const tess_zone_t &z, const std::vector<std::string> &word
 bool Panel::drop_place(int i, int &x, int &y) const
 {
     if (!drop_on || i < 0 || i >= (int)drop_word.size()) return false;
-    x = drop_x + DROP_PAD + (i / DROP_ROWS) * (drop_cw + DROP_GAP) + drop_cw / 2;
-    y = drop_y + DROP_PAD + (i % DROP_ROWS) * DROP_LH + DROP_BAR / 2;
+    x = drop_x + DROP_PAD + (i / drop_rn) * (drop_cw + DROP_GAP) + drop_cw / 2;
+    y = drop_y + DROP_PAD + (i % drop_rn) * DROP_LH + DROP_BAR / 2;
     return true;
 }
 int Panel::drop_at(int x, int y) const
@@ -2952,9 +2953,9 @@ int Panel::drop_at(int x, int y) const
     if (!drop_on || x < drop_x + DROP_PAD || y < drop_y + DROP_PAD) return -1;
     int col = (x - drop_x - DROP_PAD) / (drop_cw + DROP_GAP), r = (y - drop_y - DROP_PAD) / DROP_LH;
     if ((x - drop_x - DROP_PAD) % (drop_cw + DROP_GAP) >= drop_cw || (y - drop_y - DROP_PAD) % DROP_LH >= DROP_BAR ||
-        r >= DROP_ROWS)
+        r >= drop_rn)
         return -1;
-    int i = col * DROP_ROWS + r;
+    int i = col * drop_rn + r;
     return i < (int)drop_word.size() ? i : -1;
 }
 void Panel::drop_pick(int i)
@@ -2984,7 +2985,7 @@ void Panel::drop_draw(uint32_t *px)
     c.box(x, y + 2, 2, h - 4, HOT), c.box(x + w - 2, y + 2, 2, h - 4, HOT);
     for (int i = 0; i < (int)drop_word.size(); i++)
     {
-        const int bx = x + DROP_PAD + (i / DROP_ROWS) * (drop_cw + DROP_GAP), by = y + DROP_PAD + (i % DROP_ROWS) * DROP_LH;
+        const int bx = x + DROP_PAD + (i / drop_rn) * (drop_cw + DROP_GAP), by = y + DROP_PAD + (i % drop_rn) * DROP_LH;
         const bool now = i == drop_cur, sel = i == drop_sel;
         if (now)   // the word the value has: an inverted bar
             c.box(bx, by, drop_cw, DROP_BAR, HOT);

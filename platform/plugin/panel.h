@@ -116,13 +116,15 @@ class Panel
     std::vector<std::string> ctx_rows() const { return ctx_kind ? ctx_row : std::vector<std::string>{}; }
     bool ctx_row_on(int r) const;   // row r of the open menu can be picked (PASTE VALUE, PUT BACK: when there is one)
     /* a word value's list (Cosmati audit J11): a click on a value whose values are words (SCALE, ENGINE, an LFO's
-     * SHAPE, FX TYPE ..) opens them all under it, in columns of DROP_ROWS, the one it has now inverted; a click on one,
+     * SHAPE, FX TYPE ..) opens them all under it, in even columns of DROP_ROWS at most, the one it has now inverted; a click on one,
      * or Up / Down (Left / Right: a column) and Enter, sets it (as that word typed: tess_core_zone_type), the wheel
      * moves the cursor, Esc or a click elsewhere shuts it. The panel can't ask the core: a click on a value waits for
      * the window's tick (take_drop_request), which answers drop_show with its words (drop_words, from the core under the
      * instance's lock) or none: then the click goes on as before (a boxed value's next, a two-value word's other). A
-     * click while a help card is pinned only closes the card. Mouse and window only (TESS_HAS_POINTER: the core's tess_core_param_word) */
-    static constexpr int DROP_ROWS = 12, DROP_MAX = 96;
+     * click while a help card is pinned only closes the card. Mouse and window only (the core's part, the whole words:
+     * tess_core_param_word, TESS_HAS_POINTER) */
+    static constexpr int DROP_ROWS = 12, DROP_MAX = 96, DROP_TALL = 120;   // (TALL: a value's column is 82 px; a zone
+                                                                          // taller is a page's own picker: SCALE's)
     bool take_drop_request(tess_zone_t &z)
     {
         if (!drop_req) return false;
@@ -139,7 +141,8 @@ class Panel
         x = drop_x, y = drop_y, w = drop_w, h = drop_h;
         return drop_on;
     }
-    /* a value's words, if its values are words: the zone's parameter settable, 3..DROP_MAX values, most of them
+    /* a value's words, if its values are words: a value's column (not a page's picker, taller than DROP_TALL), its
+     * parameter settable, 3..DROP_MAX values, most of them
      * starting with a letter ("SAW", "MAJ", "C#"; not "1/16", "OFF 1 2 .."), each once (the first kept: a pick types
      * it); cur the one it has now. core: any table with the core API's names (the plugin's copy, tess_core_vt) */
     template <class Core>
@@ -148,7 +151,7 @@ class Panel
         words.clear(), cur = -1;
         uint32_t pid = 0, tr = 0;
         tess_param_t in{};
-        if (z.kind != TESS_ZONE_KNOB || !core.zone_param(&z, &pid, &tr) || !core.param_info(pid, tr, &in) || !in.settable ||
+        if (z.kind != TESS_ZONE_KNOB || z.h > DROP_TALL || !core.zone_param(&z, &pid, &tr) || !core.param_info(pid, tr, &in) || !in.settable ||
             in.max - in.min < 2 || in.max - in.min >= DROP_MAX)
             return false;
         const int32_t now = core.param_get(pid, tr);
@@ -368,12 +371,12 @@ class Panel
     void ctx_do(int row);
     void ctx_draw(uint32_t *px);
     // a word value's list (J11): asked (a click let go on a value), open (its zone, words, the one now, the cursor),
-    // where it is (columns of DROP_ROWS, each drop_cw wide); drop_keep: the click that shut it was on its own value
+    // where it is (columns of drop_rn words, DROP_ROWS at most, each drop_cw wide); drop_keep: the click that shut it was on its own value
     // (not opened again when let go)
     bool drop_req = false, drop_on = false, drop_keep = false;
     tess_zone_t drop_req_zone = {}, drop_zone = {};
     std::vector<std::string> drop_word;
-    int drop_cur = -1, drop_sel = -1, drop_x = 0, drop_y = 0, drop_w = 0, drop_h = 0, drop_cw = 0;
+    int drop_cur = -1, drop_sel = -1, drop_x = 0, drop_y = 0, drop_w = 0, drop_h = 0, drop_cw = 0, drop_rn = 1;
     int drop_at(int x, int y) const;
     void drop_pick(int i);
     void drop_draw(uint32_t *px);
