@@ -2793,7 +2793,8 @@ const tess_zone_t *Panel::knob_zone(int role) const
 // ---- a right-click's menu (Cosmati audit G2)
 namespace
 {
-const int CTX_W = 230, CTX_RH = 28;
+const int CTX_W = 230, CTX_RH = 28, CTX_IN = 12, CTX_GAP = 24;   // (J1: a row's text CTX_IN in from the card's edge,
+                                                                // its key as far in from the other, CTX_GAP between)
 }
 void Panel::ctx_open(int kind, int x, int y)
 {
@@ -2801,11 +2802,17 @@ void Panel::ctx_open(int kind, int x, int y)
                                       "DICE THE PAGE", "PUT BACK"};
     static const char *const TRK[] = {"SOUNDS...", "COPY TRACK", "PASTE TRACK", "PASTE SOUND", "MOVE UP", "MOVE DOWN",
                                       "MUTATE", "PUT BACK"};
+    // (J1) their keys, as the keyboard has them (shortcut(), key(), the mouse); "" none
+    static const char *const VAL_KEY[] = {"", "DOUBLE-CLICK", "", "", "", "CTRL+CLICK", "", "CTRL+R", ""};
+    static const char *const TRK_KEY[] = {"CTRL+B", "CTRL+C", "CTRL+V", "CTRL+SHIFT+V", "ALT+UP", "ALT+DOWN",
+                                          "CTRL+SHIFT+R", ""};
+    static_assert(sizeof VAL_KEY == sizeof VAL && sizeof TRK_KEY == sizeof TRK, "a key a row");
     static const char *const GRID[] = {"AUTO", "DROP THIS SECTION", "PIECE: VERSION", "PIECE: SHOWCASE", "PIECE: ROCKERS",
                                        "PIECE: ROOTS", "PIECE: STEPPERS"};   // (entries.c DUB_FORMS' order: zones_test)
     ctx_row.clear();
+    ctx_key.clear();
     if (kind == CTX_VALUE)
-        for (const char *r : VAL) ctx_row.push_back(r);
+        for (int i = 0; i < (int)(sizeof VAL / sizeof *VAL); i++) ctx_row.push_back(VAL[i]), ctx_key.push_back(VAL_KEY[i]);
     else if (kind == CTX_GRID)
     {
         char t[24];
@@ -2814,7 +2821,10 @@ void Panel::ctx_open(int kind, int x, int y)
         for (const char *r : GRID) ctx_row.push_back(r);
     }
     else
-        for (const char *r : TRK) ctx_row.push_back(r);
+        for (int i = 0; i < (int)(sizeof TRK / sizeof *TRK); i++)
+            ctx_row.push_back(TRK[i]), ctx_key.push_back(i == 0 && !native() ? "" : TRK_KEY[i]);   // (Ctrl+B: TESSERA's
+                                                                                            // shell only, as shortcut())
+    ctx_key.resize(ctx_row.size());   // (GRID: none)
     if (kind == CTX_VALUE && ctx_locked)
         ctx_row[6] = "UNLOCK";
     if (kind == CTX_TRACK)
@@ -2822,10 +2832,21 @@ void Panel::ctx_open(int kind, int x, int y)
         char t[24];
         std::snprintf(t, sizeof t, "T%d", ctx_track + 1);   // (whose: its number over the rows)
         ctx_row.insert(ctx_row.begin(), t);
+        ctx_key.insert(ctx_key.begin(), "");
     }
     drop_on = drop_req = false;   // (a word value's list: shut)
+    ctx_w = CTX_W;   // (J1: wide enough for the longest row and the longest key, a gap between)
+    {
+        int tw = 0, kw = 0;
+        for (size_t i = 0; i < ctx_row.size(); i++)
+        {
+            tw = std::max(tw, Canvas::ptext_w(ctx_row[i].c_str(), 2));
+            if (!ctx_key[i].empty()) kw = std::max(kw, Canvas::ptext_w(ctx_key[i].c_str(), 2));
+        }
+        if (kw) ctx_w = std::max(ctx_w, CTX_IN + tw + CTX_GAP + kw + CTX_IN);
+    }
     int h = (int)ctx_row.size() * CTX_RH + 8;
-    ctx_x = x + CTX_W > width() - 8 ? width() - 8 - CTX_W : x;
+    ctx_x = x + ctx_w > width() - 8 ? width() - 8 - ctx_w : x;
     ctx_y = y + h > H - 8 ? H - 8 - h : y;
     ctx_kind = kind;
     ctx_hover = -1;
@@ -2834,7 +2855,7 @@ void Panel::ctx_open(int kind, int x, int y)
 }
 int Panel::ctx_row_at(int x, int y) const
 {
-    if (!ctx_kind || x < ctx_x || x >= ctx_x + CTX_W || y < ctx_y + 4) return -1;
+    if (!ctx_kind || x < ctx_x || x >= ctx_x + ctx_w || y < ctx_y + 4) return -1;
     int r = (y - ctx_y - 4) / CTX_RH;
     if (r < 0 || r >= (int)ctx_row.size()) return -1;
     if ((ctx_kind == CTX_TRACK || ctx_kind == CTX_GRID) && r == 0) return -1;   // (the track's number, the letter: no job)
@@ -2895,15 +2916,18 @@ void Panel::ctx_draw(uint32_t *px)
     Canvas c{px, width()};
     const uint32_t YEL = ink_hot, WORD = ink_word, DIM = ink_dim, BLACK = ink_card;
     int h = (int)ctx_row.size() * CTX_RH + 8;
-    c.box(ctx_x, ctx_y, CTX_W, h, BLACK);
-    c.box(ctx_x, ctx_y, CTX_W, 2, YEL), c.box(ctx_x, ctx_y + h - 2, CTX_W, 2, YEL);
-    c.box(ctx_x, ctx_y, 2, h, YEL), c.box(ctx_x + CTX_W - 2, ctx_y, 2, h, YEL);
+    c.box(ctx_x, ctx_y, ctx_w, h, BLACK);
+    c.box(ctx_x, ctx_y, ctx_w, 2, YEL), c.box(ctx_x, ctx_y + h - 2, ctx_w, 2, YEL);
+    c.box(ctx_x, ctx_y, 2, h, YEL), c.box(ctx_x + ctx_w - 2, ctx_y, 2, h, YEL);
     for (int r = 0; r < (int)ctx_row.size(); r++)
     {
         int y = ctx_y + 4 + r * CTX_RH;
         bool head = (ctx_kind == CTX_TRACK || ctx_kind == CTX_GRID) && r == 0, off = !head && ctx_row_at(ctx_x + 4, y + 4) < 0;
-        if (r == ctx_hover && !off && !head) c.box(ctx_x + 4, y, CTX_W - 8, CTX_RH - 2, YEL);
-        c.ptext(ctx_x + 12, y + 7, ctx_row[r].c_str(), 2, head ? YEL : off ? DIM : r == ctx_hover ? BLACK : WORD);
+        if (r == ctx_hover && !off && !head) c.box(ctx_x + 4, y, ctx_w - 8, CTX_RH - 2, YEL);
+        c.ptext(ctx_x + CTX_IN, y + 7, ctx_row[r].c_str(), 2, head ? YEL : off ? DIM : r == ctx_hover ? BLACK : WORD);
+        if (r < (int)ctx_key.size() && !ctx_key[r].empty())   // (J1: its key, right-aligned, DIM; black on the lit bar)
+            c.ptext(ctx_x + ctx_w - CTX_IN - Canvas::ptext_w(ctx_key[r].c_str(), 2), y + 7, ctx_key[r].c_str(), 2,
+                    r == ctx_hover && !off ? BLACK : DIM);
     }
 }
 
