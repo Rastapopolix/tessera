@@ -2213,6 +2213,35 @@ static void kit_user()   // samples step 1a: DRUM's KIT USER: a pad with a sampl
     CHECK(rv > 0.05f, "REVERSE: still heard (%.3f)", rv);
     tess_core_pad_set((uint32_t)dt, 0, TESS_PAD_REV, 0);
     tess_core_pad((uint32_t)dt, 0, nullptr, 0, nullptr);   // (the sample goes: the core reads it no more)
+    // samples 1b: the lane a drop on the DRUM grid lands on (tess_core_lane_at), none off the grid
+    CHECK(tess_core_lane_at(120, 150) == -1, "lane_at on HOME: none");
+    int gi = reach(B_SEQ, "GRID", TESS_ZONE_ROLL);
+    CHECK(gi >= 0 && (v.zones[gi].row & 0x4000), "the DRUM track's grid: its lanes (zone %d row %X, T%u, %s)", gi, gi >= 0 ? v.zones[gi].row : 0, tess_core_track() + 1, page_now().c_str());
+    if (gi >= 0)
+    {
+        const tess_zone_t z = v.zones[gi];
+        int first = -2, last = -2, back = 0, seen = 0;
+        for (int y = z.y; y < z.y + z.h; y++)
+        {
+            int l = tess_core_lane_at(z.x + z.w / 2, y);
+            if (l < 0) continue;
+            if (first < -1) first = l;
+            if (last > l) back++;
+            seen |= 1 << l, last = l;
+        }
+        CHECK(first == 0 && last == 7 && !back && seen == 0xFF, "lane_at down the grid: KICK .. BELL in order (%d .. %d, %02X)",
+              first, last, seen);
+    }
+    tap(B_HOME);
+    // a sample dropped on a track that is not DRUM: tess_core_kit_user makes it one, KIT USER
+    int mt = -1;
+    for (uint32_t tr = 0; tr < tess_core_tracks() && mt < 0; tr++)
+        if (!(tess_core_param_info(0x6F, tr, &in) && in.min == 4)) mt = (int)tr;
+    CHECK(mt >= 0 && tess_core_kit_user((uint32_t)mt) == 0, "kit_user on T%d (not DRUM)", mt + 1);
+    run(20);
+    CHECK(mt >= 0 && tess_core_param_info(0x6F, (uint32_t)mt, &in) && in.min == 4 && tess_core_param_get(0x6F, (uint32_t)mt) == 7,
+          "..now a DRUM track playing KIT USER (%d)", mt >= 0 ? tess_core_param_get(0x6F, (uint32_t)mt) : -1);
+    CHECK(tess_core_kit_user(99) == 1, "kit_user: no such track refused");
     tess_core_param_set(0x6F, (uint32_t)dt, 4);
     run(20);
 }

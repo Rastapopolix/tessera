@@ -468,7 +468,12 @@ BOOL v_drop(id self, SEL, id<NSDraggingInfo> info)
                                                                     options:@{NSPasteboardURLReadingFileURLsOnlyKey : @YES}];
     if (!g || !urls.count || !urls[0].fileSystemRepresentation)
         return NO;
-    g->panel.note(g->link->open_file(urls[0].fileSystemRepresentation));
+    std::vector<std::string> paths;   // (every file dropped, and where: user samples, gui.h gui_drop_files)
+    for (NSURL *u in urls)
+        if (u.fileSystemRepresentation) paths.push_back(u.fileSystemRepresentation);
+    NSView *v = self;
+    NSPoint p = [v convertPoint:info.draggingLocation fromView:nil];
+    gui_drop_files(g->panel, g->link, (int)(p.x * 100 / g->pct), (int)(p.y * 100 / g->pct), paths);
     g->draw();
     return YES;
 }

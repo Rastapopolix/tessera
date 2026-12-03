@@ -148,12 +148,19 @@ class GuiWin32 : public Gui
         case WM_DROPFILES:
         {
             HDROP d = reinterpret_cast<HDROP>(wp);
-            UINT n = DragQueryFileW(d, 0, nullptr, 0);
-            std::wstring w(n + 1, L'\0');
-            DragQueryFileW(d, 0, &w[0], n + 1);
-            w.resize(n);
+            std::vector<std::string> paths;   // (every file dropped, and where: user samples, gui.h gui_drop_files)
+            for (UINT i = 0, files = DragQueryFileW(d, 0xFFFFFFFF, nullptr, 0); i < files; i++)
+            {
+                UINT n = DragQueryFileW(d, i, nullptr, 0);
+                std::wstring w(n + 1, L'\0');
+                DragQueryFileW(d, i, &w[0], n + 1);
+                w.resize(n);
+                paths.push_back(utf8(w));
+            }
+            POINT pt{};
+            DragQueryPoint(d, &pt);
             DragFinish(d);
-            g->panel.note(g->link->open_file(utf8(w)));
+            gui_drop_files(g->panel, g->link, g->at(pt.x), g->at(pt.y), paths);
             InvalidateRect(h, nullptr, FALSE);
             return 0;
         }
