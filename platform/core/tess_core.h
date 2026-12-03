@@ -365,6 +365,10 @@ uint32_t tess_core_key(uint32_t root, int32_t minor);
 /* the value v as the FM-1's screen shows it ("SAW", "1/16", "250ms", "42%"), into out (cap bytes, terminated): its
  * length, 0 if pid is not a parameter */
 uint32_t tess_core_param_text(uint32_t pid, uint32_t track, int32_t v, char *out, uint32_t cap);
+/* the value v as a word, whole (a build with TESS_HAS_POINTER: Cosmati audit J11's lists): a name as the page shows it,
+ * not cut to the FM-1's five letters ("PHASER", "FORMANT"; tess_core_param_text: "PHASE", "FORMA"); anything else as
+ * tess_core_param_text. A value typed (tess_core_zone_type) takes either */
+uint32_t tess_core_param_word(uint32_t pid, uint32_t track, int32_t v, char *out, uint32_t cap);
 
 /* ---- a value typed (the plugin: TESS_HAS_POINTER). zone_param: the parameter a screen zone turns (a value's column,
  * KNOB 1..4; MIXER's LEVEL, PAN, a send): 1 with its central ID and track, 0 none (a list's row, an action, a page's own

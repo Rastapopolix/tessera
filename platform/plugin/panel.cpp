@@ -427,6 +427,20 @@ void Panel::draw(uint32_t *px, const tess_view_t &v, const tess_tracks_t *t2)
         ctx_draw(px);
         return;
     }
+    if (drop_on)   // a word value's list (J11): shut when its value leaves the screen; the one it has follows the value
+    {
+        int zi = zone_like(drop_zone);
+        if (zi < 0 || entry_on)
+            drop_on = false;
+        else
+        {
+            drop_zone = zones[zi];
+            for (size_t i = 0; i < drop_word.size(); i++)
+                if (drop_word[i] == drop_zone.value) drop_cur = (int)i;
+            drop_draw(px);
+            return;
+        }
+    }
     if ((drag == SOUND || drag == CORD) && sound_live)
     {
         sound_draw(px);
@@ -853,6 +867,21 @@ bool Panel::key(int code, bool down)
                                         B_SAVE, B_REC};   // (1-9 in the panel's order, SEC_ORDER)
         for (int i = 0; i < 12; i++) if (code == BTN_SC[i]) b = SEC_KEY[i];
     }
+    if (drop_on && (code == 0x01 || code == 0x1C || code == KEY_UP || code == KEY_DOWN || code == KEY_LEFT ||
+                    code == KEY_RIGHT))   // a word value's list: Up / Down a word, Left / Right a column, Enter sets
+    {                                     // the word, Esc shuts it
+        if (!down) return false;
+        const int n = (int)drop_word.size();
+        int s = drop_sel;
+        if (code == 0x01) drop_on = click_known = false;
+        else if (code == 0x1C) drop_pick(drop_sel);
+        else if (code == KEY_UP) s = s > 0 ? s - 1 : 0;
+        else if (code == KEY_DOWN) s = s < n - 1 ? s + 1 : n - 1;
+        else if (code == KEY_LEFT) s = s >= drop_rn ? s - drop_rn : s;
+        else s = s + drop_rn < n ? s + drop_rn : s;
+        drop_sel = s;
+        return true;
+    }
     if (code == 0x01 && map_open)    // Esc: the page map shut
     {
         if (down) map_open = false;
@@ -1039,6 +1068,21 @@ bool Panel::down(int x, int y)
         drag = NONE;
         return map_click(x, y);
     }
+    if (drop_on)   // a word value's list (J11): a word sets it; anywhere else shuts it, and only a click on the screen's
+    {              // values goes on (its own value: a double-click its default, not the list again; another: its list)
+        int i = drop_at(x, y);
+        drag = NONE;
+        if (i >= 0)
+        {
+            drop_pick(i);
+            return true;
+        }
+        drop_on = false;
+        input.changed = true;
+        int zi = zone_at(x, y);
+        if (zi < 0) return true;
+        drop_keep = zi == zone_like(drop_zone);
+    }
     if (ctx_kind)   // the right-click's menu: a row does its job, anywhere else shuts it
     {
         int r = ctx_row_at(x, y);
@@ -1218,8 +1262,8 @@ bool Panel::down(int x, int y)
         {
             drag = ZONE;
             drag_zone = z;
-            zone_still = !dbl;   // (let go unturned: a click, which closes a pinned help card)
-            if (dbl) zone_act(z, TESS_ZA_DOUBLE, 0);
+            zone_still = !dbl;   // (let go unturned: a click, which closes a pinned help card; a word value: its list)
+            if (dbl) zone_act(z, TESS_ZA_DOUBLE, 0), drop_req = false;   // (the list the first click asked for: not now)
             return dbl;
         }
         if (z.kind == TESS_ZONE_ROW && z.vrole >= 0)   // (a row with a value, a sheet's or MENU's: click there,
@@ -1357,6 +1401,14 @@ bool Panel::move(int x, int y)
         last_x = x, last_y = y;
         if (h == map_hover) return false;
         map_hover = h;
+        return true;
+    }
+    if (drop_on)   // a word value's list: the cursor to the word under the mouse (off the words: where it was)
+    {
+        int i = drop_at(x, y);
+        last_x = x, last_y = y;
+        if (i < 0 || i == drop_sel) return false;
+        drop_sel = i;
         return true;
     }
     if (ctx_kind)   // a right-click's menu: the row under the mouse lit
@@ -1537,9 +1589,9 @@ bool Panel::latch(int x, int y)
 {
     if (native() && menu_open)
         return false;
-    if (ctx_kind || entry_on)   // (a menu or a value's box open: a right-click shuts it)
+    if (ctx_kind || entry_on || drop_on)   // (a menu, a value's box or a word value's list open: a right-click shuts it)
     {
-        ctx_kind = 0, entry_on = false;
+        ctx_kind = 0, entry_on = drop_on = false;
         return true;
     }
     if (int sp = snap_part_at(x, y); sp == 0 || sp == 1)   // A / B right-clicked: the project stored there
@@ -1635,8 +1687,15 @@ bool Panel::up(int x, int y)
         ch = true;
     }
     sound_live = false;
-    if (drag == ZONE && zone_still) { zone_act(drag_zone, TESS_ZA_CLICK, 0); ch = true; }   // (a help card's text, a
-    zone_still = false;                                                                       // knob's column: a click)
+    if (drag == ZONE && zone_still)   // (a help card's text, a knob's column: a click)
+    {
+        if (drag_zone.kind == TESS_ZONE_KNOB && !closable_ && !drop_keep)   // a value: its words asked for first (J11;
+            drop_req = true, drop_req_zone = drag_zone;                      // none: the click, drop_show)
+        else if (!(drag_zone.kind == TESS_ZONE_KNOB && drop_keep))   // (its own list shut by it: nothing more)
+            zone_act(drag_zone, TESS_ZA_CLICK, 0);
+        ch = true;
+    }
+    zone_still = drop_keep = false;
     drag = NONE;
     if (midi_press)   // MIDI let go where pressed: the clip saved
         file_req = FILE_MIDI, ch = true;
@@ -1647,6 +1706,13 @@ bool Panel::up(int x, int y)
 
 bool Panel::wheel(int x, int y, int notches)
 {
+    if (drop_on)   // a word value's list: the cursor a word a notch (up: the one before), set by a click or Enter
+    {
+        if (!notches) return false;
+        int s = drop_sel - notches, n = (int)drop_word.size();
+        drop_sel = s < 0 ? 0 : s >= n ? n - 1 : s;
+        return true;
+    }
     switch (notches ? gen_part_at(x, y) : -1)   // GENERATE's strip: the style, VAR, the pieces made before
     {
     case GP_PREV: case GP_STYLE: case GP_NEXT: gen_style_step(-notches); return false;   // (up: the one before)
@@ -2757,6 +2823,7 @@ void Panel::ctx_open(int kind, int x, int y)
         std::snprintf(t, sizeof t, "T%d", ctx_track + 1);   // (whose: its number over the rows)
         ctx_row.insert(ctx_row.begin(), t);
     }
+    drop_on = drop_req = false;   // (a word value's list: shut)
     int h = (int)ctx_row.size() * CTX_RH + 8;
     ctx_x = x + CTX_W > width() - 8 ? width() - 8 - CTX_W : x;
     ctx_y = y + h > H - 8 ? H - 8 - h : y;
@@ -2837,6 +2904,106 @@ void Panel::ctx_draw(uint32_t *px)
         bool head = (ctx_kind == CTX_TRACK || ctx_kind == CTX_GRID) && r == 0, off = !head && ctx_row_at(ctx_x + 4, y + 4) < 0;
         if (r == ctx_hover && !off && !head) c.box(ctx_x + 4, y, CTX_W - 8, CTX_RH - 2, YEL);
         c.ptext(ctx_x + 12, y + 7, ctx_row[r].c_str(), 2, head ? YEL : off ? DIM : r == ctx_hover ? BLACK : WORD);
+    }
+}
+
+// a word value's list (Cosmati audit J11): a card under the value (above it when there is no room below), 2 px edge
+// with its corners cut, the words in even columns of DROP_ROWS at most. A word's bar DROP_BAR tall every DROP_LH, its
+// text 3 px in from the bar's top and bottom and DROP_IN from its left (the pixel rules: an inverted bar keeps a clear
+// pixel round its text; nothing touches an edge); the card's edge, then 2 px of black, round the bars
+namespace
+{
+const int DROP_LH = 22, DROP_BAR = 20, DROP_IN = 6, DROP_PAD = 4, DROP_GAP = 4;
+}
+void Panel::drop_show(const tess_zone_t &z, const std::vector<std::string> &words, int cur)
+{
+    int zi = zone_like(z);
+    if (words.empty() || zi < 0)   // (no words: the click as before; the value gone from the screen: nothing)
+    {
+        if (zi >= 0) zone_act(z, TESS_ZA_CLICK, 0);
+        return;
+    }
+    const tess_zone_t &zn = zones[zi];
+    drop_zone = zn;
+    drop_word.assign(words.begin(), words.begin() + (words.size() > (size_t)DROP_MAX ? (size_t)DROP_MAX : words.size()));
+    const int n = (int)drop_word.size(), cols = (n + DROP_ROWS - 1) / DROP_ROWS, rows = (n + cols - 1) / cols;
+    drop_rn = rows;   // (the columns even: 13 words 7 and 6, not 12 and 1)
+    drop_cur = cur >= 0 && cur < n ? cur : -1;
+    drop_sel = drop_cur >= 0 ? drop_cur : 0;
+    int tw = 0;
+    for (const std::string &w : drop_word)
+    {
+        int t = Canvas::ptext_w(w.c_str(), 2);
+        if (t > tw) tw = t;
+    }
+    drop_cw = tw + 2 * DROP_IN;
+    if (cols == 1 && drop_cw < zn.w - 2 * DROP_PAD) drop_cw = zn.w - 2 * DROP_PAD;   // (one column: as wide as the value)
+    drop_w = 2 * DROP_PAD + cols * drop_cw + (cols - 1) * DROP_GAP;
+    drop_h = 2 * DROP_PAD + rows * DROP_LH - (DROP_LH - DROP_BAR);
+    const int ox = SCREEN_X + SCREEN_S / 32, oy = SCREEN_Y + SCREEN_S / 32;
+    drop_x = ox + zn.x, drop_y = oy + zn.y + zn.h + 1;
+    if (drop_y + drop_h > H - 4) drop_y = oy + zn.y - 1 - drop_h;   // (no room under it: over it)
+    if (drop_y < 4) drop_y = H - 4 - drop_h < 4 ? 4 : H - 4 - drop_h;
+    if (drop_x + drop_w > width() - 4) drop_x = width() - 4 - drop_w;
+    if (drop_x < 4) drop_x = 4;
+    drop_on = true;
+    hover_send(nullptr);
+    input.changed = true;
+}
+bool Panel::drop_place(int i, int &x, int &y) const
+{
+    if (!drop_on || i < 0 || i >= (int)drop_word.size()) return false;
+    x = drop_x + DROP_PAD + (i / drop_rn) * (drop_cw + DROP_GAP) + drop_cw / 2;
+    y = drop_y + DROP_PAD + (i % drop_rn) * DROP_LH + DROP_BAR / 2;
+    return true;
+}
+int Panel::drop_at(int x, int y) const
+{
+    if (!drop_on || x < drop_x + DROP_PAD || y < drop_y + DROP_PAD) return -1;
+    int col = (x - drop_x - DROP_PAD) / (drop_cw + DROP_GAP), r = (y - drop_y - DROP_PAD) / DROP_LH;
+    if ((x - drop_x - DROP_PAD) % (drop_cw + DROP_GAP) >= drop_cw || (y - drop_y - DROP_PAD) % DROP_LH >= DROP_BAR ||
+        r >= drop_rn)
+        return -1;
+    int i = col * drop_rn + r;
+    return i < (int)drop_word.size() ? i : -1;
+}
+void Panel::drop_pick(int i)
+{
+    if (i >= 0 && i < (int)drop_word.size() && i != drop_cur)   // (as the word typed for the value: tess_core_zone_type)
+    {
+        PanelInput::Typed t{drop_zone, {}};
+        std::snprintf(t.text, sizeof t.text, "%s", drop_word[i].c_str());
+        input.typed.push_back(t);
+    }
+    drop_on = click_known = false;   // (the next click on the value a new one, not the second of a double-click)
+    input.changed = true;
+}
+void Panel::drop_draw(uint32_t *px)
+{
+    Canvas c{px, width()};
+    const uint32_t HOT = ink_hot, WORD = ink_word, BG = ink_card, EDGE = ink_edge;
+    const tess_zone_t &z = drop_zone;
+    {   // the value boxed, two pixels (as a value's typed box has it)
+        int zx = SCREEN_X + SCREEN_S / 32 + z.x, zy = SCREEN_Y + SCREEN_S / 32 + z.y;
+        c.box(zx, zy, z.w, 2, EDGE), c.box(zx, zy + z.h - 2, z.w, 2, EDGE);
+        c.box(zx, zy, 2, z.h, EDGE), c.box(zx + z.w - 2, zy, 2, z.h, EDGE);
+    }
+    const int x = drop_x, y = drop_y, w = drop_w, h = drop_h;
+    c.box(x + 2, y + 2, w - 4, h - 4, BG);   // (the corners cut: what is under the card shows there)
+    c.box(x + 2, y, w - 4, 2, HOT), c.box(x + 2, y + h - 2, w - 4, 2, HOT);
+    c.box(x, y + 2, 2, h - 4, HOT), c.box(x + w - 2, y + 2, 2, h - 4, HOT);
+    for (int i = 0; i < (int)drop_word.size(); i++)
+    {
+        const int bx = x + DROP_PAD + (i / drop_rn) * (drop_cw + DROP_GAP), by = y + DROP_PAD + (i % drop_rn) * DROP_LH;
+        const bool now = i == drop_cur, sel = i == drop_sel;
+        if (now)   // the word the value has: an inverted bar
+            c.box(bx, by, drop_cw, DROP_BAR, HOT);
+        else if (sel)   // the cursor: a hairline round the bar
+        {
+            c.box(bx, by, drop_cw, 1, HOT), c.box(bx, by + DROP_BAR - 1, drop_cw, 1, HOT);
+            c.box(bx, by, 1, DROP_BAR, HOT), c.box(bx + drop_cw - 1, by, 1, DROP_BAR, HOT);
+        }
+        c.ptext(bx + DROP_IN, by + (DROP_BAR - 14) / 2, drop_word[i].c_str(), 2, now ? BG : sel ? HOT : WORD);
     }
 }
 

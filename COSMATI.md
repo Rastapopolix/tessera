@@ -182,6 +182,10 @@ Hover over something you can use and it gets a thin outline, with its name and v
 
 - **Drag** a value up and down, or **turn the wheel**, as you would turn its knob. **Double-click** puts it back to its default.
 - **Shift** with a drag or the wheel turns it in **fine steps**: one detent every 32 px, one per wheel notch, and never sped up.
+- **Click** a value whose values are words (an FX's TYPE, GEN's MODE, an LFO's WAVE, FORM, FOLLOW, VOICING ...) and its
+  **whole list opens under it**, the word it has now lit. Click a word to set it, or use Up / Down (Left / Right: a
+  column) and Enter; the wheel moves through the list; Esc or a click elsewhere closes it. A value with only two words
+  (FREE / NOTE) still swaps on a click, and double-click still gives its default.
 - **Ctrl-click** (Cmd-click on a Mac) a value to **type it**: a box opens under the screen. Names and numbers both work
   ("-6dB", "1/8", "saw", "440"); Enter sets, Esc closes.
 - **Right-click** a value for its menu:
