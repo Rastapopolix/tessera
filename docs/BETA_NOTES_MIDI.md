@@ -118,6 +118,16 @@ the steps, what you expected and what happened).
 - Clearer names: MIDI OUT's knobs T1 to T8; MODULAR's ACC, SLIDE and GATE PLAY; GROOVE ACCNT; ARP+ OCT MODE UP/DN; LANE COND 1ST and !1ST; a lane's LEN TRK; THRU CH SAME; LOOPBACK says PATCH OUT TO IN.
 - Help and the screen reader now cover HOME KNOBS, DEVICES, CLOCK, CHAIN's NOW and ENERGY's REST. LANDSCAPE's knobs are the MACROs, so MIDI LEARN works there too.
 
+## New in tm15: long-form shaping
+- GLO > CHAIN, OCT+ held: Dub form. KNOB 2 picks VERSION, SHOWCASE, ROCKERS, ROOTS or STEPPERS; OCT+ sets the CHAIN and ENTRIES for it, and tracks drop in and out by role.
+- GLO > PIECE, OCT+ held: Roll the form picks CHAIN, ENTRIES, PIECE and ENERGY settings from a seed and leaves the tracks alone. Undo roll puts back what was there before.
+- PIECE END NEXT: at the end the piece fades out, then loads and plays the next saved project (A to D, round). A set of projects can play for hours.
+- GLO > SCENES, KNOB 4 FOLLOW: XFADE moves by itself. ARC follows the ENERGY tide; FORM follows the CHAIN's section (A, B, C); 1 to 8 BAR glide there over that many bars.
+- GLO > ENTRIES, OCT+ held, FADE CC: a fade can go out as CC 7 (the track's LEVEL) or CC 11 (expression), so held pads and drones fade too.
+- New mod sources SECTION, PHRASE and PIECE (last in MODS' list): where the piece is, to open a filter over each phrase or move a CC per section.
+- FLOURISH WHAT ECHO now repeats the flourish through the track's MIDI ECHO (or 3 dotted-1/8 repeats when ECHO is off).
+- A project using SCENES FOLLOW, FADE CC or the new mod sources opens on tm14, but without those; END NEXT plays as LOOP there.
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
