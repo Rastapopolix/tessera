@@ -277,6 +277,9 @@ typedef struct {
      * section map_sec (TESS_SEC_N: none, HOME) at place map_at. TESS_ZONE_MAP goes to one */
     uint8_t map_n[TESS_SEC_N], map_sec, map_at;
     char map_name[TESS_SEC_N][16][12];
+    /* the selected track's pattern (Cosmati audit J15; a build with TESS_HAS_POINTER, else 0 and 0xFF): the one playing
+     * (0..7: P1..P8), and the one it changes to at the bar (0xFF: none waiting) */
+    uint8_t pattern, pattern_next;
 } tess_view_t;
 void tess_core_view(tess_view_t *v);
 /* DRUM's KIT USER (user drum samples, an 8-track build with TESS_KIT_USER; else nothing, 0): pad (0..7, the lanes KICK
@@ -294,6 +297,10 @@ uint32_t tess_core_pad_set(uint32_t tr, uint32_t pad, uint32_t which, int32_t v)
  * pattern; 8 tracks: the panel's bank of four with it). The selection happens at the UI's next pass */
 uint32_t tess_core_track(void);
 void tess_core_track_select(uint32_t t);
+/* the selected track to pattern bank (0..7: P1..P8), as its pattern key asks (Cosmati audit J15, a front end's
+ * transport row; TESS_HAS_POINTER, else nothing): stopped, at once; playing, at the bar (bank the one playing: the
+ * change waiting undone); not while a CHAIN runs ("STOP TO SWITCH"). The screen says which */
+void tess_core_pattern(uint32_t bank);
 
 /* ---- screen 2, TRACKS (a build whose profile has a second screen, TESS_SCR_COUNT 2: the plugin's EXPANDED mode; else
  * w and h 0 and nothing drawn). Every track at once, a row each (number, role, engine, pattern, the 16 steps of the bar

@@ -1609,6 +1609,12 @@ void tess_core_view(tess_view_t *v)
     memset(v->map_n, 0, sizeof v->map_n);
     v->map_sec = TESS_SEC_N, v->map_at = 0;
 #endif
+#if TESS_HAS_POINTER
+    v->pattern = (uint8_t)(TSEL->pattern % NPAT);     /* (J15: the transport row's P1..P8) */
+    v->pattern_next = TSEL->pattern_next;
+#else
+    v->pattern = 0, v->pattern_next = 0xFFu;
+#endif
     v->screen_draws = (uint32_t)host_sent;
     v->playing = song.playing;
     v->master = tess_core_master_get();
@@ -1676,6 +1682,23 @@ void tess_core_view(tess_view_t *v)
 }
 
 uint32_t tess_core_track(void) { return song.sel; }
+void tess_core_pattern(uint32_t bank)
+{
+#if TESS_HAS_POINTER
+    char b[12] = "PATTERN ";
+    if (bank >= NPAT)
+        return;
+    if (pattern_request(TSEL, bank)) {
+        ui_message("STOP TO SWITCH");
+    } else {
+        b[8] = (char)('1' + bank), b[9] = 0;
+        ui_message(b);
+    }
+    ui.force = 1;
+#else
+    (void)bank;
+#endif
+}
 #if TESS_KIT_USER
 _Static_assert(TESS_PAD_TUNE == KPAD_TUNE && TESS_PAD_REV == KPAD_REV, "tess_core.h's pad settings are eng_drum.c's");
 #endif
