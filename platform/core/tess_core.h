@@ -291,7 +291,8 @@ void tess_core_track_select(uint32_t t);
  * While MIXER is the page (480 x 240): a strip a track instead (number and role, a fader with a meter, the level in dB,
  * PAN, the FX sends, M, S) */
 enum { TESS_TRACKS_W = 480, TESS_TRACKS_H = 240, TESS_TRACKS_ZONES = 72 };
-/* its zones (the plugin: TESS_HAS_POINTER), in the order a hit is looked for: TESS_ZONE_MUTE, _SOLO, _LEVEL (role -1 the
+/* its zones (the plugin: TESS_HAS_POINTER), in the order a hit is looked for: TESS_ZONE_MUTE, _SOLO, _TLOCK (row -1: the
+ * header's, every track), _LEVEL (role -1 the
  * level, 0..2 FX SEND 1..3) and TESS_ZONE_PAN (MIXER's strips) (row: the track), then TESS_ZONE_TRACK, the rows (a
  * strip's head) */
 enum { TESS_ZONE_MUTE = 5, TESS_ZONE_SOLO, TESS_ZONE_LEVEL };
