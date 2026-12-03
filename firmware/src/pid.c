@@ -12,7 +12,7 @@ static const char *const TX_N_QDIR[] = {"FWD", "BACK", "PEND", "RAND", "HOLD"};
 static const char *const TX_N_DIV[] = {"OFF", "/1", "/2", "/3", "/4", "/5", "/6", "/7", "/8", "/9", "/10", "/11", "/12",
                                          "/13", "/14", "/15", "/16"};   /* (every n steps: no unit, "st" read as semitones) */
 static const char *const TX_N_EVERY[] = {"OFF", "1", "2", "4", "8", "16"};
-static const char *const TX_N_MDGATE[] = {"PLAYED", "TRIG", "HELD"};   /* (FX > MODULAR's GATE: midi_out.c mo_gate) */
+static const char *const TX_N_MDGATE[] = {"PLAY", "TRIG", "HELD"};   /* (five letters at most: a knob shows five) */   /* (FX > MODULAR's GATE: midi_out.c mo_gate) */
 static const char *const TX_N_FORM[] = {"OFF", "AB", "ABAC", "ABCB", "AABA", "ABCA", "AABC"};
 #if CORE_TRACKS > 4
 static const char *const TX_N_FOLLOW[] = {"OFF", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"};
@@ -701,7 +701,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                               "none); turn it by hand too. Not saved. MIDI SETUP > KEY TRNS."),
     G_(G_GROOVE, 0, "GROOVE", "A feel over every track's sequenced notes, a 16-step template of small delays and "
                               "accents from PLAY: LAID (2 and 4 behind), DRAG, SHUF8 (eighths swung), DILLA, SAMBA, "
-                              "SKANK (the offbeat late), HUMAN, ACCENT (velocity only). Live keys stay as played. "
+                              "SKANK (the offbeat late), HUMAN, ACCNT (accents, velocity only). Live keys stay as played. "
                               "Saved with the project. SEQ > TEMPO."),
     G_(G_MIDI, 0, "MIDI INPUT", "Which MIDI input plays the tracks: USB or TRS."),
 #endif
@@ -1386,7 +1386,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_MD_FINE, "FINE TUNE", "Tunes the track's notes -50 to +50 cents, as a pitch bend sent before them (EDIT > "
                                 "VOICE's BEND sets the synth's bend range), to tune an oscillator by ear. FX > MODULAR."),
 #endif
-    X_(TX_MD_GATE, "GATE MODE", "How long the track's notes stay on. PLAYED: as the steps and keys play them. TRIG: "
+    X_(TX_MD_GATE, "GATE MODE", "How long the track's notes stay on. PLAY: as the steps and keys play them. TRIG: "
                                 "10 ms each, for an envelope or drum module that wants a trigger. HELD: until the "
                                 "track's next note, a gate always open between notes (LEGATO or UNISON: the next note "
                                 "first, so the gear glides). FX > MODULAR."),

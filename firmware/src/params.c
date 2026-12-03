@@ -371,7 +371,7 @@ static const param_desc_t GP[G_COUNT] = {
 #endif
 #if TESSERA_MIDI_ONLY
     [G_GROOVE] = {"GRV", F_ENUM, 0, 8, 0, (const char *const []){"OFF", "LAID", "DRAG", "SHUF8", "DILLA", "SAMBA",
-                                                                 "SKANK", "HUMAN", "ACCENT"}, 0},
+                                                                 "SKANK", "HUMAN", "ACCNT"}, 0},
 #else
     [G_RESERVED11] = PD("", F_INT, 0, 127, 0),
 #endif
