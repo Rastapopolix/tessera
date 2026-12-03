@@ -138,6 +138,23 @@ static const sheet_row_t SHEET_SONG[] = {
     {"Insert section", 0, 0, ps_insert, 0}, {"Duplicate section", 0, 0, ps_dup, 0}, {"Delete section", 0, 0, 0, CF_DEL_ROW},
     {"Take jam", ps_jam_v, 0, ps_jam, 0}, {"Clear song", 0, 0, 0, CF_CLEAR_SONG}};
 
+#if TESSERA_MIDI_ONLY
+/* PIECE (Tessera MIDI): roll the form (planner.c tessera_form_roll: CHAIN, ENTRIES, PIECE, ENERGY from a seed, the
+ * tracks left alone), or put back what was there before the last roll */
+static void pf_roll(void)
+{
+    tessera_form_roll(fm1_ms ^ (uint32_t)tessera.seed[0] << 16);
+    ui_message("FORM ROLLED");
+    ui.force = 1;
+}
+static void pf_undo(void)
+{
+    ui_message(tessera_form_unroll() ? "ROLL UNDONE" : "NOTHING TO UNDO");
+    ui.force = 1;
+}
+static const sheet_row_t SHEET_PIECE[] = {{"Roll the form", 0, 0, pf_roll, 0}, {"Undo roll", 0, 0, pf_undo, 0}};
+#endif
+
 #if TESS_CH_CARDS
 /* CHORDS: the cursor's chord (on "+": the last) copied after itself, or taken out */
 static uint32_t ch_card_chord(void)
@@ -643,6 +660,10 @@ static uint32_t page_sheet(void)
         return 9;                                       /* (the project's MOD DEPTH) */
     if (cur_page()->graph == GR_TRK)
         return 10;                                      /* (MIXER: MUTES, the device's) */
+#if TESSERA_MIDI_ONLY
+    if (cur_page()->graph == GR_PIECE)
+        return 15;                                      /* (PIECE: roll the form, Tessera MIDI's) */
+#endif
 #if TESS_FLOURISH
     if (cur_page()->graph == GR_TIMING && song.sel < TESSERA_TRACKS)
         return 11;                                      /* (TIMING: the track's FLOURISH, an 8-track build's) */
@@ -737,6 +758,11 @@ static void page_sheet_open(void)
 #if TESS_CH_NOTES
     case 13:
         sheet_open("Steps", "transposes", SHEET_CHSTEPS, NELEM(SHEET_CHSTEPS));
+        break;
+#endif
+#if TESSERA_MIDI_ONLY
+    case 15:
+        sheet_open("Piece", "the form", SHEET_PIECE, NELEM(SHEET_PIECE));
         break;
 #endif
 #if TESS_FLOURISH

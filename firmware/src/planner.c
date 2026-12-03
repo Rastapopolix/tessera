@@ -215,6 +215,43 @@ static void planner_tick(uint32_t n)
     }
 }
 
+#if TESSERA_MIDI_ONLY
+/* Roll the form (Tessera MIDI; PIECE, OCT+ held, its sheet): the long-form layers' settings drawn from a seed, the
+ * tracks left alone. The CHAIN (FORM on, PHRASE, WANDER, REPEATs), ENTRIES (AMOUNT, DWELL, STYLE, FADE), the PIECE
+ * (SHAPE but USER, PEAK, COUNT; a LENGTH of 8-20 minutes where it was FREE, else as set; END as set) and ENERGY (ARC,
+ * RESTS), each in a range that plays well, through tessera_param_set as by hand. One level of undo: the values before */
+static const struct { uint8_t x, lo, hi; } PF_ROLL[] = {
+    {TX_FC_FORM, 1, 6}, {TX_FC_PHRASE, 0, 2}, {TX_FC_WANDER, 0, 50}, {TX_FC_REP1, 1, 3}, {TX_FC_REP2, 1, 2},
+    {TX_FC_REP3, 1, 2}, {TX_FC_REP4, 1, 2}, {TX_ET_AMOUNT, 25, 75}, {TX_ET_DWELL, 1, 4}, {TX_ET_STYLE, 0, 1},
+    {TX_ET_FADE, 1, 4}, {TX_PL_SHAPE, PL_ARCH, PL_FLAT}, {TX_PL_PEAK, 35, 75}, {TX_PL_COUNT, 2, 5},
+    {TX_EN_ARC, 15, 70}, {TX_EN_RESTS, 0, 40}, {TX_PL_LENGTH, 7, 11}};   /* (LENGTH last: only where FREE) */
+#define PF_N (sizeof PF_ROLL / sizeof PF_ROLL[0])
+static int16_t pf_was[PF_N];
+static uint8_t pf_kept;                               /* 1: pf_was holds the values before the last roll */
+static uint32_t pf_rnd;
+void tessera_form_roll(uint32_t seed)
+{
+    uint32_t i;
+    pf_rnd ^= seed * 2654435761u;
+    if (!pf_rnd) pf_rnd = 0x6D2B79F5u;
+    for (i = 0; i < PF_N; i++) {
+        uint32_t x = PF_ROLL[i].x, n = (uint32_t)(PF_ROLL[i].hi - PF_ROLL[i].lo) + 1u;
+        pf_was[i] = (int16_t)tessera_param_get(0, x);
+        if (x == TX_PL_LENGTH && tessera.pl_length) continue;
+        pf_rnd ^= pf_rnd << 13; pf_rnd ^= pf_rnd >> 17; pf_rnd ^= pf_rnd << 5;
+        tessera_param_set(0, x, (int32_t)(PF_ROLL[i].lo + (pf_rnd >> 8) % n));
+    }
+    pf_kept = 1;
+}
+int tessera_form_unroll(void)                         /* the values before the last roll back; 0: none kept */
+{
+    uint32_t i;
+    if (!pf_kept) return 0;
+    for (i = PF_N; i-- > 0u;) tessera_param_set(0, PF_ROLL[i].x, pf_was[i]);
+    pf_kept = 0;
+    return 1;
+}
+#endif
 /* the PIECE page: where the piece is (Q16, 0 when FREE or stopped), the seconds left, 1 while planned */
 int tessera_piece_get(uint32_t *x, uint32_t *left)
 {

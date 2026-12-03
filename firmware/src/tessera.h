@@ -591,6 +591,10 @@ uint32_t tessera_entries_get(uint32_t *warn, uint8_t role[4]);   /* the tracks o
 void tessera_entries_knob(uint32_t k, int32_t s, int layer);   /* the ENTRIES page: KNOB k turned s (layer: OCT+ held) */
 void planner_play(void);                            /* seq.c, PLAY: the planned piece from the top (planner.c) */
 int tessera_piece_get(uint32_t *x, uint32_t *left); /* the piece: where (Q16), seconds left; 1 while planned */
+#if TESSERA_MIDI_ONLY
+void tessera_form_roll(uint32_t seed);              /* PIECE's sheet: the long-form layers' settings drawn (planner.c) */
+int tessera_form_unroll(void);                      /* .. and put back; 0: nothing kept */
+#endif
 int32_t tessera_piece_shape(uint32_t x);            /* the SHAPE at x (Q16): Q15 0 sparse .. 32767 full */
 void tessera_piece_knob(uint32_t k, int32_t s, int layer);   /* the PIECE page: KNOB k (layer 1 OCT+, 2 OCT-) */
 void energy_play(void);                             /* seq.c, PLAY: ENERGY's tide and rests from the SEEDs (energy.c) */
