@@ -7,6 +7,14 @@
  * MODS. Included by ui_pages.c. */
 
 static uint8_t mx_from, mx_to, mx_k;                    /* the cell picked, and which of its mods */
+#if TESSERA_MIDI_ONLY
+static void mx_entered(void)                            /* (8 tracks: a cell of the selected track's bank, not T1's
+                                                         * while T6 is picked: the audit of 2026-12-03) */
+{
+    if (UI_BANK(mx_from) != UI_BANK(song.sel) && UI_BANK(mx_to) != UI_BANK(song.sel))
+        mx_from = mx_to = (uint8_t)song.sel, mx_k = 0;
+}
+#endif
 
 /* the cell's mods (doing something: cord_live), in MODS' order; n of them, i: the k-th's index (none: CORD_LIVE) */
 static uint32_t mx_cell(uint32_t from, uint32_t to, uint32_t k, uint32_t *i)

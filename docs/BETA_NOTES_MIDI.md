@@ -12,9 +12,9 @@ the steps, what you expected and what happened).
 - 32 mods instead of 16, and no voice limit: any track can send full chords.
 - The 8-track features: the ATLAS genre banks, GEN LANE and RANGE, CHORD USER qualities, chord chops, FOLLOW KICK, ENTRIES across 8 tracks, DROP.
 - SLOPE (a rise and fall LFO) and Program Change in.
-- The buttons: FX opens ECHO, FEEL, VELOCITY, PITCH, TIMING (the MIDI FX), CHANNELS, ROUTE, PROGRAM and MODULAR. MENU > MIDI SETUP opens DEVICES, MIDI OUT, MIDI IN, THRU, MONITOR, LOOPBACK, CROW and CROW IN. EDIT opens VOICE (POLY or MONO, PRIO, ALLOC, MUTE). SAVE opens PROJECT; hold SAVE to quick-save. The sound and effect pages are gone.
+- The buttons: FX opens ECHO, FEEL, VELOCITY, PITCH, NUDGE (the MIDI FX), CHANNELS, ROUTE, PROGRAM and MODULAR. MENU > MIDI SETUP opens DEVICES, MIDI OUT, MIDI IN, CLOCK, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW and CROW IN. EDIT opens VOICE (POLY or MONO, PRIO, ALLOC, MUTE). SAVE opens PROJECT; hold SAVE to quick-save. The sound and effect pages are gone.
 - Where a sound's name was, a track shows its MIDI channel (CH 3, or OFF); HOME shows what plays each track (STEP, TURING ..).
-- NOTES OUT is ALL: the sequencer's notes go out, not only the keys.
+- NOTES OUT (MIDI SETUP > CLOCK) is ALL: the sequencer's notes go out, not only the keys.
 
 ## New in tm3
 - MIDI FX, on FX: the ECHO page repeats each note (up to 8, TIME 1/32 to 1/4), each FADE % softer and PITCH semitones apart.
@@ -109,6 +109,14 @@ the steps, what you expected and what happened).
 - FX > MODULAR (the last FX page): ACC CC and SLIDE CC send a step's accent and slide as a CC (127 or 0, just before the note); FINE tunes the track -50 to +50 cents with pitch bend; GATE: PLAYED, TRIG (10 ms, for envelopes and drum modules) or HELD (on until the track's next note).
 - HOME: each track's latest note shows as a bar at its pitch where the flat waveform was, lit while it sounds.
 - The grid: a press in the 8-track view selects that row's track (a drum row shows its lanes). Hold a note's pad and press a later pad on its row to set its length.
+
+## New in tm14
+- MIDI SETUP > CLOCK: NOTES OUT, CLOCK OUT, CLOCK TO and MIDI CC IN, moved from MENU (they keep what you set). NOTE PREVIEW is gone from MENU: it played no MIDI.
+- FX's TIMING page is NUDGE now (ARP's TIMING keeps its name).
+- MATRIX opens on the selected track: on tracks 5 to 8 it shows the 5-8 grid.
+- Every page shows its place (2/9) in the header again, FX's and GLO's too.
+- Clearer names: MIDI OUT's knobs T1 to T8; MODULAR's ACC, SLIDE and GATE PLAY; GROOVE ACCNT; ARP+ OCT MODE UP/DN; LANE COND 1ST and !1ST; a lane's LEN TRK; THRU CH SAME; LOOPBACK says PATCH OUT TO IN.
+- Help and the screen reader now cover HOME KNOBS, DEVICES, CLOCK, CHAIN's NOW and ENERGY's REST. LANDSCAPE's knobs are the MACROs, so MIDI LEARN works there too.
 
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.

@@ -1478,7 +1478,7 @@ static int lb_rx(uint32_t pkt, uint32_t time)           /* (seq.c, each event in
 }
 /* the page's rows (ui_mono.c mo_pic_loop, ui_speak.c): five figures; then what to do while none came back */
 static const char *const LB_ROW[7] = {"NOTE LATENCY", "NOTE SPREAD", "CLOCK LATENCY", "CLOCK SPREAD", "PULSE SPREAD",
-                                      "MIDI OUT INTO MIDI IN", "THEN PLAY"};
+                                      "PATCH OUT TO IN", "THEN PLAY"};
 static int lb_val(uint32_t r, char *b, uint32_t size)   /* row r's figure, "4.2 MS" (tenths of a ms); 0: none, "--" */
 {
     uint32_t i = r < 4u ? r / 2u : 2u, v;
