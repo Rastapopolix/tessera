@@ -924,6 +924,8 @@ int main(int argc, char **argv)
                       "a right-click on KNOB 2's column: its menu, HELP first (G2)");
                 q.draw(px.data(), v);
                 if (!out.empty()) ppm(out + "/10f_tessera_value_menu.ppm", px);
+                CHECK(q.ctx_seps() == std::vector<int>({1, 3, 6}),
+                      "J2: the value menu's groups: HELP DEFAULT | COPY PASTE | RANDOM TYPE LOCK | DICE PUT BACK");
                 CHECK(q.down(mx + 20, my + 4 + 7) && q.input.zones.size() == 1 && q.input.zones[0].action == TESS_ZA_HELP,
                       "..its HELP row asks for its help");
                 q.up(mx + 20, my + 11);
@@ -1187,6 +1189,21 @@ int main(int argc, char **argv)
                 if (!out.empty()) ppm(out + "/09c_track_menu.ppm", px);
                 auto ry = [&](int r) { return z.ctx_row_mid(r); };   // (row r's middle; the menu moved up when it would run
                                                                      // off the window; J2: the groups' lines counted)
+                {   // J2: the track menu's groups, a dotted line under each; a group's line is no row
+                    CHECK(z.ctx_seps() == std::vector<int>({0, 1, 4, 6}),
+                          "J2: the track menu's groups: T3 | SOUNDS | COPY PASTE PASTE SOUND | MOVE | MUTATE PUT BACK");
+                    CHECK(ry(2) - ry(1) == 28 + 6 && ry(3) - ry(2) == 28, "J2: a line between groups takes 6 px (%d %d)",
+                          ry(2) - ry(1), ry(3) - ry(2));
+                    z.move(tx + 20, ry(2));   // COPY TRACK lit, under the line after SOUNDS...
+                    z.draw(px.data(), v);
+                    if (!out.empty()) ppm(out + "/35_menu_groups.ppm", px);
+                    z.move(tx + 20, ry(1) + 14 + 3);   // (on the line after SOUNDS...: no row lit)
+                    std::vector<uint32_t> on_line = px;
+                    z.draw(on_line.data(), v);
+                    z.move(tx + 20, ry(0));
+                    z.draw(px.data(), v);
+                    CHECK(on_line == px, "J2: the mouse on a group's line lights no row");
+                }
                 z.down(tx + 20, ry(5)), z.up(tx + 20, ry(5));
                 Panel::TrackRequest rq = z.take_track_request();
                 CHECK(rq.what == Panel::TR_UP && rq.track == 2, "..MOVE UP: T3 asked up (%d, T%d)", rq.what, rq.track + 1);
