@@ -78,10 +78,33 @@ static void param_test(void)
     mcheck("... found by id, named", pid_find(PID_TESS(TX_ET_CELLA)) && pid_find(PID_TESS(TX_ET_CELLC)));
 }
 
+/* CHAIN, OCT+ held: its sheet, Dub form (entries.c dub_form_apply): KNOB 2 picks, OCT+ writes the CHAIN and ENTRIES */
+static void dub_test(void)
+{
+    go_title("CHAIN");
+    tessera.fc_form = 0; tessera.et_amount = 0;
+    frame();
+    hold(B_OCTUP);
+    mcheck("CHAIN, OCT+ held: its sheet, Dub form VERSION", pop.on == POP_SHEET && str_eq(pop.title, "Chain") &&
+                                                          pop.n == 1u && str_eq(pop.rows[0].label, "Dub form"));
+    turn(EN_K1 + 1, 1);
+    turn(EN_K1 + 1, 1);
+    {
+        char b[16];
+        pop.rows[0].value(b);
+        mcheck("KNOB 2 right twice: ROCKERS", str_eq(b, "ROCKERS"));
+    }
+    press(B_OCTUP);
+    frame();
+    mcheck("OCT+: the FORM written (CHAIN FORM on, WANDER 0, ENTRIES on), the sheet gone",
+           pop.on != POP_SHEET && tessera.fc_form && !tessera.fc_wander && tessera.et_amount);
+}
+
 int main(void)
 {
     layer_test();
     param_test();
+    dub_test();
     printf("%s\n", mfails ? "TM ENTRIES TEST FAILED" : "tm entries test passed");
     return mfails != 0;
 }
