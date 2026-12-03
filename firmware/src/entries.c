@@ -662,6 +662,9 @@ static uint32_t entries_vel(const track_t *t, uint32_t vel)
     if (!vel || tr >= TESSERA_TRACKS || !midi_out_seq || (track_solo >> tr & 1u) ||
         (g = (uint32_t)entry_gain[tr]) >= 32768u)
         return vel;
+#if TESSERA_MIDI_ONLY
+    if (tessera.lf[LF_FCC]) return vel;               /* (FADE CC: the fade goes out as a CC, cord.c cord_mix_tick) */
+#endif
     vel = (vel > 127u ? 127u : vel) * g >> 15;        /* (as MIDI OUT would send it, 1..127, then scaled) */
     return vel ? vel : 1u;
 }

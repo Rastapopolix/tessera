@@ -1,0 +1,182 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Tessera MIDI's long-form extras (tessera.lf, TSP_LFORM): SCENES FOLLOW (scene.c scene_follow: ARC with the ENERGY
+ * tide, FORM with the CHAIN's section, 1..8 BAR gliding there), ENTRIES FADE CC (cord.c cord_mix_tick: CC 7 the LEVEL
+ * times the Entries level, CC 11 that level; the velocity then as played), PIECE END NEXT (saved as LOOP in TSP_PLAN,
+ * NEXT in TSP_LFORM; at the end the next saved project loaded and played). Each OFF: nothing changes, no part saved.
+ * Built as Tessera MIDI by tests/run_tests.sh */
+#define UI_TEST_NO_MAIN 1
+#include "ui_test.c"
+#include <stdio.h>
+
+#if !TESSERA_MIDI_ONLY
+#error "tm_longform_test.c: build as Tessera MIDI (TESSERA_MIDI_ONLY=1)"
+#endif
+
+static int fails;
+#define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL "); } else printf("ok   "); printf(__VA_ARGS__); printf("\n"); } while (0)
+
+static uint32_t pack(void)
+{
+    project_capture(&proj_scratch);
+    proj_wire_gen++;
+    return tsp_pack(proj_wire_u.raw, &proj_scratch, 1);
+}
+static int load(const uint8_t *raw, uint32_t len)
+{
+    if (!tsp_valid(raw, len)) return 1;
+    if (project_restore_runtime(&proj_scratch)) return 1;
+    tsp_restore(raw);
+    return 0;
+}
+static void at16(uint32_t n)                           /* the transport n 16ths since PLAY */
+{
+    bar_n = n / 16u;
+    beat_n = n / 4u % 4u;
+    beat_pos = n % 4u * (seq_beat_samples() / 4u);
+}
+
+static void follow_test(void)
+{
+    tessera_reset();
+    tessera.sc_set = 3u;                                /* (scenes 1 and 2 stored: A 1, B 2) */
+    tessera.sc_x = 40;
+    song.playing = 1;
+    scene_follow();
+    CHECK(tessera.sc_x == 40u, "FOLLOW OFF: XFADE as set");
+    tessera_param_set(0, TX_SC_FOLLOW, SCF_ARC);
+    tessera.en_level = 100;
+    scene_follow();
+    CHECK(tessera.sc_x == 127u, "ARC, ENERGY full: scene B (%u)", tessera.sc_x);
+    tessera.en_level = -100;
+    scene_follow();
+    CHECK(tessera.sc_x == 0u, "ARC, ENERGY sparse: scene A (%u)", tessera.sc_x);
+    tessera.en_level = 0;
+    tessera_param_set(0, TX_SC_FOLLOW, SCF_FORM);
+    tessera.sc_x = 90;
+    tessera.fc_form = 0;
+    scene_follow();
+    CHECK(tessera.sc_x == 90u, "FORM, the CHAIN's FORM OFF: XFADE as set");
+    tessera.fc_form = 2;                                /* (ABAC) */
+    fchain.ok = 1;
+    fchain.now.pos = 1;                                 /* (B) */
+    at16(0);
+    scene_follow();
+    CHECK(tessera.sc_x == 127u, "FORM, section B: at once scene B (%u)", tessera.sc_x);
+    fchain.now.pos = 3;                                 /* (C) */
+    scene_follow();
+    CHECK(tessera.sc_x == 64u, "  section C: halfway (%u)", tessera.sc_x);
+    tessera_param_set(0, TX_SC_FOLLOW, SCF_G2);
+    fchain.now.pos = 0;                                 /* (A, gliding from 64 over 2 bars) */
+    at16(32);
+    scene_follow();
+    CHECK(tessera.sc_x == 64u, "2 BAR, section A: the glide starts where XFADE was (%u)", tessera.sc_x);
+    at16(48);
+    scene_follow();
+    CHECK(tessera.sc_x == 32u, "  a bar on: halfway down (%u)", tessera.sc_x);
+    at16(64);
+    scene_follow();
+    CHECK(tessera.sc_x == 0u, "  two bars on: scene A (%u)", tessera.sc_x);
+    song.playing = 0;
+    tessera.sc_x = 50;
+    scene_follow();
+    CHECK(tessera.sc_x == 50u, "stopped: XFADE as set");
+    tessera.sc_set = 0;
+}
+
+static uint32_t cc_last(uint32_t cc, uint32_t ch)      /* the last value CC cc on channel ch went out with; 999 none */
+{
+    uint32_t v = 999u;
+    for (; mo_r != mo_w; mo_r++) {
+        uint32_t e = midi_out_q[mo_r % MQ];
+        if ((e >> 8 & 0xFFu) == (0xB0u | ch) && (e >> 16 & 0x7Fu) == cc) v = e >> 24;
+    }
+    return v;
+}
+static uint32_t mix_run(uint32_t cc, uint32_t ch)
+{
+    uint32_t v = 999u, w;
+    for (uint32_t i = 0; i < 40u; i++) { cord_mix_tick(); if ((w = cc_last(cc, ch)) != 999u) v = w; }
+    return v;
+}
+
+static void fade_test(void)
+{
+    track_t *t = &trk[2];
+    uint32_t ch;
+    tessera_reset();
+    usb.config = 1;
+    settings_midi_out = MIDI_OUT_ALL;
+    t->p[P_LEVEL] = 100;
+    ch = midi_out_channel(t);
+    mix_run(7, ch);
+    cord_mix_resend();
+    mo_r = mo_w;
+    CHECK(mix_run(7, ch) == 100u, "LEVEL out as CC 7");
+    midi_out_seq = 1;                                   /* (the sequencer's notes: Entries' velocity) */
+    entry_gain[2] = 16384;                              /* (ENTRIES fading track 3: half) */
+    CHECK(mix_run(7, ch) == 999u && entries_vel(t, 100) == 50u, "FADE CC OFF: no CC, the velocity halved");
+    tessera_param_set(0, TX_ET_FCC, FCC_7);
+    CHECK(mix_run(7, ch) == 50u && entries_vel(t, 100) == 100u, "CC 7: LEVEL halved, the velocity as played");
+    tessera_param_set(0, TX_ET_FCC, FCC_11);
+    {
+        uint32_t c7 = 999u, c11 = 999u, i, e;
+        for (i = 0; i < 40u; i++) {
+            cord_mix_tick();
+            for (; mo_r != mo_w; mo_r++) {
+                e = midi_out_q[mo_r % MQ];
+                if ((e >> 8 & 0xFFu) != (0xB0u | ch)) continue;
+                if ((e >> 16 & 0x7Fu) == 7u) c7 = e >> 24;
+                if ((e >> 16 & 0x7Fu) == 11u) c11 = e >> 24;
+            }
+        }
+        CHECK(c7 == 100u && c11 == 64u, "CC 11: the level as expression (%u), LEVEL back whole (%u)", c11, c7);
+    }
+    entry_gain[2] = 32768;
+    CHECK(mix_run(11, ch) == 127u, "  in again: CC 11 127");
+    midi_out_seq = 0;
+    tessera.lf[LF_FCC] = 0;
+}
+
+static void save_test(void)
+{
+    static uint8_t rec[TSP_MAX];
+    uint32_t len;
+    tessera_reset();
+    tessera.pl_length = 3;
+    len = pack();
+    CHECK(len && !load(proj_wire_u.raw, len) && !tsp_seen.at[TSP_LFORM], "all OFF: no TSP_LFORM saved");
+    tessera_param_set(0, TX_SC_FOLLOW, SCF_G4);
+    tessera_param_set(0, TX_ET_FCC, FCC_11);
+    tessera_param_set(0, TX_PL_END, PL_END_NEXT);
+    CHECK(tessera.pl_end == PL_END_NEXT, "PIECE END NEXT");
+    len = pack();
+    memcpy(rec, proj_wire_u.raw, len);
+    tessera_reset();
+    CHECK(!load(rec, len) && tsp_seen.at[TSP_LFORM] && rec[tsp_seen.at[TSP_PLAN] + 4u] == PL_END_LOOP,
+          "saved: TSP_LFORM, and TSP_PLAN's END LOOP (what older firmware plays)");
+    CHECK(tessera.lf[LF_SCF] == SCF_G4 && tessera.lf[LF_FCC] == FCC_11 && tessera.pl_end == PL_END_NEXT,
+          "  read back: 4 BAR, CC 11, NEXT");
+    tessera_reset();
+}
+
+static void next_test(void)
+{
+    tessera_reset();
+    song.playing = 0;
+    transport_req = 0;
+    pl_next_req = 1;
+    song.g[G_SLOT] = 2;
+    lf_next_tick();
+    CHECK(!pl_next_req, "NEXT: the request taken");
+}
+
+int main(void)
+{
+    ui_power_on();
+    follow_test();
+    fade_test();
+    save_test();
+    next_test();
+    printf("%s\n", fails ? "TM LONGFORM TEST FAILED" : "tm longform test: ok");
+    return fails != 0;
+}

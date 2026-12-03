@@ -20,7 +20,14 @@
  *   Included by tessera.c after form_chain.c, before entries.c. */
 
 enum { PL_ARCH, PL_RISE, PL_FALL, PL_PLATEAU, PL_VALLEY, PL_WAVES, PL_BUILDS, PL_STEPS, PL_FLAT, PL_USER, PL_SHAPES };
+#if TESSERA_MIDI_ONLY
+/* NEXT (Tessera MIDI): as STOP, then the next saved project loaded and played (scene.c lf_next_tick, the main loop's);
+ * saved as LOOP in TSP_PLAN (older firmware refuses a project with an END past FREE) and NEXT in TSP_LFORM */
+enum { PL_END_STOP, PL_END_LOOP, PL_END_NEW, PL_END_FREE, PL_END_NEXT, PL_ENDS };
+static volatile uint8_t pl_next_req;                  /* the piece ended on NEXT: the main loop loads the next project */
+#else
 enum { PL_END_STOP, PL_END_LOOP, PL_END_NEW, PL_END_FREE, PL_ENDS };
+#endif
 #define PL_LENGTHS 22u
 static const uint16_t PL_MIN[PL_LENGTHS] = {0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 45, 60, 75, 90, 120, 180, 240};
 #define PL_POINTS 8u                                  /* USER: levels at 0, 1/7 .. 1 of the piece */
@@ -192,6 +199,9 @@ static void planner_tick(uint32_t n)
         else {
             plan.done = 1;
             transport_req = 2;
+#if TESSERA_MIDI_ONLY
+            if (tessera.pl_end == PL_END_NEXT) pl_next_req = 1;
+#endif
         }
         return;
     }
@@ -207,7 +217,8 @@ static void planner_tick(uint32_t n)
         plan.done = 1;
         break;
     case PL_END_FREE: plan.done = 1; break;
-    default:                                          /* STOP: everything out (its FADE), 2 bars more of tails */
+    default:                                          /* STOP (NEXT: then the next project): everything out (its FADE), 2
+                                                       * bars more of tails */
         plan.ending = 1;
         plan.stop_in = ((tessera.et_style ? tessera.et_fade : 0u) + 2u) * 4u * seq_beat_samples();
         entries_all_out();

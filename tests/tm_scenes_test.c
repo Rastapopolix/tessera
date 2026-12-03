@@ -111,6 +111,28 @@ int main(void)
     /* XFADE as a mod source, and on a HOME knob */
     set(TX_SC_X, 127);
     CHECK(cord_src(CS_XFADE, 0) == 32767 && !strcmp(cord_src_name(CS_XFADE), "XFADE"), "XFADE: a mod source, 0..1");
+    /* SECTION, PHRASE, PIECE: where the piece is, the project's sources (cord.c cord_where), in MODS' list after XFADE */
+    {
+        uint8_t tr;
+        cord_t c = {0};
+        song.playing = 0;
+        CHECK(!cord_src(CS_SECTION, 0) && !cord_src(CS_PHRASE, 0) && !cord_src(CS_PIECE, 0), "SECTION, PHRASE, PIECE: 0 stopped");
+        song.playing = 1;
+        tessera.fc_form = 2; fchain.ok = 1;             /* (ABAC) */
+        fchain.now.pos = 1;
+        CHECK(cord_src(CS_SECTION, 0) == 16383, "  SECTION: B halfway (%d)", (int)cord_src(CS_SECTION, 0));
+        fchain.now.pos = 3;
+        CHECK(cord_src(CS_SECTION, 0) == 32767, "  C: 1 (%d)", (int)cord_src(CS_SECTION, 0));
+        bar_n = fc_bars() + fc_bars() / 2u; beat_n = 0; beat_pos = 0;
+        CHECK(cord_src(CS_PHRASE, 0) >= 16300 && cord_src(CS_PHRASE, 0) <= 16400, "  PHRASE: halfway through the second (%d)",
+              (int)cord_src(CS_PHRASE, 0));
+        CHECK(!cord_src(CS_PIECE, 0), "  PIECE: 0 with LENGTH FREE");
+        CHECK(!strcmp(cord_src_name(CS_SECTION), "SECTION") && !strcmp(cord_src_name(CS_PIECE), "PIECE") && CS_PROJECT(CS_PHRASE),
+              "  named, the project's");
+        c.src = CS_PIECE;
+        CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_PIECE && cu_src_of(&c) == CU_NSRC - 1u, "  MODS' list: PIECE its last");
+        song.playing = 0; tessera.fc_form = 0; fchain.ok = 0; bar_n = 0;
+    }
     trk[0].p[P_HK4] = TMK_XFADE;
     {
         char w[8];

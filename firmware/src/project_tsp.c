@@ -79,6 +79,8 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
 #endif
 #if TESSERA_MIDI_ONLY
        TSP_STEPX = 72,                                /* .. and the steps' extras, PRE / !PRE and RANDOM (tsp_stepx_put) */
+       TSP_LFORM = 73,                                /* .. and the long-form extras: SCENES FOLLOW, ENTRIES FADE CC, PIECE
+                                                       * END NEXT, a spare (tessera.lf); only when one is set */
 #endif
        TSP_PARTS };   /* (TSP_SUB: each track's SHAPE; none: EVEN;
                                               * TSP_MIDI: each track's MIDI OUT channel; none: AUTO; TSP_KEY: KEY LINK; none: OWN;
@@ -699,9 +701,23 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
         tsp_byte(&w, tessera.pl_shape);
         tsp_byte(&w, tessera.pl_peak);
         tsp_byte(&w, tessera.pl_count);
+#if TESSERA_MIDI_ONLY
+        tsp_byte(&w, tessera.pl_end == PL_END_NEXT ? PL_END_LOOP : tessera.pl_end);   /* (NEXT: in TSP_LFORM) */
+#else
         tsp_byte(&w, tessera.pl_end);
+#endif
         tsp_bytes(&w, tessera.pl_user, 8);
         tsp_end(&w);
+#if TESSERA_MIDI_ONLY
+        if (tessera.lf[LF_SCF] | tessera.lf[LF_FCC] | (tessera.pl_end == PL_END_NEXT)) {   /* (older firmware: skipped) */
+            tsp_begin(&w, TSP_LFORM, 1);
+            tsp_byte(&w, tessera.lf[LF_SCF]);
+            tsp_byte(&w, tessera.lf[LF_FCC]);
+            tsp_byte(&w, tessera.pl_end == PL_END_NEXT);
+            tsp_byte(&w, 0);
+            tsp_end(&w);
+        }
+#endif
         if (tessera.macro[0] | tessera.macro[1] | tessera.macro[2] | tessera.macro[3]) {
             tsp_begin(&w, TSP_PERF, 1);                /* (PERF's MACROs: only when set, so older firmware sees none) */
             tsp_bytes(&w, tessera.macro, 4);
@@ -1188,6 +1204,7 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_DXTRA, 255u, 255u, 0, sizeof tessera.dx},  /* (any byte: each clamped as read) */
     {TSP_SCENE, 255u, 255u, 0, sizeof tessera.sc + 4u},   /* (any byte: each clamped as read) */
     {TSP_SCENEX, 255u, 255u, 0, sizeof tessera.sc_ex + 1u},   /* (any byte: each clamped as read) */
+    {TSP_LFORM, 255u, 255u, 0, 4u},                 /* (any byte: each clamped as read) */
 #endif
 #if TESS_GEN_FIT
     {TSP_GFIT, TESS_GN_LANES, TESS_GN_RANGE, TESSERA_TRACKS, 2u * TESSERA_TRACKS},   /* (LANE 0..8; RANGE 0..3) */
@@ -1533,6 +1550,15 @@ static void tsp_restore(const uint8_t *raw)
         tessera.pl_end = p[4];
         memcpy(tessera.pl_user, p + 5, 8);
     }
+#if TESSERA_MIDI_ONLY
+    memset(tessera.lf, 0, sizeof tessera.lf);          /* (the long-form extras; none saved: OFF) */
+    if (tsp_seen.at[TSP_LFORM]) {
+        const uint8_t *p = raw + tsp_seen.at[TSP_LFORM];
+        tessera.lf[LF_SCF] = (uint8_t)(p[0] < SCF_N ? p[0] : 0u);
+        tessera.lf[LF_FCC] = (uint8_t)(p[1] < FCC_N ? p[1] : 0u);
+        if (p[2] == 1u) tessera.pl_end = PL_END_NEXT;
+    }
+#endif
     for (uint32_t k = 0; k < 2u; k++)                  /* (the CHAIN's KEY B / C; none saved: 0) */
         tessera.fc_key[k] = (int8_t)(tsp_seen.at[TSP_FKEY] ? (int32_t)raw[tsp_seen.at[TSP_FKEY] + k] - 12 : 0);
     if (tsp_seen.at[TSP_PGEN]) {                       /* (saved without it: OFF, as before) */
