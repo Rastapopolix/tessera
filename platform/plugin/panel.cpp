@@ -858,6 +858,15 @@ bool Panel::key(int code, bool down)
         if (down) map_open = false;
         return false;
     }
+    if (map_open && (code == KEY_UP || code == KEY_DOWN || code == KEY_LEFT || code == KEY_RIGHT || code == 0x1C ||
+                     code == 0x32))   // the page map's own keys (G11 x G12): the arrows a page, Enter there, M shut
+    {
+        if (!down) return true;
+        if (code == 0x1C) map_go(map_hover);
+        else if (code == 0x32) map_go(-1);
+        else map_step(code == KEY_LEFT ? -1 : code == KEY_RIGHT ? 1 : 0, code == KEY_UP ? -1 : code == KEY_DOWN ? 1 : 0);
+        return true;
+    }
     if (code == 0x01 && ctx_kind)    // Esc: a right-click's menu shut
     {
         if (down) ctx_kind = 0;
@@ -2874,7 +2883,7 @@ void Panel::draw_map(uint32_t *px)
     c.box(x0, y0, w, 2, HOT), c.box(x0, y0 + h - 2, w, 2, HOT);
     c.box(x0, y0, 2, h, HOT), c.box(x0 + w - 2, y0, 2, h, HOT);
     c.ptext(x0 + PAD, y0 + 12, "PAGES", 2, HOT);
-    const char *hint = "CLICK A PAGE   ESC: CLOSE";
+    const char *hint = "CLICK OR ARROWS + ENTER   ESC: CLOSE";
     c.ptext(x0 + w - PAD - Canvas::ptext_w(hint, 2), y0 + 12, hint, 2, WORD);
     map_rects.clear();
     int x = x0 + PAD, y = y0 + 44;
@@ -2903,18 +2912,60 @@ void Panel::draw_map(uint32_t *px)
 
 bool Panel::map_click(int x, int y)
 {
-    for (const MapRect &r : map_rects)
-        if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)
-        {
-            tess_zone_t z{};
-            z.kind = TESS_ZONE_MAP, z.role = (int8_t)r.sec, z.row = (int16_t)r.at;
-            zone_act(z, TESS_ZA_CLICK, 0);
-            break;
-        }
+    int at = -1;
+    for (size_t i = 0; i < map_rects.size(); i++)
+    {
+        const MapRect &r = map_rects[i];
+        if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) { at = (int)i; break; }
+    }
+    map_go(at);
+    return true;
+}
+
+void Panel::map_go(int i)
+{
+    if (i >= 0 && i < (int)map_rects.size())
+    {
+        tess_zone_t z{};
+        z.kind = TESS_ZONE_MAP, z.role = (int8_t)map_rects[i].sec, z.row = (int16_t)map_rects[i].at;
+        zone_act(z, TESS_ZA_CLICK, 0);
+    }
     map_open = false;
     map_hover = -1;
     input.changed = true;
-    return true;
+}
+
+// the arrows on the page map: from the lit page (none lit: the shown one, which the first press lights) to the nearest
+// page that way by the drawn grid, a step across counting four steps along (so Up / Down keep to the column, Left /
+// Right to the row); at the card's edge it stays
+void Panel::map_step(int dx, int dy)
+{
+    const int n = (int)map_rects.size();
+    if (!n) return;
+    int from = map_hover;
+    if (from < 0 || from >= n)
+    {
+        from = 0;
+        for (int i = 0; i < n; i++)
+            if (map_rects[i].sec == map_sec && map_rects[i].at == map_at) from = i;
+        map_hover = from;
+        input.changed = true;
+        return;
+    }
+    const MapRect &a = map_rects[from];
+    const int ax = a.x + a.w / 2, ay = a.y + a.h / 2;
+    int best = -1, best_d = 0;
+    for (int i = 0; i < n; i++)
+    {
+        const MapRect &b = map_rects[i];
+        const int ex = b.x + b.w / 2 - ax, ey = b.y + b.h / 2 - ay;
+        const int along = dx ? ex * dx : ey * dy, across = dx ? (ey < 0 ? -ey : ey) : (ex < 0 ? -ex : ex);
+        if (along <= 0) continue;
+        const int d = along + 4 * across;
+        if (best < 0 || d < best_d) best = i, best_d = d;
+    }
+    if (best >= 0) map_hover = best;
+    input.changed = true;
 }
 
 // the zone under the mouse (or being dragged): a hairline round it on the screen, and under the screen a card with its

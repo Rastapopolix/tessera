@@ -1779,6 +1779,29 @@ int main(int argc, char **argv)
             CHECK(!q.map_shown() && v.map_sec == TESS_SEC_PIECE && !std::strcmp(v.map_name[TESS_SEC_PIECE][v.map_at], "LANDSCAPE"),
                   "LANDSCAPE clicked: its page, the map shut (%d %d)", v.map_sec, v.map_at);
             CHECK(q.shortcut('M') && q.map_shown() && !q.key(0x01, true) && !q.map_shown(), "Esc shuts the map");
+            {   // the map's keys (G11 x G12): the first arrow lights the shown page, Up the one above it, Enter goes there
+                const int was = v.map_at;
+                CHECK(q.shortcut('M') && q.map_shown(), "Ctrl+M: the map again");
+                frames(1);
+                CHECK(q.key(Panel::KEY_DOWN, true) && q.key(Panel::KEY_DOWN, false), "the map: an arrow taken");
+                CHECK(q.key(Panel::KEY_UP, true) && q.key(Panel::KEY_UP, false), "the map: Up taken");
+                frames(1);
+                if (!out.empty()) ppm(out + "/30d_page_map_keys.ppm", px);
+                CHECK(q.key(0x1C, true) && !q.map_shown(), "the map: Enter goes and shuts it");
+                q.key(0x1C, false);
+                run(q, 0.3);
+                frames(1);
+                CHECK(v.map_sec == TESS_SEC_PIECE && was > 0 && v.map_at == was - 1,
+                      "Up + Enter: the page above LANDSCAPE (%d %d, was %d)", v.map_sec, v.map_at, was);
+                CHECK(q.shortcut('M') && q.map_shown(), "Ctrl+M: the map once more");
+                frames(1);
+                CHECK(q.key(Panel::KEY_RIGHT, true) && q.key(Panel::KEY_RIGHT, true), "the map: Right twice");
+                CHECK(q.key(0x32, true) && !q.map_shown(), "M shuts the map");
+                q.key(0x32, false);
+                run(q, 0.3);
+                frames(1);
+                CHECK(v.map_sec == TESS_SEC_PIECE && v.map_at == was - 1, "M: no page change (%d %d)", v.map_sec, v.map_at);
+            }
             tess_core_buttons(TESS_BTN_SECTION(TESS_SEC_FX));
             run(q, 0.1);
             tess_core_buttons(0);

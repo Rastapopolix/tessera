@@ -265,7 +265,8 @@ class Panel
     void draw_native(uint32_t *px, const tess_view_t &v, double breath, const tess_tracks_t *t2);
     bool menu_open = false;
     // the page map (Cosmati audit G11): Ctrl+M or a click on the screen's title opens it over the panel, each section's
-    // pages by name (the view's map_*), the shown one lit; a click goes there, Esc or a click outside closes it
+    // pages by name (the view's map_*), the shown one lit; a click goes there, Esc or a click outside closes it. The
+    // arrows move the lit page (the one under the mouse, shared), Enter goes there, M closes it too
     bool map_open = false;
     int map_hover = -1;   // (map_rects' index under the mouse)
     struct MapRect { int x, y, w, h, sec, at; };
@@ -274,6 +275,8 @@ class Panel
     char map_name[TESS_SEC_N][16][12] = {};
     void draw_map(uint32_t *px);
     bool map_click(int x, int y);
+    void map_go(int i);              // (map_rects' i: its page shown, the map shut; -1 only shuts it)
+    void map_step(int dx, int dy);   // (the arrows: the lit page to the nearest one that way, G11 x G12)
   public:
     bool map_shown() const { return map_open; }
     void map_toggle() { map_open = !map_open && map_has(); map_hover = -1; }
