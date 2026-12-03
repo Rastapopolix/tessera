@@ -352,6 +352,40 @@ static void ed_panel(void)
         ed_pn.master = (uint16_t)k10;
 }
 
+#if TESSERA_MIDI_ONLY
+#include "pid.h"
+/* scope 2 and up in GET, SET and DESC: a Tessera setting of the selected track by its TX id, (scope - 2) * 128 + id
+ * (pid.c PID_TESS), for the web editor's Tessera MIDI pages (routing, MODULAR, crow, scenes, drum lanes: tessera.c
+ * keeps them, not the track's p[]). Answered as scopes 0 and 1 are; INFO's tag 0x58 says the device takes it */
+static int ed_tx(uint32_t cmd, const uint8_t *a, uint32_t na)
+{
+    uint32_t x = (a[0] - 2u) << 7 | a[1], pid = PID_TESS(x), i;
+    const param_desc_t *d = x < TX_COUNT ? pid_desc(pid, song.sel) : 0;
+    if (!d)
+        return 0;
+    if (cmd == ED_SET && na >= 4u && d->max > d->min) {
+        (void)pid_set(pid, song.sel, ed_rv(a + 2));
+        ui.force = 1;
+    }
+    ed_b(a[0]);
+    ed_b(a[1]);
+    if (cmd != ED_DESC) {
+        ed_v(pid_get(pid, song.sel));
+        return 1;
+    }
+    ed_b(d->fmt);
+    ed_v(d->min);
+    ed_v(d->max);
+    ed_v(d->def);
+    ed_str(d->label, 8);
+    ed_str(d->unit, 8);
+    if (d->fmt == F_ENUM && d->names)
+        for (i = 0; i <= (uint32_t)(d->max - d->min) && i < 96u; i++)
+            ed_str(d->names[i + d->min], 8);
+    return 1;
+}
+#endif
+
 static int ed_args_ok(uint32_t cmd, const uint8_t *a, uint32_t n)
 {
     switch (cmd) {
@@ -712,9 +746,19 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
                                                      * (its engine 0: no Prophet; ENGI_PROPHET until it was retired, 2026-10-22) */
         ed_b(0x4e); ed_b(1); ed_b(NATIVE_FM_SLOTS); ed_b(0); ed_b(0); ed_b(0); /* native user pools, command 78 (CZ-1's: 0, retired) */
         ed_b(0x54); ed_b(1); ed_b(TUNE_SLOTS); ed_b(TUNE_DEGREES);   /* user tunings: command 80 (editor_tune.c) */
+#if TESSERA_MIDI_ONLY
+        ed_b(0x58); ed_b(1); ed_b(TX_COUNT >> 7); ed_b(TX_COUNT & 127u);   /* Tessera MIDI: TX settings by scope 2.. (ed_tx) */
+#endif
         break;
     case ED_GET:
     case ED_SET:
+#if TESSERA_MIDI_ONLY
+        if (na >= 2u && a[0] >= 2u) {
+            if (!ed_tx(cmd, a, na))
+                return;
+            break;
+        }
+#endif
         if (na < 2u || !(d = ed_desc(a[0], a[1], &vp)))
             return;
         if (cmd == ED_SET && na >= 4u && !(a[0] ? global_reserved(a[1]) : param_reserved(a[1])) && !(chain_busy() && !a[0] && a[1] >= P_SLEN && a[1] <= P_SGATE)) {
@@ -751,6 +795,13 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_b(TSEL->preset >> 7);
         break;
     case ED_DESC:
+#if TESSERA_MIDI_ONLY
+        if (na >= 2u && a[0] >= 2u) {
+            if (!ed_tx(cmd, a, na))
+                return;
+            break;
+        }
+#endif
         if (na < 2u || !(d = ed_desc(a[0], a[1], &vp)))
             return;
         ed_b(a[0]);

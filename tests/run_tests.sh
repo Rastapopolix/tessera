@@ -224,7 +224,7 @@ qmap() {
             firmware/src/upreset.c | firmware/src/favorites.c) QSEL="$QSEL $G_STORE" ;;
         firmware/src/midi_*.c) QSEL="$QSEL $G_MIDI" ;;
         firmware/src/usb*) QSEL="$QSEL $G_USB" ;;
-        firmware/src/editor*.c | firmware/src/sysex_library.c) QSEL="$QSEL editor_test fm6_sysex_test web_tests" ;;
+        firmware/src/editor*.c | firmware/src/sysex_library.c) QSEL="$QSEL editor_test tm_editor_test fm6_sysex_test web_tests" ;;
         firmware/src/scale*.[ch] | firmware/src/microtonal.h | firmware/src/tun*.h | firmware/src/uscale.h) QSEL="$QSEL $G_SCALE" ;;
         tests/golden.txt | tests/cpu_baseline.txt | tests/regress.c) QREG=1; QSEL="$QSEL regress" ;;
         tests/tessera_baseline.txt) QSEL="$QSEL tessera_test" ;;
@@ -693,6 +693,10 @@ if core && [ $TABLES = 1 ]; then
     t "engines off (PHYS, CZ-1, ORACLE left out; SID and MACRO removed): never offered, their tracks FM6's first voice, the parts play" \
         engine_switch_fm:engine_switch_test $FW -DMELODEE_PHYS=0 -DMELODEE_CZ=0 -DMELODEE_ORACLE=0
     t "editor: real C protocol, malformed transfers and queue recovery" editor_test $FW
+    t "editor, Tessera MIDI: TX settings by scope 2.. (GET, SET, DESC) for the web editor's MIDI pages" tm_editor_test \
+        -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0
     t "DX7 librarian: USB voice/bank receive, dump replies and malformed frame recovery" fm6_sysex_test $FW
     t "SWING: track + global at most 100, sequencer step lengths, the SWG display" swing_test -O2 $FW
     t "upgrade: a project with a generator on each track saved, booted, loaded (tests/upgrade_check.sh: from an older build)" \
