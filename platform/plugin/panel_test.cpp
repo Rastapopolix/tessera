@@ -924,6 +924,14 @@ int main(int argc, char **argv)
                       "a right-click on KNOB 2's column: its menu, HELP first (G2)");
                 q.draw(px.data(), v);
                 if (!out.empty()) ppm(out + "/10f_tessera_value_menu.ppm", px);
+                {   // J1: each row's key right-aligned in DIM; rows with none, none
+                    std::vector<std::string> k = q.ctx_keys();
+                    CHECK(k.size() == 9 && k[0].empty() && k[1] == "DOUBLE-CLICK" && k[5] == "CTRL+CLICK" && k[7] == "CTRL+R" &&
+                              k[8].empty(),
+                          "J1: the value menu's keys (TYPE A VALUE %s, DICE THE PAGE %s)", k.size() > 5 ? k[5].c_str() : "-",
+                          k.size() > 7 ? k[7].c_str() : "-");
+                    CHECK(q.ctx_width() >= 230, "J1: the value menu at least as wide as before (%d)", q.ctx_width());
+                }
                 CHECK(q.down(mx + 20, my + 4 + 7) && q.input.zones.size() == 1 && q.input.zones[0].action == TESS_ZA_HELP,
                       "..its HELP row asks for its help");
                 q.up(mx + 20, my + 11);
@@ -1185,6 +1193,22 @@ int main(int argc, char **argv)
                       "a right-click on T3: its menu (T3, SOUNDS..., COPY .. MOVE DOWN)");
                 z.draw(px.data(), v);
                 if (!out.empty()) ppm(out + "/09c_track_menu.ppm", px);
+                {   // J1: the track menu's keys, right-aligned in DIM, black on the lit row; the card as wide as they need
+                    std::vector<std::string> k = z.ctx_keys();
+                    CHECK(k.size() == 9 && k[0].empty() && k[2] == "CTRL+C" && k[4] == "CTRL+SHIFT+V" && k[5] == "ALT+UP" &&
+                              k[7] == "CTRL+SHIFT+R" && k[8].empty(),
+                          "J1: the track menu's keys (COPY TRACK %s, MUTATE %s)", k.size() > 2 ? k[2].c_str() : "-",
+                          k.size() > 7 ? k[7].c_str() : "-");
+                    CHECK(z.ctx_width() > 230, "J1: the track menu wider than before, for PASTE SOUND's CTRL+SHIFT+V (%d)",
+                          z.ctx_width());
+                    auto ry4 = [&](int r) {
+                        return ty + 9 * 28 + 8 > Panel::H - 8 ? Panel::H - 8 - 9 * 28 - 8 + 4 + r * 28 + 10 : ty + 4 + r * 28 + 10;
+                    };
+                    z.move(tx + 20, ry4(4));   // PASTE SOUND lit
+                    z.draw(px.data(), v);
+                    if (!out.empty()) ppm(out + "/34_menu_keys.ppm", px);
+                    z.move(tx + 20, ry4(0));
+                }
                 auto ry = [&](int r) {   // (row r's middle; the menu moved up when it would run off the window)
                     return ty + 9 * 28 + 8 > Panel::H - 8 ? Panel::H - 8 - 9 * 28 - 8 + 4 + r * 28 + 10 : ty + 4 + r * 28 + 10;
                 };
