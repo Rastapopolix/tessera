@@ -247,8 +247,22 @@ static const sheet_row_t SHEET_PATTERN[] = {{"Quantize",nt_quantize_v,nt_quantiz
     {"Snap to scale", 0, 0, seqt_snap, 0}, SHEET_DICE SHEET_DICE_OCT SHEET_PATTERN_ROWS};
 static const sheet_row_t SHEET_PATTERN_KIT[] = {{"Quantize",nt_quantize_v,nt_quantize_grid,nt_quantize,0}, SHEET_DICE
     SHEET_PATTERN_ROWS};
-/* PATTERNS' (OCT+): the selected track's pattern; Copy to: its place picked on the grid (ui_patterns.c) */
-static const sheet_row_t SHEET_PATTERNS[] = {{"Copy to\x85", 0, 0, ptc_start, 0}, {"Delete pattern", 0, 0, 0, CF_DEL_PAT}};
+/* PATTERNS' (OCT+): the selected track's pattern; Copy to: its place picked on the grid (ui_patterns.c). Tessera MIDI:
+ * Change on, when a pattern picked while playing starts (seq.c settings_pat_q, the device's: KNOB 2 / OCT+ turn it) */
+#if TESSERA_MIDI_ONLY
+static void pq_v(char *b) { static const char *const N[PQ_N] = {"Loop", "Bar", "Phrase"}; str_cpy(b, N[settings_pat_q % PQ_N], 8); }
+static void pq_t(int32_t s)
+{
+    uint32_t v = settings_pat_q % PQ_N;
+    settings_pat_q = (uint8_t)(s > 0 ? (v + 1u < PQ_N ? v + 1u : v) : s < 0 ? (v ? v - 1u : 0u) : (v + 1u) % PQ_N);
+    settings_save();
+}
+static void pq_step(void) { pq_t(0); }
+#define SHEET_PATQ , {"Change on", pq_v, pq_t, pq_step, 0}
+#else
+#define SHEET_PATQ
+#endif
+static const sheet_row_t SHEET_PATTERNS[] = {{"Copy to\x85", 0, 0, ptc_start, 0}, {"Delete pattern", 0, 0, 0, CF_DEL_PAT} SHEET_PATQ};
 
 /* MUTES (core.h settings_mute_q, saved with the settings): its names and a step (s > 0 on, < 0 back, stopping at the
  * ends; 0 round, MENU's OCT+). MENU > MUTES and MIXER's sheet turn this one setting */
