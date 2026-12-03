@@ -44,7 +44,24 @@ struct CoreDirect
     decltype(&tess_core_param_info) param_info = tess_core_param_info;
     decltype(&tess_core_param_get) param_get = tess_core_param_get;
     decltype(&tess_core_param_word) param_word = tess_core_param_word;
+    decltype(&tess_core_param_count) param_count = tess_core_param_count;   // (J12's card)
+    decltype(&tess_core_param_at) param_at = tess_core_param_at;
+    decltype(&tess_core_param_text) param_text = tess_core_param_text;
+    decltype(&tess_core_param_set) param_set = tess_core_param_set;
 };
+static void props_tick(Panel &p)   // as the window's tick (gui.h gui_props_tick): the card's rows read, or its changes set
+{
+    int track = 0;
+    std::vector<Panel::PropRow> rows;
+    int w = p.take_props_request(track, rows);
+    if (w == Panel::PROPS_READ)
+    {
+        Panel::props_read(CoreDirect{}, track, rows);
+        p.props_show(rows);
+    }
+    else if (w == Panel::PROPS_APPLY)
+        Panel::props_apply(CoreDirect{}, track, rows);
+}
 static void drop_tick(Panel &p)   // as the window's tick (gui.h gui_drop_tick): a value's words, or none (the click)
 {
     tess_zone_t z;
@@ -1190,15 +1207,15 @@ int main(int argc, char **argv)
                 const tess_zone_t &t3 = v.zones[tz];
                 int tx = 292 + 8 + t3.x + t3.w / 2, ty = 44 + 8 + t3.y + t3.h / 2;
                 z.take_track_request();
-                CHECK(z.latch(tx, ty) && z.ctx_rows().size() == 9 && z.ctx_rows()[0] == "T3" &&
+                CHECK(z.latch(tx, ty) && z.ctx_rows().size() == 10 && z.ctx_rows()[0] == "T3" &&
                           z.ctx_rows()[1] == "SOUNDS..." && z.ctx_rows()[5] == "MOVE UP",
                       "a right-click on T3: its menu (T3, SOUNDS..., COPY .. MOVE DOWN)");
                 z.draw(px.data(), v);
                 if (!out.empty()) ppm(out + "/09c_track_menu.ppm", px);
                 {   // J1: the track menu's keys, right-aligned in DIM, black on the lit row; the card as wide as they need
                     std::vector<std::string> k = z.ctx_keys();
-                    CHECK(k.size() == 9 && k[0].empty() && k[2] == "CTRL+C" && k[4] == "CTRL+SHIFT+V" && k[5] == "ALT+UP" &&
-                              k[7] == "CTRL+SHIFT+R" && k[8].empty(),
+                    CHECK(k.size() == 10 && k[0].empty() && k[2] == "CTRL+C" && k[4] == "CTRL+SHIFT+V" && k[5] == "ALT+UP" &&
+                              k[7] == "CTRL+SHIFT+R" && k[8].empty() && k[9].empty(),
                           "J1: the track menu's keys (COPY TRACK %s, MUTATE %s)", k.size() > 2 ? k[2].c_str() : "-",
                           k.size() > 7 ? k[7].c_str() : "-");
                     CHECK(z.ctx_width() > 230, "J1: the track menu wider than before, for PASTE SOUND's CTRL+SHIFT+V (%d)",
@@ -1212,8 +1229,8 @@ int main(int argc, char **argv)
                 auto ry = [&](int r) { return z.ctx_row_mid(r); };   // (row r's middle; the menu moved up when it would run
                                                                      // off the window; J2: the groups' lines counted)
                 {   // J2: the track menu's groups, a dotted line under each; a group's line is no row
-                    CHECK(z.ctx_seps() == std::vector<int>({0, 1, 4, 6}),
-                          "J2: the track menu's groups: T3 | SOUNDS | COPY PASTE PASTE SOUND | MOVE | MUTATE PUT BACK");
+                    CHECK(z.ctx_seps() == std::vector<int>({0, 1, 4, 6, 8}),
+                          "J2: the track menu's groups: T3 | SOUNDS | COPY PASTE PASTE SOUND | MOVE | MUTATE PUT BACK | PROPERTIES");
                     CHECK(ry(2) - ry(1) == 28 + 6 && ry(3) - ry(2) == 28, "J2: a line between groups takes 6 px (%d %d)",
                           ry(2) - ry(1), ry(3) - ry(2));
                     z.move(tx + 20, ry(2));   // COPY TRACK lit, under the line after SOUNDS...
@@ -1229,13 +1246,69 @@ int main(int argc, char **argv)
                 z.down(tx + 20, ry(5)), z.up(tx + 20, ry(5));
                 Panel::TrackRequest rq = z.take_track_request();
                 CHECK(rq.what == Panel::TR_UP && rq.track == 2, "..MOVE UP: T3 asked up (%d, T%d)", rq.what, rq.track + 1);
-                {   // J5: the keyboard in the menu: each row's letter underlined picks it; Up / Down and Enter
+                {   // J12: PROPERTIES... (the menu's last row): T3's card; the wheel and the keys change it on the card only,
+                    // CANCEL drops it, OK sets it; ADVANCED's fold
+                    tess_param_t in{};
+                    uint32_t pan = 0xFFFF;
+                    for (uint32_t n = 0; n < tess_core_param_count(); n++)
+                    {
+                        uint32_t pid = tess_core_param_at(n, 0, &in);
+                        if (in.name && !std::strcmp(in.name, "PAN")) pan = pid;
+                    }
+                    const int32_t pan0 = tess_core_param_get(pan, 2);
+                    z.latch(tx, ty);
+                    CHECK(z.ctx_rows().size() == 10 && z.ctx_rows()[9] == "PROPERTIES...", "J12: the track menu ends PROPERTIES...");
+                    z.down(tx + 20, ry(9)), z.up(tx + 20, ry(9));
+                    props_tick(z);
+                    std::vector<Panel::PropRow> pr = z.props_rows();
+                    CHECK(z.props_shown() && pr.size() >= 8 && pr[0].name == "LEVEL" && pr[1].name == "PAN",
+                          "J12: T3's card (%zu rows: LEVEL, PAN ..)", pr.size());
+                    z.key(Panel::KEY_DOWN, true), z.key(Panel::KEY_DOWN, false);   // PAN
+                    for (int i = 0; i < 3; i++) z.key(Panel::KEY_RIGHT, true), z.key(Panel::KEY_RIGHT, false);
+                    pr = z.props_rows();
+                    CHECK(z.props_lit() == 1 && pr[1].v == pan0 + 3 && tess_core_param_get(pan, 2) == pan0,
+                          "J12: Right x3 on PAN: +3 on the card, the track not yet (%d %d)", pr[1].v, tess_core_param_get(pan, 2));
+                    z.key(0x01, true), z.key(0x01, false);
+                    props_tick(z);
+                    run(z, 0.1);
+                    CHECK(!z.props_shown() && tess_core_param_get(pan, 2) == pan0, "J12: Esc: CANCEL, nothing set");
+                    z.latch(tx, ty), z.down(tx + 20, ry(9)), z.up(tx + 20, ry(9));
+                    props_tick(z);
+                    int adv = -1, n0 = (int)z.props_rows().size();
+                    for (int i = 0; i < 12 && adv < 0; i++)   // (Down to ADVANCED: Right opens it)
+                    {
+                        z.key(Panel::KEY_DOWN, true), z.key(Panel::KEY_DOWN, false);
+                        if (z.props_lit() == 5) adv = 5;
+                    }
+                    z.key(Panel::KEY_RIGHT, true), z.key(Panel::KEY_RIGHT, false);
+                    z.draw(px.data(), v);
+                    if (!out.empty()) ppm(out + "/38_properties.ppm", px);
+                    z.key(Panel::KEY_UP, true), z.key(Panel::KEY_UP, false);
+                    z.key(Panel::KEY_UP, true), z.key(Panel::KEY_UP, false);
+                    z.key(Panel::KEY_UP, true), z.key(Panel::KEY_UP, false);
+                    z.key(Panel::KEY_UP, true), z.key(Panel::KEY_UP, false);   // (PAN)
+                    CHECK(z.props_lit() == 1, "J12: back up to PAN (%d)", z.props_lit());
+                    z.key(Panel::KEY_LEFT, true), z.key(Panel::KEY_LEFT, false);
+                    z.key(Panel::KEY_LEFT, true), z.key(Panel::KEY_LEFT, false);
+                    (void)n0;
+                    pr = z.props_rows();
+                    const int32_t want = pr[1].v;
+                    CHECK(z.key(0x1C, true) && !z.props_shown(), "J12: Enter: OK, the card shut");
+                    z.key(0x1C, false);
+                    props_tick(z);
+                    run(z, 0.1);
+                    CHECK(tess_core_param_get(pan, 2) == want && want != pan0, "J12: OK set T3's PAN (%d, was %d)",
+                          tess_core_param_get(pan, 2), pan0);
+                    tess_core_param_set(pan, 2, pan0);
+                    run(z, 0.1);
+                }
+                {   // J5: the keyboard in the menu (R: J12's PROPERTIES...): each row's letter underlined picks it; Up / Down and Enter
                     z.latch(tx, ty);
                     std::vector<int> hot = z.ctx_letters();
                     std::vector<std::string> rows = z.ctx_rows();
                     std::string letters;
                     for (size_t i = 0; i < hot.size(); i++) letters += hot[i] < 0 ? '-' : rows[i][(size_t)hot[i]];
-                    CHECK(letters == "-SCPAMOUT", "J5: the track menu's letters (%s)", letters.c_str());
+                    CHECK(letters == "-SCPAMOUTR", "J5: the track menu's letters (%s)", letters.c_str());
                     z.key(Panel::KEY_DOWN, true), z.key(Panel::KEY_DOWN, false);
                     z.key(Panel::KEY_DOWN, true), z.key(Panel::KEY_DOWN, false);
                     CHECK(z.ctx_lit() == 2, "J5: Down twice from none: COPY TRACK lit (%d; T3 has no job)", z.ctx_lit());

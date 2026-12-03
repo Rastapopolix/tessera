@@ -440,6 +440,11 @@ void Panel::draw(uint32_t *px, const tess_view_t &v, const tess_tracks_t *t2)
         draw_map(px);
         return;
     }
+    if (props_on)   // a track's properties card over everything
+    {
+        draw_props(px);
+        return;
+    }
     if (entry_on && zone_like(entry_zone) < 0) entry_on = false;   // (its value gone from the screen: the box too)
     if (ctx_kind == CTX_VALUE && zone_like(ctx_zone) < 0) ctx_kind = 0;
     if (ctx_kind)
@@ -949,6 +954,22 @@ bool Panel::key(int code, bool down)
         else map_step(code == KEY_LEFT ? -1 : code == KEY_RIGHT ? 1 : 0, code == KEY_UP ? -1 : code == KEY_DOWN ? 1 : 0);
         return true;
     }
+    if (props_on)   // the properties card: Up / Down a row, Left / Right its value (on ADVANCED: the fold), Enter OK,
+    {               // Esc CANCEL; no other key plays while it is open
+        if (!down) return true;
+        const int n = (int)props_vis.size();
+        if (code == 0x01) props_close(false);
+        else if (code == 0x1C) props_close(true);
+        else if (code == KEY_UP) props_sel = props_sel > 0 ? props_sel - 1 : 0;
+        else if (code == KEY_DOWN) props_sel = props_sel < n - 1 ? props_sel + 1 : n - 1;
+        else if (code == KEY_LEFT || code == KEY_RIGHT)
+        {
+            if (props_sel >= 0 && props_sel < n && props_vis[(size_t)props_sel] < 0) props_adv = code == KEY_RIGHT, props_layout();
+            else props_step(code == KEY_RIGHT ? 1 : -1);
+        }
+        input.changed = true;
+        return true;
+    }
     if (code == 0x01 && ctx_kind)    // Esc: a right-click's menu shut
     {
         if (down) ctx_kind = 0;
@@ -1150,6 +1171,23 @@ bool Panel::down(int x, int y)
     last_x = x;
     last_y = y;
     acc = acc_y = 0;
+    if (props_on)   // the properties card: a row lit (ADVANCED: its fold), OK sets, CANCEL or a click outside drops
+    {
+        drag = NONE;
+        int what = -4;   // (-4: nothing there)
+        for (const PropsHit &h : props_hits)
+            if (x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) what = h.what;
+        const bool inside = x >= props_x && x < props_x + props_w && y >= props_y && y < props_y + props_h;
+        if (what >= 0)
+        {
+            props_sel = what;
+            if (props_vis[(size_t)what] < 0) props_adv = !props_adv, props_layout();
+        }
+        else if (what == -2 || what == -3 || !inside)
+            props_close(what == -2);
+        input.changed = true;
+        return true;
+    }
     if (pal_open)   // the command palette (J6): a row does its job, anywhere else shuts it
     {
         drag = NONE;
@@ -1488,6 +1526,13 @@ bool Panel::down(int x, int y)
 
 bool Panel::move(int x, int y)
 {
+    if (props_on)   // the properties card: the row under the mouse lit
+    {
+        for (const PropsHit &h : props_hits)
+            if (h.what >= 0 && x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) props_sel = h.what;
+        last_x = x, last_y = y;
+        return false;
+    }
     if (pal_open)   // the command palette: the row under the mouse lit
     {
         for (const PalRect &r : pal_rects)
@@ -1811,6 +1856,13 @@ bool Panel::up(int x, int y)
 
 bool Panel::wheel(int x, int y, int notches)
 {
+    if (props_on)   // the properties card: the row under the mouse a value a notch (up: higher)
+    {
+        for (const PropsHit &h : props_hits)
+            if (h.what >= 0 && x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) props_sel = h.what;
+        props_step(notches);
+        return true;
+    }
     if (pal_open)   // the command palette: the lit row a notch (up: the one before)
     {
         const int n = (int)pal_hit.size(), s = pal_sel - notches;
@@ -2914,11 +2966,11 @@ void Panel::ctx_open(int kind, int x, int y)
     static const char *const VAL[] = {"HELP", "DEFAULT", "COPY VALUE", "PASTE VALUE", "RANDOM", "TYPE A VALUE", "LOCK",
                                       "DICE THE PAGE", "PUT BACK"};
     static const char *const TRK[] = {"SOUNDS...", "COPY TRACK", "PASTE TRACK", "PASTE SOUND", "MOVE UP", "MOVE DOWN",
-                                      "MUTATE", "PUT BACK"};
+                                      "MUTATE", "PUT BACK", "PROPERTIES..."};
     // (J1) their keys, as the keyboard has them (shortcut(), key(), the mouse); "" none
     static const char *const VAL_KEY[] = {"", "DOUBLE-CLICK", "", "", "", "CTRL+CLICK", "", "CTRL+R", ""};
     static const char *const TRK_KEY[] = {"CTRL+B", "CTRL+C", "CTRL+V", "CTRL+SHIFT+V", "ALT+UP", "ALT+DOWN",
-                                          "CTRL+SHIFT+R", ""};
+                                          "CTRL+SHIFT+R", "", ""};
     static_assert(sizeof VAL_KEY == sizeof VAL && sizeof TRK_KEY == sizeof TRK, "a key a row");
     static const char *const GRID[] = {"AUTO", "DROP THIS SECTION", "PIECE: VERSION", "PIECE: SHOWCASE", "PIECE: ROCKERS",
                                        "PIECE: ROOTS", "PIECE: STEPPERS"};   // (entries.c DUB_FORMS' order: zones_test)
@@ -2969,7 +3021,7 @@ void Panel::ctx_open(int kind, int x, int y)
     // (J2) the groups: HELP DEFAULT | COPY PASTE | RANDOM TYPE LOCK | DICE PUT BACK; T3 | SOUNDS | COPY PASTE PASTE SOUND
     // | MOVE UP MOVE DOWN | MUTATE PUT BACK; SECTION A | AUTO | DROP THIS SECTION | the PIECE forms
     ctx_sep = kind == CTX_VALUE ? std::vector<int>{1, 3, 6} : kind == CTX_GRID ? std::vector<int>{0, 1, 2}
-                                                                               : std::vector<int>{0, 1, 4, 6};
+                                                                               : std::vector<int>{0, 1, 4, 6, 8};   // (J12: PROPERTIES... a group of its own)
     drop_on = drop_req = false;   // (a word value's list: shut)
     ctx_w = CTX_W;   // (J1: wide enough for the longest row and the longest key, a gap between)
     {
@@ -3006,7 +3058,7 @@ int Panel::ctx_row_at(int x, int y) const
     if ((ctx_kind == CTX_TRACK || ctx_kind == CTX_GRID) && r == 0) return -1;   // (the track's number, the letter: no job)
     if (ctx_kind == CTX_GRID) return r;
     if (ctx_kind == CTX_VALUE && r == 3 && clip_value.empty()) return -1;   // (PASTE VALUE: nothing copied yet)
-    if (r == (int)ctx_row.size() - 1 && !dice_back) return -1;   // (PUT BACK: no DICE or MUTATE to put back)
+    if (ctx_row[r] == "PUT BACK" && !dice_back) return -1;   // (PUT BACK: no DICE or MUTATE to put back)
     return r;
 }
 bool Panel::ctx_row_on(int r) const
@@ -3045,6 +3097,8 @@ void Panel::ctx_do(int r)
         open_browser(ctx_track);
     else if (ctx_kind == CTX_TRACK && r >= 2 && r <= 6)
         track_req = {TR_COPY + (r - 2), ctx_track};
+    else if (ctx_kind == CTX_TRACK && r == 9)   // PROPERTIES...: that track's card (J12)
+        props_open_track(ctx_track);
     else if (ctx_kind == CTX_TRACK && r >= 7)   // MUTATE that track, or PUT BACK
     {
         tess_zone_t z{};
@@ -3444,6 +3498,110 @@ void Panel::draw_hover(uint32_t *px)
     c.box(bx, by, 2, bh, CY), c.box(bx + hw - 2, by, 2, bh, CY);
     for (size_t i = 0; i < lines.size(); i++)
         c.ptext(bx + 12, by + 9 + (int)i * lh, lines[i].c_str(), 2, CW);
+}
+
+// ---- a track's properties card (Cosmati audit J12)
+namespace
+{
+const int PROPS_W = 440, PROPS_LH = 26, PROPS_HEAD = 46, PROPS_FOOT = 52, PROPS_BW = 96;
+}
+void Panel::props_open_track(int track)
+{
+    props_track = track, props_req = PROPS_READ;
+    input.changed = true;
+}
+void Panel::props_show(const std::vector<PropRow> &rows)
+{
+    props_row = rows;
+    props_on = !rows.empty();
+    props_adv = false, props_sel = 0;
+    ctx_kind = 0, drop_on = false, map_open = false;
+    props_layout();
+    input.changed = true;
+}
+void Panel::props_layout()
+{
+    props_vis.clear();
+    bool any_adv = false;
+    for (size_t i = 0; i < props_row.size(); i++)
+        if (!props_row[i].adv) props_vis.push_back((int)i);
+        else any_adv = true;
+    if (any_adv)
+    {
+        props_vis.push_back(-1);
+        if (props_adv)
+            for (size_t i = 0; i < props_row.size(); i++)
+                if (props_row[i].adv) props_vis.push_back((int)i);
+    }
+    if (props_sel >= (int)props_vis.size()) props_sel = (int)props_vis.size() - 1;
+    props_w = PROPS_W, props_h = PROPS_HEAD + (int)props_vis.size() * PROPS_LH + PROPS_FOOT;
+    props_x = (width() - props_w) / 2, props_y = 70;
+    if (props_y + props_h > H - 8) props_y = H - 8 - props_h;
+}
+void Panel::props_step(int d)
+{
+    if (props_sel < 0 || props_sel >= (int)props_vis.size() || props_vis[(size_t)props_sel] < 0 || !d) return;
+    PropRow &r = props_row[(size_t)props_vis[(size_t)props_sel]];
+    int32_t v = r.v + d;
+    r.v = v < r.min ? r.min : v > r.max ? r.max : v;
+    input.changed = true;
+}
+void Panel::props_close(bool ok)
+{
+    bool changed = false;
+    for (const PropRow &r : props_row) changed = changed || r.v != r.now;
+    if (ok && changed) props_req = PROPS_APPLY;   // (set at the window's next tick: the rows as they are now)
+    else if (!ok && changed) note("NOT CHANGED");
+    props_on = false;
+    input.changed = true;
+}
+// the card: "T3 PROPERTIES", then a row a setting (its name in WORD at the left, its value right-aligned, AMBER (hot)
+// when changed on the card), ADVANCED with an arrow (> shut, v open) over its rows; the lit row an inverted bar; OK
+// and CANCEL as 2 px boxes at the bottom right, the keys at the left
+void Panel::draw_props(uint32_t *px)
+{
+    Canvas c{px, width()};
+    const uint32_t YEL = ink_hot, WORD = ink_word, DIM = ink_dim, BLACK = ink_card;
+    const int x = props_x, y = props_y, w = props_w, h = props_h;
+    c.box(x, y, w, h, BLACK);
+    c.box(x, y, w, 2, YEL), c.box(x, y + h - 2, w, 2, YEL);
+    c.box(x, y, 2, h, YEL), c.box(x + w - 2, y, 2, h, YEL);
+    char t[32];
+    std::snprintf(t, sizeof t, "T%d PROPERTIES", props_track + 1);
+    c.ptext(x + 14, y + 14, t, 2, YEL);
+    dotted(c, x + 8, x + w - 8, y + PROPS_HEAD - 8, DIM);
+    props_hits.clear();
+    for (int i = 0; i < (int)props_vis.size(); i++)
+    {
+        const int ry = y + PROPS_HEAD + i * PROPS_LH, k = props_vis[(size_t)i];
+        const bool lit = i == props_sel;
+        if (lit) c.box(x + 6, ry, w - 12, PROPS_LH - 2, YEL);
+        if (k < 0)
+        {
+            c.ptext(x + 14, ry + 6, props_adv ? "ADVANCED  V" : "ADVANCED  >", 2, lit ? BLACK : YEL);
+        }
+        else
+        {
+            const PropRow &r = props_row[(size_t)k];
+            const std::string &val = r.text[(size_t)(r.v - r.min)];
+            c.ptext(x + 14 + (r.adv ? 16 : 0), ry + 6, r.name.c_str(), 2, lit ? BLACK : WORD);
+            c.ptext(x + w - 14 - Canvas::ptext_w(val.c_str(), 2), ry + 6, val.c_str(), 2,
+                    lit ? BLACK : r.v != r.now ? YEL : WORD);
+        }
+        props_hits.push_back({x + 6, ry, w - 12, PROPS_LH, i});
+    }
+    const int by = y + h - 38, ok_x = x + w - 14 - 2 * PROPS_BW - 10, ca_x = x + w - 14 - PROPS_BW;
+    for (int b = 0; b < 2; b++)
+    {
+        const int bx = b ? ca_x : ok_x;
+        c.box(bx, by, PROPS_BW, 2, YEL), c.box(bx, by + 26, PROPS_BW, 2, YEL);
+        c.box(bx, by, 2, 28, YEL), c.box(bx + PROPS_BW - 2, by, 2, 28, YEL);
+        c.box(bx, by, 2, 2, BLACK), c.box(bx + PROPS_BW - 2, by, 2, 2, BLACK);   // (its corners cut)
+        c.box(bx, by + 26, 2, 2, BLACK), c.box(bx + PROPS_BW - 2, by + 26, 2, 2, BLACK);
+        c.ptext_c(bx + PROPS_BW / 2, by + 7, b ? "CANCEL" : "OK", 2, b ? WORD : YEL);
+        props_hits.push_back({bx, by, PROPS_BW, 28, b ? -3 : -2});
+    }
+    c.ptext(x + 14, by + 7, "< > WHEEL: SET", 2, DIM);
 }
 
 // ---- the command palette (Cosmati audit J6)
