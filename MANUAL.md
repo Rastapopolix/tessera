@@ -3158,6 +3158,7 @@ AUDIO CLICK.
 | **SAVE** | PROJECT; hold SAVE to quick-save |
 | **MODS** | Only the destinations that do something over MIDI; ENV and LFO work as sources |
 | MENU > NOTES OUT | ALL by default: the sequencer's notes go out, not only the keys |
+| GLO + **D5** / **E5** held | **ROLL** (beat repeat): the selected track's last step again every 1/16 (D5) or 1/32 (E5) while held; the track plays on underneath and comes back when you let go (on the synth these keys are THROW) |
 
 **HOME KNOBS** (MENU): each of HOME's four knobs sends a CC, plays one of the track's own controls (GEN A to C, GATE)
 or turns the scenes' **XFADE**. **MENU > MASTER KNOB** plays ENERGY or a MACRO. **MIDI PANIC**: hold STOP, or GLO +
