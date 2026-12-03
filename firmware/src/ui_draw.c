@@ -1112,7 +1112,7 @@ static void draw_columns_(void)
                     (int32_t)tessera.pl_shape * 1000 / 9, ICON_AUTO);
         draw_column(2, k3 == 2u ? "COUNT" : "PEAK", k3 ? w3 : "-", k3 == 1u ? "%" : "", set && k3 ? VAL(2u) : T_DIM,
                     k3 == 2u ? ((int32_t)tessera.pl_count - 2) * 1000 / 6 : k3 ? (int32_t)tessera.pl_peak * 10 : -1, ICON_AUTO);
-        draw_column(3, "END", PL_END_NAME[tessera.pl_end % PL_ENDS], "", set ? VAL(3u) : T_DIM, (int32_t)tessera.pl_end * 333, ICON_AUTO);
+        draw_column(3, "END", PL_END_NAME[tessera.pl_end % PL_ENDS], "", set ? VAL(3u) : T_DIM, (int32_t)tessera.pl_end * (TESSERA_MIDI_ONLY ? 250 : 333), ICON_AUTO);
         return;
     }
 #if TESSERA_MIDI_ONLY

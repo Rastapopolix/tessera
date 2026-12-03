@@ -83,11 +83,55 @@ static void sc_play(uint32_t a, uint32_t b, uint32_t x) /* the knobs at x betwee
         tessera_param_set(0, TX_MACRO1 + k, (int32_t)sc_mix(tessera.sc_mc[a][k], tessera.sc_mc[b][k], x));
 #endif
 }
+#if TESSERA_MIDI_ONLY
+/* FOLLOW (tessera.lf[LF_SCF]): XFADE moved by the piece while it plays, each frame before it is played. ARC: the ENERGY
+ * tide (with a PIECE LENGTH, its shape; energy.c), sparse at A (0), full at B (127). FORM: the CHAIN's section (its FORM
+ * on), A at 0, B at 127, C halfway, from the section's line; 1..8 BAR: the same, gliding there over that many bars
+ * (counted in 16ths from PLAY) from where XFADE was. Stopped, OFF, or the CHAIN's FORM OFF: XFADE as set */
+static uint8_t scf_from, scf_to = 0xFFu;               /* the glide: from, to (0xFF: none yet) */
+static uint32_t scf_t0;                                /* .. its start, 16ths since PLAY */
+static void scene_follow(void)
+{
+    uint32_t f = tessera.lf[LF_SCF], to, now, len, l, beat = seq_beat_samples();
+    if (!f || !song.playing) { scf_to = 0xFFu; return; }
+    if (f == SCF_ARC) { tessera.sc_x = (uint8_t)((uint32_t)(energy_now() + 32767) * 127u / 65534u); return; }
+    if (!tessera.fc_form || !fchain.ok) return;
+    l = fc_letter_at(fchain.now.pos);
+    to = l == 0u ? 0u : l == 1u ? 127u : 64u;
+    now = (bar_n * 4u + beat_n) * 4u + (beat ? beat_pos % beat * 4u / beat : 0u);
+    if (to != scf_to) scf_from = tessera.sc_x, scf_to = (uint8_t)to, scf_t0 = now;
+    len = f >= SCF_G1 ? 16u << (f - SCF_G1) : 0u;
+    if (len && now - scf_t0 < len)
+        to = (uint32_t)((int32_t)scf_from + ((int32_t)to - (int32_t)scf_from) * (int32_t)(now - scf_t0) / (int32_t)len);
+    tessera.sc_x = (uint8_t)to;
+}
+/* PIECE END NEXT (planner.c pl_next_req): stopped, the next saved project (after SLOT's, round A..D) loaded and
+ * played; none but this one: this one again */
+static void lf_next_tick(void)
+{
+    uint32_t k, s, cur = (uint32_t)song.g[G_SLOT] - 1u;  /* (SAVE > PROJECT's SLOT: the one loaded or saved) */
+    if (!pl_next_req || song.playing || transport_req) return;
+    pl_next_req = 0;
+    for (k = 1; k <= 4u; k++)
+        if (project_used(s = (cur + k) & 3u)) {
+            project_load(s);
+            song.g[G_SLOT] = (int16_t)(s + 1u);
+            transport_req = 1;
+            ui.force = 1;
+            return;
+        }
+}
+#endif
 /* each frame: a new A or B (first time: the knobs taken), a new XFADE played; resting at an end, that scene follows
  * the knobs */
 static void scene_tick(void)
 {
-    uint32_t a = tessera.sc_a % TESS_SC_N, b = (tessera.sc_b ^ 1u) % TESS_SC_N, x = tessera.sc_x;
+    uint32_t a, b, x;
+#if TESSERA_MIDI_ONLY
+    lf_next_tick();
+    if (tessera.sc_set) scene_follow();                 /* (FOLLOW: only with a scene stored) */
+#endif
+    a = tessera.sc_a % TESS_SC_N, b = (tessera.sc_b ^ 1u) % TESS_SC_N, x = tessera.sc_x;
     if (tessera.sc_seen && a == sc_was_a && b == sc_was_b && x == sc_was_x) {
         if (tessera.sc_set && (x == 0u || x == 127u)) sc_take(x ? b : a);   /* (no change: an end follows the knobs) */
         return;

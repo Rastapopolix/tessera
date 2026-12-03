@@ -740,8 +740,11 @@ static void page_sheet_open(void)
         break;
     case 8:
         sr.n = 0;
+#if TESSERA_MIDI_ONLY
+        sr_add("Fade CC", PID_TESS(TX_ET_FCC), 0);     /* (how a FADE reaches the gear: cord.c cord_mix_tick) */
+#endif
         sr_tracks("Order T1", TX_ET_ORDER);
-        sheet_open("Entries", "order", SHEET_SR, sr.n);
+        sheet_open("Entries", TESSERA_MIDI_ONLY ? "fade CC, order" : "order", SHEET_SR, sr.n);
         break;
     case 9:
         sr.n = 0;
