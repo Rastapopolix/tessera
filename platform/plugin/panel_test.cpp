@@ -1302,6 +1302,34 @@ int main(int argc, char **argv)
                     tess_core_param_set(pan, 2, pan0);
                     run(z, 0.1);
                 }
+                {   // J5: the keyboard in the menu (R: J12's PROPERTIES...): each row's letter underlined picks it; Up / Down and Enter
+                    z.latch(tx, ty);
+                    std::vector<int> hot = z.ctx_letters();
+                    std::vector<std::string> rows = z.ctx_rows();
+                    std::string letters;
+                    for (size_t i = 0; i < hot.size(); i++) letters += hot[i] < 0 ? '-' : rows[i][(size_t)hot[i]];
+                    CHECK(letters == "-SCPAMOUTR", "J5: the track menu's letters (%s)", letters.c_str());
+                    z.key(Panel::KEY_DOWN, true), z.key(Panel::KEY_DOWN, false);
+                    z.key(Panel::KEY_DOWN, true), z.key(Panel::KEY_DOWN, false);
+                    CHECK(z.ctx_lit() == 2, "J5: Down twice from none: COPY TRACK lit (%d; T3 has no job)", z.ctx_lit());
+                    z.draw(px.data(), v);
+                    if (!out.empty()) ppm(out + "/37_menu_letters.ppm", px);
+                    CHECK(z.key(0x1C, true) && z.ctx_rows().empty(), "J5: Enter picks it, the menu shut");
+                    z.key(0x1C, false);
+                    rq = z.take_track_request();
+                    CHECK(rq.what == Panel::TR_COPY && rq.track == 2, "J5: ..COPY TRACK T3 (%d, T%d)", rq.what, rq.track + 1);
+                    z.latch(tx, ty);
+                    CHECK(z.key(0x18, true) && z.ctx_rows().empty(), "J5: O (MOVE DOWN's letter) picks it");   // (O: 0x18)
+                    z.key(0x18, false);
+                    rq = z.take_track_request();
+                    CHECK(rq.what == Panel::TR_DOWN && rq.track == 2, "J5: ..MOVE DOWN T3 (%d)", rq.what);
+                    z.latch(tx, ty);
+                    CHECK(z.key(0x2D, true) && !z.ctx_rows().empty() && z.input.keys == 0,
+                          "J5: a key with no row (X): nothing, the menu stays, no note plays");
+                    z.key(0x2D, false);
+                    z.key(0x01, true), z.key(0x01, false);
+                    z.input.zones.clear();
+                }
                 z.input.zones.clear();
                 z.latch(tx, ty), z.down(tx + 20, ry(1)), z.up(tx + 20, ry(1));   // SOUNDS...: T3 selected, the browser
                 CHECK(z.input.track == 2 && !z.input.zones.empty() && z.input.zones.back().z.kind == TESS_ZONE_MAP &&
