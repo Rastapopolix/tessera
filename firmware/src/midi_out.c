@@ -1184,6 +1184,10 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
 /* voice.c trk_note_on / trk_note_off: the sequencer's notes (ALL) */
 static void midi_out_on(const track_t *t, uint32_t note, uint32_t vel)
 {
+#if TESSERA_MIDI_ONLY
+    if (seq_sub_swell >> (trk_index(t) % NTRK) & 1u)   /* (SWELL: a ratchet's first hit, seq_sub.c) */
+        vel = vel * 30u / 100u ? vel * 30u / 100u : 1u;
+#endif
     if (midi_out_seq && settings_midi_out == MIDI_OUT_ALL && vel && !t->p[P_MUTE])
         midi_out_note(t, note, vel);
 }

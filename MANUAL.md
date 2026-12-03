@@ -3159,6 +3159,7 @@ AUDIO CLICK.
 | **MODS** | Only the destinations that do something over MIDI; ENV and LFO work as sources |
 | MENU > NOTES OUT | ALL by default: the sequencer's notes go out, not only the keys |
 | PATTERNS, OCT+ held | **Change on**: a pattern you pick while playing starts at the end of the loop (LOOP, as always), on the next bar line (BAR) or on the next phrase line (PHRASE, FORM's PHRASE length), counted from PLAY. Kept with the device |
+| TIMING SHAPE | Two more: **SWELL** and **FADE** space a ratchet's hits evenly, each one louder (from 30 % of the step's velocity) or softer (down to 30 %): rolls that build or die away |
 
 **HOME KNOBS** (MENU): each of HOME's four knobs sends a CC, plays one of the track's own controls (GEN A to C, GATE)
 or turns the scenes' **XFADE**. **MENU > MASTER KNOB** plays ENERGY or a MACRO. **MIDI PANIC**: hold STOP, or GLO +
