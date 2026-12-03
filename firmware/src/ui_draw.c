@@ -1074,7 +1074,8 @@ static void draw_columns_(void)
             midi_tr_text(w, v);
             draw_column(k + 1u, k ? "KEY C" : "KEY B", w, "st", tessera.fc_form ? VAL(k + 1u) : T_DIM, (v + 12) * 1000 / 24, ICON_AUTO);
         }
-        draw_column(3, "QNT", tessera.qnt_own ? "OWN" : "LINKED", "", VAL(3u), tessera.qnt_own ? 0 : 1000, ICON_AUTO);
+        draw_column(3, TESSERA_MIDI_ONLY ? "QNT LINK" : "QNT", tessera.qnt_own ? "OWN" : "LINKED", "", VAL(3u),
+                    tessera.qnt_own ? 0 : 1000, ICON_AUTO);  /* (Tessera MIDI: not "Quantize" twice in SCL's list) */
         return;
     }
     if (cur_page()->graph == GR_PIECE && piece_layer()) {   /* PIECE, SHAPE USER, OCT- held: KNOB 1 a point, KNOB 2 its
@@ -1187,12 +1188,16 @@ static void draw_columns_(void)
         return;
     }
 #endif
-    if (cur_page()->graph == GR_MIDICH && midi_layer_on()) {   /* MIDI OUT, OCT- held: each track's TRANSPOSE */
-        static const char *const NAME[TESSERA_TRACKS] = {"TRACK 1", "TRACK 2", "TRACK 3", "TRACK 4"
-#if CORE_TRACKS > 4
-                                                        , "TRACK 5", "TRACK 6", "TRACK 7", "TRACK 8"
+#if TESSERA_MIDI_ONLY                                   /* (the knobs' labels: T1 .. T8, as the picture; "TRACK n" reads
+                                                         * TRCK four times over in four letters) */
+#define MIDICH_NAMES {"T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"}
+#elif CORE_TRACKS > 4
+#define MIDICH_NAMES {"TRACK 1", "TRACK 2", "TRACK 3", "TRACK 4", "TRACK 5", "TRACK 6", "TRACK 7", "TRACK 8"}
+#else
+#define MIDICH_NAMES {"TRACK 1", "TRACK 2", "TRACK 3", "TRACK 4"}
 #endif
-                                                        };
+    if (cur_page()->graph == GR_MIDICH && midi_layer_on()) {   /* MIDI OUT, OCT- held: each track's TRANSPOSE */
+        static const char *const NAME[TESSERA_TRACKS] = MIDICH_NAMES;
         for (uint32_t k = UI_BASE; k < UI_BASE + UI_NT; k++) {   /* (8 tracks: the selected track's bank) */
             char w[8];
             int32_t v = tessera.midi_tr[k];
@@ -1202,11 +1207,7 @@ static void draw_columns_(void)
         return;
     }
     if (cur_page()->graph == GR_MIDICH) {                /* MIDI OUT: each track's channel (AUTO, 1..16, OFF) */
-        static const char *const NAME[TESSERA_TRACKS] = {"TRACK 1", "TRACK 2", "TRACK 3", "TRACK 4"
-#if CORE_TRACKS > 4
-                                                        , "TRACK 5", "TRACK 6", "TRACK 7", "TRACK 8"
-#endif
-                                                        };
+        static const char *const NAME[TESSERA_TRACKS] = MIDICH_NAMES;
         const param_desc_t *d = pid_desc(PID_TESS(TX_MIDI_CH), 0);
         for (uint32_t k = UI_BASE; k < UI_BASE + UI_NT; k++) {   /* (8 tracks: the selected track's bank) */
             uint32_t v = tessera.midi_ch[k] % (TESS_MIDI_OFF + 1u);
