@@ -77,6 +77,9 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
                                                        * LEVEL, PAN, SEND 1..3 (sc_ex); the MACROs (sc_mc); sc_xset */
 #endif
 #endif
+#if TESSERA_MIDI_ONLY
+       TSP_STEPX = 72,                                /* .. and the steps' extras, PRE / !PRE and RANDOM (tsp_stepx_put) */
+#endif
        TSP_PARTS };   /* (TSP_SUB: each track's SHAPE; none: EVEN;
                                               * TSP_MIDI: each track's MIDI OUT channel; none: AUTO; TSP_KEY: KEY LINK; none: OWN;
                                               * TSP_SEED: each track's SOURCE, then each one's KEEP; none: OFF, FREE;
@@ -305,9 +308,41 @@ static int tsp_step_pack(uint8_t *b, const step_t *s)
     proj_bits_put(b, &pos, (s->sub >> 2) & 15u, 4u);
     proj_bits_put(b, &pos, s->climb, 4u);
     proj_bits_put(b, &pos, (s->sub >> 6) & 1u, 1u);
+#if TESSERA_MIDI_ONLY
+    proj_bits_put(b, &pos, s->flags & SF_PRE ? 0u : step_cond(s), 4u);   /* (PRE / !PRE: TSP_STEPX's; older firmware: every pass) */
+#else
     proj_bits_put(b, &pos, step_cond(s), 4u);
+#endif
     return 1;
 }
+#if TESSERA_MIDI_ONLY
+/* TSP_STEPX (Tessera MIDI): the steps with PRE / !PRE or RANDOM (core.h SF_PRE, STEP_RND), every track's and pattern's,
+ * each in 3 bytes: track * NPAT + pattern, the step, its bits (1 PRE, 2 !PRE, 4 RANDOM); at most TSP_STEPX_MAX of them,
+ * the part only when one step has one. Older firmware skips it: the steps play plainly (step v2 holds PRE as OFF) */
+#define TSP_STEPX_MAX 512u
+_Static_assert(NTRK * NPAT <= 256u && NSTEP <= 256u, "TSP_STEPX: a step's place in two bytes");
+static uint32_t tsp_stepx_bits(const step_t *s)
+{
+    return (s->flags & SF_PRE ? 1u << (step_cond(s) & 1u) : 0u) | (s->sub & STEP_RND ? 4u : 0u);
+}
+static void tsp_stepx_put(tsp_w_t *w)
+{
+    uint32_t t, b, i, n = 0, x;
+    for (t = 0; t < NTRK; t++) pattern_commit(&trk[t]);
+    for (x = 0; x < 2u; x++) {
+        if (x) { if (!n) return; tsp_begin(w, TSP_STEPX, 1); n = 0; }
+        for (t = 0; t < NTRK; t++)
+            for (b = 0; b < NPAT; b++)
+                for (i = 0; i < NSTEP; i++) {
+                    uint32_t v = tsp_stepx_bits(&pattern_at(t, b)->step[i]);
+                    if (!v || n >= TSP_STEPX_MAX) continue;
+                    n++;
+                    if (x) { tsp_byte(w, t * NPAT + b); tsp_byte(w, i); tsp_byte(w, v); }
+                }
+    }
+    tsp_end(w);
+}
+#endif
 static int tsp_step_unpack(step_t *s, const uint8_t *b)
 {
     uint32_t pos = 0, j, meta, r;
@@ -972,6 +1007,7 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
                 tsp_end(&w);
                 break;
             }
+        tsp_stepx_put(&w);                             /* (the steps' PRE and RANDOM: only when one has one) */
 #endif
 #if TESS_GEN_FIT
         for (t = 0; t < TESSERA_TRACKS; t++)           /* (LANE, RANGE: only when one track has one) */
@@ -1381,6 +1417,25 @@ static const struct { uint8_t id, zero; uint16_t n; uint8_t *a, *b; } TSP_COPY[]
     {TSP_DMAP, 1, PROJ_NTRK, tessera.midi_dmap, 0},
     {TSP_SECPC, 1, 1, &tessera.sec_pc, 0},
 };
+#if TESSERA_MIDI_ONLY
+/* TSP_STEPX back: after every step is in (tsp_restore, XTRK's too); a place or bits no step takes: left out */
+static void tsp_stepx_get(const uint8_t *raw)
+{
+    const uint8_t *p = tsp_seen.at[TSP_STEPX] ? raw + tsp_seen.at[TSP_STEPX] : 0;
+    uint32_t k, n = p && tsp_seen.ver[TSP_STEPX] == 1u ? tsp_seen.len[TSP_STEPX] / 3u : 0u;
+    for (k = 0; k < n; k++, p += 3) {
+        uint32_t t = p[0] / NPAT, b = p[0] % NPAT, i = p[1], v = p[2];
+        step_t *s[2];
+        if (t >= NTRK || i >= NSTEP || v > 7u || (v & 3u) == 3u) continue;
+        s[0] = &pattern_at(t, b)->step[i];
+        s[1] = b == trk[t].pattern ? &trk[t].step[i] : s[0];
+        for (uint32_t j = 0; j < 2u; j++) {
+            if (v & 3u) step_set_condx(s[j], SC_PRE + (v >> 1 & 1u));
+            if (v & 4u) s[j]->sub |= STEP_RND;
+        }
+    }
+}
+#endif
 /* after tsp_valid of raw and project_restore_runtime of its project: the other patterns, the song's and motion's
  * pattern tags, the generators and the cords (none in the record: OFF, none) */
 /* the mods' HOLD and SCALE masks and HOLD's clocks (TSP_MHOLD, TSP_MVCA, TSP_MHCLK; an 8-track build's TSP_MX32 for mods
@@ -1553,6 +1608,9 @@ static void tsp_restore(const uint8_t *raw)
         } else
             xtrk_none();
     }
+#endif
+#if TESSERA_MIDI_ONLY
+    tsp_stepx_get(raw);                                /* (the steps' PRE and RANDOM: over every track's steps, so after XTRK) */
 #endif
 #if TESS_CHOPS
     if (tsp_seen.at[TSP_CHOP])                         /* (CHORD HIT's chops over the stand-ins of the TRACKS part and,

@@ -172,6 +172,8 @@ COND !FIRST	condition not first
 COND !FILL	condition not fill
 CONDITION !FIRST	condition not first
 CONDITION !FILL	condition not fill
+CONDITION PRE	condition previous
+CONDITION !PRE	condition not previous
 MACH	machine
 EP	E P
 PHYS	phys
