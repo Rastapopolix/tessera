@@ -9,8 +9,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tessera · FM-1 firmware</title>
-<meta name="description" content="Tessera, a pocket rabbit hole: generative firmware for the M-Vave FM-1. Thirteen generators, song forms, harmony and modulation on four tracks.">
+<title>Tessera · FM-1 firmware and plugin</title>
+<meta name="description" content="Tessera, a pocket rabbit hole: generative music for the M-Vave FM-1 and your DAW. Tessera Synth and Tessera MIDI are firmware for the FM-1; Cosmati is Tessera as a plugin and standalone app.">
 <meta property="og:title" content="Tessera">
 <meta property="og:description" content="A pocket rabbit hole: generative firmware for the M-Vave FM-1.">
 <meta property="og:image" content="https://rastapopolix.github.io/tessera/media/brand/social-3.5.png">
@@ -108,6 +108,27 @@ nav .links a:hover { color: var(--bg); background: var(--ink); }
 
 section { padding: 64px 0; border-top: 2px dotted var(--line); }
 
+/* the three products: a card each (its track fill along the top), then how they differ */
+.prods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+.prod { position: relative; border: 2px solid var(--line); padding: 26px 20px 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.prod::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: var(--c, var(--p1)); }
+.prod h3 { font-size: 20px; }
+.prod .beta, .compare .beta { font: 12px/1 var(--pixel); border: 1px solid currentColor; padding: 2px 4px 1px; vertical-align: 3px; }
+.prod .ver { color: var(--mid); font: 14px/1.3 var(--pixel); text-transform: uppercase; }
+.prod .screen { padding: 4px; }
+.prod .screen:not(.wide) { max-width: 240px; }
+.prod .screen.wide img { image-rendering: auto; }
+.prod p { margin: 0; font-size: 15px; }
+.prod p.trade { color: var(--mid); }
+.prod .cta { margin-top: auto; padding-top: 4px; }
+h3.choose { margin: 48px 0 16px; font-size: 20px; }
+.scroll { overflow-x: auto; }
+.compare { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 15px; }
+.compare th, .compare td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-bottom: 2px dotted var(--line); }
+.compare thead th { color: var(--ink); font: 16px/1.2 var(--pixel); text-transform: uppercase; font-weight: 400; border-bottom: 2px solid var(--line); }
+.compare tbody th { color: var(--mid); font-weight: 400; width: 16%; }
+.choose-note { color: var(--mid); margin-top: 16px; max-width: 44em; }
+@media (max-width: 860px) { .prods { grid-template-columns: 1fr; } .prod .screen.wide { max-width: 480px; } }
 /* the demo video: square, the firmware's own sound and screens */
 .video { max-width: 720px; margin: 0 auto; border: 2px solid var(--line); padding: 5px; }
 .video video { display: block; width: 100%; height: auto; aspect-ratio: 1; background: var(--bg); }
@@ -214,12 +235,14 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
       TESSERA
     </a>
     <div class="links">
+      <a class="opt" href="#products">Synth</a>
+      <a class="opt" href="#products">MIDI</a>
+      <a class="opt" href="#products">Cosmati</a>
       <a data-h="nav_demo" class="opt" href="#demo">Demo</a>
       <a data-h="nav_generators" class="opt" href="#generators">Generators</a>
       <a data-h="nav_inks" class="opt" href="#inks">Inks</a>
       <a data-h="nav_recipes" class="opt" href="#recipes">Recipes</a>
       <a data-h="nav_install" href="#install">Install</a>
-      <a data-h="nav_plugin" class="opt" href="plugin/">Plugin</a>
       <a data-h="nav_about" class="opt" href="#about">About</a>
       <a class="opt2" href="https://github.com/Rastapopolix/tessera">GitHub</a>
     </div>
@@ -244,12 +267,11 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
       </div>
       <h1>TESSERA</h1>
       <div data-h="hero_tag" class="tag">A pocket rabbit hole</div>
-      <p data-h="hero_lede" class="lede">Generative firmware for the M-Vave FM-1: an instrument for composing through systems. Instead of programming every note, you set up how the music behaves, and it plays: four tracks of written steps or thirteen generators that listen to each other and grow into whole pieces.</p>
+      <p data-h="hero_lede2" class="lede">An instrument for composing through systems. Instead of programming every note, you set up how the music behaves, and it plays: written steps or thirteen generators that listen to each other and grow into whole pieces. On the M-Vave FM-1, or in your DAW.</p>
       <div class="cta">
-        <a data-h="hero_cta1" class="btn main" href="webapp/installer/">Install 3.7.7</a>
+        <a data-h="hero_pick" class="btn main" href="#products">Which one is for me?</a>
         <a data-h="hero_cta2" class="btn" href="webapp/sim/">Try it in your browser</a>
         <a data-h="hero_cta3" class="btn" href="webapp/editor/">Web editor</a>
-        <a data-h="hero_cta4" class="btn" href="manual/">Manual</a>
       </div>
     </div>
     <div class="screens">
@@ -261,6 +283,55 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
     </div>
   </div>
 </div>
+
+<section id="products">
+  <div class="wrap">
+    <header>
+      <div data-h="products_kicker" class="kicker">Pick yours</div>
+      <h2 data-h="products_h2">One Tessera, three ways to play it</h2>
+      <p data-h="products_p1">The same generators, song forms, harmony and mods run in all three. What changes is where Tessera runs and what makes the sound.</p>
+    </header>
+    <div class="prods">
+      <article class="prod" id="synth" style="--c:var(--p1)">
+        <h3>Tessera Synth</h3>
+        <div data-h="prod_fw" class="ver">FM-1 firmware · 3.7.7</div>
+        <div class="screen"><img src="media/gallery/home.png" alt="Tessera Synth's HOME page on the FM-1" loading="lazy"></div>
+        <p data-h="synth_p">Everything in one pocket box: Tessera plays its own sounds on the FM-1, four tracks of FM voices, drums and effects. No computer and no cables, just headphones.</p>
+        <p data-h="synth_trade" class="trade">The trade-off: the FM-1's hardware limits how many voices play at once, and how rich and clean they sound.</p>
+        <div class="cta"><a data-h="install_cardb1" class="btn main" href="webapp/installer/">Install 3.7.7</a> <a data-h="hero_cta4" class="btn" href="manual/">Manual</a></div>
+      </article>
+      <article class="prod" id="midi" style="--c:var(--p2)">
+        <h3>Tessera MIDI <span class="beta">BETA</span></h3>
+        <div data-h="prod_fw_beta" class="ver">FM-1 firmware · beta</div>
+        <div class="screen"><img src="media/gallery/midi_out.png" alt="The MIDI OUT page on the FM-1" loading="lazy"></div>
+        <p data-h="midi_p">The FM-1 as the sequencer at the centre of your setup. Tessera MIDI leaves the sounds out and spends the room on sequencing: 8 tracks, 32 mods, chords on any track with no voice limit, MIDI effects, routing, scenes, grooves, drum lanes, more long form, crow and grid.</p>
+        <p data-h="midi_trade" class="trade">The trade-off: it makes no sound of its own, so it needs synths, drum machines or a modular to play.</p>
+        <div class="cta"><a data-h="midi_btn" class="btn main" href="webapp/installer/">Install the beta</a> <a data-h="hero_cta4" class="btn" href="midi/">Manual</a></div>
+      </article>
+      <article class="prod" id="cosmati" style="--c:var(--p4)">
+        <h3>Cosmati <span class="beta">BETA</span></h3>
+        <div data-h="prod_plugin" class="ver">CLAP · VST3 · AU · standalone app</div>
+        <div class="screen wide"><img src="media/plugin/plugin-expanded.png" alt="Cosmati's EXPANDED window: the FM-1's screen with all eight tracks beside it" loading="lazy"></div>
+        <p data-h="cos_p">The best of both, and more, on your computer: Tessera's own sounds plus engines the FM-1 can't fit (SID, MACRO, PHASE), eight tracks, MIDI out to your other instruments, an output per track, and your DAW's transport and automation. No FM-1 needed.</p>
+        <p data-h="cos_trade" class="trade">The trade-off: it needs a computer, and it is still a public beta.</p>
+        <div class="cta"><a data-h="cos_btn" class="btn main" href="plugin/#download">Download</a> <a data-h="hero_cta4" class="btn" href="cosmati/">Manual</a></div>
+      </article>
+    </div>
+    <h3 data-h="choose_h3" class="choose">Which one is for me?</h3>
+    <div class="scroll"><table class="compare">
+      <thead><tr><th></th><th scope="col">Tessera Synth</th><th scope="col">Tessera MIDI</th><th scope="col">Cosmati</th></tr></thead>
+      <tbody>
+      <tr><th data-h="ch_runs" scope="row">Runs on</th><td>FM-1</td><td>FM-1</td><td data-h="ch_runs_c">Your computer, in a DAW or on its own</td></tr>
+      <tr><th data-h="ch_sound" scope="row">Sound</th><td data-h="ch_sound_s">Its own</td><td data-h="ch_sound_m">Your other gear, over MIDI</td><td data-h="ch_sound_c">Its own, plus SID, MACRO and PHASE</td></tr>
+      <tr><th data-h="ch_tracks" scope="row">Tracks</th><td>4</td><td>8</td><td>8</td></tr>
+      <tr><th data-h="ch_voices" scope="row">Voices</th><td data-h="ch_voices_s">As many as the FM-1 can play</td><td data-h="ch_voices_m">No limit</td><td data-h="ch_voices_c">As many as your computer can play</td></tr>
+      <tr><th data-h="ch_for" scope="row">Choose it if</th><td data-h="ch_for_s">You want one instrument that does it all on its own</td><td data-h="ch_for_m">The FM-1 should drive the rest of your setup</td><td data-h="ch_for_c">You work in a DAW, or want all of it</td></tr>
+      <tr><th data-h="ch_ver" scope="row">Version</th><td>3.7.7</td><td data-h="ch_beta">Beta</td><td data-h="ch_pbeta">Public beta</td></tr>
+      </tbody>
+    </table></div>
+    <p data-h="choose_note" class="choose-note">Tessera Synth and Tessera MIDI are in the same <a href="webapp/installer/">web installer</a> and open each other's projects, so you can switch back and forth.</p>
+  </div>
+</section>
 
 <section id="demo">
   <div class="wrap">
@@ -429,6 +500,7 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
     <header>
       <div data-h="install_kicker" class="kicker">Install</div>
       <h2 data-h="install_h2">From your browser, in a few minutes</h2>
+      <p data-h="install_p3">Installing Cosmati? It is a plugin, not firmware: <a href="plugin/#download">download it here</a>.</p>
       <p data-h="install_p1">No FM-1 to hand? <a href="webapp/sim/">Try the firmware in your browser</a>, running on an on-screen FM-1.</p>
     </header>
     <div class="steps">
@@ -511,8 +583,6 @@ window.HOME_TEXT = {
     nav_install: "Instalar",
     nav_about: "Acerca de",
     hero_tag: "Una madriguera de bolsillo",
-    hero_lede: "Firmware generativo para el M-Vave FM-1: un instrumento para componer a través de sistemas. En lugar de programar cada nota, decides cómo se comporta la música, y ella toca: cuatro pistas de pasos escritos o trece generadores que se escuchan entre sí y crecen hasta formar piezas enteras.",
-    hero_cta1: "Instalar 3.7.7",
     hero_cta2: "Pruébalo en el navegador",
     hero_cta3: "Editor web",
     hero_cta4: "Manual (inglés)",
@@ -606,7 +676,6 @@ window.HOME_TEXT = {
     install_cards4: "Cada página, knob y modo (en inglés).",
     install_cardb8: "Plugin",
     install_cards8: "Cosmati: Tessera en tu DAW: CLAP, VST3 y AU (en inglés). Beta pública.",
-    nav_plugin: "Plugin",
     install_cardb5: "Hoja de referencia",
     install_cards5: "Los botones y combinaciones en una página para imprimir (en inglés).",
     install_cardb6: "Editor web",
@@ -626,6 +695,43 @@ window.HOME_TEXT = {
     loopsPause: "Pausar las pantallas",
     loopsPlay: "Reproducir las pantallas",
     themeDark: "Oscuro",
+    hero_lede2: "Un instrumento para componer a través de sistemas. En lugar de programar cada nota, decides cómo se comporta la música, y ella toca: pasos escritos o trece generadores que se escuchan entre sí y crecen hasta formar piezas enteras. En el M-Vave FM-1 o en tu DAW.",
+    hero_pick: "¿Cuál es para mí?",
+    products_kicker: "Elige el tuyo",
+    products_h2: "Un Tessera, tres formas de tocarlo",
+    products_p1: "Los mismos generadores, formas de canción, armonía y mods funcionan en los tres. Lo que cambia es dónde funciona Tessera y qué produce el sonido.",
+    prod_fw: "Firmware para el FM-1 · 3.7.7",
+    prod_fw_beta: "Firmware para el FM-1 · beta",
+    prod_plugin: "CLAP · VST3 · AU · app independiente",
+    synth_p: "Todo en una caja de bolsillo: Tessera toca sus propios sonidos en el FM-1, cuatro pistas de voces FM, percusión y efectos. Sin ordenador ni cables, solo auriculares.",
+    synth_trade: "A cambio: el hardware del FM-1 limita cuántas voces suenan a la vez, y lo ricas y limpias que suenan.",
+    midi_p: "El FM-1 como el secuenciador en el centro de tu equipo. Tessera MIDI deja fuera los sonidos y dedica el espacio a la secuenciación: 8 pistas, 32 mods, acordes en cualquier pista sin límite de voces, efectos MIDI, enrutamiento, escenas, grooves, carriles de batería, más forma larga, crow y grid.",
+    midi_trade: "A cambio: no produce sonido propio, así que necesita sintetizadores, cajas de ritmos o un modular para tocar.",
+    midi_btn: "Instalar la beta",
+    cos_p: "Lo mejor de los dos, y más, en tu ordenador: los sonidos de Tessera y motores que no caben en el FM-1 (SID, MACRO, PHASE), ocho pistas, salida MIDI a tus otros instrumentos, una salida por pista, y el transporte y la automatización de tu DAW. No necesitas un FM-1.",
+    cos_trade: "A cambio: necesita un ordenador, y todavía es una beta pública.",
+    cos_btn: "Descargar",
+    choose_h3: "¿Cuál es para mí?",
+    ch_runs: "Funciona en",
+    ch_sound: "Sonido",
+    ch_tracks: "Pistas",
+    ch_voices: "Voces",
+    ch_for: "Elígelo si",
+    ch_ver: "Versión",
+    ch_runs_c: "Tu ordenador, en un DAW o por sí solo",
+    ch_sound_s: "Propio",
+    ch_sound_m: "Tus otros equipos, por MIDI",
+    ch_sound_c: "Propio, más SID, MACRO y PHASE",
+    ch_voices_s: "Las que pueda tocar el FM-1",
+    ch_voices_m: "Sin límite",
+    ch_voices_c: "Las que pueda tocar tu ordenador",
+    ch_for_s: "Quieres un solo instrumento que lo haga todo por sí mismo",
+    ch_for_m: "El FM-1 debe controlar el resto de tu equipo",
+    ch_for_c: "Trabajas en un DAW, o lo quieres todo",
+    ch_beta: "Beta",
+    ch_pbeta: "Beta pública",
+    choose_note: "Tessera Synth y Tessera MIDI están en el mismo <a href=\"webapp/installer/\">instalador web</a> y abren los proyectos del otro, así que puedes cambiar entre ellos cuando quieras.",
+    install_p3: "¿Vas a instalar Cosmati? Es un plugin, no un firmware: <a href=\"plugin/#download\">descárgalo aquí</a>.",
   },
   it: {
     new37_kicker: "Novità della 3.7",
@@ -641,8 +747,6 @@ window.HOME_TEXT = {
     nav_install: "Installa",
     nav_about: "Chi sono",
     hero_tag: "Una tana del bianconiglio tascabile",
-    hero_lede: "Firmware generativo per l'M-Vave FM-1: uno strumento per comporre attraverso i sistemi. Invece di programmare ogni nota, stabilisci come si comporta la musica, e lei suona: quattro tracce di passi scritti o tredici generatori che si ascoltano a vicenda e crescono fino a diventare brani interi.",
-    hero_cta1: "Installa 3.7.7",
     hero_cta2: "Provalo nel browser",
     hero_cta3: "Editor web",
     hero_cta4: "Manuale (inglese)",
@@ -736,7 +840,6 @@ window.HOME_TEXT = {
     install_cards4: "Ogni pagina, manopola e modalità (in inglese).",
     install_cardb8: "Plugin",
     install_cards8: "Cosmati: Tessera nella tua DAW: CLAP, VST3 e AU (in inglese). Beta pubblica.",
-    nav_plugin: "Plugin",
     install_cardb5: "Promemoria",
     install_cards5: "I pulsanti e le combinazioni in una pagina da stampare (in inglese).",
     install_cardb6: "Editor web",
@@ -756,6 +859,43 @@ window.HOME_TEXT = {
     loopsPause: "Metti in pausa gli schermi",
     loopsPlay: "Riproduci gli schermi",
     themeDark: "Scuro",
+    hero_lede2: "Uno strumento per comporre attraverso i sistemi. Invece di programmare ogni nota, stabilisci come si comporta la musica, e lei suona: passi scritti o tredici generatori che si ascoltano a vicenda e crescono fino a diventare brani interi. Sull'M-Vave FM-1 o nella tua DAW.",
+    hero_pick: "Quale fa per me?",
+    products_kicker: "Scegli il tuo",
+    products_h2: "Un Tessera, tre modi di suonarlo",
+    products_p1: "Gli stessi generatori, forme dei brani, armonia e mod funzionano in tutti e tre. Cambia dove gira Tessera e che cosa produce il suono.",
+    prod_fw: "Firmware per l'FM-1 · 3.7.7",
+    prod_fw_beta: "Firmware per l'FM-1 · beta",
+    prod_plugin: "CLAP · VST3 · AU · app standalone",
+    synth_p: "Tutto in una scatola tascabile: Tessera suona i propri suoni sull'FM-1, quattro tracce di voci FM, batteria ed effetti. Niente computer né cavi, solo le cuffie.",
+    synth_trade: "In cambio: l'hardware dell'FM-1 limita quante voci suonano insieme, e quanto suonano ricche e pulite.",
+    midi_p: "L'FM-1 come sequencer al centro del tuo setup. Tessera MIDI lascia fuori i suoni e usa lo spazio per il sequencing: 8 tracce, 32 mod, accordi su qualsiasi traccia senza limite di voci, effetti MIDI, routing, scene, groove, corsie di batteria, più forma lunga, crow e grid.",
+    midi_trade: "In cambio: non ha un suono proprio, quindi gli servono synth, drum machine o un modulare da suonare.",
+    midi_btn: "Installa la beta",
+    cos_p: "Il meglio dei due, e di più, sul tuo computer: i suoni di Tessera più motori che nell'FM-1 non entrano (SID, MACRO, PHASE), otto tracce, uscita MIDI verso gli altri strumenti, un'uscita per traccia, e il transport e l'automazione della tua DAW. Non serve un FM-1.",
+    cos_trade: "In cambio: serve un computer, ed è ancora una beta pubblica.",
+    cos_btn: "Scarica",
+    choose_h3: "Quale fa per me?",
+    ch_runs: "Gira su",
+    ch_sound: "Suono",
+    ch_tracks: "Tracce",
+    ch_voices: "Voci",
+    ch_for: "Sceglilo se",
+    ch_ver: "Versione",
+    ch_runs_c: "Il tuo computer, in una DAW o da solo",
+    ch_sound_s: "Il proprio",
+    ch_sound_m: "Gli altri tuoi strumenti, via MIDI",
+    ch_sound_c: "Il proprio, più SID, MACRO e PHASE",
+    ch_voices_s: "Quante l'FM-1 riesce a suonarne",
+    ch_voices_m: "Nessun limite",
+    ch_voices_c: "Quante il tuo computer riesce a suonarne",
+    ch_for_s: "Vuoi un solo strumento che faccia tutto da sé",
+    ch_for_m: "L'FM-1 deve pilotare il resto del tuo setup",
+    ch_for_c: "Lavori in una DAW, o vuoi tutto",
+    ch_beta: "Beta",
+    ch_pbeta: "Beta pubblica",
+    choose_note: "Tessera Synth e Tessera MIDI sono nello stesso <a href=\"webapp/installer/\">installer web</a> e aprono l'uno i progetti dell'altro, così puoi passare dall'uno all'altro quando vuoi.",
+    install_p3: "Vuoi installare Cosmati? È un plugin, non un firmware: <a href=\"plugin/#download\">scaricalo qui</a>.",
   },
   de: {
     new37_kicker: "Neu in 3.7",
@@ -771,8 +911,6 @@ window.HOME_TEXT = {
     nav_install: "Installieren",
     nav_about: "Über",
     hero_tag: "Ein Kaninchenbau für die Tasche",
-    hero_lede: "Generative Firmware für das M-Vave FM-1: ein Instrument, um mit Systemen zu komponieren. Statt jede Note zu programmieren, legst du fest, wie sich die Musik verhält, und sie spielt: vier Spuren aus geschriebenen Steps oder dreizehn Generatoren, die einander zuhören und zu ganzen Stücken wachsen.",
-    hero_cta1: "3.7.7 installieren",
     hero_cta2: "Im Browser ausprobieren",
     hero_cta3: "Web-Editor",
     hero_cta4: "Handbuch (englisch)",
@@ -866,7 +1004,6 @@ window.HOME_TEXT = {
     install_cards4: "Jede Seite, jeder Regler, jeder Modus (englisch).",
     install_cardb8: "Plugin",
     install_cards8: "Cosmati: Tessera in deiner DAW: CLAP, VST3 und AU (englisch). Öffentliche Beta.",
-    nav_plugin: "Plugin",
     install_cardb5: "Spickzettel",
     install_cards5: "Die Tasten und Kombinationen auf einer druckbaren Seite (englisch).",
     install_cardb6: "Web-Editor",
@@ -886,6 +1023,43 @@ window.HOME_TEXT = {
     loopsPause: "Bildschirme anhalten",
     loopsPlay: "Bildschirme abspielen",
     themeDark: "Dunkel",
+    hero_lede2: "Ein Instrument, um mit Systemen zu komponieren. Statt jede Note zu programmieren, legst du fest, wie sich die Musik verhält, und sie spielt: geschriebene Steps oder dreizehn Generatoren, die einander zuhören und zu ganzen Stücken wachsen. Auf dem M-Vave FM-1 oder in deiner DAW.",
+    hero_pick: "Welches passt zu mir?",
+    products_kicker: "Wähle deins",
+    products_h2: "Ein Tessera, drei Arten, es zu spielen",
+    products_p1: "Dieselben Generatoren, Songformen, Harmonie und Mods laufen in allen dreien. Anders ist, wo Tessera läuft und was den Klang erzeugt.",
+    prod_fw: "Firmware für das FM-1 · 3.7.7",
+    prod_fw_beta: "Firmware für das FM-1 · Beta",
+    prod_plugin: "CLAP · VST3 · AU · Standalone-App",
+    synth_p: "Alles in einer Kiste für die Hosentasche: Tessera spielt auf dem FM-1 eigene Klänge, vier Spuren mit FM-Stimmen, Drums und Effekten. Kein Computer, keine Kabel, nur Kopfhörer.",
+    synth_trade: "Der Preis dafür: Die Hardware des FM-1 begrenzt, wie viele Stimmen gleichzeitig spielen und wie voll und sauber sie klingen.",
+    midi_p: "Das FM-1 als Sequencer in der Mitte deines Setups. Tessera MIDI lässt die Klänge weg und nutzt den Platz fürs Sequencing: 8 Spuren, 32 Mods, Akkorde auf jeder Spur ohne Stimmenlimit, MIDI-Effekte, Routing, Szenen, Grooves, Drum-Lanes, mehr Langform, crow und grid.",
+    midi_trade: "Der Preis dafür: Es klingt nicht selbst, es braucht also Synths, Drumcomputer oder ein Modularsystem zum Spielen.",
+    midi_btn: "Die Beta installieren",
+    cos_p: "Das Beste aus beiden, und mehr, auf deinem Computer: Tesseras eigene Klänge plus Engines, die nicht ins FM-1 passen (SID, MACRO, PHASE), acht Spuren, MIDI-Out zu deinen anderen Instrumenten, ein Ausgang pro Spur und Transport und Automation deiner DAW. Kein FM-1 nötig.",
+    cos_trade: "Der Preis dafür: Es braucht einen Computer und ist noch eine öffentliche Beta.",
+    cos_btn: "Herunterladen",
+    choose_h3: "Welches passt zu mir?",
+    ch_runs: "Läuft auf",
+    ch_sound: "Klang",
+    ch_tracks: "Spuren",
+    ch_voices: "Stimmen",
+    ch_for: "Nimm es, wenn",
+    ch_ver: "Version",
+    ch_runs_c: "Deinem Computer, in einer DAW oder für sich",
+    ch_sound_s: "Eigener",
+    ch_sound_m: "Deine anderen Geräte, über MIDI",
+    ch_sound_c: "Eigener, plus SID, MACRO und PHASE",
+    ch_voices_s: "So viele, wie das FM-1 schafft",
+    ch_voices_m: "Kein Limit",
+    ch_voices_c: "So viele, wie dein Computer schafft",
+    ch_for_s: "Du ein Instrument willst, das alles allein macht",
+    ch_for_m: "Das FM-1 den Rest deines Setups steuern soll",
+    ch_for_c: "Du in einer DAW arbeitest oder alles willst",
+    ch_beta: "Beta",
+    ch_pbeta: "Öffentliche Beta",
+    choose_note: "Tessera Synth und Tessera MIDI sind im selben <a href=\"webapp/installer/\">Web-Installer</a> und öffnen gegenseitig ihre Projekte, du kannst also jederzeit wechseln.",
+    install_p3: "Du willst Cosmati installieren? Es ist ein Plugin, keine Firmware: <a href=\"plugin/#download\">hier herunterladen</a>.",
   },
   fr: {
     new37_kicker: "Nouveau en 3.7",
@@ -901,8 +1075,6 @@ window.HOME_TEXT = {
     nav_install: "Installer",
     nav_about: "À propos",
     hero_tag: "Un terrier de lapin de poche",
-    hero_lede: "Un firmware génératif pour le M-Vave FM-1 : un instrument pour composer à travers des systèmes. Au lieu de programmer chaque note, vous réglez la façon dont la musique se comporte, et elle joue : quatre pistes de pas écrits ou treize générateurs qui s'écoutent les uns les autres et deviennent des morceaux entiers.",
-    hero_cta1: "Installer 3.7.7",
     hero_cta2: "Essayer dans le navigateur",
     hero_cta3: "Éditeur web",
     hero_cta4: "Manuel (anglais)",
@@ -996,7 +1168,6 @@ window.HOME_TEXT = {
     install_cards4: "Chaque page, bouton et mode (en anglais).",
     install_cardb8: "Plugin",
     install_cards8: "Cosmati : Tessera dans votre DAW : CLAP, VST3 et AU (en anglais). Bêta publique.",
-    nav_plugin: "Plugin",
     install_cardb5: "Aide-mémoire",
     install_cards5: "Les boutons et combinaisons sur une page à imprimer (en anglais).",
     install_cardb6: "Éditeur web",
@@ -1016,6 +1187,43 @@ window.HOME_TEXT = {
     loopsPause: "Mettre les écrans en pause",
     loopsPlay: "Lire les écrans",
     themeDark: "Sombre",
+    hero_lede2: "Un instrument pour composer à travers des systèmes. Au lieu de programmer chaque note, vous décidez comment la musique se comporte, et elle joue : des pas écrits ou treize générateurs qui s'écoutent et grandissent jusqu'à former des morceaux entiers. Sur le M-Vave FM-1, ou dans votre DAW.",
+    hero_pick: "Lequel est fait pour moi ?",
+    products_kicker: "Choisissez le vôtre",
+    products_h2: "Un Tessera, trois façons d'en jouer",
+    products_p1: "Les mêmes générateurs, formes de morceau, harmonie et mods tournent dans les trois. Ce qui change, c'est où Tessera tourne et ce qui produit le son.",
+    prod_fw: "Firmware pour le FM-1 · 3.7.7",
+    prod_fw_beta: "Firmware pour le FM-1 · bêta",
+    prod_plugin: "CLAP · VST3 · AU · app autonome",
+    synth_p: "Tout dans une boîte de poche : Tessera joue ses propres sons sur le FM-1, quatre pistes de voix FM, de batterie et d'effets. Ni ordinateur ni câbles, juste un casque.",
+    synth_trade: "En contrepartie : le matériel du FM-1 limite le nombre de voix jouées à la fois, et leur richesse et leur netteté.",
+    midi_p: "Le FM-1 comme séquenceur au centre de votre installation. Tessera MIDI laisse les sons de côté et consacre la place au séquençage : 8 pistes, 32 mods, des accords sur n'importe quelle piste sans limite de voix, effets MIDI, routage, scènes, grooves, couloirs de batterie, plus de forme longue, crow et grid.",
+    midi_trade: "En contrepartie : il ne produit aucun son lui-même, il lui faut donc des synthés, des boîtes à rythmes ou un modulaire à faire jouer.",
+    midi_btn: "Installer la bêta",
+    cos_p: "Le meilleur des deux, et plus, sur votre ordinateur : les sons de Tessera et des moteurs qui ne tiennent pas dans le FM-1 (SID, MACRO, PHASE), huit pistes, une sortie MIDI vers vos autres instruments, une sortie par piste, et le transport et l'automation de votre DAW. Pas besoin de FM-1.",
+    cos_trade: "En contrepartie : il faut un ordinateur, et c'est encore une bêta publique.",
+    cos_btn: "Télécharger",
+    choose_h3: "Lequel est fait pour moi ?",
+    ch_runs: "Tourne sur",
+    ch_sound: "Son",
+    ch_tracks: "Pistes",
+    ch_voices: "Voix",
+    ch_for: "Choisissez-le si",
+    ch_ver: "Version",
+    ch_runs_c: "Votre ordinateur, dans une DAW ou seul",
+    ch_sound_s: "Le sien",
+    ch_sound_m: "Vos autres machines, en MIDI",
+    ch_sound_c: "Le sien, plus SID, MACRO et PHASE",
+    ch_voices_s: "Autant que le FM-1 peut en jouer",
+    ch_voices_m: "Sans limite",
+    ch_voices_c: "Autant que votre ordinateur peut en jouer",
+    ch_for_s: "Vous voulez un seul instrument qui fait tout lui-même",
+    ch_for_m: "Le FM-1 doit piloter le reste de votre installation",
+    ch_for_c: "Vous travaillez dans une DAW, ou voulez tout",
+    ch_beta: "Bêta",
+    ch_pbeta: "Bêta publique",
+    choose_note: "Tessera Synth et Tessera MIDI sont dans le même <a href=\"webapp/installer/\">installateur web</a> et ouvrent les projets l'un de l'autre : vous pouvez passer de l'un à l'autre quand vous voulez.",
+    install_p3: "Vous installez Cosmati ? C'est un plugin, pas un firmware : <a href=\"plugin/#download\">téléchargez-le ici</a>.",
   },
   pt: {
     new37_kicker: "Novo na 3.7",
@@ -1031,8 +1239,6 @@ window.HOME_TEXT = {
     nav_install: "Instalar",
     nav_about: "Sobre",
     hero_tag: "Uma toca de coelho de bolso",
-    hero_lede: "Firmware generativo para o M-Vave FM-1: um instrumento para compor por meio de sistemas. Em vez de programar cada nota, você define como a música se comporta, e ela toca: quatro trilhas de passos escritos ou treze geradores que escutam uns aos outros e crescem até virar peças inteiras.",
-    hero_cta1: "Instalar 3.7.7",
     hero_cta2: "Experimente no navegador",
     hero_cta3: "Editor web",
     hero_cta4: "Manual (inglês)",
@@ -1126,7 +1332,6 @@ window.HOME_TEXT = {
     install_cards4: "Cada página, knob e modo (em inglês).",
     install_cardb8: "Plugin",
     install_cards8: "Cosmati: Tessera na sua DAW: CLAP, VST3 e AU (em inglês). Beta pública.",
-    nav_plugin: "Plugin",
     install_cardb5: "Folha de consulta",
     install_cards5: "Os botões e combinações numa página para imprimir (em inglês).",
     install_cardb6: "Editor web",
@@ -1146,6 +1351,43 @@ window.HOME_TEXT = {
     loopsPause: "Pausar as telas",
     loopsPlay: "Reproduzir as telas",
     themeDark: "Escuro",
+    hero_lede2: "Um instrumento para compor por meio de sistemas. Em vez de programar cada nota, você define como a música se comporta, e ela toca: passos escritos ou treze geradores que se escutam e crescem até virar peças inteiras. No M-Vave FM-1 ou na sua DAW.",
+    hero_pick: "Qual é para mim?",
+    products_kicker: "Escolha o seu",
+    products_h2: "Um Tessera, três jeitos de tocar",
+    products_p1: "Os mesmos geradores, formas de música, harmonia e mods rodam nos três. O que muda é onde o Tessera roda e o que faz o som.",
+    prod_fw: "Firmware para o FM-1 · 3.7.7",
+    prod_fw_beta: "Firmware para o FM-1 · beta",
+    prod_plugin: "CLAP · VST3 · AU · app independente",
+    synth_p: "Tudo numa caixa de bolso: o Tessera toca os próprios sons no FM-1, quatro faixas de vozes FM, bateria e efeitos. Sem computador e sem cabos, só fones de ouvido.",
+    synth_trade: "Em troca: o hardware do FM-1 limita quantas vozes tocam ao mesmo tempo, e quão ricas e limpas elas soam.",
+    midi_p: "O FM-1 como o sequenciador no centro do seu setup. O Tessera MIDI deixa os sons de fora e usa o espaço para o sequenciamento: 8 faixas, 32 mods, acordes em qualquer faixa sem limite de vozes, efeitos MIDI, roteamento, cenas, grooves, trilhas de bateria, mais forma longa, crow e grid.",
+    midi_trade: "Em troca: ele não tem som próprio, então precisa de sintetizadores, baterias eletrônicas ou um modular para tocar.",
+    midi_btn: "Instalar a beta",
+    cos_p: "O melhor dos dois, e mais, no seu computador: os sons do Tessera e motores que não cabem no FM-1 (SID, MACRO, PHASE), oito faixas, saída MIDI para seus outros instrumentos, uma saída por faixa, e o transporte e a automação da sua DAW. Não precisa de um FM-1.",
+    cos_trade: "Em troca: precisa de um computador, e ainda é uma beta pública.",
+    cos_btn: "Baixar",
+    choose_h3: "Qual é para mim?",
+    ch_runs: "Roda em",
+    ch_sound: "Som",
+    ch_tracks: "Faixas",
+    ch_voices: "Vozes",
+    ch_for: "Escolha se",
+    ch_ver: "Versão",
+    ch_runs_c: "Seu computador, numa DAW ou sozinho",
+    ch_sound_s: "Próprio",
+    ch_sound_m: "Seus outros equipamentos, por MIDI",
+    ch_sound_c: "Próprio, mais SID, MACRO e PHASE",
+    ch_voices_s: "Quantas o FM-1 conseguir tocar",
+    ch_voices_m: "Sem limite",
+    ch_voices_c: "Quantas o seu computador conseguir tocar",
+    ch_for_s: "Você quer um só instrumento que faça tudo sozinho",
+    ch_for_m: "O FM-1 deve comandar o resto do seu setup",
+    ch_for_c: "Você trabalha numa DAW, ou quer tudo",
+    ch_beta: "Beta",
+    ch_pbeta: "Beta pública",
+    choose_note: "O Tessera Synth e o Tessera MIDI estão no mesmo <a href=\"webapp/installer/\">instalador web</a> e abrem os projetos um do outro, então você pode trocar quando quiser.",
+    install_p3: "Vai instalar o Cosmati? Ele é um plugin, não um firmware: <a href=\"plugin/#download\">baixe aqui</a>.",
   },
   ko: {
     new37_kicker: "3.7의 새 기능",
@@ -1161,8 +1403,6 @@ window.HOME_TEXT = {
     nav_install: "설치",
     nav_about: "소개",
     hero_tag: "주머니 속 토끼굴",
-    hero_lede: "M-Vave FM-1을 위한 제너러티브 펌웨어: 시스템으로 작곡하는 악기입니다. 음 하나하나를 프로그래밍하는 대신 음악이 어떻게 움직일지 정해 두면, 음악이 스스로 연주합니다. 직접 쓴 스텝으로 된 네 개의 트랙, 또는 서로의 소리를 듣고 한 곡으로 자라나는 열세 가지 제너레이터로요.",
-    hero_cta1: "3.7.7 설치",
     hero_cta2: "브라우저에서 체험하기",
     hero_cta3: "웹 에디터",
     hero_cta4: "매뉴얼 (영어)",
@@ -1256,7 +1496,6 @@ window.HOME_TEXT = {
     install_cards4: "모든 페이지, 노브, 모드 (영어).",
     install_cardb8: "플러그인",
     install_cards8: "Cosmati, DAW 안의 Tessera: CLAP, VST3, AU (영어). 공개 베타.",
-    nav_plugin: "플러그인",
     install_cardb5: "치트시트",
     install_cards5: "버튼과 조합을 한 장에 담은 인쇄용 페이지 (영어).",
     install_cardb6: "웹 에디터",
@@ -1276,6 +1515,43 @@ window.HOME_TEXT = {
     loopsPause: "화면 일시정지",
     loopsPlay: "화면 재생",
     themeDark: "어둡게",
+    hero_lede2: "시스템으로 작곡하는 악기입니다. 음 하나하나를 프로그래밍하는 대신 음악이 어떻게 움직일지 정하면, 음악이 스스로 연주합니다. 직접 쓴 스텝이나, 서로 귀 기울이며 하나의 곡으로 자라나는 13개의 제너레이터로요. M-Vave FM-1에서, 또는 DAW 안에서.",
+    hero_pick: "나에게 맞는 것은?",
+    products_kicker: "골라 보세요",
+    products_h2: "하나의 Tessera, 연주하는 세 가지 방법",
+    products_p1: "같은 제너레이터, 곡 형식, 화성, 모드가 셋 모두에서 돌아갑니다. 다른 점은 Tessera가 어디서 돌아가고, 무엇이 소리를 내는가입니다.",
+    prod_fw: "FM-1 펌웨어 · 3.7.7",
+    prod_fw_beta: "FM-1 펌웨어 · 베타",
+    prod_plugin: "CLAP · VST3 · AU · 독립 실행 앱",
+    synth_p: "주머니 속 상자 하나에 모든 것을: Tessera가 FM-1에서 자체 사운드를 연주합니다. FM 보이스, 드럼, 이펙트로 된 네 개의 트랙. 컴퓨터도 케이블도 필요 없이 헤드폰만 있으면 됩니다.",
+    synth_trade: "대신: FM-1의 하드웨어가 동시에 울리는 보이스 수와 소리의 풍부함과 깨끗함을 제한합니다.",
+    midi_p: "FM-1을 셋업의 중심에 있는 시퀀서로. Tessera MIDI는 사운드를 빼고 그 공간을 시퀀싱에 씁니다. 8개 트랙, 32개 모드, 보이스 제한 없이 어느 트랙에서나 코드, MIDI 이펙트, 라우팅, 씬, 그루브, 드럼 레인, 더 많은 롱폼, crow와 grid.",
+    midi_trade: "대신: 자체 소리가 없어서 연주할 신스, 드럼 머신, 모듈러가 필요합니다.",
+    midi_btn: "베타 설치",
+    cos_p: "둘의 장점에 더해, 컴퓨터에서: Tessera의 자체 사운드와 FM-1에는 들어가지 않는 엔진(SID, MACRO, PHASE), 여덟 개 트랙, 다른 악기로 보내는 MIDI 출력, 트랙별 출력, DAW의 트랜스포트와 오토메이션. FM-1이 없어도 됩니다.",
+    cos_trade: "대신: 컴퓨터가 필요하고, 아직 공개 베타입니다.",
+    cos_btn: "다운로드",
+    choose_h3: "나에게 맞는 것은?",
+    ch_runs: "실행 환경",
+    ch_sound: "소리",
+    ch_tracks: "트랙",
+    ch_voices: "보이스",
+    ch_for: "이럴 때 고르세요",
+    ch_ver: "버전",
+    ch_runs_c: "컴퓨터, DAW 안에서 또는 단독으로",
+    ch_sound_s: "자체 사운드",
+    ch_sound_m: "다른 장비, MIDI로",
+    ch_sound_c: "자체 사운드, 그리고 SID, MACRO, PHASE",
+    ch_voices_s: "FM-1이 연주할 수 있는 만큼",
+    ch_voices_m: "제한 없음",
+    ch_voices_c: "컴퓨터가 연주할 수 있는 만큼",
+    ch_for_s: "혼자서 모든 걸 하는 악기 하나를 원할 때",
+    ch_for_m: "FM-1로 나머지 셋업을 움직이고 싶을 때",
+    ch_for_c: "DAW에서 작업하거나, 전부 원할 때",
+    ch_beta: "베타",
+    ch_pbeta: "공개 베타",
+    choose_note: "Tessera Synth와 Tessera MIDI는 같은 <a href=\"webapp/installer/\">웹 설치 프로그램</a>에 있고 서로의 프로젝트를 열 수 있어서, 언제든 오갈 수 있습니다.",
+    install_p3: "Cosmati를 설치하나요? 펌웨어가 아니라 플러그인입니다: <a href=\"plugin/#download\">여기서 다운로드</a>하세요.",
   },
   ja: {
     new37_kicker: "3.7 の新機能",
@@ -1291,8 +1567,6 @@ window.HOME_TEXT = {
     nav_install: "インストール",
     nav_about: "紹介",
     hero_tag: "ポケットの中のウサギの穴",
-    hero_lede: "M-Vave FM-1 のためのジェネラティブ・ファームウェア。システムで作曲するための楽器です。音をひとつずつプログラムする代わりに、音楽のふるまいを決めておけば、あとは音楽が演奏します。書き込んだステップの4トラック、あるいは互いに耳を傾けながら一曲へと育つ13のジェネレーターで。",
-    hero_cta1: "3.7.7 をインストール",
     hero_cta2: "ブラウザで試す",
     hero_cta3: "Webエディター",
     hero_cta4: "マニュアル（英語）",
@@ -1386,7 +1660,6 @@ window.HOME_TEXT = {
     install_cards4: "すべてのページ、ノブ、モード（英語）。",
     install_cardb8: "プラグイン",
     install_cards8: "Cosmati、DAW の中の Tessera：CLAP、VST3、AU（英語）。公開ベータ版。",
-    nav_plugin: "プラグイン",
     install_cardb5: "チートシート",
     install_cards5: "ボタンと組み合わせを1枚にまとめた印刷用ページ（英語）。",
     install_cardb6: "Webエディター",
@@ -1406,6 +1679,43 @@ window.HOME_TEXT = {
     loopsPause: "画面を一時停止",
     loopsPlay: "画面を再生",
     themeDark: "ダーク",
+    hero_lede2: "システムで作曲する楽器です。音をひとつずつプログラムする代わりに、音楽のふるまいを決めれば、あとは音楽が演奏します。書いたステップや、互いに耳を傾けて一曲に育っていく 13 のジェネレーターで。M-Vave FM-1 でも、DAW の中でも。",
+    hero_pick: "どれが自分向き？",
+    products_kicker: "選んでください",
+    products_h2: "ひとつの Tessera、三つの弾き方",
+    products_p1: "同じジェネレーター、曲の形式、ハーモニー、モッドが三つすべてで動きます。違うのは、Tessera がどこで動き、何が音を出すかです。",
+    prod_fw: "FM-1 用ファームウェア · 3.7.7",
+    prod_fw_beta: "FM-1 用ファームウェア · ベータ",
+    prod_plugin: "CLAP · VST3 · AU · スタンドアロンアプリ",
+    synth_p: "ポケットサイズの箱ひとつにすべてを。Tessera が FM-1 で自分の音を鳴らします。FM ボイス、ドラム、エフェクトの 4 トラック。コンピューターもケーブルもいらず、ヘッドホンだけで。",
+    synth_trade: "その代わり、FM-1 のハードウェアが、同時に鳴るボイスの数と、音の豊かさやクリアさを制限します。",
+    midi_p: "FM-1 をセットアップの中心のシーケンサーに。Tessera MIDI は音源を外し、その空きをシーケンスに使います。8 トラック、32 のモッド、ボイス数の制限なしでどのトラックでも和音、MIDI エフェクト、ルーティング、シーン、グルーヴ、ドラムレーン、さらに広がったロングフォーム、crow と grid。",
+    midi_trade: "その代わり、自分では音を出さないので、鳴らすシンセやドラムマシン、モジュラーが必要です。",
+    midi_btn: "ベータをインストール",
+    cos_p: "両方のいいところを、さらに多く、コンピューターで。Tessera の音に加えて FM-1 には入らないエンジン（SID、MACRO、PHASE）、8 トラック、ほかの楽器への MIDI 出力、トラックごとの出力、DAW のトランスポートとオートメーション。FM-1 は不要です。",
+    cos_trade: "その代わり、コンピューターが必要で、まだパブリックベータです。",
+    cos_btn: "ダウンロード",
+    choose_h3: "どれが自分向き？",
+    ch_runs: "動く場所",
+    ch_sound: "音",
+    ch_tracks: "トラック",
+    ch_voices: "ボイス",
+    ch_for: "こんな人に",
+    ch_ver: "バージョン",
+    ch_runs_c: "コンピューター（DAW の中でも単体でも）",
+    ch_sound_s: "自前の音",
+    ch_sound_m: "ほかの機材を MIDI で",
+    ch_sound_c: "自前の音に加えて SID、MACRO、PHASE",
+    ch_voices_s: "FM-1 が鳴らせるだけ",
+    ch_voices_m: "制限なし",
+    ch_voices_c: "コンピューターが鳴らせるだけ",
+    ch_for_s: "それだけで全部こなす楽器がひとつ欲しい",
+    ch_for_m: "FM-1 でほかのセットアップを動かしたい",
+    ch_for_c: "DAW で作業する、または全部欲しい",
+    ch_beta: "ベータ",
+    ch_pbeta: "パブリックベータ",
+    choose_note: "Tessera Synth と Tessera MIDI は同じ<a href=\"webapp/installer/\">ウェブインストーラー</a>にあり、互いのプロジェクトを開けるので、いつでも行き来できます。",
+    install_p3: "Cosmati をインストールしますか？ファームウェアではなくプラグインです。<a href=\"plugin/#download\">ここからダウンロード</a>してください。",
   },
 };
 </script>
