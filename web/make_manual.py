@@ -28,14 +28,51 @@ from markdown_it import MarkdownIt
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 REPO = "https://github.com/Rastapopolix/tessera/blob/HEAD/"
-PAGES = {"MANUAL.md": "manual", "GETTING_STARTED.md": "start", "PLUGIN.md": "plugin", "COSMATI.md": "cosmati"}
+PAGES = {"MANUAL.md": "manual", "GETTING_STARTED.md": "start", "MIDI.md": "midi", "PLUGIN.md": "plugin", "COSMATI.md": "cosmati"}
 # CommonMark, as GitHub reads it (a list item's lines indented by two, raw HTML kept), with its tables
 MD = MarkdownIt("commonmark", {"html": True}).enable("table")
 PDF_SRC = "docs/manual/tessera-manual.pdf"          # the manual as a PDF (tools/gen_manual_pdf.py)
 PDF_NAME = "tessera-manual.pdf"
 COSMATI_PDF_SRC, COSMATI_PDF_NAME = "docs/manual/cosmati-manual.pdf", "cosmati-manual.pdf"
 COSMATI_SHEET_SRC, COSMATI_SHEET_NAME = "docs/cheatsheet/cosmati-cheatsheet.pdf", "cosmati-cheatsheet.pdf"                     # its name on the site, next to the manual's page
-TITLES = {"manual": "Tessera manual", "start": "Getting started with Tessera", "plugin": "Cosmati: Tessera as a plugin", "cosmati": "The Cosmati manual"}
+TITLES = {"manual": "Tessera Synth manual", "midi": "The Tessera MIDI manual", "start": "Getting started with Tessera", "plugin": "Cosmati: Tessera as a plugin", "cosmati": "The Cosmati manual"}
+
+
+# The header: three products, each with its own row of pages. Row one picks the product (and holds the tools all three
+# share); row two lists that product's pages and downloads. A page's product also names it above its title (TAGS).
+PRODUCT = {"start": "synth", "manual": "synth", "midi": "midi", "plugin": "cosmati", "cosmati": "cosmati"}
+PRODUCTS = [("synth", "SYNTH", "../manual/", "Tessera Synth: the firmware with its own sounds"),
+            ("midi", "MIDI", "../midi/", "Tessera MIDI: the firmware as a sequencer for your other gear"),
+            ("cosmati", "COSMATI", "../cosmati/", "Cosmati: Tessera as a plugin and standalone app")]
+ROW = {  # (label, link, the page it is, or "dl" for a download, title)
+    "synth": [("START", "../start/", "start", "Getting started: your first half hour"),
+              ("MANUAL", "../manual/", "manual", "Every page, knob and setting"),
+              ("PDF", "../manual/tessera-manual.pdf", "dl", "The whole manual as a PDF, to print or read offline"),
+              ("SHEET", REPO + "docs/cheatsheet/tessera-cheatsheet.pdf", "", "The buttons and combinations on one printable page"),
+              ("RECIPES", REPO + "RECIPES.md", "", "Patches to try, step by step")],
+    "midi": [("MANUAL", "../midi/", "midi", "What Tessera MIDI adds and leaves out"),
+             ("SYNTH MANUAL", "../manual/", "", "Everything else works as the Tessera Synth manual describes")],
+    "cosmati": [("START", "../plugin/", "plugin", "Download and install Cosmati"),
+                ("MANUAL", "../cosmati/", "cosmati", "The window, the mouse, the keyboard and the DAW"),
+                ("PDF", "../cosmati/cosmati-manual.pdf", "dl", "The Cosmati manual as a PDF"),
+                ("SHEET", "../cosmati/cosmati-cheatsheet.pdf", "dl", "Cosmati's mouse, keys and sections on two printable pages")],
+}
+TAGS = {"synth": "TESSERA SYNTH · FIRMWARE FOR THE FM-1, WITH ITS OWN SOUNDS",
+        "midi": "TESSERA MIDI · FM-1 FIRMWARE FOR YOUR OTHER GEAR · BETA",
+        "cosmati": "COSMATI · TESSERA AS A CLAP, VST3 AND AU PLUGIN AND A STANDALONE APP"}
+
+
+def header_links(page):
+    """row one's product tabs and row two's pages, for the site page `page`"""
+    prod = PRODUCT[page]
+    tabs = "".join(f'<a class="tab" href="{href}" title="{html.escape(t)}"' + (' aria-current="true"' if p == prod else "") + f">{label}</a>"
+                   for p, label, href, t in PRODUCTS)
+    row = "".join(f'<a href="{href}" title="{html.escape(t)}"' + (' aria-current="page"' if kind == page else " download" if kind == "dl" else "")
+                  + f">{label}</a>" for label, href, kind, t in ROW[prod])
+    return tabs, row, dict(PRODUCTS_NAMES)[prod]
+
+
+PRODUCTS_NAMES = [("synth", "Tessera Synth"), ("midi", "Tessera MIDI"), ("cosmati", "Cosmati")]
 
 
 def slug(text, seen):
@@ -247,9 +284,18 @@ a:hover {{ background: var(--ink); color: var(--bg); text-decoration: none; }}
 .skip {{ position: absolute; left: 8px; top: -60px; z-index: 5; padding: 6px 10px; background: var(--ink); color: var(--bg); font: 16px/1 var(--pixel); }}
 .skip:focus {{ top: 8px; }}
 .sr {{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }}
-header {{ position: sticky; top: 0; z-index: 3; display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
-  padding: 10px 16px; background: var(--bg); border-bottom: 1px solid var(--line); font: 16px/1 var(--pixel); }}
-header .home {{ color: var(--ink); text-decoration: none; margin-right: auto; font-size: 20px; display: inline-flex;
+:root {{ --hh: 83px; }}  /* the header's height: the sidebar sits below it */
+header {{ position: sticky; top: 0; z-index: 3; background: var(--bg); border-bottom: 1px solid var(--line); font: 16px/1 var(--pixel); }}
+header .row {{ display: flex; gap: 14px; align-items: center; padding: 10px 16px; }}
+header .products {{ display: flex; gap: 8px; margin-right: auto; }}
+header a.tab {{ border: 1px solid var(--mid); padding: 3px 8px 2px; }}
+header a.tab[aria-current] {{ border-color: var(--ink); }}
+header .pages {{ padding: 6px 16px 7px; border-top: 1px solid var(--line); white-space: nowrap; font-size: 15px; }}
+header .pages nav {{ display: flex; gap: 22px; flex: 1 1 auto; min-width: 0; overflow-x: auto; }}
+header .pages .contents {{ flex: none; }}
+main .tag {{ margin: 28px 0 0; color: var(--dim); font: 14px/1.3 var(--pixel); }}
+main .tag + h1 {{ margin-top: 8px; }}
+header .home {{ color: var(--ink); text-decoration: none; font-size: 20px; display: inline-flex;
   align-items: center; gap: 10px; }}
 header .home svg {{ width: 22px; height: 22px; flex: none; }}
 header a {{ color: var(--mid); text-decoration: none; padding: 3px 4px 2px; }}
@@ -259,9 +305,10 @@ header a[aria-current] {{ color: var(--bg); background: var(--ink); }}
 .theme {{ display: inline-flex; align-items: center; gap: 6px; }}
 .theme svg {{ width: 15px; height: 15px; flex: none; }}
 @media (max-width: 600px) {{ .theme-word {{ display: none; }} }}
+@media (max-width: 980px) {{ header .wide {{ display: none; }} }}
 .contents {{ display: none; }}
 .layout {{ display: grid; grid-template-columns: 300px minmax(0, 1fr); max-width: 1240px; margin: 0 auto; }}
-nav.side {{ position: sticky; top: 49px; align-self: start; max-height: calc(100vh - 49px); overflow: auto; padding: 16px 12px 40px 16px;
+nav.side {{ position: sticky; top: var(--hh); align-self: start; max-height: calc(100vh - var(--hh)); overflow: auto; padding: 16px 12px 40px 16px;
   border-right: 1px solid var(--line); font-size: 14px; line-height: 1.4; }}
 nav.side input {{ width: 100%; font: inherit; color: var(--text); background: var(--surf); border: 1px solid var(--line); padding: 6px 8px; margin-bottom: 12px; }}
 .toc, .toc ol {{ list-style: none; margin: 0; padding: 0; }}
@@ -327,7 +374,7 @@ main .downloads p {{ color: var(--mid); }}
 @media (max-width: 900px) {{
   .layout {{ display: block; }}
   .contents {{ display: inline-block; }}
-  nav.side {{ display: none; position: fixed; top: 49px; left: 0; right: 0; bottom: 0; max-height: none; z-index: 2; background: var(--bg); border: 0; }}
+  nav.side {{ display: none; position: fixed; top: var(--hh); left: 0; right: 0; bottom: 0; max-height: none; z-index: 2; background: var(--bg); border: 0; }}
   body.toc-open nav.side {{ display: block; }}
   main {{ padding: 8px 16px 60px; }}
 }}
@@ -336,8 +383,11 @@ main .downloads p {{ color: var(--mid); }}
   main .downloads li > span:not(.get) {{ grid-column: 1 / -1; grid-row: 2; }}
 }}
 @media (max-width: 600px) {{
-  header {{ gap: 6px; }}
+  header .row {{ gap: 6px; }}
+  header .products {{ gap: 4px; }}
+  header a.tab {{ padding: 3px 4px 2px; }}
   header .home {{ font-size: 18px; }}
+  header .home .word {{ display: none; }}
   header .wide {{ display: none; }}
 }}
 </style>
@@ -345,17 +395,16 @@ main .downloads p {{ color: var(--mid); }}
 <body>
 <a class="skip" href="#main">Skip to the text</a>
 <header>
-  <a class="home" href="../" aria-label="Tessera"><svg viewBox="0 0 78 78" aria-hidden="true"><rect x="4" y="5" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="31" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="53" y="2" width="22" height="22" fill="currentColor"/><rect x="5" y="30" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="30" y="30" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="55" y="31" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="4" y="55" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="31" y="57" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="55" y="55" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/></svg>TESSERA</a>
-  <a href="../start/"{cur_start}>START</a>
-  <a href="../manual/"{cur_manual}>MANUAL</a>
-  <a href="../plugin/"{cur_plugin}>PLUGIN</a>
-  <a href="../cosmati/"{cur_cosmati}>COSMATI</a>
-  <a class="wide" href="../manual/tessera-manual.pdf" download title="The whole manual as a PDF, to print or read offline">PDF</a>
-  <a class="wide" href="../cosmati/cosmati-cheatsheet.pdf" download title="Cosmati's mouse, keys and sections on two printable pages">COSMATI SHEET</a>
-  <a class="wide" href="{repo}RECIPES.md">RECIPES</a>
+<div class="row">
+  <a class="home" href="../" aria-label="Tessera"><svg viewBox="0 0 78 78" aria-hidden="true"><rect x="4" y="5" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="31" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="53" y="2" width="22" height="22" fill="currentColor"/><rect x="5" y="30" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="30" y="30" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="55" y="31" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="4" y="55" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="31" y="57" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="55" y="55" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/></svg><span class="word">TESSERA</span></a>
+  <nav class="products" aria-label="Products">{tabs}</nav>
+  <a class="wide" href="../webapp/installer/">INSTALL</a>
   <a class="wide" href="../webapp/sim/">SIMULATOR</a>
-  <button class="contents" id="contents" type="button" aria-expanded="false" aria-controls="side">CONTENTS</button>
+  <a class="wide" href="../webapp/editor/">EDITOR</a>
   <button class="theme" id="theme" type="button" aria-label="Light or dark page"></button>
+</div>
+<div class="row pages"><nav aria-label="{prodname} pages">{row}</nav>
+<button class="contents" id="contents" type="button" aria-expanded="false" aria-controls="side">CONTENTS</button></div>
 </header>
 <div class="layout">
 <nav class="side" id="side" aria-label="Contents">
@@ -365,6 +414,7 @@ main .downloads p {{ color: var(--mid); }}
   {toc}
 </nav>
 <main id="main" tabindex="-1">
+<p class="tag">{tag}</p>
 {intro}{body}
 <p class="next">{next}</p>
 </main>
@@ -475,6 +525,8 @@ NEXT = {
               'To print it or read it offline: <a href="tessera-manual.pdf" download>the manual as a PDF</a>.',
     "cosmati": 'To print it or read it offline: <a href="cosmati-manual.pdf" download>the Cosmati manual as a PDF</a>, or the two-page <a href="cosmati-cheatsheet.pdf" download>quick reference</a>. Installing and downloading Cosmati: the <a href="../plugin/">plugin\'s page</a>. What each page and generator does: the <a href="../manual/">Tessera manual</a>. '
                'New to Tessera? Start with <a href="../start/">Getting started</a>.',
+    "midi": 'Everything not on this page works as the <a href="../manual/">Tessera Synth manual</a> describes. '
+            'New to Tessera? Start with <a href="../start/">Getting started</a>.',
     "plugin": 'The whole guide to using it: the <a href="../cosmati/">Cosmati manual</a>. Everything else, the same in the plugin as on the FM-1: the <a href="../manual/">manual</a>. New to Tessera? '
               'Start with <a href="../start/">Getting started</a>.',
 }
@@ -486,16 +538,12 @@ def make(out):
     for src, page in PAGES.items():
         text = videos((ROOT / src).read_text(encoding="utf-8"), "web")
         body, heads = convert(downloads(text) if page == "plugin" else text, page)
+        tabs, row, prodname = header_links(page)
         dest = out / page / "index.html"
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(PAGE.format(src=src, title=TITLES[page], face=face, dark=dark, light=light, repo=REPO,
-                                    # (a narrow screen has room for two of START, MANUAL and PLUGIN: the plugin's page drops START,
-                                    # the others PLUGIN)
-                                    cur_start=' aria-current="page"' if page == "start" else ' class="wide"' if page in ("plugin", "cosmati") else "",
-                                    cur_manual=' aria-current="page"' if page == "manual" else "",
-                                    cur_plugin=' aria-current="page"' if page == "plugin" else ' class="wide"',
-                                    cur_cosmati=' aria-current="page"' if page == "cosmati" else "",
-                                    short={"manual": "the manual", "plugin": "the plugin's guide", "cosmati": "the Cosmati manual"}.get(page, "this guide"),
+                                    tabs=tabs, row=row, prodname=prodname, tag=TAGS[PRODUCT[page]],
+                                    short={"manual": "the manual", "midi": "the Tessera MIDI manual", "plugin": "the plugin's guide", "cosmati": "the Cosmati manual"}.get(page, "this guide"),
                                     toc=sidebar(heads, page), body=body, next=NEXT[page],
                                     intro=f'<p class="next" style="margin:16px 0 0;border:0;padding:0">{NEXT[page]}</p>' if page == "manual" else ""), encoding="utf-8")
         print(f"make_manual: {dest} ({len(heads)} headings)")
