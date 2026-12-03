@@ -138,6 +138,25 @@ static const sheet_row_t SHEET_SONG[] = {
     {"Insert section", 0, 0, ps_insert, 0}, {"Duplicate section", 0, 0, ps_dup, 0}, {"Delete section", 0, 0, 0, CF_DEL_ROW},
     {"Take jam", ps_jam_v, 0, ps_jam, 0}, {"Clear song", 0, 0, 0, CF_CLEAR_SONG}};
 
+#if TESS_DUB && TESSERA_MIDI_ONLY
+/* CHAIN (Tessera MIDI): a dub FORM onto the project (entries.c dub_form_apply: the CHAIN's FORM, PHRASE, REPEATs and
+ * WANDER, ENTRIES' AMOUNT, DWELL, STYLE and the grid by each track's ROLE). KNOB 2 the FORM, OCT+ writes it; every
+ * setting stays editable after (Cosmati: the grid's head menu) */
+static uint8_t ch_dub;
+static void ch_dub_v(char *b) { str_cpy(b, dub_form_name(ch_dub % dub_form_count()), 12); }
+static void ch_dub_t(int32_t s)
+{
+    uint32_t n = dub_form_count();
+    ch_dub = (uint8_t)((ch_dub + n + (s > 0 ? 1u : n - 1u)) % n);
+}
+static void ch_dub_go(void)
+{
+    if (dub_form_apply(ch_dub % dub_form_count())) ui_message("DUB FORM SET");
+    ui.force = 1;
+}
+static const sheet_row_t SHEET_CHAIN[] = {{"Dub form", ch_dub_v, ch_dub_t, ch_dub_go, SR_RED}};
+#endif
+
 #if TESS_CH_CARDS
 /* CHORDS: the cursor's chord (on "+": the last) copied after itself, or taken out */
 static uint32_t ch_card_chord(void)
@@ -613,7 +632,8 @@ none:                                                   /* (KNOB 2 or a key plac
 }
 
 /* the page's sheet: 0 none, 1 the sound's, 2 the song's, 3 the pattern's, 4 PATTERNS', 5 MODS', 6 a generator's (GEN),
- * 7 MIDI OUT's, 8 ENTRIES', 9 PERF's (MOD DEPTH), 10 MIXER's (MUTES) */
+ * 7 MIDI OUT's, 8 ENTRIES', 9 PERF's (MOD DEPTH), 10 MIXER's (MUTES), 11 TIMING's (FLOURISH), 12 CHORDS', 13 STEPS',
+ * 14 CHAIN's (a dub FORM) */
 static uint32_t page_sheet(void)
 {
     uint32_t fam;
@@ -643,6 +663,10 @@ static uint32_t page_sheet(void)
         return 9;                                       /* (the project's MOD DEPTH) */
     if (cur_page()->graph == GR_TRK)
         return 10;                                      /* (MIXER: MUTES, the device's) */
+#if TESS_DUB && TESSERA_MIDI_ONLY
+    if (cur_page()->graph == GR_CHAIN)
+        return 14;                                      /* (CHAIN: a dub FORM, Tessera MIDI's) */
+#endif
 #if TESS_FLOURISH
     if (cur_page()->graph == GR_TIMING && song.sel < TESSERA_TRACKS)
         return 11;                                      /* (TIMING: the track's FLOURISH, an 8-track build's) */
@@ -737,6 +761,11 @@ static void page_sheet_open(void)
 #if TESS_CH_NOTES
     case 13:
         sheet_open("Steps", "transposes", SHEET_CHSTEPS, NELEM(SHEET_CHSTEPS));
+        break;
+#endif
+#if TESS_DUB && TESSERA_MIDI_ONLY
+    case 14:
+        sheet_open("Chain", "dub form", SHEET_CHAIN, NELEM(SHEET_CHAIN));
         break;
 #endif
 #if TESS_FLOURISH
