@@ -52,7 +52,8 @@ Top row, the notes: HOME, SCALE, GEN, SHAPE, PIECE. Bottom row, the sound: SOUND
 | **Shift**-drag, **Shift**-wheel | Fine steps |
 | **Ctrl**-click | Type it: "-6dB", "1/8", "saw" (Enter sets, Esc closes) |
 | Right-click | HELP, DEFAULT, COPY / PASTE VALUE, RANDOM, TYPE, LOCK |
-| Click a boxed choice | The next choice |
+| Click a word value | Its whole list: click a word, or arrows + Enter (Esc closes) |
+| Click a boxed choice | The next choice (a word with more than two: its list) |
 | Drag a picture's handle | Envelope corners, filter peak, algorithm operators, ATLAS, CONSTELLATION, MORPH bar |
 | Drag the tempo | A BPM a step (double-click: 120); the DAW sets it while playing |
 | Knob ring tick / white arc | The setting / where the mods have it now |

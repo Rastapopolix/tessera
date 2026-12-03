@@ -73,6 +73,14 @@ struct GuiLink
     /* A / B (Panel::SnapState): what the instance has; a press (Panel::SNAP_*): what to show */
     virtual Panel::SnapState snap_state() { return {}; }
     virtual std::string snap_do(int what, int slot, int value) { (void)what, (void)slot, (void)value; return ""; }
+    /* a word value's list (Cosmati audit J11; on the host's main thread): the words of the value on screen zone z
+     * (Panel::drop_words, from the core under the instance's lock) and the one it has; false: not a word value */
+    virtual bool word_list(const tess_zone_t &z, std::vector<std::string> &words, int &cur)
+    {
+        (void)z, (void)cur;
+        words.clear();
+        return false;
+    }
     /* a toast (Cosmati audit G9): what happened out of the window's view since its last tick (empty: nothing) */
     virtual std::string take_toast() { return ""; }
     /* KEYS (TESSERA's menu): whether the computer keyboard plays Tessera, the same for every window (a setting) */
@@ -141,10 +149,24 @@ inline void gui_listen_tick(Panel &panel, GuiLink *link)
     panel.set_clock(link->clock_out(), link->standalone());
 }
 
+/* each window's tick: a click on a value let go, its words asked for (J11): the list shown, or none and the click goes on */
+inline void gui_drop_tick(Panel &panel, GuiLink *link)
+{
+    tess_zone_t z;
+    if (!panel.take_drop_request(z))
+        return;
+    std::vector<std::string> words;
+    int cur = -1;
+    if (!link->word_list(z, words, cur))
+        words.clear();
+    panel.drop_show(z, words, cur);
+}
+
 /* each window's tick: GENERATE's strip (its styles once; a press handed on, its answer shown; the state shown); TRACK's
- * picks handed on */
+ * picks handed on; a word value's list (gui_drop_tick) */
 inline void gui_gen_tick(Panel &panel, GuiLink *link)
 {
+    gui_drop_tick(panel, link);
     if (!panel.gen_known())
     {
         panel.set_gen_styles(link->gen_styles());
