@@ -103,7 +103,7 @@ class Panel
     // a character typed on the computer keyboard (the window's, as the layout gives it; TESS_TEXT_* for Backspace,
     // Enter, Esc, the arrows, Delete): while NAME is open it goes to the name (true: the panel's, not a key)
     bool text(uint32_t ch);
-    bool typing() const { return typing_ || entry_on; }
+    bool typing() const { return typing_ || entry_on || pal_open; }
     /* the modifier keys as the window has them at a click, a drag or a wheel (the GUIs call it first): type, Ctrl (Cmd on
      * a Mac): a click on a value opens a box to type it (Enter sets it, Esc not); fine, Shift: a drag or the wheel turns
      * a value a detent at a time, a drag four times as far a detent */
@@ -351,7 +351,36 @@ class Panel
     bool map_click(int x, int y);
     void map_go(int i);              // (map_rects' i: its page shown, the map shut; -1 only shuts it)
     void map_step(int dx, int dy);   // (the arrows: the lit page to the nearest one that way, G11 x G12)
+    // the command palette (Cosmati audit J6): Ctrl+K (Cmd+K) opens a card over the panel with a line to type in; what is
+    // typed filters every action (DICE, MUTATE, COPY TRACK .., OPEN, SAVE), track and page (the page map's), and offers
+    // the browser's FIND with it (the sounds). Up / Down or the mouse light a row, Enter or a click does it; Esc, Ctrl+K
+    // again or a click outside closes it
+    struct PalItem { std::string label, kind; int what, a, b; };
+    enum { PAL_DICE, PAL_MUTATE, PAL_PUTBACK, PAL_TRACKREQ, PAL_MAP, PAL_BROWSER, PAL_FILE, PAL_TRACK, PAL_PAGE, PAL_FIND };
+    bool pal_open = false;
+    std::string pal_text;
+    int pal_sel = 0, pal_top = 0;
+    std::vector<PalItem> pal_all;   // (every row there is, built when it opens)
+    std::vector<int> pal_hit;       // (pal_all's rows the text keeps, in order)
+    struct PalRect { int x, y, w, h, row; };
+    std::vector<PalRect> pal_rects;
+    std::string find_pending;       // (a FIND asked: typed into the browser's FIND once its count is on the screen)
+    int find_wait = 0;
+    void pal_build();
+    void pal_filter();
+    void pal_go(int row);           // (pal_hit's row done, the palette shut)
+    void draw_pal(uint32_t *px);
   public:
+    void pal_toggle();
+    bool pal_shown() const { return pal_open; }
+    // (tests) the rows shown now, their labels, and the lit one
+    std::vector<std::string> pal_rows() const
+    {
+        std::vector<std::string> r;
+        for (int i : pal_hit) r.push_back(pal_all[i].label);
+        return pal_open ? r : std::vector<std::string>{};
+    }
+    int pal_lit() const { return pal_open ? pal_sel : -1; }
     bool map_shown() const { return map_open; }
     void map_toggle() { map_open = !map_open && map_has(); map_hover = -1; drop_on = false; }
     void open_browser(int track);   // the sound browser (SOUND's PRESETS) on that track: Ctrl+B, a track's SOUNDS...
