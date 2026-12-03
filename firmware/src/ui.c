@@ -410,7 +410,7 @@ static int arp_page(uint32_t i)
 static uint8_t tm_set_last;                             /* MIDI SETUP's page last used (0: its first) */
 static uint32_t tm_fx_at(uint32_t i)
 {
-    static const char *const ORDER[TM_FX_N] = {"ECHO", "FEEL", "VELOCITY", "PITCH", "TIMING", "CHANNELS", "ROUTE",
+    static const char *const ORDER[TM_FX_N] = {"ECHO", "FEEL", "VELOCITY", "PITCH", "NUDGE", "CHANNELS", "ROUTE",
                                                "PROGRAM", "MODULAR", "DEVICES", "MIDI OUT", "MIDI IN", "THRU", "KEY TRNS",
                                                "MONITOR", "LOOPBACK", "CROW", "CROW IN"};
     uint32_t j;
@@ -826,10 +826,16 @@ static void undo_seal(void);
  * oct-taps.md); PRESETS opened from VOICE's Sound row (3), drill_pg that list: OCT+ / OCT- go back to it instead of
  * Stage (ui_browser.c browser_key); any other way to a page forgets it */
 static uint8_t drill_to, drill_pg;
+#if TESSERA_MIDI_ONLY
+static void mx_entered(void);                           /* MATRIX opened: on the selected track's bank (ui_matrix.c) */
+#endif
 static void page_entered(void)
 {
     drill_to = 0;
     const page_t *pg = cur_page();
+#if TESSERA_MIDI_ONLY
+    if (pg->graph == GR_MATRIX) mx_entered();
+#endif
     if (pg->graph == GR_SCALE_PICKER && !ui.scale_picker_seen) {
         ui.scale_family = (uint8_t)(tune_scale() || uscale_on() ? SCALE_FAM_USER :
                                     SCALE_FAMILY[clamp(TSEL->p[P_SCALE], 0, SCALE_TOTAL - 1u)] + 1u);
