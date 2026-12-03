@@ -3152,12 +3152,13 @@ AUDIO CLICK.
 | **ENV** | ENV (ATK DEC SUS REL, started by every note) and **ENV CC**: CC number, DEPTH, BASE, SMOOTH |
 | **LFO** | **LFO CC** in place of LFO DEST: the LFO as a CC swinging around BASE |
 | **FX** | The MIDI effects and routing, nine pages (below) |
-| **MENU > MIDI SETUP** | DEVICES, MIDI OUT, MIDI IN, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW, CROW IN. OCT+ opens it, SELECT turns through them; it reopens on the page you used last |
+| **MENU > MIDI SETUP** | DEVICES, MIDI OUT, MIDI IN, CLOCK, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW, CROW IN. OCT+ opens it, SELECT turns through them; it reopens on the page you used last |
 | **MIXER** | LEVEL goes out as CC 7 and PAN as CC 10 when you move them |
 | **GLO** | MIXER, PERF, ENTRIES, CHAIN, PIECE, LANDSCAPE, **SCENES** |
 | **SAVE** | PROJECT; hold SAVE to quick-save |
 | **MODS** | Only the destinations that do something over MIDI; ENV and LFO work as sources |
-| MENU > NOTES OUT | ALL by default: the sequencer's notes go out, not only the keys |
+| **MENU** | NOTES OUT, CLOCK OUT, CLOCK TO and MIDI CC IN are on MIDI SETUP > CLOCK; no NOTE PREVIEW (it plays no MIDI) |
+| MIDI SETUP > CLOCK's NOTE | ALL by default: the sequencer's notes go out, not only the keys |
 | PATTERNS, OCT+ held | **Change on**: a pattern you pick while playing starts at the end of the loop (LOOP, as always), on the next bar line (BAR) or on the next phrase line (PHRASE, FORM's PHRASE length), counted from PLAY. Kept with the device |
 | SEQ > TEMPO > **GROOVE** | A feel over every track's sequenced notes: a 16-step template, from PLAY, of small delays and accents. LAID (2 and 4 behind), DRAG, SHUF8 (eighths swung), DILLA, SAMBA, SKANK (the offbeat late), HUMAN, ACCNT (accents, velocity only). The steps follow each track's DIV; notes keep their length; the keys stay as played. Saved with the project; OFF as played |
 | GLO + **D5** / **E5** held | **ROLL** (beat repeat): the selected track's last step again every 1/16 (D5) or 1/32 (E5) while held; the track plays on underneath and comes back when you let go (on the synth these keys are THROW) |
@@ -3166,7 +3167,7 @@ AUDIO CLICK.
 | NOTES / PATTERN, OCT+ held | **Dice** rolls a new line: each step of LEN plays at the density (KNOB 2), a note of the track's scale inside **Dice range** octaves round C4; on a drum track the selected lane's hits. Hold EDIT to undo it |
 | TIMING SHAPE | Two more: **SWELL** and **FADE** space a ratchet's hits evenly, each one louder (from 30 % of the step's velocity) or softer (down to 30 %): rolls that build or die away |
 
-**HOME KNOBS** (MENU): each of HOME's four knobs sends a CC, plays one of the track's own controls (GEN A to C, GATE)
+**HOME KNOBS** (EDIT, the second page): each of HOME's four knobs sends a CC, plays one of the track's own controls (GEN A to C, GATE)
 or turns the scenes' **XFADE**. **MENU > MASTER KNOB** plays ENERGY or a MACRO. **MIDI PANIC**: hold STOP, or GLO +
 PLAY while stopped. On STOP every note ends, then All Notes Off.
 
@@ -3194,7 +3195,8 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
   MENU > ABOUT shows each one's name and ID.
 - **MIDI OUT** lists all 8 tracks with their channel and device; its OCT+ sheet sets each track's PORT. **MIDI IN**
   sets what comes in: the port, the drum channel, the routing and the clock.
-- **MENU > CLOCK TO**: the clock, START and STOP to all devices or one.
+- **CLOCK**: NOTE (NOTES OUT: KEYS, ALL or OFF), CLK (CLOCK OUT: MIDI clock with START and STOP), TO (CLOCK TO: the
+  clock to all devices or one) and CC (MIDI CC IN: ON lets CCs and NRPNs set parameters). Kept with the device.
 - **THRU**: OFF, TRACK (notes come in through the track that hears them and go out on its channel) or RAW (as they
   came, to the other devices). FROM picks where from, PASS what passes (notes, CCs, bend, all), CH a new channel.
 - **KEY TRNS**: a keyboard transposes the playing tracks. Set IN to its channel: each note there plays nothing and

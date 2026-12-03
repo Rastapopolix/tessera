@@ -6,13 +6,6 @@
  * CPU meter. tests/pid_test.c keeps the list: an id changing meaning fails it (tests/pid_ids.txt). */
 #include "pid.h"
 
-#if TESSERA_MIDI_ONLY
-#define MIDI_OUT_AT "MIDI SETUP > MIDI OUT"                 /* (the help's way to MIDI OUT: Tessera MIDI's is MIDI SETUP's) */
-#define NOTES_OUT_AT "MIDI SETUP > CLOCK's NOTES"           /* (NOTES OUT: the menu's in the Synth) */
-#else
-#define MIDI_OUT_AT "GLO > MIDI OUT"
-#define NOTES_OUT_AT "the menu's NOTES OUT"
-#endif
 static const char *const TX_N_MODE[] = {"STEP", "TURING", "EUCLID", "MARKOV", "MORPH", "ATLAS", "BOUNCE", "AWAKE", "POLY", "QUAD", "CONSTL", "SERIES",
                                         "CHORD", "ANSWER"};
 static const char *const TX_N_QDIR[] = {"FWD", "BACK", "PEND", "RAND", "HOLD"};
@@ -470,6 +463,13 @@ _Static_assert(sizeof TX_N_DLCOND / sizeof TX_N_DLCOND[0] == SC_COUNT && sizeof 
 #endif
 
 static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks it) */
+#if TESSERA_MIDI_ONLY
+#define MIDI_OUT_AT "MIDI SETUP > MIDI OUT"                 /* (in PIDS for tools/gen_help.py; the help's way to MIDI OUT: Tessera MIDI's is MIDI SETUP's) */
+#define NOTES_OUT_AT "MIDI SETUP > CLOCK's NOTES"           /* (NOTES OUT: the menu's in the Synth) */
+#else
+#define MIDI_OUT_AT "GLO > MIDI OUT"
+#define NOTES_OUT_AT "the menu's NOTES OUT"
+#endif
     T_(P_LEVEL, "LEVEL", "The track's volume in the mix."),
     T_(P_ATK, "ENV ATTACK", "How long a note takes to reach full level."),
     T_(P_DEC, "ENV DECAY", "How long it then takes to fall to SUSTAIN."),
