@@ -80,6 +80,9 @@ class Panel
     bool up(int x, int y);
     bool wheel(int x, int y, int notches);
     bool on_screen(int x, int y) const;
+    // where files dropped on the window at (x, y) go (user samples, step 1b): track a TRACKS row's (EXPANDED), else -1
+    // (the selected track); sx, sy the place on the FM-1's screen, else -1 -1 (for a DRUM grid's lane)
+    void drop_at(int x, int y, int &track, int &sx, int &sy) const;
     /* the wheel sideways (a tilt, a trackpad's swipe): the next page of the shown one's family (+ right), as its footer's
      * tab or arrow clicked; none past the last or before the first (the family's button wraps, this stops). One page a
      * call, and none within a quarter second of the last (one swipe, one page) */

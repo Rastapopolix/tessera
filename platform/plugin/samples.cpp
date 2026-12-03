@@ -182,6 +182,12 @@ bool is_audio(const std::string &path)
     return e == "wav" || e == "wave" || e == "aif" || e == "aiff" || e == "aifc";
 }
 
+bool droppable(const std::string &path)
+{
+    std::error_code ec;
+    return is_audio(path) || fs::is_directory(fs::u8path(path), ec);
+}
+
 std::string stem(const std::string &path)
 {
     size_t slash = path.find_last_of("/\\");

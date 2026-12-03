@@ -9,10 +9,12 @@
 #include <memory>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include "fm1_link.h"
 #include "panel.h"
 #include "projfile.h"
+#include "samples.h"
 
 /* the window's instance (tessera_clap.cpp): the latest view its audio thread made, and the panel's input for it */
 struct GuiLink
@@ -90,6 +92,14 @@ struct GuiLink
         rows.clear();
         return false;
     }
+    /* user samples (step 1b): WAV / AIFF files, or folders of them, dropped on the window at track (-1: the selected
+     * one); sx, sy the place on the FM-1's screen (-1: elsewhere), for a DRUM grid's lane. Loaded off the window's
+     * thread; returns what to show now ("LOADING .."), the result comes as a toast */
+    virtual std::string drop_samples(int track, int sx, int sy, const std::vector<std::string> &paths)
+    {
+        (void)track, (void)sx, (void)sy, (void)paths;
+        return "NO SAMPLES IN THIS BUILD";
+    }
     /* a toast (Cosmati audit G9): what happened out of the window's view since its last tick (empty: nothing) */
     virtual std::string take_toast() { return ""; }
     /* KEYS (TESSERA's menu): whether the computer keyboard plays Tessera, the same for every window (a setting) */
@@ -159,6 +169,24 @@ inline void gui_listen_tick(Panel &panel, GuiLink *link)
 }
 
 /* each window's tick: a click on a value let go, its words asked for (J11): the list shown, or none and the click goes on */
+/* files dropped on the window at (x, y) (the window's pixels, as the mouse's), from each backend's drop handler: WAV /
+ * AIFF files or folders are user samples (GuiLink::drop_samples, where Panel::drop_at says), anything else the first
+ * one opened as a project (.tsp, an FM-1 backup); what happened shown under the keys */
+inline void gui_drop_files(Panel &panel, GuiLink *link, int x, int y, const std::vector<std::string> &paths)
+{
+    if (paths.empty() || !link) return;
+    bool sound = false;
+    for (const std::string &p : paths) sound = sound || samples::droppable(p);
+    if (!sound)
+    {
+        panel.note(link->open_file(paths[0]));
+        return;
+    }
+    int track, sx, sy;
+    panel.drop_at(x, y, track, sx, sy);
+    panel.note(link->drop_samples(track, sx, sy, paths));
+}
+
 inline void gui_drop_tick(Panel &panel, GuiLink *link)
 {
     tess_zone_t z;

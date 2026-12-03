@@ -2894,6 +2894,21 @@ int Panel::zone2_at(int x, int y) const
     return -1;
 }
 
+void Panel::drop_at(int x, int y, int &track, int &sx, int &sy) const
+{
+    track = sx = sy = -1;
+    int z2 = zone2_at(x, y);
+    if (z2 >= 0)   // a TRACKS row: its track (its name, M S L, its level)
+    {
+        const tess_zone_t &z = zones2[(size_t)z2];
+        const bool row_kind = z.kind == TESS_ZONE_TRACK || z.kind == TESS_ZONE_MUTE || z.kind == TESS_ZONE_SOLO ||
+                              z.kind == TESS_ZONE_LEVEL || z.kind == TESS_ZONE_PAN || z.kind == TESS_ZONE_TLOCK;
+        if (row_kind && z.row >= 0 && z.row < tracks_) track = z.row;
+        return;
+    }
+    if (on_screen(x, y)) sx = x - (SCREEN_X + SCREEN_S / 32), sy = y - (SCREEN_Y + SCREEN_S / 32);
+}
+
 bool Panel::on_screen(int x, int y) const   // (x, y) on the FM-1's screen
 {
     int sx = x - (SCREEN_X + SCREEN_S / 32), sy = y - (SCREEN_Y + SCREEN_S / 32);

@@ -21,6 +21,8 @@ const char *lane_name(int lane);        // KICK SNARE CLAP HAT C HAT O TOM RIM B
 
 // a file this loads: .wav .wave .aif .aiff .aifc (any case)
 bool is_audio(const std::string &path);
+// a dropped path samples take: an audio file (is_audio) or a folder
+bool droppable(const std::string &path);
 // a file's name without its folder and its extension ("kick_01" from "/x/kick_01.wav")
 std::string stem(const std::string &path);
 // a WAV (PCM 8, 16, 24, 32 bit; float 32, 64; WAVE_FORMAT_EXTENSIBLE) or AIFF / AIFC (PCM 8..32 bit, sowt, fl32 / fl64)

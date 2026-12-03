@@ -1642,6 +1642,17 @@ int main(int argc, char **argv)
                 if (t2.zones[i].kind == TESS_ZONE_TRACK && t2.zones[i].row == 5)
                     tx = 568 + t2.zones[i].x + t2.zones[i].w / 3, ty = 52 + t2.zones[i].y + t2.zones[i].h / 2;
             CHECK(tx > 0, "TRACKS: T6's row");
+            if (tx > 0)   // samples 1b: where files dropped land (Panel::drop_at)
+            {
+                int dtr, dsx, dsy;
+                e.drop_at(tx, ty, dtr, dsx, dsy);
+                CHECK(dtr == 5 && dsx < 0, "samples: files dropped on T6's row go to T6 (%d)", dtr);
+                e.drop_at(292 + 8 + 120, 44 + 8 + 100, dtr, dsx, dsy);
+                CHECK(dtr == -1 && dsx == 120 && dsy == 100, "samples: ..on the screen, the selected track at the screen's place (%d %d)",
+                      dsx, dsy);
+                e.drop_at(4, 4, dtr, dsx, dsy);
+                CHECK(dtr == -1 && dsx == -1 && dsy == -1, "samples: ..elsewhere, the selected track");
+            }
             if (in && tx > 0)
             {
                 e.input.tzones.clear();

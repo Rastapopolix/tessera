@@ -34,6 +34,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -42,6 +43,7 @@
 #include <mutex>
 #include <random>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <clap/ext/params.h>
@@ -57,6 +59,7 @@
 #include "projfile.h"
 #include "pulse.h"
 #include "resample.h"
+#include "samples.h"
 
 namespace
 {
@@ -417,6 +420,14 @@ struct Tessera : GuiLink
     std::chrono::steady_clock::time_point toast_at;
     void toast(const std::string &text);
     std::string take_toast() override;
+    /* user samples (step 1b): the pads' data this instance's core plays (core_lock: set with tess_core_pad, let go
+     * after it), loaded by a thread of their own, one drop at a time */
+    samples::Data pad_data[8][samples::LANES];
+    std::thread loader;
+    std::atomic<bool> loading{false};
+    std::string drop_samples(int track, int sx, int sy, const std::vector<std::string> &paths) override;
+    void load_pads(int track, int lane, const std::vector<std::string> &files, uint32_t rate);
+    void pads_clear();   // (the copy's next user must not play this one's data: before delete)
 };
 
 Tessera *self(const clap_plugin_t *p) { return static_cast<Tessera *>(p->plugin_data); }
@@ -681,6 +692,106 @@ std::string Tessera::take_toast()
         r = toast_text;
     toast_text.clear();
     return r;
+}
+
+// ---- user samples (step 1b): a drop's files decoded on the loader thread (samples.h: the shared cache), then handed
+// to the core under core_lock (a pad's old data let go only after); the result as a toast
+static std::string upper(std::string s)
+{
+    for (char &c : s) c = (char)std::toupper((unsigned char)c);
+    return s;
+}
+
+std::string Tessera::drop_samples(int track, int sx, int sy, const std::vector<std::string> &paths)
+{
+    if (loading.load())
+        return "STILL LOADING SAMPLES";
+    if (loader.joinable())
+        loader.join();
+    std::vector<std::string> files = samples::expand(paths);
+    if (files.empty())
+        return "NO WAV OR AIFF THERE";
+    int lane = -1;
+    uint32_t rate, tracks;
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        tracks = core->tracks(), rate = core->rate();
+        if (track < 0) track = (int)core->track();
+        if (sx >= 0 && sy >= 0 && (uint32_t)track == core->track()) lane = core->lane_at(sx, sy);
+    }
+    if (track < 0 || (uint32_t)track >= tracks || track >= 8)
+        return "NO SUCH TRACK";
+    loading = true;
+    loader = std::thread([this, track, lane, files, rate] {
+        load_pads(track, lane, files, rate);
+        loading = false;
+    });
+    return files.size() == 1 ? "LOADING " + upper(samples::stem(files[0])) : "LOADING " + std::to_string(files.size()) + " SAMPLES";
+}
+
+void Tessera::load_pads(int track, int lane, const std::vector<std::string> &files, uint32_t rate)
+{
+    std::array<int, samples::LANES> to;
+    to.fill(-1);
+    if (files.size() == 1)   // one file: the lane it was dropped on, else the one its name says, else KICK
+    {
+        int l = lane >= 0 ? lane : samples::lane_of(files[0]);
+        to[(size_t)(l < 0 ? 0 : l)] = 0;
+    }
+    else   // a kit: by name (samples.h assign)
+        to = samples::assign(files);
+    samples::Data got[samples::LANES];
+    std::string err, bad;
+    int n = 0, failed = 0;
+    for (int l = 0; l < samples::LANES; l++)
+        if (to[(size_t)l] >= 0)
+        {
+            std::string e;
+            got[l] = samples::load(files[(size_t)to[(size_t)l]], rate, e);
+            if (got[l]) n++;
+            else failed++, err = e;
+        }
+    if (!n)
+    {
+        toast(err.empty() ? "NO SAMPLE LOADED" : err);
+        return;
+    }
+    samples::Data old[samples::LANES];
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        core->kit_user((uint32_t)track);   // (a DRUM track playing KIT USER: made one when it is not)
+        for (int l = 0; l < samples::LANES; l++)
+            if (got[l])
+            {
+                const std::string name = upper(samples::stem(files[(size_t)to[(size_t)l]])).substr(0, 15);
+                core->pad((uint32_t)track, (uint32_t)l, got[l]->data(), (uint32_t)got[l]->size(), name.c_str());
+                old[l] = std::move(pad_data[track][l]);
+                pad_data[track][l] = got[l];
+            }
+    }   // (old: let go here, the core no longer reads it)
+    std::string msg;
+    if (n == 1)
+        for (int l = 0; l < samples::LANES; l++)
+            if (got[l]) msg = std::string(samples::lane_name(l)) + ": " + upper(samples::stem(files[(size_t)to[(size_t)l]]));
+    if (n > 1)
+    {
+        msg = std::to_string(n) + " PADS:";
+        for (int l = 0; l < samples::LANES; l++)
+            if (got[l]) msg += std::string(" ") + samples::lane_name(l);
+    }
+    if (failed) msg += " (" + std::to_string(failed) + " NOT READ: " + err + ")";
+    toast("T" + std::to_string(track + 1) + " " + msg);
+}
+
+void Tessera::pads_clear()
+{
+    if (loader.joinable())
+        loader.join();
+    std::lock_guard<std::mutex> g(core_lock);
+    for (uint32_t tr = 0; tr < 8; tr++)
+        for (uint32_t l = 0; l < samples::LANES; l++)
+            if (pad_data[tr][l])
+                core->pad(tr, l, nullptr, 0, ""), pad_data[tr][l].reset();
 }
 
 // TRACK's copy: one for every Cosmati in this process (a track copied in one pastes into another; the copies are the
@@ -1541,6 +1652,7 @@ void p_destroy(const clap_plugin_t *p)
 {
     auto *t = self(p);
     t->gui.reset();
+    t->pads_clear();
     Fm1Link::get().closed(t);
     uint32_t copy = t->copy;
     delete t;
