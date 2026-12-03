@@ -473,13 +473,15 @@ void Panel::draw(uint32_t *px, const tess_view_t &v, const tess_tracks_t *t2)
     }
     // a value's box: under the screen, centred on the value, its name, the text typed and a cursor, what the keys do
     Canvas c{px, width()};
-    const uint32_t YEL = ink_hot, WORD = ink_word, BLACK = ink_card, EDGE = ink_edge;
+    const uint32_t YEL = ink_hot, WORD = ink_word, BLACK = ink_card, EDGE = ink_edge, DIM = ink_dim;
     const tess_zone_t &z = entry_zone;
-    std::string name = z.name, typed = entry_text + "_";
+    std::string name = z.name, typed = entry_text;
     for (auto &ch : name) ch = ch >= 'a' && ch <= 'z' ? (char)(ch - 32) : ch;
     const char *hint = entry_find ? "ENTER: KEEP   ESC: CLEAR" : "ENTER: SET   ESC: NOT";
-    int nw = Canvas::ptext_w(name.c_str(), 2), tw = Canvas::ptext_w(typed.c_str(), 3), hw = Canvas::ptext_w(hint, 2);
-    int w = nw + 14 + (tw > 120 ? tw : 120) + 14 + hw + 20, h = 34;
+    int nw = Canvas::ptext_w(name.c_str(), 2), tw = typed.empty() ? 0 : Canvas::ptext_w(typed.c_str(), 3) + 3 + 2,
+        hw = Canvas::ptext_w(hint, 2);
+    tw += 2;   // (the caret)
+    int w = nw + 14 + (tw > 120 ? tw : 120) + 12 + 14 + hw + 20, h = 34;
     int ox = SCREEN_X + SCREEN_S / 32, x = ox + z.x + z.w / 2 - w / 2, y = SCREEN_Y + SCREEN_S + 3;
     if (x < 8) x = 8;
     if (x + w > width() - 8) x = width() - 8 - w;
@@ -492,7 +494,13 @@ void Panel::draw(uint32_t *px, const tess_view_t &v, const tess_tracks_t *t2)
     c.box(x, y, w, 2, YEL), c.box(x, y + h - 2, w, 2, YEL);
     c.box(x, y, 2, h, YEL), c.box(x + w - 2, y, 2, h, YEL);
     c.ptext(x + 10, y + 11, name.c_str(), 2, WORD);
-    c.ptext(x + 10 + nw + 14, y + 7, typed.c_str(), 3, YEL);
+    {   // (J13) the text in an inset field: a dark well with a 1 px DIM edge, 6 px in round the text, a 2 px caret after
+        const int fx = x + 10 + nw + 8, fy = y + 4, fw = (tw > 120 ? tw : 120) + 12, fh = h - 8;
+        c.box(fx, fy, fw, fh, BLACK);
+        c.box(fx, fy, fw, 1, DIM), c.box(fx, fy + fh - 1, fw, 1, DIM), c.box(fx, fy, 1, fh, DIM), c.box(fx + fw - 1, fy, 1, fh, DIM);
+        if (!typed.empty()) c.ptext(fx + 6, y + 7, typed.c_str(), 3, YEL);
+        c.box(fx + 6 + tw - 2, y + 7, 2, 21, YEL);   // (3 px of black after the text, as the palette's line)
+    }
     c.ptext(x + w - 10 - hw, y + 11, hint, 2, WORD);
 }
 
