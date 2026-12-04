@@ -10,6 +10,7 @@
 #define CORE_TRACKS 4             /* (core.h: the build's tracks, 4 or 8) */
 #endif
 #define TESSERA_TRACKS CORE_TRACKS
+#define TESS_MV_STYLES 5u                           /* MOVES STYLE: DUB TECHNO HOUSE HIP-HOP DNB (entries.c MV_RULES) */
 #if CORE_TRACKS > 4
 #define TESS_PK_TRACKS 4u         /* the tracks a Tessera block (a .tsp's) packs: the FM-1's 1..4; 5..8 keep their state */
 #else
@@ -215,7 +216,6 @@ typedef struct {
     uint8_t prog_s[3];    /* PROGRAM A, B, C: sent when the FORM goes to that section (0 OFF, else + 1) */
 } tess_rt_t;
 #define TESS_SC_N 8u                                /* the scenes (GLO > SCENES, scene.c) */
-#define TESS_MV_STYLES 5u                           /* MOVES STYLE: DUB TECHNO HOUSE HIP-HOP DNB (entries.c MV_RULES) */
 #define TESS_SCX_N 6u                               /* .. and each one's other values a track: LEVEL, PAN, ENV CC's and
                                                      * LFO CC's BASE and DEPTH (Cosmati: LEVEL, PAN, SEND 1..3; scene.c SC_X) */
 #endif

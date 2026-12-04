@@ -151,7 +151,9 @@ the steps, what you expected and what happened).
 
 ## New: bar moves (GLO > MOVES)
 - A new page after ENTRIES: take a track out for single bars inside a section, such as a 2-bar fake-out, the bass out the bar before everything comes back, or the skank off for 4.
-- It shows the selected track's bank of four, a row each, the phrase's bars across. KNOB 1 picks section A, B or C; KNOB 2 is the CHAIN's PHRASE (4, 8 or 16 bars). White key n takes bar n of the selected track out or back in, and its key lights while it's out.
+- It shows the selected track's bank of four, a row each, the phrase's bars across (CHAIN's PHRASE sets 4, 8 or 16). KNOB 1 picks section A, B or C. White key n takes bar n of the selected track out or back in, and its key lights while it's out.
+- Or let it draw them: KNOB 2 MOVES (how much gets cut), KNOB 3 STYLE (DUB, TECHNO, HOUSE, HIP-HOP, DNB), turn KNOB 4 right to DRAW every section's moves from each track's ROLE, left to undo. The same SEEDs always draw the same moves; edit them with the keys after. DUB: the bass out the bar before the return, drum fake-outs, the skank out for runs with the leads only in its gaps.
+- A drum or ATLAS track: hold OCT- on MOVES and white keys 1 to 4 take KICK, SNARE, HAT and PART 4 out of the section shown (a drum track: 1 to 8, its lanes).
 - The bars count from each phrase's start, so they follow the CHAIN wherever it goes; the same section always plays the same. A cut on the bar line; with THROW on, the last hit before it echoes. SOLO hears every bar.
 - Saved with the project. Older betas and Tessera Synth open it with every bar playing.
 

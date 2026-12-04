@@ -132,7 +132,7 @@ def page_texts():
     """ui_help.c HELP_PAGE: its H_(id, name, text) entries' texts, in order"""
     src = PAGE.read_text()
     src = re.sub(r"/\*.*?\*/", lambda m: " " * len(m.group(0)), src, flags=re.S)
-    begin = src.index("static const help_t HELP_PAGE[HP_COUNT] = {")
+    begin = src.index("static const help_t HELP_PAGE[HP_ALL] = {")
     body = src[begin:src.index("\n};", begin)]
     body = fm1_lines(body)                            # (the FM-1 synth build's entries only)
     return [strings(args_of(body, m.end() - 1)[0][-1], {}) for m in re.finditer(r"\bH_\(", body)]

@@ -22,9 +22,6 @@ enum {
 #if TESS_CH_SQ
     HP_CH_STYPE, HP_CH_SINV,                            /* STEPS, OCT- held: a step's chord type, inversion (8 tracks) */
 #endif
-#if TESS_FLOURISH
-    HP_MV_LETTER, HP_MV_DRAW,                           /* GLO > MOVES' KNOB 1 and 4 (8 tracks: entries.c) */
-#endif
 #if TESSERA_MIDI_ONLY
     HP_TM_KNOB, HP_TM_DEV, HP_CHAIN_NOW, HP_EN_REST,    /* HOME KNOBS' columns, DEVICES' ports, CHAIN's and ENERGY's KNOB 4 */
     HP_CLK_NOTES, HP_CLK_OUT, HP_CLK_TO, HP_CLK_CCIN,   /* MIDI SETUP > CLOCK's (ui_menu.c tm_clk_knob) */
@@ -38,6 +35,15 @@ enum {
                                                          * SYMP BUZZ (SYMP): PHYS_HELP */
     HP_COUNT = HP_PHYS + 13
 };
+/* the texts past the FM-1's (its pack, tools/gen_help.py, is HP_COUNT long; these are the 8-track builds' own, plain) */
+enum {
+#if TESS_FLOURISH
+    HP_MV_LETTER = HP_COUNT, HP_MV_DRAW,                /* GLO > MOVES' KNOB 1 and 4 (entries.c) */
+    HP_ALL
+#else
+    HP_ALL = HP_COUNT
+#endif
+};
 #if MELODEE_HELP_PACKED
 typedef struct { const char *name; } help_t;
 #define H_(id, n, t) [id] = {n}
@@ -45,7 +51,7 @@ typedef struct { const char *name; } help_t;
 typedef struct { const char *name, *text; } help_t;
 #define H_(id, n, t) [id] = {n, t}
 #endif
-static const help_t HELP_PAGE[HP_COUNT] = {
+static const help_t HELP_PAGE[HP_ALL] = {
     H_(HP_NONE, "KNOB", "No help text for this one yet."),
     H_(HP_UNUSED, "KNOB", "Does nothing on this page."),
     H_(HP_LIST_ROW, "LIST ROW", "Which row of the list KNOB 2 sets. OCT+ on a row opens its whole list of values (on "
@@ -425,7 +431,7 @@ static const char *help_page_text(uint32_t hp)
     _Static_assert(HP_COUNT == HELP_PAGE_N, "build/gen/pid_help.h is another ui_help.c's (tools/gen_help.py)");
     return pid_help_at(PID_HELP_N + hp % HP_COUNT);
 #else
-    return HELP_PAGE[hp % HP_COUNT].text;
+    return HELP_PAGE[hp % HP_ALL].text;
 #endif
 }
 #endif
