@@ -49,6 +49,23 @@ std::vector<uint8_t> pack_embedded(const std::vector<Embedded> &pads, size_t cap
 bool unpack_embedded(const uint8_t *b, size_t n, std::vector<Embedded> &pads);
 enum : size_t { EMBED_MAX = 32u << 20 };   // (a project's embedded audio at most: 32 MB, else paths only)
 
+// samples 2d: SAVE's kit folder. A .tsp's samples go in a folder next to it ("MYSONG.samples" for "MYSONG.tsp"), so
+// the pair can be copied or zipped whole; OPEN looks there for a pad's file after the sample folder
+std::string kit_dir(const std::string &tsp_path);
+// a 16-bit mono WAV file's bytes (a pad's data written out when its file is no longer found)
+std::vector<uint8_t> wav_bytes(const int16_t *s, size_t n, uint32_t rate);
+struct KitFile
+{
+    std::string ref;     // the pad's ref (ref_of)
+    uint32_t size = 0;   // its file's size (0 unknown)
+    Data data;           // its sample as played (written as a WAV when the file is not found)
+    uint32_t rate = 0;
+};
+// the pads' files copied into dir (made if need be): each ref once, at its relative path (a whole path's: its name;
+// a second file of the same name: in "2/", "3/" ..), found as find(ref, size, folder) does, else data written as a
+// WAV of that name; the files put there, -1 (err set) when the folder could not be made
+int save_kit(const std::vector<KitFile> &files, const std::string &dir, const std::string &folder, std::string &err);
+
 // the lane a file's name says (kick|bd|kik KICK, snare|sd|snr SNARE, clap|cp CLAP,
 // closed|chh|ch|hat HAT C, open|ohh|oh HAT O, tom|lt|mt|ht TOM, rim|rs|stick|side RIM, bell|cb|cow|perc|shaker BELL),
 // -1 none

@@ -434,4 +434,70 @@ std::array<int, LANES> assign(const std::vector<std::string> &files)
         }
     return got;
 }
+std::string kit_dir(const std::string &tsp_path)
+{
+    fs::path p = fs::u8path(tsp_path);
+    p.replace_extension(".samples");
+    return p.u8string();
+}
+
+std::vector<uint8_t> wav_bytes(const int16_t *s, size_t n, uint32_t rate)
+{
+    std::vector<uint8_t> b;
+    auto u32 = [&](uint32_t v) { for (int i = 0; i < 4; i++) b.push_back((uint8_t)(v >> (8 * i))); };
+    auto u16 = [&](uint16_t v) { b.push_back((uint8_t)v), b.push_back((uint8_t)(v >> 8)); };
+    const uint32_t data = (uint32_t)(n * 2);
+    b.insert(b.end(), {'R', 'I', 'F', 'F'}), u32(36 + data);
+    b.insert(b.end(), {'W', 'A', 'V', 'E', 'f', 'm', 't', ' '}), u32(16);
+    u16(1), u16(1), u32(rate), u32(rate * 2), u16(2), u16(16);   // (PCM, mono, 16-bit)
+    b.insert(b.end(), {'d', 'a', 't', 'a'}), u32(data);
+    for (size_t i = 0; i < n; i++) u16((uint16_t)s[i]);
+    return b;
+}
+
+int save_kit(const std::vector<KitFile> &files, const std::string &dir, const std::string &folder, std::string &err)
+{
+    std::error_code ec;
+    const fs::path root = fs::u8path(dir);
+    std::map<std::string, std::string> done;   // (ref: where it went)
+    int n = 0;
+    for (const KitFile &f : files)
+    {
+        if (f.ref.empty() || done.count(f.ref)) continue;
+        fs::path rel = fs::u8path(f.ref);
+        bool plain = !rel.is_absolute() && !rel.has_root_name();
+        for (const fs::path &part : rel) plain = plain && part != ".." && part != ".";
+        if (!plain) rel = rel.filename();   // (a whole path, or one that would leave the folder: its name alone)
+        if (rel.empty()) continue;
+        fs::path to = root / rel;
+        for (int k = 2; k < 100; k++)   // (a name another ref took this save: a numbered sub-folder)
+        {
+            bool taken = false;
+            for (const auto &d : done) taken = taken || d.second == to.u8string();
+            if (!taken) break;
+            to = root / std::to_string(k) / rel;
+        }
+        if (!fs::create_directories(to.parent_path(), ec) && ec)
+        {
+            err = "CANNOT MAKE " + root.filename().u8string();
+            return -1;
+        }
+        const std::string from = find(f.ref, f.size, folder);
+        bool ok = false;
+        if (!from.empty())
+        {
+            if (fs::exists(to, ec) && fs::equivalent(fs::u8path(from), to, ec)) ok = true;   // (already there)
+            else ok = fs::copy_file(fs::u8path(from), to, fs::copy_options::overwrite_existing, ec);
+        }
+        else if (f.data && f.rate)   // (its file gone: the sample as played)
+        {
+            std::vector<uint8_t> b = wav_bytes(f.data->data(), f.data->size(), f.rate);
+            std::ofstream o(to, std::ios::binary | std::ios::trunc);
+            ok = o.write((const char *)b.data(), (std::streamsize)b.size()).good();
+        }
+        done[f.ref] = to.u8string();
+        n += ok;
+    }
+    return n;
+}
 }
