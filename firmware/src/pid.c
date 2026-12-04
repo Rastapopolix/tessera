@@ -91,6 +91,7 @@ static const char *const TX_N_DMAP[] = {"GM", "ROW"};
 static const char *const TX_N_PHRASE[] = {"4", "8", "16"};   /* (form_chain.c FC_PHRASE_BARS) */
 static const char *const TX_N_FCFOLLOW[] = {"FOLLOW", "OWN"};
 static const char *const TX_N_ETSTYLE[] = {"CUT", "FADE"};   /* (entries.c) */
+static const char *const TX_N_MVSTYLE[] = {"DUB", "TECHNO", "HOUSE", "HIP-HOP", "DNB"};   /* (entries.c MV_RULES) */
 static const char *const TX_N_ETROLE[] = {"AUTO", "BASS", "RHYTHM", "HARMONY", "MELODY", "ANCHOR",
 #if TESSERA_TRACKS > 4
                                           "TURNS",   /* (tracks 5..8: turns with the track four below, entries.c) */
@@ -442,6 +443,8 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
 #endif
 #if TESS_FLOURISH                                    /* (an 8-track build's, as TESSERA_TRACKS > 4) */
     [TX_ET_THROW] = PE("THROW", TX_N_PATGEN, 0),    /* (OFF / ON) */
+    [TX_MV_AMOUNT] = PD("MOVES", F_PCT, 0, 100, 50),
+    [TX_MV_STYLE] = PE("STYLE", TX_N_MVSTYLE, 0),
 #endif
 #if TESSERA_MIDI_ONLY
     [TX_SC_FOLLOW] = PE("FOLLOW", TX_N_SCFOL, 0),
@@ -1437,6 +1440,14 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                       "drum part going out in the next section), the track's last step before the line "
                                       "is thrown into the echo, so its ghost rings on after it stops. OFF: a plain cut. "
                                       "GLO > ENTRIES, OCT+ held."),
+    XP_(TX_MV_AMOUNT, "MOVES", "How many bars DRAW (KNOB 4) takes out of each section's phrase: 0 none, 100 the STYLE's "
+                               "most. Half as many in section A, the home. Bass and drums are never all out at once; "
+                               "an ANCHOR is never cut. GLO > MOVES, KNOB 2."),
+    XP_(TX_MV_STYLE, "MOVES STYLE", "The rules DRAW follows, by each track's ROLE. DUB: the bass out the bar before the "
+                                    "return, drum fake-outs, the skank out for runs with the leads only in its gaps. "
+                                    "TECHNO: the bass out at the start, the kick out before the drop. HOUSE: kick and "
+                                    "bass out together. HIP-HOP: the beat and bass drop together at the end. DNB: drums "
+                                    "out at the start, the bass drop at the end. GLO > MOVES, KNOB 3."),
 #endif
 #undef FC_KEY_TEXT
 #undef QD_MOVE_TEXT

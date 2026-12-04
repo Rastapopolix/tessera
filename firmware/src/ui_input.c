@@ -92,6 +92,10 @@ static int oct_dn_page(void)                            /* the page shown has an
         return song.sel < TESSERA_TRACKS && tessera.mode[song.sel] != TESS_ENG_OFF;   /* DEVELOP, CHAIN, SKIP, ROLE */
     if (g == GR_PIECE)
         return tessera.pl_shape == PL_USER;             /* USER's points */
+#if TESSERA_TRACKS > 4
+    if (g == GR_MOVES)
+        return song.sel < TESSERA_TRACKS && entries_parts_n(song.sel);   /* MOVES: a drum track's parts */
+#endif
     return g == GR_EVOLVE || g == GR_MIDICH || g == GR_ENTRIES || PAGES[ui.page].graph == GR_ARP ||   /* ROLL ALL,
                                                          * TRANSPOSE, ROLE, ARP's SWING PROB HOLD ORDER, */
            g == GR_TIMING || g == GR_ENERGY || g == GR_CHAIN || g == GR_TRK || g == GR_CORDS ||   /* SPLIT, DEPTH, REPEAT, PAN, CC, */
@@ -328,9 +332,12 @@ static void ui_leds(void)
         grid_on() ? grid_leds() : awake_entry_on() ? awake_leds() :
         dl_keys_on() || sc_keys_on() || mv_keys_on() ? 0u : fm1_in.notes & ~kb_layer;   /* the patterns, NAME's keys, the map, the grid, the keys held */
 #if TESSERA_TRACKS > 4
-    if (mv_keys_on() && !pattern_keys_on())             /* (MOVES: the keys of the selected track's bars out lit) */
+    if (mv_keys_on() && !pattern_keys_on())             /* (MOVES: the keys of the selected track's bars out lit; OCT-
+                                                         * held on a drum track, its parts out) */
         for (k = 0; k < 27u; k++)
-            if (!key_black(k) && key_place(k) < fc_bars() && entries_bar_out(mv_let % 3u, song.sel, key_place(k))) c |= 1u << k;
+            if (!key_black(k) && (mv_parts_on() ? entries_part_out(mv_let % 3u, song.sel, key_place(k))
+                                                : key_place(k) < fc_bars() && entries_bar_out(mv_let % 3u, song.sel, key_place(k))))
+                c |= 1u << k;
 #endif
 #if TESS_DLANES
     if (dl_keys_on() && !pattern_keys_on() && !ui.layer)   /* (SEQ > LANE: the lanes' keys, the one picked lit) */
@@ -1226,10 +1233,19 @@ static void edit_param(uint32_t slot, int32_t steps)
         return;
     }
 #if TESSERA_TRACKS > 4
-    if (pg->graph == GR_MOVES) {                    /* MOVES: KNOB 1 the letter shown (A B C), KNOB 2 the CHAIN's PHRASE
-                                                     * (the bars a pattern has); 3, 4 nothing yet */
+    if (pg->graph == GR_MOVES) {                    /* MOVES: KNOB 1 the section shown (A B C), 2 MOVES, 3 STYLE, 4 DRAW
+                                                     * (right: drawn; left: the last DRAW undone) */
         if (slot == 0u) mv_let = (uint8_t)(steps > 0 ? (mv_let < 2u ? mv_let + 1u : 2u) : (mv_let ? mv_let - 1u : 0u));
-        else if (slot == 1u) tessera_chain_knob(1, steps, 0);
+        else if (slot == 1u) tessera_param_set(0, TX_MV_AMOUNT, (int32_t)tessera.mv_amount + accel(EN_K1 + slot, steps, 50));
+        else if (slot == 2u) tessera_param_set(0, TX_MV_STYLE, (int32_t)tessera.mv_style + steps);
+        else if (steps > 0) {
+            char m[24] = "MOVES DRAWN: ";
+            static const char *const ST[TESS_MV_STYLES] = {"DUB", "TECHNO", "HOUSE", "HIP-HOP", "DNB"};
+            entries_moves_draw();
+            str_cpy(m + 13, ST[tessera.mv_style % TESS_MV_STYLES], sizeof m - 13);
+            ui_message(m);
+        } else
+            ui_message(entries_moves_undo() ? "MOVES UNDONE" : "NOTHING TO UNDO");
         ui.force = 1;
         return;
     }
@@ -2294,6 +2310,19 @@ static void mv_keys(uint32_t pressed)
     for (uint32_t k = 0; k < 27u; k++) {
         uint32_t n = key_place(k), tr = song.sel;
         char m[24];
+        if (mv_parts_on()) {                            /* (OCT- held, a drum track: its parts in the section shown) */
+            if (!(pressed >> k & 1u) || key_black(k) || n >= entries_parts_n(tr)) continue;
+            oct_eat |= 1u;                              /* (its release is no OCT-) */
+            m[0] = (char)('A' + mv_let % 3u), m[1] = ':', m[2] = ' ', m[3] = 0;
+            {
+                int out = entries_part_toggle(mv_let % 3u, tr, n);
+                str_cpy(m + 3, entries_part_name(tr, n), sizeof m - 3);
+                str_cpy(m + str_len(m), out ? " OUT" : " IN", sizeof m - str_len(m));
+            }
+            ui_message(m);
+            ui.force = 1;
+            continue;
+        }
         if (!(pressed >> k & 1u) || key_black(k) || n >= fc_bars()) continue;
         m[0] = 'T', m[1] = (char)('1' + tr % 9u), m[2] = ' ', m[3] = (char)('A' + mv_let % 3u), m[4] = ' ';
         str_cpy(m + 5, "BAR ", sizeof m - 5);

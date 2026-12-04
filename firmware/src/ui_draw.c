@@ -1146,12 +1146,10 @@ static void draw_columns_(void)
 #if TESSERA_TRACKS > 4
     if (cur_page()->graph == GR_MOVES) {                 /* MOVES (entries.c): the letter shown, the CHAIN's PHRASE */
         static const char *const NM[3] = {"A", "B", "C"};
-        char w[4];
-        fmt_int(w, (int32_t)fc_bars());
-        draw_column(0, "LETTER", NM[mv_let % 3u], "", VAL(0u), (int32_t)(mv_let % 3u) * 500, ICON_AUTO);
-        draw_column(1, "PHRASE", w, "", VAL(1u), (int32_t)tessera.fc_phrase * 500, ICON_AUTO);
-        draw_column(2, "", "-", "", T_DIM, -1, ICON_AUTO);
-        draw_column(3, "", "-", "", T_DIM, -1, ICON_AUTO);
+        draw_column(0, "SECTION", NM[mv_let % 3u], "", VAL(0u), (int32_t)(mv_let % 3u) * 500, ICON_AUTO);
+        col_pct(1, PID_NONE, "MOVES", tessera.mv_amount, 1);
+        col_names(2, TX_MV_STYLE, 0, tessera.mv_style, 1);
+        draw_column(3, "DRAW", "TURN", "", VAL(3u), -1, ICON_AUTO);
         return;
     }
 #endif

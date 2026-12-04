@@ -92,8 +92,9 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
                                                        * a byte a track (8 tracks'), its lanes out; only when one is
                                                        * set. The FM-1 Synth build and older firmware skip it */
        TSP_DUBX = 76,                                 /* the dub extras (an 8-track build's): 4 bytes, ENTRIES THROW,
-                                                       * then 3 spare (0); only when one is set. The FM-1 Synth build
-                                                       * and older firmware skip it */
+                                                       * MOVES + 1 (0: the default, 50), MOVES STYLE, a spare (0); only
+                                                       * when one is not its default. The FM-1 Synth build and older
+                                                       * firmware skip it */
        TSP_EBARS = 77,                                /* the bar moves (tessera.et_bars): letter A, B, C's, a u16 a track
                                                        * (8 tracks'), its bars of the phrase out; only when one is out.
                                                        * The FM-1 Synth build and older firmware skip it */
@@ -906,11 +907,14 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
             for (t = 0; t < 3u * TESSERA_TRACKS; t++) tsp_u16(&w, tessera.et_bars[t / TESSERA_TRACKS][t % TESSERA_TRACKS]);
             tsp_end(&w);
         }
-        if (tessera.et_throw) {                         /* (the dub extras: only when one is set; older firmware and the
-                                                         * FM-1 Synth build skip it) */
+        if (tessera.et_throw || tessera.mv_amount != 50u || tessera.mv_style) {   /* (the dub extras: only when one is
+                                                         * not its default; older firmware and the FM-1 Synth build
+                                                         * skip it) */
             tsp_begin(&w, TSP_DUBX, 1);
             tsp_byte(&w, tessera.et_throw);
-            for (t = 1; t < 4u; t++) tsp_byte(&w, 0);
+            tsp_byte(&w, tessera.mv_amount == 50u ? 0u : tessera.mv_amount + 1u);   /* (MOVES + 1; 0 the default, 50) */
+            tsp_byte(&w, tessera.mv_style);
+            tsp_byte(&w, 0);
             tsp_end(&w);
         }
 #endif
@@ -1704,6 +1708,12 @@ static void tsp_restore(const uint8_t *raw)
         tessera.et_bars[t / TESSERA_TRACKS][t % TESSERA_TRACKS] =
             (uint16_t)(tsp_seen.at[TSP_EBARS] ? tsp_u16_at(raw + tsp_seen.at[TSP_EBARS] + 2u * t) : 0u);
     tessera.et_throw = (uint8_t)(tsp_seen.at[TSP_DUBX] && raw[tsp_seen.at[TSP_DUBX]] ? 1u : 0u);   /* (none: OFF) */
+    {                                                  /* (MOVES + 1, 0 the default 50; STYLE; none: 50, DUB) */
+        uint32_t a = tsp_seen.at[TSP_DUBX] ? raw[tsp_seen.at[TSP_DUBX] + 1u] : 0u;
+        uint32_t st = tsp_seen.at[TSP_DUBX] ? raw[tsp_seen.at[TSP_DUBX] + 2u] : 0u;
+        tessera.mv_amount = (uint8_t)(!a ? 50u : a > 101u ? 100u : a - 1u);
+        tessera.mv_style = (uint8_t)(st < TESS_MV_STYLES ? st : 0u);
+    }
 #if TESS_ATLAS_BANKS
     for (t = 0; t < TESSERA_TRACKS; t++)               /* (ATLAS's BANKs; none saved: ALL) */
         tessera.grids[t].bank = tsp_seen.at[TSP_ABANK] ? raw[tsp_seen.at[TSP_ABANK] + t] : 0u;

@@ -178,6 +178,9 @@ void tessera_init(void)
     tessera.et_dwell = 2;                               /* (Entries: off, 2 phrases, FADE over 2 bars, roles AUTO) */
     tessera.et_style = 1;
     tessera.et_fade = 2;
+#if TESSERA_TRACKS > 4
+    tessera.mv_amount = 50;                             /* (MOVES' generator: half the style's cuts, DUB) */
+#endif
     tessera.pl_peak = 62;                               /* (the planner: FREE, ARCH at the golden section, 3, STOP) */
     tessera.pl_count = 3;
     {
@@ -3709,6 +3712,8 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
 #endif
 #if TESSERA_TRACKS > 4
     case TX_ET_THROW: return tessera.et_throw;
+    case TX_MV_AMOUNT: return tessera.mv_amount;
+    case TX_MV_STYLE: return tessera.mv_style;
 #endif
 #if TESSERA_MIDI_ONLY
     case TX_SC_FOLLOW: return tessera.lf[LF_SCF];
@@ -4020,6 +4025,8 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
 #endif
 #if TESSERA_TRACKS > 4
     case TX_ET_THROW: tessera.et_throw = (uint8_t)tess_clampi(v, 0, 1); return;   /* (entries.c entries_throw) */
+    case TX_MV_AMOUNT: tessera.mv_amount = (uint8_t)tess_clampi(v, 0, 100); return;   /* (entries.c entries_moves_draw) */
+    case TX_MV_STYLE: tessera.mv_style = (uint8_t)tess_clampi(v, 0, TESS_MV_STYLES - 1); return;
 #endif
 #if TESSERA_MIDI_ONLY
     case TX_SC_FOLLOW: tessera.lf[LF_SCF] = (uint8_t)tess_clampi(v, 0, SCF_N - 1); return;   /* (scene.c follows) */

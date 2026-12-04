@@ -164,8 +164,12 @@ static int mv_keys_on(void)
 {
     return !ui.home && !ui.menu && !ui.confirm && !ui.layer && cur_page()->graph == GR_MOVES && song.sel < TESSERA_TRACKS;
 }
+/* .. with OCT- held and a drum or ATLAS track selected: the white keys its drum-part mutes in the section shown
+ * (white key 1..4 KICK SNARE HAT PART 4, or 1..8 its lanes; step 1's, as ENTRIES with OCT- held sets them) */
+static int mv_parts_on(void) { return mv_keys_on() && oct_dn_only() && entries_parts_n(song.sel); }
 #else
 #define mv_keys_on() 0
+#define mv_parts_on() 0
 #endif
 #if TESSERA_MIDI_ONLY
 /* .. and a drum or ATLAS track selected: the white keys its drum-part mutes (entries.c): white key 1..4 (ATLAS: KICK,

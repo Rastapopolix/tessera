@@ -746,6 +746,102 @@ int entries_bar_toggle(uint32_t s, uint32_t tr, uint32_t k)
     return entries_bar_out(s, tr, k);
 }
 uint32_t entries_bar_now(void) { return song.playing ? bar_n % fc_bars() : 0u; }
+/* ---- MOVES' generator (GLO > MOVES, KNOB 2-4): the STYLE's rules a ROLE (AUTO's guess counted), drawn from the SEEDs
+ * into the bar patterns, where they can be seen and edited. Per role: the share of a phrase's bars out at MOVES 100
+ * (half in letter A, the home), a run's length in bars (for an 8-bar phrase; 4 and 16 scale it), where the first run
+ * sits (anywhere, at the phrase's end: out the bar before the return, or at its start), and a role it goes with (the
+ * same bars: house's kick and bass) or takes turns with (dub's leads in only where the skank is out). An ANCHOR is
+ * never cut, and every bar keeps one track playing */
+enum { MV_ANY, MV_END, MV_START };
+enum { MV_SAME = 1, MV_TURNS };                       /* (with: the same bars as role `of`, or the other bars) */
+typedef struct { uint8_t share, lo, hi, where, with, of; } mv_rule_t;
+static const mv_rule_t MV_RULES[][4] = {              /* [style][BASS, RHYTHM, HARMONY, MELODY] */
+    {{20, 1, 2, MV_END}, {20, 1, 2, MV_ANY}, {45, 2, 4, MV_ANY}, {0, 0, 0, MV_ANY, MV_TURNS, ET_HARMONY}},   /* DUB */
+    {{25, 2, 4, MV_START}, {25, 1, 2, MV_END}, {20, 1, 2, MV_ANY}, {30, 2, 4, MV_ANY}},                     /* TECHNO */
+    {{25, 2, 4, MV_END}, {0, 0, 0, MV_ANY, MV_SAME, ET_BASS}, {10, 1, 2, MV_ANY}, {25, 2, 4, MV_ANY}},     /* HOUSE */
+    {{0, 0, 0, MV_ANY, MV_SAME, ET_RHYTHM}, {15, 1, 1, MV_END}, {10, 1, 2, MV_ANY}, {20, 1, 2, MV_ANY}},   /* HIP-HOP */
+    {{30, 1, 2, MV_END}, {20, 2, 4, MV_START}, {15, 2, 4, MV_ANY}, {25, 2, 4, MV_ANY}},                    /* DNB */
+};
+#define MV_STYLES (sizeof MV_RULES / sizeof MV_RULES[0])
+_Static_assert(MV_STYLES == TESS_MV_STYLES, "MOVES STYLE: a rule set each (pid.c TX_N_MVSTYLE)");
+static uint16_t mv_undo[ET_G_SECS][TESSERA_TRACKS];   /* (the patterns before the last DRAW) */
+static uint8_t mv_undo_ok;
+static uint32_t mv_hash(uint32_t a, uint32_t b, uint32_t c)   /* a draw from the SEEDs: letter, role, what */
+{
+    uint32_t tr, k = 0x4D4F5645u;
+    for (tr = 0; tr < TESSERA_TRACKS; tr++) k = (k ^ tessera.seed[tr]) * 16777619u;
+    k ^= a * 0x9E3779B9u ^ b * 0xC2B2AE35u ^ c * 0x27D4EB2Fu;
+    k = (k ^ (k >> 16)) * 0x7FEB352Du;
+    k = (k ^ (k >> 15)) * 0x846CA68Bu;
+    return k ^ (k >> 16);
+}
+/* role r's bars out in letter s: runs of the rule's length until its share of the phrase's n bars (never all) */
+static uint32_t mv_role_bars(const mv_rule_t *u, uint32_t s, uint32_t r, uint32_t n)
+{
+    uint32_t want = n * u->share * tessera.mv_amount / (s ? 10000u : 20000u), m = 0, i, len, at, h;
+    if (want >= n) want = n - 1u;
+    for (i = 0; i < 8u && (uint32_t)__builtin_popcount(m) < want; i++) {
+        h = mv_hash(s, r, i);
+        len = u->lo + h % (u->hi - u->lo + 1u);
+        len = len * n / 8u;                           /* (the rule's bars are an 8-bar phrase's) */
+        if (!len) len = 1;
+        if (len > want - (uint32_t)__builtin_popcount(m)) len = want - (uint32_t)__builtin_popcount(m);
+        at = !i && u->where == MV_END ? n - len : !i && u->where == MV_START ? 0u : (h >> 8) % (n - len + 1u);
+        m |= ((1u << len) - 1u) << at;
+    }
+    return m & ((1u << n) - 1u);
+}
+void entries_moves_draw(void)
+{
+    const mv_rule_t *rules = MV_RULES[tessera.mv_style % MV_STYLES];
+    uint32_t n = fc_bars(), s, r, tr, b, role[TESSERA_TRACKS], m[ET_ROLES], pr = et_present();
+    uint16_t bars[ET_G_SECS][TESSERA_TRACKS];
+    if (!song.playing) {                              /* (stopped: AUTO's guess from the settings as they are now) */
+        memset(et.avg, 0, sizeof et.avg);
+        et_guess_all();
+    }
+    for (tr = 0; tr < TESSERA_TRACKS; tr++) {
+        role[tr] = et_role(tr);
+        if (role[tr] == ET_TURNS) role[tr] = et_role(tr - 4u);   /* (TURNS: its partner's) */
+    }
+    memset(bars, 0, sizeof bars);
+    for (s = 0; s < ET_G_SECS; s++) {
+        memset(m, 0, sizeof m);
+        for (r = ET_BASS; r <= ET_MELODY; r++)        /* (the roles' own first, then those that follow another) */
+            if (!rules[r - ET_BASS].with) m[r] = mv_role_bars(&rules[r - ET_BASS], s, r, n);
+        for (r = ET_BASS; r <= ET_MELODY; r++) {
+            const mv_rule_t *u = &rules[r - ET_BASS];
+            if (u->with == MV_SAME) m[r] = m[u->of];
+            else if (u->with == MV_TURNS && m[u->of] && tessera.mv_amount)
+                m[r] = ~m[u->of] & ((1u << n) - 1u); /* (in only where the other is out) */
+        }
+        for (tr = 0; tr < TESSERA_TRACKS; tr++)
+            if ((pr >> tr & 1u) && role[tr] >= ET_BASS && role[tr] <= ET_MELODY) bars[s][tr] = (uint16_t)m[role[tr]];
+        for (b = 0; b < n; b++) {                     /* (every bar: one track plays; the lowest in the order) */
+            uint32_t on = 0, keep = TESSERA_TRACKS, best = 0xFFu;
+            for (tr = 0; tr < TESSERA_TRACKS; tr++)
+                if ((pr >> tr & 1u) && !trk[tr].p[P_MUTE]) {
+                    if (!(bars[s][tr] >> b & 1u)) on++;
+                    else if (et_rank(tr) < best) best = et_rank(tr), keep = tr;
+                }
+            if (!on && keep < TESSERA_TRACKS) bars[s][keep] &= (uint16_t)~(1u << b);
+        }
+    }
+    TESS_IRQ_OFF();
+    memcpy(mv_undo, tessera.et_bars, sizeof mv_undo);
+    memcpy(tessera.et_bars, bars, sizeof bars);
+    TESS_IRQ_ON();
+    mv_undo_ok = 1;
+}
+int entries_moves_undo(void)
+{
+    if (!mv_undo_ok) return 0;
+    TESS_IRQ_OFF();
+    memcpy(tessera.et_bars, mv_undo, sizeof mv_undo);
+    TESS_IRQ_ON();
+    mv_undo_ok = 0;
+    return 1;
+}
 uint32_t entries_letter_now(void) { return song.playing ? et.let % ET_G_SECS : 0u; }
 /* track tr is out on the bar playing (its letter's bar moves) */
 static int et_bar_cut(uint32_t tr)

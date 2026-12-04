@@ -35,6 +35,15 @@ enum {
                                                          * SYMP BUZZ (SYMP): PHYS_HELP */
     HP_COUNT = HP_PHYS + 13
 };
+/* the texts past the FM-1's (its pack, tools/gen_help.py, is HP_COUNT long; these are the 8-track builds' own, plain) */
+enum {
+#if TESS_FLOURISH
+    HP_MV_LETTER = HP_COUNT, HP_MV_DRAW,                /* GLO > MOVES' KNOB 1 and 4 (entries.c) */
+    HP_ALL
+#else
+    HP_ALL = HP_COUNT
+#endif
+};
 #if MELODEE_HELP_PACKED
 typedef struct { const char *name; } help_t;
 #define H_(id, n, t) [id] = {n}
@@ -42,7 +51,7 @@ typedef struct { const char *name; } help_t;
 typedef struct { const char *name, *text; } help_t;
 #define H_(id, n, t) [id] = {n, t}
 #endif
-static const help_t HELP_PAGE[HP_COUNT] = {
+static const help_t HELP_PAGE[HP_ALL] = {
     H_(HP_NONE, "KNOB", "No help text for this one yet."),
     H_(HP_UNUSED, "KNOB", "Does nothing on this page."),
     H_(HP_LIST_ROW, "LIST ROW", "Which row of the list KNOB 2 sets. OCT+ on a row opens its whole list of values (on "
@@ -161,6 +170,16 @@ static const help_t HELP_PAGE[HP_COUNT] = {
                                        "STEPS, OCT- held."),
     H_(HP_CH_SINV, "STEP INVERSION", "How many times this step's chord has its lowest note moved an octave up: ROOT none, "
                                      "INV1 to INV3. STEPS, OCT- held."),
+#endif
+#if TESS_FLOURISH
+    H_(HP_MV_LETTER, "MOVES SECTION", "Which FORM section's bar moves the page shows and the keys set: A, B or C. Each "
+                                      "section has its own: a track's bars of the phrase left out, counted from the "
+                                      "phrase's start. White key n: bar n of the selected track. A drum or ATLAS track "
+                                      "with OCT- held: white keys 1 to 4 (or 1 to 8, its lanes) its parts out there."),
+    H_(HP_MV_DRAW, "MOVES DRAW", "Turn right: every section's bar moves drawn from MOVES and STYLE, by each track's ROLE, "
+                                 "from the project's SEEDs (the same seeds, the same moves). They replace what was "
+                                 "there; edit them with the keys after. Turn left: the moves from before the last DRAW "
+                                 "back."),
 #endif
 #if TESSERA_MIDI_ONLY
     H_(HP_TM_KNOB, "HOME KNOB", "What this knob plays on HOME, for the selected track (saved with the project): CC 1 "
@@ -412,7 +431,7 @@ static const char *help_page_text(uint32_t hp)
     _Static_assert(HP_COUNT == HELP_PAGE_N, "build/gen/pid_help.h is another ui_help.c's (tools/gen_help.py)");
     return pid_help_at(PID_HELP_N + hp % HP_COUNT);
 #else
-    return HELP_PAGE[hp % HP_COUNT].text;
+    return HELP_PAGE[hp % HP_ALL].text;
 #endif
 }
 #endif
@@ -639,9 +658,10 @@ static void help_find(uint32_t k)
         return;
     }
 #if TESSERA_TRACKS > 4
-    if (pg->graph == GR_MOVES) {                       /* (KNOB 2 the CHAIN's PHRASE; 1 the letter shown, 3 4 none) */
-        if (k == 1u) help.pid = (uint16_t)PID_TESS(TX_FC_PHRASE);
-        else help_unused(k);
+    if (pg->graph == GR_MOVES) {                       /* (KNOB 1 the section shown, 2 MOVES, 3 STYLE, 4 DRAW) */
+        if (k == 0u) help_hp(HP_MV_LETTER);
+        else if (k == 3u) help_hp(HP_MV_DRAW);
+        else help.pid = (uint16_t)PID_TESS(k == 1u ? TX_MV_AMOUNT : TX_MV_STYLE);
         return;
     }
 #endif
