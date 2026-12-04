@@ -3048,6 +3048,8 @@ void Panel::ctx_open(int kind, int x, int y)
         std::snprintf(t, sizeof t, "T%d", ctx_track + 1);   // (whose: its number over the rows)
         ctx_row.insert(ctx_row.begin(), t);
         ctx_key.insert(ctx_key.begin(), "");
+        if (samples_undo_ == ctx_track)   // (the last sample drop on it: undone here)
+            ctx_row.push_back("UNDO SAMPLES"), ctx_key.push_back("");
     }
     ctx_hot.assign(ctx_row.size(), -1);   // (J5: each row's letter: the first in its name no row above has; a GRID's
     {                                     // PIECE forms from the form's name, after the colon)
@@ -3072,6 +3074,7 @@ void Panel::ctx_open(int kind, int x, int y)
     // | MOVE UP MOVE DOWN | MUTATE PUT BACK; SECTION A | AUTO | DROP THIS SECTION | the PIECE forms
     ctx_sep = kind == CTX_VALUE ? std::vector<int>{1, 3, 6} : kind == CTX_GRID ? std::vector<int>{0, 1, 2}
                                                                                : std::vector<int>{0, 1, 4, 6, 8};   // (J12: PROPERTIES... a group of its own)
+    if (kind == CTX_TRACK && ctx_row.size() > 10) ctx_sep.push_back(9);   // (UNDO SAMPLES: its own too)
     drop_on = drop_req = false;   // (a word value's list: shut)
     ctx_w = CTX_W;   // (J1: wide enough for the longest row and the longest key, a gap between)
     {
@@ -3149,6 +3152,8 @@ void Panel::ctx_do(int r)
         track_req = {TR_COPY + (r - 2), ctx_track};
     else if (ctx_kind == CTX_TRACK && r == 9)   // PROPERTIES...: that track's card (J12)
         props_open_track(ctx_track);
+    else if (ctx_kind == CTX_TRACK && r == 10)   // UNDO SAMPLES: its last sample drop undone
+        track_req = {TR_UNDO_SAMPLES, ctx_track};
     else if (ctx_kind == CTX_TRACK && r >= 7)   // MUTATE that track, or PUT BACK
     {
         tess_zone_t z{};
