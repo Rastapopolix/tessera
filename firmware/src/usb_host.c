@@ -401,7 +401,36 @@ static uint32_t uh_port_slot(uint32_t p)
     for (s = 0; s < UH_DEVS && !(uh_d[s].addr && uh_d[s].lp == p); s++) ;
     return s;
 }
-/* the ports' names for the pages (params.c tm_dev_nm): the device's while it plays, up to 8 letters, else DEV n */
+#if (defined(TESSERA_MIDI_ONLY) && TESSERA_MIDI_ONLY) || defined(UH_NAME8_TEST)
+/* a device's name in 8 letters for the pages: longer, it loses a last word MKII / MK2 / MK1 / MKI, then its first words
+ * while it has more ("ANALOG RYTM MKII": RYTM, Theo 2026-12-04, not ANALOG R), then is cut; into b (9); its length */
+static uint32_t uh_name8(char *b, const char *nm)
+{
+    uint32_t n, k, e;
+    for (n = 0; nm[n]; n++) ;
+    if (n > 8u) {                                       /* (a mark as the last word: MK1, MK2, MKI, MKII) */
+        for (k = n; k && nm[k - 1] != ' '; k--) ;
+        if (k && n - k >= 3u && n - k <= 4u && nm[k] == 'M' && nm[k + 1u] == 'K' &&
+            (nm[k + 2u] == '1' || nm[k + 2u] == '2' || nm[k + 2u] == 'I') &&
+            (n - k == 3u || (nm[k + 2u] == 'I' && nm[k + 3u] == 'I')))
+            n = k - 1u;
+    }
+    while (n > 8u) {                                    /* (the first word off, while another with a letter follows:
+                                                         * "SUBSEQUENT 37" stays SUBSEQUE, not 37) */
+        uint32_t al = 0;
+        for (k = 0; k < n && nm[k] != ' '; k++) ;
+        for (e = k + 1u; e < n; e++) al |= nm[e] >= 'A' && nm[e] <= 'Z';
+        if (k >= n || !al) break;
+        nm += k + 1u, n -= k + 1u;
+    }
+    for (e = 0; e < n && e < 8u; e++) b[e] = nm[e];
+    while (e && b[e - 1] == ' ') e--;
+    b[e] = 0;
+    return e;
+}
+#endif
+/* the ports' names for the pages (params.c tm_dev_nm): the device's while it plays, in 8 letters (uh_name8), else DEV
+ * n */
 static void uh_names(void)
 {
 #if defined(TESSERA_MIDI_ONLY) && TESSERA_MIDI_ONLY
@@ -410,8 +439,7 @@ static void uh_names(void)
         char *b = tm_dev_nm[p];
         s = uh_port_slot(p);
         if (s < UH_DEVS && uh_d[s].name[0]) {
-            for (k = 0; k < 8u && uh_d[s].name[k]; k++) b[k] = uh_d[s].name[k];
-            while (k && b[k - 1] == ' ') k--;
+            k = uh_name8(b, uh_d[s].name);
         } else {
             for (k = 0; k < 4u; k++) b[k] = "DEV "[k];
             b[k++] = (char)('1' + p);
