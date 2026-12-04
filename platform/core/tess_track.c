@@ -16,20 +16,21 @@
  *   else 0: the record has the rest), then its generator's LANE and RANGE (a byte each, 0 without), then CHORD MOVE BY
  *   NOTES' IN (0 / 1) and its four offsets + 12 (0..24; IN 0, 12 without), then BY STEPS' length and 16 offsets + 12,
  *   then its name (TESS_TNAME_LEN bytes, NUL padded; all 0 unnamed or without names), then its drum-part mutes in
- *   ENTRIES' letters A, B, C (a byte each: its lanes out, tessera.et_parts).
+ *   ENTRIES' letters A, B, C (a byte each: its lanes out, tessera.et_parts), then its bar moves in A, B, C (a u16
+ *   each, low byte first: tessera.et_bars).
  * A paste of the TRACK keeps the target's MIDI OUT channel and the mods' and references' track numbers (Theo
  * 2026-11-26: a pasted track's mods that point at other tracks keep their numbers); one of the SOUND alone changes
  * what a user preset load does (the engine and the parameters param_kept leaves, the FM6, ORACLE and DRUM patches).
  * A swap moves two tracks whole and renumbers every reference to them, so the piece plays on as before. */
 
 #if CORE_TRACKS > 4
-#define TT_VER 10u                                       /* (2: the qualities and the grid's cells; 3: ATLAS's BANK;
+#define TT_VER 11u                                       /* (2: the qualities and the grid's cells; 3: ATLAS's BANK;
                                                          * 4: FLOURISH's WHERE, WHAT, HEAT; 5: CHORD HIT's chop;
                                                          * 6: the generator's LANE and RANGE; 7: CHORD MOVE BY
                                                          * NOTES' IN and four offsets; 8: BY STEPS' length
                                                          * and 16 offsets; 9: the track's name; 10: its drum-part
-                                                         * mutes) */
-#define TT_MORE (GEN_CH_USER_N + 14u + 16u + TESS_TNAME_LEN + 3u)   /* (the bytes after the motion) */
+                                                         * mutes; 11: its bar moves) */
+#define TT_MORE (GEN_CH_USER_N + 14u + 16u + TESS_TNAME_LEN + 3u + 6u)   /* (the bytes after the motion) */
 #define TT_HEAD 9u                                       /* "TTK1", version, NTRK, the track, u16 body length */
 #define TT_CORD 9u                                       /* a mod's bytes */
 #define TT_MOT 5u                                        /* a motion event's bytes */
@@ -181,6 +182,8 @@ uint32_t tess_core_track_copy(uint32_t track, uint8_t *out, uint32_t cap)
 #endif
     pos += TESS_TNAME_LEN;
     for (uint32_t s = 0; s < 3u; s++) out[pos++] = tessera.et_parts[s][track];
+    for (uint32_t s = 0; s < 3u; s++)                    /* (its bar moves, A B C, low byte first) */
+        out[pos++] = (uint8_t)tessera.et_bars[s][track], out[pos++] = (uint8_t)(tessera.et_bars[s][track] >> 8);
 #undef TT_ROOM
     return pos;
 }
@@ -308,6 +311,10 @@ static void tt_paste_track(const tt_parts_t *q, uint32_t t)
 #endif
     for (i = 0; i < 3u; i++) tessera.et_parts[i][t] = q->more[GEN_CH_USER_N + 30u + TESS_TNAME_LEN + i];   /* (its
                                                          * drum-part mutes) */
+    for (i = 0; i < 3u; i++) {                           /* (its bar moves) */
+        const uint8_t *m = q->more + GEN_CH_USER_N + 30u + TESS_TNAME_LEN + 3u + 2u * i;
+        tessera.et_bars[i][t] = (uint16_t)(m[0] | m[1] << 8);
+    }
     tt_cords_off(t);
     for (i = at = 0; i < q->ncord; i++) {                /* (no free cord left: the rest left out) */
         const uint8_t *c = q->cords + i * TT_CORD;
@@ -474,6 +481,8 @@ uint32_t tess_core_track_swap(uint32_t a, uint32_t b)
         for (uint32_t s = 0; s < 3u; s++) {             /* (ENTRIES' drum-part mutes) */
             uint8_t k = tessera.et_parts[s][a];
             tessera.et_parts[s][a] = tessera.et_parts[s][b], tessera.et_parts[s][b] = k;
+            uint16_t w = tessera.et_bars[s][a];   /* (the bar moves) */
+            tessera.et_bars[s][a] = tessera.et_bars[s][b], tessera.et_bars[s][b] = w;
         }
 #if TESSERA_MIDI_ONLY
         {

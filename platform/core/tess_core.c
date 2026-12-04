@@ -92,6 +92,7 @@ _Static_assert(TESS_ZONES == UZ_MAX, "tess_core.h TESS_ZONES is ui_zones.c's UZ_
 _Static_assert(TESS_ZONE_ROLL == UZ_ROLL, "tess_core.h TESS_ZONE_ROLL is ui_zones.c's UZ_ROLL");
 _Static_assert(TESS_ZONE_DROP == UZ_DROP, "tess_core.h TESS_ZONE_DROP is ui_zones.c's UZ_DROP");
 _Static_assert(TESS_ZONE_SEND == UZ_SEND, "tess_core.h TESS_ZONE_SEND is ui_zones.c's UZ_SEND");
+_Static_assert(TESS_ZONE_EBAR == UZ_EBAR, "tess_core.h TESS_ZONE_EBAR is ui_zones.c's UZ_EBAR");
 enum { ZQ_STEP = 1, ZQ_DETENT, ZQ_PRESS, ZQ_RELEASE, ZQ_PAGE, ZQ_HELP, ZQ_EDIT, ZQ_PICK, ZQ_PICK_DONE, ZQ_SOUNDS, ZQ_SECTION,
        ZQ_FINE, ZQ_MAP, ZQ_SHEET };
 #define ZQ_N 256u
@@ -919,6 +920,13 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
 #if TESSERA_TRACKS > 4
     case TESS_ZONE_EGRID:                             /* ENTRIES' grid: a cell's next kind, or a column's */
         core_egrid(z->row, action, n);
+        break;
+    case TESS_ZONE_EBAR:                              /* MOVES: a bar out, or back in */
+        if (z->row >= 0 && (action == TESS_ZA_CLICK || action == TESS_ZA_DOUBLE)) {
+            uint32_t r = (uint32_t)z->row;
+            ui_say("BAR ", entries_bar_toggle(r >> 8, r >> 4 & 15u, r & 15u) ? "OUT" : "IN");
+            ui.force = 1;
+        }
         break;
 #endif
     case TESS_ZONE_SMAP:                              /* EDIT's map: the tile's page (its row and tile, then OCT+) */

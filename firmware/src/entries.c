@@ -30,7 +30,10 @@
  *   The drum-part mutes (an 8-track build's; tessera.et_parts, TSP_EPART): in a FORM letter, a drum or ATLAS track's
  *   parts left out (its lanes: an ATLAS part by its note's lane, so a lane and a part are one thing). While the letter
  *   plays (from its phrase line: a cut, as STYLE CUT) the track's hits there are dropped; the rest play as the grid and
- *   the rules say. Nothing drawn: a letter's parts are as set. SOLO hears every part. */
+ *   the rules say. Nothing drawn: a letter's parts are as set. SOLO hears every part.
+ *   The bar moves (an 8-track build's; tessera.et_bars, TSP_EBARS; GLO > MOVES): in a FORM letter, a track's bars of
+ *   the phrase left out (a 2-bar fake-out, the bass out the bar before the return). Counted from the phrase's line, so
+ *   they follow the CHAIN wherever it goes; a cut on the bar line; out if anything says out. SOLO hears every bar. */
 
 enum { ET_AUTO, ET_BASS, ET_RHYTHM, ET_HARMONY, ET_MELODY, ET_ANCHOR,
 #if TESSERA_TRACKS > 4
@@ -90,7 +93,17 @@ static int et_parts_on(void)                          /* a drum part out somewhe
     for (i = 0; i < sizeof tessera.et_parts; i++) m |= (&tessera.et_parts[0][0])[i];
     return m != 0;
 }
-static int et_grid_on(void) { return (tessera.et_grid[0] | tessera.et_grid[1] | tessera.et_grid[2]) != 0 || et_parts_on(); }
+static int et_bars_on(void)                           /* a bar move set somewhere */
+{
+    uint32_t s, tr, m = 0;
+    for (s = 0; s < ET_G_SECS; s++)
+        for (tr = 0; tr < TESSERA_TRACKS; tr++) m |= tessera.et_bars[s][tr];
+    return m != 0;
+}
+static int et_grid_on(void)
+{
+    return (tessera.et_grid[0] | tessera.et_grid[1] | tessera.et_grid[2]) != 0 || et_parts_on() || et_bars_on();
+}
 #else
 #define et_grid_on() 0
 #endif
@@ -707,14 +720,46 @@ uint32_t entries_parts_mask(uint32_t s, uint32_t tr)
  * rules or a grid OUT take it out (STYLE CUT), or a drum part of it goes out in the next letter (always a cut). The
  * exits are decided a bar ahead (et_decide), so its last step before the line is known and thrown to the echo, as
  * FLOURISH's ECHO; then the line cuts it. Nothing drawn: the same exits, the same throws */
+static int et_bar_exit(uint32_t tr);
 int entries_throw(uint32_t tr)
 {
     uint32_t b = 1u << tr;
-    if (!tessera.et_throw || !song.playing || tr >= TESSERA_TRACKS || et.pend_p == 0xFFFFFFFFu || et.final) return 0;
+    if (!tessera.et_throw || !song.playing || tr >= TESSERA_TRACKS || et.final) return 0;
+    if (!(et_heard_out() & b) && et_bar_exit(tr)) return 1;   /* (a bar move takes it out on the next bar's line) */
+    if (et.pend_p == 0xFFFFFFFFu) return 0;
     if (!tessera.et_style && (et.pend_out & b) && !(et.pend_in & b) && !(et_heard_out() & b)) return 1;
     return et_part_kind(tr) &&
            (tessera.et_parts[et.pend_let % ET_G_SECS][tr] & ~tessera.et_parts[et.let % ET_G_SECS][tr]) != 0u &&
            !(et_heard_out() & b) && !((et.pend_out & ~et.pend_in) & b);
+}
+/* ---- the bar moves: bar k of the phrase out for track tr in letter s */
+int entries_bar_out(uint32_t s, uint32_t tr, uint32_t k)
+{
+    return s < ET_G_SECS && tr < TESSERA_TRACKS && k < 16u && (tessera.et_bars[s][tr] >> k & 1u);
+}
+int entries_bar_toggle(uint32_t s, uint32_t tr, uint32_t k)
+{
+    if (s >= ET_G_SECS || tr >= TESSERA_TRACKS || k >= 16u) return 0;
+    TESS_IRQ_OFF();
+    tessera.et_bars[s][tr] ^= (uint16_t)(1u << k);
+    TESS_IRQ_ON();
+    return entries_bar_out(s, tr, k);
+}
+uint32_t entries_bar_now(void) { return song.playing ? bar_n % fc_bars() : 0u; }
+uint32_t entries_letter_now(void) { return song.playing ? et.let % ET_G_SECS : 0u; }
+/* track tr is out on the bar playing (its letter's bar moves) */
+static int et_bar_cut(uint32_t tr)
+{
+    uint32_t m = tessera.et_bars[et.let % ET_G_SECS][tr];
+    return m && (m >> (bar_n % fc_bars()) & 1u);
+}
+/* the next bar takes track tr out by a bar move (and this one has it in): the next bar's letter, the next phrase's
+ * when the next bar begins one (FORM OFF: A) */
+static int et_bar_exit(uint32_t tr)
+{
+    uint32_t bars = fc_bars(), k = (bar_n + 1u) % bars, s = et.let % ET_G_SECS;
+    if (!k) s = et.pend_p != 0xFFFFFFFFu ? et.pend_let % ET_G_SECS : s;
+    return !et_bar_cut(tr) && (tessera.et_bars[s][tr] >> k & 1u);
 }
 /* the note a drum or ATLAS track plays is a lane left out in the letter playing */
 static int et_part_cut(const track_t *t, uint32_t tr, uint32_t note)
@@ -740,7 +785,8 @@ static int entries_note(const track_t *t, uint32_t note)
     if (track_solo && !(track_solo & b)) return 0;      /* (SOLO: the others' notes stay in, Entries still hears them) */
 #endif
 #if TESSERA_TRACKS > 4
-    if (song.playing && !(track_solo & b) && et_part_cut(t, tr, note)) return 0;   /* (a drum part out in this letter) */
+    if (song.playing && !(track_solo & b) && (et_part_cut(t, tr, note) || et_bar_cut(tr))) return 0;   /* (a drum part
+                                                       * out in this letter, or this bar out: a bar move) */
 #endif
     if (!(et_heard_out() & b) || (track_solo & b)) return 1;
     if ((et.pend_in & b) && tess_flourish(t, tr)) {   /* (its FLOURISH leads it in) */

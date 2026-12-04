@@ -2262,6 +2262,53 @@ static void mo_pic_egrid(void)
         }
 }
 #endif
+#if TESSERA_TRACKS > 4
+/* MOVES (entries.c, the bar moves): the selected track's bank of four, a row each: its number, then the phrase's bars
+ * in the letter shown (a bar out filled, in a dim line under it); the selected row outlined; playing that letter, the
+ * bar playing marked under the rows. A click on a row selects its track; on the selected row's bars, toggles one */
+static void mo_pic_moves(void)
+{
+    uint32_t s = mv_let % 3u, bars = fc_bars(), r, k, b, now = song.playing && entries_letter_now() == s;
+    int32_t cw = 108 / (int32_t)(bars ? bars : 1u), y;
+    for (r = 0; r < 4u; r++) {
+        char n[3] = {'T', 0, 0};
+        k = UI_BASE + r;
+        if (k >= TESSERA_TRACKS) break;
+        y = 54 + (int32_t)r * 10;
+        n[1] = (char)('1' + k);
+        mo_text(n, 2, y, trk[k].p[P_MUTE] ? mo_tdim(k) : MO_TRK(k));
+        if (k == song.sel) mo_box(0, y - 2, 127, 11, MO_INK);
+        for (b = 0; b < bars; b++) {
+            int32_t x = 16 + (int32_t)b * cw;
+            if (entries_bar_out(s, k, b)) mo_fill(x, y - 1, cw - 1, 8, MO_TRK(k));
+            else mo_hl(x, y + 6, cw - 1, MO_DIM);
+#if TESS_HAS_POINTER
+            if (k == song.sel) {
+                char nm[16] = "T1 A BAR ", v[4];
+                nm[1] = (char)('1' + k), nm[3] = (char)('A' + s);
+                fmt_int(nm + 9, (int32_t)b + 1);
+                str_cpy(v, entries_bar_out(s, k, b) ? "OUT" : "IN", sizeof v);
+                uz_add(UZ_G_PIC, UZ_EBAR, x, y - 1, cw - 1, 8, -1, -1, (int32_t)(s * 256u + k * 16u + b), nm, v);
+            }
+#endif
+        }
+#if TESS_HAS_POINTER
+        {
+            char nm[3] = {'T', (char)('1' + k), 0};
+            uz_add(UZ_G_PIC, UZ_TRACK, 0, y - 2, 127, 11, -1, -1, (int32_t)k, nm, "");
+        }
+#endif
+    }
+    if (now) mo_fill(16 + (int32_t)entries_bar_now() * cw, 94, cw - 1, 2, MO_INK);
+    {
+        char t[16] = "A  ";
+        t[0] = (char)('A' + s);
+        fmt_int(t + 3, (int32_t)bars);
+        str_cpy(t + str_len(t), " BARS", sizeof t - str_len(t));
+        mo_text(t, 2, 98, MO_DIM);
+    }
+}
+#endif
 static void mo_pic_entries(void)
 {
     uint8_t role[TESSERA_TRACKS];
@@ -3195,6 +3242,9 @@ static void mo_picture(void)
     case GR_MIDICH: mo_pic_midich(); return;
     case GR_CHAIN: mo_pic_chain(); return;
     case GR_ENTRIES: mo_pic_entries(); return;
+#if TESSERA_TRACKS > 4
+    case GR_MOVES: mo_pic_moves(); return;
+#endif
     case GR_PIECE: mo_pic_piece(); return;
     case GR_LAND: mo_pic_land(); return;
     case GR_PERF: mo_pic_perf(); return;

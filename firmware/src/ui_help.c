@@ -638,6 +638,13 @@ static void help_find(uint32_t k)
             help.pid = (uint16_t)PID_TESS(k == 3u ? TX_ET_FADE : k == 2u ? TX_ET_STYLE : k ? TX_ET_DWELL : TX_ET_AMOUNT);
         return;
     }
+#if TESSERA_TRACKS > 4
+    if (pg->graph == GR_MOVES) {                       /* (KNOB 2 the CHAIN's PHRASE; 1 the letter shown, 3 4 none) */
+        if (k == 1u) help.pid = (uint16_t)PID_TESS(TX_FC_PHRASE);
+        else help_unused(k);
+        return;
+    }
+#endif
     if (pg->graph == GR_CHAIN) {                       /* (the project's: FORM, PHRASE, WANDER; OCT- held the REPEATs) */
         if (chain_layer_on()) help.pid = (uint16_t)PID_TESS(TX_FC_REP1 + k);
         else if (k == 3u) help_unused(k);
