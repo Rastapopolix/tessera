@@ -11,6 +11,12 @@ mods all work as the [Tessera Synth manual](MANUAL.md) describes. What it adds:
 
 - **8 tracks**, four at a time: ALGORITHM picks the track (past T4: tracks 5 to 8); **PRESETS** on HOME picks the bank
   (right 5-8, left 1-4), on MIDI OUT and MIDI IN too. The header shows the bank.
+- **ALL, HOME's third screen**: HOME on HOME goes 1-4, 5-8, ALL and round. ALL shows all 8 tracks a row each: the
+  track's number, the device it plays (or a dash), what plays it (TRNG, ECLD ..), its channel (`--` when OFF), its
+  pattern, and a light while it sends a note (a dash when muted). The selected track's row is inverted, and the lines
+  under the rows say it in words (`T3 TURING CH 3`, its device, POLY or MONO). PRESETS moves the selection up and down
+  the rows, the four knobs are the selected track's as on HOME, and OCT- goes back to its bank. HOME comes back to
+  whichever screen you used last.
 - **32 mods** (16 in the standard build) and **no voice limit**: any track can send chords of up to six notes.
 - The 8-track features: the ATLAS genre banks, GEN LANE and RANGE, CHORD USER qualities, chord chops, FOLLOW KICK,
   ENTRIES across 8 tracks, DROP, and the LFO's SLOPE.
