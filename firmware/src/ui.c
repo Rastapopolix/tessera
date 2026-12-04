@@ -404,14 +404,14 @@ static int arp_page(uint32_t i)
 /* the FX button's pages in Tessera MIDI (tm_midi_pages), in turn; their place in it + 1, 0: not one. The first TM_FX_E
  * are FX's (the effects and the routing), the rest MENU > MIDI SETUP's (the devices, crow: Theo 2026-12-02, sixteen on
  * one button were too many): FAM_TMSET, a family of its own for SELECT and the footer (fam_pages, page_nf) */
-#define TM_FX_N 19u
+#define TM_FX_N 20u
 #define TM_FX_E 9u
 #define FAM_TMSET 0x30u
 static uint8_t tm_set_last;                             /* MIDI SETUP's page last used (0: its first) */
 static uint32_t tm_fx_at(uint32_t i)
 {
     static const char *const ORDER[TM_FX_N] = {"ECHO", "FEEL", "VELOCITY", "PITCH", "NUDGE", "CHANNELS", "ROUTE",
-                                               "PROGRAM", "MODULAR", "DEVICES", "MIDI OUT", "MIDI IN", "CLOCK", "THRU", "KEY TRNS",
+                                               "PROGRAM", "MODULAR", "DEVICES", "MIDI OUT", "MIDI IN", "CLOCK", "AUDIO CLK", "THRU", "KEY TRNS",
                                                "MONITOR", "LOOPBACK", "CROW", "CROW IN"};
     uint32_t j;
     for (j = 0; i < NPAGES && j < TM_FX_N; j++)
@@ -429,6 +429,12 @@ static int tm_clk_page(void)                            /* MIDI SETUP > CLOCK op
 }
 static const char *tm_clk_value(uint32_t k);            /* ui_menu.c */
 static void tm_clk_knob(uint32_t k, int32_t s);
+static int tm_aclk_page(void)                           /* MIDI SETUP > AUDIO CLK open (its knobs, columns) */
+{
+    return !ui.home && !ui.menu && cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "AUDIO CLK");
+}
+static const char *ac_value(uint32_t k, char *b);       /* midi_out.c */
+static void ac_knob(uint32_t k, int32_t s);
 static uint32_t tm_fx_pages(uint8_t *pg, uint32_t fam)  /* FX's (FAM_FX) or MIDI SETUP's (FAM_TMSET) */
 {
     uint32_t i, j, n = 0, set = fam == FAM_TMSET;

@@ -1196,6 +1196,15 @@ static void draw_columns_(void)
         }
         return;
     }
+    if (tm_aclk_page()) {                               /* AUDIO CLK: RATE, RIGHT, WIDTH, INV */
+        static const char *const NAME[4] = {"RATE", "RIGHT", "WIDTH", "INV"};
+        for (uint32_t k = 0; k < 4u; k++) {
+            char b[8], w[6];
+            str_cpy(w, ac_value(k, b), sizeof w);
+            draw_column(k, NAME[k], w, "", VAL(k), -1, ICON_NONE);
+        }
+        return;
+    }
 #endif
 #if TESSERA_MIDI_ONLY                                   /* (the knobs' labels: T1 .. T8, as the picture; "TRACK n" reads
                                                          * TRCK four times over in four letters) */
