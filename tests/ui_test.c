@@ -2178,8 +2178,9 @@ static int test_help_gesture(void)
         cord_tick();
         lv = cu_state(0, cord_get(0), &sv, &bk) & 15u;
         for (i = 0; i < 3u; i++) { lfo_units_run += 4000u; mscope_take(0); }
-        bad += check("MODS: a source, no destination: moves nothing, its light, mark and scope show the source",
-                     !cord_live(cord_get(0)) && lv > 1u && sv > 10000 && mscope.mv[mscope.col] > 40);
+        bad += check("MODS: a source, no destination: moves nothing, its light, mark and scope show the source by its AMOUNT",
+                     !cord_live(cord_get(0)) && lv > 1u && sv > 9000 && sv < 11000 && mscope.mv[mscope.col] > 25 &&
+                     mscope.mv[mscope.col] < 50);
         cord_clear();
     }
     {                                             /* the selectors' lists (ui_popup.c pick_*) */

@@ -228,6 +228,16 @@ static void inputs(void)
         crow_in((const uint8_t *)"^^stream(1,5)\n\r", 15);
         CHECK(cord_src(CS_CROW1, 0) == 32767 && cord_bipolar(CS_CROW1, 0) && CS_PROJECT(CS_CROW1) &&
               !strcmp(cord_src_name(CS_CROW2), "CROW 2"), "  CROW 1 as a mod's source: the project's, two-way");
+        {
+            int32_t sh, sh_off;
+            uint8_t bk;
+            c.amount = 50; cord_set(0, &c);
+            sh = cord_share(cord_get(0));
+            c.dst = CD_OFF; cord_set(0, &c);
+            cu_state(0, cord_get(0), &sh_off, &bk);
+            CHECK(sh == 16383 && sh_off == 16383, "  CROW 1 at 5 V, AMOUNT 50: half, with a destination and without one "
+                  "(MODS' mark, MOD SCOPE) (%d, %d)", sh, sh_off);
+        }
         cord_clear();
     }
     tessera.crow.in[0] = CR_IN_CLOCK; blocks(2, 1);
