@@ -4636,9 +4636,13 @@ static int test_product_ux(void)
     frame();
     ok &= tessera.et_role[2] == 1u && !ui.home;
     hold(B_OCTUP);
-    for (i = 0; i < 3u; i++) turn(EN_K1, 1);            /* (a row a detent) */
-    turn(EN_K2, 1);
-    ok &= pop.on == POP_SHEET && pop.n == 4u && str_eq(pop.rows[3].label, "Order T4") && tessera.et_order[3] == 1u;
+    {   /* (the rows before the ORDERs: Tessera MIDI's Fade CC, an 8-track build's Throw) */
+        const uint32_t r0 = (uint32_t)TESSERA_MIDI_ONLY + (TESSERA_TRACKS > 4 ? 1u : 0u);
+        for (i = 0; i < 3u + r0; i++) turn(EN_K1, 1);   /* (a row a detent) */
+        turn(EN_K2, 1);
+        ok &= pop.on == POP_SHEET && pop.n == 4u + r0 && str_eq(pop.rows[3u + r0].label, "Order T4") &&
+              tessera.et_order[3] == 1u;
+    }
     pop_close();
     frame();
     bad += check("ENTRIES: KNOB 1 ENTRIES, 2 DWELL, 3 STYLE, 4 FADE; OCT- held KNOB 3 track 3's ROLE a step a detent; "
