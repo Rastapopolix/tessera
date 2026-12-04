@@ -1200,6 +1200,11 @@ static void edit_param(uint32_t slot, int32_t steps)
         ui.force = 1;
         return;
     }
+    if (tm_aclk_page()) {                           /* AUDIO CLK: KNOB k row k, a step a detent (midi_out.c) */
+        ac_knob(slot, steps);
+        ui.force = 1;
+        return;
+    }
 #endif
     if (pg->graph == GR_MIDICH && midi_layer_on()) {   /* MIDI OUT, OCT- held: KNOB k track k's TRANSPOSE, a semitone a
                                                         * detent (SOUND, DRUM MAP: the MIDI OUT sheet) */

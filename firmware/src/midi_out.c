@@ -1362,12 +1362,17 @@ static void mo_clock_notes(uint32_t n, uint32_t beat)   /* (midi_out_clock: n un
 #else
 #define MO_RT_OUT(s) midi_out_event(0x0Fu | (uint32_t)(s) << 8)
 #endif
+#if TESSERA_MIDI_ONLY
+static uint32_t ac_pos;                                 /* AUDIO CLK (below): the units since PLAY within a beat */
+static uint8_t ac_first;                                /* (PLAY's block: the first pulse, the reset) */
+#endif
 static void midi_out_start(void)
 {
 #if TESSERA_MIDI_ONLY
     cord_mix_resend();
     mo_delay = mo_delay_now();                          /* (NUDGE's wait, kept to STOP) */
     mo_ckpos = 0; mo_ckfirst = 1;
+    ac_pos = 0; ac_first = 1;                           /* (AUDIO CLK: the first pulse and the reset) */
     crow_start();
 #endif
     midi_out_clk = ~0u;
@@ -1500,6 +1505,79 @@ static int lb_val(uint32_t r, char *b, uint32_t size)   /* row r's figure, "4.2 
 }
 #endif
 
+#if TESSERA_MIDI_ONLY
+/* MIDI SETUP > AUDIO CLK (a test, Theo 2026-12-04): clock pulses on the headphone jack's left, a reset on PLAY (or the
+ * clock again) on its right, for gear that takes a pulse: a Volca's or a Pocket Operator's SYNC IN, a modular's clock
+ * input. The FM-1's output is AC-coupled and line level, so not every input sees it. Not saved: OFF at power on.
+ * ac_clock counts the pulses as MIDI CLOCK counts its own (seq_advance), each placed at its sample in the block;
+ * ac_render writes them into the silent output (mix.c) */
+enum { AC_OFF, AC_Q, AC_PO, AC_16, AC_24, AC_N };       /* pulses a beat: 1/4, PO / VOLCA (2), 1/16 (4), 24 PPQN */
+enum { AC_R_RESET, AC_R_CLOCK, AC_R_OFF, AC_R_N };      /* the right: a reset on PLAY, the clock too, nothing */
+#define AC_EV 16u
+static uint8_t ac_rate, ac_right, ac_width = 5, ac_inv; /* (WIDTH: ms, 1..20; INV: the pulses negative) */
+static uint32_t ac_blk = HALF_FRAMES;                   /* the block's samples */
+static uint8_t ac_evn, ac_evc[AC_EV];                   /* this block's pulses: their channels (1 L, 2 R) */
+static uint16_t ac_ev[AC_EV];                           /* (their sample in the block) */
+static uint32_t ac_left[2];                             /* each channel's pulse, samples still to go */
+static const char *const AC_N_RATE[AC_N] = {"OFF", "1/4", "PO", "1/16", "24"};
+static const char *const AC_N_RIGHT[AC_R_N] = {"RESET", "CLOCK", "OFF"};
+static void ac_event(uint32_t at, uint32_t n, uint32_t ch)   /* a pulse at unit at of the n this advance has */
+{
+    uint32_t o = n ? (uint32_t)((uint64_t)at * ac_blk / n) : 0u;
+    if (ac_evn >= AC_EV) return;
+    ac_ev[ac_evn] = (uint16_t)(o < ac_blk ? o : ac_blk - 1u);
+    ac_evc[ac_evn++] = (uint8_t)ch;
+}
+static void ac_clock(uint32_t n, uint32_t beat)
+{
+    static const uint8_t PPB[AC_N] = {0, 1, 2, 4, 24};
+    uint32_t at = ac_pos, unit, k, both = ac_right == AC_R_CLOCK ? 3u : 1u;
+    ac_pos = (at + n) % beat;
+    if (!ac_rate || ac_rate >= AC_N) { ac_first = 0; return; }
+    unit = beat / PPB[ac_rate];
+    if (!unit) unit = 1;
+    if (ac_first) ac_event(0, n, both | (ac_right == AC_R_RESET ? 2u : 0u));   /* (PLAY: the first pulse, the reset) */
+    for (k = (at / unit + 1u) * unit; k <= at + n; k += unit)
+        ac_event(k - at, n, both);
+    ac_first = 0;
+}
+static const char *ac_value(uint32_t k, char *b)        /* AUDIO CLK's KNOB k (b: 8 bytes) */
+{
+    if (k == 0u) return AC_N_RATE[ac_rate % AC_N];
+    if (k == 1u) return AC_N_RIGHT[ac_right % AC_R_N];
+    if (k == 3u) return ac_inv ? "ON" : "OFF";
+    fmt_int(b, ac_width);
+    str_cpy(b + str_len(b), "MS", 3);
+    return b;
+}
+static void ac_knob(uint32_t k, int32_t s)
+{
+    int32_t d = s > 0 ? 1 : -1;
+    if (!s) return;
+    if (k == 0u) ac_rate = (uint8_t)clamp((int32_t)ac_rate + d, 0, AC_N - 1);
+    else if (k == 1u) ac_right = (uint8_t)clamp((int32_t)ac_right + d, 0, AC_R_N - 1);
+    else if (k == 2u) ac_width = (uint8_t)clamp((int32_t)ac_width + s, 1, 20);
+    else ac_inv = s > 0;
+}
+static void ac_render(int32_t *out, uint32_t n)
+{
+    const uint32_t w = (uint32_t)ac_width * (FS / 1000u);
+    const int32_t v = ac_inv ? -32767 : 32767;
+    uint32_t i, e;
+    if (ac_evn || ac_left[0] || ac_left[1])
+        for (i = 0; i < n; i++) {
+            for (e = 0; e < ac_evn; e++)
+                if (ac_ev[e] == i) {
+                    if (ac_evc[e] & 1u) ac_left[0] = w;
+                    if (ac_evc[e] & 2u) ac_left[1] = w;
+                }
+            if (ac_left[0]) out[2u * i] = v, ac_left[0]--;
+            if (ac_left[1]) out[2u * i + 1u] = v, ac_left[1]--;
+        }
+    ac_evn = 0;
+    ac_blk = n;
+}
+#endif
 /* seq_advance: n samples played (beat: a beat's); the first pulse on START's block, then every 1/PPQN beat.
  * CLOCK OUT turned off while playing sends STOP; turned on, it waits for the next START */
 static void midi_out_clock(uint32_t n, uint32_t beat)
@@ -1508,6 +1586,7 @@ static void midi_out_clock(uint32_t n, uint32_t beat)
     if (song.playing && beat) {
         mo_clock_notes(n, beat);
         crow_clock(n, beat);                            /* (crow's CLOCK and RESET outputs) */
+        ac_clock(n, beat);                              /* (AUDIO CLK: the headphone jack's pulses) */
     }
 #endif
     if (!midi_out_clk_live || !song.playing || !beat)
