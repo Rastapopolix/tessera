@@ -415,9 +415,11 @@ int main(int argc, char **argv)
         q.proc.transport = &q.tr;
         CHECK(q.load(demo) && !qx->unsaved(q.p), "STILL TIDE loaded: nothing unsaved");
         q.run(1, false);
+        q.proc.transport = nullptr;   // (as the standalone plays it: on its own clock; a DAW's tempo would be taken)
         q.run(400, true);   // 4 s playing
+        q.proc.transport = &q.tr;
         q.run(1, false);
-        CHECK(!qx->unsaved(q.p), "STILL TIDE played for a while: nothing unsaved");
+        CHECK(!qx->unsaved(q.p), "STILL TIDE played for a while in the standalone: nothing unsaved");
         q.ev.param(level, 33);
         q.run(1, false);
         CHECK(qx->unsaved(q.p), "T1 LEVEL changed: unsaved");

@@ -1664,7 +1664,8 @@ bool p_init(const clap_plugin_t *p)
     t->params_make();
     t->rc_take();
     t->rc_changed = false;   // (the host asks for the first page itself)
-    t->mark_clean();         // (a new project: nothing to save until it changes)
+    t->clean_rec.resize(t->core->tsp_max());   // (a new project: nothing to save until it changes; core_lock is held)
+    t->clean_rec.resize(t->core->save(t->clean_rec.data(), (uint32_t)t->clean_rec.size()));
     return true;
 }
 
@@ -2149,8 +2150,8 @@ bool st_load(const clap_plugin_t *p, const clap_istream_t *s)
     if (ok)
     {
         t->mark_clean();   // (the standalone's last session put back, or the DAW's: what is saved where it came from)
-        t->toast("SONG PUT BACK BY THE DAW");
-    }   // (its undo or redo; a song opening has no window to show it)
+        t->toast("SONG PUT BACK BY THE DAW");   // (its undo or redo; a song opening has no window to show it)
+    }
     return ok;
 }
 const clap_plugin_state_t state = {st_save, st_load};
