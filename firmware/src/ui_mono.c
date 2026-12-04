@@ -2199,7 +2199,7 @@ static void mo_pic_perf(void)
 #if TESSERA_TRACKS > 4
 /* ENTRIES, 8 tracks: the arrangement grid, tracks 1..4 on the left, 5..8 on the right: a track's number (dim while out
  * or muted, blinking before a change, its level under it), then its cells for FORM letters A, B, C (entries.c: AUTO
- * the letter, IN filled, OUT an empty box, FADE half filled); under them the letters' heads (the one playing bright;
+ * the letter, IN filled, OUT an empty box, FADE half filled; drum parts out there: its top right corner cut); under them the letters' heads (the one playing bright;
  * a click there: the whole column). The ROLEs: OCT- held, as on the FM-1 (Tessera MIDI: OCT- held, the selected
  * track's ROLE and cells, its row outlined) */
 static void mo_pic_egrid(void)
@@ -2234,11 +2234,14 @@ static void mo_pic_egrid(void)
             else if (c == ET_G_FADE) mo_box(x, y - 1, 12, 9, MO_TRK(k)), mo_fill(x, y + 4, 12, 4, MO_TRK(k));
             else if (c == ET_G_OUT) mo_box(x, y - 1, 12, 9, mo_tdim(k));
             else mo_textc(h, x + 6, y, MO_DIM);
+            if (entries_parts_mask(s, k))             /* (drum parts out there: the cell's top right corner cut) */
+                mo_fill(x + 9, y - 1, 3, 3, c == ET_G_IN ? MO_BG : MO_TRK(k));
 #if TESS_HAS_POINTER
             {
                 char nm[16] = "T1 SECTION A";
                 nm[1] = (char)('1' + k), nm[11] = h[0];
-                uz_add(UZ_G_PIC, UZ_EGRID, x, y - 1, 12, 9, -1, -1, (int32_t)(s * 16u + k), nm, CELL[c]);
+                uz_add(UZ_G_PIC, UZ_EGRID, x, y - 1, 12, 9, (int8_t)entries_parts_mask(s, k), (int32_t)entries_parts_n(k),
+                       (int32_t)(s * 16u + k), nm, CELL[c]);   /* (role: its drum parts out, vrole: how many) */
             }
 #endif
         }

@@ -1000,6 +1000,53 @@ int main(int argc, char **argv)
             }
         }
 
+        {   // dub mutes 1: a right-click on an ATLAS track's ENTRIES cell: AUTO, its parts, one taken out from there
+            int cell = -1;
+            int32_t m0 = tess_core_param_get(0x200, 2);
+            tess_core_param_set(0x200, 2, 5);   // (T3 ATLAS: PID_TESS(TX_MODE), TESS_ENG_GRIDS)
+            for (int k = 0; k < 16 && cell < 0; k++)
+            {
+                press(1u << 5, 0.05);   // GLO: its pages round to ENTRIES
+                shot(0.2);
+                for (uint32_t i = 0; i < v.zone_count; i++)
+                    if (v.zones[i].kind == TESS_ZONE_EGRID && !std::strcmp(v.zones[i].name, "T3 SECTION B")) cell = (int)i;
+            }
+            CHECK(cell >= 0 && v.zones[cell].vrole == 4 && v.zones[cell].role == 0, "ENTRIES: T3's B cell, four parts, none out");
+            if (cell >= 0)
+            {
+                const tess_zone_t c = v.zones[cell];
+                const int mx = 292 + 8 + c.x + c.w / 2, my = 44 + 8 + c.y + c.h / 2;
+                q.draw(px.data(), v);
+                CHECK(q.latch(mx, my) && q.ctx_rows().size() == 6 && q.ctx_rows()[0] == "T3 SECTION B" &&
+                          q.ctx_rows()[1] == "AUTO" && q.ctx_rows()[2] == "KICK" && q.ctx_rows()[5] == "PART 4",
+                      "its menu: AUTO, KICK SNARE HAT PART 4 (%zu rows)", q.ctx_rows().size());
+                CHECK(q.ctx_seps() == std::vector<int>({0, 1}), "its groups: the cell | AUTO | the parts");
+                const int ry = q.ctx_row_mid(2);
+                q.input.zones.clear();
+                q.down(mx + 20, ry), q.up(mx + 20, ry);
+                CHECK(q.input.zones.size() == 1 && q.input.zones[0].action == TESS_ZA_PART && q.input.zones[0].n == 0,
+                      "KICK: PART 0 asked for");
+                for (const auto &a : q.input.zones) tess_core_zone_do(&a.z, a.action, a.n);
+                q.input.zones.clear();
+                shot(0.3);
+                for (uint32_t i = 0; i < v.zone_count; i++)
+                    if (v.zones[i].kind == TESS_ZONE_EGRID && !std::strcmp(v.zones[i].name, "T3 SECTION B")) cell = (int)i;
+                CHECK((uint8_t)v.zones[cell].role == 1u, "the kick out in B (the zone's role %d)", v.zones[cell].role);
+                q.draw(px.data(), v);
+                q.latch(mx, my);
+                CHECK(q.ctx_rows().size() == 6 && q.ctx_rows()[2] == "KICK  (OUT)", "the menu again: KICK  (OUT)");
+                q.draw(px.data(), v);
+                if (!out.empty()) ppm(out + "/10g_entries_parts_menu.ppm", px);
+                q.down(mx + 20, ry), q.up(mx + 20, ry);
+                for (const auto &a : q.input.zones) tess_core_zone_do(&a.z, a.action, a.n);
+                q.input.zones.clear();
+            }
+            tess_core_param_set(0x200, 2, m0);
+            auto mixer_on = [&]() { return !std::strcmp(v.key_long[3], "T2 MUTE"); };   // (MIXER's keys: GLO's)
+            for (int k = 0; k < 16 && !mixer_on(); k++) press(1u << 5, 0.05), shot(0.2);   // (GLO back on MIXER, as
+                                                                                          // the keys' checks want)
+        }
+
         // the keys' jobs (tess_view_t.key_short / key_long): GLO held, MIXER's keys (M / S, ALL HLD FIL TAP); SEQ held,
         // the patterns; HOME: the keys play, no labels; the labels drawn over the keys, a key's meaning in a card
         press(1u << 6, 0.05);   // HOME

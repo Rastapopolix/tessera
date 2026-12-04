@@ -210,6 +210,13 @@ enum { TESS_ZA_SET = 18 };   /* a SLIDER's value set at n / 1000 of its range */
  * plain clicks on purpose, so other genres aren't steered */
 enum { TESS_ZA_DUB = 19 };
 const char *tess_core_dub_form(uint32_t n);   /* dub FORM n's name (TESS_ZA_DUB's n - 1), "" past the last (4 tracks: none) */
+/* PART (an 8-track build's ENTRIES grid, a track's cell, not a head: a front end's right-click menu): its drum part n
+ * out in that letter, or back in (entries.c; an ATLAS track's KICK SNARE HAT PART 4, a drum track's 8 lanes). The
+ * cell's zone has vrole its parts' count (0 none) and role those out, a bit each (as a uint8_t) */
+enum { TESS_ZA_PART = 20 };
+/* that cell's drum parts (row: a TESS_ZONE_EGRID zone's): how many (0: not a drum or ATLAS track, a head, 4 tracks),
+ * the first max ones' names into names[] and whether each is out there into out[] (1 out); either may be NULL */
+uint32_t tess_core_egrid_parts(int32_t row, const char **names, uint8_t *out, uint32_t max);
 /* the locks, for a front end's state: out NULL their length; else as many as fit, their length (3 bytes each); load
  * replaces them (a build without TESS_HAS_POINTER: none) */
 uint32_t tess_core_locks(uint8_t *out, uint32_t cap);
