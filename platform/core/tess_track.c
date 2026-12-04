@@ -14,18 +14,20 @@
  *   qualities (GEN_CH_USER_N bytes, gen.h uq), its cells of ENTRIES' grid (a byte: letter A's 2 bits low), its
  *   ATLAS BANK (a byte, 0 in a build without the banks) its FLOURISH WHERE, WHAT, HEAT (a byte each, 0 without) and its CHORD HIT when a chop (DOUBLE 4, BUBBLE 5;
  *   else 0: the record has the rest), then its generator's LANE and RANGE (a byte each, 0 without), then CHORD MOVE BY
- *   NOTES' IN (0 / 1) and its four offsets + 12 (0..24; IN 0, 12 without).
+ *   NOTES' IN (0 / 1) and its four offsets + 12 (0..24; IN 0, 12 without), then BY STEPS' length and 16 offsets + 12,
+ *   then its name (TESS_TNAME_LEN bytes, NUL padded; all 0 unnamed or without names).
  * A paste of the TRACK keeps the target's MIDI OUT channel and the mods' and references' track numbers (Theo
  * 2026-11-26: a pasted track's mods that point at other tracks keep their numbers); one of the SOUND alone changes
  * what a user preset load does (the engine and the parameters param_kept leaves, the FM6, ORACLE and DRUM patches).
  * A swap moves two tracks whole and renumbers every reference to them, so the piece plays on as before. */
 
 #if CORE_TRACKS > 4
-#define TT_VER 8u                                        /* (2: the qualities and the grid's cells; 3: ATLAS's BANK;
+#define TT_VER 9u                                        /* (2: the qualities and the grid's cells; 3: ATLAS's BANK;
                                                          * 4: FLOURISH's WHERE, WHAT, HEAT; 5: CHORD HIT's chop;
                                                          * 6: the generator's LANE and RANGE; 7: CHORD MOVE BY
                                                          * NOTES' IN and four offsets; 8: BY STEPS' length
-                                                         * and 16 offsets) */
+                                                         * and 16 offsets; 9: the track's name) */
+#define TT_MORE (GEN_CH_USER_N + 14u + 16u + TESS_TNAME_LEN)   /* (the bytes after the motion) */
 #define TT_HEAD 9u                                       /* "TTK1", version, NTRK, the track, u16 body length */
 #define TT_CORD 9u                                       /* a mod's bytes */
 #define TT_MOT 5u                                        /* a motion event's bytes */
@@ -144,7 +146,7 @@ uint32_t tess_core_track_copy(uint32_t track, uint8_t *out, uint32_t cap)
         }
     out[pos++] = (uint8_t)(track < 4u && ((motion.on >> track) & 1u));
     motion_unguard(f);
-    TT_ROOM(GEN_CH_USER_N + 14u + 16u);
+    TT_ROOM(TT_MORE);
     memcpy(out + pos, tessera.chord[track].uq, GEN_CH_USER_N);
     pos += GEN_CH_USER_N;
     out[pos++] = (uint8_t)tt_cells(track);
@@ -170,6 +172,12 @@ uint32_t tess_core_track_copy(uint32_t track, uint8_t *out, uint32_t cap)
     out[pos++] = 0u;
     for (uint32_t j = 0; j < 16u; j++) out[pos++] = 12u;
 #endif
+#if TESS_TNAMES
+    memcpy(out + pos, tessera.tname[track], TESS_TNAME_LEN);
+#else
+    memset(out + pos, 0, TESS_TNAME_LEN);
+#endif
+    pos += TESS_TNAME_LEN;
 #undef TT_ROOM
     return pos;
 }
@@ -218,7 +226,7 @@ static int tt_parse(const uint8_t *in, uint32_t len, tt_parts_t *q)
         if (p[0] >= NSTEP || p[1] >= P_COUNT || p[4] >= NPAT) return 0;
     if (p[0] > 1u) return 0;
     p++;
-    TT_NEED(GEN_CH_USER_N + 14u + 16u);
+    TT_NEED(TT_MORE);
     q->more = p;
     for (i = 0; i < GEN_CH_USER_N; i++)
         if (p[i] >= CH_N) return 0;
@@ -231,7 +239,7 @@ static int tt_parse(const uint8_t *in, uint32_t len, tt_parts_t *q)
     if (p[GEN_CH_USER_N + 13u] > 16u) return 0;
     for (i = 14u; i < 30u; i++)
         if (p[GEN_CH_USER_N + i] > 24u) return 0;
-    p += GEN_CH_USER_N + 14u + 16u;
+    p += TT_MORE;                                        /* (the name: any byte, tess_tname_set keeps it to the set) */
 #undef TT_NEED
     return p == e;
 }
@@ -286,6 +294,14 @@ static void tt_paste_track(const tt_parts_t *q, uint32_t t)
     tessera.ch_slen[t] = q->more[GEN_CH_USER_N + 13u] > TESS_CH_SLEN ? TESS_CH_SLEN : q->more[GEN_CH_USER_N + 13u];
     for (i = 0; i < TESS_CH_SLEN; i++)
         tessera.ch_stp[t][i] = (int8_t)tess_clampi((int32_t)q->more[GEN_CH_USER_N + 14u + i] - 12, -12, 12);
+#endif
+#if TESS_TNAMES
+    {                                                    /* (its name comes with it) */
+        char nb[TESS_TNAME_LEN + 1u];
+        memcpy(nb, q->more + GEN_CH_USER_N + 30u, TESS_TNAME_LEN);
+        nb[TESS_TNAME_LEN] = 0;
+        tess_tname_set(t, nb);
+    }
 #endif
     tt_cords_off(t);
     for (i = at = 0; i < q->ncord; i++) {                /* (no free cord left: the rest left out) */
@@ -440,6 +456,14 @@ uint32_t tess_core_track_swap(uint32_t a, uint32_t b)
                 int8_t v = tessera.ch_stp[a][j];
                 tessera.ch_stp[a][j] = tessera.ch_stp[b][j], tessera.ch_stp[b][j] = v;
             }
+        }
+#endif
+#if TESS_TNAMES
+        {
+            char nb[TESS_TNAME_LEN];
+            memcpy(nb, tessera.tname[a], sizeof nb);
+            memcpy(tessera.tname[a], tessera.tname[b], sizeof nb);
+            memcpy(tessera.tname[b], nb, sizeof nb);
         }
 #endif
 #if TESSERA_MIDI_ONLY

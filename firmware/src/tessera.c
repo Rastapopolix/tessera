@@ -3501,6 +3501,38 @@ void tessera_reset(void)
 #endif
 }
 
+#if TESS_TNAMES
+/* the tracks' names (tessera.tname): upper case, the NAME screen's characters (ui_name.c NM_SET: space A..Z 0..9 - . _
+ * / # +; others dropped), the spaces at either end dropped, at most TESS_TNAME_LEN; "" unnamed */
+static int tess_tname_ch(uint32_t c)
+{
+    return c == ' ' || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '.' || c == '_' ||
+           c == '/' || c == '#' || c == '+';
+}
+uint32_t tess_tname(uint32_t tr, char *b)
+{
+    uint32_t n = 0;
+    if (tr < TESSERA_TRACKS)
+        while (n < TESS_TNAME_LEN && tessera.tname[tr][n]) b[n] = tessera.tname[tr][n], n++;
+    b[n] = 0;
+    return n;
+}
+uint32_t tess_tname_set(uint32_t tr, const char *s)
+{
+    char b[TESS_TNAME_LEN];
+    uint32_t n = 0, c;
+    if (tr >= TESSERA_TRACKS) return 1;
+    for (; s && (c = (uint8_t)*s) != 0u && n < TESS_TNAME_LEN; s++) {
+        if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
+        if (tess_tname_ch(c) && (c != ' ' || n)) b[n++] = (char)c;
+    }
+    while (n && b[n - 1u] == ' ') n--;
+    memset(tessera.tname[tr], 0, TESS_TNAME_LEN);
+    memcpy(tessera.tname[tr], b, n);
+    return 0;
+}
+#endif
+
 /* voice.c trk_note_on: track t's SOUND OFF (its notes to MIDI OUT and the mods only, no voice) */
 static int tess_sound_off(const track_t *t)
 {

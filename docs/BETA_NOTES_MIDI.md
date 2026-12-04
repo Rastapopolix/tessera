@@ -131,6 +131,7 @@ the steps, what you expected and what happened).
 ## New: ALL, all 8 tracks on one screen
 - HOME on HOME now goes 1-4, 5-8, ALL and round. ALL shows every track a row each: its number, the device it plays, what plays it (TRNG, ECLD ..), its channel, its pattern and a light while it sends a note. A muted track is dim.
 - PRESETS moves the selection up and down; the knobs are the selected track's, as on HOME; OCT- goes back to its bank of four. HOME returns to the screen you used last.
+- Track names: OK (OCT+) on ALL names the selected track (8 characters, the NAME screen; works while playing). The name shows on ALL and on HOME in place of the channel, and is saved with the project. A project with names opens on older betas and on Tessera Synth without the names.
 
 ## New in tm16: a clock on the headphone jack (a test)
 - MENU > MIDI SETUP > AUDIO CLK (after CLOCK): clock pulses on the headphone jack while playing, for a Volca's or a Pocket Operator's SYNC IN or a modular's clock input.

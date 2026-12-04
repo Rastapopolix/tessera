@@ -110,6 +110,13 @@ static int8_t fl_semi[NTRK];
 #ifndef TESS_DLANES
 #define TESS_DLANES TESS_MIDI_FX
 #endif
+/* the tracks' names, the user's (Tessera MIDI's ALL screen and HOME, Cosmati's TRACKS, the Daisy's core): 8 characters a
+ * track, the NAME screen's set, the project's (tessera.tname, TSP_TNAME). The FM-1 Synth build has none: it skips the
+ * part */
+#ifndef TESS_TNAMES
+#define TESS_TNAMES (CORE_TRACKS > 4 || MELODEE_EXT)
+#endif
+#define TESS_TNAME_LEN 8u
 #if TESS_DUB
 static uint8_t dub_throw;                /* the tracks thrown now (bit per track) */
 static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with them */

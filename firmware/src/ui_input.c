@@ -2675,7 +2675,8 @@ static void ui_input(void)
     if (name_on() && !ui.confirm) {                     /* NAME: the keys type, KNOB 1 / 2, OCT+ / OCT- (ui_name.c); */
         if (ui.save_t0)                                 /* SAVE does nothing */
             ui.save_t0 |= 2u;
-        if (((pressed >> panel.btn[B_PLAY]) & 1u) && (song.playing || seq_counting() || chain_busy()))
+        if (((pressed >> panel.btn[B_PLAY]) & 1u) && (song.playing || seq_counting() || chain_busy()) &&
+            !nm_track())                                /* (a track's name: written playing, PLAY left alone) */
             transport_req = 2;                          /* PLAY stops a transport started meanwhile (MIDI Start, the
                                                          * editor) so the name can be saved; it never starts one */
         ui.pg_down = 0;
@@ -2863,11 +2864,13 @@ static void ui_input(void)
                 break;
 #endif
 #if TESSERA_MIDI_ONLY
-            if (ui.home && tm_all) {                    /* ALL: OCT- back to the selected track's bank; OCT+ (its name:
-                                                         * next) no octave either */
+            if (ui.home && tm_all) {                    /* ALL: OCT- back to the selected track's bank; OCT+ names the
+                                                         * selected track (ui_name.c NK_TRACK); no octave either */
                 if (b == B_OCTDN) {
                     tm_all = 0;
                     ui.force = 1;
+                } else {
+                    name_open(NK_TRACK, song.sel % TESSERA_TRACKS);
                 }
                 oct_eat |= (uint8_t)bit;
                 break;

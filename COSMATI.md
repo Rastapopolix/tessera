@@ -430,6 +430,10 @@ explains sources and destinations. In Cosmati:
 - **TRACKS rows** (EXPANDED): each has a level meter at its left edge, and its role name flashes when a note starts.
   Click a row to select; double-click to open its EDIT page. **M** mutes (with MENU > MUTES on BAR or PHRASE it blinks
   until the mute happens); **S** solos and stays soloed until clicked again; the wheel on a level turns it. A solo isn't saved.
+- **Track names** (EXPANDED): double-click a row's name (the role and engine's place, left of the MODE) to name the
+  track: the FM-1's screen opens NAME, type up to 8 characters (letters, digits, space, - . _ / # +) and press Enter.
+  An empty name means unnamed. The name shows on the row in place of the role and engine, and on HOME. Names are
+  saved with the project, come with a track you copy, paste or move, and are the same in Tessera MIDI.
 - **The tempo:** a DAW sets it while playing, and a TEMPO mod has no effect then.
 - **LIGHTS OFF:** with MENU > LIGHTS at OFF, the keys' can-be-pressed blink on MIXER and PERF stays off.
 
