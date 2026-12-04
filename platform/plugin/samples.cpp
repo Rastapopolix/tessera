@@ -291,6 +291,75 @@ size_t cached()
     return n;
 }
 
+/* TSMP's body: version 1, the samples (u16 count; each: rate u32, length u32, its 16-bit values little-endian), then
+ * the pads (u8 count; each: track, lane, its sample's index u16) */
+std::vector<uint8_t> pack_embedded(const std::vector<Embedded> &pads, size_t cap)
+{
+    std::vector<const Embedded *> uniq;
+    std::vector<uint16_t> idx;
+    for (const Embedded &e : pads)
+    {
+        if (!e.data) continue;
+        size_t k = 0;
+        while (k < uniq.size() && uniq[k]->data != e.data) k++;
+        if (k == uniq.size()) uniq.push_back(&e);
+        idx.push_back((uint16_t)k);
+    }
+    if (uniq.empty() || uniq.size() > 0xFFFF || idx.size() > 255) return {};
+    size_t total = 1 + 2 + 1 + idx.size() * 4;
+    for (const Embedded *u : uniq) total += 8 + u->data->size() * 2;
+    if (total > cap) return {};
+    std::vector<uint8_t> b;
+    b.reserve(total);
+    auto u32 = [&](uint32_t v) { for (int i = 0; i < 4; i++) b.push_back((uint8_t)(v >> (8 * i))); };
+    b.push_back(1);
+    b.push_back((uint8_t)uniq.size()), b.push_back((uint8_t)(uniq.size() >> 8));
+    for (const Embedded *u : uniq)
+    {
+        u32(u->rate), u32((uint32_t)u->data->size());
+        for (int16_t v : *u->data) b.push_back((uint8_t)v), b.push_back((uint8_t)((uint16_t)v >> 8));
+    }
+    b.push_back((uint8_t)idx.size());
+    size_t i = 0;
+    for (const Embedded &e : pads)
+        if (e.data)
+            b.push_back((uint8_t)e.track), b.push_back((uint8_t)e.lane), b.push_back((uint8_t)idx[i]),
+                b.push_back((uint8_t)(idx[i] >> 8)), i++;
+    return b;
+}
+
+bool unpack_embedded(const uint8_t *b, size_t n, std::vector<Embedded> &pads)
+{
+    pads.clear();
+    size_t p = 0;
+    auto u32 = [&](size_t at) { return (uint32_t)b[at] | (uint32_t)b[at + 1] << 8 | (uint32_t)b[at + 2] << 16 | (uint32_t)b[at + 3] << 24; };
+    if (n < 4 || b[0] != 1) return false;
+    const size_t ns = b[1] | (size_t)b[2] << 8;
+    p = 3;
+    std::vector<std::pair<uint32_t, Data>> smp;
+    for (size_t k = 0; k < ns; k++)
+    {
+        if (p + 8 > n) return false;
+        const uint32_t rate = u32(p), len = u32(p + 4);
+        p += 8;
+        if (len > (n - p) / 2) return false;
+        auto v = std::make_shared<std::vector<int16_t>>(len);
+        for (uint32_t i = 0; i < len; i++) (*v)[i] = (int16_t)(b[p + 2 * i] | b[p + 2 * i + 1] << 8);
+        p += 2 * (size_t)len;
+        smp.push_back({rate, v});
+    }
+    if (p >= n) return false;
+    const size_t np = b[p++];
+    if (p + np * 4 != n) return false;
+    for (size_t k = 0; k < np; k++, p += 4)
+    {
+        const size_t i = b[p + 2] | (size_t)b[p + 3] << 8;
+        if (i >= smp.size() || b[p] >= 8 || b[p + 1] >= LANES) { pads.clear(); return false; }
+        pads.push_back({b[p], b[p + 1], smp[i].first, smp[i].second});
+    }
+    return true;
+}
+
 int lane_of(const std::string &path)
 {
     // the name's words: letters only, split at anything else ("BD_808-01" -> bd), each a token
