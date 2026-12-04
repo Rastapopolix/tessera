@@ -82,9 +82,16 @@ jobs:
           PY
           git fetch --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
           git checkout "$TAG" -- PLUGIN.md
+          # The page is made by develop's make_manual.py (with develop's MIDI.md, COSMATI.md...), as the site PRs
+          # make the other pages: main's copy lags behind and would put back an old header.
+          git fetch --depth=1 origin develop
+          git worktree add "$RUNNER_TEMP/dev" FETCH_HEAD
+          cp PLUGIN.md web/plugin_release.json "$RUNNER_TEMP/dev/"
+          mv "$RUNNER_TEMP/dev/plugin_release.json" "$RUNNER_TEMP/dev/web/"
           out="$RUNNER_TEMP/site"
           mkdir -p "$out"
-          python web/make_manual.py "$out"
+          python "$RUNNER_TEMP/dev/web/make_manual.py" "$out"
+          git worktree remove --force "$RUNNER_TEMP/dev"
           mkdir -p docs/plugin
           cp "$out/plugin/index.html" docs/plugin/index.html   # (the plugin's page alone: the manual's pages follow
                                                                 # the firmware's releases)
