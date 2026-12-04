@@ -304,6 +304,27 @@ static void atlas_lanes(void)
     song.sel = 4;
     for (i = 0; i < NPAGES; i++) seen += dl_page(&PAGES[i]) && page_visible(i);
     CHECK(seen == 2u, "  T5 ATLAS: LANE and LANE+ show (%u)", seen);
+    {   /* a black key on LANE says which ATLAS part plays that lane (Theo 2026-12-04: the fourth part on a Rytm) */
+        uint32_t bk[NLANE], k;
+        for (k = 0; k < 27u; k++) if (key_black(k) && key_place(k) < NLANE) bk[key_place(k)] = k;
+        tessera.grids[4].bank = GEN_AB_ALL; tessera.grids[4].part4 = 0; tessera.grids[4].toms = 50;
+        dl_keys(1u << bk[5]);
+        CHECK(!strcmp(ui.msg, "TOM: ATLAS P4") && tessera.dl_sel[4] == 5u, "  LANE TOM on ATLAS: \"%s\"", ui.msg);
+        dl_keys(1u << bk[0]);
+        CHECK(!strcmp(ui.msg, "KICK: ATLAS KICK"), "  LANE KICK: \"%s\"", ui.msg);
+        dl_keys(1u << bk[2]);
+        CHECK(!strcmp(ui.msg, "CLAP: NOT ATLAS'S"), "  LANE CLAP, no part on it: \"%s\"", ui.msg);
+        tessera.grids[4].bank = GEN_AB_REGGAE;      /* (REGGAE's snare a rim) */
+        dl_keys(1u << bk[6]);
+        CHECK(!strcmp(ui.msg, "RIM: ATLAS SNARE"), "  REGGAE: LANE RIM is the snare: \"%s\"", ui.msg);
+        tessera.grids[4].part4 = 3; tessera.grids[4].toms = 0;   /* (the fourth on the rim too, TOMS 0) */
+        dl_keys(1u << bk[6]);
+        CHECK(!strcmp(ui.msg, "RIM: ATLAS SNARE+P4 OFF"), "  the snare and the fourth on RIM, TOMS 0: \"%s\"", ui.msg);
+        CHECK(tessera_grids_lane_parts(4, 1) == 0u && tessera_grids_lane_parts(0, 0) == 0u,
+              "  REGGAE: nothing on SNARE; a track not ATLAS: none");
+        tessera.grids[4].bank = GEN_AB_ALL; tessera.grids[4].part4 = 0;
+        tessera.dl_sel[4] = 0;
+    }
     tessera_param_set(4, TX_MODE, TESS_ENG_OFF);
     for (i = 0, seen = 0; i < NPAGES; i++) seen += dl_page(&PAGES[i]) && page_visible(i);
     CHECK(!seen && dl_lane(t, 4, KICK) == TESS_DL_N, "  T5 MODE OFF: no lane pages, its lanes do nothing");

@@ -2316,6 +2316,18 @@ const char *tessera_grids_part4_name(uint32_t tr)
     static const char *const N[GEN_GRIDS_P4_N] = {"TOM", "CLAP", "HATOP", "RIM", "BELL"};
     return N[tessera.grids[tr % TESSERA_TRACKS].part4 % GEN_GRIDS_P4_N];
 }
+#if TESS_DLANES
+/* SEQ > LANE on an ATLAS track (Theo 2026-12-04): the parts that play drum lane l (a bit each: 1 KICK, 2 SNARE (the
+ * bank's: SD, RIM or CLAP), 4 HAT, 8 the fourth); 0 none, or not an ATLAS track */
+uint32_t tessera_grids_lane_parts(uint32_t tr, uint32_t l)
+{
+    uint32_t p, m = 0;
+    if (tr >= TESSERA_TRACKS || tessera.mode[tr] != TESS_ENG_GRIDS || l >= NLANE) return 0;
+    for (p = 0; p < GEN_GRIDS_PARTS; p++)
+        if (gen_grids_note(&tessera.grids[tr], p) == DRUM_LANE_NOTE[l]) m |= 1u << p;
+    return m;
+}
+#endif
 int tessera_grids_part4_note(uint32_t tr, uint32_t note)
 {
     for (uint32_t i = 0; i < GEN_GRIDS_P4_N; i++)

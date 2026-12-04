@@ -2218,7 +2218,22 @@ static void dl_keys(uint32_t pressed)
         if (key_black(k) && key_place(k) < NLANE) {
             ui.lane = (uint8_t)key_place(k);
             *sel = (uint8_t)(ui.lane % TESS_DL_N);
-            ui_message(drum_lane_name(TSEL, ui.lane));
+            if (song.sel < TESSERA_TRACKS && tessera.mode[song.sel] == TESS_ENG_GRIDS) {   /* (ATLAS: which part plays
+                                                                                          * it: "TOM: ATLAS P4") */
+                static const char *const PART[GEN_GRIDS_PARTS] = {"KICK", "SNARE", "HAT", "P4"};
+                char m[24];
+                uint32_t parts = tessera_grids_lane_parts(song.sel, ui.lane), p, n = 0;
+                str_cpy(m, drum_lane_name(TSEL, ui.lane), sizeof m);
+                str_cpy(m + str_len(m), parts ? ": ATLAS " : ": NOT ATLAS'S", sizeof m - str_len(m));
+                for (p = 0; p < GEN_GRIDS_PARTS; p++)
+                    if (parts >> p & 1u) {
+                        if (n++) str_cpy(m + str_len(m), "+", sizeof m - str_len(m));
+                        str_cpy(m + str_len(m), PART[p], sizeof m - str_len(m));
+                    }
+                if ((parts & 8u) && !tessera.grids[song.sel].toms) str_cpy(m + str_len(m), " OFF", sizeof m - str_len(m));
+                ui_message(m);
+            } else
+                ui_message(drum_lane_name(TSEL, ui.lane));
             ui.force = 1;
         }
 #if TESSERA_MIDI_ONLY
