@@ -160,7 +160,10 @@ static int entries_layer_on(void)
 /* GLO > MOVES (the bar moves, entries.c): the letter shown and set (mv_let, a cursor, never saved); the white keys
  * toggle the selected track's bars there (white key n: bar n of the phrase) */
 static uint8_t mv_let;
-static int mv_keys_on(void) { return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_MOVES && song.sel < TESSERA_TRACKS; }
+static int mv_keys_on(void)
+{
+    return !ui.home && !ui.menu && !ui.confirm && !ui.layer && cur_page()->graph == GR_MOVES && song.sel < TESSERA_TRACKS;
+}
 #else
 #define mv_keys_on() 0
 #endif

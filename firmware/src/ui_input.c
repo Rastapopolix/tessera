@@ -323,10 +323,15 @@ static void ui_leds(void)
     led_put(nl, panel.btn[B_OCTDN], (int)(k & 1u));
     led_put(nl, panel.btn[B_OCTUP], (int)(k >> 1));
     play = !pattern_keys_on() && !(name_on() && !ui.menu) && !ui.layer && !grid_on() && !awake_entry_on() && !land_calm() &&
-           !dl_keys_on() && !sc_keys_on();
+           !dl_keys_on() && !sc_keys_on() && !mv_keys_on();
     c = pattern_keys_on() ? pattern_leds(&pdim, &pbr) : name_on() && !ui.menu ? name_leds() : ui.layer || mixer_live() ? layer_leds() :
         grid_on() ? grid_leds() : awake_entry_on() ? awake_leds() :
-        dl_keys_on() || sc_keys_on() ? 0u : fm1_in.notes & ~kb_layer;   /* the patterns, NAME's keys, the map, the grid, the keys held */
+        dl_keys_on() || sc_keys_on() || mv_keys_on() ? 0u : fm1_in.notes & ~kb_layer;   /* the patterns, NAME's keys, the map, the grid, the keys held */
+#if TESSERA_TRACKS > 4
+    if (mv_keys_on() && !pattern_keys_on())             /* (MOVES: the keys of the selected track's bars out lit) */
+        for (k = 0; k < 27u; k++)
+            if (!key_black(k) && key_place(k) < fc_bars() && entries_bar_out(mv_let % 3u, song.sel, key_place(k))) c |= 1u << k;
+#endif
 #if TESS_DLANES
     if (dl_keys_on() && !pattern_keys_on() && !ui.layer)   /* (SEQ > LANE: the lanes' keys, the one picked lit) */
         for (k = 0; k < 27u; k++) if (key_black(k) && key_place(k) == ui.lane % NLANE) c |= 1u << k;
@@ -2122,7 +2127,7 @@ static int tess_knob(const page_t *pg, uint32_t k)
     uint8_t g = pg->graph;
     return g == GR_EVOLVE || g == GR_FORM || g == GR_TWEAK || g == GR_TWEAK2 || g == GR_ORGANIC || g == GR_MATRIX ||
            g == GR_TIMING || g == GR_ENERGY || g == GR_MIDICH || g == GR_CHAIN || g == GR_ENTRIES || g == GR_PIECE ||
-           g == GR_MOVES ||
+           (CORE_TRACKS > 4 && g == GR_MOVES) ||
            g == GR_LAND || g == GR_PERF || g == GR_KEYLINK || (g == GR_NOTELEN && k < 3u) ||
 #if TESS_CH_NOTES
            g == GR_CHCARDS || g == GR_CHSTEPS ||

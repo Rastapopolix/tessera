@@ -342,7 +342,9 @@ static std::string tab_now()   // the footer's tab of the page on the screen
 static void glo_clicks()   // GLO clicked twice quickly by the mouse: two pages, no LOCK; held by it: the layer stays open
 {
     tap(B_HOME);
-    tap(B_GLO);
+    for (int k = 0; k < 16 && tab_now() != "CHAIN"; k++) tap(B_GLO);   // (GLO's page CHAIN: the taps below go on to
+    tap(B_HOME);                                                        // PIECE, then LANDSCAPE, whose keys are the
+    tap(B_GLO);                                                         // layer's, as the checks were written)
     std::string a = tab_now();
     tap(B_GLO);
     std::string b = tab_now();
@@ -778,7 +780,7 @@ static void sections()   // Cosmati's section buttons (key words on): a section'
               t.find("MIXER|") == std::string::npos, "..its tabs PIECE's, not GLO's (%s)", t.c_str());
     CHECK(v.lit_buttons & TESS_BTN_SECTION(TESS_SEC_PIECE), "..PIECE lit");
     press_section(TESS_SEC_PIECE);
-    CHECK(page_now() == "CHAIN", "PIECE again: the next (%s)", page_now().c_str());
+    CHECK(page_now() == "MOVES", "PIECE again: the next (8 tracks: MOVES after ENTRIES) (%s)", page_now().c_str());
     press_section(TESS_SEC_SETUP);
     t = tabs_now();
     CHECK(page_now() == "SETTINGS" && t.find("SETTINGS|TEMPO|SYSTEM|") != std::string::npos,
@@ -793,7 +795,7 @@ static void sections()   // Cosmati's section buttons (key words on): a section'
     CHECK(t.find("SYSTEM|") != std::string::npos && t.find("PATTERNS|") == std::string::npos, "..with SYSTEM, MIDI (%s)",
           t.c_str());
     press_section(TESS_SEC_PIECE);
-    CHECK(page_now() == "CHAIN", "PIECE from elsewhere: the page last used there (%s)", page_now().c_str());
+    CHECK(page_now() == "MOVES", "PIECE from elsewhere: the page last used there (%s)", page_now().c_str());
     press_section(TESS_SEC_MIX);
     CHECK(page_now() == "MIXER" && !(v.lit_buttons & TESS_BTN_SECTION(TESS_SEC_PIECE)) &&
               (v.lit_buttons & TESS_BTN_SECTION(TESS_SEC_MIX)), "MIX: MIXER, MIX lit (%s)", page_now().c_str());
@@ -998,6 +1000,31 @@ static void egrid()   // ENTRIES' arrangement grid (8 tracks): a cell a track an
         std::snprintf(nm, sizeof nm, "SECTION %c", 'A' + k);
         act(find(nm, TESS_ZONE_EGRID), TESS_ZA_HELP);
     }
+    tap(B_HOME);
+    run(20);
+}
+static void moves_page()   // GLO > MOVES (8 tracks, the bar moves): a row selects its track, the selected row's bars
+{                          // toggle; saved with the project
+    tap(B_HOME);
+    int i = -1;
+    for (int k = 0; k < 16 && (i = find("T1 A BAR 1", TESS_ZONE_EBAR)) < 0; k++) tap(B_GLO);
+    CHECK(i >= 0 && count(TESS_ZONE_EBAR) >= 4, "MOVES: the selected track's bars, a zone each (%d)", count(TESS_ZONE_EBAR));
+    if (i < 0) { dump("moves"); tap(B_HOME); return; }
+    act(find("T1 A BAR 2", TESS_ZONE_EBAR), TESS_ZA_CLICK);
+    CHECK(!std::strcmp(v.zones[find("T1 A BAR 2", TESS_ZONE_EBAR)].value, "OUT"), "a click: T1's bar 2 OUT in A");
+    act(find("T3", TESS_ZONE_TRACK), TESS_ZA_CLICK);
+    run(4);
+    CHECK(find("T3 A BAR 1", TESS_ZONE_EBAR) >= 0 && find("T1 A BAR 1", TESS_ZONE_EBAR) < 0,
+          "a click on T3's row: its bars to set");
+    static uint8_t rec[1 << 17];
+    uint32_t len = tess_core_save(rec, sizeof rec);
+    act(find("T3 A BAR 1", TESS_ZONE_EBAR), TESS_ZA_CLICK);
+    tess_core_load(rec, len);
+    run(20);
+    act(find("T1", TESS_ZONE_TRACK), TESS_ZA_CLICK);
+    run(4);
+    CHECK(!std::strcmp(v.zones[find("T1 A BAR 2", TESS_ZONE_EBAR)].value, "OUT"), "the project keeps the bar moves");
+    act(find("T1 A BAR 2", TESS_ZONE_EBAR), TESS_ZA_CLICK);
     tap(B_HOME);
     run(20);
 }
@@ -2745,6 +2772,7 @@ int main(int argc, char **argv)
     sections();
     menu_unlocked();
     egrid();
+    moves_page();
     hosted_words();
     atlas_map();
     midi_rows();

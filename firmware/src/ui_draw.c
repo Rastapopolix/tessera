@@ -1149,7 +1149,7 @@ static void draw_columns_(void)
         char w[4];
         fmt_int(w, (int32_t)fc_bars());
         draw_column(0, "LETTER", NM[mv_let % 3u], "", VAL(0u), (int32_t)(mv_let % 3u) * 500, ICON_AUTO);
-        draw_column(1, "PHRASE", w, "bars", VAL(1u), (int32_t)tessera.fc_phrase * 500, ICON_AUTO);
+        draw_column(1, "PHRASE", w, "", VAL(1u), (int32_t)tessera.fc_phrase * 500, ICON_AUTO);
         draw_column(2, "", "-", "", T_DIM, -1, ICON_AUTO);
         draw_column(3, "", "-", "", T_DIM, -1, ICON_AUTO);
         return;

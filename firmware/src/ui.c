@@ -1033,8 +1033,8 @@ static uint32_t cs_of(uint32_t i)                       /* page i's section, UI_
         if (p->scope == SC_TMTX && p->id[0] == TXID_SC_A) return UI_SEC_MIX;   /* (SCENES: beside MIXER, PERF) */
 #endif
         return g == GR_TRK || g == GR_PERF ? UI_SEC_MIX :
-               g == GR_PIECE || g == GR_CHAIN || g == GR_ENTRIES || g == GR_MOVES || g == GR_LAND ? UI_SEC_PIECE :
-                                                                                                      UI_SEC_SETUP;
+               g == GR_PIECE || g == GR_CHAIN || g == GR_ENTRIES || g == GR_LAND || (CORE_TRACKS > 4 && g == GR_MOVES) ?
+                   UI_SEC_PIECE : UI_SEC_SETUP;
     case FAM_SEQ:
         return g == GR_PATGRID || g == GR_SONG ? UI_SEC_PIECE : g == GR_NONE ? UI_SEC_SETUP : UI_SEC_GEN;
     case FAM_ARP:

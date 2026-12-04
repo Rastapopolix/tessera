@@ -2300,11 +2300,20 @@ static void mo_pic_moves(void)
 #endif
     }
     if (now) mo_fill(16 + (int32_t)entries_bar_now() * cw, 94, cw - 1, 2, MO_INK);
-    {
-        char t[16] = "A  ";
-        t[0] = (char)('A' + s);
-        fmt_int(t + 3, (int32_t)bars);
-        str_cpy(t + str_len(t), " BARS", sizeof t - str_len(t));
+    {                                                 /* (playing: the letter and bar; else what the keys do) */
+        char t[24];
+        if (song.playing) {
+            str_cpy(t, "PLAYING A BAR ", sizeof t);
+            t[8] = (char)('A' + entries_letter_now());
+            fmt_int(t + 14, (int32_t)entries_bar_now() + 1);
+        } else {
+            str_cpy(t, "KEYS 1-", sizeof t);
+            fmt_int(t + 7, (int32_t)bars);
+            str_cpy(t + str_len(t), ": T", sizeof t - str_len(t));
+            t[str_len(t) + 1] = 0;
+            t[str_len(t)] = (char)('1' + song.sel % 9u);
+            str_cpy(t + str_len(t), " BARS", sizeof t - str_len(t));
+        }
         mo_text(t, 2, 98, MO_DIM);
     }
 }
