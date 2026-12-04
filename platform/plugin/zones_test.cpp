@@ -944,6 +944,22 @@ static void egrid()   // ENTRIES' arrangement grid (8 tracks): a cell a track an
               !std::strcmp(v.zones[find("T8 SECTION C", TESS_ZONE_EGRID)].value, "FADE") &&
               !std::strcmp(v.zones[find("T2 SECTION B", TESS_ZONE_EGRID)].value, "AUTO"),
           "the project keeps the grid");
+    {   // (dub mutes 2: a head's menu THROW ON EXITS turns ENTRIES THROW (PID_TESS(TX_ET_THROW) 0x2F8), saved)
+        int h = find("SECTION A", TESS_ZONE_EGRID);
+        CHECK(h >= 0 && tess_core_param_get(0x2F8, 0) == 0, "ENTRIES THROW starts OFF");
+        act(h, TESS_ZA_DUB, TESS_DUB_THROW);
+        run(2);
+        CHECK(tess_core_param_get(0x2F8, 0) == 1, "THROW ON EXITS: ON");
+        uint32_t len3 = tess_core_save(rec, sizeof rec);
+        act(find("SECTION A", TESS_ZONE_EGRID), TESS_ZA_DUB, TESS_DUB_THROW);
+        run(2);
+        CHECK(tess_core_param_get(0x2F8, 0) == 0, "again: OFF");
+        tess_core_load(rec, len3);
+        run(20);
+        CHECK(tess_core_param_get(0x2F8, 0) == 1, "the project keeps THROW ON");
+        tess_core_param_set(0x2F8, 0, 0);
+        run(2);
+    }
     {   // (dub mutes 1: a drum or ATLAS track's cell, its parts: the menu's list, PART turns one, the picture marks it)
         int j = find("T3 SECTION B", TESS_ZONE_EGRID);
         int32_t m0 = tess_core_param_get(0x200, 2);

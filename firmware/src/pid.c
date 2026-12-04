@@ -440,7 +440,7 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_SC_B] = PD("B", F_INT, 1, TESS_SC_N, 2),
     [TX_SC_X] = PD("XFADE", F_INT, 0, 127, 0),
 #endif
-#if TESSERA_TRACKS > 4
+#if TESS_FLOURISH                                    /* (an 8-track build's, as TESSERA_TRACKS > 4) */
     [TX_ET_THROW] = PE("THROW", TX_N_PATGEN, 0),    /* (OFF / ON) */
 #endif
 #if TESSERA_MIDI_ONLY
@@ -1432,7 +1432,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                       "its MIXER LEVEL sent lower and higher as it fades (a held pad or drone fades too). "
                                       "CC 11: an expression CC from 0 to 127, LEVEL left alone. GLO > ENTRIES, OCT+ held."),
 #endif
-#if TESSERA_TRACKS > 4
+#if TESS_FLOURISH                                    /* (an 8-track build's, as TESSERA_TRACKS > 4) */
     XP_(TX_ET_THROW, "ENTRIES THROW", "ON: when ENTRIES cuts a track out on a phrase line (STYLE CUT, a grid OUT, or a "
                                       "drum part going out in the next section), the track's last step before the line "
                                       "is thrown into the echo, so its ghost rings on after it stops. OFF: a plain cut. "
