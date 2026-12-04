@@ -918,6 +918,10 @@ void tessera_constel_layer_knob(uint32_t k, int32_t s);   /* OCT- held on GEN in
 void tessera_grids_layer_knob(uint32_t k, int32_t s);      /* OCT- held on GEN in GRIDS: KICK, SNR, HAT (TOMS: the GEN sheet) */
 const char *tessera_grids_part4_name(uint32_t tr);         /* the fourth part's sound: TOM, CLAP, HATOP, RIM, BELL */
 int tessera_grids_part4_note(uint32_t tr, uint32_t note);  /* OCT- held on GEN in GRIDS, a key: note's sound picked (1) */
+#if TESS_DLANES
+uint32_t tessera_grids_lane_parts(uint32_t tr, uint32_t l);   /* SEQ > LANE: the ATLAS parts on lane l (1 KICK, 2 SNARE,
+                                                              * 4 HAT, 8 the fourth), 0 none */
+#endif
 uint32_t tessera_chord_user_key(uint32_t tr, uint32_t note, int first);
 #if TESS_CH_NOTES
 enum { TESS_CC_ADD, TESS_CC_COPY, TESS_CC_DEL, TESS_CC_ROOT, TESS_CC_TYPE };
