@@ -128,6 +128,10 @@ the steps, what you expected and what happened).
 - FLOURISH WHAT ECHO now repeats the flourish through the track's MIDI ECHO (or 3 dotted-1/8 repeats when ECHO is off).
 - A project using SCENES FOLLOW, FADE CC or the new mod sources opens on tm14, but without those; END NEXT plays as LOOP there.
 
+## New: ALL, all 8 tracks on one screen
+- HOME on HOME now goes 1-4, 5-8, ALL and round. ALL shows every track a row each: its number, the device it plays, what plays it (TRNG, ECLD ..), its channel, its pattern and a light while it sends a note. A muted track is dim.
+- PRESETS moves the selection up and down; the knobs are the selected track's, as on HOME; OCT- goes back to its bank of four. HOME returns to the screen you used last.
+
 ## New in tm16: a clock on the headphone jack (a test)
 - MENU > MIDI SETUP > AUDIO CLK (after CLOCK): clock pulses on the headphone jack while playing, for a Volca's or a Pocket Operator's SYNC IN or a modular's clock input.
 - KNOB 1 RATE: OFF, 1/4 (a pulse a beat), PO (two a beat: Volca and Pocket Operator sync), 1/16 or 24 (24 a beat). The pulses are on the left channel.

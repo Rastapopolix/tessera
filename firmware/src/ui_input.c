@@ -2766,9 +2766,18 @@ static void ui_input(void)
     }
     if (home == BT_TAP) {                               /* HOME acts on release: a hold opens the menu */
 #if TESSERA_MIDI_ONLY
-        if (ui.home)                                    /* Tessera MIDI, on HOME already: the other bank (the selected */
-            track_select(song.sel ^ 4u);                /* track's twin: T2, T6) */
-        else
+        if (ui.home) {                                  /* Tessera MIDI, on HOME already: 1-4, 5-8 (the selected track's
+                                                         * twin: T2, T6), then ALL, then 1-4 again */
+            if (tm_all) {
+                tm_all = 0;
+                if (song.sel >= 4u) track_select(song.sel ^ 4u);
+            } else if (song.sel >= 4u) {
+                tm_all = 1;                             /* (the screen reader says ALL TRACKS: ui_speak.c) */
+            } else {
+                track_select(song.sel ^ 4u);
+            }
+            ui.force = 1;
+        } else
 #endif
             go_home();
     }
@@ -2852,6 +2861,17 @@ static void ui_input(void)
             if (uz_key_words)                           /* (Smalti's BACK / OK: no octave; its OCT- / OCT+ step it,
                                                          * tess_core_buttons) */
                 break;
+#endif
+#if TESSERA_MIDI_ONLY
+            if (ui.home && tm_all) {                    /* ALL: OCT- back to the selected track's bank; OCT+ (its name:
+                                                         * next) no octave either */
+                if (b == B_OCTDN) {
+                    tm_all = 0;
+                    ui.force = 1;
+                }
+                oct_eat |= (uint8_t)bit;
+                break;
+            }
 #endif
             if ((fm1_in.buttons & both) == both) {
 #if TESSERA_MIDI_ONLY
@@ -3012,7 +3032,10 @@ static void ui_input(void)
                                                         /* Tessera MIDI, no sounds to browse: PRESETS on HOME, MIDI OUT
                                                          * and MIDI IN picks the bank, right 5-8, left 1-4 (the selected
                                                          * track's twin: T2, T6) */
-        track_select(s > 0 ? song.sel % 4u + 4u : song.sel % 4u);
+        if (ui.home && tm_all)                          /* (ALL: the selection down or up the eight rows) */
+            track_select((uint32_t)clamp((int32_t)(song.sel % 8u) + (s > 0 ? 1 : -1), 0, 7));
+        else
+            track_select(s > 0 ? song.sel % 4u + 4u : song.sel % 4u);
 #endif
     } else if (!TESSERA_MIDI_ONLY && s && (ui.home || cur_page()->graph == GR_BROWSE)) {   /* (Tessera MIDI: HOME above) */
         /* PRESETS browses the selected part's sounds (all engines, then user presets) on HOME and the

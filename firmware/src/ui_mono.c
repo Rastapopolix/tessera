@@ -4019,7 +4019,11 @@ static void mo_stage_head(void)
         if (right > 118) right = 118;
         if (UI_BASE || TESSERA_MIDI_ONLY) {             /* tracks 5..8: their bank, inverted, after the engine (mo_head);
                                                          * Tessera MIDI: 1-4 too, so the other bank is seen to be there */
+#if TESSERA_MIDI_ONLY
+            const char *bk = tm_all ? "ALL" : UI_BASE ? "5-8" : "1-4";   /* (HOME's third screen: ALL) */
+#else
             const char *bk = UI_BASE ? "5-8" : "1-4";
+#endif
             right -= mo_tw(bk) + 4;
             mo_inv(bk, right + 3, 1);
         }
@@ -4208,6 +4212,91 @@ static uint32_t mo_stage_signature(void)
     }
     return (h ^ mo_hold_sig() ^ mo_beat() << 20) * 16777619u;   /* (OCT+ held: the sheet's line filling; the beat) */
 }
+#if TESSERA_MIDI_ONLY
+/* HOME's third screen, ALL (tm_all; docs: the 8 tracks a row each, Theo 2026-12-04): a row a track, 11 cells: its
+ * number, its name (its device's while unnamed, else a dim dash), what plays it (4 letters), its channel (-- OFF),
+ * the pattern and a light lit while it sounds (hollow when quiet, a dash when muted); the selected row inverted, a muted
+ * one dim. Under them the selected track in words (T3 TURING CH 3, its device and voice); a knob turning: its name and
+ * value there instead */
+static uint32_t mo_all_lit(uint32_t k)                  /* (the track sounds now, or just did: as mo_stage_wave) */
+{
+    return tm_act_t[k] || (tm_held[k][0] | tm_held[k][1] | tm_held[k][2] | tm_held[k][3]) != 0u;
+}
+static void mo_all_name(uint32_t k, char *b)            /* the name shown: the device the track plays, else "" */
+{
+    uint32_t port = tessera.rt[k].port;
+    b[0] = 0;
+    if (port && port <= TESS_RT_PORTS) mo_cut(b, tm_dev_nm[port - 1u], 8);
+}
+static void mo_stage_all(void)
+{
+    uint32_t k, sel = song.sel % NTRK;
+    char b[24], c[8];
+    for (k = 0; k < TESSERA_TRACKS; k++) {
+        const track_t *t = &trk[k];
+        uint32_t mute = t->p[P_MUTE] != 0u, ch = midi_out_channel(t), on = k == sel;
+        int32_t y = 14 + (int32_t)k * 11;
+        uint16_t ink = mute ? mo_tdim(k) : MO_TRK(k), fg = on ? MO_BG : ink;
+        if (on) mo_fill(0, y - 2, 120, 11, ink);
+        b[0] = (char)('1' + k), b[1] = 0;
+        mo_text(b, 2, y, fg);
+        mo_all_name(k, b);
+        if (b[0]) mo_text(b, 10, y, fg);
+        else mo_hl(10, y + 3, 5, on ? MO_BG : MO_DIM);
+        mo_abbr(c, TX_N_MODE[tessera.mode[k] % TESS_ENG_COUNT]);
+        mo_text(c, 60, y, fg);
+        if (ch == MIDI_OUT_NONE) str_cpy(b, "--", sizeof b);
+        else fmt_int(b, (int32_t)ch + 1);
+        mo_textr(b, 97, y, fg);
+        b[0] = 'P', b[1] = (char)('1' + t->pattern % NPAT), b[2] = 0;
+        mo_text(b, 101, y, fg);
+        if (mute) mo_hl(114, y + 3, 5, fg);
+        else if (mo_all_lit(k)) mo_fill(114, y + 1, 5, 5, fg);
+        else mo_box(114, y + 1, 5, 5, on ? MO_BG : MO_DIM);
+#if TESS_HAS_POINTER
+        {                                               /* (a click selects the track) */
+            char tn[4] = {'T', (char)('1' + k), 0, 0};
+            uz_add(UZ_G_TRACKS, UZ_TRACK, 0, y - 2, 120, 11, -1, -1, (int32_t)k, tn, mute ? "MUTE" : "");
+        }
+#endif
+    }
+    mo_dash(0, 100, 120, MO_DIM);
+    if (stage.out) {                                    /* a knob turning: its name and value */
+        int16_t *vp;
+        const char *unit;
+        const page_t *sp = stage_page();
+        const param_desc_t *d = page_desc(sp, ui.hot_col & 3u, &vp);
+        if (d && vp) {
+            stage_value(sp, d, *vp, b, &unit);
+            str_cpy(b + str_len(b), unit, 4);
+            mo_text(mo_long(stage_label(ui.hot_col & 3u, d)), 2, 103, MO_DIM);
+        } else {                                        /* (a HOME GEN knob) */
+            char gl[12], gu[8];
+            tm_gen_cap(tmk_what(TSEL, ui.hot_col & 3u) - TMK_GENA, gl, b, gu);
+            mo_text(mo_long(gl), 2, 103, MO_DIM);
+        }
+        mo_text(b, 2, 112, MO_HOT);
+        return;
+    }
+    b[0] = 'T', b[1] = (char)('1' + sel), b[2] = ' ', b[3] = 0;
+    str_cpy(b + 3, TX_N_MODE[tessera.mode[sel] % TESS_ENG_COUNT], 12);
+    str_cpy(b + str_len(b), " ", 2);
+    sound_name(TSEL, b + str_len(b));
+    mo_text(b, 2, 103, MO_TRK(sel));
+    mo_all_name(sel, b);
+    if (!b[0]) str_cpy(b, "ALL", sizeof b);
+    str_cpy(b + str_len(b), TSEL->p[P_VOICE] == V_POLY ? " POLY" : " MONO", 6);
+    mo_text(b, 2, 112, MO_DIM);
+}
+static uint32_t mo_all_sig(void)                        /* (ALL: what its rows show that HOME's columns don't) */
+{
+    uint32_t h = tm_all, k;
+    if (!tm_all) return 0;
+    for (k = 0; k < TESSERA_TRACKS; k++)
+        h = (h * 31u) ^ tessera.mode[k] ^ midi_out_channel(&trk[k]) << 4 ^ tessera.rt[k].port << 9 ^ mo_all_lit(k) << 12;
+    return h * 16777619u;
+}
+#endif
 static void mono_stage(void)
 {
     uint32_t k, sig;
@@ -4220,6 +4309,26 @@ static void mono_stage(void)
         mo_on = 0;
     }
     sig = mo_stage_signature() ^ (uint32_t)(batt_head() + 1) * 2654435761u ^ (ovl_lit() ? 0x0F1E2D3Cu : 0u);
+#if TESSERA_MIDI_ONLY
+    if (tm_all) {                                       /* ALL: the rows (both halves; the lights in the signature) */
+        sig ^= mo_all_sig();
+        if (!ui.force && sig == mo_stage_sig) return;
+        mo_stage_sig = sig;
+        for (k = 0; k < 2u; k++) {
+            cv_begin(240, 120, MO_BG);
+            cv_oy = k ? -120 : 0;
+            if (!k) {
+                mo_stage_head();
+                UZ(uz_begin(UZ_G_TRACKS));
+                UZ(uz_begin(UZ_G_COLS));
+            }
+            mo_stage_all();
+            cv_oy = 0;
+            cv_blit(0, k ? 120 : 0);
+        }
+        return;
+    }
+#endif
     if (ui.force || sig != mo_stage_sig) {              /* the top half: header, roles, names, engines, patterns */
         mo_stage_sig = sig;
         cv_begin(240, 120, MO_BG);

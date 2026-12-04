@@ -476,7 +476,11 @@ static uint32_t sp_context(void)
 {
     return (uint32_t)ui.home | (uint32_t)ui.page << 1 | (uint32_t)ui.menu << 9 | (uint32_t)ui.layer << 11 |
            (uint32_t)song.sel << 15 | (uint32_t)ui.confirm << 17 | (uint32_t)pop.on << 25 |
-           (uint32_t)(pop.on == POP_SHEET) * str_hash(0, pop.title) << 27;
+           (uint32_t)(pop.on == POP_SHEET) * str_hash(0, pop.title) << 27
+#if TESSERA_MIDI_ONLY
+           ^ (uint32_t)tm_all << 31                     /* (HOME's ALL screen: said when it opens) */
+#endif
+           ;
 }
 
 /* MODS' scope (ui_cords.c cu_scope, mscope.c) in words, said as it opens and on WHERE, never as it moves: the window,
@@ -583,7 +587,11 @@ static void sp_screen(void)
         sp_add(" ");
     }
 #endif
+#if TESSERA_MIDI_ONLY
+    sp_add(ui.home ? (tm_all ? "ALL TRACKS" : "HOME") : cur_page()->title);
+#else
     sp_add(ui.home ? "HOME" : cur_page()->title);
+#endif
     if (ui.home || (cur_page()->scope != SC_TRK && cur_page()->graph != GR_MIDICH &&
                     cur_page()->graph != GR_PATGRID && cur_page()->graph != GR_SONG)) {   /* (MIXER, MIDI OUT,
                                                          * PATTERNS: each knob says its track; SONG: KNOB 2 does) */
@@ -640,6 +648,18 @@ static void sp_screen(void)
     }
 #endif
 #if TESSERA_MIDI_ONLY
+    if (ui.home && tm_all) {                            /* (ALL: the selected row, as its line under them says) */
+        uint32_t ch = midi_out_channel(TSEL);
+        sp_add(". ");
+        sp_add(TX_N_MODE[tessera.mode[song.sel % TESSERA_TRACKS] % TESS_ENG_COUNT]);
+        if (ch == MIDI_OUT_NONE) sp_add(", MIDI OFF");
+        else {
+            sp_add(", CHANNEL ");
+            fmt_int(b, (int32_t)ch + 1);
+            sp_add(b);
+        }
+        if (TSEL->p[P_MUTE]) sp_add(", MUTE");
+    } else
     if (ui.home)                                        /* (HOME: the bank's four tracks and their channels, as shown) */
         for (k = UI_BASE; k < UI_BASE + UI_NT; k++) {
             char nm[16];
