@@ -190,9 +190,13 @@ int main()
         uint32_t sz2 = 0, h2 = 0;
         Data k2 = load(kick, 44100, err, &sz2, &h2);
         CHECK(k2 == k && sz2 == sz && h2 == h, "load from the cache: the same size and hash");
-        CHECK(find("sub/Kick.wav", sz, folder) == kick, "find: under the folder");
-        CHECK(find(kick, sz, "") == kick, "find: a whole path");
-        CHECK(find("OLDKIT/kick.WAV", sz, folder) == kick, "find: by name and size anywhere in the folder");
+        auto same = [&](const std::string &a) {   // (the same file: on Windows the separators may differ)
+            std::error_code e;
+            return !a.empty() && fs::equivalent(fs::u8path(a), fs::u8path(kick), e);
+        };
+        CHECK(same(find("sub/Kick.wav", sz, folder)), "find: under the folder");
+        CHECK(same(find(kick, sz, "")), "find: a whole path");
+        CHECK(same(find("OLDKIT/kick.WAV", sz, folder)), "find: by name and size anywhere in the folder");
         CHECK(find("OLDKIT/kick.WAV", sz + 1, folder).empty(), "find: the size differs: none");
         CHECK(find("nothing.wav", 0, folder).empty(), "find: none");
     }
