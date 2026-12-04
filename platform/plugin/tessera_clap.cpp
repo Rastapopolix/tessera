@@ -483,6 +483,7 @@ struct Tessera : GuiLink
     std::atomic<bool> pads_relink{false};
     void relink_pads();
     static std::string sample_folder();   // (SETTINGS' sample folder: the setting, else Documents/Cosmati/Samples)
+    std::string kit_from;   // (core_lock; samples 2d: the opened .tsp's kit folder, looked in after the sample folder)
     /* samples 2c: a pad is missing when the project names its file (tess_core_pad_ref) but no sample was found for it;
      * FIND MISSING... (or a new sample folder) looks for them in a folder, their paths then where they were found */
     uint32_t samples_missing() override;
@@ -528,6 +529,7 @@ std::string Tessera::open_file(const std::string &path)
         uint32_t r;
         {
             std::lock_guard<std::mutex> g(core_lock);
+            kit_from = samples::kit_dir(path);   // (samples 2d: its pads' files may be in MYSONG.samples)
             r = core->load(bytes.data(), (uint32_t)bytes.size());
         }
         if (r)
@@ -565,7 +567,28 @@ std::string Tessera::save_file(const std::string &path)
     if (!projfile::write_file(path, b))
         return "CANNOT WRITE THAT FILE";
     clean_rec = b;
-    return "SAVED " + (name.empty() ? std::string("THE PROJECT") : name);
+    std::string said = "SAVED " + (name.empty() ? std::string("THE PROJECT") : name);
+    std::vector<samples::KitFile> kit;   // (samples 2d: the pads' files in a folder next to it, MYSONG.samples)
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        const int tracks = (int)core->tracks() < 8 ? (int)core->tracks() : 8;
+        char ref[TESS_PAD_REF];
+        for (int t = 0; t < tracks; t++)
+            for (int l = 0; l < samples::LANES; l++)
+            {
+                uint32_t size = 0;
+                if (pad_data[t][l] && core->pad_ref((uint32_t)t, (uint32_t)l, ref, sizeof ref, &size, nullptr))
+                    kit.push_back({ref, size, pad_data[t][l], core->rate()});
+            }
+        kit_from = samples::kit_dir(path);
+    }
+    if (kit.empty()) return said;
+    std::string err;
+    const std::string dir = samples::kit_dir(path);
+    int n = samples::save_kit(kit, dir, sample_folder(), err);
+    if (n < 0) return said + ", " + err;
+    return said + " + " + std::to_string(n) + (n == 1 ? " SAMPLE IN " : " SAMPLES IN ") +
+           upper(std::filesystem::u8path(dir).filename().u8string());
 }
 
 // the project (a .tsp record) played from the top for bars bars on a spare copy of the core (midifile::render), as
@@ -968,6 +991,7 @@ void Tessera::relink_pads()
 {
     struct Want { int t, l; std::string ref; uint32_t size; };
     std::vector<Want> want;
+    std::string kit;   // (samples 2d: the opened .tsp's kit folder)
     samples::Data emb[8][samples::LANES];   // (the DAW state's audio: it wins over the files)
     samples::Data let_go[8][samples::LANES];
     uint32_t gen, rate;
@@ -975,6 +999,7 @@ void Tessera::relink_pads()
         std::lock_guard<std::mutex> g(core_lock);
         gen = core->pads_loaded(), rate = core->rate();
         if (gen == pads_done) return;   // (answered already: the DAW's state load and process both ask)
+        kit = kit_from;
         pads_done = gen;
         for (int t = 0; t < 8; t++)
             for (int l = 0; l < samples::LANES; l++) emb[t][l] = std::move(embedded[t][l]);
@@ -1000,6 +1025,11 @@ void Tessera::relink_pads()
     {
         samples::Data d = emb[w.t][w.l];
         std::string path = d ? w.ref : samples::find(w.ref, w.size, folder), err;
+        if (!d && path.empty() && !kit.empty())   // (then MYSONG.samples: its size, else its name alone, as SAVE put it)
+        {
+            path = samples::find(w.ref, w.size, kit);
+            if (path.empty()) path = samples::find(w.ref, 0, kit);
+        }
         if (d) kept++;
         else if (!path.empty()) d = samples::load(path, rate, err);
         if (!d)
@@ -2457,6 +2487,7 @@ bool pl_from_location(const clap_plugin_t *p, uint32_t kind, const char *locatio
     {
         {
             std::lock_guard<std::mutex> g(t->core_lock);
+            t->kit_from = kind == CLAP_PRESET_DISCOVERY_LOCATION_FILE && location ? samples::kit_dir(location) : "";
             r = t->core->load(rec.data(), (uint32_t)rec.size());
         }
         if (r) err = "A PROJECT THIS VERSION CANNOT READ";

@@ -215,6 +215,49 @@ int main()
         blob.pop_back();
         CHECK(!unpack_embedded(blob.data(), blob.size(), out) && out.empty(), "TSMP: cut short, refused");
     }
+    {   // samples 2d: SAVE's kit folder next to the .tsp
+        CHECK(fs::u8path(kit_dir("/a/b/MYSONG.tsp")) == fs::u8path("/a/b/MYSONG.samples"), "kit_dir: MYSONG.samples");
+        std::vector<int16_t> pcm = {0, 1000, -1000, 32767, -32768};
+        std::vector<uint8_t> w = wav_bytes(pcm.data(), pcm.size(), 48000);
+        std::vector<int16_t> back;
+        std::string err;
+        bool near = w.size() == 44 + 10 && decode(w.data(), w.size(), 48000, back, err) && back.size() == pcm.size();
+        for (size_t k = 0; near && k < pcm.size(); k++) near = std::abs(back[k] - pcm[k]) <= 1;
+        CHECK(near, "wav_bytes: decodes back the same (%zu B) %s", w.size(), err.c_str());
+        const fs::path lib = dir / "lib", other = dir / "elsewhere", kit = dir / "SONG.samples";
+        fs::create_directories(lib / "DUB"), fs::create_directories(other);
+        auto put = [](const fs::path &p, size_t n) {
+            std::ofstream o(p, std::ios::binary);
+            std::vector<uint8_t> b = wav(1, 1, 44100, 16, std::vector<uint8_t>(n * 2, 7));
+            o.write((const char *)b.data(), (std::streamsize)b.size());
+            return (uint32_t)b.size();
+        };
+        uint32_t s1 = put(lib / "DUB" / "KICK.WAV", 10), s2 = put(other / "KICK.WAV", 20), s3 = put(other / "SNARE.WAV", 30);
+        auto d = std::make_shared<const std::vector<int16_t>>(pcm);
+        std::vector<KitFile> files = {
+            {"DUB/KICK.WAV", s1, d, 48000},
+            {(other / "KICK.WAV").u8string(), s2, d, 48000},     // (a whole path, the same name: 2/)
+            {(other / "SNARE.WAV").u8string(), s3, d, 48000},
+            {"DUB/KICK.WAV", s1, d, 48000},                      // (the same file again: once)
+            {"GONE/CLAP.WAV", 999, d, 48000},                    // (not found: written from the data)
+            {"../../ESCAPE.WAV", 0, d, 48000},                   // (would leave the folder: its name alone)
+        };
+        int n = save_kit(files, kit.u8string(), lib.u8string(), err);
+        CHECK(n == 5, "save_kit: 5 files (%d) %s", n, err.c_str());
+        CHECK(fs::file_size(kit / "DUB" / "KICK.WAV") == s1 && fs::file_size(kit / "KICK.WAV") == s2 &&
+                  fs::file_size(kit / "SNARE.WAV") == s3,
+              "save_kit: a relative ref at its path, a whole path's by name");
+        CHECK(fs::exists(kit / "GONE" / "CLAP.WAV") && fs::file_size(kit / "GONE" / "CLAP.WAV") == w.size(),
+              "save_kit: a missing file written from its data");
+        CHECK(fs::exists(kit / "ESCAPE.WAV") && !fs::exists(dir.parent_path() / "ESCAPE.WAV"), "save_kit: .. kept inside");
+        std::vector<KitFile> clash = {{(lib / "DUB" / "KICK.WAV").u8string(), s1, d, 48000}, {(other / "KICK.WAV").u8string(), s2, d, 48000}};
+        fs::remove_all(kit);
+        CHECK(save_kit(clash, kit.u8string(), "", err) == 2 && fs::file_size(kit / "KICK.WAV") == s1 &&
+                  fs::file_size(kit / "2" / "KICK.WAV") == s2,
+              "save_kit: a second file of one name in 2/");
+        CHECK(fs::equivalent(fs::u8path(find("/nowhere/KICK.WAV", s2, kit.u8string())), kit / "2" / "KICK.WAV"),
+              "find in the kit folder: by name and size");
+    }
     fs::remove_all(dir);
     std::printf(fails ? "samples test: %d FAILED\n" : "samples test: ok\n", fails);
     return fails ? 1 : 0;
