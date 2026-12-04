@@ -156,7 +156,7 @@ static void t2_row(uint32_t k, int32_t y, int32_t rh, int compact, uint32_t blin
     if (!compact) {                                     /* the engine (four letters, dim); the GEN mode (STEP dim) */
         uint32_t m = k < TESSERA_TRACKS ? tessera.mode[k] % TESS_ENG_COUNT : TESS_ENG_OFF;
         mo_abbr(b, eng_abbr(ENGINES[eng_idx(t->eng_req)]->name));
-        t2_text(b, 39, ty, dim);
+        t2_text(b, 40, ty, dim);
         t2_text(T2_MODE[m], 66, ty, m == TESS_ENG_OFF ? dim : ink);
     }
     b[0] = 'P', b[1] = (char)('1' + t->pattern % NPAT), b[2] = 0;
