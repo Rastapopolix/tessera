@@ -128,7 +128,7 @@ the steps, what you expected and what happened).
 - FLOURISH WHAT ECHO now repeats the flourish through the track's MIDI ECHO (or 3 dotted-1/8 repeats when ECHO is off).
 - A project using SCENES FOLLOW, FADE CC or the new mod sources opens on tm14, but without those; END NEXT plays as LOOP there.
 
-## New: ALL, all 8 tracks on one screen
+## New in tm16: ALL, all 8 tracks on one screen, and track names
 - HOME on HOME now goes 1-4, 5-8, ALL and round. ALL shows every track a row each: its number, the device it plays, what plays it (TRNG, ECLD ..), its channel, its pattern and a light while it sends a note. A muted track is dim.
 - PRESETS moves the selection up and down; the knobs are the selected track's, as on HOME; OCT- goes back to its bank of four. HOME returns to the screen you used last.
 - Track names: OK (OCT+) on ALL names the selected track (8 characters, the NAME screen; works while playing). The name shows on ALL and on HOME in place of the channel, and is saved with the project. A project with names opens on older betas and on Tessera Synth without the names.
@@ -140,6 +140,10 @@ the steps, what you expected and what happened).
 - KNOB 3 WIDTH: each pulse 1 to 20 ms. KNOB 4 INV: the pulses negative, for an input that reacts to the other edge.
 - Turn the FM-1's volume all the way up. Its output is made for headphones, so some modular inputs may not see the pulses: tell us which work and which don't.
 - Not saved yet: AUDIO CLK is OFF each time the FM-1 starts.
+
+## Also new in tm16
+- Device names keep the model: an Analog Rytm shows as RYTM (not ANALOG R), an Analog Four MKII as FOUR.
+- SEQ > LANE on an ATLAS track: picking a lane says which ATLAS part plays it ("TOM: ATLAS P4", "RIM: ATLAS SNARE" on banks whose snare is a rim, "CLAP: NOT ATLAS'S"), so you know which lane's NOTE and CH to set.
 
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
@@ -157,6 +161,7 @@ the steps, what you expected and what happened).
 - Microtonal on a MONO track into a synth with the same bend range.
 - The click while recording, and USB audio from a computer or iPad together with MIDI.
 - AUDIO CLK into a Volca, a Pocket Operator or a modular clock input: which RATE, WIDTH and volume work, and which inputs don't see it.
+- ALL and track names: HOME cycling 1-4, 5-8, ALL; PRESETS on ALL; naming a track while playing; a named project opened on tm15.
 - NUDGE against your other gear, and MIDI SETUP > LOOPBACK: send us its figures.
 - Drum lanes into a drum machine: a lane on its own note and channel, polymeter lengths, EUCL; ATLAS on tracks 5 to 8 with a channel a drum; an extra pad (X1) on a crash recorded from MIDI IN.
 - Six-note chords and channel SPREAD into a polysynth with a voice per channel.
