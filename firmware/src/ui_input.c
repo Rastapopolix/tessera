@@ -2676,7 +2676,7 @@ static void ui_input(void)
         if (ui.save_t0)                                 /* SAVE does nothing */
             ui.save_t0 |= 2u;
         if (((pressed >> panel.btn[B_PLAY]) & 1u) && (song.playing || seq_counting() || chain_busy()) &&
-            nm.kind != NK_TRACK)                        /* (a track's name: written playing, PLAY left alone) */
+            !nm_track())                                /* (a track's name: written playing, PLAY left alone) */
             transport_req = 2;                          /* PLAY stops a transport started meanwhile (MIDI Start, the
                                                          * editor) so the name can be saved; it never starts one */
         ui.pg_down = 0;

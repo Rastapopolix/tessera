@@ -45,6 +45,11 @@ static struct {
     char s[NM_LEN + 1u];
     char ph[NM_LEN + 1u];                                   /* what an empty name saves as / shows ("PROJECT A") */
 } nm __attribute__((section(".pool")));                /* (zero-initialised; main loop only: off the audio code's .bss) */
+#if TESS_TNAMES
+#define nm_track() (nm.kind == NK_TRACK)               /* (a track's name: written at once, playing too) */
+#else
+#define nm_track() 0                                   /* (the FM-1 Synth build: none) */
+#endif
 
 static uint32_t name_limit(void)
 {
@@ -379,7 +384,7 @@ static uint32_t name_leds(void)
 static void nm_title(char *b)
 {
     str_cpy(b, nm.kind == NK_USER_SAVE || nm.kind == NK_PROJ_SAVE ? "SAVE " : "NAME ", 8);
-    if (nm.kind == NK_TRACK)                           /* "NAME T3" */
+    if (nm_track())                                    /* "NAME T3" */
         b[5] = 'T', b[6] = (char)('1' + nm.slot), b[7] = 0;
     else if (nm.kind <= NK_USER_RENAME)
         user_label(b + 5, nm.slot);
@@ -395,7 +400,7 @@ static void mo_naming(uint32_t empty, uint32_t n)
 {
     char b[24], c[2] = {0, 0};
     uint32_t i, s, first = nm.cur > 8u ? nm.cur - 8u : 0u, at = 0, len = sizeof NM_SET - 1u;
-    int ok = !transport_busy() || nm.kind == NK_TRACK;   /* (a track's name: written playing too) */
+    int ok = !transport_busy() || nm_track();   /* (a track's name: written playing too) */
     char ch = !empty && nm.cur < nm.len ? nm.s[nm.cur] : ' ';
     while (at < len && NM_SET[at] != ch) at++;
     if (at >= len) at = 0;
