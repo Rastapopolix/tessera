@@ -25,6 +25,7 @@ enum {
 #if TESSERA_MIDI_ONLY
     HP_TM_KNOB, HP_TM_DEV, HP_CHAIN_NOW, HP_EN_REST,    /* HOME KNOBS' columns, DEVICES' ports, CHAIN's and ENERGY's KNOB 4 */
     HP_CLK_NOTES, HP_CLK_OUT, HP_CLK_TO, HP_CLK_CCIN,   /* MIDI SETUP > CLOCK's (ui_menu.c tm_clk_knob) */
+    HP_AC_RATE, HP_AC_RIGHT, HP_AC_WIDTH, HP_AC_INV,    /* MIDI SETUP > AUDIO CLK's (midi_out.c ac_knob) */
 #endif
     HP_FMOP,                                            /* FM6's operator pages: FP_R1 .. FP_OP from here */
     HP_FMVOICE = HP_FMOP + FP_OP + 1,                   /* .. the voice's: FP_PR1 .. FP_TRNSP */
@@ -176,6 +177,14 @@ static const help_t HELP_PAGE[HP_COUNT] = {
                                 "the clock is INT. Saved with the FM-1's settings."),
     H_(HP_CLK_TO, "CLOCK TO", "Where the clock, START and STOP go: ALL devices, or one of the hub's DEV 1 to 4 (its "
                               "name). Saved with the FM-1's settings."),
+    H_(HP_AC_RATE, "AUDIO CLOCK", "Clock pulses on the headphone jack's left while playing: OFF, 1/4 (a pulse a beat), "
+                                  "PO (two a beat: a Pocket Operator's or a Volca's SYNC IN), 1/16 or 24 (24 a beat). "
+                                  "Turn the FM-1's volume up. A test: not saved."),
+    H_(HP_AC_RIGHT, "AUDIO CLOCK RIGHT", "The headphone jack's right: RESET a pulse on PLAY, CLOCK the same pulses as "
+                                         "the left, OFF nothing."),
+    H_(HP_AC_WIDTH, "AUDIO CLOCK WIDTH", "How long each pulse lasts, 1 to 20 ms. Longer for an input that misses short "
+                                         "ones; shorter than the time between pulses."),
+    H_(HP_AC_INV, "AUDIO CLOCK INVERT", "ON: the pulses go negative, for an input that reacts to the other edge."),
     H_(HP_CLK_CCIN, "MIDI CC IN", "ON: CCs and NRPNs coming in set the tracks' parameters. OFF: they move nothing, for a "
                                   "sequencer that sends CCs to other gear on the same channels. Bend, mod wheel, "
                                   "sustain and aftertouch always play. Saved with the FM-1's settings."),
@@ -585,6 +594,10 @@ static void help_find(uint32_t k)
     }
     if (tm_clk_page()) {
         help_hp(HP_CLK_NOTES + k);
+        return;
+    }
+    if (tm_aclk_page()) {
+        help_hp(HP_AC_RATE + k);
         return;
     }
     if (pg->graph == GR_CHAIN && !chain_layer_on() && k == 3u) {

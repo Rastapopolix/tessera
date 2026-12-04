@@ -299,7 +299,7 @@ static void pages(void)
     song.sel = 2;
     ui.home = 1; frame();
     tm_setup_open();                                    /* (MENU > MIDI SETUP) */
-    for (taps = 0; taps < 10u; taps++, page_scroll(1)) {
+    for (taps = 0; taps < 12u; taps++, page_scroll(1)) {   /* (eleven pages: AUDIO CLK 2026-12-04) */
         if (!ui.home && str_eq(cur_page()->title, "CROW")) seen |= 1u;
         if (!ui.home && str_eq(cur_page()->title, "CROW IN")) seen |= 2u;
     }
