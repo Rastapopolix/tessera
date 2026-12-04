@@ -3707,6 +3707,9 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
     case TX_SC_B: return (tessera.sc_b ^ 1u) % TESS_SC_N + 1;
     case TX_SC_X: return tessera.sc_x;
 #endif
+#if TESSERA_TRACKS > 4
+    case TX_ET_THROW: return tessera.et_throw;
+#endif
 #if TESSERA_MIDI_ONLY
     case TX_SC_FOLLOW: return tessera.lf[LF_SCF];
     case TX_ET_FCC: return tessera.lf[LF_FCC];
@@ -4014,6 +4017,9 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
     case TX_SC_A: tessera.sc_a = (uint8_t)(tess_clampi(v, 1, TESS_SC_N) - 1); return;   /* (scene.c plays them) */
     case TX_SC_B: tessera.sc_b = (uint8_t)((tess_clampi(v, 1, TESS_SC_N) - 1) ^ 1); return;
     case TX_SC_X: tessera.sc_x = (uint8_t)tess_clampi(v, 0, 127); return;
+#endif
+#if TESSERA_TRACKS > 4
+    case TX_ET_THROW: tessera.et_throw = (uint8_t)tess_clampi(v, 0, 1); return;   /* (entries.c entries_throw) */
 #endif
 #if TESSERA_MIDI_ONLY
     case TX_SC_FOLLOW: tessera.lf[LF_SCF] = (uint8_t)tess_clampi(v, 0, SCF_N - 1); return;   /* (scene.c follows) */

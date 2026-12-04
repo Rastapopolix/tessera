@@ -209,6 +209,7 @@ enum { TESS_ZA_SET = 18 };   /* a SLIDER's value set at n / 1000 of its range */
  * 3 ROCKERS 4 ROOTS 5 STEPPERS (the CHAIN, ENTRIES and the grid by role; entries.c dub_form_apply). Kept off the
  * plain clicks on purpose, so other genres aren't steered */
 enum { TESS_ZA_DUB = 19 };
+enum { TESS_DUB_THROW = 100 };   /* TESS_ZA_DUB's n: ENTRIES THROW turned on, or off (a cut exit's last step to the echo) */
 const char *tess_core_dub_form(uint32_t n);   /* dub FORM n's name (TESS_ZA_DUB's n - 1), "" past the last (4 tracks: none) */
 /* PART (an 8-track build's ENTRIES grid, a track's cell, not a head: a front end's right-click menu): its drum part n
  * out in that letter, or back in (entries.c; an ATLAS track's KICK SNARE HAT PART 4, a drum track's 8 lanes). The
