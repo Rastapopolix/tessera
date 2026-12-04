@@ -145,7 +145,7 @@ the steps, what you expected and what happened).
 - Device names keep the model: an Analog Rytm shows as RYTM (not ANALOG R), an Analog Four MKII as FOUR.
 - SEQ > LANE on an ATLAS track: picking a lane says which ATLAS part plays it ("TOM: ATLAS P4", "RIM: ATLAS SNARE" on banks whose snare is a rim, "CLAP: NOT ATLAS'S"), so you know which lane's NOTE and CH to set.
 
-## New: drum parts per section (dub mutes)
+## New in tm17: drum parts per section (dub mutes)
 - ENTRIES can now leave parts of a drum track out in a FORM section: drop the kick and snare in B and only the hat plays on, or keep a lone rim in C.
 - Hold OCT- on ENTRIES with an ATLAS or drum track selected. White keys 9, 10 and 11 pick section A, B or C. White keys 1 to 4 take KICK, SNARE, HAT and PART 4 out or back in (a drum track: white keys 1 to 8, its lanes). The screen says which, e.g. "B: KICK OUT".
 - The cells under KNOB 2 to 4 show the parts out there (-KS: kick and snare out); on the grid a cell with parts out has its top right corner cut.
@@ -153,7 +153,7 @@ the steps, what you expected and what happened).
 - Saved with the project. Older betas and Tessera Synth open such a project with every part playing.
 - THROW (ENTRIES, hold OCT+, the sheet): ON, and a track ENTRIES cuts out on a section's line (STYLE CUT, a grid OUT, or a drum part going out) has its last step before the line thrown into the MIDI ECHO, so its ghost rings on after the cut (the track's ECHO off: 3 repeats a dotted 1/8 apart). Saved with the project; older betas open it with THROW off.
 
-## New: bar moves (GLO > MOVES)
+## New in tm17: bar moves (GLO > MOVES)
 - A new page after ENTRIES: take a track out for single bars inside a section, such as a 2-bar fake-out, the bass out the bar before everything comes back, or the skank off for 4.
 - It shows the selected track's bank of four, a row each, the phrase's bars across (CHAIN's PHRASE sets 4, 8 or 16). KNOB 1 picks section A, B or C. White key n takes bar n of the selected track out or back in, and its key lights while it's out.
 - Or let it draw them: KNOB 2 MOVES (how much gets cut), KNOB 3 STYLE (DUB, TECHNO, HOUSE, HIP-HOP, DNB), turn KNOB 4 right to DRAW every section's moves from each track's ROLE, left to undo. The same SEEDs always draw the same moves; edit them with the keys after. DUB: the bass out the bar before the return, drum fake-outs, the skank out for runs with the leads only in its gaps.
@@ -188,5 +188,7 @@ the steps, what you expected and what happened).
 - Device ports: each device keeps its DEV 1 to 4 by its ID, over power-off and whichever hub port it is in. FX > DEVICES: KNOB k picks DEV k's device, OCT- held forgets one that is away. PORT, THRU FROM and CLOCK TO show the device's name; MIDI OUT shows each track's device, and its OCT+ sheet sets each track's PORT.
 - A grid (an OXI One in grid mode): hits on and off while playing, notes on a step track from the overview, generators lighting up as they play, LEN shorter than 16, page 2 of a 32-step track, with crow and a MIDI device on the hub too, and unplugged and back.
 - SCENES: store two scenes, crossfade them by hand and with XFADE as a mod; MODULAR's accent and slide CCs into a MIDI-to-CV module, TRIG and HELD gates, FINE against another oscillator.
+- Dub mutes (tm17): in a FORM with sections A, B and C, take the kick and snare out of B on ENTRIES (OCT- held, white keys 10 then 1 and 2) and check they drop and come back exactly on the section lines; THROW on and the last hit echoes.
+- Bar moves (tm17): GLO > MOVES, take a bass out for the last bar of a section; then try DRAW with each STYLE (DUB, TECHNO, HOUSE, HIP-HOP, DNB) and tell us which ones sound right and which don't.
 - Known: copying a track does not copy its routing yet.
 - Known: copying a track does not copy its lane settings; a negative NUDGE on a lane with its own LEN or DIV plays on time.
