@@ -441,6 +441,19 @@ struct Tessera : GuiLink
     /* user samples (step 1b): the pads' data this instance's core plays (core_lock: set with tess_core_pad, let go
      * after it), loaded by a thread of their own, one drop at a time */
     samples::Data pad_data[8][samples::LANES];
+    struct PadsUndo   // (UNDO SAMPLES, core_lock: the last drop's track as it was: its sound, its pads)
+    {
+        int track = -1;
+        std::vector<uint8_t> sound;
+        samples::Data data[samples::LANES];
+        std::string name[samples::LANES];
+        int32_t set[samples::LANES][TESS_PAD_LEN];
+    } pads_undo;
+    int samples_undo() override
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        return pads_undo.track;
+    }
     std::string pad_name[8][samples::LANES];   // (core_lock: each pad's file's name, upper case, as on the card)
     std::thread loader;
     std::atomic<bool> loading{false};
@@ -778,6 +791,18 @@ void Tessera::load_pads(int track, int lane, const std::vector<std::string> &fil
     samples::Data old[samples::LANES];
     {
         std::lock_guard<std::mutex> g(core_lock);
+        {   // (UNDO SAMPLES: the track's sound and pads as they are now)
+            PadsUndo &u = pads_undo;
+            u.sound.resize(core->tsp_max());
+            uint32_t len = core->track_copy((uint32_t)track, u.sound.data(), (uint32_t)u.sound.size());
+            u.sound.resize(len);
+            u.track = len ? track : -1;
+            for (int l = 0; l < samples::LANES; l++)
+            {
+                u.data[l] = pad_data[track][l], u.name[l] = pad_name[track][l];
+                for (int w = 0; w < TESS_PAD_LEN; w++) u.set[l][w] = core->pad_get((uint32_t)track, (uint32_t)l, (uint32_t)w);
+            }
+        }
         core->kit_user((uint32_t)track);   // (a DRUM track playing KIT USER: made one when it is not)
         for (int l = 0; l < samples::LANES; l++)
             if (got[l])
@@ -800,7 +825,7 @@ void Tessera::load_pads(int track, int lane, const std::vector<std::string> &fil
             if (got[l]) msg += std::string(" ") + samples::lane_name(l);
     }
     if (failed) msg += " (" + std::to_string(failed) + " NOT READ: " + err + ")";
-    toast("T" + std::to_string(track + 1) + " " + msg);
+    toast("T" + std::to_string(track + 1) + " " + msg + " (UNDO: ITS MENU)");
 }
 
 void Tessera::pads_clear()
@@ -826,11 +851,35 @@ std::string Tessera::track_do(int what, int track)
 {
     char said[64];
     const char *undo = nullptr;
+    samples::Data let_go[samples::LANES];   // (UNDO SAMPLES: the drop's samples, let go after the lock)
     {
         std::lock_guard<std::mutex> g(core_lock);
         int n = (int)core->tracks();
         if (track < 0 || track >= n)
             return "";
+        if (what == Panel::TR_UNDO_SAMPLES)   // the track's sound and pads as before its last sample drop
+        {
+            PadsUndo &u = pads_undo;
+            if (u.track != track || track >= 8)
+                return "NOTHING TO UNDO";
+            if (core->track_paste((uint32_t)track, TESS_PASTE_SOUND, u.sound.data(), (uint32_t)u.sound.size()))
+                return "COULD NOT UNDO";
+            for (int l = 0; l < samples::LANES; l++)
+            {
+                const samples::Data &d = u.data[l];
+                core->pad((uint32_t)track, (uint32_t)l, d ? d->data() : nullptr, d ? (uint32_t)d->size() : 0u,
+                          u.name[l].c_str());
+                for (int w = 0; w < TESS_PAD_LEN; w++) core->pad_set((uint32_t)track, (uint32_t)l, (uint32_t)w, u.set[l][w]);
+                let_go[l] = std::move(pad_data[track][l]);
+                pad_data[track][l] = std::move(u.data[l]);
+                pad_name[track][l] = u.name[l];
+            }
+            u = PadsUndo{};
+            std::snprintf(said, sizeof said, "T%d SAMPLES UNDONE", track + 1);
+            undo = "UNDO SAMPLES";
+        }
+        else if (what != Panel::TR_COPY)
+            pads_undo = PadsUndo{};   // (a paste or a move: the drop's undo no longer fits)
         if (what == Panel::TR_COPY)
         {
             std::vector<uint8_t> b(core->tsp_max());
@@ -844,7 +893,9 @@ std::string Tessera::track_do(int what, int track)
             std::snprintf(said, sizeof said, "T%d COPIED", track + 1);
             return said;
         }
-        if (what == Panel::TR_PASTE || what == Panel::TR_PASTE_SOUND)
+        if (what == Panel::TR_UNDO_SAMPLES)
+            ;   // (done above)
+        else if (what == Panel::TR_PASTE || what == Panel::TR_PASTE_SOUND)
         {
             bool sound = what == Panel::TR_PASTE_SOUND;
             std::lock_guard<std::mutex> c(track_clip_lock);

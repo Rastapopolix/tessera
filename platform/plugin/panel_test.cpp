@@ -1274,6 +1274,18 @@ int main(int argc, char **argv)
                     const int32_t pan0 = tess_core_param_get(pan, 2);
                     z.latch(tx, ty);
                     CHECK(z.ctx_rows().size() == 10 && z.ctx_rows()[9] == "PROPERTIES...", "J12: the track menu ends PROPERTIES...");
+                    {   // UNDO SAMPLES: the menu of the track whose last drop can be undone ends with it; a click asks
+                        z.key(0x01, true), z.key(0x01, false);
+                        z.set_samples_undo(2);
+                        z.latch(tx, ty);
+                        CHECK(z.ctx_rows().size() == 11 && z.ctx_rows()[10] == "UNDO SAMPLES", "samples: T3's menu ends UNDO SAMPLES");
+                        z.take_track_request();
+                        z.down(tx + 20, ry(10)), z.up(tx + 20, ry(10));
+                        Panel::TrackRequest ur = z.take_track_request();
+                        CHECK(ur.what == Panel::TR_UNDO_SAMPLES && ur.track == 2, "samples: ..clicked, asked (%d, T%d)", ur.what, ur.track + 1);
+                        z.set_samples_undo(-1);
+                        z.latch(tx, ty);
+                    }
                     z.down(tx + 20, ry(9)), z.up(tx + 20, ry(9));
                     props_tick(z);
                     std::vector<Panel::PropRow> pr = z.props_rows();

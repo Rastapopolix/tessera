@@ -313,7 +313,10 @@ class Panel
      * alone), or the track moved a place up or down (swapped with its neighbour). Ctrl+C, Ctrl+V, Ctrl+Shift+V,
      * Alt+Up, Alt+Down (Cmd and Option on a Mac): shortcut 'C', 'V', 'v', '^', '_'. A pick asks (take_track_request);
      * the instance answers with a note under the keys. Ctrl+B (Cmd+B): the sound browser on the selected track ('B') */
-    enum { TR_NONE, TR_COPY, TR_PASTE, TR_PASTE_SOUND, TR_UP, TR_DOWN };
+    enum { TR_NONE, TR_COPY, TR_PASTE, TR_PASTE_SOUND, TR_UP, TR_DOWN, TR_UNDO_SAMPLES };
+    /* UNDO SAMPLES (user samples): the track whose last sample drop can be undone (-1 none), from the instance each
+     * tick; that track's menu then ends UNDO SAMPLES (TR_UNDO_SAMPLES: its sound and its pads as before the drop) */
+    void set_samples_undo(int track) { samples_undo_ = track; }
     struct TrackRequest { int what = TR_NONE, track = 0; };
     TrackRequest take_track_request() { TrackRequest r = track_req; track_req = TrackRequest{}; return r; }
     bool release_keys();
@@ -540,6 +543,7 @@ class Panel
   private:
     // (J12) the properties card: its rows, the lit one (props_row.size(): ADVANCED's fold), ADVANCED open, what to ask
     bool props_on = false, props_adv = false;
+    int samples_undo_ = -1;   // (UNDO SAMPLES' track, -1 none)
     int props_pad_ = -1, props_sx = -1, props_sy = -1;   // (samples 1c: a pad's card, its pad; the place asked at)
     std::string props_title;
     int props_req = PROPS_NONE, props_track = 0, props_sel = 0, props_x = 0, props_y = 0, props_w = 0, props_h = 0;

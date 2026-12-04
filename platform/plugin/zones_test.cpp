@@ -2237,11 +2237,20 @@ static void kit_user()   // samples step 1a: DRUM's KIT USER: a pad with a sampl
     int mt = -1;
     for (uint32_t tr = 0; tr < tess_core_tracks() && mt < 0; tr++)
         if (!(tess_core_param_info(0x6F, tr, &in) && in.min == 4)) mt = (int)tr;
+    static uint8_t snd[65536];   // (UNDO SAMPLES: the track's sound kept before, pasted back after)
+    uint32_t sl = mt >= 0 ? tess_core_track_copy((uint32_t)mt, snd, sizeof snd) : 0;
+    CHECK(sl > 0, "kit_user: the track's sound copied first (%u B)", sl);
     CHECK(mt >= 0 && tess_core_kit_user((uint32_t)mt) == 0, "kit_user on T%d (not DRUM)", mt + 1);
     run(20);
     CHECK(mt >= 0 && tess_core_param_info(0x6F, (uint32_t)mt, &in) && in.min == 4 && tess_core_param_get(0x6F, (uint32_t)mt) == 7,
           "..now a DRUM track playing KIT USER (%d)", mt >= 0 ? tess_core_param_get(0x6F, (uint32_t)mt) : -1);
     CHECK(tess_core_kit_user(99) == 1, "kit_user: no such track refused");
+    if (mt >= 0 && sl)
+    {
+        CHECK(!tess_core_track_paste((uint32_t)mt, TESS_PASTE_SOUND, snd, sl), "UNDO SAMPLES: the sound pasted back");
+        run(20);
+        CHECK(!(tess_core_param_info(0x6F, (uint32_t)mt, &in) && in.min == 4), "..T%d no longer DRUM", mt + 1);
+    }
     tess_core_param_set(0x6F, (uint32_t)dt, 4);
     run(20);
 }
