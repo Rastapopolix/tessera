@@ -147,6 +147,7 @@ the steps, what you expected and what happened).
 - The cells under KNOB 2 to 4 show the parts out there (-KS: kick and snare out); on the grid a cell with parts out has its top right corner cut.
 - The parts change on the section's line, as STYLE CUT does. SOLO hears every part. Every part on: nothing changes.
 - Saved with the project. Older betas and Tessera Synth open such a project with every part playing.
+- THROW (ENTRIES, hold OCT+, the sheet): ON, and a track ENTRIES cuts out on a section's line (STYLE CUT, a grid OUT, or a drum part going out) has its last step before the line thrown into the MIDI ECHO, so its ghost rings on after the cut (the track's ECHO off: 3 repeats a dotted 1/8 apart). Saved with the project; older betas open it with THROW off.
 
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.

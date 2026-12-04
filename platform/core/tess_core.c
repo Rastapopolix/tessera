@@ -447,7 +447,10 @@ static void core_egrid(int32_t row, uint32_t action, int32_t n)
     if (action == TESS_ZA_DUB && row >= 0 && (row & 0x100)) {   /* (a head's menu: the section a DROP, or a dub FORM
                                                                   * for the piece; entries.c) */
         s = (uint32_t)row & 0xFFu;
-        if (n == 0 && s < ET_G_SECS && (g = dub_drop_column()) != 0u) {
+        if (n == TESS_DUB_THROW) {                    /* (ENTRIES THROW: on, or off) */
+            tessera_param_set(0, TX_ET_THROW, !tessera.et_throw);
+            ui_say("THROW ON EXITS ", tessera.et_throw ? "ON" : "OFF");
+        } else if (n == 0 && s < ET_G_SECS && (g = dub_drop_column()) != 0u) {
             TESS_IRQ_OFF();
             tessera.et_grid[s] = (uint16_t)g;
             TESS_IRQ_ON();

@@ -3049,7 +3049,8 @@ void Panel::ctx_open(int kind, int x, int y)
                                           "CTRL+SHIFT+R", "", ""};
     static_assert(sizeof VAL_KEY == sizeof VAL && sizeof TRK_KEY == sizeof TRK, "a key a row");
     static const char *const GRID[] = {"AUTO", "DROP THIS SECTION", "PIECE: VERSION", "PIECE: SHOWCASE", "PIECE: ROCKERS",
-                                       "PIECE: ROOTS", "PIECE: STEPPERS"};   // (entries.c DUB_FORMS' order: zones_test)
+                                       "PIECE: ROOTS", "PIECE: STEPPERS", "THROW ON EXITS"};   // (entries.c DUB_FORMS'
+                                       // order: zones_test; THROW: TESS_ZA_DUB's TESS_DUB_THROW, ENTRIES THROW turned)
     ctx_row.clear();
     ctx_key.clear();
     if (kind == CTX_VALUE)
@@ -3111,9 +3112,9 @@ void Panel::ctx_open(int kind, int x, int y)
         }
     }
     // (J2) the groups: HELP DEFAULT | COPY PASTE | RANDOM TYPE LOCK | DICE PUT BACK; T3 | SOUNDS | COPY PASTE PASTE SOUND
-    // | MOVE UP MOVE DOWN | MUTATE PUT BACK; SECTION A | AUTO | DROP THIS SECTION | the PIECE forms
+    // | MOVE UP MOVE DOWN | MUTATE PUT BACK; SECTION A | AUTO | DROP THIS SECTION | the PIECE forms | THROW ON EXITS
     ctx_sep = kind == CTX_VALUE ? std::vector<int>{1, 3, 6} : kind == CTX_GRID && !(ctx_zone.row & 0x100) ? std::vector<int>{0, 1}
-            : kind == CTX_GRID ? std::vector<int>{0, 1, 2}
+            : kind == CTX_GRID ? std::vector<int>{0, 1, 2, 7}
                                                                                : std::vector<int>{0, 1, 4, 6, 8};   // (J12: PROPERTIES... a group of its own)
     if (kind == CTX_TRACK && ctx_row.size() > 10) ctx_sep.push_back(9);   // (UNDO SAMPLES, FIND MISSING...: their own too)
     drop_on = drop_req = false;   // (a word value's list: shut)
@@ -3187,6 +3188,8 @@ void Panel::ctx_do(int r)
         zone_act(ctx_zone, TESS_ZA_HELP, 0);   // (AUTO: the column, as a right-click on the head did)
     else if (ctx_kind == CTX_GRID && r >= 2 && !(ctx_zone.row & 0x100))
         zone_act(ctx_zone, TESS_ZA_PART, r - 2);   // (a cell's: its drum part n out there, or back in)
+    else if (ctx_kind == CTX_GRID && r == (int)ctx_row.size() - 1)
+        zone_act(ctx_zone, TESS_ZA_DUB, TESS_DUB_THROW);   // (THROW ON EXITS: ENTRIES THROW on, or off)
     else if (ctx_kind == CTX_GRID && r >= 2)
         zone_act(ctx_zone, TESS_ZA_DUB, r - 2);   // (0 DROP THIS SECTION, 1.. a dub FORM for the piece)
     else if (ctx_kind == CTX_TRACK && r == 1)   // SOUNDS...: that track's sounds in the browser

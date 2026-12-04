@@ -448,6 +448,9 @@ typedef struct {
 #if TESSERA_TRACKS > 4
     uint16_t         et_grid[3];                 /* the arrangement grid (an 8-track build's): FORM letter A, B, C's
                                                   * cells, 2 bits a track (ET_G_*, entries.c); 0 every one AUTO */
+    uint8_t          et_throw;                   /* ENTRIES THROW (an 8-track build's): 1, a track (or a drum part) cut
+                                                  * out on a phrase line has its last step before it thrown to the echo
+                                                  * (entries.c entries_throw). TSP_DUBX */
     uint8_t          et_parts[3][TESSERA_TRACKS];   /* the drum-part mutes (an 8-track build's): in FORM letter A, B,
                                                   * C, a drum or ATLAS track's lanes out (bit l: lane l, eng_drum.c
                                                   * DRUM_LANE_NOTE; an ATLAS part: its note's lane); 0 all play. TSP_EPART */
@@ -809,6 +812,10 @@ enum {
 #if TESSERA_MIDI_ONLY
     TX_SC_FOLLOW = 0xF6, TX_ET_FCC,                 /* (0x2F6, 0x2F7: SCENES FOLLOW, ENTRIES FADE CC, the project's;
                                                      * tessera.lf: scene.c, cord.c) */
+#endif
+#if TESSERA_TRACKS > 4
+    TX_ET_THROW = 0xF8,                             /* (0x2F8: ENTRIES THROW, the project's, an 8-track build's: a cut
+                                                     * exit's last step to the echo; tessera.et_throw, entries.c) */
 #endif
     TX_COUNT
 };

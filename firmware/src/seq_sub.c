@@ -83,6 +83,7 @@ static void seq_split_done(track_t *t, uint32_t tr);
  * rest up; drums a roll as DOUBLE). Octaves only, so nothing leaves the key. The kind by the track's ENTRIES ROLE
  * (AUTO's guess counted) and DRUM / ATLAS */
 uint32_t tessera_role(uint32_t tr);                    /* (entries.c) */
+int entries_throw(uint32_t tr);                        /* (entries.c: ENTRIES THROW, the track leaves on the next line) */
 static uint32_t tess_steps_per_bar(const track_t *t);   /* (tessera.c) */
 enum { FL_ROLE_BASS = 1, FL_ROLE_RHYTHM = 2 };          /* (entries.c ET_BASS, ET_RHYTHM: checked there) */
 static void fl_step(const track_t *t, uint32_t tr)
@@ -93,7 +94,12 @@ static void fl_step(const track_t *t, uint32_t tr)
     fl_throw_fb &= (uint8_t)~b;
     fl_hits[tr] = 0;
     fl_semi[tr] = 0;
-    if (tr >= TESSERA_TRACKS || !tessera.fl_where[tr] || !(spb = tess_steps_per_bar(t))) return;
+    if (tr >= TESSERA_TRACKS || !(spb = tess_steps_per_bar(t))) return;
+    if (seq_run_step[tr] % spb == spb - 1u && entries_throw(tr)) {   /* ENTRIES THROW: the last step before a cut exit */
+        fl_throw |= (uint8_t)b;
+        return;
+    }
+    if (!tessera.fl_where[tr]) return;
     cur = seq_run_step[tr];                            /* (this step, from 0 at PLAY) */
     w = 1u << tessera.fl_where[tr];                    /* (2, 4, 8 bars) */
     heat = tessera.fl_heat[tr];

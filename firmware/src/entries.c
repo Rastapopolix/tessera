@@ -703,6 +703,19 @@ uint32_t entries_parts_mask(uint32_t s, uint32_t tr)
     for (i = 0; i < entries_parts_n(tr); i++) m |= (uint32_t)entries_part_out(s, tr, i) << i;
     return m;
 }
+/* ENTRIES THROW (tessera.et_throw; seq_sub.c fl_step): 1 while track tr leaves on the coming phrase line with a cut: the
+ * rules or a grid OUT take it out (STYLE CUT), or a drum part of it goes out in the next letter (always a cut). The
+ * exits are decided a bar ahead (et_decide), so its last step before the line is known and thrown to the echo, as
+ * FLOURISH's ECHO; then the line cuts it. Nothing drawn: the same exits, the same throws */
+int entries_throw(uint32_t tr)
+{
+    uint32_t b = 1u << tr;
+    if (!tessera.et_throw || !song.playing || tr >= TESSERA_TRACKS || et.pend_p == 0xFFFFFFFFu || et.final) return 0;
+    if (!tessera.et_style && (et.pend_out & b) && !(et.pend_in & b) && !(et_heard_out() & b)) return 1;
+    return et_part_kind(tr) &&
+           (tessera.et_parts[et.pend_let % ET_G_SECS][tr] & ~tessera.et_parts[et.let % ET_G_SECS][tr]) != 0u &&
+           !(et_heard_out() & b) && !((et.pend_out & ~et.pend_in) & b);
+}
 /* the note a drum or ATLAS track plays is a lane left out in the letter playing */
 static int et_part_cut(const track_t *t, uint32_t tr, uint32_t note)
 {
