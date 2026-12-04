@@ -2307,12 +2307,23 @@ static void mo_pic_moves(void)
             t[8] = (char)('A' + entries_letter_now());
             fmt_int(t + 14, (int32_t)entries_bar_now() + 1);
         } else {
+            uint32_t pn = song.sel < TESSERA_TRACKS ? entries_parts_n(song.sel) : 0u, pm, i, j;
+            int parts = mv_parts_on();
             str_cpy(t, "KEYS 1-", sizeof t);
-            fmt_int(t + 7, (int32_t)bars);
+            fmt_int(t + 7, (int32_t)(parts ? pn : bars));
             str_cpy(t + str_len(t), ": T", sizeof t - str_len(t));
             t[str_len(t) + 1] = 0;
             t[str_len(t)] = (char)('1' + song.sel % 9u);
-            str_cpy(t + str_len(t), " BARS", sizeof t - str_len(t));
+            str_cpy(t + str_len(t), parts ? " PARTS" : " BARS", sizeof t - str_len(t));
+            if (!parts && pn && (pm = entries_parts_mask(s, song.sel)) != 0u) {   /* (a drum track with parts out here:
+                                                       * those, T4 PARTS OUT KS) */
+                str_cpy(t, "T  PARTS OUT ", sizeof t);
+                t[1] = (char)('1' + song.sel % 9u);
+                j = str_len(t);
+                for (i = 0; i < pn && j < sizeof t - 1u; i++)
+                    if (pm >> i & 1u) t[j++] = pn == 4u ? "KSHP"[i] : (char)('1' + i);
+                t[j] = 0;
+            }
         }
         mo_text(t, 2, 98, MO_DIM);
     }

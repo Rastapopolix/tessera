@@ -22,6 +22,9 @@ enum {
 #if TESS_CH_SQ
     HP_CH_STYPE, HP_CH_SINV,                            /* STEPS, OCT- held: a step's chord type, inversion (8 tracks) */
 #endif
+#if TESS_FLOURISH
+    HP_MV_LETTER, HP_MV_DRAW,                           /* GLO > MOVES' KNOB 1 and 4 (8 tracks: entries.c) */
+#endif
 #if TESSERA_MIDI_ONLY
     HP_TM_KNOB, HP_TM_DEV, HP_CHAIN_NOW, HP_EN_REST,    /* HOME KNOBS' columns, DEVICES' ports, CHAIN's and ENERGY's KNOB 4 */
     HP_CLK_NOTES, HP_CLK_OUT, HP_CLK_TO, HP_CLK_CCIN,   /* MIDI SETUP > CLOCK's (ui_menu.c tm_clk_knob) */
@@ -161,6 +164,16 @@ static const help_t HELP_PAGE[HP_COUNT] = {
                                        "STEPS, OCT- held."),
     H_(HP_CH_SINV, "STEP INVERSION", "How many times this step's chord has its lowest note moved an octave up: ROOT none, "
                                      "INV1 to INV3. STEPS, OCT- held."),
+#endif
+#if TESS_FLOURISH
+    H_(HP_MV_LETTER, "MOVES SECTION", "Which FORM section's bar moves the page shows and the keys set: A, B or C. Each "
+                                      "section has its own: a track's bars of the phrase left out, counted from the "
+                                      "phrase's start. White key n: bar n of the selected track. A drum or ATLAS track "
+                                      "with OCT- held: white keys 1 to 4 (or 1 to 8, its lanes) its parts out there."),
+    H_(HP_MV_DRAW, "MOVES DRAW", "Turn right: every section's bar moves drawn from MOVES and STYLE, by each track's ROLE, "
+                                 "from the project's SEEDs (the same seeds, the same moves). They replace what was "
+                                 "there; edit them with the keys after. Turn left: the moves from before the last DRAW "
+                                 "back."),
 #endif
 #if TESSERA_MIDI_ONLY
     H_(HP_TM_KNOB, "HOME KNOB", "What this knob plays on HOME, for the selected track (saved with the project): CC 1 "
@@ -639,9 +652,10 @@ static void help_find(uint32_t k)
         return;
     }
 #if TESSERA_TRACKS > 4
-    if (pg->graph == GR_MOVES) {                       /* (KNOB 2 the CHAIN's PHRASE; 1 the letter shown, 3 4 none) */
-        if (k == 1u) help.pid = (uint16_t)PID_TESS(TX_FC_PHRASE);
-        else help_unused(k);
+    if (pg->graph == GR_MOVES) {                       /* (KNOB 1 the section shown, 2 MOVES, 3 STYLE, 4 DRAW) */
+        if (k == 0u) help_hp(HP_MV_LETTER);
+        else if (k == 3u) help_hp(HP_MV_DRAW);
+        else help.pid = (uint16_t)PID_TESS(k == 1u ? TX_MV_AMOUNT : TX_MV_STYLE);
         return;
     }
 #endif

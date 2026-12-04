@@ -215,6 +215,7 @@ typedef struct {
     uint8_t prog_s[3];    /* PROGRAM A, B, C: sent when the FORM goes to that section (0 OFF, else + 1) */
 } tess_rt_t;
 #define TESS_SC_N 8u                                /* the scenes (GLO > SCENES, scene.c) */
+#define TESS_MV_STYLES 5u                           /* MOVES STYLE: DUB TECHNO HOUSE HIP-HOP DNB (entries.c MV_RULES) */
 #define TESS_SCX_N 6u                               /* .. and each one's other values a track: LEVEL, PAN, ENV CC's and
                                                      * LFO CC's BASE and DEPTH (Cosmati: LEVEL, PAN, SEND 1..3; scene.c SC_X) */
 #endif
@@ -448,6 +449,10 @@ typedef struct {
 #if TESSERA_TRACKS > 4
     uint16_t         et_grid[3];                 /* the arrangement grid (an 8-track build's): FORM letter A, B, C's
                                                   * cells, 2 bits a track (ET_G_*, entries.c); 0 every one AUTO */
+    uint8_t          mv_amount;                  /* MOVES (an 8-track build's): 0..100, how many bars DRAW cuts (default
+                                                  * 50); TSP_DUBX byte 1 */
+    uint8_t          mv_style;                   /* MOVES STYLE: DUB, TECHNO, HOUSE, HIP-HOP, DNB (entries.c MV_STYLES);
+                                                  * TSP_DUBX byte 2 */
     uint8_t          et_throw;                   /* ENTRIES THROW (an 8-track build's): 1, a track (or a drum part) cut
                                                   * out on a phrase line has its last step before it thrown to the echo
                                                   * (entries.c entries_throw). TSP_DUBX */
@@ -618,6 +623,10 @@ int entries_bar_out(uint32_t s, uint32_t tr, uint32_t k);
 int entries_bar_toggle(uint32_t s, uint32_t tr, uint32_t k);
 uint32_t entries_bar_now(void);
 uint32_t entries_letter_now(void);
+/* MOVES' generator: draws every letter's bar moves from the STYLE's rules by ROLE and the project's SEEDs (the same
+ * seeds and settings, the same moves); undo puts back the patterns from before the last draw (1 done, 0 nothing) */
+void entries_moves_draw(void);
+int entries_moves_undo(void);
 #endif
 void tessera_entries_knob(uint32_t k, int32_t s, int layer);   /* the ENTRIES page: KNOB k turned s (layer: OCT+ held) */
 void planner_play(void);                            /* seq.c, PLAY: the planned piece from the top (planner.c) */
@@ -825,6 +834,8 @@ enum {
 #if TESSERA_TRACKS > 4
     TX_ET_THROW = 0xF8,                             /* (0x2F8: ENTRIES THROW, the project's, an 8-track build's: a cut
                                                      * exit's last step to the echo; tessera.et_throw, entries.c) */
+    TX_MV_AMOUNT, TX_MV_STYLE,                      /* (TX_MV_STYLE: TESS_MV_STYLES of them, entries.c MV_RULES) */                      /* (0x2F9, 0x2FA: GLO > MOVES' generator, the project's: how many
+                                                     * bars DRAW cuts, by which rules; tessera.mv_*, entries.c) */
 #endif
     TX_COUNT
 };
