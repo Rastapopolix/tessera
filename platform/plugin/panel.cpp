@@ -1771,6 +1771,17 @@ bool Panel::latch(int x, int y)
         input.changed = true;
         return true;
     }
+    if (on_screen(x, y))   // a lane's name left of a DRUM track's GRID: that pad's card (samples 1c; KIT USER)
+    {
+        const int sx = x - (SCREEN_X + SCREEN_S / 32), sy = y - (SCREEN_Y + SCREEN_S / 32);
+        for (const tess_zone_t &z : zones)
+            if (z.kind == TESS_ZONE_ROLL && (z.row & 0x4000) && sx < z.x && sy >= z.y && sy < z.y + z.h)
+            {
+                props_sx = sx, props_sy = sy, props_req = PROPS_PAD_READ;
+                input.changed = true;
+                return true;
+            }
+    }
     int zi = zone_at(x, y);
     if (zi >= 0 && (zones[zi].kind == TESS_ZONE_KNOB || zones[zi].kind == TESS_ZONE_LEVEL || zones[zi].kind == TESS_ZONE_PAN))
     {   // a value: its menu (HELP first)
@@ -3599,7 +3610,7 @@ const int PROPS_W = 440, PROPS_LH = 26, PROPS_HEAD = 46, PROPS_FOOT = 52, PROPS_
 }
 void Panel::props_open_track(int track)
 {
-    props_track = track, props_req = PROPS_READ;
+    props_track = track, props_req = PROPS_READ, props_pad_ = -1;
     input.changed = true;
 }
 void Panel::props_show(const std::vector<PropRow> &rows)
@@ -3610,6 +3621,12 @@ void Panel::props_show(const std::vector<PropRow> &rows)
     ctx_kind = 0, drop_on = false, map_open = false;
     props_layout();
     input.changed = true;
+}
+void Panel::props_show_pad(int track, int pad, const std::string &title, const std::vector<PropRow> &rows)
+{
+    props_track = track, props_pad_ = rows.empty() ? -1 : pad, props_title = title;
+    if (rows.empty() && !title.empty()) note(title);   // (why there is none: PADS: KIT USER ONLY)
+    props_show(rows);
 }
 void Panel::props_layout()
 {
@@ -3658,9 +3675,8 @@ void Panel::draw_props(uint32_t *px)
     c.box(x, y, w, h, BLACK);
     c.box(x, y, w, 2, YEL), c.box(x, y + h - 2, w, 2, YEL);
     c.box(x, y, 2, h, YEL), c.box(x + w - 2, y, 2, h, YEL);
-    char t[32];
-    std::snprintf(t, sizeof t, "T%d PROPERTIES", props_track + 1);
-    c.ptext(x + 14, y + 14, t, 2, YEL);
+    const std::string t = props_pad_ >= 0 ? props_title : "T" + std::to_string(props_track + 1) + " PROPERTIES";
+    c.ptext(x + 14, y + 14, t.c_str(), 2, YEL);
     dotted(c, x + 8, x + w - 8, y + PROPS_HEAD - 8, DIM);
     props_hits.clear();
     for (int i = 0; i < (int)props_vis.size(); i++)

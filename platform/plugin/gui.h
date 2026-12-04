@@ -92,6 +92,16 @@ struct GuiLink
         rows.clear();
         return false;
     }
+    /* a pad's card (user samples, step 1c; on the host's main thread): apply false, the rows read for the lane at
+     * (sx, sy) on the screen of the selected track (Panel::pad_props_read; track, pad and title set; false: none, title
+     * the reason if any); true, the changed ones set on track's pad (Panel::pad_props_apply); under the instance's lock */
+    virtual bool pad_props(int &track, int &pad, int sx, int sy, std::vector<Panel::PropRow> &rows, std::string &title,
+                           bool apply)
+    {
+        (void)track, (void)pad, (void)sx, (void)sy, (void)apply;
+        rows.clear(), title.clear();
+        return false;
+    }
     /* user samples (step 1b): WAV / AIFF files, or folders of them, dropped on the window at track (-1: the selected
      * one); sx, sy the place on the FM-1's screen (-1: elsewhere), for a DRUM grid's lane. Loaded off the window's
      * thread; returns what to show now ("LOADING .."), the result comes as a toast */
@@ -207,6 +217,24 @@ inline void gui_props_tick(Panel &panel, GuiLink *link)
     int track = 0;
     std::vector<Panel::PropRow> rows;
     int w = panel.take_props_request(track, rows);
+    if (w == Panel::PROPS_PAD_READ)   // (samples 1c: a pad's card)
+    {
+        int sx, sy, pad = -1;
+        std::string title;
+        panel.props_pad_place(sx, sy);
+        if (!link->pad_props(track, pad, sx, sy, rows, title, false))
+            rows.clear();
+        panel.props_show_pad(track, pad, title, rows);
+        return;
+    }
+    if (w == Panel::PROPS_APPLY && panel.props_pad() >= 0)
+    {
+        std::string title;
+        int pad = panel.props_pad();
+        if (link->pad_props(track, pad, -1, -1, rows, title, true))
+            panel.note(title + " CHANGED");
+        return;
+    }
     if (w == Panel::PROPS_READ)
     {
         if (!link->track_props(track, rows, false))
