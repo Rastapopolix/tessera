@@ -3479,23 +3479,65 @@ void Panel::draw_hover(uint32_t *px)
     const uint32_t YEL = ink_hot, WORD = ink_word, BLACK = ink_card, EDGE = ink_edge;
     const int SX = z2 >= 0 ? T2_X : SCREEN_X, SW = z2 >= 0 ? T2_W : SCREEN_S;   // (the screen it is on)
     int ox = z2 >= 0 ? T2_X + T2_IN : SCREEN_X + SCREEN_S / 32, oy = z2 >= 0 ? T2_Y + T2_IN : SCREEN_Y + SCREEN_S / 32;
-    {   // the outline a pixel outside the zone, and only on the screen's ground (black, or the LIGHT ground's paper):
-        // never over a line, a box or a letter
-        const int x0 = ox + z.x - 1, y0 = oy + z.y - 1, x1 = ox + z.x + z.w, y1 = oy + z.y + z.h, W = width();
-        uint32_t ground = 0;   // (the ring's most common colour: the ground, whatever its colour)
+    {   // the outline round what the zone shows, a pixel clear of it on every side, and only on the screen's ground
+        // (black, or the LIGHT ground's paper): never over a line, a box or a letter. Theo 2026-12-04: drawn a pixel
+        // outside the zone as it was, it sat on the header's line, off the screen's edge or through a neighbour's
+        // letters, and never round the value itself (the zone is the whole column, the list, the strip)
+        const int W = width(), SWi = SW - 2 * (ox - SX), SHi = (z2 >= 0 ? T2_H : SCREEN_S) - 2 * (oy - (z2 >= 0 ? T2_Y : SCREEN_Y));
+        // (the screen's own pixels, inside its bezel)
+        uint32_t ground = 0;   // (the screen's most common colour: its ground, whatever its colour)
         {
-            int votes = 0;
-            auto vote = [&](int x, int y) {
-                if (x < 0 || y < 0 || x >= W || y >= H) return;
-                const uint32_t q = px[y * W + x] & 0xFFFFFFu;
-                if (!votes) ground = q, votes = 1;
-                else votes += q == ground ? 1 : -1;
-            };
-            for (int x = x0; x <= x1; x++) vote(x, y0), vote(x, y1);
-            for (int y = y0; y <= y1; y++) vote(x0, y), vote(x1, y);
+            uint32_t seen[8] = {}, n[8] = {};
+            for (int y = 4; y < SHi; y += 8)
+                for (int x = 4; x < SWi; x += 8)
+                {
+                    const uint32_t q = px[(oy + y) * W + ox + x] & 0xFFFFFFu;
+                    int k = 0;
+                    while (k < 8 && n[k] && seen[k] != q) k++;
+                    if (k < 8) seen[k] = q, n[k]++;
+                }
+            for (int k = 1; k < 8; k++)
+                if (n[k] > n[0]) n[0] = n[k], seen[0] = seen[k];
+            ground = seen[0];
         }
+        auto ink = [&](int x, int y) { return (px[(oy + y) * W + ox + x] & 0xFFFFFFu) != ground; };
+        auto row = [&](int y, int a, int b) { int c = 0; for (int x = a; x <= b; x++) c += ink(x, y); return c; };
+        auto col = [&](int x, int a, int b) { int c = 0; for (int y = a; y <= b; y++) c += ink(x, y); return c; };
+        int X0 = std::max(0, (int)z.x), Y0 = std::max(0, (int)z.y);           // (the zone, on the screen)
+        int X1 = std::min(SWi, z.x + z.w) - 1, Y1 = std::min(SHi, z.y + z.h) - 1;
+        int x0 = X0 - 1, y0 = Y0 - 1, x1 = X1 + 1, y1 = Y1 + 1, trims = 0;    // (no ink: round the zone)
+        if (X1 >= X0 && Y1 >= Y0)
+        {
+            int tot = 0;
+            for (int y = Y0; y <= Y1; y++) tot += row(y, X0, X1);
+            if (tot * 2 < (X1 - X0 + 1) * (Y1 - Y0 + 1))   // (not a lit bar or chip: a line along its edge, a card's frame
+            {                                              // or the header's, is not what it shows)
+                const int a0 = X0, b0 = Y0, a1 = X1, b1 = Y1;
+                while (Y1 - Y0 > 2 && row(Y0, X0, X1) * 5 >= (X1 - X0 + 1) * 3) Y0++;
+                while (Y1 - Y0 > 2 && row(Y1, X0, X1) * 5 >= (X1 - X0 + 1) * 3) Y1--;
+                while (X1 - X0 > 2 && col(X0, Y0, Y1) * 5 >= (Y1 - Y0 + 1) * 3) X0++;
+                while (X1 - X0 > 2 && col(X1, Y0, Y1) * 5 >= (Y1 - Y0 + 1) * 3) X1--;
+                trims = (X0 != a0) + (Y0 != b0) + (X1 != a1) + (Y1 != b1);
+            }
+            int l = SWi, t = SHi, r = -1, b = -1;   // (what it shows: its ink's box)
+            for (int y = Y0; y <= Y1; y++)
+                for (int x = X0; x <= X1; x++)
+                    if (ink(x, y)) l = std::min(l, x), r = std::max(r, x), t = std::min(t, y), b = std::max(b, y);
+            if (r >= 0)
+            {
+                x0 = l - 2, x1 = r + 2, y0 = t - 2, y1 = b + 2;   // (a pixel clear, then the outline)
+                if (y1 - y0 < 18 && Y1 - Y0 + 3 > y1 - y0)       // (a short glyph, "--" or "."): a text line's height
+                {
+                    const int c = (y0 + y1) / 2, hh = std::min(18, Y1 - Y0 + 2) / 2;
+                    y0 = std::max(Y0 - 1, c - hh), y1 = std::min(Y1 + 1, c + hh);
+                }
+            }
+            if (trims >= 3)   // (a card in its frame, MODS' row, MIXER's strip: round the card)
+                x0 = z.x - 1, y0 = z.y - 1, x1 = z.x + z.w, y1 = z.y + z.h;
+        }
+        x0 = std::max(0, x0), y0 = std::max(0, y0), x1 = std::min(SWi - 1, x1), y1 = std::min(SHi - 1, y1);
         auto dot = [&](int x, int y) {
-            if (x >= 0 && y >= 0 && x < W && y < H && (px[y * W + x] & 0xFFFFFFu) == ground) px[y * W + x] = EDGE;
+            if (!ink(x, y)) px[(oy + y) * W + ox + x] = EDGE;
         };
         for (int x = x0; x <= x1; x++) dot(x, y0), dot(x, y1);
         for (int y = y0; y <= y1; y++) dot(x0, y), dot(x1, y);

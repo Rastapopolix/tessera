@@ -5301,8 +5301,9 @@ static void mo_scales(uint32_t scale, uint32_t total, uint32_t rank, uint32_t fa
         if (!s) {                                       /* (zones: the families' knob, the scales', BACK and OK) */
             UZ(uz_begin(UZ_G_SIDES));
             UZ(uz_begin(UZ_G_KEYS));
-            UZ(uz_add(UZ_G_SIDES, UZ_KNOB, 0, 10, SC_SIDE_W / 2, 86, EN_K1, -1, 0, "FAMILY", ""));
-            UZ(uz_add(UZ_G_SIDES, UZ_KNOB, SC_SIDE_W / 2 + 1, 10, 119 - SC_SIDE_W / 2, 86, EN_K2, -1, 0, "SCALE", ""));
+            UZ(uz_add(UZ_G_SIDES, UZ_KNOB, 0, 10, 46, 88, EN_K1, -1, 0, "FAMILY", ""));   /* (left of the line at 46: the
+                                                         * detailed look's SC_SIDE_W was narrower, through WESTERN) */
+            UZ(uz_add(UZ_G_SIDES, UZ_KNOB, 47, 10, 73, 88, EN_K2, -1, 0, "SCALE", ""));
             UZ(uz_add(UZ_G_KEYS, UZ_KEY, 62, 99, 28, 10, -1, -1, B_OCTDN, "BACK", ""));
             UZ(uz_add(UZ_G_KEYS, UZ_KEY, 93, 99, 27, 10, -1, -1, B_OCTUP, "OK", ""));
         }
