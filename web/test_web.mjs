@@ -144,6 +144,11 @@ async function editorTessMidi() {
   ok(set.value === 2 && E.parse[E.CMD.GET](await rq(E.req.get(3, 0xF5 - 128))).value === 2, "Tessera MIDI: SET clamps, GET reads it back");
   await rq(E.req.track(1));
   ok(E.parse[E.CMD.GET](await rq(E.req.get(3, 0xF5 - 128))).value === 0, "Tessera MIDI: TX settings are the selected track's");
+  let names = false; try { await rq(E.req.names(0), { timeout: 150, retries: 0, quiet: true }); } catch { names = true; }
+  ok(names, "Tessera MIDI: NAMES goes unanswered, as on the device");
+  const prefs = await E.readDevicePreferences((r, o) => rq(r, { ...o, timeout: 150, retries: 0 }), info, [], null);
+  ok(prefs && !(prefs.state.caps & 8) && !prefs.slots && E.devicePresetRows(info, [], prefs).length === 0,
+    "Tessera MIDI: preferences read with no user bank (UP_LIST unanswered: the connect stalled)");
   link.close(); m.stop();
   const s = E.makeMockDevice({ auto: false }), si = [...s.access.inputs.values()][0], so = [...s.access.outputs.values()][0];
   const l2 = new E.Link((d) => so.send(d), { timeout: 200 }); si.onmidimessage = (e) => l2.receive(e.data);
