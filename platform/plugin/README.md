@@ -134,6 +134,10 @@ tracks, in TESSERA's own window or the FM-1's.
   `apply_patch.cmake`): the standalone app sends MIDI out at the moment its frame is heard (a stamp in front of each
   message; 1 ms timer on Windows) and puts the ports after the mix on the interface's next outputs, CLOCK first.
   Tests: `tessera-pulse-test` (pulse.h), `tessera-clock-test Cosmati.clap` (both, end to end).
+- **Quitting the standalone app:** with changes since the project was last opened, saved or put back (the music's
+  .tsp record compared), the system's own box asks Save / Don't Save / Cancel (Windows: Yes / No / Cancel) before the
+  window closes or the app quits; Save shows the save dialog and quits once saved. `clap_wrapper_standalone.patch` asks
+  the plugin (`quit_ext.h`, `tessera.standalone-quit/1`); a DAW never does. Test: `tessera-session-test`.
 - **Track outputs:** besides the main mix, TRACK 1..8 each alone (`NSTEMS = NTRACKS`: the FM-1's USB stems, the
   track after its level, before pan and the bus FX, mono on both sides). The core makes them once the DAW connects one.
 - **MIDI out:** every track's notes, each on its own channel (GLO > MIDI OUT; AUTO is the track's own 1..8 here,

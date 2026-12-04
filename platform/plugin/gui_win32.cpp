@@ -261,6 +261,30 @@ class GuiWin32 : public Gui
         return w;
     }
 
+    // SAVE's dialog (and the standalone's on quitting: Gui::save_dialog), over owner: the path picked, false if none
+    static bool save_dialog_in(HWND owner, const std::string &file_name, std::string &out)
+    {
+        wchar_t path[MAX_PATH * 4] = {};
+        OPENFILENAMEW of{};
+        of.lStructSize = sizeof of;
+        of.hwndOwner = owner;
+        of.lpstrFile = path;
+        of.nMaxFile = (DWORD)(sizeof path / sizeof path[0]);
+        std::wstring presets = wide(projfile::presets_dir());   // (the DAW's preset browser lists what is saved there)
+        if (!presets.empty())
+            of.lpstrInitialDir = presets.c_str();
+        std::wstring name = wide(file_name);
+        wcsncpy(path, name.c_str(), sizeof path / sizeof path[0] - 1);
+        of.lpstrFilter = L"Tessera project (*.tsp)\0*.tsp\0";
+        of.lpstrDefExt = L"tsp";
+        of.lpstrTitle = L"Save the Tessera project";
+        of.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+        if (!GetSaveFileNameW(&of))
+            return false;
+        out = utf8(path);
+        return true;
+    }
+
     // MIDI dragged off (panel FILE_MIDI_DRAG): the clip as a file, the shell's data object for it (CF_HDROP and the rest
     // a DAW or Explorer asks for), the system's drag until let go; the button let go after
     void drag_out()
@@ -343,14 +367,9 @@ class GuiWin32 : public Gui
         }
         else
         {
-            std::wstring name = wide(link->file_name());
-            wcsncpy(path, name.c_str(), sizeof path / sizeof path[0] - 1);
-            of.lpstrFilter = L"Tessera project (*.tsp)\0*.tsp\0";
-            of.lpstrDefExt = L"tsp";
-            of.lpstrTitle = L"Save the Tessera project";
-            of.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
-            if (GetSaveFileNameW(&of))
-                panel.note(link->save_file(utf8(path)));
+            std::string p;
+            if (save_dialog_in(of.hwndOwner, link->file_name(), p))
+                panel.note(link->save_file(p));
         }
         InvalidateRect(wnd, nullptr, FALSE);
     }
@@ -461,3 +480,15 @@ int Gui::screen_width()
     return GetSystemMetrics(SM_CXSCREEN);
 }
 std::unique_ptr<Gui> Gui::make(const clap_host_t *, GuiLink *link) { return std::make_unique<GuiWin32>(link); }
+
+// the standalone app quitting (gui.h): a Yes / No / Cancel box over the app's window (MessageBox has no Save / Don't
+// Save labels; the question says what Yes and No do)
+int Gui::ask_save_on_quit(const std::string &name)
+{
+    std::wstring q = L"Save the changes to " + (name.empty() ? std::wstring(L"this project") : L"\u201C" + GuiWin32::wide(name) + L"\u201D") +
+                     L" before quitting?\n\nIf you don't save, the changes since you last opened or saved it are lost.";
+    int r = MessageBoxW(GetActiveWindow(), q.c_str(), L"Cosmati", MB_YESNOCANCEL | MB_ICONWARNING | MB_DEFBUTTON1);
+    return r == IDYES ? QUIT_SAVE : r == IDNO ? QUIT_DONT : QUIT_CANCEL;
+}
+bool Gui::save_dialog(const std::string &name, std::string &path) { return GuiWin32::save_dialog_in(GetActiveWindow(), name, path); }
+void Gui::tell(const std::string &what) { MessageBoxW(GetActiveWindow(), GuiWin32::wide(what).c_str(), L"Cosmati", MB_OK | MB_ICONERROR); }

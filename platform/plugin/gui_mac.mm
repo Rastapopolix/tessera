@@ -203,15 +203,9 @@ class GuiMac : public Gui
         }
         else
         {
-            NSSavePanel *sp = [NSSavePanel savePanel];
-            sp.title = @"Save the Tessera project";
-            sp.allowedFileTypes = @[ @"tsp" ];
-            sp.nameFieldStringValue = [NSString stringWithUTF8String:link->file_name().c_str()] ?: @"Tessera.tsp";
-            std::string presets = projfile::presets_dir();   // (the DAW's preset browser lists what is saved there)
-            if (!presets.empty())
-                sp.directoryURL = [NSURL fileURLWithPath:[NSString stringWithUTF8String:presets.c_str()] isDirectory:YES];
-            if ([sp runModal] == NSModalResponseOK && sp.URL.fileSystemRepresentation)
-                panel.note(link->save_file(sp.URL.fileSystemRepresentation));
+            std::string p;
+            if (Gui::save_dialog(link->file_name(), p))
+                panel.note(link->save_file(p));
         }
 #pragma clang diagnostic pop
         [nsview.window makeFirstResponder:nsview];   // (the keys back to the panel)
@@ -553,3 +547,47 @@ int Gui::screen_width()
     return s ? (int)s.visibleFrame.size.width : 0;
 }
 std::unique_ptr<Gui> Gui::make(const clap_host_t *, GuiLink *link) { return std::make_unique<GuiMac>(link); }
+
+// the standalone app quitting (gui.h): the system's alert, as a Mac app asks (Save, Cancel, Don't Save)
+int Gui::ask_save_on_quit(const std::string &name)
+{
+    NSAlert *a = [[NSAlert alloc] init];
+    NSString *n = name.empty() ? nil : [NSString stringWithUTF8String:name.c_str()];
+    a.messageText = n ? [NSString stringWithFormat:@"Do you want to save the changes to \u201C%@\u201D?", n]
+                      : @"Do you want to save the changes to this project?";
+    a.informativeText = @"Your changes since you last opened or saved it will be lost if you don't save them.";
+    a.alertStyle = NSAlertStyleWarning;
+    [a addButtonWithTitle:@"Save"];
+    [a addButtonWithTitle:@"Cancel"];
+    NSButton *dont = [a addButtonWithTitle:@"Don't Save"];
+    dont.keyEquivalent = @"d";
+    dont.keyEquivalentModifierMask = NSEventModifierFlagCommand;
+    NSModalResponse r = [a runModal];
+    return r == NSAlertFirstButtonReturn ? QUIT_SAVE : r == NSAlertThirdButtonReturn ? QUIT_DONT : QUIT_CANCEL;
+}
+
+bool Gui::save_dialog(const std::string &name, std::string &path)
+{
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"   // (allowedFileTypes: allowedContentTypes needs macOS 11)
+    NSSavePanel *sp = [NSSavePanel savePanel];
+    sp.title = @"Save the Tessera project";
+    sp.allowedFileTypes = @[ @"tsp" ];
+#pragma clang diagnostic pop
+    sp.nameFieldStringValue = [NSString stringWithUTF8String:name.c_str()] ?: @"Tessera.tsp";
+    std::string presets = projfile::presets_dir();   // (the DAW's preset browser lists what is saved there)
+    if (!presets.empty())
+        sp.directoryURL = [NSURL fileURLWithPath:[NSString stringWithUTF8String:presets.c_str()] isDirectory:YES];
+    if ([sp runModal] != NSModalResponseOK || !sp.URL.fileSystemRepresentation)
+        return false;
+    path = sp.URL.fileSystemRepresentation;
+    return true;
+}
+
+void Gui::tell(const std::string &what)
+{
+    NSAlert *a = [[NSAlert alloc] init];
+    a.messageText = [NSString stringWithUTF8String:what.c_str()] ?: @"Could not save the project";
+    a.alertStyle = NSAlertStyleCritical;
+    [a runModal];
+}

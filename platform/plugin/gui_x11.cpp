@@ -373,3 +373,8 @@ int Gui::screen_width()
     return w;
 }
 std::unique_ptr<Gui> Gui::make(const clap_host_t *host, GuiLink *link) { return std::make_unique<GuiX11>(host, link); }
+
+// the standalone app quitting (gui.h): there is no Linux standalone app yet, so nothing asks
+int Gui::ask_save_on_quit(const std::string &) { return QUIT_DONT; }
+bool Gui::save_dialog(const std::string &, std::string &) { return false; }
+void Gui::tell(const std::string &) {}

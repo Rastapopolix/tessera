@@ -58,6 +58,7 @@
 #include "presets.h"
 #include "projfile.h"
 #include "pulse.h"
+#include "quit_ext.h"
 #include "resample.h"
 #include "samples.h"
 
@@ -320,6 +321,12 @@ struct Tessera : GuiLink
     std::string midi_drag_file(std::string &path) override;
     std::string midi_clip(std::vector<uint8_t> &f, std::string &file);
     void changed_by_file(const char *what = "OPEN PROJECT");   // (what: the host's undo step's name)
+    // the standalone app's question on quitting (quit_ext): the project as it was last opened, saved, loaded or made
+    // new (a .tsp record), and whether the music differs from it now; quit_ok once the user has answered
+    std::vector<uint8_t> clean_rec;
+    bool quit_ok = false;
+    void mark_clean();
+    bool unsaved();
     // the shell (gui.h): the last one picked in any window, from the plugin's settings
     int shell_i = 0;
     int shell() override { return shell_i; }
@@ -509,6 +516,7 @@ std::string Tessera::open_file(const std::string &path)
             return "A PROJECT THIS VERSION CANNOT READ";
         gen_before = false;
         changed_by_file();
+        mark_clean();
         return "OPENED " + (name.empty() ? std::string("THE PROJECT") : name);
     }
     projfile::Backup bk;   // an FM-1 backup: its slots A..D, then the music it was playing
@@ -524,6 +532,7 @@ std::string Tessera::open_file(const std::string &path)
     }
     projfile::tsp_name(bk.music, name);
     changed_by_file();
+    mark_clean();
     if (r)
         return "BACKUP: " + std::to_string(slots) + " SLOTS; ITS MUSIC THIS VERSION CANNOT READ";
     return "BACKUP: " + (name.empty() ? std::string("ITS MUSIC") : name) + ", " + std::to_string(slots) + " SLOTS";
@@ -537,6 +546,7 @@ std::string Tessera::save_file(const std::string &path)
         return "COULD NOT SAVE THE PROJECT";
     if (!projfile::write_file(path, b))
         return "CANNOT WRITE THAT FILE";
+    clean_rec = b;
     return "SAVED " + (name.empty() ? std::string("THE PROJECT") : name);
 }
 
@@ -641,6 +651,12 @@ std::string Tessera::midi_drag_file(std::string &path)
     path = p;
     return "";
 }
+
+void Tessera::mark_clean() { clean_rec = record_of(this); }
+
+// the music differs from the project last opened, saved or loaded (EVOLVE and the like change it as it plays, as
+// they would before a SAVE on the FM-1)
+bool Tessera::unsaved() { return record_of(this) != clean_rec; }
 
 std::string Tessera::file_name()
 {
@@ -1782,6 +1798,8 @@ bool p_init(const clap_plugin_t *p)
     t->params_make();
     t->rc_take();
     t->rc_changed = false;   // (the host asks for the first page itself)
+    t->clean_rec.resize(t->core->tsp_max());   // (a new project: nothing to save until it changes; core_lock is held)
+    t->clean_rec.resize(t->core->save(t->clean_rec.data(), (uint32_t)t->clean_rec.size()));
     return true;
 }
 
@@ -2270,7 +2288,10 @@ bool st_load(const clap_plugin_t *p, const clap_istream_t *s)
     if (hp && hp->rescan)
         hp->rescan(t->host, CLAP_PARAM_RESCAN_VALUES);   // (the project's settings: the host reads them again)
     if (ok)
+    {
+        t->mark_clean();   // (the standalone's last session put back, or the DAW's: what is saved where it came from)
         t->toast("SONG PUT BACK BY THE DAW");   // (its undo or redo; a song opening has no window to show it)
+    }
     return ok;
 }
 const clap_plugin_state_t state = {st_save, st_load};
@@ -2300,6 +2321,7 @@ bool pl_from_location(const clap_plugin_t *p, uint32_t kind, const char *locatio
     }
     t->gen_before = false;
     t->changed_by_file("PRESET");   // (the DAW's undo: the preset loaded as one step)
+    t->mark_clean();
     std::string name;   // (the toast: a demo's name, or the file's)
     if (location) name = std::filesystem::u8path(location).stem().u8string();
     else for (size_t i = 0; i < presets::demo_count(); i++)
@@ -2512,6 +2534,36 @@ void timer_tick(const clap_plugin_t *p, clap_id)   // (X11: the host's timer dri
 }
 const clap_plugin_timer_support_t timer_ext = {timer_tick};
 
+// ---- the standalone app's quit (clap_wrapper_standalone.patch asks before its window closes or the app quits; no DAW
+// asks: there the DAW keeps the project). Unsaved changes: SAVE (the save dialog; quits once saved), DON'T SAVE, or
+// CANCEL (Gui::ask_save_on_quit, the system's own box). Asked once: a yes holds for the rest of the quit
+bool sq_unsaved(const clap_plugin_t *p) { return self(p)->unsaved(); }
+bool sq_may_quit(const clap_plugin_t *p)
+{
+    auto *t = self(p);
+    if (t->quit_ok || !t->unsaved())
+        return t->quit_ok = true;
+    std::string name;
+    projfile::tsp_name(record_of(t), name);
+    int a = Gui::ask_save_on_quit(name);
+    if (a == Gui::QUIT_CANCEL)
+        return false;
+    if (a == Gui::QUIT_SAVE)
+    {
+        std::string path;
+        if (!Gui::save_dialog(t->file_name(), path))
+            return false;   // (the save dialog cancelled: stay)
+        std::string said = t->save_file(path);
+        if (said.rfind("SAVED", 0) != 0)
+        {
+            Gui::tell(said);   // (CANNOT WRITE THAT FILE ..: stay, the music still unsaved)
+            return false;
+        }
+    }
+    return t->quit_ok = true;
+}
+const tessera_standalone_quit_t quit_ext = {sq_may_quit, sq_unsaved};
+
 const void *p_get_extension(const clap_plugin_t *, const char *id)
 {
     if (!std::strcmp(id, CLAP_EXT_PARAMS)) return &params_ext;
@@ -2523,6 +2575,7 @@ const void *p_get_extension(const clap_plugin_t *, const char *id)
     if (!std::strcmp(id, CLAP_EXT_STATE)) return &state;
     if (!std::strcmp(id, CLAP_EXT_PRESET_LOAD) || !std::strcmp(id, CLAP_EXT_PRESET_LOAD_COMPAT)) return &preset_load_ext;
     if (!std::strcmp(id, CLAP_EXT_LATENCY)) return &latency_ext;
+    if (!std::strcmp(id, TESSERA_STANDALONE_QUIT)) return &quit_ext;
     if (!std::strcmp(id, CLAP_EXT_REMOTE_CONTROLS) || !std::strcmp(id, CLAP_EXT_REMOTE_CONTROLS_COMPAT))
         return &remote_controls_ext;
     return nullptr;

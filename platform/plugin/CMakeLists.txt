@@ -56,7 +56,8 @@ set(CLAP_WRAPPER_DOWNLOAD_DEPENDENCIES ON CACHE BOOL "" FORCE)
 # v0.18.0: its Windows standalone snaps the window to the plugin's sizes while it is dragged (WM_SIZING through
 # adjust_size), as our patch did for v0.17.0 (now gone). clap_wrapper_standalone.patch, for the standalone app:
 # MIDI out sent at the moment its frame is heard (it went out a block at a time when a 1 ms poll woke; 15.6 ms on
-# Windows), and the ports past the mix on the interface's next outputs (CLOCK first, then the tracks)
+# Windows), the ports past the mix on the interface's next outputs (CLOCK first, then the tracks), and the plugin asked
+# before the window closes or the app quits (quit_ext.h: unsaved work, SAVE / DON'T SAVE / CANCEL)
 FetchContent_Declare(clap-wrapper GIT_REPOSITORY https://github.com/free-audio/clap-wrapper GIT_TAG v0.18.0
                      GIT_SHALLOW TRUE
                      PATCH_COMMAND ${CMAKE_COMMAND} -DPATCH=${CMAKE_CURRENT_SOURCE_DIR}/clap_wrapper_standalone.patch

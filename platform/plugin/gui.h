@@ -319,4 +319,12 @@ class Gui
      * OS leaves where it says), 0 if unknown: whether EXPANDED fits, for a window with no MODE picked yet */
     static int screen_width();
     static std::unique_ptr<Gui> make(const clap_host_t *host, GuiLink *link);
+    /* the standalone app quitting with unsaved changes (tessera_clap.cpp, quit_ext.h): the system's own box, "save the
+     * changes to name?" with SAVE, DON'T SAVE and CANCEL; a platform with no standalone app answers QUIT_DONT */
+    enum { QUIT_SAVE, QUIT_DONT, QUIT_CANCEL };
+    static int ask_save_on_quit(const std::string &name);
+    /* the system's save dialog for a .tsp, name offered in the user's preset folder: false if cancelled, else path */
+    static bool save_dialog(const std::string &name, std::string &path_utf8);
+    /* a message in the system's own box (a save on quitting that failed) */
+    static void tell(const std::string &what);
 };
