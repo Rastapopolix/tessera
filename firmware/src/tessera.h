@@ -451,6 +451,9 @@ typedef struct {
     uint8_t          et_throw;                   /* ENTRIES THROW (an 8-track build's): 1, a track (or a drum part) cut
                                                   * out on a phrase line has its last step before it thrown to the echo
                                                   * (entries.c entries_throw). TSP_DUBX */
+    uint16_t         et_bars[3][TESSERA_TRACKS];    /* the bar moves (an 8-track build's): in FORM letter A, B, C, a
+                                                  * track's bars of the phrase out (bit k: bar k, from the phrase's
+                                                  * first; past the phrase's bars ignored); 0 every bar plays. TSP_EBARS */
     uint8_t          et_parts[3][TESSERA_TRACKS];   /* the drum-part mutes (an 8-track build's): in FORM letter A, B,
                                                   * C, a drum or ATLAS track's lanes out (bit l: lane l, eng_drum.c
                                                   * DRUM_LANE_NOTE; an ATLAS part: its note's lane); 0 all play. TSP_EPART */
@@ -609,6 +612,12 @@ const char *entries_part_name(uint32_t tr, uint32_t i);
 int entries_part_out(uint32_t s, uint32_t tr, uint32_t i);
 int entries_part_toggle(uint32_t s, uint32_t tr, uint32_t i);
 uint32_t entries_parts_mask(uint32_t s, uint32_t tr);
+/* the bar moves (entries.c): bar k of the phrase (0 its first) out for track tr in letter s; toggled (its new state,
+ * 1 out); the bar of the phrase playing (0 stopped), the letter playing (0 A) */
+int entries_bar_out(uint32_t s, uint32_t tr, uint32_t k);
+int entries_bar_toggle(uint32_t s, uint32_t tr, uint32_t k);
+uint32_t entries_bar_now(void);
+uint32_t entries_letter_now(void);
 #endif
 void tessera_entries_knob(uint32_t k, int32_t s, int layer);   /* the ENTRIES page: KNOB k turned s (layer: OCT+ held) */
 void planner_play(void);                            /* seq.c, PLAY: the planned piece from the top (planner.c) */

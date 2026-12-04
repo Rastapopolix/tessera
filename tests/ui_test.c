@@ -1356,6 +1356,7 @@ static uint32_t cords_left(uint32_t k)
             n += host_screen[y * 240u + x] == swap16(MELODEE_LOOK ? T_TEXT : T_THEME);
     return n;
 }
+#define UT_MOVES (CORE_TRACKS > 4 ? 1u : 0u)          /* (an 8-track build's MOVES, GLO's page after ENTRIES) */
 /* the page order: DRUM HIT beside NOTES (a DRUM track's grid), PERF GLO's first page after MIXER; the menu's MIDI
  * notes row named NOTES OUT (MIDI OUT is the GLO page) */
 static int test_page_order(void)
@@ -1376,8 +1377,9 @@ static int test_page_order(void)
         if (str_eq(MI_NAME[i], "MIDI OUT")) menu |= 2;
     }
     return check("pages: DRUM HIT right after NOTES, GLO: MIXER first, then PERF; the long form ENTRIES, CHAIN, PIECE, LANDSCAPE, then SYSTEM; menu row NOTES OUT",
-                 hit == notes + 1u && str_eq(PAGES[entries + 1u].title, "CHAIN") &&
-                 str_eq(PAGES[entries + 2u].title, "PIECE") && entries + 3u == glob && glob + 1u == sysp &&
+                 hit == notes + 1u && (CORE_TRACKS <= 4 || str_eq(PAGES[entries + 1u].title, "MOVES")) &&
+                 str_eq(PAGES[entries + 1u + UT_MOVES].title, "CHAIN") &&
+                 str_eq(PAGES[entries + 2u + UT_MOVES].title, "PIECE") && entries + 3u + UT_MOVES == glob && glob + 1u == sysp &&
                  PAGES[glo1].graph == GR_TRK && glo1 + 1u == perf && menu == 1);
 }
 static int test_cords_page(void)
@@ -2442,7 +2444,7 @@ static int test_midi(void)
         bad += check("MIDI accepts a fresh note after overflow recovery", mn_get(0, 61) == 1u && gated_notes(&trk[0]));
     }
     {
-        const page_t *pg = &PAGES[page_first(FAM_GLO) + 7u];
+        const page_t *pg = &PAGES[page_first(FAM_GLO) + 7u + UT_MOVES];
         int16_t *vp;
         const param_desc_t *d = page_desc(pg, 2, &vp);
         char v[8];
@@ -2451,7 +2453,7 @@ static int test_midi(void)
         bad += check("GLO > MIDI IN K3: ROUT CH1-4 / SEL", str_eq(pg->title, "MIDI IN") && vp == &song.g[G_ROUTE] && str_eq(v, "SEL"));
         param_format(d, 4, v, &u);
         bad += check("GLO > MIDI IN K3: all four ranges exposed", d->max == 4 && str_eq(v, "13-16"));
-        pg=&PAGES[page_first(FAM_GLO) + 6u];d=page_desc(pg,0,&vp);
+        pg=&PAGES[page_first(FAM_GLO) + 6u + UT_MOVES];d=page_desc(pg,0,&vp);
 #if MELODEE_VOICE_BUDGET
         bad+=check("GLO > SYSTEM K1: device shared BUDGET",d && str_eq(pg->title,"SYSTEM") && str_eq(d->label,"BUDGET") && vp==&settings_budget && pg->id[0]==G_BUDGET);
 #else
@@ -5941,7 +5943,12 @@ static int test_tempo_select(void)
     stop_transport();
     go_title("ENTRIES");
     turn(EN_SELECT, 1);
-    ok = song.g[G_BPM] == 120 && str_eq(cur_page()->title, "CHAIN");
+    if (UT_MOVES) {                                   /* (8 tracks: MOVES after ENTRIES) */
+        ok = str_eq(cur_page()->title, "MOVES");
+        turn(EN_SELECT, 1);
+    } else
+        ok = 1;
+    ok &= song.g[G_BPM] == 120 && str_eq(cur_page()->title, "CHAIN");
     turn(EN_SELECT, 1);
     ok &= str_eq(cur_page()->title, "PIECE");
     turn(EN_SELECT, 1);

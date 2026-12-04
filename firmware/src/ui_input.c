@@ -323,10 +323,15 @@ static void ui_leds(void)
     led_put(nl, panel.btn[B_OCTDN], (int)(k & 1u));
     led_put(nl, panel.btn[B_OCTUP], (int)(k >> 1));
     play = !pattern_keys_on() && !(name_on() && !ui.menu) && !ui.layer && !grid_on() && !awake_entry_on() && !land_calm() &&
-           !dl_keys_on() && !sc_keys_on();
+           !dl_keys_on() && !sc_keys_on() && !mv_keys_on();
     c = pattern_keys_on() ? pattern_leds(&pdim, &pbr) : name_on() && !ui.menu ? name_leds() : ui.layer || mixer_live() ? layer_leds() :
         grid_on() ? grid_leds() : awake_entry_on() ? awake_leds() :
-        dl_keys_on() || sc_keys_on() ? 0u : fm1_in.notes & ~kb_layer;   /* the patterns, NAME's keys, the map, the grid, the keys held */
+        dl_keys_on() || sc_keys_on() || mv_keys_on() ? 0u : fm1_in.notes & ~kb_layer;   /* the patterns, NAME's keys, the map, the grid, the keys held */
+#if TESSERA_TRACKS > 4
+    if (mv_keys_on() && !pattern_keys_on())             /* (MOVES: the keys of the selected track's bars out lit) */
+        for (k = 0; k < 27u; k++)
+            if (!key_black(k) && key_place(k) < fc_bars() && entries_bar_out(mv_let % 3u, song.sel, key_place(k))) c |= 1u << k;
+#endif
 #if TESS_DLANES
     if (dl_keys_on() && !pattern_keys_on() && !ui.layer)   /* (SEQ > LANE: the lanes' keys, the one picked lit) */
         for (k = 0; k < 27u; k++) if (key_black(k) && key_place(k) == ui.lane % NLANE) c |= 1u << k;
@@ -1220,6 +1225,15 @@ static void edit_param(uint32_t slot, int32_t steps)
         ui.force = 1;
         return;
     }
+#if TESSERA_TRACKS > 4
+    if (pg->graph == GR_MOVES) {                    /* MOVES: KNOB 1 the letter shown (A B C), KNOB 2 the CHAIN's PHRASE
+                                                     * (the bars a pattern has); 3, 4 nothing yet */
+        if (slot == 0u) mv_let = (uint8_t)(steps > 0 ? (mv_let < 2u ? mv_let + 1u : 2u) : (mv_let ? mv_let - 1u : 0u));
+        else if (slot == 1u) tessera_chain_knob(1, steps, 0);
+        ui.force = 1;
+        return;
+    }
+#endif
     if (pg->graph == GR_CHAIN) {                    /* CHAIN, the project's: FORM, PHRASE a step a detent, WANDER a
                                                      * percent; OCT+ held: KNOB k place k's REPEAT */
         int layer = chain_layer_on();
@@ -2113,6 +2127,7 @@ static int tess_knob(const page_t *pg, uint32_t k)
     uint8_t g = pg->graph;
     return g == GR_EVOLVE || g == GR_FORM || g == GR_TWEAK || g == GR_TWEAK2 || g == GR_ORGANIC || g == GR_MATRIX ||
            g == GR_TIMING || g == GR_ENERGY || g == GR_MIDICH || g == GR_CHAIN || g == GR_ENTRIES || g == GR_PIECE ||
+           (CORE_TRACKS > 4 && g == GR_MOVES) ||
            g == GR_LAND || g == GR_PERF || g == GR_KEYLINK || (g == GR_NOTELEN && k < 3u) ||
 #if TESS_CH_NOTES
            g == GR_CHCARDS || g == GR_CHSTEPS ||
@@ -2271,6 +2286,25 @@ static void sc_keys(uint32_t pressed)
 }
 #else
 #define sc_keys(p) ((void)(p))
+#endif
+#if TESSERA_TRACKS > 4
+/* GLO > MOVES: white key n toggles bar n of the phrase, the selected track's, in the letter shown */
+static void mv_keys(uint32_t pressed)
+{
+    for (uint32_t k = 0; k < 27u; k++) {
+        uint32_t n = key_place(k), tr = song.sel;
+        char m[24];
+        if (!(pressed >> k & 1u) || key_black(k) || n >= fc_bars()) continue;
+        m[0] = 'T', m[1] = (char)('1' + tr % 9u), m[2] = ' ', m[3] = (char)('A' + mv_let % 3u), m[4] = ' ';
+        str_cpy(m + 5, "BAR ", sizeof m - 5);
+        fmt_int(m + 9, (int32_t)n + 1);
+        str_cpy(m + str_len(m), entries_bar_toggle(mv_let % 3u, tr, n) ? " OUT" : " IN", sizeof m - str_len(m));
+        ui_message(m);
+        ui.force = 1;
+    }
+}
+#else
+#define mv_keys(p) ((void)(p))
 #endif
 #if TESSERA_MIDI_ONLY
 static void ep_keys(uint32_t pressed)
@@ -3021,6 +3055,9 @@ static void ui_input(void)
         seq_midi_events(0);
     } else if (ch_user_entry_on()) {                   /* CHORD USER, OCT- held: its chords */
         chord_user_keys(notes);
+        seq_midi_events(0);
+    } else if (mv_keys_on()) {                         /* GLO > MOVES: the keys toggle the selected track's bars */
+        mv_keys(notes);
         seq_midi_events(0);
     } else if (ep_keys_on()) {                         /* ENTRIES, OCT- held, a drum track: its parts out per letter */
         ep_keys(notes);

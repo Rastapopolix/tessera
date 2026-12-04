@@ -173,6 +173,9 @@ enum { TESS_ZONE_SEND = 23 };
  * DICE and MUTATE leave its values alone (kept with the locks, tess_core_locks). TRACKS' header has an L too, and an M
  * and an S: those kinds, row -1. CLICK there: every track's on (muted, soloed, LOCKed), or, all on already, off */
 enum { TESS_ZONE_TLOCK = 24 };
+/* EBAR: a bar of GLO > MOVES (an 8-track build's bar moves; the selected track's row); row: the letter * 256 + the
+ * track * 16 + the bar of the phrase. CLICK or DOUBLE: that bar out, or back in (entries.c entries_bar_toggle) */
+enum { TESS_ZONE_EBAR = 25 };
 typedef struct {
     uint16_t x, y, w, h;
     uint8_t kind, group;

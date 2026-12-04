@@ -908,7 +908,8 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_ROLL, GR_BROWSE,
        GR_FMEG, GR_FMPEG, GR_FMSTORE, GR_SCALE_PICKER, GR_DRUMHIT, GR_PATGRID, GR_EVOLVE, GR_FORM, GR_TWEAK,
        GR_CORDS, GR_TWEAK2, GR_ORGANIC, GR_MATRIX, GR_NOTELEN, GR_TIMING, GR_ENERGY, GR_MIDICH, GR_KEYLINK, GR_CHAIN, GR_ENTRIES, GR_PIECE, GR_LAND, GR_PERF,
        GR_SETTINGS,
-       GR_CHCARDS, GR_CHSTEPS }; /* NOTES shares GR_ROLL for steps and recorded events */
+       GR_CHCARDS, GR_CHSTEPS,
+       GR_MOVES }; /* NOTES shares GR_ROLL for steps and recorded events; GR_MOVES: an 8-track build's bar moves */
 
 typedef struct {
     const char *title;
@@ -1042,6 +1043,10 @@ static const page_t PAGES[] = {
                                                                    * (cord.c CS_MACRO1; the Mono look only) */
     {"ENTRIES", FAM_GLO, SC_GLOBAL, GR_ENTRIES, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: ENTRIES DWELL STYLE FADE; OCT+
                                                                            * held each track's ROLE (entries.c) */
+#if CORE_TRACKS > 4                                     /* (tessera.h's TESSERA_TRACKS: not yet defined here) */
+    {"MOVES", FAM_GLO, SC_GLOBAL, GR_MOVES, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera, 8 tracks: the bar moves, a letter's
+                                                                       * bars of the phrase out per track (entries.c) */
+#endif
     {"CHAIN", FAM_GLO, SC_GLOBAL, GR_CHAIN, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: the project's FORM PHRASE WANDER; OCT+
                                                                        * held the REPEATs (form_chain.c) */
     {"PIECE", FAM_GLO, SC_GLOBAL, GR_PIECE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: LENGTH SHAPE PEAK / COUNT END; OCT+ /

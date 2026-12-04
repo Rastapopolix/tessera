@@ -1143,6 +1143,18 @@ static void draw_columns_(void)
         return;
     }
 #endif
+#if TESSERA_TRACKS > 4
+    if (cur_page()->graph == GR_MOVES) {                 /* MOVES (entries.c): the letter shown, the CHAIN's PHRASE */
+        static const char *const NM[3] = {"A", "B", "C"};
+        char w[4];
+        fmt_int(w, (int32_t)fc_bars());
+        draw_column(0, "LETTER", NM[mv_let % 3u], "", VAL(0u), (int32_t)(mv_let % 3u) * 500, ICON_AUTO);
+        draw_column(1, "PHRASE", w, "", VAL(1u), (int32_t)tessera.fc_phrase * 500, ICON_AUTO);
+        draw_column(2, "", "-", "", T_DIM, -1, ICON_AUTO);
+        draw_column(3, "", "-", "", T_DIM, -1, ICON_AUTO);
+        return;
+    }
+#endif
     if (cur_page()->graph == GR_ENTRIES && entries_layer_on()) {   /* ENTRIES, OCT- held: each track's ROLE */
         static const char *const NM[TESSERA_TRACKS] = {"ROLE 1", "ROLE 2", "ROLE 3", "ROLE 4"
 #if CORE_TRACKS > 4

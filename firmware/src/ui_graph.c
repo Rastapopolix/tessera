@@ -156,6 +156,17 @@ static int entries_layer_on(void)
 {
     return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_ENTRIES && oct_dn_only();
 }
+#if TESSERA_TRACKS > 4
+/* GLO > MOVES (the bar moves, entries.c): the letter shown and set (mv_let, a cursor, never saved); the white keys
+ * toggle the selected track's bars there (white key n: bar n of the phrase) */
+static uint8_t mv_let;
+static int mv_keys_on(void)
+{
+    return !ui.home && !ui.menu && !ui.confirm && !ui.layer && cur_page()->graph == GR_MOVES && song.sel < TESSERA_TRACKS;
+}
+#else
+#define mv_keys_on() 0
+#endif
 #if TESSERA_MIDI_ONLY
 /* .. and a drum or ATLAS track selected: the white keys its drum-part mutes (entries.c): white key 1..4 (ATLAS: KICK,
  * SNARE, HAT, PART 4) or 1..8 (a drum track's lanes) out or back in, in the letter white key 9, 10, 11 picked (A, B, C;

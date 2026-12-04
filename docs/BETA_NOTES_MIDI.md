@@ -149,6 +149,12 @@ the steps, what you expected and what happened).
 - Saved with the project. Older betas and Tessera Synth open such a project with every part playing.
 - THROW (ENTRIES, hold OCT+, the sheet): ON, and a track ENTRIES cuts out on a section's line (STYLE CUT, a grid OUT, or a drum part going out) has its last step before the line thrown into the MIDI ECHO, so its ghost rings on after the cut (the track's ECHO off: 3 repeats a dotted 1/8 apart). Saved with the project; older betas open it with THROW off.
 
+## New: bar moves (GLO > MOVES)
+- A new page after ENTRIES: take a track out for single bars inside a section, such as a 2-bar fake-out, the bass out the bar before everything comes back, or the skank off for 4.
+- It shows the selected track's bank of four, a row each, the phrase's bars across. KNOB 1 picks section A, B or C; KNOB 2 is the CHAIN's PHRASE (4, 8 or 16 bars). White key n takes bar n of the selected track out or back in, and its key lights while it's out.
+- The bars count from each phrase's start, so they follow the CHAIN wherever it goes; the same section always plays the same. A cut on the bar line; with THROW on, the last hit before it echoes. SOLO hears every bar.
+- Saved with the project. Older betas and Tessera Synth open it with every bar playing.
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
