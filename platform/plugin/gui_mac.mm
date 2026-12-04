@@ -190,7 +190,20 @@ class GuiMac : public Gui
         }
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"   // (allowedFileTypes: allowedContentTypes needs macOS 11)
-        if (req == Panel::FILE_OPEN)
+        if (req == Panel::FILE_FOLDER || req == Panel::FILE_RELINK)   // (samples: a folder)
+        {
+            NSOpenPanel *op = [NSOpenPanel openPanel];
+            op.title = req == Panel::FILE_FOLDER ? @"The sample folder" : @"Find the missing samples in";
+            op.canChooseDirectories = YES;
+            op.canChooseFiles = NO;
+            op.allowsMultipleSelection = NO;
+            std::string start = link->sample_folder_now();
+            if (!start.empty())
+                op.directoryURL = [NSURL fileURLWithPath:@(start.c_str()) isDirectory:YES];
+            if ([op runModal] == NSModalResponseOK && op.URL.fileSystemRepresentation)
+                panel.note(link->folder_picked(req, op.URL.fileSystemRepresentation));
+        }
+        else if (req == Panel::FILE_OPEN)
         {
             NSOpenPanel *op = [NSOpenPanel openPanel];
             op.title = @"Open a Tessera project";

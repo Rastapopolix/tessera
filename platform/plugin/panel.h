@@ -317,6 +317,13 @@ class Panel
     /* UNDO SAMPLES (user samples): the track whose last sample drop can be undone (-1 none), from the instance each
      * tick; that track's menu then ends UNDO SAMPLES (TR_UNDO_SAMPLES: its sound and its pads as before the drop) */
     void set_samples_undo(int track) { samples_undo_ = track; }
+    /* samples 2c: the tracks (a bit each) with pads whose files were not found; such a track's menu ends FIND
+     * MISSING... (FILE_RELINK). The menu's SAMPLES row: EMBED (the pads' audio in the DAW's state: set_embed, a click
+     * asks take_embed_request 1 on, 0 off, -1 none) and FOLDER... (FILE_FOLDER) */
+    void set_samples_missing(uint32_t tracks) { samples_missing_ = tracks; }
+    void set_embed(bool on) { embed_on_ = on; }
+    bool embed_on() const { return embed_on_; }
+    int take_embed_request() { int r = embed_req; embed_req = -1; return r; }
     struct TrackRequest { int what = TR_NONE, track = 0; };
     TrackRequest take_track_request() { TrackRequest r = track_req; track_req = TrackRequest{}; return r; }
     bool release_keys();
@@ -359,8 +366,9 @@ class Panel
      * shell: a toast under the screen, Cosmati audit G9; the FM-1's: beside the swatches). MIDI asks
      * when let go (FILE_MIDI: the clip saved), or once dragged 8 px off its press (FILE_MIDI_DRAG: the window starts
      * the system's drag of the clip, a .mid file, into a DAW's track or a folder, then calls up()) */
-    enum { FILE_NONE, FILE_OPEN, FILE_SAVE, FILE_MIDI, FILE_MIDI_DRAG, FILE_MANUAL };   // (FILE_MANUAL: MANUAL in the menu; the window
-    // opens manual_url() in the browser)
+    enum { FILE_NONE, FILE_OPEN, FILE_SAVE, FILE_MIDI, FILE_MIDI_DRAG, FILE_MANUAL, FILE_FOLDER, FILE_RELINK };
+    // (FILE_MANUAL: MANUAL in the menu; the window opens manual_url() in the browser. FILE_FOLDER: SAMPLES' FOLDER...,
+    // FILE_RELINK: a track menu's FIND MISSING...: the window's folder picker, the folder to GuiLink::folder_picked)
     static const char *manual_url() { return "https://rastapopolix.github.io/tessera/cosmati/"; }
     int take_file_request() { int r = file_req; file_req = FILE_NONE; return r; }
     int peek_file_request() const { return file_req; }
@@ -544,6 +552,9 @@ class Panel
     // (J12) the properties card: its rows, the lit one (props_row.size(): ADVANCED's fold), ADVANCED open, what to ask
     bool props_on = false, props_adv = false;
     int samples_undo_ = -1;   // (UNDO SAMPLES' track, -1 none)
+    uint32_t samples_missing_ = 0;   // (FIND MISSING...'s tracks)
+    bool embed_on_ = true;
+    int embed_req = -1;
     int props_pad_ = -1, props_sx = -1, props_sy = -1;   // (samples 1c: a pad's card, its pad; the place asked at)
     std::string props_title;
     int props_req = PROPS_NONE, props_track = 0, props_sel = 0, props_x = 0, props_y = 0, props_w = 0, props_h = 0;

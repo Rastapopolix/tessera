@@ -44,6 +44,19 @@ std::string dialog_command(int req, const std::string &name)
     for (char ch : (dir.empty() ? name : dir + "/" + name))
         q += ch == '\'' ? std::string("'\\''") : std::string(1, ch);
     q += "'";
+    if (req == Panel::FILE_FOLDER || req == Panel::FILE_RELINK)   // (samples: a folder; name: where to start)
+    {
+        std::string start = "'";
+        for (char ch : name) start += ch == '\'' ? std::string("'\\''") : std::string(1, ch);
+        start += "/'";
+        const char *title = req == Panel::FILE_FOLDER ? "The sample folder" : "Find the missing samples in";
+        if (have("zenity"))
+            return std::string("zenity --file-selection --directory --title='") + title + "'" +
+                   (name.empty() ? "" : " --filename=" + start) + " 2>/dev/null";
+        if (have("kdialog"))
+            return "kdialog --getexistingdirectory " + (name.empty() ? std::string(".") : start) + " 2>/dev/null";
+        return "";
+    }
     if (have("zenity"))
         return req == Panel::FILE_OPEN
                    ? "zenity --file-selection --title='Open a Tessera project' "
@@ -195,7 +208,9 @@ class GuiX11 : public Gui
                 if (!ask->err.empty())
                     panel.note(ask->err);
                 else if (!ask->path.empty())
-                    panel.note(ask->req == Panel::FILE_OPEN ? link->open_file(ask->path) : link->save_file(ask->path));
+                    panel.note(ask->req == Panel::FILE_OPEN   ? link->open_file(ask->path)
+                               : ask->req == Panel::FILE_SAVE ? link->save_file(ask->path)
+                                                              : link->folder_picked(ask->req, ask->path));
                 ask.reset();
             }
             return;
@@ -215,7 +230,9 @@ class GuiX11 : public Gui
             panel.note(link->export_midi());
             return;
         }
-        std::string cmd = dialog_command(req, req == Panel::FILE_SAVE ? link->file_name() : std::string());
+        std::string cmd = dialog_command(req, req == Panel::FILE_SAVE ? link->file_name()
+                                              : req == Panel::FILE_FOLDER || req == Panel::FILE_RELINK ? link->sample_folder_now()
+                                                                                                       : std::string());
         if (cmd.empty())
         {
             panel.note("NO FILE DIALOG: INSTALL ZENITY OR KDIALOG");

@@ -649,7 +649,7 @@ int main(int argc, char **argv)
         CHECK(q.take_fm1_request() == -1, "FM-1 USB: nothing asked yet");
         q.down(100, 20);   // (the mark: the menu)
         q.up(100, 20);
-        int y = 46 + 10 + 4 * 34 + 2 * 18 + 17;   // (panel.cpp row_y(ROW_FM1): the row's middle)
+        int y = 46 + 10 + 4 * 32 + 2 * 18 + 17;   // (panel.cpp row_y(ROW_FM1): the row's middle)
         q.down(310, y);   // ON (the right one)
         q.up(310, y);
         CHECK(q.take_fm1_request() == 1 && q.take_fm1_request() == -1, "the menu's ON asks once");
@@ -666,7 +666,7 @@ int main(int argc, char **argv)
         CHECK(q.take_fm1_request() == 1, "another Tessera has it: a click asks to take it");
         CHECK(q.menu_shown(), "the menu stays open");
         // KEYS: the computer keyboard Tessera's (ON, the default) or the DAW's (OFF)
-        int ky = 46 + 10 + 5 * 34 + 2 * 18 + 22 + 17;   // (panel.cpp row_y(ROW_KEYS): the row's middle)
+        int ky = 46 + 10 + 5 * 32 + 2 * 18 + 22 + 17;   // (panel.cpp row_y(ROW_KEYS): the row's middle)
         CHECK(q.keys_on() && q.take_keys_request() == -1, "KEYS on to start, nothing asked");
         q.down(254, ky);   // OFF
         q.up(254, ky);
@@ -677,7 +677,7 @@ int main(int argc, char **argv)
         CHECK(q.keys_on() && q.take_keys_request() == 1, "KEYS ON asks for on");
         CHECK(q.key(0x2C, true) && (q.input.keys & 1u) && q.key(0x2C, false), "KEYS ON: Z plays again");
         // HOVER HELP: OFF to start; ON asks once
-        int hy = ky + 34;   // (row_y(ROW_HOVER)'s middle)
+        int hy = ky + 32;   // (row_y(ROW_HOVER)'s middle)
         CHECK(!q.hover_help() && q.take_hover_request() == -1, "HOVER HELP off to start, nothing asked");
         q.down(310, hy);   // ON
         q.up(310, hy);
@@ -688,7 +688,7 @@ int main(int argc, char **argv)
         // OUTPUTS: STEREO to start; MONO asks once (the ports change from the DAW's next load)
         // TRACK: its list (copy, paste, paste the sound, move up, down), each a request for the selected track; the
         // keys (Ctrl+C ..) the same; T1 can't move up
-        int ty = 46 + 10 + 9 * 34 + 2 * 18 + 22 + 17;   // (row_y(ROW_TRACK)'s middle)
+        int ty = 46 + 10 + 9 * 32 + 2 * 18 + 22 + 17;   // (row_y(ROW_TRACK)'s middle)
         CHECK(q.take_track_request().what == Panel::TR_NONE, "TRACK: nothing asked to start");
         q.down(100, ty), q.up(100, ty);   // (the row: its list)
         int ly0 = ty - 18 - 10 + 10;      // (the list's first row's top)
@@ -709,7 +709,7 @@ int main(int argc, char **argv)
               "Ctrl+V, Alt+Down, Ctrl+C: their requests");
         CHECK(!q.shortcut('X'), "Ctrl+X: not Cosmati's");
         q.down(100, 25), q.up(100, 25);
-        int oy = 46 + 10 + 10 * 34 + 2 * 18 + 22 + 17;   // (row_y(ROW_OUTS)'s middle)
+        int oy = 46 + 10 + 10 * 32 + 2 * 18 + 22 + 17;   // (row_y(ROW_OUTS)'s middle)
         CHECK(q.take_outs_request() == -1, "OUTPUTS: nothing asked to start");
         q.down(200, oy);   // MONO
         q.up(200, oy);
@@ -718,7 +718,7 @@ int main(int argc, char **argv)
         q.up(300, oy);
         CHECK(q.take_outs_request() == 0, "OUTPUTS STEREO asks for stereo");
         // CLOCK: OFF to start; PULSE and MIDI each on and off, OFF both off (MIDI greyed, still picked, in a DAW)
-        int cy = oy + 34;   // (row_y(ROW_CLOCK)'s middle)
+        int cy = oy + 32;   // (row_y(ROW_CLOCK)'s middle)
         CHECK(q.take_clock_request() == -1 && q.clock_bits() == 0, "CLOCK: OFF, nothing asked to start");
         q.down(300, cy);   // PULSE
         q.up(300, cy);
@@ -735,14 +735,25 @@ int main(int argc, char **argv)
         q.down(170, cy);   // OFF
         q.up(170, cy);
         CHECK(q.take_clock_request() == 0 && q.clock_bits() == 0, "CLOCK OFF: both off");
+        // SAMPLES (samples 2c): EMBED on and off (asked each time, the menu open), FOLDER... the folder picker
+        int smy = cy + 32;   // (row_y(ROW_SAMPLES)'s middle)
+        CHECK(q.embed_on() && q.take_embed_request() == -1, "SAMPLES: EMBED on, nothing asked to start");
+        q.down(185, smy), q.up(185, smy);
+        CHECK(!q.embed_on() && q.take_embed_request() == 0 && q.take_embed_request() == -1 && q.menu_shown(),
+              "EMBED off asks once, the menu open");
+        q.down(185, smy), q.up(185, smy);
+        CHECK(q.embed_on() && q.take_embed_request() == 1, "EMBED on again");
+        q.down(310, smy), q.up(310, smy);
+        CHECK(q.take_file_request() == Panel::FILE_FOLDER && !q.menu_shown(), "FOLDER... asks FILE_FOLDER, the menu shut");
+        q.down(100, 25), q.up(100, 25);   // (the menu again, for MANUAL)
         // MANUAL: a click asks the window to open the Cosmati manual's page, and shuts the menu
-        int my = 46 + 10 + 12 * 34 + 3 * 18 + 22 + 17;   // (row_y(ROW_MANUAL)'s middle)
+        int my = 46 + 10 + 13 * 32 + 3 * 18 + 22 + 17;   // (row_y(ROW_MANUAL)'s middle)
         q.down(100, my), q.up(100, my);
         CHECK(q.take_file_request() == Panel::FILE_MANUAL && !q.menu_shown(), "MANUAL asks FILE_MANUAL, the menu shut");
         CHECK(std::string(Panel::manual_url()).find("/cosmati/") != std::string::npos, "the manual's page is /cosmati/");
         q.down(100, 25), q.up(100, 25);   // (the menu again, for LISTEN)
         // LISTEN: < OFF >, the channel whose notes steer (listen.h)
-        int ly = 46 + 10 + 7 * 34 + 2 * 18 + 22 + 17;   // (row_y(ROW_LISTEN)'s middle)
+        int ly = 46 + 10 + 7 * 32 + 2 * 18 + 22 + 17;   // (row_y(ROW_LISTEN)'s middle)
         auto lclick = [&](int x) { q.down(x, ly), q.up(x, ly); return q.take_listen_request(); };
         CHECK(q.listen() == 0 && q.take_listen_request() == -1, "LISTEN OFF to start, nothing asked");
         CHECK(lclick(198) == -1, "< at OFF: nothing");
@@ -753,7 +764,7 @@ int main(int argc, char **argv)
         q.set_listen(16);
         CHECK(lclick(306) == -1 && q.listen() == 16, "> at 16: nothing");
         // SPLIT, the row under: 48 to start, < and > an octave, 12..108
-        int sy = ly + 34;   // (row_y(ROW_SPLIT)'s middle)
+        int sy = ly + 32;   // (row_y(ROW_SPLIT)'s middle)
         auto sclick = [&](int x) { q.down(x, sy), q.up(x, sy); return q.take_split_request(); };
         CHECK(q.split() == 48 && q.take_split_request() == -1, "SPLIT 48 to start, nothing asked");
         CHECK(sclick(198) == 36 && sclick(306) == 48 && sclick(306) == 60, "< 36, > 48, > 60");
@@ -1284,6 +1295,23 @@ int main(int argc, char **argv)
                         Panel::TrackRequest ur = z.take_track_request();
                         CHECK(ur.what == Panel::TR_UNDO_SAMPLES && ur.track == 2, "samples: ..clicked, asked (%d, T%d)", ur.what, ur.track + 1);
                         z.set_samples_undo(-1);
+                        // FIND MISSING... (samples 2c): the menu of a track with missing pads ends with it; a click asks
+                        // the folder picker (FILE_RELINK); under UNDO SAMPLES when both
+                        z.key(0x01, true), z.key(0x01, false);
+                        z.set_samples_missing(1u << 2);
+                        z.latch(tx, ty);
+                        CHECK(z.ctx_rows().size() == 11 && z.ctx_rows()[10] == "FIND MISSING...", "samples: T3's menu ends FIND MISSING...");
+                        z.take_file_request();
+                        z.down(tx + 20, ry(10)), z.up(tx + 20, ry(10));
+                        CHECK(z.take_file_request() == Panel::FILE_RELINK && z.take_track_request().what == Panel::TR_NONE,
+                              "samples: FIND MISSING... asks FILE_RELINK");
+                        z.key(0x01, true), z.key(0x01, false);
+                        z.set_samples_undo(2);
+                        z.latch(tx, ty);
+                        CHECK(z.ctx_rows().size() == 12 && z.ctx_rows()[10] == "UNDO SAMPLES" && z.ctx_rows()[11] == "FIND MISSING...",
+                              "samples: both, UNDO SAMPLES first");
+                        z.key(0x01, true), z.key(0x01, false);
+                        z.set_samples_undo(-1), z.set_samples_missing(0);
                         z.latch(tx, ty);
                     }
                     z.down(tx + 20, ry(9)), z.up(tx + 20, ry(9));

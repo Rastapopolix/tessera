@@ -75,6 +75,15 @@ struct GuiLink
     virtual std::string track_do(int what, int track) { (void)what; (void)track; return ""; }
     /* the track whose last sample drop can be undone (UNDO SAMPLES, track_do TR_UNDO_SAMPLES), -1 none */
     virtual int samples_undo() { return -1; }
+    /* samples 2c: the tracks (a bit each) with pads whose files were not found (FIND MISSING...); EMBED IN DAW PROJECT
+     * (the setting embed_samples, on unless set off) */
+    virtual uint32_t samples_missing() { return 0; }
+    virtual bool embed_on() { return true; }
+    virtual void embed_set(bool on) { (void)on; }
+    /* a folder picked for req (Panel::FILE_FOLDER: the sample folder; FILE_RELINK: the missing pads looked for in it);
+     * what to show under the keys */
+    virtual std::string folder_picked(int req, const std::string &path) { (void)req, (void)path; return ""; }
+    virtual std::string sample_folder_now() { return ""; }   // (where the folder picker starts)
     /* A / B (Panel::SnapState): what the instance has; a press (Panel::SNAP_*): what to show */
     virtual Panel::SnapState snap_state() { return {}; }
     virtual std::string snap_do(int what, int slot, int value) { (void)what, (void)slot, (void)value; return ""; }
@@ -281,6 +290,10 @@ inline void gui_gen_tick(Panel &panel, GuiLink *link)
     }
     panel.set_snaps(link->snap_state());
     panel.set_samples_undo(link->samples_undo());
+    panel.set_samples_missing(link->samples_missing());
+    if (int e = panel.take_embed_request(); e >= 0)   // (SAMPLES' EMBED)
+        link->embed_set(e == 1);
+    panel.set_embed(link->embed_on());
     Panel::TrackRequest t = panel.take_track_request();   // (TRACK: copy, paste, move)
     if (t.what != Panel::TR_NONE)
     {

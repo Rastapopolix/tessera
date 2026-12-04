@@ -285,6 +285,35 @@ class GuiWin32 : public Gui
         return true;
     }
 
+    // samples' folder picker (FILE_FOLDER, FILE_RELINK), over owner, from start: the folder picked, false if none
+    static bool folder_dialog_in(HWND owner, const std::string &start, const wchar_t *title, std::string &out)
+    {
+        bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE));
+        bool got = false;
+        IFileOpenDialog *d = nullptr;
+        if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&d))))
+        {
+            DWORD o = 0;
+            d->GetOptions(&o);
+            d->SetOptions(o | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+            d->SetTitle(title);
+            IShellItem *at = nullptr;
+            if (!start.empty() && SUCCEEDED(SHCreateItemFromParsingName(wide(start).c_str(), nullptr, IID_PPV_ARGS(&at))))
+                d->SetFolder(at), at->Release();
+            IShellItem *it = nullptr;
+            if (SUCCEEDED(d->Show(owner)) && SUCCEEDED(d->GetResult(&it)))
+            {
+                PWSTR w = nullptr;
+                if (SUCCEEDED(it->GetDisplayName(SIGDN_FILESYSPATH, &w)) && w)
+                    out = utf8(w), got = true, CoTaskMemFree(w);
+                it->Release();
+            }
+            d->Release();
+        }
+        if (com) CoUninitialize();
+        return got;
+    }
+
     // MIDI dragged off (panel FILE_MIDI_DRAG): the clip as a file, the shell's data object for it (CF_HDROP and the rest
     // a DAW or Explorer asks for), the system's drag until let go; the button let go after
     void drag_out()
@@ -346,6 +375,15 @@ class GuiWin32 : public Gui
         if (req == Panel::FILE_MIDI || req == Panel::FILE_MIDI_DRAG)   // (no dialog: the clip goes to Documents/Tessera/
         {                                                                // MIDI)
             panel.note(link->export_midi());
+            return;
+        }
+        if (req == Panel::FILE_FOLDER || req == Panel::FILE_RELINK)   // (samples: a folder)
+        {
+            std::string p;
+            if (folder_dialog_in(GetAncestor(wnd, GA_ROOT), link->sample_folder_now(),
+                                 req == Panel::FILE_FOLDER ? L"The sample folder" : L"Find the missing samples in", p))
+                panel.note(link->folder_picked(req, p));
+            InvalidateRect(wnd, nullptr, FALSE);
             return;
         }
         wchar_t path[MAX_PATH * 4] = {};
