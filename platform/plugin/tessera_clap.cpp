@@ -97,6 +97,8 @@ constexpr uint32_t CLOCK_PORT = 1 + NSTEMS;   // the port after TRACK 8: CLOCK (
 // CLOCK OUT (TESSERA's menu; setting "clock_out", the bits): MIDI clock in the standalone app, pulses on CLOCK
 enum : int { CLOCK_MIDI = 1, CLOCK_PULSE = 2 };
 
+static std::string upper(std::string s);   // (below: a name as the screen shows it)
+
 struct Tessera : GuiLink
 {
     clap_plugin_t plugin{};
