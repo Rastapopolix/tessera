@@ -82,6 +82,11 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
        TSP_LFORM = 73,                                /* .. and the long-form extras: SCENES FOLLOW, ENTRIES FADE CC, PIECE
                                                        * END NEXT, a spare (tessera.lf); only when one is set */
 #endif
+#if TESS_TNAMES
+       TSP_TNAME = 74,                                /* the tracks' names (tessera.tname): 8 tracks' of 8 bytes in every
+                                                       * build (a 4-track one's, the Daisy's, pads with 0 and reads its 4);
+                                                       * only when one is named. The FM-1 Synth build skips it */
+#endif
        TSP_PARTS };   /* (TSP_SUB: each track's SHAPE; none: EVEN;
                                               * TSP_MIDI: each track's MIDI OUT channel; none: AUTO; TSP_KEY: KEY LINK; none: OWN;
                                               * TSP_SEED: each track's SOURCE, then each one's KEEP; none: OFF, FREE;
@@ -235,6 +240,11 @@ _Static_assert(TSP_ARP == 64 && sizeof tessera.ar == 37u * TESSERA_TRACKS, "the 
 #endif
 #if TESS_CH_SQ
 _Static_assert(TSP_CHSQI == 62 && TESS_CH_SLEN * TESSERA_TRACKS <= 255u && CH_QMAX <= TESS_SQ_TYPE,
+               "the parts' numbers are stored: never renumbered");
+#endif
+#if TESS_TNAMES
+#define TSP_TNAME_LEN (8u * TESS_TNAME_LEN)               /* (8 tracks' in every build, as TSP_ARP_LEN) */
+_Static_assert(TSP_TNAME == 74 && sizeof tessera.tname == TESSERA_TRACKS * TESS_TNAME_LEN && TESSERA_TRACKS <= 8u,
                "the parts' numbers are stored: never renumbered");
 #endif
 #if TESS_GEN_FIT
@@ -718,6 +728,17 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
             tsp_byte(&w, tessera.lf[LF_FCC]);
             tsp_byte(&w, tessera.pl_end == PL_END_NEXT);
             tsp_byte(&w, 0);
+            tsp_end(&w);
+        }
+#endif
+#if TESS_TNAMES
+        for (t = 0; t < TESSERA_TRACKS && !tessera.tname[t][0]; t++)
+            ;
+        if (t < TESSERA_TRACKS) {                       /* (the tracks' names: only when one is named; older firmware and
+                                                         * the FM-1 Synth build skip it) */
+            tsp_begin(&w, TSP_TNAME, 1);
+            tsp_bytes(&w, tessera.tname, sizeof tessera.tname);
+            for (t = TESSERA_TRACKS * TESS_TNAME_LEN; t < TSP_TNAME_LEN; t++) tsp_byte(&w, 0);
             tsp_end(&w);
         }
 #endif
@@ -1227,6 +1248,9 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_SCENEX, 255u, 255u, 0, sizeof tessera.sc_ex + 1u},   /* (any byte: each clamped as read) */
     {TSP_LFORM, 255u, 255u, 0, 4u},                 /* (any byte: each clamped as read) */
 #endif
+#if TESS_TNAMES
+    {TSP_TNAME, 255u, 255u, 0, TSP_TNAME_LEN},      /* (any byte: tess_tname_set keeps the NAME screen's set) */
+#endif
 #if TESS_GEN_FIT
     {TSP_GFIT, TESS_GN_LANES, TESS_GN_RANGE, TESSERA_TRACKS, 2u * TESSERA_TRACKS},   /* (LANE 0..8; RANGE 0..3) */
 #endif
@@ -1579,6 +1603,16 @@ static void tsp_restore(const uint8_t *raw)
         tessera.lf[LF_FCC] = (uint8_t)(p[1] < FCC_N ? p[1] : 0u);
         if (p[2] == 1u) tessera.pl_end = PL_END_NEXT;
     }
+#endif
+#if TESS_TNAMES
+    memset(tessera.tname, 0, sizeof tessera.tname);    /* (the tracks' names; none saved: unnamed) */
+    if (tsp_seen.at[TSP_TNAME])
+        for (uint32_t k = 0; k < TESSERA_TRACKS; k++) {
+            char nb[TESS_TNAME_LEN + 1u];
+            memcpy(nb, raw + tsp_seen.at[TSP_TNAME] + k * TESS_TNAME_LEN, TESS_TNAME_LEN);
+            nb[TESS_TNAME_LEN] = 0;
+            (void)tess_tname_set(k, nb);
+        }
 #endif
     for (uint32_t k = 0; k < 2u; k++)                  /* (the CHAIN's KEY B / C; none saved: 0) */
         tessera.fc_key[k] = (int8_t)(tsp_seen.at[TSP_FKEY] ? (int32_t)raw[tsp_seen.at[TSP_FKEY] + k] - 12 : 0);

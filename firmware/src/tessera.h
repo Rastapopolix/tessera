@@ -416,6 +416,10 @@ typedef struct {
     uint8_t          lf[4];                      /* the long-form extras (LF_*): SCENES FOLLOW, ENTRIES FADE CC; the
                                                   * project's, TSP_LFORM (with PIECE END NEXT) */
 #endif
+#if TESS_TNAMES
+    char             tname[TESSERA_TRACKS][TESS_TNAME_LEN];   /* each track's name (core.h TESS_TNAMES): NUL padded, not
+                                                  * NUL ended at 8; all NUL unnamed. tess_tname, _set; TSP_TNAME */
+#endif
     /* ENERGY (energy.c; the ENERGY page), the project's, not a track's: its slow tide and its rests */
     uint8_t          en_arc;                     /* 0..100: how far the tide swings, 0 off */
     uint8_t          en_rests;                   /* 0..100: how often the notes rest, 0 off */
@@ -941,6 +945,12 @@ uint32_t tessera_step_serial(uint32_t tr, uint32_t *arg);   /* SERIAL's transfor
 void tessera_step_clear(uint32_t tr);                    /* the steps as written again (KNOB 4 CLEAR) */
 void tessera_sv_layer_knob(uint32_t k, int32_t s);       /* its page, OCT- held: KNOB 3 PAT GEN, 4 HOW */
 uint32_t tessera_step_keep(uint32_t tr);                 /* REC held: the changes become the steps; returns how many */
+#if TESS_TNAMES
+uint32_t tess_tname(uint32_t tr, char *b);                 /* track tr's name into b (TESS_TNAME_LEN + 1 bytes, NUL
+                                                            * ended; "" unnamed): its length */
+uint32_t tess_tname_set(uint32_t tr, const char *s);       /* sets it (tessera.c: kept to the NAME screen's set): 0
+                                                            * done, 1 no such track */
+#endif
 uint32_t tess_strum_at(uint32_t i);                        /* STRUM's detent i (0..TESS_STRUM_DETENTS) in ms */
 uint32_t tess_strum_detent(uint32_t ms);                   /* the detent at or below ms */
 void tessera_strum_knob(int32_t s);                        /* OCT- held on GEN in CHORD, KNOB 2: STRUM a detent */
