@@ -2251,6 +2251,8 @@ function makeMockDevice(opt = {}) {
     if (opt.v3 && cmd >= CMD.TRACK_PARAM) return null;
     if (opt.v5 && cmd >= CMD.SONG) return null;
     if (!st.uiCaps && cmd >= CMD.UI_STATE) return null;
+    if (opt.tm && ((cmd >= CMD.PRESET && cmd <= CMD.UP_ERASE && cmd !== CMD.PROJECT) || cmd === CMD.STATS)) return null;   /* (as editor.c's
+                                                     * ed_handle under TESSERA_MIDI_ONLY: no presets, names, samples or user bank) */
     const uiState = () => {
       const sig = JSON.stringify(st.favorites).split("").reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, st.filter);
       [st.uiCaps, st.palette, st.uiCaps & 2 ? st.font : 127, st.uiCaps & 4 ? st.monitor : 127, st.uiCaps & 8 ? st.filter : 127].forEach(b);
@@ -2805,6 +2807,8 @@ function makeMockDevice(opt = {}) {
 async function readDevicePreferences(rq, info, names, previous = null) {
   if (!info.uiCaps) return null;
   const state = parse[CMD.UI_STATE](await rq(req.uiState()));
+  if (info.tx) state.caps &= ~8;                    /* (Tessera MIDI: no presets, so no bank or favourites, though
+                                                     * its UI_STATE says caps 8: UP_LIST and FAV_GET go unanswered) */
   const palettes = previous ? previous.palettes : parse[CMD.UI_PALETTES](await rq(req.uiPalettes()));
   let favorites = previous ? previous.favorites : [], slots = previous ? previous.slots : null, nativeSlots=previous?.nativeSlots||{};
   if (state.caps & 8) {
