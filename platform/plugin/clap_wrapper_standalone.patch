@@ -1,3 +1,32 @@
+diff --git a/src/detail/standalone/macos/AppDelegate.mm b/src/detail/standalone/macos/AppDelegate.mm
+index caf651a..ac06769 100644
+--- a/src/detail/standalone/macos/AppDelegate.mm
++++ b/src/detail/standalone/macos/AppDelegate.mm
+@@ -808,6 +808,24 @@ static bool showingAudioError{false};
+   return true;
+ }
+ 
++// the plugin may ask first, on Cmd+Q, Quit in the menu or the window's close button (unsaved work: save, don't save,
++// or cancel, which stays); it asks once: after a yes the window's close and the quit it brings go through
++static bool pluginMayQuitNow()
++{
++  auto plugin = freeaudio::clap_wrapper::standalone::getMainPlugin();
++  return !plugin || freeaudio::clap_wrapper::standalone::pluginMayQuit(plugin->_plugin);
++}
++
++- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender
++{
++  return pluginMayQuitNow() ? NSTerminateNow : NSTerminateCancel;
++}
++
++- (BOOL)windowShouldClose:(NSWindow *)sender
++{
++  return pluginMayQuitNow();
++}
++
+ - (void)applicationWillTerminate:(NSNotification *)aNotification
+ {
+   LOGDETAIL("Application terminating");
 diff --git a/src/detail/standalone/midi_ring.h b/src/detail/standalone/midi_ring.h
 index 44d0167..e8f489e 100644
 --- a/src/detail/standalone/midi_ring.h
@@ -93,10 +122,32 @@ index df78dfc..6a7b5ec 100644
        memset(outputs[ch], 0, frameCount * sizeof(float));
      }
 diff --git a/src/detail/standalone/standalone_host.h b/src/detail/standalone/standalone_host.h
-index 5bba925..e274d39 100644
+index 5bba925..a6692d8 100644
 --- a/src/detail/standalone/standalone_host.h
 +++ b/src/detail/standalone/standalone_host.h
-@@ -206,6 +206,9 @@ struct StandaloneHost : Clap::IHost, AudioStreamCallback
+@@ -24,6 +24,21 @@
+ 
+ namespace freeaudio::clap_wrapper::standalone
+ {
++// Tessera's (clap_wrapper_standalone.patch): before the window closes or the app quits, the plugin may ask the user
++// about unsaved work (platform/plugin/quit_ext.h declares the same struct under the same id). false: stay open
++static const char TESSERA_STANDALONE_QUIT[] = "tessera.standalone-quit/1";
++struct tessera_standalone_quit
++{
++  bool(CLAP_ABI *may_quit)(const clap_plugin_t *plugin);
++  bool(CLAP_ABI *unsaved)(const clap_plugin_t *plugin);
++};
++inline bool pluginMayQuit(const clap_plugin_t *plugin)
++{
++  if (!plugin) return true;
++  auto *q = static_cast<const tessera_standalone_quit *>(plugin->get_extension(plugin, TESSERA_STANDALONE_QUIT));
++  return !q || !q->may_quit || q->may_quit(plugin);
++}
++
+ #if LIN && CLAP_WRAPPER_STANDALONE_X11
+ namespace linux_standalone
+ {
+@@ -206,6 +221,9 @@ struct StandaloneHost : Clap::IHost, AudioStreamCallback
    uint32_t numAudioInputs{0}, numAudioOutputs{0};
    std::vector<uint32_t> inputChannelByBus;
    std::vector<uint32_t> outputChannelByBus;
@@ -106,7 +157,7 @@ index 5bba925..e274d39 100644
    uint32_t mainInput{0}, mainOutput{0};
    uint32_t totalInputChannels{0}, totalOutputChannels{0};
    void setupAudioBusses(const clap_plugin_t *plugin,
-@@ -425,6 +428,11 @@ struct StandaloneHost : Clap::IHost, AudioStreamCallback
+@@ -425,6 +443,11 @@ struct StandaloneHost : Clap::IHost, AudioStreamCallback
    // output port: the audio thread queues it in outputEventPush() and a thread of its own
    // sends it, since a midi send is no call to make from the audio thread
    MidiRing<65536> midiFromAudio;
@@ -228,3 +279,16 @@ index 02a00f6..674e3c0 100644
  }
  
  void StandaloneHost::startMIDIThread()
+diff --git a/src/detail/standalone/windows/windows_standalone.cpp b/src/detail/standalone/windows/windows_standalone.cpp
+index b80d21f..c3a11d5 100644
+--- a/src/detail/standalone/windows/windows_standalone.cpp
++++ b/src/detail/standalone/windows/windows_standalone.cpp
+@@ -1930,6 +1930,8 @@ Plugin::Plugin(int nCmdShow) : showCommand{nCmdShow == SW_HIDE ? SW_SHOWNORMAL :
+   message.on(WM_CLOSE,
+              [this](Message msg)
+              {
++               // the plugin may ask first (unsaved work: save, don't save, or cancel, which stays)
++               if (plugin.clap && !pluginMayQuit(plugin.plugin)) return 0;
+                if (plugin.clap) hwnd.reset();
+ 
+                return 0;

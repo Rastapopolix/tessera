@@ -13,6 +13,7 @@
  * usage: tessera-session-test path/to/Cosmati.clap   (from the repository's top: demos/) */
 #include <clap/clap.h>
 #include <clap/ext/remote-controls.h>
+#include "quit_ext.h"
 #include <dlfcn.h>
 #include <string>
 
@@ -398,6 +399,33 @@ int main(int argc, char **argv)
         for (auto &x : c) x.close();
     }
     for (auto &x : b) x.close();
+
+    // ---- the standalone app's quit question (quit_ext.h): unsaved only once the music changes
+    {
+        Inst q;
+        CHECK(q.open(), "an instance for the quit question opens");
+        if (fails) return 1;
+        auto *qx = (const tessera_standalone_quit_t *)q.p->get_extension(q.p, TESSERA_STANDALONE_QUIT);
+        CHECK(qx && qx->may_quit && qx->unsaved, "the standalone's quit extension is there");
+        if (fails) return 1;
+        CHECK(!qx->unsaved(q.p), "a new project: nothing unsaved");
+        q.proc.transport = nullptr;   // (the standalone app: no DAW's transport, its own clock runs)
+        q.run(300, false);
+        CHECK(!qx->unsaved(q.p), "a new project left running: nothing unsaved");
+        q.proc.transport = &q.tr;
+        CHECK(q.load(demo) && !qx->unsaved(q.p), "STILL TIDE loaded: nothing unsaved");
+        q.run(1, false);
+        q.run(400, true);   // 4 s playing
+        q.run(1, false);
+        CHECK(!qx->unsaved(q.p), "STILL TIDE played for a while: nothing unsaved");
+        q.ev.param(level, 33);
+        q.run(1, false);
+        CHECK(qx->unsaved(q.p), "T1 LEVEL changed: unsaved");
+        CHECK(qx->may_quit(q.p) && qx->may_quit(q.p), "no standalone on this platform to ask: it may quit, and again");
+        std::vector<uint8_t> st = q.save();
+        CHECK(q.load(st) && !qx->unsaved(q.p), "its state put back (the last session): nothing unsaved");
+        q.close();
+    }
 
     // ---- MIDI in a DAW: ROUT, the setup kept in the project, MIDI OUT's channels, wildcards and restarts
     {
