@@ -12,7 +12,7 @@ the steps, what you expected and what happened).
 - 32 mods instead of 16, and no voice limit: any track can send full chords.
 - The 8-track features: the ATLAS genre banks, GEN LANE and RANGE, CHORD USER qualities, chord chops, FOLLOW KICK, ENTRIES across 8 tracks, DROP.
 - SLOPE (a rise and fall LFO) and Program Change in.
-- The buttons: FX opens ECHO, FEEL, VELOCITY, PITCH, NUDGE (the MIDI FX), CHANNELS, ROUTE, PROGRAM and MODULAR. MENU > MIDI SETUP opens DEVICES, MIDI OUT, MIDI IN, CLOCK, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW and CROW IN. EDIT opens VOICE (POLY or MONO, PRIO, ALLOC, MUTE). SAVE opens PROJECT; hold SAVE to quick-save. The sound and effect pages are gone.
+- The buttons: FX opens ECHO, FEEL, VELOCITY, PITCH, NUDGE (the MIDI FX), CHANNELS, ROUTE, PROGRAM and MODULAR. MENU > MIDI SETUP opens DEVICES, MIDI OUT, MIDI IN, CLOCK, AUDIO CLK, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW and CROW IN. EDIT opens VOICE (POLY or MONO, PRIO, ALLOC, MUTE). SAVE opens PROJECT; hold SAVE to quick-save. The sound and effect pages are gone.
 - Where a sound's name was, a track shows its MIDI channel (CH 3, or OFF); HOME shows what plays each track (STEP, TURING ..).
 - NOTES OUT (MIDI SETUP > CLOCK) is ALL: the sequencer's notes go out, not only the keys.
 
@@ -128,6 +128,14 @@ the steps, what you expected and what happened).
 - FLOURISH WHAT ECHO now repeats the flourish through the track's MIDI ECHO (or 3 dotted-1/8 repeats when ECHO is off).
 - A project using SCENES FOLLOW, FADE CC or the new mod sources opens on tm14, but without those; END NEXT plays as LOOP there.
 
+## New in tm16: a clock on the headphone jack (a test)
+- MENU > MIDI SETUP > AUDIO CLK (after CLOCK): clock pulses on the headphone jack while playing, for a Volca's or a Pocket Operator's SYNC IN or a modular's clock input.
+- KNOB 1 RATE: OFF, 1/4 (a pulse a beat), PO (two a beat: Volca and Pocket Operator sync), 1/16 or 24 (24 a beat). The pulses are on the left channel.
+- KNOB 2 RIGHT: RESET (a pulse on PLAY, for a reset input), CLOCK (the same pulses as the left) or OFF.
+- KNOB 3 WIDTH: each pulse 1 to 20 ms. KNOB 4 INV: the pulses negative, for an input that reacts to the other edge.
+- Turn the FM-1's volume all the way up. Its output is made for headphones, so some modular inputs may not see the pulses: tell us which work and which don't.
+- Not saved yet: AUDIO CLK is OFF each time the FM-1 starts.
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
@@ -143,6 +151,7 @@ the steps, what you expected and what happened).
 - Stop with chords, ECHO, STRUM and DOUBLE playing: nothing should hang.
 - Microtonal on a MONO track into a synth with the same bend range.
 - The click while recording, and USB audio from a computer or iPad together with MIDI.
+- AUDIO CLK into a Volca, a Pocket Operator or a modular clock input: which RATE, WIDTH and volume work, and which inputs don't see it.
 - NUDGE against your other gear, and MIDI SETUP > LOOPBACK: send us its figures.
 - Drum lanes into a drum machine: a lane on its own note and channel, polymeter lengths, EUCL; ATLAS on tracks 5 to 8 with a channel a drum; an extra pad (X1) on a crash recorded from MIDI IN.
 - Six-note chords and channel SPREAD into a polysynth with a voice per channel.
