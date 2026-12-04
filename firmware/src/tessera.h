@@ -448,6 +448,9 @@ typedef struct {
 #if TESSERA_TRACKS > 4
     uint16_t         et_grid[3];                 /* the arrangement grid (an 8-track build's): FORM letter A, B, C's
                                                   * cells, 2 bits a track (ET_G_*, entries.c); 0 every one AUTO */
+    uint8_t          et_parts[3][TESSERA_TRACKS];   /* the drum-part mutes (an 8-track build's): in FORM letter A, B,
+                                                  * C, a drum or ATLAS track's lanes out (bit l: lane l, eng_drum.c
+                                                  * DRUM_LANE_NOTE; an ATLAS part: its note's lane); 0 all play. TSP_EPART */
 #endif
 #if TESS_FLOURISH
     /* FLOURISH (an 8-track build's; seq_sub.c fl_step; the record's TSP_FLOUR): each track's move at the end of a run of
@@ -594,6 +597,16 @@ uint32_t dub_drop_column(void);                     /* the grid's DROP column: t
 uint32_t mute_waiting(void);                        /* the mute keys waiting for their line (blinking) */
 uint32_t mute_wait_part(uint32_t w);                /* how much of that wait has gone, in w parts */
 uint32_t tessera_entries_get(uint32_t *warn, uint8_t role[4]);   /* the tracks out, those about to change, the roles */
+#if TESSERA_TRACKS > 4
+/* ENTRIES' drum-part mutes (entries.c): track tr's parts to pick (an ATLAS track's 4: KICK SNARE HAT PART 4; a drum
+ * track's 8 lanes; 0 neither), part i's name, out in letter s (0 A, 1 B, 2 C), toggled (its new state, 1 out), and
+ * letter s's out parts as a bit each */
+uint32_t entries_parts_n(uint32_t tr);
+const char *entries_part_name(uint32_t tr, uint32_t i);
+int entries_part_out(uint32_t s, uint32_t tr, uint32_t i);
+int entries_part_toggle(uint32_t s, uint32_t tr, uint32_t i);
+uint32_t entries_parts_mask(uint32_t s, uint32_t tr);
+#endif
 void tessera_entries_knob(uint32_t k, int32_t s, int layer);   /* the ENTRIES page: KNOB k turned s (layer: OCT+ held) */
 void planner_play(void);                            /* seq.c, PLAY: the planned piece from the top (planner.c) */
 int tessera_piece_get(uint32_t *x, uint32_t *left); /* the piece: where (Q16), seconds left; 1 while planned */

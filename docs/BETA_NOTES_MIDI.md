@@ -141,6 +141,13 @@ the steps, what you expected and what happened).
 - Turn the FM-1's volume all the way up. Its output is made for headphones, so some modular inputs may not see the pulses: tell us which work and which don't.
 - Not saved yet: AUDIO CLK is OFF each time the FM-1 starts.
 
+## New: drum parts per section (dub mutes)
+- ENTRIES can now leave parts of a drum track out in a FORM section: drop the kick and snare in B and only the hat plays on, or keep a lone rim in C.
+- Hold OCT- on ENTRIES with an ATLAS or drum track selected. White keys 9, 10 and 11 pick section A, B or C. White keys 1 to 4 take KICK, SNARE, HAT and PART 4 out or back in (a drum track: white keys 1 to 8, its lanes). The screen says which, e.g. "B: KICK OUT".
+- The cells under KNOB 2 to 4 show the parts out there (-KS: kick and snare out); on the grid a cell with parts out has its top right corner cut.
+- The parts change on the section's line, as STYLE CUT does. SOLO hears every part. Every part on: nothing changes.
+- Saved with the project. Older betas and Tessera Synth open such a project with every part playing.
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.

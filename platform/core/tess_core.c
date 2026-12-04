@@ -460,6 +460,12 @@ static void core_egrid(int32_t row, uint32_t action, int32_t n)
         ui.force = 1;
         return;
     }
+    if (action == TESS_ZA_PART) {                     /* (a cell's menu: a drum part out there, or back in) */
+        if (row < 0 || (row & 0x100) || s >= ET_G_SECS || tr >= TESSERA_TRACKS || (uint32_t)n >= entries_parts_n(tr)) return;
+        ui_say(entries_part_name(tr, (uint32_t)n), entries_part_toggle(s, tr, (uint32_t)n) ? " OUT" : " IN");
+        ui.force = 1;
+        return;
+    }
     if (action == TESS_ZA_DOUBLE) action = TESS_ZA_CLICK;   /* (quick clicks: each one the next) */
     if (row < 0 || (action != TESS_ZA_CLICK && action != TESS_ZA_HELP)) return;
     if (row & 0x100) s = (uint32_t)row & 0xFFu, tr = 0;
@@ -1948,6 +1954,22 @@ void tess_core_tracks_view(tess_tracks_t *v, uint32_t w, uint32_t h)
     (void)w, (void)h;
     v->w = v->h = 0;
     v->zone_count = 0;
+#endif
+}
+uint32_t tess_core_egrid_parts(int32_t row, const char **names, uint8_t *out, uint32_t max)
+{
+#if TESSERA_TRACKS > 4
+    uint32_t s = (uint32_t)(row & 0xFF) / 16u, tr = (uint32_t)row & 15u, n, i;
+    if (row < 0 || (row & 0x100) || s >= ET_G_SECS || tr >= TESSERA_TRACKS) return 0;
+    n = entries_parts_n(tr);
+    for (i = 0; i < n && i < max; i++) {
+        if (names) names[i] = entries_part_name(tr, i);
+        if (out) out[i] = (uint8_t)entries_part_out(s, tr, i);
+    }
+    return n;
+#else
+    (void)row, (void)names, (void)out, (void)max;
+    return 0;
 #endif
 }
 const char *tess_core_dub_form(uint32_t n)

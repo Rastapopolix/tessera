@@ -1790,8 +1790,9 @@ bool Panel::latch(int x, int y)
         ctx_open(CTX_VALUE, x, y);
         return true;
     }
-    if (zi >= 0 && zones[zi].kind == TESS_ZONE_EGRID && zones[zi].row >= 0 && (zones[zi].row & 0x100))
-    {   // ENTRIES grid's letter head (8 tracks): AUTO, DROP THIS SECTION, the dub FORMs (only here, not on a click)
+    if (zi >= 0 && zones[zi].kind == TESS_ZONE_EGRID && zones[zi].row >= 0 && ((zones[zi].row & 0x100) || zones[zi].vrole > 0))
+    {   // ENTRIES grid's letter head (8 tracks): AUTO, DROP THIS SECTION, the dub FORMs (only here, not on a click); a
+        // drum or ATLAS track's cell: AUTO, its parts out or in there
         ctx_zone = zones[zi];
         ctx_open(CTX_GRID, x, y);
         return true;
@@ -3053,6 +3054,18 @@ void Panel::ctx_open(int kind, int x, int y)
     ctx_key.clear();
     if (kind == CTX_VALUE)
         for (int i = 0; i < (int)(sizeof VAL / sizeof *VAL); i++) ctx_row.push_back(VAL[i]), ctx_key.push_back(VAL_KEY[i]);
+    else if (kind == CTX_GRID && !(ctx_zone.row & 0x100))
+    {   // (a drum or ATLAS track's cell: AUTO, then each part, "(OUT)" when out there; a click turns it; entries.c)
+        static const char *const ATLAS[4] = {"KICK", "SNARE", "HAT", "PART 4"};   // (entries.c entries_part_name)
+        static const char *const LANE[8] = {"KICK", "SNARE", "CLAP", "HATCL", "HATOP", "TOM", "RIM", "BELL"};
+        const int n = ctx_zone.vrole == 4 ? 4 : ctx_zone.vrole == 8 ? 8 : 0;   // (the zone's: its parts, those out)
+        const unsigned out = (uint8_t)ctx_zone.role;
+        char t[24];
+        std::snprintf(t, sizeof t, "T%d SECTION %c", (ctx_zone.row & 15) + 1, 'A' + (ctx_zone.row & 0xFF) / 16);
+        ctx_row.push_back(t);
+        ctx_row.push_back("AUTO");
+        for (int i = 0; i < n; i++) ctx_row.push_back(std::string(n == 4 ? ATLAS[i] : LANE[i]) + (out >> i & 1 ? "  (OUT)" : ""));
+    }
     else if (kind == CTX_GRID)
     {
         char t[24];
@@ -3099,7 +3112,8 @@ void Panel::ctx_open(int kind, int x, int y)
     }
     // (J2) the groups: HELP DEFAULT | COPY PASTE | RANDOM TYPE LOCK | DICE PUT BACK; T3 | SOUNDS | COPY PASTE PASTE SOUND
     // | MOVE UP MOVE DOWN | MUTATE PUT BACK; SECTION A | AUTO | DROP THIS SECTION | the PIECE forms
-    ctx_sep = kind == CTX_VALUE ? std::vector<int>{1, 3, 6} : kind == CTX_GRID ? std::vector<int>{0, 1, 2}
+    ctx_sep = kind == CTX_VALUE ? std::vector<int>{1, 3, 6} : kind == CTX_GRID && !(ctx_zone.row & 0x100) ? std::vector<int>{0, 1}
+            : kind == CTX_GRID ? std::vector<int>{0, 1, 2}
                                                                                : std::vector<int>{0, 1, 4, 6, 8};   // (J12: PROPERTIES... a group of its own)
     if (kind == CTX_TRACK && ctx_row.size() > 10) ctx_sep.push_back(9);   // (UNDO SAMPLES, FIND MISSING...: their own too)
     drop_on = drop_req = false;   // (a word value's list: shut)
@@ -3171,6 +3185,8 @@ void Panel::ctx_do(int r)
     }
     else if (ctx_kind == CTX_GRID && r == 1)
         zone_act(ctx_zone, TESS_ZA_HELP, 0);   // (AUTO: the column, as a right-click on the head did)
+    else if (ctx_kind == CTX_GRID && r >= 2 && !(ctx_zone.row & 0x100))
+        zone_act(ctx_zone, TESS_ZA_PART, r - 2);   // (a cell's: its drum part n out there, or back in)
     else if (ctx_kind == CTX_GRID && r >= 2)
         zone_act(ctx_zone, TESS_ZA_DUB, r - 2);   // (0 DROP THIS SECTION, 1.. a dub FORM for the piece)
     else if (ctx_kind == CTX_TRACK && r == 1)   // SOUNDS...: that track's sounds in the browser
