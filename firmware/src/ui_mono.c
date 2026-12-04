@@ -3886,6 +3886,23 @@ static void mo_word(char *d, const char *s, uint32_t which)   /* s's first or se
     w[k] = 0;
     mo_abbr(d, w);
 }
+#if TESS_TNAMES
+/* a named track's two lines on HOME (in place of "CH" / "3"): its two words, 4 letters each; one word: its first 4, then
+ * the next 4. 0 unnamed */
+static int mo_tname_lines(uint32_t k, char *a, char *b)
+{
+    char nm[TESS_TNAME_LEN + 1u];
+    uint32_t n = tess_tname(k, nm), sp = 0, i;
+    if (!n) return 0;
+    while (sp < n && nm[sp] != ' ') sp++;
+    for (i = 0; i < 4u && i < sp; i++) a[i] = nm[i];
+    a[i] = 0;
+    sp = sp < n ? sp + 1u : 4u < n ? 4u : n;           /* (the second word; one word: its letters past 4) */
+    for (i = 0; i < 4u && sp + i < n && nm[sp + i] != ' '; i++) b[i] = nm[sp + i];
+    b[i] = 0;
+    return 1;
+}
+#endif
 static void mo_stage_col(uint32_t k, int top)
 {
     const track_t *t = &trk[k];
@@ -3919,8 +3936,10 @@ static void mo_stage_col(uint32_t k, int top)
         } else {
             mo_textc(a, cx, 13, ink);
         }
-        mo_word(a, nm, 0);
-        mo_word(b, nm, 1);
+#if TESS_TNAMES
+        if (!mo_tname_lines(k, a, b))                   /* (named: its name's two words) */
+#endif
+        mo_word(a, nm, 0), mo_word(b, nm, 1);
         mo_textc(a, cx, 23, ink);
         mo_textc(b, cx, 31, ink);
     }
@@ -4197,6 +4216,9 @@ static uint32_t mo_stage_signature(void)
         h = (h ^ t->pattern ^ (uint32_t)t->pattern_next << 4 ^ (uint32_t)t->p[P_MUTE] << 8 ^ (uint32_t)t->eng_req << 12 ^
              entry_cat(src, kk) << 20) * 16777619u;
     }
+#if TESS_TNAMES
+    h = fnv(h, tessera.tname, sizeof tessera.tname);   /* (the tracks' names) */
+#endif
     h = (h ^ song.sel ^ (uint32_t)song.rec << 4 ^ (uint32_t)song.playing << 8 ^ (uint32_t)song.g[G_BPM] << 12) * 16777619u;
     h = (h ^ stage.out ^ (uint32_t)(ui.bpm_t != 0) << 1 ^ (uint32_t)ui.hot_col << 2) * 16777619u;
 #if TESSERA_MIDI_ONLY
@@ -4222,7 +4244,7 @@ static uint32_t mo_all_lit(uint32_t k)                  /* (the track sounds now
 {
     return tm_act_t[k] || (tm_held[k][0] | tm_held[k][1] | tm_held[k][2] | tm_held[k][3]) != 0u;
 }
-static void mo_all_name(uint32_t k, char *b)            /* the name shown: the device the track plays, else "" */
+static void mo_all_dev(uint32_t k, char *b)             /* the device the track plays, else "" */
 {
     uint32_t port = tessera.rt[k].port;
     b[0] = 0;
@@ -4239,12 +4261,13 @@ static void mo_stage_all(void)
         uint16_t ink = mute ? mo_tdim(k) : MO_TRK(k), fg = on ? MO_BG : ink;
         if (on) mo_fill(0, y - 2, 120, 11, ink);
         b[0] = (char)('1' + k), b[1] = 0;
-        mo_text(b, 2, y, fg);
-        mo_all_name(k, b);
-        if (b[0]) mo_text(b, 10, y, fg);
-        else mo_hl(10, y + 3, 5, on ? MO_BG : MO_DIM);
+        mo_text(b, 1, y, fg);
+        if (tess_tname(k, b)) mo_text(b, 9, y, fg);     /* (its name, 8 letters clear of the mode; unnamed: its device
+                                                         * dim, else a dash) */
+        else if (mo_all_dev(k, b), b[0]) mo_text(b, 9, y, on ? MO_BG : MO_DIM);
+        else mo_hl(9, y + 3, 5, on ? MO_BG : MO_DIM);
         mo_abbr(c, TX_N_MODE[tessera.mode[k] % TESS_ENG_COUNT]);
-        mo_text(c, 60, y, fg);
+        mo_text(c, 59, y, fg);
         if (ch == MIDI_OUT_NONE) str_cpy(b, "--", sizeof b);
         else fmt_int(b, (int32_t)ch + 1);
         mo_textr(b, 97, y, fg);
@@ -4283,10 +4306,12 @@ static void mo_stage_all(void)
     str_cpy(b + str_len(b), " ", 2);
     sound_name(TSEL, b + str_len(b));
     mo_text(b, 2, 103, MO_TRK(sel));
-    mo_all_name(sel, b);
+    mo_all_dev(sel, b);
     if (!b[0]) str_cpy(b, "ALL", sizeof b);
     str_cpy(b + str_len(b), TSEL->p[P_VOICE] == V_POLY ? " POLY" : " MONO", 6);
     mo_text(b, 2, 112, MO_DIM);
+    if (2 + mo_tw(b) + 6 <= 118 - mo_tw("OK NAME"))    /* (OCT+: the NAME screen for it; where it fits) */
+        mo_textr("OK NAME", 118, 112, MO_DIM);
 }
 static uint32_t mo_all_sig(void)                        /* (ALL: what its rows show that HOME's columns don't) */
 {
@@ -4294,7 +4319,7 @@ static uint32_t mo_all_sig(void)                        /* (ALL: what its rows s
     if (!tm_all) return 0;
     for (k = 0; k < TESSERA_TRACKS; k++)
         h = (h * 31u) ^ tessera.mode[k] ^ midi_out_channel(&trk[k]) << 4 ^ tessera.rt[k].port << 9 ^ mo_all_lit(k) << 12;
-    return h * 16777619u;
+    return fnv(h, tessera.tname, sizeof tessera.tname) * 16777619u;   /* (and the names) */
 }
 #endif
 static void mono_stage(void)

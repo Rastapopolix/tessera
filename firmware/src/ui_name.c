@@ -19,8 +19,10 @@
  *                before the cursor; held: repeats, as the arrows do), D# ABC / 123.
  *   KNOB 1       the cursor; KNOB 2 the character at the cursor (SPACE A..Z 0..9 - . _ / # +; at the end: a new one).
  *   LEDs         every key that types or edits is lit; the key whose letters are being cycled blinks.
- * Spaces at either end are dropped when it is written; an empty name: USER the automatic one, PROJECT none. */
-enum { NK_NONE, NK_USER_SAVE, NK_USER_RENAME, NK_PROJ_SAVE, NK_PROJ_RENAME };
+ * Spaces at either end are dropped when it is written; an empty name: USER the automatic one, PROJECT none.
+ * A track's name (TESS_TNAMES: Tessera MIDI's ALL, OCT+): NK_TRACK, at most TESS_TNAME_LEN, written at once (into the
+ * project, not the flash: playing too); empty: unnamed. */
+enum { NK_NONE, NK_USER_SAVE, NK_USER_RENAME, NK_PROJ_SAVE, NK_PROJ_RENAME, NK_TRACK };
 #define NM_LEN 12u
 #define NM_TAP_MS 800u                                 /* multi-tap: the next letter within this */
 #define NM_REP_MS 450u                                 /* a held arrow / DELETE repeats after this, */
@@ -47,6 +49,9 @@ static struct {
 static uint32_t name_limit(void)
 {
     if((nm.kind==NK_USER_SAVE || nm.kind==NK_USER_RENAME) && native_limit(TSEL->eng_req))return 10u;   /* (FM6's) */
+#if TESS_TNAMES
+    if (nm.kind == NK_TRACK) return TESS_TNAME_LEN;
+#endif
     return NM_LEN;
 }
 static int name_on(void) { return nm.kind != NK_NONE; }
@@ -115,7 +120,14 @@ static void name_open(uint32_t kind, uint32_t slot)
         }
         else
             str_cpy(b, nm.ph, sizeof b);
-    } else {
+    }
+#if TESS_TNAMES
+    else if (kind == NK_TRACK) {                       /* (a track's: its name; none: "", unnamed) */
+        nm.ph[0] = 0;
+        tess_tname(slot, b);
+    }
+#endif
+    else {
         str_cpy(nm.ph, "PROJECT A", sizeof nm.ph);
         nm.ph[8] = (char)('A' + (slot & 3u));
         if (kind == NK_PROJ_RENAME)
@@ -281,6 +293,13 @@ static void name_ok(void)
         a++;
     for (z -= a, b[z] = 0; z--;)
         b[z] = nm.s[a + z];
+#if TESS_TNAMES
+    if (nm.kind == NK_TRACK) {                         /* (the project's, not the flash: playing too) */
+        tess_tname_set(nm.slot, b);
+        name_close();
+        return;
+    }
+#endif
     if (transport_busy()) {
         ui_message("STOP TO SAVE");
         return;
@@ -360,7 +379,9 @@ static uint32_t name_leds(void)
 static void nm_title(char *b)
 {
     str_cpy(b, nm.kind == NK_USER_SAVE || nm.kind == NK_PROJ_SAVE ? "SAVE " : "NAME ", 8);
-    if (nm.kind <= NK_USER_RENAME)
+    if (nm.kind == NK_TRACK)                           /* "NAME T3" */
+        b[5] = 'T', b[6] = (char)('1' + nm.slot), b[7] = 0;
+    else if (nm.kind <= NK_USER_RENAME)
         user_label(b + 5, nm.slot);
     else
         str_cpy(b + 5, nm.ph, 12);                     /* "PROJECT A" */
@@ -374,7 +395,7 @@ static void mo_naming(uint32_t empty, uint32_t n)
 {
     char b[24], c[2] = {0, 0};
     uint32_t i, s, first = nm.cur > 8u ? nm.cur - 8u : 0u, at = 0, len = sizeof NM_SET - 1u;
-    int ok = !transport_busy();
+    int ok = !transport_busy() || nm.kind == NK_TRACK;   /* (a track's name: written playing too) */
     char ch = !empty && nm.cur < nm.len ? nm.s[nm.cur] : ' ';
     while (at < len && NM_SET[at] != ch) at++;
     if (at >= len) at = 0;

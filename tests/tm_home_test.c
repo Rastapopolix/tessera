@@ -417,6 +417,86 @@ static void all_test(void)
     tm_all = 0;
 }
 
+/* the tracks' names (TESS_TNAMES): OK on ALL names the selected track (NAME, written playing too), OCT- cancels; ALL's
+ * row and HOME's two lines show it, the reader says it; kept to the NAME set; saved with the project (TSP_TNAME), a
+ * project without it loads unnamed; NEW clears. Pictures to TM_HOME_PPM: all_names, home_names, name_track */
+static int name_is(uint32_t k, const char *s)
+{
+    char b[TESS_TNAME_LEN + 1u];
+    tess_tname(k, b);
+    if (strcmp(b, s)) printf("  T%u's name: \"%s\", not \"%s\"\n", k + 1u, b, s);
+    return !strcmp(b, s);
+}
+static void names_test(void)
+{
+    char a[8], b[8];
+    uint32_t k;
+    ui_power_on();
+    reader(ANN_HELLO);
+    for (k = 0; k < 8u && !tessera.tname[k][0]; k++) ;
+    mcheck("a new project: no track named", k == 8u);
+    press(B_HOME); press(B_HOME);
+    turn(EN_PRESET, -1); turn(EN_PRESET, -1);
+    mcheck("ALL, T3 selected", tm_all && song.sel == 2);
+    press(B_OCTUP);
+    frame();
+    mcheck("OK (OCT+) on ALL: NAME for T3, empty, still open after the release", name_on() && nm.kind == NK_TRACK &&
+           nm.slot == 2 && nm.len == 0);
+    {
+        char t[16];
+        nm_title(t);
+        mcheck("  its title: NAME T3, at most 8", !strcmp(t, "NAME T3") && name_limit() == 8u);
+    }
+    shot("name_track");
+    str_cpy(nm.s, "BASSLINE", sizeof nm.s);
+    nm.len = nm.cur = 8;
+    mcheck("  full at 8: one more refused", !nm_insert('X') && nm.len == 8);
+    song.playing = 1;                                  /* (not a flash write: OK writes it while playing) */
+    press(B_OCTUP);
+    song.playing = 0;
+    mcheck("  OCT+ while playing: written, NAME closed, ALL again", !name_on() && tm_all && name_is(2, "BASSLINE"));
+    said_clear();
+    turn(EN_PRESET, 1); turn(EN_PRESET, -1);
+    settle();
+    mcheck("  said: T3 BASSLINE", said("T3 BASSLINE"));
+    press(B_OCTUP);
+    frame();
+    mcheck("OK again: NAME prefilled with BASSLINE", name_on() && nm.len == 8 && !strcmp(nm.s, "BASSLINE"));
+    nm.s[0] = 'X';
+    press(B_OCTDN);
+    mcheck("  OCT- cancels: the name as it was", !name_on() && tm_all && name_is(2, "BASSLINE"));
+    tess_tname_set(6, "cv lfo");
+    tess_tname_set(0, "  kick drum!x ");
+    mcheck("set: capitals, the NAME set, the ends' spaces dropped, 8 at most", name_is(6, "CV LFO") && name_is(0, "KICK DRU"));
+    tess_tname_set(1, "KICKS");
+    mcheck("HOME's two lines: BASS / LINE, CV / LFO, KICK / S, unnamed none",
+           mo_tname_lines(2, a, b) && !strcmp(a, "BASS") && !strcmp(b, "LINE") &&
+           mo_tname_lines(6, a, b) && !strcmp(a, "CV") && !strcmp(b, "LFO") &&
+           mo_tname_lines(1, a, b) && !strcmp(a, "KICK") && !strcmp(b, "S") && !mo_tname_lines(3, a, b));
+    ui.force = 1;
+    for (k = 0; k < 3u; k++) frame();
+    shot("all_names");
+    press(B_OCTDN);
+    ui.force = 1;
+    for (k = 0; k < 3u; k++) frame();
+    shot("home_names");
+    mcheck("HOME 1-4 drawn with names", ui.home && !tm_all);
+    project_save(1);
+    tess_tname_set(2, ""), tess_tname_set(6, "OTHER");
+    project_load(1);
+    mcheck("saved and loaded: the names back (T1 T2 T3 T7), T4 unnamed", name_is(0, "KICK DRU") && name_is(1, "KICKS") &&
+           name_is(2, "BASSLINE") && name_is(6, "CV LFO") && name_is(3, ""));
+    for (k = 0; k < 8u; k++) tess_tname_set(k, "");
+    project_save(2);
+    project_load(1);
+    project_load(2);
+    mcheck("a project saved with none: every track unnamed after the named one", name_is(0, "") && name_is(2, "") &&
+           name_is(6, ""));
+    project_load(1);
+    tessera_reset();
+    mcheck("NEW (tessera_reset): unnamed", name_is(2, "") && name_is(6, ""));
+}
+
 int main(void)
 {
     home_tap_test();
@@ -425,6 +505,7 @@ int main(void)
     slots_test();
     activity_test();
     all_test();
+    names_test();
     printf("%s\n", mfails ? "TM HOME TEST FAILED" : "tm home test passed");
     return mfails != 0;
 }

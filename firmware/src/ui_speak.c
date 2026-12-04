@@ -598,6 +598,9 @@ static void sp_screen(void)
         sp_add(". T");
         b[0] = (char)('1' + song.sel % NTRK);
         b[1] = 0;
+#if TESS_TNAMES
+        if (tess_tname(song.sel % NTRK, b + 2)) b[1] = ' ';   /* (its name after its number) */
+#endif
         sp_add(b);
     }
     if (!ui.home && cur_page()->graph == GR_SONG) {    /* SONG: how long it is */
@@ -674,7 +677,12 @@ static void sp_screen(void)
 #endif
             b[0] = (char)('1' + k);
             b[1] = ' ';
+#if TESS_TNAMES
+            if (tess_tname(k, b + 2)) str_cpy(b + str_len(b), " ", 2);   /* (its name, then its channel) */
+            str_cpy(b + str_len(b), nm, sizeof b - str_len(b));
+#else
             str_cpy(b + 2, nm, sizeof b - 2u);
+#endif
             sp_add(b);
         }
 }
