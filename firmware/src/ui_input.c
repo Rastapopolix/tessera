@@ -2272,6 +2272,33 @@ static void sc_keys(uint32_t pressed)
 #else
 #define sc_keys(p) ((void)(p))
 #endif
+#if TESSERA_MIDI_ONLY
+static void ep_keys(uint32_t pressed)
+{
+    for (uint32_t k = 0; k < 27u; k++) {
+        uint32_t n = key_place(k), tr = song.sel;
+        char m[24];
+        if (!(pressed >> k & 1u) || key_black(k)) continue;
+        oct_eat |= 1u;                                  /* (its release is no OCT-) */
+        m[0] = (char)('A' + ep_let % 3u), m[1] = ':', m[2] = ' ', m[3] = 0;
+        if (n >= 8u && n < 11u) {                       /* (white 9, 10, 11: the letter the keys set) */
+            ep_let = (uint8_t)(n - 8u);
+            str_cpy(m, "PARTS IN A", sizeof m);
+            m[9] = (char)('A' + ep_let);
+        } else if (n < entries_parts_n(tr)) {
+            int out = entries_part_toggle(ep_let % 3u, tr, n);
+            str_cpy(m + 3, entries_part_name(tr, n), sizeof m - 3);
+            str_cpy(m + str_len(m), out ? " OUT" : " IN", sizeof m - str_len(m));
+        } else {
+            continue;
+        }
+        ui_message(m);
+        ui.force = 1;
+    }
+}
+#else
+#define ep_keys(p) ((void)(p))
+#endif
 static void grids_part4_keys(uint32_t pressed)
 {
     for (uint32_t k = 0; k < 27u; k++) {
@@ -2994,6 +3021,9 @@ static void ui_input(void)
         seq_midi_events(0);
     } else if (ch_user_entry_on()) {                   /* CHORD USER, OCT- held: its chords */
         chord_user_keys(notes);
+        seq_midi_events(0);
+    } else if (ep_keys_on()) {                         /* ENTRIES, OCT- held, a drum track: its parts out per letter */
+        ep_keys(notes);
         seq_midi_events(0);
     } else if (gr_layer_on()) {                        /* GRIDS, OCT- held: the fourth part's sound */
         grids_part4_keys(notes);

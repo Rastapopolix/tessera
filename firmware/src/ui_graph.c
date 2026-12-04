@@ -156,6 +156,15 @@ static int entries_layer_on(void)
 {
     return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_ENTRIES && oct_dn_only();
 }
+#if TESSERA_MIDI_ONLY
+/* .. and a drum or ATLAS track selected: the white keys its drum-part mutes (entries.c): white key 1..4 (ATLAS: KICK,
+ * SNARE, HAT, PART 4) or 1..8 (a drum track's lanes) out or back in, in the letter white key 9, 10, 11 picked (A, B, C;
+ * ep_let, a cursor, never saved) */
+static uint8_t ep_let;
+static int ep_keys_on(void) { return entries_layer_on() && song.sel < TESSERA_TRACKS && entries_parts_n(song.sel); }
+#else
+#define ep_keys_on() 0
+#endif
 /* the PIECE page, SHAPE USER, with OCT- held (the key grammar, M3): KNOB 1 picks one of USER's eight points (pl_pt: a
  * cursor, never saved), KNOB 2 sets its level (planner.c); the arc stays in view, the point picked marked on it */
 static uint8_t pl_pt;

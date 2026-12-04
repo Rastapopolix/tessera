@@ -944,6 +944,38 @@ static void egrid()   // ENTRIES' arrangement grid (8 tracks): a cell a track an
               !std::strcmp(v.zones[find("T8 SECTION C", TESS_ZONE_EGRID)].value, "FADE") &&
               !std::strcmp(v.zones[find("T2 SECTION B", TESS_ZONE_EGRID)].value, "AUTO"),
           "the project keeps the grid");
+    {   // (dub mutes 1: a drum or ATLAS track's cell, its parts: the menu's list, PART turns one, the picture marks it)
+        int j = find("T3 SECTION B", TESS_ZONE_EGRID);
+        int32_t m0 = tess_core_param_get(0x200, 2);
+        const char *nm[8];
+        uint8_t out[8] = {0};
+        CHECK(j >= 0 && !tess_core_egrid_parts(v.zones[j].row, nm, out, 8), "a melodic track's cell: no parts");
+        tess_core_param_set(0x200, 2, 5);   // (T3 ATLAS: PID_TESS(TX_MODE), TESS_ENG_GRIDS)
+        run(2);
+        j = find("T3 SECTION B", TESS_ZONE_EGRID);
+        CHECK(tess_core_egrid_parts(v.zones[j].row, nm, out, 8) == 4 && !std::strcmp(nm[0], "KICK") &&
+                  !std::strcmp(nm[3], "PART 4") && !out[0],
+              "ATLAS's cell: KICK SNARE HAT PART 4, all playing");
+        CHECK(!tess_core_egrid_parts(v.zones[find("SECTION B", TESS_ZONE_EGRID)].row, nm, out, 8), "a head: no parts");
+        act(j, TESS_ZA_PART, 0);
+        run(2);
+        j = find("T3 SECTION B", TESS_ZONE_EGRID);
+        tess_core_egrid_parts(v.zones[j].row, nm, out, 8);
+        CHECK(out[0] && !out[1], "PART 0: the kick out in B");
+        CHECK(!tess_core_egrid_parts(v.zones[find("T3 SECTION A", TESS_ZONE_EGRID)].row, nm, out, 8) || !out[0],
+              "A: the kick plays");
+        uint32_t len2 = tess_core_save(rec, sizeof rec);
+        act(j, TESS_ZA_PART, 0);
+        run(2);
+        tess_core_load(rec, len2);
+        run(20);
+        j = find("T3 SECTION B", TESS_ZONE_EGRID);
+        tess_core_egrid_parts(v.zones[j].row, nm, out, 8);
+        CHECK(j >= 0 && out[0], "the project keeps the part mutes");
+        act(j, TESS_ZA_PART, 0);
+        tess_core_param_set(0x200, 2, m0);
+        run(2);
+    }
     for (int k = 0; k < 3; k++)   // (back to every cell AUTO)
     {
         char nm[16];
