@@ -73,6 +73,8 @@ struct GuiLink
     /* TRACK (TESSERA's menu, Ctrl+C / Ctrl+V ..; on the host's main thread): what (Panel::TR_*) done to track; what to
      * show under the keys */
     virtual std::string track_do(int what, int track) { (void)what; (void)track; return ""; }
+    /* the track whose last sample drop can be undone (UNDO SAMPLES, track_do TR_UNDO_SAMPLES), -1 none */
+    virtual int samples_undo() { return -1; }
     /* A / B (Panel::SnapState): what the instance has; a press (Panel::SNAP_*): what to show */
     virtual Panel::SnapState snap_state() { return {}; }
     virtual std::string snap_do(int what, int slot, int value) { (void)what, (void)slot, (void)value; return ""; }
@@ -278,6 +280,7 @@ inline void gui_gen_tick(Panel &panel, GuiLink *link)
             panel.note(said);
     }
     panel.set_snaps(link->snap_state());
+    panel.set_samples_undo(link->samples_undo());
     Panel::TrackRequest t = panel.take_track_request();   // (TRACK: copy, paste, move)
     if (t.what != Panel::TR_NONE)
     {
