@@ -398,6 +398,7 @@ static void usb_poll(void);
 static void pump(int n);
 #define UH_LOCK_WAIT() pump(1)                         /* (TIMER5 runs while the main loop waits, the devices ACK) */
 #endif
+#define UH_NAME8_TEST 1                                 /* (usb_host.c uh_name8: Tessera MIDI's, tested here) */
 #include "../firmware/src/usb.c"
 
 #define IN1(p) ((p) | (UH_MULTI ? 0x10u : 0u))       /* an event in from device 1 (UH_MULTI: its cable bits) */
@@ -1633,9 +1634,29 @@ static void test_device_mode_untouched(void)
     puts("USB host: off at boot, the device side starts as before: OK");
 }
 
+#if UH_MULTI
+/* the pages' 8-letter names (Tessera MIDI's tm_dev_nm): a mark's last word, then first words off, then cut */
+static void test_name8(void)
+{
+    static const char *const IN[][2] = {
+        {"ANALOG RYTM", "RYTM"}, {"RYTM MKII", "RYTM"}, {"ANALOG RYTM MKII", "RYTM"}, {"DIGITONE", "DIGITONE"},
+        {"ANA SYNTH 2", "SYNTH 2"}, {"ANALOG FOUR MK2", "FOUR"}, {"OCTATRACK MKII", "OCTATRAC"}, {"EP 40", "EP 40"},
+        {"MKII", "MKII"}, {"A VERYLONGNAME", "VERYLONG"}, {"SUBSEQUENT 37", "SUBSEQUE"}};
+    for (size_t i = 0; i < sizeof IN / sizeof IN[0]; i++) {
+        char b[9];
+        uint32_t n = uh_name8(b, IN[i][0]);
+        if (strcmp(b, IN[i][1]) || n != strlen(b)) printf("name8 \"%s\": \"%s\", wanted \"%s\"\n", IN[i][0], b, IN[i][1]);
+        assert(!strcmp(b, IN[i][1]) && n == strlen(b));
+    }
+}
+#endif
+
 int main(void)
 {
     devices_init();
+#if UH_MULTI
+    test_name8();
+#endif
     test_parse();
     test_device_mode_untouched();
     test_keyboard(0);
