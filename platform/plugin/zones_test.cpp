@@ -85,10 +85,12 @@ static void act(int i, uint32_t a, int n = 0, int blocks = 30)
 }
 
 static tess_tracks_t tv;
-static int tfind(uint32_t kind, int track)
+static int tfind(uint32_t kind, int track, int role = -2)   // (a row: its whole, not its name's part, role 1)
 {
     for (uint32_t i = 0; i < tv.zone_count; i++)
-        if (tv.zones[i].kind == kind && tv.zones[i].row == track) return (int)i;
+        if (tv.zones[i].kind == kind && tv.zones[i].row == track &&
+            (role == -2 ? !(kind == TESS_ZONE_TRACK && tv.zones[i].role == 1) : tv.zones[i].role == role))
+            return (int)i;
     return -1;
 }
 static void tact(uint32_t kind, int track, uint32_t a, int n = 0)
@@ -115,7 +117,7 @@ static void tracks(const char *ppm)
     for (uint32_t i = 0; i < tv.zone_count; i++)
     {
         uint32_t k = tv.zones[i].kind;
-        rows += k == TESS_ZONE_TRACK;
+        rows += k == TESS_ZONE_TRACK && tv.zones[i].role != 1;   // (role 1: the name's place in a row)
         ms += (k == TESS_ZONE_MUTE || k == TESS_ZONE_SOLO || k == TESS_ZONE_LEVEL) && tv.zones[i].row >= 0;   // (J14:
                                                                                           // the header's M S, row -1)
         if (k == TESS_ZONE_TRACK) seen_row = true;
@@ -159,6 +161,49 @@ static void tracks(const char *ppm)
           tval(TESS_ZONE_LEVEL, 3).c_str());
     tact(TESS_ZONE_LEVEL, 3, TESS_ZA_TURN, 12);
     CHECK(tval(TESS_ZONE_LEVEL, 3) == before, "and back (%s)", tval(TESS_ZONE_LEVEL, 3).c_str());
+
+    {   // the tracks' names: the API, the row's name, a double-click on its place names it (NAME, typed), OK writes
+        char nb[16];
+        static uint8_t keep[1u << 16];
+        uint32_t kept = tess_core_save(keep, sizeof keep);   // (put back after: the checks below see the project as it was)
+        CHECK(tess_core_track_name_set(4, "pad two") == 0 && tess_core_track_name(4, nb, sizeof nb) == 7 &&
+                  !std::strcmp(nb, "PAD TWO"), "names: T5 set PAD TWO (%s)", nb);
+        CHECK(tess_core_track_name_set(nt, "X") == 1, "names: no such track, refused");
+        CHECK(tess_core_track_name(4, nb, 4) == 3 && !std::strcmp(nb, "PAD"), "names: cut to the room given (%s)", nb);
+        tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+        int nz = tfind(TESS_ZONE_TRACK, 1, 1), row = tfind(TESS_ZONE_TRACK, 1);
+        CHECK(nz >= 0 && row >= 0 && nz < row, "names: T2's row has a name zone before the row's (%d, %d)", nz, row);
+        tact(TESS_ZONE_TRACK, 1, TESS_ZA_CLICK);
+        tess_zone_t z = tv.zones[tfind(TESS_ZONE_TRACK, 1, 1)];
+        tess_core_tracks_do(&z, TESS_ZA_DOUBLE, 0);
+        run(10);
+        CHECK(v.typing && tess_core_track() == 1, "names: its name double-clicked: NAME open for T2 (typing %u, T%u)",
+              v.typing, tess_core_track() + 1);
+        for (const char *c = "Bass 1"; *c; c++) tess_core_text((uint32_t)(uint8_t)*c), run(1);
+        tess_core_text(TESS_TEXT_OK);
+        run(20);
+        CHECK(!v.typing && tess_core_track_name(1, nb, sizeof nb) == 6 && !std::strcmp(nb, "BASS 1"),
+              "names: typed and OK: T2 BASS 1 (%s, typing %u)", nb, v.typing);
+        static uint8_t rec[1u << 16];
+        uint32_t len = tess_core_save(rec, sizeof rec);
+        tess_core_track_name_set(1, "");
+        CHECK(len && tess_core_load(rec, len) == 0, "names: saved and loaded");
+        run(10);
+        CHECK(tess_core_track_name(1, nb, sizeof nb) == 6 && !std::strcmp(nb, "BASS 1") &&
+                  tess_core_track_name(4, nb, sizeof nb) == 7, "names: back after the load (T2 %s)", nb);
+        CHECK(tess_core_track_swap(1, 4) == 0, "names: T2 and T5 swapped");
+        tess_core_track_name(1, nb, sizeof nb);
+        CHECK(!std::strcmp(nb, "PAD TWO"), "names: a move carries the name (T2 now %s)", nb);
+        static uint8_t cp[1u << 16];
+        uint32_t cl = tess_core_track_copy(4, cp, sizeof cp);
+        CHECK(cl && tess_core_track_paste(6, TESS_PASTE_TRACK, cp, cl) == 0, "names: T5 copied onto T7");
+        tess_core_track_name(6, nb, sizeof nb);
+        CHECK(!std::strcmp(nb, "BASS 1"), "names: a pasted track's name comes with it (T7 %s)", nb);
+        CHECK(kept && tess_core_load(keep, kept) == 0, "names: the project as it was");
+        run(10);
+        tess_core_track_select(2);
+        run(5);
+    }
 
     tess_core_tracks_view(&tv, 128, 64);   // Andamento's screen: 21 characters a row, no zones
     lit = 0;

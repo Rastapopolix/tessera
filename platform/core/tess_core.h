@@ -312,6 +312,16 @@ int32_t tess_core_lane_at(int32_t x, int32_t y);
  * pattern; 8 tracks: the panel's bank of four with it). The selection happens at the UI's next pass */
 uint32_t tess_core_track(void);
 void tess_core_track_select(uint32_t t);
+/* the tracks' names (an 8-track build's, the Daisy's: TESS_TNAMES; saved with the project, TSP_TNAME; else none, each
+ * call refused). name: track tr's into buf (cap bytes, NUL ended; "" unnamed), its length. name_set: sets it, kept to the
+ * NAME screen's set (capitals, digits, - . _ / # + and spaces; letters made capitals, others dropped), at most
+ * TESS_TRACK_NAME characters, "" unnamed: 0 done, 1 refused (no such track, or a build without names). rename: selects
+ * the track and opens the FM-1 screen's NAME for it at the UI's next pass (typed as tess_core_text; OK writes it), as OK
+ * on Tessera MIDI's ALL does */
+enum { TESS_TRACK_NAME = 8 };
+uint32_t tess_core_track_name(uint32_t tr, char *buf, uint32_t cap);
+uint32_t tess_core_track_name_set(uint32_t tr, const char *name);
+void tess_core_track_rename(uint32_t tr);
 /* the selected track to pattern bank (0..7: P1..P8), as its pattern key asks (Cosmati audit J15, a front end's
  * transport row; TESS_HAS_POINTER, else nothing): stopped, at once; playing, at the bar (bank the one playing: the
  * change waiting undone); not while a CHAIN runs ("STOP TO SWITCH"). The screen says which */

@@ -30,6 +30,7 @@ uint32_t tess_core_tracks(void) { return NTRK; }
 
 static uint32_t core_booted, core_last_frame, core_samples_due;
 static uint32_t core_track_req = 0xFFu;           /* tess_core_track_select: the track asked for (0xFF none) */
+static uint32_t core_rename_req = 0xFFu;          /* tess_core_track_rename: the track to name (0xFF none) */
 
 /* every track its seed now (a new project's tracks 1..4 have none until first used; tessera_reset gives 5..8 theirs):
  * EVOLVE ROLL in its range 1..128, not 0, for a DAW that reads the start's values as the parameters' defaults */
@@ -1069,6 +1070,15 @@ static void core_frame(void)
         track_select(core_track_req);
         core_track_req = 0xFFu;
     }
+#if TESS_TNAMES
+    if (core_rename_req < NTRK) {                 /* (NAME for it: not over a menu or a YES / NO) */
+        if (!ui.menu && !ui.confirm && !name_on()) {
+            if (core_rename_req != song.sel) pop_close(), track_select(core_rename_req);
+            name_open(NK_TRACK, core_rename_req);
+        }
+        core_rename_req = 0xFFu;
+    }
+#endif
     core_ui_input();
     ui_leds();
     ui_draw();
@@ -1842,6 +1852,46 @@ void tess_core_track_select(uint32_t t)
     if (t < NTRK)
         core_track_req = t;
 }
+_Static_assert(TESS_TRACK_NAME == TESS_TNAME_LEN, "tess_core.h's name length as core.h's");
+uint32_t tess_core_track_name(uint32_t tr, char *buf, uint32_t cap)
+{
+#if TESS_TNAMES
+    char b[TESS_TNAME_LEN + 1u];
+    uint32_t n = tess_tname(tr, b);
+    if (!buf || !cap) return n;
+    if (n >= cap) n = cap - 1u;
+    memcpy(buf, b, n);
+    buf[n] = 0;
+    return n;
+#else
+    (void)tr;
+    if (buf && cap) buf[0] = 0;
+    return 0;
+#endif
+}
+uint32_t tess_core_track_name_set(uint32_t tr, const char *name)
+{
+#if TESS_TNAMES
+    if (tr >= NTRK) return 1;
+    TESS_IRQ_OFF();
+    tess_tname_set(tr, name);
+    TESS_IRQ_ON();
+    ui.force = 1;
+    return 0;
+#else
+    (void)tr, (void)name;
+    return 1;
+#endif
+}
+void tess_core_track_rename(uint32_t tr)
+{
+#if TESS_TNAMES
+    if (tr < NTRK)
+        core_rename_req = tr;
+#else
+    (void)tr;
+#endif
+}
 
 /* ---- screen 2, TRACKS (ui_tracks.c) */
 #if TESS_SCR_COUNT > 1 && MELODEE_LOOK && TESS_HAS_POINTER
@@ -1950,6 +2000,11 @@ void tess_core_tracks_do(const tess_zone_t *z, uint32_t action, int32_t n)
 #endif
     if (z->kind == TESS_ZONE_TRACK && click) {
         tess_core_track_select(tr);
+#if TESS_HAS_POINTER && TESS_TNAMES
+        if (action == TESS_ZA_DOUBLE && z->role == 1)
+            tess_core_track_rename(tr);               /* (a double-click on its name: NAME for it) */
+        else
+#endif
 #if TESS_HAS_POINTER
         if (action == TESS_ZA_DOUBLE)
             zq_put(ZQ_EDIT, 0, 1);                    /* (a double-click: and its EDIT page) */

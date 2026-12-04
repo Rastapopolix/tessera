@@ -140,13 +140,20 @@ static void t2_row(uint32_t k, int32_t y, int32_t rh, int compact, uint32_t blin
         t2_text(b, compact ? 1 : 4, ty, ink);
     }
     t2_role(k, nm);
+#if TESS_TNAMES
+    char tn[TESS_TNAME_LEN + 1u];
+    uint32_t named = !compact && tess_tname(k, tn);     /* (named: the name in place of the role and the engine) */
+#else
+    const char *tn = nm;
+    uint32_t named = 0;
+#endif
     if (t2_note[k])
         t2_note[k] = 0, t2_hot[k] = 3;
     if (t2_hot[k] && !compact) {
         t2_hot[k]--;
-        t2_inv(nm, 13, ty, ink, MO_BG);
+        t2_inv(named ? tn : nm, 13, ty, ink, MO_BG);
     } else {
-        t2_text(nm, compact ? 12 : 13, ty, ink);
+        t2_text(named ? tn : nm, compact ? 12 : 13, ty, ink);
     }
     if (!compact) {                                     /* the meter: two cells wide, up from the row's foot */
         int32_t mh = (int32_t)t2_meter(k) * (rh - 2) / 127;
@@ -156,7 +163,7 @@ static void t2_row(uint32_t k, int32_t y, int32_t rh, int compact, uint32_t blin
     if (!compact) {                                     /* the engine (four letters, dim); the GEN mode (STEP dim) */
         uint32_t m = k < TESSERA_TRACKS ? tessera.mode[k] % TESS_ENG_COUNT : TESS_ENG_OFF;
         mo_abbr(b, eng_abbr(ENGINES[eng_idx(t->eng_req)]->name));
-        t2_text(b, 40, ty, dim);
+        if (!named) t2_text(b, 40, ty, dim);
         t2_text(T2_MODE[m], 66, ty, m == TESS_ENG_OFF ? dim : ink);
     }
     b[0] = 'P', b[1] = (char)('1' + t->pattern % NPAT), b[2] = 0;
@@ -190,6 +197,10 @@ static void t2_row(uint32_t k, int32_t y, int32_t rh, int compact, uint32_t blin
         t2_zone(T2_Z_TLOCK, T2_IX_L - 1, y, 8, rh, k, "LOCK", lock ? "ON" : "OFF");
         t2_zone(T2_Z_LEVEL, lx - 20, y, 21, rh, k, "LEVEL", lv);
         trk_short_name(k, b);
+#if TESS_TNAMES
+        t2_zone_r(UZ_TRACK, 12, y, 52, rh, k, nm, b, 1);   /* (the name's place, the role and engine's: a double-click
+                                                         * names the track, tess_core_tracks_do) */
+#endif
         t2_zone(UZ_TRACK, 0, y, T2_IX_M - 1, rh, k, nm, b);
     }
 }
