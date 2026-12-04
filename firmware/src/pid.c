@@ -1302,13 +1302,16 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_DL_NUDGE, "LANE NUDGE", "Sends the lane's notes up to 20 ms late or early, on top of the step's NUDGE and the "
                                   "track's: a hat a little behind the beat, or a slow machine lined up. Early makes the "
                                   "others wait (as the track's NUDGE). SEQ > LANE+, OCT- held."),
+#define ET_PART_TEXT "A drum or ATLAS track: there, white keys 1 to 4 (KICK, SNARE, HAT, PART 4) or 1 to 8 (its lanes) " \
+                     "take parts out or back in, in the letter white key 9, 10 or 11 picks (A, B, C)."
 #define ET_CELL_TEXT "AUTO: ENTRIES decides. IN: the track always plays there. OUT: never. FADE: it plays, fading in " \
                      "over the section's first phrase and out over its last. GLO > ENTRIES with OCT- held, the "     \
                      "selected track's"
-    X_(TX_ET_CELLA, "ENTRIES A", "What the track does in the FORM's A sections. " ET_CELL_TEXT ", KNOB 2."),
-    X_(TX_ET_CELLB, "ENTRIES B", "What the track does in the FORM's B sections. " ET_CELL_TEXT ", KNOB 3."),
-    X_(TX_ET_CELLC, "ENTRIES C", "What the track does in the FORM's C sections. " ET_CELL_TEXT ", KNOB 4."),
+    X_(TX_ET_CELLA, "ENTRIES A", "What the track does in the FORM's A sections. " ET_CELL_TEXT ", KNOB 2. " ET_PART_TEXT),
+    X_(TX_ET_CELLB, "ENTRIES B", "What the track does in the FORM's B sections. " ET_CELL_TEXT ", KNOB 3. " ET_PART_TEXT),
+    X_(TX_ET_CELLC, "ENTRIES C", "What the track does in the FORM's C sections. " ET_CELL_TEXT ", KNOB 4. " ET_PART_TEXT),
 #undef ET_CELL_TEXT
+#undef ET_PART_TEXT
 #endif
 #if TESS_ARP_X
     X_(TX_AR_FAST, "ARP FAST", "The arp at 10 to 60 notes a second, whatever the tempo: chords that buzz as one tone. "

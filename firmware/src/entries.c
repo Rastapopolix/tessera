@@ -26,7 +26,11 @@
  *   never; FADE: in, fading in over the section's first phrase (when it was out) and out over its last (when the next
  *   section has it AUTO or OUT). The rules draw among the AUTO cells only; OUT wins over ANCHOR; hand mutes still win,
  *   and one track still plays. The grid works with ENTRIES 0 too (its AUTO cells then play). Every cell AUTO: no
- *   change at all. */
+ *   change at all.
+ *   The drum-part mutes (an 8-track build's; tessera.et_parts, TSP_EPART): in a FORM letter, a drum or ATLAS track's
+ *   parts left out (its lanes: an ATLAS part by its note's lane, so a lane and a part are one thing). While the letter
+ *   plays (from its phrase line: a cut, as STYLE CUT) the track's hits there are dropped; the rest play as the grid and
+ *   the rules say. Nothing drawn: a letter's parts are as set. SOLO hears every part. */
 
 enum { ET_AUTO, ET_BASS, ET_RHYTHM, ET_HARMONY, ET_MELODY, ET_ANCHOR,
 #if TESSERA_TRACKS > 4
@@ -62,6 +66,7 @@ static struct {
     uint8_t turn, pend_turn;                          /* TURNS: those heard in place of their partner; on the next line */
     uint8_t fin, fout, gout;                          /* the grid, this phrase: fading in, fading out; its OUT cells */
     uint8_t pend_fin, pend_fout, pend_gout;           /* the same, the next phrase's */
+    uint8_t let, pend_let;                            /* the FORM letter playing (0 A; FORM OFF: A), the next phrase's */
 #endif
 } et;
 #if TESSERA_TRACKS > 4
@@ -79,7 +84,13 @@ static uint32_t et_cells(uint32_t sec, uint32_t kind)
         if ((g >> (2u * tr) & 3u) == kind) m |= 1u << tr;
     return m;
 }
-static int et_grid_on(void) { return (tessera.et_grid[0] | tessera.et_grid[1] | tessera.et_grid[2]) != 0; }
+static int et_parts_on(void)                          /* a drum part out somewhere */
+{
+    uint32_t i, m = 0;
+    for (i = 0; i < sizeof tessera.et_parts; i++) m |= (&tessera.et_parts[0][0])[i];
+    return m != 0;
+}
+static int et_grid_on(void) { return (tessera.et_grid[0] | tessera.et_grid[1] | tessera.et_grid[2]) != 0 || et_parts_on(); }
 #else
 #define et_grid_on() 0
 #endif
@@ -325,6 +336,7 @@ static void et_clear(void)
 #if TESSERA_TRACKS > 4
     et.turn = et.pend_turn = 0;
     et.fin = et.fout = et.gout = et.pend_fin = et.pend_fout = et.pend_gout = 0;
+    et.let = et.pend_let = 0;
 #endif
     et.pend_p = 0xFFFFFFFFu;
     for (tr = 0; tr < TESSERA_TRACKS; tr++) {
@@ -477,6 +489,7 @@ static void et_decide(uint32_t p)
     et.pend_fin = (uint8_t)(sec ? g_fade & (et.out | et.fout) : 0u);
     et.pend_fout = (uint8_t)(last ? g_fade & ~et.pend_fin & ~et_cells(nlet, ET_G_IN) & ~et_cells(nlet, ET_G_FADE) : 0u);
     et.pend_gout = (uint8_t)g_out;
+    et.pend_let = (uint8_t)(let < ET_G_SECS ? let : 0u);
 #else
     (void)gx, (void)let, (void)last, (void)nlet;
 #endif
@@ -503,6 +516,7 @@ static void et_apply(uint32_t p)
 #if TESSERA_TRACKS > 4
         et.turn = et.pend_turn;
         et.fin = et.pend_fin, et.fout = et.pend_fout, et.gout = et.pend_gout;
+        et.let = et.pend_let;                         /* (the drum-part mutes: this letter's, from its line) */
         for (tr = 0; tr < TESSERA_TRACKS; tr++)
             if (et.fin >> tr & 1u) entry_gain[tr] = 0;   /* (a FADE in: from silence) */
 #endif
@@ -583,6 +597,9 @@ void entries_tick(uint32_t n)
 #endif
             et.pend_p = 0xFFFFFFFFu;
         }
+#if TESSERA_TRACKS > 4
+        et.let = 0;
+#endif
         et.bar = song.playing ? b : 0xFFFFFFFFu;
         if (!song.playing) {
             for (tr = 0; tr < TESSERA_TRACKS; tr++) entry_gain[tr] = 32768;
@@ -630,6 +647,74 @@ void entries_tick(uint32_t n)
     }
 }
 
+#if TESSERA_TRACKS > 4
+/* ---- the drum-part mutes. Track tr's parts to pick: an ATLAS track's four (KICK, SNARE, HAT, PART 4: each its
+ * note's lane, the bank's snare and PART4 as set), a drum track's lanes (NLANE); 0 none (not a drum track) */
+static int et_part_kind(uint32_t tr)                  /* 1 ATLAS, 2 a drum track's lanes, 0 neither */
+{
+    if (tr >= TESSERA_TRACKS) return 0;
+    if (tessera.mode[tr] == TESS_ENG_GRIDS) return 1;
+    return tessera.mode[tr] == TESS_ENG_OFF && drum_track(&trk[tr]) ? 2 : 0;
+}
+uint32_t entries_parts_n(uint32_t tr)
+{
+    int k = et_part_kind(tr);
+    return k == 1 ? GEN_GRIDS_PARTS : k == 2 ? NLANE : 0u;
+}
+static uint32_t et_part_lanes(uint32_t tr, uint32_t i)   /* part i's lanes (a bit each) */
+{
+    uint32_t l, m = 0, note;
+    if (i >= entries_parts_n(tr)) return 0;
+    if (et_part_kind(tr) == 2) return 1u << i;
+    note = gen_grids_note(&tessera.grids[tr], i);
+    for (l = 0; l < NLANE; l++)
+        if (DRUM_LANE_NOTE[l] == note) m |= 1u << l;
+    return m;
+}
+const char *entries_part_name(uint32_t tr, uint32_t i)
+{
+    static const char *const P[GEN_GRIDS_PARTS] = {"KICK", "SNARE", "HAT", "PART 4"};
+    if (i >= entries_parts_n(tr)) return "";
+    return et_part_kind(tr) == 1 ? P[i] : drum_lane_name(&trk[tr], i);
+}
+/* part i of track tr out in letter s: 1 out, 0 plays */
+int entries_part_out(uint32_t s, uint32_t tr, uint32_t i)
+{
+    uint32_t m = et_part_lanes(tr, i);
+    return s < ET_G_SECS && m && (tessera.et_parts[s][tr] & m) == m;
+}
+/* part i of track tr in letter s: out, or back in; its new state (1 out) */
+int entries_part_toggle(uint32_t s, uint32_t tr, uint32_t i)
+{
+    uint32_t m = et_part_lanes(tr, i);
+    int out;
+    if (s >= ET_G_SECS || !m) return 0;
+    out = !entries_part_out(s, tr, i);
+    TESS_IRQ_OFF();
+    if (out) tessera.et_parts[s][tr] |= (uint8_t)m;
+    else tessera.et_parts[s][tr] &= (uint8_t)~m;
+    TESS_IRQ_ON();
+    return out;
+}
+/* letter s's parts out on track tr, a bit a part (entries_parts_n of them) */
+uint32_t entries_parts_mask(uint32_t s, uint32_t tr)
+{
+    uint32_t i, m = 0;
+    for (i = 0; i < entries_parts_n(tr); i++) m |= (uint32_t)entries_part_out(s, tr, i) << i;
+    return m;
+}
+/* the note a drum or ATLAS track plays is a lane left out in the letter playing */
+static int et_part_cut(const track_t *t, uint32_t tr, uint32_t note)
+{
+    uint32_t l, m = tessera.et_parts[et.let < ET_G_SECS ? et.let : 0u][tr];
+    if (!m || !et_part_kind(tr)) return 0;
+    (void)t;
+    for (l = 0; l < NLANE; l++)
+        if ((m >> l & 1u) && DRUM_LANE_NOTE[l] == note) return 1;
+    return 0;
+}
+#endif
+
 /* voice.c trk_note_on: 1 plays the note, 0 leaves it out (the track is out and faded) */
 static int entries_note(const track_t *t, uint32_t note)
 {
@@ -640,6 +725,9 @@ static int entries_note(const track_t *t, uint32_t note)
     et.avg[tr] = (uint16_t)(et.avg[tr] ? (int32_t)et.avg[tr] + ((int32_t)(note << 4) - (int32_t)et.avg[tr]) / 8 : (int32_t)(note << 4));
 #if TESSERA_MIDI_ONLY
     if (track_solo && !(track_solo & b)) return 0;      /* (SOLO: the others' notes stay in, Entries still hears them) */
+#endif
+#if TESSERA_TRACKS > 4
+    if (song.playing && !(track_solo & b) && et_part_cut(t, tr, note)) return 0;   /* (a drum part out in this letter) */
 #endif
     if (!(et_heard_out() & b) || (track_solo & b)) return 1;
     if ((et.pend_in & b) && tess_flourish(t, tr)) {   /* (its FLOURISH leads it in) */

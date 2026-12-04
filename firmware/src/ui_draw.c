@@ -1125,8 +1125,20 @@ static void draw_columns_(void)
         draw_column(0, "ROLE", ET_ROLE_NAME[tessera.et_role[tr] % ET_ROLES], "", VAL(0u), (int32_t)tessera.et_role[tr] * 200,
                     ICON_AUTO);
         for (uint32_t s = 0; s < 3u; s++) {
-            uint32_t c = tessera.et_grid[s] >> (2u * tr) & 3u;
-            draw_column(s + 1u, NM[s], CELL[c], "", VAL(s + 1u), (int32_t)c * 333, ICON_AUTO);
+            uint32_t c = tessera.et_grid[s] >> (2u * tr) & 3u, n = entries_parts_n(tr), m = entries_parts_mask(s, tr), i, j = 0;
+            char u[10];                                 /* (a drum track: its parts out there, -KS; 8 lanes: -3) */
+            if (m) {
+                u[j++] = '-';
+                if (n == 4u)
+                    for (i = 0; i < 4u; i++) { if (m >> i & 1u) u[j++] = "KSHP"[i]; }
+                else
+                    for (i = 0; i < n; i++) j += m >> i & 1u;
+                if (n != 4u) u[1] = (char)('0' + j - 1u), j = 2;
+            }
+            u[j] = 0;
+            draw_column(s + 1u, ep_keys_on() && ep_let % 3u == s ? (const char *)(s == 0 ? "A KEY" : s == 1 ? "B KEY" : "C KEY")
+                                                                : NM[s],
+                        CELL[c], u, VAL(s + 1u), (int32_t)c * 333, ICON_AUTO);
         }
         return;
     }
