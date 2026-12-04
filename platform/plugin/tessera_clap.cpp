@@ -460,6 +460,12 @@ struct Tessera : GuiLink
     std::string drop_samples(int track, int sx, int sy, const std::vector<std::string> &paths) override;
     void load_pads(int track, int lane, const std::vector<std::string> &files, uint32_t rate);
     void pads_clear();   // (the copy's next user must not play this one's data: before delete)
+    /* samples 2a: a project's load set the pads (their paths, no sample held: tess_core_pads_loaded steps, seen in
+     * process): on the main thread their files are found again (samples::find, the sample folder) and loaded */
+    uint32_t pads_seen = 0;   // (core_lock: the core's pads_loaded as last seen)
+    std::atomic<bool> pads_relink{false};
+    void relink_pads();
+    static std::string sample_folder();   // (SETTINGS' sample folder: the setting, else Documents/Cosmati/Samples)
 };
 
 Tessera *self(const clap_plugin_t *p) { return static_cast<Tessera *>(p->plugin_data); }
@@ -773,13 +779,15 @@ void Tessera::load_pads(int track, int lane, const std::vector<std::string> &fil
     else   // a kit: by name (samples.h assign)
         to = samples::assign(files);
     samples::Data got[samples::LANES];
+    uint32_t fsize[samples::LANES] = {}, fhash[samples::LANES] = {};
+    const std::string folder = sample_folder();
     std::string err, bad;
     int n = 0, failed = 0;
     for (int l = 0; l < samples::LANES; l++)
         if (to[(size_t)l] >= 0)
         {
             std::string e;
-            got[l] = samples::load(files[(size_t)to[(size_t)l]], rate, e);
+            got[l] = samples::load(files[(size_t)to[(size_t)l]], rate, e, &fsize[l], &fhash[l]);
             if (got[l]) n++;
             else failed++, err = e;
         }
@@ -809,6 +817,8 @@ void Tessera::load_pads(int track, int lane, const std::vector<std::string> &fil
             {
                 const std::string name = upper(samples::stem(files[(size_t)to[(size_t)l]])).substr(0, 15);
                 core->pad((uint32_t)track, (uint32_t)l, got[l]->data(), (uint32_t)got[l]->size(), name.c_str());
+                core->pad_ref_set((uint32_t)track, (uint32_t)l,   // (saved with the project: TSP_SMPL)
+                                  samples::ref_of(files[(size_t)to[(size_t)l]], folder, TESS_PAD_REF).c_str(), fsize[l], fhash[l]);
                 old[l] = std::move(pad_data[track][l]);
                 pad_data[track][l] = got[l];
                 pad_name[track][l] = name;
@@ -826,6 +836,62 @@ void Tessera::load_pads(int track, int lane, const std::vector<std::string> &fil
     }
     if (failed) msg += " (" + std::to_string(failed) + " NOT READ: " + err + ")";
     toast("T" + std::to_string(track + 1) + " " + msg + " (UNDO: ITS MENU)");
+}
+
+std::string Tessera::sample_folder()
+{
+    std::string f = projfile::setting_get("sample_folder");
+    if (!f.empty()) return f;
+    std::string pr = projfile::presets_dir();   // (Documents/Tessera/Presets: its Documents)
+    if (pr.empty()) return "";
+    return (std::filesystem::u8path(pr).parent_path().parent_path() / "Cosmati" / "Samples").u8string();
+}
+
+void Tessera::relink_pads()
+{
+    struct Want { int t, l; std::string ref; uint32_t size; };
+    std::vector<Want> want;
+    samples::Data let_go[8][samples::LANES];
+    uint32_t gen, rate;
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        gen = core->pads_loaded(), rate = core->rate();
+        const int tracks = (int)core->tracks() < 8 ? (int)core->tracks() : 8;
+        for (int t = 0; t < 8; t++)
+            for (int l = 0; l < samples::LANES; l++)
+            {
+                let_go[t][l] = std::move(pad_data[t][l]);   // (the core holds none of them since the load)
+                pad_name[t][l].clear();
+                char ref[TESS_PAD_REF];
+                uint32_t size = 0;
+                if (t < tracks && core->pad_ref((uint32_t)t, (uint32_t)l, ref, sizeof ref, &size, nullptr))
+                    want.push_back({t, l, ref, size});
+            }
+        pads_undo = PadsUndo{};   // (UNDO SAMPLES: a drop's undo no longer fits the loaded project)
+    }
+    if (want.empty()) return;
+    const std::string folder = sample_folder();
+    int found = 0;
+    std::string missing;
+    for (const Want &w : want)
+    {
+        std::string path = samples::find(w.ref, w.size, folder), err;
+        samples::Data d = path.empty() ? nullptr : samples::load(path, rate, err);
+        if (!d)
+        {
+            missing += (missing.empty() ? "" : " ") + upper(samples::stem(w.ref));
+            continue;
+        }
+        std::lock_guard<std::mutex> g(core_lock);
+        if (core->pads_loaded() != gen) return;   // (another project since: its own relink follows)
+        const std::string name = upper(samples::stem(path)).substr(0, 15);
+        core->pad((uint32_t)w.t, (uint32_t)w.l, d->data(), (uint32_t)d->size(), name.c_str());
+        pad_data[w.t][w.l] = d, pad_name[w.t][w.l] = name;
+        found++;
+    }
+    const int lost = (int)want.size() - found;
+    toast(lost ? std::to_string(lost) + (lost == 1 ? " PAD MISSING: " : " PADS MISSING: ") + missing
+               : std::to_string(found) + (found == 1 ? " PAD LOADED" : " PADS LOADED"));
 }
 
 void Tessera::pads_clear()
@@ -1946,6 +2012,12 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
     }
     else
         t->view_due -= n;
+    if (uint32_t pl = t->core->pads_loaded(); pl != t->pads_seen)   // (samples 2a: a project's pads: their files again)
+    {
+        t->pads_seen = pl;
+        if (!t->pads_relink.exchange(true) && t->host->request_callback)
+            t->host->request_callback(t->host);   // (p_on_main_thread)
+    }
     return CLAP_PROCESS_CONTINUE;
 }
 
@@ -2461,6 +2533,8 @@ const void *p_get_extension(const clap_plugin_t *, const char *id)
 void p_on_main_thread(const clap_plugin_t *p)
 {
     auto *t = self(p);
+    if (t->pads_relink.exchange(false))   // (samples 2a: a loaded project's pads, their files found again)
+        t->relink_pads();
     if (uint64_t g = t->listen_gen.exchange(0))   // (a note under SPLIT on the LISTEN channel: GENERATE)
     {
         std::string said = t->gen_seed((uint32_t)g, (int)(g >> 32) - 1);

@@ -2251,6 +2251,58 @@ static void kit_user()   // samples step 1a: DRUM's KIT USER: a pad with a sampl
         run(20);
         CHECK(!(tess_core_param_info(0x6F, (uint32_t)mt, &in) && in.min == 4), "..T%d no longer DRUM", mt + 1);
     }
+    // samples 2a: the pads saved with the project (TSP_SMPL): their settings and where their files are; a load sets
+    // them (no sample held: pads_loaded steps, the front end loads the files again); a project without the part:
+    // every pad EMPTY, defaults
+    {
+        tess_core_param_set(0x6F, (uint32_t)dt, 7);
+        tess_core_pad((uint32_t)dt, 0, sine, 44100, "SINE");
+        CHECK(!tess_core_pad_ref_set((uint32_t)dt, 0, "DUBKIT/KICK.WAV", 88200, 0xA1B2C3D4u), "2a: KICK's path set");
+        static char longp[200];
+        std::memset(longp, 'x', sizeof longp - 1);
+        CHECK(tess_core_pad_ref_set((uint32_t)dt, 1, longp, 1, 1) == 1, "2a: a path too long refused");
+        tess_core_pad_set((uint32_t)dt, 2, TESS_PAD_LEVEL, 90);
+        tess_core_pad_set((uint32_t)dt, 2, TESS_PAD_REV, 1);
+        static uint8_t rec[40000];
+        uint32_t n = tess_core_save(rec, sizeof rec);
+        CHECK(n > 0, "2a: saved (%u B)", n);
+        const uint32_t before = tess_core_pads_loaded();
+        tess_core_project_new();
+        run(20);
+        char path[TESS_PAD_REF];
+        CHECK(!tess_core_pad_ref((uint32_t)dt, 0, path, sizeof path, nullptr, nullptr), "2a: a new project: no paths");
+        CHECK(n && !tess_core_load(rec, n), "2a: the project loaded back");
+        run(20);
+        uint32_t sz = 0, h = 0;
+        CHECK(tess_core_pads_loaded() != before, "2a: pads_loaded stepped (%u, was %u)", tess_core_pads_loaded(), before);
+        CHECK(tess_core_pad_ref((uint32_t)dt, 0, path, sizeof path, &sz, &h) && !std::strcmp(path, "DUBKIT/KICK.WAV") &&
+                  sz == 88200 && h == 0xA1B2C3D4u,
+              "2a: KICK's path, size and hash back (%s %u %08X)", path, sz, h);
+        CHECK(tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_LEN) == 0, "2a: ..no sample held till the front end loads it");
+        CHECK(tess_core_pad_get((uint32_t)dt, 2, TESS_PAD_LEVEL) == 90 && tess_core_pad_get((uint32_t)dt, 2, TESS_PAD_REV) == 1 &&
+                  tess_core_pad_get((uint32_t)dt, 3, TESS_PAD_CHOKE) == 1,
+              "2a: CLAP's LEVEL 90 and REVERSE back, HAT C's choke default");
+        CHECK(tess_core_param_get(0x6F, (uint32_t)dt) == 7, "2a: KIT USER back");
+        bool part = false;   // (the record holds a part 0xC1, version 1)
+        for (uint32_t pos = 12, i = 0, parts = rec[8] | rec[9] << 8; i < parts && pos + 4 <= n; i++)
+        {
+            part = part || (rec[pos] == 0xC1 && rec[pos + 1] == 1);
+            pos += 4u + (rec[pos + 2] | rec[pos + 3] << 8);
+        }
+        CHECK(part, "2a: the record holds TSP_SMPL (0xC1)");
+        tess_core_pad((uint32_t)dt, 0, nullptr, 0, nullptr);
+        CHECK(!tess_core_pad_ref((uint32_t)dt, 0, path, sizeof path, nullptr, nullptr), "2a: EMPTY: the path gone");
+        tess_core_pad_set((uint32_t)dt, 2, TESS_PAD_LEVEL, 100);
+        tess_core_pad_set((uint32_t)dt, 2, TESS_PAD_REV, 0);
+        n = tess_core_save(rec, sizeof rec);
+        part = false;
+        for (uint32_t pos = 12, i = 0, parts = rec[8] | rec[9] << 8; i < parts && pos + 4 <= n; i++)
+        {
+            part = part || rec[pos] == 0xC1;
+            pos += 4u + (rec[pos + 2] | rec[pos + 3] << 8);
+        }
+        CHECK(!part, "2a: nothing on the pads: no part");
+    }
     tess_core_param_set(0x6F, (uint32_t)dt, 4);
     run(20);
 }

@@ -57,7 +57,10 @@ typedef struct {
     uint8_t vel;                 /* 0..127: how much the hit's velocity sets its level (0: none) */
     uint8_t choke;               /* 0 OFF, 1 A, 2 B: a hit cuts the group's other pads */
     uint8_t rev;                 /* 1: played backwards */
+    uint32_t fsize, fhash;       /* (the file's: its size and a short hash, to find it again; the front end's) */
+    char ref[112];               /* (where the file is: a path, the front end's; "" none. Saved: TSP_SMPL) */
 } kpad_t;
+enum { KPAD_REF = 112 };
 enum { KPAD_TUNE, KPAD_LEVEL, KPAD_DECAY, KPAD_START, KPAD_VEL, KPAD_CHOKE, KPAD_REV, KPAD_NSET };
 typedef struct {
     const int16_t *d;            /* the sample this hit plays (the pad's when struck) */
@@ -87,6 +90,62 @@ static void kpads_init(void)                            /* (once, the first time
             kpad_defaults(&kpad[t][l], l);
             kplay[t][l].on = 0;
         }
+}
+static uint32_t kpads_loads;                            /* (a record's load set the pads: tess_core_pads_loaded) */
+static void kpads_clear(void)                           /* every pad EMPTY, its settings the defaults */
+{
+    kpads_ready = 0;
+    kpads_init();
+}
+/* the project's pads (TSP_SMPL, project_tsp.c): pad i (track i / 8, lane i % 8) as an entry, e: its length, 0 when it
+ * holds nothing to keep (no file, the lane's default settings). An entry: track, lane, TUNE (int8) LEVEL DECAY START
+ * VEL CHOKE REVERSE, the file's size and hash (u32 each, little-endian), its path's length, the path (no NUL) */
+enum { KPAD_ENTRY = 18u + KPAD_REF };
+static uint32_t kpad_entry(uint32_t i, uint8_t *e)
+{
+    const uint32_t t = i / DV_NLANE, l = i % DV_NLANE;
+    const kpad_t *p;
+    kpad_t d;
+    uint32_t n;
+    kpads_init();
+    p = &kpad[t][l];
+    memset(&d, 0, sizeof d);
+    kpad_defaults(&d, l);
+    if (!p->ref[0] && p->tune == d.tune && p->level == d.level && p->decay == d.decay && p->start == d.start &&
+        p->vel == d.vel && p->choke == d.choke && p->rev == d.rev)
+        return 0;
+    e[0] = (uint8_t)t, e[1] = (uint8_t)l, e[2] = (uint8_t)p->tune, e[3] = p->level, e[4] = p->decay, e[5] = p->start;
+    e[6] = p->vel, e[7] = p->choke, e[8] = p->rev;
+    for (n = 0; n < 4u; n++) e[9u + n] = (uint8_t)(p->fsize >> (8u * n)), e[13u + n] = (uint8_t)(p->fhash >> (8u * n));
+    for (n = 0; n < KPAD_REF - 1u && p->ref[n]; n++) e[18u + n] = (uint8_t)p->ref[n];
+    e[17] = (uint8_t)n;
+    return 18u + n;
+}
+/* a TSP_SMPL part's body (p, len): 1 a good one; apply: every pad as it says (the rest EMPTY, defaults), no sample
+ * held (the front end finds the files again: tess_core_pads_loaded) */
+static int kpads_read(const uint8_t *p, uint32_t len, int apply)
+{
+    uint32_t pos = 2, i, n;
+    if (len < 2u || p[0] != 1u) return 0;
+    if (apply) kpads_clear();
+    for (i = 0; i < p[1]; i++) {
+        const uint8_t *e = p + pos;
+        kpad_t *k;
+        if (pos + 18u > len || e[0] >= NTRK || e[1] >= DV_NLANE || (int8_t)e[2] < -24 || (int8_t)e[2] > 24 ||
+            e[3] > 127u || e[4] > 127u || e[5] > 100u || e[6] > 127u || e[7] > 2u || e[8] > 1u ||
+            e[17] >= KPAD_REF || pos + 18u + e[17] > len)
+            return 0;
+        pos += 18u + e[17];
+        if (!apply) continue;
+        k = &kpad[e[0]][e[1]];
+        k->tune = (int8_t)e[2], k->level = e[3], k->decay = e[4], k->start = e[5], k->vel = e[6], k->choke = e[7];
+        k->rev = e[8];
+        k->fsize = k->fhash = 0;
+        for (n = 0; n < 4u; n++) k->fsize |= (uint32_t)e[9u + n] << (8u * n), k->fhash |= (uint32_t)e[13u + n] << (8u * n);
+        memcpy(k->ref, e + 18, e[17]);
+        k->ref[e[17]] = 0;
+    }
+    return pos == len;
 }
 #endif
 #if MELODEE_SID_KIT

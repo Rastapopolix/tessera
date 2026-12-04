@@ -441,6 +441,9 @@ static uint32_t tsp_tess_ver(void)
  * holds a value no field can take. runtime commits each track's current pattern first, as saving always did */
 #if CORE_TRACKS > 4
 #define TSP_XTRK 0xC0u                                  /* (tracks 5..8: TSP_KEEP's first, ROADMAP's claim) */
+#if TESS_KIT_USER
+#define TSP_SMPL 0xC1u                                  /* (KIT USER's pads: their settings, where their files are) */
+#endif
 static void xtrk_put(tsp_w_t *w);                       /* (tracks 5..8: the end of this file) */
 static int xtrk_read(const uint8_t *p, uint32_t len, int apply);
 static void xtrk_none(void);
@@ -1058,6 +1061,22 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
 #if CORE_TRACKS > 4
         xtrk_put(&w);                                  /* (tracks 5..8, and 1..4's references past 4) */
 #endif
+#if TESS_KIT_USER
+        {   /* KIT USER's pads (eng_drum.c kpad_entry): only those holding something; none: no part */
+            uint8_t e[KPAD_ENTRY];
+            uint32_t i, n;
+            for (i = n = 0; i < NTRK * DV_NLANE; i++) n += kpad_entry(i, e) != 0;
+            if (n) {
+                tsp_begin(&w, TSP_SMPL, 1);
+                tsp_byte(&w, 1); tsp_byte(&w, n);
+                for (i = 0; i < NTRK * DV_NLANE; i++) {
+                    uint32_t k = kpad_entry(i, e);
+                    if (k) tsp_bytes(&w, e, k);
+                }
+                tsp_end(&w);
+            }
+        }
+#endif
     }
     motion_unguard(f);
     if (!w.ok) return 0;
@@ -1081,7 +1100,9 @@ static uint32_t tsp_kept(uint8_t *raw, uint32_t len, uint32_t *n, int move)
     for (i = 0, parts = tsp_u16_at(raw + 8); i < parts; i++) {
         uint32_t size = 4u + tsp_u16_at(raw + pos + 2u), j;
         if (pos + 4u > len - 4u || pos + size > len - 4u) return 0;
-#if CORE_TRACKS > 4
+#if CORE_TRACKS > 4 && TESS_KIT_USER
+        if (raw[pos] >= TSP_KEEP && raw[pos] != TSP_XTRK && raw[pos] != TSP_SMPL) {   /* (this build's own: afresh) */
+#elif CORE_TRACKS > 4
         if (raw[pos] >= TSP_KEEP && raw[pos] != TSP_XTRK) {   /* (XTRK: this build's own, written afresh) */
 #else
         if (raw[pos] >= TSP_KEEP) {
@@ -1634,6 +1655,19 @@ static void tsp_restore(const uint8_t *raw)
         } else
             xtrk_none();
     }
+#if TESS_KIT_USER
+    {   /* KIT USER's pads: as the record's TSP_SMPL says, else all EMPTY; the front end then finds the files again */
+        uint32_t pos = TSP_HEAD, n = tsp_u16_at(raw + 8), at = 0, len = 0;
+        for (i = 0; i < n; i++) {
+            uint32_t plen = tsp_u16_at(raw + pos + 2u);
+            if (raw[pos] == TSP_SMPL && raw[pos + 1u] == 1u) at = pos + 4u, len = plen;
+            pos += 4u + plen;
+        }
+        if (!(at && kpads_read(raw + at, len, 0) && kpads_read(raw + at, len, 1)))
+            kpads_clear();
+        kpads_loads++;
+    }
+#endif
 #endif
 #if TESSERA_MIDI_ONLY
     tsp_stepx_get(raw);                                /* (the steps' PRE and RANDOM: over every track's steps, so after XTRK) */

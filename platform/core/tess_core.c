@@ -1711,6 +1711,8 @@ uint32_t tess_core_pad(uint32_t tr, uint32_t pad, const int16_t *data, uint32_t 
     kplay[tr][pad].on = 0;                              /* (the sample may be going: nothing reads it from here) */
     kpad[tr][pad].data = len ? data : 0;
     kpad[tr][pad].len = data ? len : 0u;
+    if (!kpad[tr][pad].len)                             /* (EMPTY: no file either) */
+        kpad[tr][pad].ref[0] = 0, kpad[tr][pad].fsize = kpad[tr][pad].fhash = 0;
     str_cpy(kpad[tr][pad].name, name && len ? name : "", sizeof kpad[tr][pad].name);
     return 0;
 #else
@@ -1764,6 +1766,49 @@ uint32_t tess_core_pad_set(uint32_t tr, uint32_t pad, uint32_t which, int32_t v)
 #else
     (void)tr, (void)pad, (void)which, (void)v;
     return 1;
+#endif
+}
+#if TESS_KIT_USER
+_Static_assert(TESS_PAD_REF == KPAD_REF, "tess_core.h's pad path room is eng_drum.c's");
+#endif
+uint32_t tess_core_pad_ref_set(uint32_t tr, uint32_t pad, const char *path, uint32_t size, uint32_t hash)
+{
+#if TESS_KIT_USER
+    size_t n = path ? strlen(path) : 0;
+    if (tr >= NTRK || pad >= DV_NLANE || n >= KPAD_REF)
+        return 1;
+    kpads_init();
+    memcpy(kpad[tr][pad].ref, path ? path : "", n);
+    kpad[tr][pad].ref[n] = 0;
+    kpad[tr][pad].fsize = size, kpad[tr][pad].fhash = hash;
+    return 0;
+#else
+    (void)tr, (void)pad, (void)path, (void)size, (void)hash;
+    return 1;
+#endif
+}
+uint32_t tess_core_pad_ref(uint32_t tr, uint32_t pad, char *path, uint32_t cap, uint32_t *size, uint32_t *hash)
+{
+#if TESS_KIT_USER
+    if (tr >= NTRK || pad >= DV_NLANE)
+        return 0;
+    kpads_init();
+    if (path && cap) str_cpy(path, kpad[tr][pad].ref, cap);
+    if (size) *size = kpad[tr][pad].fsize;
+    if (hash) *hash = kpad[tr][pad].fhash;
+    return kpad[tr][pad].ref[0] != 0;
+#else
+    (void)tr, (void)pad, (void)size, (void)hash;
+    if (path && cap) path[0] = 0;
+    return 0;
+#endif
+}
+uint32_t tess_core_pads_loaded(void)
+{
+#if TESS_KIT_USER
+    return kpads_loads;
+#else
+    return 0;
 #endif
 }
 uint32_t tess_core_kit_user(uint32_t tr)

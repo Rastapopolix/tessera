@@ -296,6 +296,15 @@ uint32_t tess_core_pad_set(uint32_t tr, uint32_t pad, uint32_t which, int32_t v)
 /* track tr a DRUM track playing KIT USER (its engine changed to DRUM first when it is not one; its pads kept): 0 done,
  * 1 refused (no such track, or a build without the USER kit) */
 uint32_t tess_core_kit_user(uint32_t tr);
+/* where pad's file is (KIT USER; saved with the project, TSP_SMPL): a path (the front end's: relative to its sample
+ * folder, or whole), the file's size and a short hash, to find it again. ref_set: 0 done, 1 refused (no such pad, or
+ * a path of TESS_PAD_REF or more bytes); a pad set EMPTY (tess_core_pad len 0) loses it. ref: 1 a path there (copied,
+ * NUL ended, cut to cap), 0 none. pads_loaded: a count that steps each time a project's load set the pads (their
+ * settings and paths, no sample held): the front end then loads their files again */
+enum { TESS_PAD_REF = 112 };
+uint32_t tess_core_pad_ref_set(uint32_t tr, uint32_t pad, const char *path, uint32_t size, uint32_t hash);
+uint32_t tess_core_pad_ref(uint32_t tr, uint32_t pad, char *path, uint32_t cap, uint32_t *size, uint32_t *hash);
+uint32_t tess_core_pads_loaded(void);
 /* the DRUM grid's lane (0 KICK .. 7 BELL) under (x, y), in screen pixels, while the selected track's grid is on the
  * screen (NOTES of a DRUM track); -1 elsewhere. For a front end's drop of a sample on a lane */
 int32_t tess_core_lane_at(int32_t x, int32_t y);

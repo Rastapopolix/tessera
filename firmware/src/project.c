@@ -822,6 +822,10 @@ static void project_new_blank(void)
     momentary_restore();
     tessera_stop_all();                               /* release what a Tessera track holds, then OFF */
     tessera_reset();
+#if TESS_KIT_USER
+    kpads_clear();                                    /* (KIT USER's pads EMPTY: the front end lets go of their files) */
+    kpads_loads++;
+#endif
     for (k = 0; k < 4u; k++)
         kept[k] = song.g[GLO_KEPT[k]];
     fm1_irq_off();
