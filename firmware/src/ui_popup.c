@@ -1152,7 +1152,7 @@ static void pick_draw(void)
             cv_rrect(5, y, POP_PICK_W - 10, 18, 4, T_LIFT, T_THEME);
         }
         if (tr >= 0) {                                  /* a cord's: the track's number on its colour (as the rows') */
-            char num[2] = {(char)('1' + (tr & 3)), 0};
+            char num[2] = {(char)('1' + (tr & (NTRK - 1))), 0};
             cv_rrect(10, y + 3, 12, 12, 3, T_TRK((uint32_t)tr), bg);
             cv_text_on(13, y + 4, &AF_X, num, T_BG, T_TRK((uint32_t)tr));
             tx = 27;

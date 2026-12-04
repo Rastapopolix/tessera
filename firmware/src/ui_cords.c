@@ -341,7 +341,7 @@ static void cu_pct_text(char *b, int32_t v)
 static void cu_chip(int32_t x, int32_t y, int32_t w, uint32_t tr, const char *s, int on, int has_trk, uint16_t bg)
 {
     uint16_t fill = on ? ux_mix(bg, T_THEME, 30) : ux_mix(bg, T_LINE, 50);
-    char num[2] = {(char)('1' + (tr & 3u)), 0};
+    char num[2] = {(char)('1' + (tr & (NTRK - 1u))), 0};
     cv_rrect(x, y, w, 18, 5, fill, bg);
     if (has_trk) {
         cv_rrect(x + 3, y + 3, 12, 12, 3, on ? T_TRK(tr) : T_DIM, fill);
@@ -672,7 +672,7 @@ static void cu_pick_label(char *b, uint32_t col, int32_t i, int32_t *tr)
     const char *s = cu_pick_name(col, i, tr);
     b[0] = 0;
     if (*tr >= 0)
-        b[0] = 'T', b[1] = (char)('1' + (*tr & 3)), b[2] = ' ', b[3] = 0;
+        b[0] = 'T', b[1] = (char)('1' + (*tr & (NTRK - 1))), b[2] = ' ', b[3] = 0;
     str_cpy(b + str_len(b), s, 20u - str_len(b));
 }
 

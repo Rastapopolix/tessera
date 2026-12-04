@@ -103,6 +103,22 @@ int main(void)
         mcheck("a saved mod onto CUTOFF still shows where it goes", w.at != 0u);
         c->dst = CD_OFF;
     }
+    {                                                   /* the picker's labels name tracks 5..8 as such, not 1..4 */
+        char b[20];
+        int32_t i, tr, n, col;
+        uint32_t bad = 0, hi = 0;
+        cord_ui_sel = 0;
+        for (col = 0; col <= 2; col += 2) {
+            (void)cu_pick(col, &n, &i);
+            for (i = 1; i < n; i++) {
+                cu_pick_label(b, (uint32_t)col, i, &tr);
+                if (tr < 0) continue;
+                bad += b[0] != 'T' || b[1] != (char)('1' + tr);
+                hi += tr >= 4;
+            }
+        }
+        mcheck("MODS' picker: T5..T8 labelled 5..8", !bad && hi);
+    }
     {                                                   /* FX's pages: FX's alone, never GLO's (ui.c tm_fx_at) */
         uint8_t pg[64];
         uint32_t n = fam_pages(FAM_GLO, pg), k, bad = 0;
