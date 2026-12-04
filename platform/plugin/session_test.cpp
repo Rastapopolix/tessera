@@ -423,9 +423,10 @@ int main(int argc, char **argv)
         q.ev.param(level, 33);
         q.run(1, false);
         CHECK(qx->unsaved(q.p), "T1 LEVEL changed: unsaved");
-        CHECK(qx->may_quit(q.p) && qx->may_quit(q.p), "no standalone on this platform to ask: it may quit, and again");
         std::vector<uint8_t> st = q.save();
         CHECK(q.load(st) && !qx->unsaved(q.p), "its state put back (the last session): nothing unsaved");
+        // (may_quit only with nothing unsaved: unsaved, it shows the system's box, which on macOS waits for a click)
+        CHECK(qx->may_quit(q.p) && qx->may_quit(q.p), "nothing unsaved: it may quit without asking, and again");
         q.close();
     }
 
