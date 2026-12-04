@@ -385,7 +385,8 @@ static int32_t cord_fold(const cord_t *c, int32_t x) { return cord_fold_on(c) ? 
  * the cord is on, 32767 none) its DEPTH scale it, as the LFO's own POL UNI is (voice.c): faded in or turned down, a UNI
  * mod goes to 0, not to half its amount */
 /* a mod with a source and no destination yet: it moves nothing, but MODS shows its source moving (its light, its mark,
- * MOD SCOPE), so a source can be seen before it is sent somewhere (3.5-beta7) */
+ * MOD SCOPE), so a source can be seen before it is sent somewhere (3.5-beta7); by its AMOUNT (and OFFSET) as with a
+ * destination, so turning AMOUNT shows at once what the mod will send */
 static int cord_src_only(const cord_t *c) { return c->src && c->dst == CD_OFF; }
 static int32_t cord_val(const cord_t *c, int32_t own)
 {
