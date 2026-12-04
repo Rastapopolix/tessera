@@ -408,6 +408,9 @@ static int arp_page(uint32_t i)
 #define TM_FX_E 9u
 #define FAM_TMSET 0x30u
 static uint8_t tm_set_last;                             /* MIDI SETUP's page last used (0: its first) */
+/* HOME's third screen, ALL (Theo 2026-12-04, docs: the 8 tracks a row each): HOME on HOME cycles 1-4, 5-8, ALL; kept
+ * when HOME is left, so HOME comes back to the screen last used */
+static uint8_t tm_all;
 static uint32_t tm_fx_at(uint32_t i)
 {
     static const char *const ORDER[TM_FX_N] = {"ECHO", "FEEL", "VELOCITY", "PITCH", "NUDGE", "CHANNELS", "ROUTE",

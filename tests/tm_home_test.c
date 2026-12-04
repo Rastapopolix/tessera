@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Tessera MIDI's HOME and panel (ui_input.c, ui.c): a HOME tap toggles the 1-4 and 5-8 views (from another page it
+/* Tessera MIDI's HOME and panel (ui_input.c, ui.c): a HOME tap cycles the 1-4, 5-8 and ALL views (from another page it
  * goes HOME, held it opens the menu); HOME's knobs send CCs or turn the track's GEN knobs and GATE (EDIT > HOME
  * KNOBS, saved with the project); MENU > MASTER KNOB picks up without a jump,
  * and OCT- held + MASTER on HOME puts its value back to 0. The screen reader says them. Built as Tessera MIDI by
@@ -30,10 +30,28 @@ static void home_tap_test(void)
     mcheck("HOME tap on HOME: the 5-8 view, T5", ui.home && song.sel == 4);
     mcheck("... said (HOME. T5)", said("HOME. T5"));
     press(B_HOME);
-    mcheck("again: back to T1", ui.home && song.sel == 0);
+    mcheck("again: ALL, the eight tracks a row each (T5 kept)", ui.home && tm_all && song.sel == 4);
+    settle();
+    mcheck("  ... said (ALL TRACKS. T5 .. its mode and channel)", said("ALL TRACKS. T5") && (said("CHANNEL 5") || said("Channel 5") || said("MIDI OFF")));
+    {   /* ALL: PRESETS moves the selection a row; OCT- goes back to the selected track's bank */
+        turn(EN_PRESET, 1);
+        mcheck("  ALL: PRESETS right, T6", song.sel == 5 && tm_all);
+        turn(EN_PRESET, -1); turn(EN_PRESET, -1);
+        mcheck("  PRESETS left twice, T4", song.sel == 3 && tm_all);
+        for (int i = 0; i < 6; i++) { turn(EN_PRESET, -1); }
+        mcheck("  ... stops at T1", song.sel == 0 && tm_all);
+        press(B_OCTDN);
+        mcheck("  OCT-: back to the bank, no octave", !tm_all && ui.home && song.octave == 0);
+        press(B_HOME); press(B_HOME);
+        mcheck("  HOME twice from 1-4: ALL again", tm_all && song.sel == 4);
+    }
+    press(B_HOME);
+    mcheck("again: back to T1", ui.home && !tm_all && song.sel == 0);
     track_select(6);
     press(B_HOME);
-    mcheck("T7: its twin T3", song.sel == 2);
+    mcheck("T7: ALL, then", tm_all && song.sel == 6);
+    press(B_HOME);
+    mcheck("T7: its twin T3", song.sel == 2 && !tm_all);
     open_family(FAM_ARP);
     frame();
     press(B_HOME);
@@ -300,6 +318,7 @@ static void master_test(void)
     /* OCT- held on HOME and MASTER turned: back to 0 */
     press(B_HOME);
     if (!ui.home) press(B_HOME);
+    if (tm_all) press(B_HOME), settle();                /* (a bank, not ALL: OCT- is the octave there) */
     tm_master_pick(TMM_ENERGY);
     song.octave = 0;
     tessera.en_level = -40;
@@ -355,6 +374,49 @@ static void activity_test(void)
     tm_gate(&trk[2], 64, 0);
 }
 
+/* ALL (HOME's third screen): each row as the track is; a picture to TM_HOME_PPM/all.ppm */
+static void shot(const char *name)
+{
+    const char *dir = getenv("TM_HOME_PPM");
+    char path[256];
+    FILE *f;
+    uint32_t i;
+    if (!dir) return;
+    snprintf(path, sizeof path, "%s/%s.ppm", dir, name);
+    if (!(f = fopen(path, "wb"))) return;
+    fprintf(f, "P6\n240 240\n255\n");
+    for (i = 0; i < 240u * 240u; i++) {
+        uint16_t c = swap16(host_screen[i]);
+        fputc((c >> 11) * 255 / 31, f), fputc(((c >> 5) & 63) * 255 / 63, f), fputc((c & 31) * 255 / 31, f);
+    }
+    fclose(f);
+}
+static void all_test(void)
+{
+    static const uint8_t MODE[8] = {TESS_ENG_GRIDS, TESS_ENG_EUCLID, TESS_ENG_TURING, TESS_ENG_CHORD, TESS_ENG_MARKOV,
+                                    TESS_ENG_OFF, TESS_ENG_AWAKE, TESS_ENG_BOUNCE};
+    uint32_t k;
+    ui.home = 1; ui.menu = 0; ui.msg_t = 0;
+    for (k = 0; k < 8u; k++) tessera.mode[k] = MODE[k], trk[k].p[P_MUTE] = 0, tessera.rt[k].port = 0;
+    tessera.midi_ch[0] = tessera.midi_ch[1] = 10;      /* (the drums on 10) */
+    tessera.midi_ch[7] = TESS_MIDI_OFF;
+    trk[4].p[P_MUTE] = 1;
+    tessera.rt[2].port = 2;
+    str_cpy(tm_dev_nm[1], "DIGITONE", sizeof tm_dev_nm[1]);
+    tm_all = 1;
+    track_select(2);
+    tm_gate(&trk[0], 36, 1);
+    ui.force = 1;
+    for (k = 0; k < 3u; k++) frame();
+    mcheck("ALL drawn: the selected row (T3) a bar, the next row not", host_screen[70u * 240u + 236u] != host_screen[92u * 240u + 236u]);
+    shot("all");
+    tm_gate(&trk[0], 36, 0);
+    str_cpy(tm_dev_nm[1], "DEV 2", sizeof tm_dev_nm[1]);
+    tessera.rt[2].port = 0;
+    trk[4].p[P_MUTE] = 0;
+    tm_all = 0;
+}
+
 int main(void)
 {
     home_tap_test();
@@ -362,6 +424,7 @@ int main(void)
     master_test();
     slots_test();
     activity_test();
+    all_test();
     printf("%s\n", mfails ? "TM HOME TEST FAILED" : "tm home test passed");
     return mfails != 0;
 }
