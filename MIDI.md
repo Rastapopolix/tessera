@@ -17,6 +17,12 @@ mods all work as the [Tessera Synth manual](MANUAL.md) describes. What it adds:
   under the rows say it in words (`T3 TURING CH 3`, its device, POLY or MONO). PRESETS moves the selection up and down
   the rows, the four knobs are the selected track's as on HOME, and OCT- goes back to its bank. HOME comes back to
   whichever screen you used last.
+- **Track names**: on ALL, **OK (OCT+)** names the selected track, up to 8 characters, on the same NAME screen projects
+  use (the white keys type, the black keys move, space and delete; OCT+ keeps it, OCT- cancels). It works while
+  playing. An empty name means unnamed. The name shows on its ALL row (an unnamed track shows its device dim, or a
+  dash) and on HOME in place of the channel (`BASS` / `LINE`; one long word: its first four letters, then the next
+  four), and the screen reader says it after the track's number. Names are saved with the project; NEW clears them.
+  A project with names still opens on older firmware and on Tessera Synth, without the names.
 - **32 mods** (16 in the standard build) and **no voice limit**: any track can send chords of up to six notes.
 - The 8-track features: the ATLAS genre banks, GEN LANE and RANGE, CHORD USER qualities, chord chops, FOLLOW KICK,
   ENTRIES across 8 tracks, DROP, and the LFO's SLOPE.
