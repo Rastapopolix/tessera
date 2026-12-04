@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Theo Dainis */
 /* The TRACKS page: a second screen beside the FM-1's (a profile with TESS_SCR_COUNT > 1: the plugin's EXPANDED mode;
  * tessera-notes docs/design/PLUGIN_EXPANDED.md). Every track at once, a row each: its number, its role (PLCK, BASS,
- * DRUM ..), the engine, the pattern playing, the 16 steps of the bar it is in (a hit a block, the playhead boxed on each
+ * DRUM ..), the engine, the GEN mode (TURN, EUCL ..; STEP dim), the pattern playing, the 16 steps of the bar it is in (a hit a block, the playhead boxed on each
  * row, each at its own step), its level, and the toggles M, S and L (Cosmati audit J14: MUTE, SOLO, LOCK, each a 5x7
  * letter, inverted when on). The selected track's row boxed, its number inverted; a muted row in the dim ink, M inverted
  * (blinking while MENU MUTES makes it wait); a soloed track's S, a LOCKed one's L inverted in full ink. The header has
@@ -113,6 +113,9 @@ static void t2_level(uint32_t k, char *a)               /* dB, or OFF */
     }
 }
 
+/* the GEN mode, four letters (pid.c TX_N_MODE's order, tessera.h TESS_ENG_*): what plays the track, at a glance */
+static const char T2_MODE[TESS_ENG_COUNT][5] = {"STEP", "TURN", "EUCL", "MRKV", "MRPH", "ATLS", "BNCE", "AWKE",
+                                                "POLY", "QUAD", "CNST", "SERS", "CHRD", "ANSR"};
 static uint32_t t2_meter(uint32_t k);
 static uint8_t t2_hot[NTRK];                            /* a note's flash: draws left (voice.c t2_note) */
 
@@ -126,7 +129,8 @@ static void t2_row(uint32_t k, int32_t y, int32_t rh, int compact, uint32_t blin
     uint32_t solo = (track_solo >> k) & 1u, len = (uint32_t)t->p[P_SLEN], n = compact ? 8u : 16u, i;
     uint32_t ph = song.playing && t->seq_idx < len ? t->seq_idx : 0xFFFFu, first = ph < len ? ph / n * n : 0u;
     uint16_t ink = mute ? mo_tdim(k) : MO_TRK(k), dim = mo_tdim(k);
-    int32_t sx = compact ? 56 : 88, ty = y + (rh - 7) / 2, lx = compact ? 127 : 212;
+    int32_t sx = compact ? 56 : 106, ty = y + (rh - 7) / 2, lx = compact ? 127 : 212;
+    int32_t pitch = compact ? 6 : 5, bw = compact ? 5 : 4;   /* (16: 5 cells a step, room for the MODE) */
     char b[16], nm[8], lv[8];
     b[0] = (char)('1' + k), b[1] = 0;
     if (sel) {
@@ -149,21 +153,23 @@ static void t2_row(uint32_t k, int32_t y, int32_t rh, int compact, uint32_t blin
         if (mh > 0)
             t2_fill(1, y + rh - 1 - mh, 2, mh, ink);
     }
-    if (!compact) {
-        str_cpy(b, eng_abbr(ENGINES[eng_idx(t->eng_req)]->name), 6);
+    if (!compact) {                                     /* the engine (four letters, dim); the GEN mode (STEP dim) */
+        uint32_t m = k < TESSERA_TRACKS ? tessera.mode[k] % TESS_ENG_COUNT : TESS_ENG_OFF;
+        mo_abbr(b, eng_abbr(ENGINES[eng_idx(t->eng_req)]->name));
         t2_text(b, 40, ty, dim);
+        t2_text(T2_MODE[m], 66, ty, m == TESS_ENG_OFF ? dim : ink);
     }
     b[0] = 'P', b[1] = (char)('1' + t->pattern % NPAT), b[2] = 0;
-    t2_text(b, compact ? 40 : 74, ty, ink);
+    t2_text(b, compact ? 40 : 92, ty, ink);
     for (i = 0; i < n; i++) {                           /* the steps of the window the playhead is in */
         uint32_t si = first + i;
-        int32_t x = sx + (int32_t)i * 6 + (compact ? 0 : 2 * (int32_t)(i / 4u)), cy = y + rh / 2;   /* (16: a clear
+        int32_t x = sx + (int32_t)i * pitch + (compact ? 0 : 2 * (int32_t)(i / 4u)), cy = y + rh / 2;   /* (16: a clear
                                                                  * gap before the level, "-INF" too) */
         if (si >= len)
             break;
-        if (step_on(&seq_steps(t)[si % NSTEP])) t2_fill(x, cy - 3, 5, 6, ink);
-        else t2_fill(x + 1, cy + 2, 3, 1, dim);
-        if (si == ph) t2_box(x - 1, cy - 4, 7, 8, MO_TRK(k));
+        if (step_on(&seq_steps(t)[si % NSTEP])) t2_fill(x, cy - 3, bw, 6, ink);
+        else t2_fill(x + 1, cy + 2, bw - 2, 1, dim);
+        if (si == ph) t2_box(x - 1, cy - 4, bw + 2, 8, MO_TRK(k));
     }
     t2_level(k, lv);
     t2_textr(lv, lx, ty, ink);
