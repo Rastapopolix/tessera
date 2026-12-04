@@ -165,7 +165,7 @@ bool decode_aiff(const uint8_t *b, size_t n, bool aifc, uint32_t rate, std::vect
     return true;
 }
 
-struct Entry { std::weak_ptr<const std::vector<int16_t>> data; };
+struct Entry { std::weak_ptr<const std::vector<int16_t>> data; uint32_t size = 0, hash = 0; };
 std::mutex cache_lock;
 std::map<std::string, Entry> cache;
 }
@@ -207,7 +207,14 @@ bool decode(const uint8_t *b, size_t n, uint32_t rate, std::vector<int16_t> &out
     return false;
 }
 
-Data load(const std::string &path, uint32_t rate, std::string &err)
+uint32_t hash_of(const uint8_t *b, size_t n)
+{
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < n; i++) h = (h ^ b[i]) * 16777619u;
+    return h;
+}
+
+Data load(const std::string &path, uint32_t rate, std::string &err, uint32_t *fsize, uint32_t *fhash)
 {
     std::error_code ec;
     const fs::path fp = fs::u8path(path);
@@ -219,7 +226,12 @@ Data load(const std::string &path, uint32_t rate, std::string &err)
         std::lock_guard<std::mutex> g(cache_lock);
         auto it = cache.find(key);
         if (it != cache.end())
-            if (Data d = it->second.data.lock()) return d;
+            if (Data d = it->second.data.lock())
+            {
+                if (fsize) *fsize = it->second.size;
+                if (fhash) *fhash = it->second.hash;
+                return d;
+            }
     }
     std::ifstream f(fp, std::ios::binary);
     std::vector<uint8_t> bytes((size_t)size);
@@ -228,11 +240,47 @@ Data load(const std::string &path, uint32_t rate, std::string &err)
     if (!decode(bytes.data(), bytes.size(), rate, *v, err)) return nullptr;
     if (v->empty()) { err = "EMPTY: " + stem(path); return nullptr; }
     Data d = v;
+    const uint32_t h = hash_of(bytes.data(), bytes.size());
+    if (fsize) *fsize = (uint32_t)size;
+    if (fhash) *fhash = h;
     std::lock_guard<std::mutex> g(cache_lock);
     for (auto it = cache.begin(); it != cache.end();)   // (the ones no pad holds any more)
         it = it->second.data.expired() ? cache.erase(it) : std::next(it);
-    cache[key].data = d;
+    cache[key].data = d, cache[key].size = (uint32_t)size, cache[key].hash = h;
     return d;
+}
+
+std::string ref_of(const std::string &path, const std::string &folder, size_t room)
+{
+    std::error_code ec;
+    if (!folder.empty())
+    {
+        fs::path rel = fs::u8path(path).lexically_normal().lexically_relative(fs::u8path(folder).lexically_normal());
+        std::string r = rel.generic_u8string();
+        if (!rel.empty() && r.rfind("..", 0) != 0 && !rel.is_absolute() && r.size() < room) return r;
+    }
+    if (path.size() < room) return path;
+    std::string n = fs::u8path(path).filename().u8string();
+    return n.size() < room ? n : n.substr(n.size() - (room - 1));
+}
+
+std::string find(const std::string &ref, uint32_t size, const std::string &folder)
+{
+    std::error_code ec;
+    auto fits = [&](const fs::path &p) {
+        return fs::is_regular_file(p, ec) && (!size || fs::file_size(p, ec) == size);
+    };
+    if (ref.empty()) return "";
+    const fs::path r = fs::u8path(ref);
+    if (r.is_absolute() && fits(r)) return r.u8string();
+    if (!folder.empty() && !r.is_absolute() && fits(fs::u8path(folder) / r)) return (fs::u8path(folder) / r).u8string();
+    if (folder.empty() || !fs::is_directory(fs::u8path(folder), ec)) return "";
+    const std::string name = lower(r.filename().u8string());
+    size_t seen = 0;   // (a name and size anywhere in the folder; at most so many files looked at)
+    for (auto it = fs::recursive_directory_iterator(fs::u8path(folder), fs::directory_options::skip_permission_denied, ec);
+         !ec && it != fs::recursive_directory_iterator() && seen < 50000; it.increment(ec), seen++)
+        if (lower(it->path().filename().u8string()) == name && fits(it->path())) return it->path().u8string();
+    return "";
 }
 
 size_t cached()

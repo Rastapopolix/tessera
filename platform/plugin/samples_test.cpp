@@ -179,6 +179,23 @@ int main()
           "a kit: named to their lanes, the rest (aaa, zap) to CLAP and TOM in name order");
     files = expand({(dir / "sub/Kick.wav").u8string(), (dir / "notes.txt").u8string(), (dir / "sub/Kick.wav").u8string()});
     CHECK(files.size() == 1, "files: the audio ones, once (%zu)", files.size());
+    {   // samples 2a: a pad's file as kept (ref_of) and found again (find); load's size and hash
+        const std::string kick = (dir / "sub/Kick.wav").u8string(), folder = dir.u8string();
+        CHECK(ref_of(kick, folder, 112) == "sub/Kick.wav", "ref_of: in the folder, relative (%s)", ref_of(kick, folder, 112).c_str());
+        CHECK(ref_of(kick, (dir / "elsewhere").u8string(), 200) == kick, "ref_of: outside it, whole");
+        CHECK(ref_of(kick, "", 9) == "Kick.wav", "ref_of: too long, the name (%s)", ref_of(kick, "", 9).c_str());
+        uint32_t sz = 0, h = 0;
+        Data k = load(kick, 44100, err, &sz, &h);
+        CHECK(k && sz == b.size() && h == hash_of(b.data(), b.size()), "load: the file's size and hash (%u)", sz);
+        uint32_t sz2 = 0, h2 = 0;
+        Data k2 = load(kick, 44100, err, &sz2, &h2);
+        CHECK(k2 == k && sz2 == sz && h2 == h, "load from the cache: the same size and hash");
+        CHECK(find("sub/Kick.wav", sz, folder) == kick, "find: under the folder");
+        CHECK(find(kick, sz, "") == kick, "find: a whole path");
+        CHECK(find("OLDKIT/kick.WAV", sz, folder) == kick, "find: by name and size anywhere in the folder");
+        CHECK(find("OLDKIT/kick.WAV", sz + 1, folder).empty(), "find: the size differs: none");
+        CHECK(find("nothing.wav", 0, folder).empty(), "find: none");
+    }
     fs::remove_all(dir);
     std::printf(fails ? "samples test: %d FAILED\n" : "samples test: ok\n", fails);
     return fails ? 1 : 0;

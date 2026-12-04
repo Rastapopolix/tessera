@@ -30,7 +30,15 @@ std::string stem(const std::string &path);
 bool decode(const uint8_t *bytes, size_t n, uint32_t rate, std::vector<int16_t> &out, std::string &err);
 // a file decoded (decode), from the shared cache when the same file (path, size, time) was loaded at rate before; null
 // and err set when it could not be read
-Data load(const std::string &path, uint32_t rate, std::string &err);
+Data load(const std::string &path, uint32_t rate, std::string &err, uint32_t *size = nullptr, uint32_t *hash = nullptr);
+// (load's size and hash: the file's bytes and their FNV-1a, to find it again; saved with the project's pads)
+uint32_t hash_of(const uint8_t *b, size_t n);
+// a file as a pad keeps it (tess_core_pad_ref_set, under TESS_PAD_REF bytes): its path relative to folder when it is
+// in it ("DUBKIT/KICK.WAV", '/' between), else the whole path, else (too long) its name alone
+std::string ref_of(const std::string &path, const std::string &folder, size_t room);
+// a pad's file found again (ref_of's, its size; 0 any): the path itself, then under folder, then a file of that name
+// and size anywhere in folder; "" none
+std::string find(const std::string &ref, uint32_t size, const std::string &folder);
 size_t cached();   // (tests) the decoded files kept now
 
 // the lane a file's name says (kick|bd|kik KICK, snare|sd|snr SNARE, clap|cp CLAP,
