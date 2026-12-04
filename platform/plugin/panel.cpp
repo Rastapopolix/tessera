@@ -1999,12 +1999,13 @@ void skin(const Skin &k)
 {
     T_YEL = k.yel, T_DIM = k.dim, T_HELD = k.held, T_WORD = k.word, T_OFF = k.off, T_BLACK = k.black, T_BODY = k.body;
 }
-const int MENU_X = 36, MENU_Y = 46, MENU_W = 300, MENU_ROWS = 14, ROW_H = 34, SUB_X = MENU_X + MENU_W + 8, SUB_ROW = 30,
+const int MENU_X = 36, MENU_Y = 46, MENU_W = 300, MENU_ROWS = 15, ROW_H = 32, SUB_X = MENU_X + MENU_W + 8, SUB_ROW = 30,
           INK_COLS = 5, INK_S = 32, INK_GAP = 12, FM1_LINE = 22;
-// SHELL, INK; MODE, SIZE; FM-1 USB and its state, KEYS, LISTEN, SPLIT, TRACK, OUTPUTS, CLOCK; MANUAL, ABOUT (a dotted
-// line between each group). ROW_H 34 (36 until CLOCK): fourteen rows end at 618, inside the window's 624
+// SHELL, INK; MODE, SIZE; FM-1 USB and its state, KEYS, LISTEN, SPLIT, TRACK, OUTPUTS, CLOCK, SAMPLES; MANUAL, ABOUT (a
+// dotted line between each group). ROW_H 32 (34 until SAMPLES, 36 until CLOCK): fifteen rows end at 622, inside the
+// window's 624
 enum { ROW_SHELL, ROW_INK, ROW_MODE, ROW_SIZE, ROW_FM1, ROW_KEYS, ROW_HOVER, ROW_LISTEN, ROW_SPLIT, ROW_TRACK, ROW_OUTS,
-       ROW_CLOCK, ROW_MANUAL, ROW_ABOUT };
+       ROW_CLOCK, ROW_SAMPLES, ROW_MANUAL, ROW_ABOUT };
 int row_y(int i)
 {
     return MENU_Y + 10 + i * ROW_H + (i >= ROW_MODE ? 18 : 0) + (i >= ROW_FM1 ? 18 : 0) + (i >= ROW_KEYS ? FM1_LINE : 0) +
@@ -2328,7 +2329,8 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
     // the menu: SHELL, INK; MODE, SIZE; ABOUT
     nbox(c, MENU_X, MENU_Y, MENU_W, MENU_H, T_DIM, T_BLACK);
     static const char *NAMES[MENU_ROWS] = {"SKIN", "INK", "MODE", "SIZE", "FM-1 USB", "KEYS", "HOVER HELP",
-                                                "LISTEN", "SPLIT", "TRACK", "OUTPUTS", "CLOCK", "MANUAL", "ABOUT"};
+                                                "LISTEN", "SPLIT", "TRACK", "OUTPUTS", "CLOCK", "SAMPLES", "MANUAL",
+                                                "ABOUT"};
     for (int r = 0; r < MENU_ROWS; r++)
     {
         int y = row_y(r);
@@ -2411,6 +2413,11 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
             seg("MIDI", (clock_bits_ & 1) != 0, clock_standalone_);
             seg("OFF", !clock_bits_, true);
         }
+        else if (r == ROW_SAMPLES)   // FOLDER... (where dropped kits and missing pads are looked for), EMBED on/off
+        {
+            seg("FOLDER...", false, true);
+            seg("EMBED", embed_on_, true);
+        }
         else if (r == ROW_MANUAL)   // a click opens the Cosmati manual's web page
             c.ptext(right - Canvas::ptext_w("OPENS A WEB PAGE", 2), y + 11, "OPENS A WEB PAGE", 2, T_DIM);
         else if (r == ROW_LISTEN || r == ROW_SPLIT)   // < OFF > / < CH 16 >, < 48 >: fixed widths (LISTEN_SEG)
@@ -2439,7 +2446,7 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
     }
     dotted(c, MENU_X + 16, MENU_X + MENU_W - 16, row_y(ROW_INK) + ROW_H + 8, T_DIM);
     dotted(c, MENU_X + 16, MENU_X + MENU_W - 16, row_y(ROW_SIZE) + ROW_H + 8, T_DIM);
-    dotted(c, MENU_X + 16, MENU_X + MENU_W - 16, row_y(ROW_CLOCK) + ROW_H + 8, T_DIM);
+    dotted(c, MENU_X + 16, MENU_X + MENU_W - 16, row_y(ROW_SAMPLES) + ROW_H + 8, T_DIM);
 
     if (menu_sub == 1)   // the skins, NIGHT and DAY, the one shown marked (the FM-1's shells are no longer offered)
     {
@@ -2766,6 +2773,24 @@ bool Panel::menu_click(int x, int y)
         menu_sub = 0;
         return false;
     }
+    if (r == ROW_SAMPLES)   // FOLDER... (the right): the window's folder picker (FILE_FOLDER); EMBED: on or off
+    {
+        int f_l = SEG_RIGHT - seg_w("FOLDER..."), e_r = f_l - 4, e_l = e_r - seg_w("EMBED");
+        if (x >= f_l && x < SEG_RIGHT)
+        {
+            file_req = FILE_FOLDER;
+            menu_open = false;
+        }
+        else if (x >= e_l && x < e_r)
+        {
+            embed_on_ = !embed_on_;
+            embed_req = embed_on_;
+            note(embed_on_ ? "SAMPLES SAVED IN THE DAW PROJECT (UP TO 32 MB)"
+                           : "SAMPLES NOT IN THE DAW PROJECT: THEIR FILES ARE FOUND AGAIN");
+        }
+        menu_sub = 0;
+        return false;
+    }
     if (r == ROW_OUTS)   // STEREO (the right) or MONO: the setting; the ports change when the DAW loads Cosmati again
     {
         int st_l = SEG_RIGHT - seg_w("STEREO"), mo_r = st_l - 4, mo_l = mo_r - seg_w("MONO");
@@ -3050,6 +3075,8 @@ void Panel::ctx_open(int kind, int x, int y)
         ctx_key.insert(ctx_key.begin(), "");
         if (samples_undo_ == ctx_track)   // (the last sample drop on it: undone here)
             ctx_row.push_back("UNDO SAMPLES"), ctx_key.push_back("");
+        if (ctx_track < 32 && (samples_missing_ >> ctx_track & 1))   // (pads whose files were not found: a folder to
+            ctx_row.push_back("FIND MISSING..."), ctx_key.push_back("");   // look in, FILE_RELINK)
     }
     ctx_hot.assign(ctx_row.size(), -1);   // (J5: each row's letter: the first in its name no row above has; a GRID's
     {                                     // PIECE forms from the form's name, after the colon)
@@ -3074,7 +3101,7 @@ void Panel::ctx_open(int kind, int x, int y)
     // | MOVE UP MOVE DOWN | MUTATE PUT BACK; SECTION A | AUTO | DROP THIS SECTION | the PIECE forms
     ctx_sep = kind == CTX_VALUE ? std::vector<int>{1, 3, 6} : kind == CTX_GRID ? std::vector<int>{0, 1, 2}
                                                                                : std::vector<int>{0, 1, 4, 6, 8};   // (J12: PROPERTIES... a group of its own)
-    if (kind == CTX_TRACK && ctx_row.size() > 10) ctx_sep.push_back(9);   // (UNDO SAMPLES: its own too)
+    if (kind == CTX_TRACK && ctx_row.size() > 10) ctx_sep.push_back(9);   // (UNDO SAMPLES, FIND MISSING...: their own too)
     drop_on = drop_req = false;   // (a word value's list: shut)
     ctx_w = CTX_W;   // (J1: wide enough for the longest row and the longest key, a gap between)
     {
@@ -3152,8 +3179,10 @@ void Panel::ctx_do(int r)
         track_req = {TR_COPY + (r - 2), ctx_track};
     else if (ctx_kind == CTX_TRACK && r == 9)   // PROPERTIES...: that track's card (J12)
         props_open_track(ctx_track);
-    else if (ctx_kind == CTX_TRACK && r == 10)   // UNDO SAMPLES: its last sample drop undone
+    else if (ctx_kind == CTX_TRACK && r >= 10 && ctx_row[(size_t)r] == "UNDO SAMPLES")   // its last sample drop undone
         track_req = {TR_UNDO_SAMPLES, ctx_track};
+    else if (ctx_kind == CTX_TRACK && r >= 10)   // FIND MISSING...: a folder to look in (the window's picker)
+        file_req = FILE_RELINK;
     else if (ctx_kind == CTX_TRACK && r >= 7)   // MUTATE that track, or PUT BACK
     {
         tess_zone_t z{};

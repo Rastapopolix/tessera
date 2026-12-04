@@ -418,7 +418,13 @@ struct Tessera : GuiLink
         }
         if (!Panel::pad_props_read(*core, sx, sy, track, pad, rows, title)) return false;
         const std::string &n = track >= 0 && track < 8 ? pad_name[track][pad] : std::string();
-        title += ": " + (pad_data[track][pad] && !n.empty() ? n : std::string("EMPTY"));
+        char ref[TESS_PAD_REF];
+        if (pad_data[track][pad] && !n.empty())
+            title += ": " + n;
+        else if (core->pad_ref((uint32_t)track, (uint32_t)pad, ref, sizeof ref, nullptr, nullptr))   // (samples 2c)
+            title += ": MISSING " + upper(samples::stem(ref)).substr(0, 15);
+        else
+            title += ": EMPTY";
         return true;
     }
     std::string gen_recall(int dir) override;
@@ -475,6 +481,14 @@ struct Tessera : GuiLink
     std::atomic<bool> pads_relink{false};
     void relink_pads();
     static std::string sample_folder();   // (SETTINGS' sample folder: the setting, else Documents/Cosmati/Samples)
+    /* samples 2c: a pad is missing when the project names its file (tess_core_pad_ref) but no sample was found for it;
+     * FIND MISSING... (or a new sample folder) looks for them in a folder, their paths then where they were found */
+    uint32_t samples_missing() override;
+    std::string find_missing(const std::string &folder);
+    std::string folder_picked(int req, const std::string &path) override;
+    std::string sample_folder_now() override { return sample_folder(); }
+    bool embed_on() override;
+    void embed_set(bool on) override;
 };
 
 Tessera *self(const clap_plugin_t *p) { return static_cast<Tessera *>(p->plugin_data); }
@@ -865,6 +879,89 @@ std::string Tessera::sample_folder()
     return (std::filesystem::u8path(pr).parent_path().parent_path() / "Cosmati" / "Samples").u8string();
 }
 
+uint32_t Tessera::samples_missing()
+{
+    std::lock_guard<std::mutex> g(core_lock);
+    if (!core) return 0;
+    uint32_t m = 0;
+    const int tracks = (int)core->tracks() < 8 ? (int)core->tracks() : 8;
+    char ref[TESS_PAD_REF];
+    for (int t = 0; t < tracks; t++)
+        for (int l = 0; l < samples::LANES; l++)
+            if (!pad_data[t][l] && core->pad_ref((uint32_t)t, (uint32_t)l, ref, sizeof ref, nullptr, nullptr))
+                m |= 1u << t;
+    return m;
+}
+
+std::string Tessera::find_missing(const std::string &folder)
+{
+    struct Want { int t, l; std::string ref; uint32_t size; };
+    std::vector<Want> want;
+    uint32_t gen, rate;
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        gen = core->pads_loaded(), rate = core->rate();
+        const int tracks = (int)core->tracks() < 8 ? (int)core->tracks() : 8;
+        char ref[TESS_PAD_REF];
+        for (int t = 0; t < tracks; t++)
+            for (int l = 0; l < samples::LANES; l++)
+            {
+                uint32_t size = 0;
+                if (!pad_data[t][l] && core->pad_ref((uint32_t)t, (uint32_t)l, ref, sizeof ref, &size, nullptr))
+                    want.push_back({t, l, ref, size});
+            }
+    }
+    if (want.empty()) return "NO PADS MISSING";
+    const std::string home = sample_folder();   // (the paths kept: relative to the sample folder when in it)
+    int found = 0;
+    for (const Want &w : want)
+    {
+        std::string path = samples::find(w.ref, w.size, folder), err;
+        uint32_t size = 0, hash = 0;
+        samples::Data d = path.empty() ? nullptr : samples::load(path, rate, err, &size, &hash);
+        if (!d) continue;
+        std::lock_guard<std::mutex> g(core_lock);
+        if (core->pads_loaded() != gen) return "";   // (another project since: its own relink follows)
+        const std::string name = upper(samples::stem(path)).substr(0, 15);
+        core->pad((uint32_t)w.t, (uint32_t)w.l, d->data(), (uint32_t)d->size(), name.c_str());
+        core->pad_ref_set((uint32_t)w.t, (uint32_t)w.l, samples::ref_of(path, home, TESS_PAD_REF).c_str(), size, hash);
+        pad_data[w.t][w.l] = d, pad_name[w.t][w.l] = name;
+        found++;
+    }
+    const int lost = (int)want.size() - found;
+    std::string said = found ? std::to_string(found) + (found == 1 ? " PAD FOUND" : " PADS FOUND") : "NONE FOUND THERE";
+    if (found && lost) said += ", " + std::to_string(lost) + " STILL MISSING";
+    return said;
+}
+
+std::string Tessera::folder_picked(int req, const std::string &path)
+{
+    if (path.empty()) return "";
+    if (req == Panel::FILE_FOLDER)
+    {
+        projfile::setting_put("sample_folder", path);
+        std::string name = upper(std::filesystem::u8path(path).filename().u8string());
+        if (samples_missing())   // (pads missing: looked for in the new folder at once)
+            return "SAMPLE FOLDER " + name + ": " + find_missing(path);
+        return "SAMPLE FOLDER: " + name;
+    }
+    if (req == Panel::FILE_RELINK) return find_missing(path);
+    return "";
+}
+
+static std::atomic<int> embed_cache{-1};   // (EMBED IN DAW PROJECT, every instance's: the setting as last read or set)
+bool Tessera::embed_on()
+{
+    int e = embed_cache.load();
+    if (e < 0) embed_cache = e = projfile::setting_get("embed_samples") != "0";
+    return e == 1;
+}
+void Tessera::embed_set(bool on)
+{
+    embed_cache = on ? 1 : 0;
+    projfile::setting_put("embed_samples", on ? "1" : "0");
+}
+
 void Tessera::relink_pads()
 {
     struct Want { int t, l; std::string ref; uint32_t size; };
@@ -916,7 +1013,8 @@ void Tessera::relink_pads()
         found++;
     }
     const int lost = (int)want.size() - found;
-    toast(lost ? std::to_string(lost) + (lost == 1 ? " PAD MISSING: " : " PADS MISSING: ") + missing
+    toast(lost ? std::to_string(lost) + (lost == 1 ? " PAD MISSING: " : " PADS MISSING: ") + missing +
+                     " (FIND MISSING...: THE TRACK'S MENU)"
                : std::to_string(found) + (found == 1 ? " PAD LOADED" : " PADS LOADED") +
                      (kept == found ? " FROM THE PROJECT" : ""));
 }
@@ -2150,7 +2248,7 @@ static const uint32_t LOCKS_MAX = 64;   // (tess_core.c LK_MAX)
 bool st_save(const clap_plugin_t *p, const clap_ostream_t *s)
 {
     auto *t = self(p);
-    const bool embed = projfile::setting_get("embed_samples") != "0";   // (EMBED IN DAW PROJECT: on unless set off)
+    const bool embed = t->embed_on();   // (EMBED IN DAW PROJECT: on unless set off; SAMPLES in the menu)
     std::vector<uint8_t> b(t->core->tsp_max());
     uint32_t len;
     {
