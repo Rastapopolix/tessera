@@ -41,6 +41,14 @@ std::string ref_of(const std::string &path, const std::string &folder, size_t ro
 std::string find(const std::string &ref, uint32_t size, const std::string &folder);
 size_t cached();   // (tests) the decoded files kept now
 
+// the pads' audio kept in the DAW's state (samples 2b, its TSMP part): each pad (track, lane) and its sample at the
+// core's rate; a sample on several pads written once. pack: the part's body ("" when there is none or it would pass
+// cap bytes); unpack: false when the bytes are not one
+struct Embedded { int track = 0, lane = 0; uint32_t rate = 0; Data data; };
+std::vector<uint8_t> pack_embedded(const std::vector<Embedded> &pads, size_t cap);
+bool unpack_embedded(const uint8_t *b, size_t n, std::vector<Embedded> &pads);
+enum : size_t { EMBED_MAX = 32u << 20 };   // (a project's embedded audio at most: 32 MB, else paths only)
+
 // the lane a file's name says (kick|bd|kik KICK, snare|sd|snr SNARE, clap|cp CLAP,
 // closed|chh|ch|hat HAT C, open|ohh|oh HAT O, tom|lt|mt|ht TOM, rim|rs|stick|side RIM, bell|cb|cow|perc|shaker BELL),
 // -1 none

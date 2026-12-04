@@ -200,6 +200,21 @@ int main()
         CHECK(find("OLDKIT/kick.WAV", sz + 1, folder).empty(), "find: the size differs: none");
         CHECK(find("nothing.wav", 0, folder).empty(), "find: none");
     }
+    {   // samples 2b: the pads' audio in the DAW's state (TSMP): packed and back, a sample on two pads once, the cap
+        auto a = std::make_shared<std::vector<int16_t>>(std::vector<int16_t>{1, -2, 300, -32768, 32767});
+        auto c = std::make_shared<std::vector<int16_t>>(std::vector<int16_t>{7, 8});
+        std::vector<Embedded> in = {{3, 0, 44100, a}, {3, 4, 44100, c}, {5, 0, 44100, a}};
+        std::vector<uint8_t> blob = pack_embedded(in, EMBED_MAX);
+        CHECK(blob.size() == 1 + 2 + (8 + 10) + (8 + 4) + 1 + 3 * 4, "TSMP: a sample on two pads written once (%zu B)", blob.size());
+        std::vector<Embedded> out;
+        CHECK(unpack_embedded(blob.data(), blob.size(), out) && out.size() == 3 && out[0].track == 3 && out[1].lane == 4 &&
+                  out[2].track == 5 && out[0].rate == 44100 && *out[0].data == *a && *out[1].data == *c && out[0].data == out[2].data,
+              "TSMP: back as packed, the shared sample shared");
+        CHECK(pack_embedded(in, 20).empty(), "TSMP: past the cap, none");
+        CHECK(pack_embedded({}, EMBED_MAX).empty(), "TSMP: no pads, none");
+        blob.pop_back();
+        CHECK(!unpack_embedded(blob.data(), blob.size(), out) && out.empty(), "TSMP: cut short, refused");
+    }
     fs::remove_all(dir);
     std::printf(fails ? "samples test: %d FAILED\n" : "samples test: ok\n", fails);
     return fails ? 1 : 0;

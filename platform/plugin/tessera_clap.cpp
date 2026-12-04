@@ -470,6 +470,8 @@ struct Tessera : GuiLink
     /* samples 2a: a project's load set the pads (their paths, no sample held: tess_core_pads_loaded steps, seen in
      * process): on the main thread their files are found again (samples::find, the sample folder) and loaded */
     uint32_t pads_seen = 0;   // (core_lock: the core's pads_loaded as last seen)
+    uint32_t pads_done = ~0u;   // (core_lock: the pads_loaded relink_pads last answered)
+    samples::Data embedded[8][samples::LANES];   // (core_lock: samples 2b, the DAW state's audio, till relink_pads)
     std::atomic<bool> pads_relink{false};
     void relink_pads();
     static std::string sample_folder();   // (SETTINGS' sample folder: the setting, else Documents/Cosmati/Samples)
@@ -867,11 +869,16 @@ void Tessera::relink_pads()
 {
     struct Want { int t, l; std::string ref; uint32_t size; };
     std::vector<Want> want;
+    samples::Data emb[8][samples::LANES];   // (the DAW state's audio: it wins over the files)
     samples::Data let_go[8][samples::LANES];
     uint32_t gen, rate;
     {
         std::lock_guard<std::mutex> g(core_lock);
         gen = core->pads_loaded(), rate = core->rate();
+        if (gen == pads_done) return;   // (answered already: the DAW's state load and process both ask)
+        pads_done = gen;
+        for (int t = 0; t < 8; t++)
+            for (int l = 0; l < samples::LANES; l++) emb[t][l] = std::move(embedded[t][l]);
         const int tracks = (int)core->tracks() < 8 ? (int)core->tracks() : 8;
         for (int t = 0; t < 8; t++)
             for (int l = 0; l < samples::LANES; l++)
@@ -889,10 +896,13 @@ void Tessera::relink_pads()
     const std::string folder = sample_folder();
     int found = 0;
     std::string missing;
+    int kept = 0;
     for (const Want &w : want)
     {
-        std::string path = samples::find(w.ref, w.size, folder), err;
-        samples::Data d = path.empty() ? nullptr : samples::load(path, rate, err);
+        samples::Data d = emb[w.t][w.l];
+        std::string path = d ? w.ref : samples::find(w.ref, w.size, folder), err;
+        if (d) kept++;
+        else if (!path.empty()) d = samples::load(path, rate, err);
         if (!d)
         {
             missing += (missing.empty() ? "" : " ") + upper(samples::stem(w.ref));
@@ -907,7 +917,8 @@ void Tessera::relink_pads()
     }
     const int lost = (int)want.size() - found;
     toast(lost ? std::to_string(lost) + (lost == 1 ? " PAD MISSING: " : " PADS MISSING: ") + missing
-               : std::to_string(found) + (found == 1 ? " PAD LOADED" : " PADS LOADED"));
+               : std::to_string(found) + (found == 1 ? " PAD LOADED" : " PADS LOADED") +
+                     (kept == found ? " FROM THE PROJECT" : ""));
 }
 
 void Tessera::pads_clear()
@@ -2139,6 +2150,7 @@ static const uint32_t LOCKS_MAX = 64;   // (tess_core.c LK_MAX)
 bool st_save(const clap_plugin_t *p, const clap_ostream_t *s)
 {
     auto *t = self(p);
+    const bool embed = projfile::setting_get("embed_samples") != "0";   // (EMBED IN DAW PROJECT: on unless set off)
     std::vector<uint8_t> b(t->core->tsp_max());
     uint32_t len;
     {
@@ -2185,6 +2197,25 @@ bool st_save(const clap_plugin_t *p, const clap_ostream_t *s)
                 b.insert(b.begin() + len + n, tag, tag + 8);
                 len += n + 8;
             }
+            if (embed)   // (samples 2b: the pads' audio, last, when there is any and it fits EMBED_MAX)
+            {
+                std::vector<samples::Embedded> pe;
+                for (int tr = 0; tr < 8; tr++)
+                    for (int l = 0; l < samples::LANES; l++)
+                        if (t->pad_data[tr][l] && t->core->pad_ref((uint32_t)tr, (uint32_t)l, nullptr, 0, nullptr, nullptr))
+                            pe.push_back({tr, l, t->core->rate(), t->pad_data[tr][l]});
+                std::vector<uint8_t> sm = samples::pack_embedded(pe, samples::EMBED_MAX);
+                if (!pe.empty() && sm.empty())
+                    t->toast("SAMPLES OVER 32 MB: THE DAW PROJECT KEEPS THEIR PATHS ONLY");
+                if (!sm.empty())
+                {
+                    uint32_t n = (uint32_t)sm.size();
+                    const uint8_t tag[8] = {(uint8_t)n, (uint8_t)(n >> 8), (uint8_t)(n >> 16), (uint8_t)(n >> 24), 'T', 'S', 'M', 'P'};
+                    b.insert(b.begin() + len, sm.begin(), sm.end());
+                    b.insert(b.begin() + len + n, tag, tag + 8);
+                    len += n + 8;
+                }
+            }
         }
     }
     if (!len)
@@ -2206,10 +2237,13 @@ bool st_load(const clap_plugin_t *p, const clap_istream_t *s)
     std::vector<uint8_t> b(t->core->tsp_max() + 6 + 6 + 260 + 8 + TX58_ENTRY * (uint32_t)t->params.size() +
                            LOCKS_MAX * 3 + 6 + ab_max);
     uint32_t len = 0;
+    const size_t most = b.size() + samples::EMBED_MAX + 8;   // (samples 2b: the pads' audio past it all)
     for (;;)
     {
-        if (len == b.size())
+        if (len == b.size() && b.size() >= most)
             return false;   // larger than any record
+        if (len == b.size())
+            b.resize(std::min(most, b.size() * 2));
         int64_t got = s->read(s, b.data() + len, b.size() - len);
         if (got < 0)
             return false;
@@ -2220,6 +2254,18 @@ bool st_load(const clap_plugin_t *p, const clap_istream_t *s)
     bool ok;
     {
         std::lock_guard<std::mutex> g(t->core_lock);
+        for (auto &row : t->embedded)   // (samples 2b: the pads' audio, the very last part when there is any)
+            for (auto &d : row) d.reset();
+        if (len >= 8 && !std::memcmp(&b[len - 4], "TSMP", 4))
+        {
+            uint32_t n = b[len - 8] | (uint32_t)b[len - 7] << 8 | (uint32_t)b[len - 6] << 16 | (uint32_t)b[len - 5] << 24;
+            std::vector<samples::Embedded> pe;
+            if ((uint64_t)n + 8 > len || !samples::unpack_embedded(b.data() + len - 8 - n, n, pe))
+                return false;   // (not a state this build wrote)
+            for (const samples::Embedded &e : pe)
+                if (e.rate == t->core->rate()) t->embedded[e.track][e.lane] = e.data;
+            len -= n + 8;
+        }
         bool ab = false;   // (A / B: the last part, once stored)
         if (len >= 8 && !std::memcmp(&b[len - 4], "TSNP", 4))
         {
@@ -2291,6 +2337,7 @@ bool st_load(const clap_plugin_t *p, const clap_istream_t *s)
     {
         t->mark_clean();   // (the standalone's last session put back, or the DAW's: what is saved where it came from)
         t->toast("SONG PUT BACK BY THE DAW");   // (its undo or redo; a song opening has no window to show it)
+        t->relink_pads();   // (samples 2a/2b: the pads' audio, from the state or the files; on the main thread here)
     }
     return ok;
 }
