@@ -374,6 +374,16 @@ static void sr_v(char *b, uint32_t k)
     b[0] = 0;
     if (!d) return;
     param_format(d, pid_get(sr.pid[k], sr.tr[k]), b, &u);
+#if CORE_TRACKS > 4                                     /* (a sheet row has room for a whole name: ATLAS BANK's HIP-HOP,
+                                                         * DOWNTEMPO, not a knob card's five letters; the FM-1 Synth's
+                                                         * flash keeps the five) */
+    if (d->fmt == F_ENUM && str_len(b) == 5u) {
+        int32_t v = clamp(pid_get(sr.pid[k], sr.tr[k]), d->min, d->max);
+        const char *w = d->names[v];
+        if (str_len(w) > 5u && str_prefix(w, b))          /* (the name cut, not one of its own: ROUTE, a TUNING) */
+            str_cpy(b, w, 12);
+    }
+#endif
     n = str_len(b);
     if (u[0] && n < 10u) {                              /* "40%", "2 st" */
         if (u[0] != '%') b[n++] = ' ';
