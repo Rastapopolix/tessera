@@ -90,14 +90,21 @@ static void sc_play(uint32_t a, uint32_t b, uint32_t x) /* the knobs at x betwee
  * (counted in 16ths from PLAY) from where XFADE was. Stopped, OFF, or the CHAIN's FORM OFF: XFADE as set */
 static uint8_t scf_from, scf_to = 0xFFu;               /* the glide: from, to (0xFF: none yet) */
 static uint32_t scf_t0;                                /* .. its start, 16ths since PLAY */
+static int32_t scf_target(void)                        /* FORM, n BAR: the section's XFADE; -1: none (also ui_mono.c) */
+{
+    uint32_t l, f = tessera.lf[LF_SCF];
+    if (!f || f == SCF_ARC || !song.playing || !tessera.sc_set || !tessera.fc_form || !fchain.ok) return -1;
+    l = fc_letter_at(fchain.now.pos);
+    return l == 0u ? 0 : l == 1u ? 127 : 64;
+}
 static void scene_follow(void)
 {
-    uint32_t f = tessera.lf[LF_SCF], to, now, len, l, beat = seq_beat_samples();
+    uint32_t f = tessera.lf[LF_SCF], to, now, len, beat = seq_beat_samples();
+    int32_t g;
     if (!f || !song.playing) { scf_to = 0xFFu; return; }
     if (f == SCF_ARC) { tessera.sc_x = (uint8_t)((uint32_t)(energy_now() + 32767) * 127u / 65534u); return; }
-    if (!tessera.fc_form || !fchain.ok) return;
-    l = fc_letter_at(fchain.now.pos);
-    to = l == 0u ? 0u : l == 1u ? 127u : 64u;
+    if ((g = scf_target()) < 0) return;
+    to = (uint32_t)g;
     now = (bar_n * 4u + beat_n) * 4u + (beat ? beat_pos % beat * 4u / beat : 0u);
     if (to != scf_to) scf_from = tessera.sc_x, scf_to = (uint8_t)to, scf_t0 = now;
     len = f >= SCF_G1 ? 16u << (f - SCF_G1) : 0u;
