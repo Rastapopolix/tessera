@@ -2542,28 +2542,37 @@ static void mo_pic_midiin(void)
 }
 #if TESSERA_MIDI_ONLY
 #if TESSERA_MIDI_ONLY
+/* MIDI's 0..127 as a bar, its box at y (8 px): lo..hi lit (lo > hi: none); keys: a tick under each C, C-1 and G9
+ * under its ends (ENV CC / LFO CC, PITCH, ROUTE) */
+#define M127X(v) (8 + (int32_t)(v) * 103 / 127)
+static void mo_bar127(int32_t y, int32_t lo, int32_t hi, int keys)
+{
+    int32_t c;
+    mo_box(8, y, 104, 8, MO_DIM);
+    if (lo <= hi) mo_fill(M127X(lo), y + 2, M127X(hi) - M127X(lo) + 1, 4, MO_INK);
+    if (!keys) return;
+    for (c = 0; c <= 120; c += 12) mo_fill(M127X(c), y + 9, 1, 2, MO_DIM);
+    mo_text("C-1", 8, y + 16, MO_DIM);
+    mo_textr("G9", 112, y + 16, MO_DIM);
+}
 /* ENV CC / LFO CC (Tessera MIDI, midi_out.c tm_mod_tick): where the CC moves on a 0..127 bar. ENV sends BASE and up to
  * 2 x DEPTH more as the envelope opens; LFO swings DEPTH either side of BASE; both held to 0..127. DEPTH 0 sends none */
 static void mo_pic_ccspan(const track_t *t, int lfo)
 {
-    int32_t base = t->p[lfo ? P_LBASE : P_EBASE], depth = t->p[lfo ? P_LDEPTH : P_EDEPTH], lo, hi, x0, x1;
+    int32_t base = t->p[lfo ? P_LBASE : P_EBASE], depth = t->p[lfo ? P_LDEPTH : P_EDEPTH], lo, hi, x0;
     char b[24], n[8];
     lo = base + (((lfo ? 1 : 2) * depth * (lfo ? -32768 : 0)) >> 15);   /* (the ends as tm_mod_tick sends them: */
     hi = base + (((lfo ? 1 : 2) * depth * 32767) >> 15);                  /*  its source at each end) */
     if (lo > hi) { x0 = lo; lo = hi; hi = x0; }
     lo = clamp(lo, 0, 127); hi = clamp(hi, 0, 127); base = clamp(base, 0, 127);
-#define CCX(v) (8 + (v) * 103 / 127)
-    mo_box(8, 70, 104, 8, MO_DIM);
+    mo_bar127(70, depth ? lo : 1, depth ? hi : 0, 0);
     if (depth) {
-        x0 = CCX(lo); x1 = CCX(hi);
-        mo_fill(x0, 72, x1 - x0 + 1, 4, MO_INK);
         str_cpy(b, lfo ? "SWINGS " : "SENDS ", sizeof b);
         fmt_int(n, lo); str_cpy(b + str_len(b), n, sizeof b - str_len(b));
         str_cpy(b + str_len(b), " TO ", sizeof b - str_len(b));
         fmt_int(n, hi); str_cpy(b + str_len(b), n, sizeof b - str_len(b));
     } else str_cpy(b, "DEPTH 0: OFF", sizeof b);
-    mo_fill(CCX(base), 66, 1, 16, MO_INK);
-#undef CCX
+    mo_fill(M127X(base), 66, 1, 16, MO_INK);
     mo_text(b, 60 - mo_tw(b) / 2, 56, depth ? MO_INK : MO_DIM);
     mo_text("0", 8, 84, MO_DIM);
     mo_textr("127", 112, 84, MO_DIM);
@@ -2711,21 +2720,15 @@ static void mo_pic_nudge(const track_t *t)
  * to); middle C as it goes out, tall, and its DOUBLE beside it. A drum track: its words only */
 static void mo_pic_pitch(const track_t *t)
 {
-    int32_t f = (int32_t)mfx_range(t, 60u), d = t->p[P_MDBL], lo = clamp(t->p[P_MRLO], 0, 127), hi = clamp(t->p[P_MRHI], 0, 127), c;
+    int32_t f = (int32_t)mfx_range(t, 60u), d = t->p[P_MDBL], lo = clamp(t->p[P_MRLO], 0, 127), hi = clamp(t->p[P_MRHI], 0, 127);
     char b[24];
     mfx_pitch_words(t, 0, b, sizeof b);
     mo_text(b, 60 - mo_tw(b) / 2, 52, MO_INK);
     if (drum_track(t)) return;
-#define PNX(v) (8 + (v) * 103 / 127)
-    mo_box(8, 70, 104, 8, MO_DIM);
-    if (lo <= hi) mo_fill(PNX(lo), 72, PNX(hi) - PNX(lo) + 1, 4, MO_INK);
-    for (c = 0; c <= 120; c += 12) mo_fill(PNX(c), 79, 1, 2, MO_DIM);
+    mo_bar127(70, lo, hi, 1);
     f = clamp(f, 0, 127);
-    mo_fill(PNX(f) - 1, 64, 3, 20, MO_INK);
-    if (d && f + d >= 0 && f + d <= 127) mo_fill(PNX(f + d), 66, 1, 16, MO_INK);
-#undef PNX
-    mo_text("C-1", 8, 86, MO_DIM);
-    mo_textr("G9", 112, 86, MO_DIM);
+    mo_fill(M127X(f) - 1, 64, 3, 20, MO_INK);
+    if (d && f + d >= 0 && f + d <= 127) mo_fill(M127X(f + d), 66, 1, 16, MO_INK);
     mfx_pitch_words(t, 1, b, sizeof b);
     mo_text(b, 60 - mo_tw(b) / 2, 98, MO_DIM);
 }
