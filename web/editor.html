@@ -500,7 +500,7 @@ const CMD = { INFO: 1, GET: 2, SET: 3, DUMP: 4, DESC: 5, STEP_GET: 6, STEP_SET: 
   TRACK_PARAM: 31, TRACK_CHANGED: 32, SONG: 33, PATTERN: 73, BANK_SONG: 74,
   UI_STATE: 34, UI_SET: 35, UI_PALETTES: 36, FAV_GET: 37, FAV_SET: 38,
   MOTION: 64, BACKUP_LIST: 65, BACKUP_GET: 66, BACKUP_PUT: 67,
-  FM6_GET: 68, FM6_PUT: 69, FM6_LIST: 70, FM6_ERASE: 71, STATS: 72, NATIVE: 78, TUNE: 80 };   /* (75..77 CZ-1, 95 PROPHET: retired 2026-10-22) */
+  FM6_GET: 68, FM6_PUT: 69, FM6_LIST: 70, FM6_ERASE: 71, STATS: 72, TEMPLATE: 77, NATIVE: 78, TUNE: 80 };   /* (75..76 CZ-1, 95 PROPHET: retired 2026-10-22; 77: Tessera MIDI's device templates) */
 /* frames the device sends on its own (while WATCH is on); never replies */
 
 
@@ -514,6 +514,7 @@ const UP = { NAME_MAX: 12, PAT: 16, LIST_MAX: 16 };
    else a ratio n/d or n; the last pitch is the period. -> the device's table: every degree folded into the period,
    sorted, a repeat dropped, in hundredths of a cent rounded as tools/gen_scales.py does. A .kbm keyboard map is not
    read: the device's ROOT and TRN place degree 0 */
+const TPL = { SLOTS: 8, PARAMS: 40, PADS: 12, NAME: 8, PNAME: 6 };   /* device templates, command 77 (Tessera MIDI: tpl.c) */
 const TUNE = { SLOTS: 4, DEGREES: 64, NAME: 7, TITLE: 23, PERIOD_MAX: 480000 };
 const u32enc = (n) => [0, 7, 14, 21, 28].map((s) => (n >>> s) & 0x7F);
 const tuneText = (s, n) => String(s ?? "").replace(/[^\x20-\x7E]/g, "").trim().slice(0, n);
@@ -632,6 +633,23 @@ const parse = {
     }
     return o;
   },
+  [CMD.TEMPLATE](a) {                                 /* (Tessera MIDI's device templates) */
+    const r = new Reader(a), o = { op: r.b(), rc: r.b() };
+    if (o.rc) return o;
+    if (o.op === 0) {
+      o.slots = r.b(); o.params = r.b(); o.pads = r.b();
+      o.list = Array.from({ length: o.slots }, (_, slot) => ({ slot, used: r.b(), n: r.b(), name: r.s() }));
+    } else {
+      o.slot = r.b();
+      if (o.op === 1) {
+        const n = r.b();
+        o.name = r.s();
+        o.pads = Array.from({ length: TPL.PADS }, () => ({ note: r.b(), ch: r.b() }));
+        o.params = Array.from({ length: n }, () => { const name = r.s(), type = r.b(); return { name, type, num: r.b() << 7 | r.b() }; });
+      }
+    }
+    return o;
+  },
   [CMD.NATIVE](a) {
     const r=new Reader(a),o={engine:r.b(),op:r.b(),index:r.b(),rc:r.b()};
     if(o.rc)return o;
@@ -671,6 +689,8 @@ const parse = {
        the FM6 or native user pools its INFO still names */
     o.tx = tp >= 0 && trailer[tp + 4] === 0x58 && trailer[tp + 5] === 1 ? { count: trailer[tp + 6] << 7 | trailer[tp + 7] } : null;
     if (o.tx) { o.fm6 = null; o.native = null; }
+    o.tpl = o.tx && trailer[tp + 8] === 0x44 && trailer[tp + 9] === 1 ?   /* (right after it: the device templates, command 77) */
+      { slots: trailer[tp + 10], params: trailer[tp + 11], pads: trailer[tp + 12] } : null;
     return o;
   },
   [CMD.UI_STATE](a) {
@@ -837,6 +857,10 @@ function upName(s) { return String(s ?? "").replace(/[^\x20-\x7E]/g, "").trim().
 const req = {
   native: (engine,op,index,...args) => [CMD.NATIVE,[engine,op,index,...args]],
   tune: (op, ...args) => [CMD.TUNE, [op, ...args]],
+  tpl: (op, ...args) => [CMD.TEMPLATE, [op, ...args]],
+  /* t: { name, pads: 12 x { note, ch }, params: [{ name, type 0 CC / 1 CC14 / 2 NRPN, num }] } (names as the device takes them) */
+  tplPut: (slot, t) => [CMD.TEMPLATE, [2, slot, t.params.length, ...strEnc(t.name), ...t.pads.flatMap((p) => [p.note, p.ch]),
+    ...t.params.flatMap((p) => [...strEnc(p.name), p.type, p.num >> 7, p.num & 127])]],
   tunePut: (slot, t) => [CMD.TUNE, [2, slot, t.pitch.length, ...strEnc(t.name), ...strEnc(t.title), ...t.pitch.flatMap(u32enc)]],
   uiState: () => [CMD.UI_STATE, []],
   uiSet: (id, value) => [CMD.UI_SET, [id, value]],
@@ -956,6 +980,7 @@ function replyMatches(cmd, args, a) {
     case CMD.PATTERN: return a[0] === args[0] && a[1] === args[1];
     case CMD.NATIVE: return a[0]===args[0] && a[1]===args[1] && a[2]===args[2];
     case CMD.TUNE: return a[0] === args[0];
+    case CMD.TEMPLATE: return a[0] === args[0];
     case CMD.FM6_GET: case CMD.FM6_PUT: return a[0] === args[0] && a[1] === args[1];
     case CMD.FM6_ERASE: return a[0] === args[0];
     case CMD.PROJECT: return a[0] === args[0] && a[1] === args[1];
@@ -2169,6 +2194,7 @@ function makeMockDevice(opt = {}) {
     tracks: [0, 1, 2, 3].map(newTrack), sel: 0, rec: 0,
     native:{12:Array(64).fill(null)},
     tunes: [null, null, null, null], tuneSel: 0,
+    tpls: Array(8).fill(null),                        /* ?mock=tm: the device templates (command 77; the device's, not a project's) */
     g: GP.map((d) => d.def),
     slots: [null, null, null, null], songRows: [], chainPlaying: false, chainRow: 0, chainRemaining: 0,
     smp: [0, 1, 2].map(() => ({ flash: new Uint8Array(SMP.SLOT_SIZE).fill(0xFF), zones: 0, name: "", len: 0, next: SMP.DATA_OFF })),
@@ -2435,6 +2461,47 @@ function makeMockDevice(opt = {}) {
         else { b(k); if (op === 1) { const t = st.tunes[k]; b(t.pitch.length); s(t.name); s(t.title); t.pitch.forEach((x) => u32enc(x).forEach(b)); } }
         break;
       }
+      case CMD.TEMPLATE: {                         /* (editor_tpl.c; Tessera MIDI only) */
+        if (!opt.tm) return null;
+        const [op, k] = a;
+        let rc = 0, t = null;
+        const nameOk = (x, max) => x.length >= 1 && x.length <= max && /^[A-Z0-9\-._\/#+][A-Z0-9 \-._\/#+]*$/.test(x);
+        const str = (at) => { const z = a.indexOf(0, at); return z < 0 ? null : [String.fromCharCode(...a.slice(at, z)).toUpperCase().replace(/ +$/, ""), z + 1]; };
+        if (op === 0) rc = a.length !== 1;
+        else if (op === 1) rc = a.length !== 2 || !st.tpls[k];
+        else if (op === 3) rc = a.length !== 2 || !(k < TPL.SLOTS);
+        else if (op === 2) {
+          const n = a[2] | 0;
+          let r = a.length > 3 ? str(3) : null, at;
+          rc = !(k < TPL.SLOTS) || n > TPL.PARAMS || !r || !nameOk(r[0], TPL.NAME);
+          if (!rc) {
+            t = { name: r[0], pads: [], params: [] };
+            at = r[1];
+            for (let i = 0; i < TPL.PADS; i++, at += 2) t.pads.push({ note: a[at], ch: a[at + 1] });
+            rc = at > a.length || t.pads.some((p) => !(p.note <= 127 && p.ch <= 16));
+            for (let i = 0; !rc && i < n; i++) {
+              r = str(at);
+              if (!r || !nameOk(r[0], TPL.PNAME) || r[1] + 3 > a.length) { rc = 1; break; }
+              const type = a[r[1]], num = a[r[1] + 1] << 7 | a[r[1] + 2];
+              if (type > 2 || (type === 0 && num > 127) || (type === 1 && num > 31)) { rc = 1; break; }
+              t.params.push({ name: r[0], type, num });
+              at = r[1] + 3;
+            }
+            if (!rc && at !== a.length) rc = 1;
+          }
+        } else rc = 1;
+        if (!rc && op === 2) st.tpls[k] = t;
+        if (!rc && op === 3) st.tpls[k] = null;
+        b(op); b(rc ? 1 : 0);
+        if (rc) break;
+        if (op === 0) { [TPL.SLOTS, TPL.PARAMS, TPL.PADS].forEach(b); st.tpls.forEach((x) => { b(x ? 1 : 0); b(x ? x.params.length : 0); s(x ? x.name : ""); }); }
+        else {
+          b(k);
+          if (op === 1) { const x = st.tpls[k]; b(x.params.length); s(x.name); x.pads.forEach((p) => { b(p.note); b(p.ch); });
+            x.params.forEach((p) => { s(p.name); b(p.type); b(p.num >> 7); b(p.num & 127); }); }
+        }
+        break;
+      }
       case CMD.NATIVE: {
         const [engine,op,index]=a,pool=st.native[engine];let rc=!pool||op>7||index>=(op===7?NTRK:pool.length)?1:0;
         if(!rc){
@@ -2461,7 +2528,7 @@ function makeMockDevice(opt = {}) {
         if (!opt.legacy && !opt.v3 && !opt.v5) {
           b(0);
           if (st.uiCaps) { [0x55,1,st.uiCaps,0x4d,2,64,1,0x42,1,3,0x50,1,8,16].forEach(b); if (!opt.noFm6) [0x46,1,FM6.FACTORY_PK.length,FM6_BANK,0x35,1,0,16,17,18,20,0,1,0x4e,1,64,0,0,1,0x54,1,TUNE.SLOTS,TUNE.DEGREES].forEach(b);
-            if (opt.tm && !opt.noFm6) [0x58, 1, TX_COUNT >> 7, TX_COUNT & 127].forEach(b); }
+            if (opt.tm && !opt.noFm6) [0x58, 1, TX_COUNT >> 7, TX_COUNT & 127, 0x44, 1, TPL.SLOTS, TPL.PARAMS, TPL.PADS].forEach(b); }
         }
         break;
       case CMD.GET: case CMD.SET: {
@@ -2922,6 +2989,7 @@ function writesDevice([cmd, a]) {
     case CMD.MOTION: return a.length !== 1;
     case CMD.NATIVE: return ![0, 1, 7].includes(a[1]);        /* 0 lists, 1 reads a slot, 7 a track's user preset */
     case CMD.TUNE: return a[0] !== 0 && a[0] !== 1;           /* 0 the list, 1 a table */
+    case CMD.TEMPLATE: return a[0] !== 0 && a[0] !== 1;       /* 0 the list, 1 a template */
     default: return true;
   }
 }
