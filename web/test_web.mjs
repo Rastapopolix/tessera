@@ -37,7 +37,7 @@ const E = vm.runInNewContext(proto + `
 ;({ frame, unframe, parse, req, Link, parseWav, resample, normalize, takeSample, autoTrim, zoomView, rootFromName, buildSlot, makeMockDevice, CMD, SMP,
    UP, bank, nativeBank, capturePatch, auditionPatch, startWatch, libraryFile, readLibraryFile, paramKeys, patternFromSteps, stepsFromPattern, upName,
    mixer, parseNotes, parseHits, hitsText, gridFromSteps, LANE_NOTE, LANE_OF, readDevicePreferences, devicePresetRows, engineOrder, ENGINE_ORDER, aliasOf, fmtValue, FM6,
-   FM4, fromDigital, nativeImportTargets, scaleRows, SCALE_INFO, parseScala, tuneName, tuneValid, TUNE, STATS, statsFields, findDevicePorts, probeFm1, writesDevice, MidiRec, smfBytes })`,
+   FM4, fromDigital, nativeImportTargets, scaleRows, SCALE_INFO, parseScala, tuneName, tuneValid, TUNE, STATS, statsFields, findDevicePorts, probeFm1, writesDevice, MidiRec, smfBytes, readSmf, smfSources, smfToSteps })`,
 { setTimeout, clearTimeout, setInterval, clearInterval, console, Date: TestDate });
 
 {
@@ -1166,6 +1166,112 @@ async function editorFm6() {
   ok(Math.abs(f.bpm - 100) < 0.01 && n.length === 3 && n[0][0] === 0 && n[1][0] === 480 && n[1][4] === 240 && n[2][0] === 720 && n[2][4] === 240 && !f.tracks[1].held,
     "MIDI rec: no clock: BPM time from the first note; a note played again ends the last");
   ok(new E.MidiRec(120).smf().length === 0, "MIDI rec: nothing recorded, no file");
+}
+
+/* ------------------------------------------- .mid import (readSmf, smfSources, smfToSteps) --- */
+{
+  /* a .mid by hand: tracks of [delta, ...bytes], running status kept as written; ppq / division as given */
+  const vlq = (n) => { const b = [n & 127]; while ((n >>= 7) > 0) b.unshift(n & 127 | 128); return b; };
+  const mk = (format, div, tracks) => {
+    const out = [..."MThd"].map((c) => c.charCodeAt(0)).concat([0, 0, 0, 6, 0, format, 0, tracks.length, div >> 8, div & 255]);
+    for (const evs of tracks) {
+      const body = evs.flatMap(([d, ...x]) => [...vlq(d), ...x]).concat([0, 0xFF, 0x2F, 0]);
+      out.push(...[..."MTrk"].map((c) => c.charCodeAt(0)), body.length >>> 24, body.length >> 16 & 255, body.length >> 8 & 255, body.length & 255, ...body);
+    }
+    return Uint8Array.from(out);
+  };
+  const name = (s) => [0, 0xFF, 0x03, s.length, ...[...s].map((c) => c.charCodeAt(0))];
+  const tempo = (bpm) => { const us = Math.round(60e6 / bpm); return [0, 0xFF, 0x51, 3, us >> 16 & 255, us >> 8 & 255, us & 255]; };
+  const Q = 96, S = Q / 4;                             /* 96 a quarter: a 1/16 step is 24 ticks */
+  const plain = (s) => ({ n: s.n, notes: s.notes.slice(0, s.n), time: s.time, vel: s.vel });
+
+  /* 1. a single line, format 0, running status, note-on velocity 0 as the off: C D E G as 1/16 notes, the last held
+        3 steps (NOTE + 2 TIEs), then a rest to the bar */
+  let f = E.readSmf(mk(0, Q, [[tempo(90), name("BASS"), [0, 0x90, 48, 100], [S, 48, 0], [0, 50, 90], [S, 50, 0], [0, 52, 80], [S, 52, 0],
+    [0, 55, 127], [3 * S, 55, 0]]]));
+  let src = E.smfSources(f);
+  ok(f.format === 0 && f.ppq === 96 && src.length === 1 && src[0].ch === 0 && src[0].notes === 4 && src[0].name === "BASS" && !src[0].drum,
+    "MIDI import: format 0, running status, note-on 0 as off: one source, 4 notes");
+  let r = E.smfToSteps(f, src[0], { stepBeats: 0.25 });
+  ok(r.bpm === 90 && r.lens.length === 1 && r.lens[0] === 16 && r.steps.length === 64
+    && JSON.stringify(r.steps.slice(0, 7).map(plain)) === JSON.stringify([
+      { n: 1, notes: [48], time: 0, vel: 100 }, { n: 1, notes: [50], time: 0, vel: 90 }, { n: 1, notes: [52], time: 0, vel: 80 },
+      { n: 1, notes: [55], time: 0, vel: 127 }, { n: 0, notes: [], time: 1, vel: 0 }, { n: 0, notes: [], time: 1, vel: 0 },
+      { n: 0, notes: [], time: 2, vel: 0 }])
+    && r.steps.slice(6).every((s) => s.time === 2 && !s.n) && r.written === 4 && !r.lost.chord && !r.lost.offGrid,
+    "MIDI import: single line: pitch, velocity, a 3-step note as NOTE + 2 TIEs, rests, LEN one bar, the tempo");
+  /* the same at 1/8 steps: two 1/16 notes share a step (a chord), LEN 8 */
+  r = E.smfToSteps(f, src[0], { stepBeats: 0.5 });
+  ok(r.lens[0] === 8 && r.steps[0].n === 1 && plain(r.steps[1]).notes.join() === "50,52" && r.steps[2].notes[0] === 55 && r.lost.offGrid === 2,
+    "MIDI import: at 1/8 the off-grid 1/16 notes are moved (into chords) and counted");
+
+  /* 2. chords: a 6-note chord (lowest 4 kept, 2 lost), a 3-note chord whose notes differ in length (the longest),
+        a doubled pitch (one note), then CC, pitch bend and a program change (counted as lost) */
+  f = E.readSmf(mk(1, Q, [[tempo(120)], [name("PAD"),
+    ...[60, 64, 67, 71, 74, 77].map((n) => [0, 0x91, n, 100]), [2 * S, 0x81, 60, 0], ...[64, 67, 71, 74, 77].map((n) => [0, 0x81, n, 0]),
+    [2 * S, 0x91, 62, 70], [0, 0x91, 65, 110], [0, 0x91, 69, 90], [0, 0x91, 69, 50], [S, 0x81, 62, 0], [0, 0x81, 69, 0], [0, 0x81, 69, 0],
+    [3 * S, 0x81, 65, 0], [0, 0xB1, 74, 64], [0, 0xB1, 1, 3], [0, 0xE1, 0, 64], [0, 0xC1, 5]]]));
+  src = E.smfSources(f);
+  r = E.smfToSteps(f, src[0], { stepBeats: 0.25 });
+  ok(src.length === 1 && src[0].track === 1 && src[0].ch === 1 && plain(r.steps[0]).notes.join() === "60,64,67,71" && r.steps[1].time === 1
+    && r.steps[2].time === 2 && plain(r.steps[4]).notes.join() === "62,65,69" && r.steps[4].vel === 110
+    && [5, 6, 7].every((i) => r.steps[i].time === 1) && r.steps[8].time === 2
+    && r.lost.chord === 3 && r.lost.cc === 2 && r.lost.bend === 1 && r.lost.prog === 1 && r.written === 7,
+    "MIDI import: chords: lowest 4 kept, the longest length and loudest velocity, doubles merged; CC / bend / program counted lost");
+  /* the same with a track limit of 2 notes */
+  ok(E.smfToSteps(f, src[0], { maxNotes: 2 }).steps[0].n === 2, "MIDI import: the chord limit is the track's");
+
+  /* 3. several tracks and channels (format 1): a bass on ch 1, drums on ch 10 in their own track, a lead track with
+        two channels; drums to lanes with accents from velocity >= 100 */
+  f = E.readSmf(mk(1, Q, [[tempo(100)], [name("BASS"), [0, 0x90, 36, 100], [4 * S, 0x80, 36, 0]],
+    [name("DRUMS"), [0, 0x99, 36, 120], [0, 0x99, 42, 80], [S, 0x89, 36, 0], [0, 0x89, 42, 0], [S, 0x99, 38, 100], [0, 0x99, 42, 70],
+     [S, 0x89, 38, 0], [0, 0x89, 42, 0]],
+    [name("LEAD"), [0, 0x92, 72, 100], [S, 0x82, 72, 0], [0, 0x93, 76, 100], [S, 0x83, 76, 0]]]));
+  src = E.smfSources(f);
+  ok(src.length === 4 && src.map((s) => `${s.track}:${s.ch}`).join() === "1:0,2:9,3:2,3:3" && src[1].drum && src[1].notes === 4,
+    "MIDI import: format 1: a source per track and channel; channel 10 marked drums");
+  r = E.smfToSteps(f, src[1], { drums: true });
+  const K = 1, SN = 2, HH = 8;                         /* lanes KICK, SNARE, HATCL */
+  ok(r.steps[0].time === 0 && r.steps[0].hit === (K | HH) && r.steps[0].acc === K && r.steps[0].vel === 80 && !r.steps[0].n
+    && r.steps[1].time === 2 && r.steps[2].hit === (SN | HH) && r.steps[2].acc === SN && r.written === 4,
+    "MIDI import: drums to the grid's lanes, accents from velocity, no notes");
+  r = E.smfToSteps(f, src[2]);
+  ok(r.steps[0].notes[0] === 72 && r.steps[1].time === 2 && E.smfToSteps(f, src[3]).steps[1].notes[0] === 76,
+    "MIDI import: one channel of a two-channel track");
+
+  /* 4. odd lengths: a note in bar 3 (the empty bars before it left out), 3/4 time (LEN a 3/4 bar), a 72-step line
+        (two banks: 64 + a bar; a tie cut at the bank's end), a file longer than its room (lost past the end) */
+  const line = (n, len, gap = 0) => Array.from({ length: n }, (_, i) => [[i ? gap : 0, 0x90, 60 + i % 12, 100], [len, 0x80, 60 + i % 12, 0]]).flat();
+  f = E.readSmf(mk(0, Q, [[[0, 0xFF, 0x58, 4, 3, 2, 24, 8], [2 * 3 * Q, 0x90, 60, 100], [S, 0x80, 60, 0]]]));
+  r = E.smfToSteps(f, E.smfSources(f)[0]);
+  ok(r.steps[0].notes[0] === 60 && r.lens[0] === 12, "MIDI import: empty bars before the first note left out; 3/4: LEN 12");
+  f = E.readSmf(mk(0, Q, [[...line(63, S), [0, 0x90, 50, 100], [3 * S, 0x80, 50, 0], ...line(8, S)]]));
+  r = E.smfToSteps(f, E.smfSources(f)[0], { banks: 8 });
+  ok(r.lens.join() === "64,16" && r.steps.length === 128 && r.steps[63].notes[0] === 50 && r.steps[64].time === 2 && r.steps[65].time === 2
+    && r.steps[66].notes[0] === 60 && r.steps[73].n === 1 && r.steps[74].time === 2 && !r.lost.past,
+    "MIDI import: 72 steps: two banks (64 + a bar), the tie cut at the bank's end");
+  r = E.smfToSteps(f, E.smfSources(f)[0], { banks: 1 });
+  ok(r.lens.join() === "64" && r.lost.past === 8, "MIDI import: one pattern's room: the notes past it counted lost");
+  /* a 5-tuplet against 1/16 steps: moved to the nearest step and counted */
+  f = E.readSmf(mk(0, 120, [[...Array.from({ length: 5 }, (_, i) => [[i ? 0 : 0, 0x90, 60, 100], [24, 0x80, 60, 0]]).flat()]]));
+  r = E.smfToSteps(f, E.smfSources(f)[0]);
+  ok(r.lost.offGrid === 4 && r.onsets === 4 && r.lost.chord === 1, "MIDI import: quintuplets moved to the grid, counted off grid; two on one step merged");
+
+  /* 5. RECORD MIDI's own files come back: smfBytes -> readSmf, the same notes */
+  const ev = [{ beat: 0, s: 0x90, d1: 60, d2: 100 }, { beat: 0.5, s: 0x80, d1: 60, d2: 0 }, { beat: 1, s: 0x91, d1: 40, d2: 90 }, { beat: 1.25, s: 0x81, d1: 40, d2: 0 }];
+  f = E.readSmf(E.smfBytes(ev, 133, "Tessera", 4));
+  src = E.smfSources(f);
+  ok(src.length === 2 && src[0].name === "T1" && src[1].name === "T2" && Math.abs(f.tempos[0][1] - 133) < 0.01
+    && f.tracks[1].notes[0].len === 240 && f.tracks[2].notes[0].tick === 480, "MIDI import: RECORD MIDI's .mid read back note for note");
+  r = E.smfToSteps(f, src[0]);
+  ok(r.steps[0].notes[0] === 60 && r.steps[1].time === 1 && r.steps[2].time === 2 && r.bpm === 133, "MIDI import: and quantised back to steps");
+
+  /* 6. what is refused: not a MIDI file, SMPTE time */
+  let err = "";
+  try { E.readSmf(Uint8Array.from([1, 2, 3])); } catch (e) { err = e.message; }
+  let err2 = "";
+  try { E.readSmf(mk(1, 0xE728, [[]])); } catch (e) { err2 = e.message; }
+  ok(/Not a MIDI file/.test(err) && /SMPTE/.test(err2), "MIDI import: not a MIDI file, SMPTE time: refused with a message");
 }
 
 /* ------------------------------------------------- editor tabs and strings --- */
