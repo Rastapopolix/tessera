@@ -3704,6 +3704,8 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
     case TX_CR_TR: return tessera.crow.o[tessera.cr_sel % TESS_CR_OUTS].tr;
     case TX_CR_REF: return 60 + tessera.crow.ref;
     case TX_CR_IN1: case TX_CR_IN2: return tessera.crow.in[x - TX_CR_IN1];
+    case TX_II: return tessera.ii.to[tr];               /* (crow ii: the track's; NOTES the project's) */
+    case TX_II_NOTES: return tessera.ii.pluck;
 #endif
 #if TESS_MIDI_FX
     case TX_SC_A: return tessera.sc_a % TESS_SC_N + 1;
@@ -4021,6 +4023,8 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
     }
     case TX_CR_REF: tessera.crow.ref = (int8_t)(tess_clampi(v, 0, 127) - 60); return;
     case TX_CR_IN1: case TX_CR_IN2: tessera.crow.in[x - TX_CR_IN1] = (uint8_t)tess_clampi(v, 0, CR_INS - 1); return;
+    case TX_II: tessera.ii.to[tr] = (uint8_t)tess_clampi(v, 0, II_N - 1); return;
+    case TX_II_NOTES: tessera.ii.pluck = (uint8_t)tess_clampi(v, 0, 1); return;
 #endif
 #if TESS_MIDI_FX
     case TX_SC_A: tessera.sc_a = (uint8_t)(tess_clampi(v, 1, TESS_SC_N) - 1); return;   /* (scene.c plays them) */

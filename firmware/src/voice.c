@@ -770,7 +770,7 @@ static void trk_note_on(track_t *t,uint32_t note,uint32_t vel)
     land_note(t, note, vel);
     midi_out_on(t, note, entries_vel(t, vel));         /* (only MIDI OUT's: the voice's level fades in the mix) */
 #if TESSERA_MIDI_ONLY
-    if (vel && !t->p[P_MUTE]) tm_gate(t, note, 1);
+    if (vel && !t->p[P_MUTE]) tm_gate(t, note, vel);   /* (on: its velocity, crow ii's level) */
 #endif
 #if CORE_OUT_HOOKS
     if (out_note_hook && !t->p[P_MUTE])               /* (a platform's own outs: Andamento's CV / gate) */

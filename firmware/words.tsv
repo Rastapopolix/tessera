@@ -418,3 +418,7 @@ XFADE	crossfade
 TRIG	trigger
 GRV	groove
 SHUF8	shuffle eighths
+# Tessera MIDI's crow ii: MIDI SETUP > CROW II (Just Friends on crow's ii bus, said "eye eye")
+II	I I
+JF	Just Friends
+JF #	Just Friends voice #

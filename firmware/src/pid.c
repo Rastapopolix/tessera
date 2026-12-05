@@ -140,6 +140,8 @@ static const char *const TX_N_RTCH[] = {"OFF", "1", "2", "3", "4", "5", "6", "7"
 static const char *const TX_N_CRMODE[] = {"OFF", "PITCH", "GATE", "TRIG", "ENV", "LFO", "MOD", "CLOCK", "RESET"};
 static const char *const TX_N_CRRANGE[] = {"AUTO", "5V BI", "0-10V", "0-5V"};   /* (tessera.h CR_R_*) */
 static const char *const TX_N_CRIN[] = {"OFF", "CV", "GATE", "CLOCK"};          /* (CR_IN_*) */
+static const char *const TX_N_II[] = {"OFF", "JF", "JF 1", "JF 2", "JF 3", "JF 4", "JF 5", "JF 6"};   /* (II_*) */
+static const char *const TX_N_IINOTES[] = {"HELD", "PLUCK"};
 #endif
 #endif
 #if TESS_ARP_X
@@ -457,6 +459,10 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
 #if TESSERA_MIDI_ONLY   /* (TESS_CH_RHY: gen.h) */
     [TX_CH_START] = PD("START", F_INT, 0, 7, 0),
     [TX_CH_RHY] = PE("RHYTHM", TX_N_CHRHY, 0),
+#endif
+#if TESSERA_MIDI_ONLY
+    [TX_II] = PE("TO", TX_N_II, 0),
+    [TX_II_NOTES] = PE("NOTES", TX_N_IINOTES, 0),
 #endif
 #if TESS_ARP_X
     [TX_AR_NOTE] = PD("NOTE", F_ARNOTE, TESS_AS_REST, 24, 0),
@@ -1465,6 +1471,16 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                   "short; 1-1-2 two short, one long; 3-1 long, short; each pattern two BARS long, so the "
                                   "bars stay in step. PUSH: each change a beat early. Older firmware plays EVEN. GEN sheet."),
 #endif
+#if TESSERA_MIDI_ONLY
+    X_(TX_II, "CROW II TO", "Where the track's notes go over crow's ii bus: Just Friends on it (crow powers the bus). "
+                            "JF: Just Friends' synth mode, a free voice of six for each note (the oldest stolen); JF 1 "
+                            "to JF 6: that voice alone. Velocity sets the level (127: 5 V); pitch 1 V an octave, C3 at 0 V, with the track's "
+                            "TRANSPOSE. The first track set turns JF's synth mode on (its six voices ring once), the "
+                            "last one off. OFF: none. MIDI SETUP > CROW II."),
+    X_(TX_II_NOTES, "CROW II NOTES", "How the ii notes end, every track's. HELD: a note holds until its note-off, then "
+                                     "lets go (JF's switch on SUSTAIN). PLUCK: no note-offs (JF on TRANSIENT). STOP "
+                                     "and MIDI PANIC let every voice go. MIDI SETUP > CROW II."),
+#endif
 #undef FC_KEY_TEXT
 #undef QD_MOVE_TEXT
 #undef QD_EVERY_TEXT
@@ -1532,28 +1548,30 @@ _Static_assert(TXID_DL_NOTE == TX_DL_NOTE && TXID_DL_DIV == TX_DL_DIV && TXID_DL
 static int dl_layer_on(void), ar_layer_on(void), rt_layer_on(void);   /* (ui_graph.c) */
 static int dx_on(void) { return song.sel < TESSERA_TRACKS && tessera.dl_sel[song.sel] >= TESS_DL_N; }   /* (LANE on X1..X4) */
 _Static_assert(TXID_CR_OUT == TX_CR_OUT && TXID_CR_MODE == TX_CR_MODE && TXID_CR_SRC == TX_CR_SRC &&
-               TXID_CR_SLEW == TX_CR_SLEW && TXID_CR_IN1 == TX_CR_IN1 && TXID_CR_IN2 == TX_CR_IN2,
-               "CROW, CROW IN: their ids (params.c)");
+               TXID_CR_SLEW == TX_CR_SLEW && TXID_CR_IN1 == TX_CR_IN1 && TXID_CR_IN2 == TX_CR_IN2 && TXID_II == TX_II &&
+               NELEM(TX_N_II) == II_N, "CROW, CROW IN, CROW II: their ids (params.c)");
 static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc) */
 {
+    if (pg->scope == SC_TMTX && pg->id[0] == TX_II)    /* (CROW II: TO, NOTES; 0xFF cannot be a page's id) */
+        return (slot & 3u) > 1u ? PG_NOTX : TX_II + (slot & 1u);
     if (pg->scope == SC_TMTX && (pg->id[0] == TX_DL_NOTE || pg->id[0] == TX_DL_EUCL) && dx_on())   /* (an extra pad:
                                                          * LANE NOTE CH IN, LANE+ nothing) */
-        return pg->id[0] == TX_DL_NOTE && (slot & 3u) < 3u ? ((slot & 3u) == 2u ? TX_DX_IN : pg->id[slot & 3u]) : 0xFFu;
+        return pg->id[0] == TX_DL_NOTE && (slot & 3u) < 3u ? ((slot & 3u) == 2u ? TX_DX_IN : pg->id[slot & 3u]) : PG_NOTX;
     if (pg->scope == SC_TMTX && pg->id[0] == TX_AR_STEP && ar_layer_on())   /* (ARP SEQ, OCT- held: LEN, GATE) */
-        return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_AR_GATE : TX_AR_LEN;
+        return (slot & 3u) > 1u ? PG_NOTX : (slot & 1u) ? TX_AR_GATE : TX_AR_LEN;
     if (pg->graph == GR_ARP && (slot & 3u) == 1u && song.sel < TESSERA_TRACKS && tessera.ar[song.sel].fast)
         return TX_AR_FAST;                              /* (ARP's RATE past 1/32: FAST, ui_input.c edit_param) */
     if (pg->scope == SC_TMTX && pg->id[0] == TX_DL_EUCL && dl_layer_on())   /* (LANE+, OCT- held: COND, NUDGE) */
-        return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_DL_NUDGE : TX_DL_COND;
+        return (slot & 3u) > 1u ? PG_NOTX : (slot & 1u) ? TX_DL_NUDGE : TX_DL_COND;
     if (pg->scope == SC_TMTX && rt_layer_on()) {        /* (ROUTE, OCT- held: VEL AT, VEL CH; PROGRAM: A, B, C; CROW:
                                                          * OUT, RANGE, TRANSPOSE, REF) */
         if (pg->id[0] == TX_CR_OUT) return (slot & 3u) ? TX_CR_RANGE + (slot & 3u) - 1u : TX_CR_OUT;
-        if (pg->id[0] == TX_RT_PORT) return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_RT_VLCH : TX_RT_VLAT;
-        return (slot & 3u) > 2u ? 0xFFu : TX_RT_PROGA + (slot & 3u);
+        if (pg->id[0] == TX_RT_PORT) return (slot & 3u) > 1u ? PG_NOTX : (slot & 1u) ? TX_RT_VLCH : TX_RT_VLAT;
+        return (slot & 3u) > 2u ? PG_NOTX : TX_RT_PROGA + (slot & 3u);
     }
     if (pg->graph == GR_CHORD && (slot & 3u) >= 2u) return (slot & 1u) ? TX_CH_BASS : TX_CH_SPREAD;   /* (SCL > CHORD) */
-    if (pg->scope == SC_TMTX) return pg->id[slot & 3u];   /* (FX > CHANNELS) */
-    return 0xFFu;
+    if (pg->scope == SC_TMTX && pg->id[slot & 3u] != 0xFFu) return pg->id[slot & 3u];   /* (FX > CHANNELS) */
+    return PG_NOTX;
 }
 static const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **valp)
 {

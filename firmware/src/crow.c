@@ -19,7 +19,9 @@
  * (its level, both edges: the source 1 while above 1 V; into a track's CLOCK mod it steps the track) or CLOCK (each
  * rising edge a MIDI clock pulse from crow's device: MENU's clock in follows it at its PPQN; 4 for sixteenths).
  *
- * Nothing at all goes to crow while every output and input is OFF (crow plugged in or not): the project plays as
+ * MIDI SETUP > CROW II: each track's notes to Just Friends or W/ synth on crow's ii bus (below, ii_note).
+ *
+ * Nothing at all goes to crow while every output, input and ii destination is OFF (crow plugged in or not): the project plays as
  * before. The first one set (or crow plugged in with one set) sends crow.reset() first, which stops crow's own script
  * (First.lua plays its own tune on all four outputs). crow's other commands (^^ and the rest) are never sent.
  * STOP and MIDI PANIC set every GATE and TRIG output low (owed, never dropped, when the queue is full).
@@ -169,11 +171,130 @@ static void cr_ev(uint32_t o, int32_t mv, uint32_t trig, uint32_t late)
     *e =(cr_ev_t){due, (int16_t)clamp(mv, -5000, 10000), (uint8_t)trig};
 }
 
-/* tm_gate: track k's note (past 127, on 0: all off), held: whether a note of it still sounds */
+/* ------------------------------------------------------- crow ii --- */
+/* MIDI SETUP > CROW II (tessera.ii): each track's notes to Just Friends (ii.jf) or W/ synth (ii.wsyn) on crow's ii bus,
+ * crow the leader. The calls are crow's (monome/crow lua/ii/jf.lua, wsyn.lua; the modules' ii references): play_voice
+ * (voice, pitch V, level V), JF's voice 0 all six; pitch 1 V an octave, C3 (MIDI 48) at 0 V. The voices are picked
+ * here and always played with play_voice (play_note's release is not documented): JF or W/ (poly) a free voice of the
+ * module's (the one let go longest ago), else the oldest note's; JF 1.. / W/ 1.. the track's own voice, which poly
+ * skips. NOTES HELD: a note-off is its voice at level 0 (JF's SUSTAIN); PLUCK: none sent. JF's synth mode (mode(1))
+ * while a track sends to it, mode(0) after; W/'s ar_mode as NOTES. STOP and PANIC: every voice at level 0.
+ * A block's calls due go out on lines of as many as fit a USB packet (64 bytes), II_BURST at once and then one each
+ * II_RATE blocks (crow drops ii messages past 16 waiting); a note-on is dropped when the ring is full, a note-off not */
+#define II_EV 24u
+#define II_BURST 12u
+#define II_RATE 2u
+#define II_MODE 7u                                      /* (an event's voice: mode(lv), W/'s ar_mode(lv)) */
+typedef struct { uint32_t due; int16_t mv, lv; uint8_t m, v; } ii_ev_t;   /* module m's play_voice(v, mv, lv), mV */
+static struct {
+    ii_ev_t ev[II_EV];
+    uint8_t nev;
+    uint8_t tk[2][6], nt[2][6];                         /* each voice's track + 1 (0: free) and note */
+    int16_t mv[2][6];                                   /* its pitch, mV */
+    uint16_t age[2][6], clk;                            /* when it last began or ended */
+    uint8_t on;                                         /* asked: JF's synth mode (bit 0), W/'s ar_mode (bit 1, its value bit 2) */
+    uint8_t used, tb;                                   /* the rate: calls spent of II_BURST (one back each II_RATE
+                                                         * blocks), blocks to the next */
+    volatile uint8_t stop;                              /* STOP / PANIC: every voice let go (ii_tick) */
+} ii TM_POOL;
+static const uint8_t II_NV[2] = {6, 4};                 /* (JF's voices, W/'s) */
+static uint32_t ii_mod(uint32_t to) { return to ? 0u : 2u; }   /* (2: none) */
+static uint32_t ii_fix(uint32_t to) { return to >= II_JF1 ? to - II_JF1 : 9u; }   /* (9: poly) */
+static void ii_ev(uint32_t m, uint32_t v, int32_t mv, int32_t lv, uint32_t late)   /* (full: a note-on dropped, else the
+                                                         * last one waiting given up for it) */
+{
+    if (ii.nev >= II_EV && lv) return;
+    ii.ev[ii.nev < II_EV ? ii.nev++ : II_EV - 1u] = (ii_ev_t){mfx_now + late, (int16_t)mv, (int16_t)lv, (uint8_t)m, (uint8_t)v};
+}
+static void ii_off(uint32_t m, uint32_t v, uint32_t late)   /* voice v (0..) let go: level 0 (HELD) */
+{
+    ii.tk[m][v] = 0;
+    ii.age[m][v] = ++ii.clk;
+    if (!tessera.ii.pluck) ii_ev(m, v + 1u, ii.mv[m][v], 0, late);
+}
+static void ii_note(uint32_t k, uint32_t note, uint32_t vel)   /* (crow_note) */
+{
+    uint32_t to = tessera.ii.to[k], m = ii_mod(to), v, w, fix = 0, best = 0, late = mo_lead(k);
+    int32_t s;
+    for (w = 0; w < 12u; w++)                           /* off (note past 127: all): the voices with it */
+        if (ii.tk[w / 6u][w % 6u] == k + 1u && (note > 127u || (!vel && ii.nt[w / 6u][w % 6u] == note)))
+            ii_off(w / 6u, w % 6u, late);
+    if (m > 1u || !vel || note > 127u) return;
+    if ((v = ii_fix(to)) > 5u) {                        /* poly: the same note's voice, a free one, the oldest */
+        for (w = 0; w < TESSERA_TRACKS; w++)
+            if (ii_mod(tessera.ii.to[w]) == m && ii_fix(tessera.ii.to[w]) < 6u) fix |= 1u << ii_fix(tessera.ii.to[w]);
+        for (w = 0; w < II_NV[m]; w++) {
+            uint32_t o = (uint16_t)(ii.clk - ii.age[m][w]) + (ii.tk[m][w] ? 0u : 0x10000u) + 1u;
+            if (ii.tk[m][w] == k + 1u && ii.nt[m][w] == note) o = 0x20000u;
+            if (!(fix >> w & 1u) && o > best) best = o, v = w;
+        }
+        if (!best) return;                              /* (every voice a track's own) */
+    }
+    s = (int32_t)note + (k < TESSERA_TRACKS ? tessera.midi_tr[k] : 0) - 48;
+    ii.tk[m][v] = (uint8_t)(k + 1u), ii.nt[m][v] = (uint8_t)note, ii.age[m][v] = ++ii.clk;
+    ii.mv[m][v] = (int16_t)((s * 2000 + (s < 0 ? -12 : 12)) / 24);   /* (1 V an octave, rounded to the mV) */
+    ii_ev(m, v + 1u, ii.mv[m][v], (int32_t)(vel * 500u + 63u) / 127 * 10, late);   /* (127: 5 V, to 10 mV) */
+}
+static char *ii_call(char *d, const ii_ev_t *e)         /* "ii.jf.play_voice(1,0.5,3.94)" */
+{
+    if (e->v == II_MODE && e->lv) d = cr_s(d, "ii.pullup(true) ");   /* (a script may have turned them off) */
+    d = cr_s(d, e->m ? "ii.wsyn." : "ii.jf.");
+    if (e->v == II_MODE) return cr_s(cr_u(cr_s(d, e->m ? "ar_mode(" : "mode("), (uint32_t)e->lv), ")");
+    d = cr_s(d, "play_voice(");
+    *d++ = (char)('0' + e->v);
+    *d++ = ',';
+    d = cr_volts(d, e->mv);
+    *d++ = ',';
+    return cr_s(cr_volts(d, e->lv), ")");
+}
+/* each block (crow_tick, crow ours): the modes as the tracks want them, STOP's, then the calls due */
+static void ii_tick(void)
+{
+    char b[72], *d = b;
+    uint32_t want = 0, k, i, j, v, full = 0;
+    for (k = 0; k < TESSERA_TRACKS; k++) want |= 1u << ii_mod(tessera.ii.to[k]);
+    if (ii.stop) {                                      /* (STOP / PANIC: what waits dropped, every voice let go) */
+        ii.stop = 0;
+        for (i = j = 0; i < ii.nev; i++) if (ii.ev[i].v == II_MODE) ii.ev[j++] = ii.ev[i];
+        ii.nev = (uint8_t)j;
+        memset(ii.tk, 0, sizeof ii.tk);
+        want |= 8u;                                     /* (as when none sends: below) */
+    }
+    for (k = 0; k < 2u; k++)                            /* (a module none sends to any more: its voices let go) */
+        if (ii.on >> k & 1u && (!(want >> k & 1u) || want & 8u)) {
+            for (i = j = 0; i < ii.nev; i++) if (ii.ev[i].m != k || ii.ev[i].v == II_MODE) ii.ev[j++] = ii.ev[i];
+            ii.nev = (uint8_t)j;
+            for (v = k ? 1u : 0u; v <= (k ? 4u : 0u); v++) ii_ev(k, v, k ? ii.mv[1][v - 1u] : 0, 0, 0);
+            memset(ii.tk[k], 0, sizeof ii.tk[k]);
+            if (!(want >> k & 1u)) {
+                if (!k) ii_ev(0, II_MODE, 0, 0, 0);
+                ii.on &= (uint8_t)~(k ? 6u : 1u);
+            }
+        }
+    if (want & 1u && !(ii.on & 1u)) ii_ev(0, II_MODE, 0, 1, 0), ii.on |= 1u;   /* (JF's six voices ring once) */
+    if (++ii.tb >= II_RATE) ii.tb = 0, ii.used -= ii.used > 0;
+    for (i = j = 0; i < ii.nev; i++) {                  /* the calls due, as the rate lets them, on whole lines */
+        char c[48];
+        uint32_t n;
+        if ((int32_t)(mfx_now - ii.ev[i].due) < 0 || ii.used >= II_BURST || full) { ii.ev[j++] = ii.ev[i]; continue; }
+        n = (uint32_t)(ii_call(c, &ii.ev[i]) - c);
+        if (d != b && (uint32_t)(d - b) + 1u + n > 63u) { cr_line(b, d); d = b; }   /* (a line a packet at most) */
+        if (d == b && cr_room() < 96u) { full = 1; ii.ev[j++] = ii.ev[i]; continue; }   /* (the outputs' room kept) */
+        if (d != b) *d++ = ' ';
+        memcpy(d, c, n);
+        d += n;
+        ii.used++;
+    }
+    ii.nev = (uint8_t)j;
+    if (d != b) cr_line(b, d);
+}
+
+/* tm_gate: track k's note (past 127, on 0: all off; on: its velocity), held: whether a note of it still sounds */
 static void crow_note(uint32_t k, uint32_t note, uint32_t on, uint32_t held)
 {
     uint32_t o, late;
     if (!cr.live) return;
+    if (k < TESSERA_TRACKS) ii_note(k, note, on);
     late = mo_lead(k);
     for (o = 0; o < TESS_CR_OUTS; o++) {
         const tess_crout_t *c = cr_o(o);
@@ -188,7 +309,8 @@ static void crow_note(uint32_t k, uint32_t note, uint32_t on, uint32_t held)
     }
 }
 static void crow_start(void) { cr.first = 1; cr.ckpos = 0; }   /* (midi_out_start: PLAY) */
-static void crow_stop(void) { cr.stop = 1; }            /* (midi_out_stop, midi_out_panic: the gates low) */
+static void crow_stop(void) { cr.stop = 1; ii.stop = 1; }   /* (midi_out_stop, midi_out_panic: the gates low, ii's
+                                                         * voices let go) */
 /* midi_out_clock (playing): n units of a beat's (MIDI_BEAT_UNITS) */
 static void crow_clock(uint32_t n, uint32_t beat)
 {
@@ -208,6 +330,7 @@ static void crow_clock(uint32_t n, uint32_t beat)
 
 static int cr_any(const tess_crow_t *s)
 {
+    for (uint32_t o = 0; o < TESSERA_TRACKS; o++) if (tessera.ii.to[o]) return 1;   /* (crow ii's: above) */
     for (uint32_t o = 0; o < TESS_CR_OUTS; o++) if (s->o[o].mode) return 1;
     return s->in[0] || s->in[1];
 }
@@ -255,6 +378,7 @@ static void crow_tick(void)
     if (!uh_crow) {                                     /* (no crow: when one comes, everything again) */
         cr.live = 0;
         cr.stop = 0;
+        memset(&ii, 0, sizeof ii);                      /* (ii: modes asked again, voices free) */
         cr_qw = cr_qr;                                  /* (what waited is for no one) */
         return;
     }
@@ -313,6 +437,7 @@ static void crow_tick(void)
             if (cr_line(b, cr_s(cr_out(b, o), "()"))) cr.trig[o] = 0;
         }
     }
+    ii_tick();
 }
 /* crow's two inputs as mod sources (cord.c CS_CROW1, CS_CROW2), Q15: STREAM -5..5 V as -1..1, GATE / CLOCK 0 / 1 */
 static int32_t crow_src(uint32_t i)
