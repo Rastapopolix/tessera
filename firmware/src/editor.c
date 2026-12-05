@@ -287,6 +287,7 @@ static int ed_flash_stop(void)
 #include "editor_fm6.c"
 #include "editor_native.c"
 #include "editor_tune.c"
+#include "editor_tpl.c"               /* Tessera MIDI: the device templates, command 77 */
 
 static void ed_motion_reply(uint32_t k, uint32_t rc)
 {
@@ -442,6 +443,9 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
     if (ed_fm6_handle(cmd, a, na)) { ed_send(); return; }
     if (!TESSERA_MIDI_ONLY && ed_native_handle(cmd, a, na)) { ed_send(); return; }   /* (FM6 user banks: presets) */
     if (ed_tune_handle(cmd, a, na)) { ed_send(); return; }
+#if TESSERA_MIDI_ONLY
+    if (ed_tpl_handle(cmd, a, na)) { ed_send(); return; }
+#endif
     switch (cmd) {
 #if MELODEE_AUDIO_PROFILE || MELODEE_AUDIO_BENCH
     case 100: {                                    /* (timing and voice-contract metadata for audio_performance_device.py:
@@ -748,6 +752,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_b(0x54); ed_b(1); ed_b(TUNE_SLOTS); ed_b(TUNE_DEGREES);   /* user tunings: command 80 (editor_tune.c) */
 #if TESSERA_MIDI_ONLY
         ed_b(0x58); ed_b(1); ed_b(TX_COUNT >> 7); ed_b(TX_COUNT & 127u);   /* Tessera MIDI: TX settings by scope 2.. (ed_tx) */
+        ed_b(0x44); ed_b(1); ed_b(TPL_SLOTS); ed_b(TPL_PARAMS); ed_b(TPL_PADS);   /* device templates: command 77 */
 #endif
         break;
     case ED_GET:

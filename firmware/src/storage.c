@@ -43,7 +43,12 @@
  * never validates as a project (st_head checks the type).
  * User samples are disabled: this area must never accept sample uploads. U33..U64 use E5000..E8FFF; owned FM6
  * U01..U32 reuse the old bank pair, U33..U64 use E9000/FA000. E0000..E4FFF remains reserved for OTA loader staging. */
-enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + 4, OBJ_FM6BANK = OBJ_UPRESET0 + 2, OBJ_BANK0, OBJ_CZBANK0 = OBJ_BANK0 + 4, OBJ_UPRESET_EXT0 = OBJ_CZBANK0 + 8, OBJ_UPFM6_EXT = OBJ_UPRESET_EXT0 + 2, OBJ_NATIVEFM0, OBJ_P5BANK0 = OBJ_NATIVEFM0 + 2, OBJ_LEARN = OBJ_P5BANK0 + 5, OBJ_PROJ0, OBJ_COUNT = OBJ_PROJ0 + 4 };
+enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + 4, OBJ_FM6BANK = OBJ_UPRESET0 + 2, OBJ_BANK0, OBJ_CZBANK0 = OBJ_BANK0 + 4, OBJ_UPRESET_EXT0 = OBJ_CZBANK0 + 8, OBJ_UPFM6_EXT = OBJ_UPRESET_EXT0 + 2, OBJ_NATIVEFM0, OBJ_P5BANK0 = OBJ_NATIVEFM0 + 2, OBJ_LEARN = OBJ_P5BANK0 + 5, OBJ_PROJ0, OBJ_TPL = OBJ_PROJ0 + 4,
+#if TESSERA_MIDI_ONLY
+       OBJ_COUNT = OBJ_TPL + 1 };                     /* (OBJ_TPL: the device templates, tpl.c; the flash map below) */
+#else
+       OBJ_COUNT = OBJ_TPL };
+#endif
 #define OBJ_SLOT(slot) (OBJ_PROJ0 + ((slot) & 3u))   /* a project slot's object */
 #if TESSERA_MIDI_ONLY
 /* Tessera MIDI (2026-11-28, Theo): no sound, so the sound's storage is idle: the native FM6 voices (0xD8000..0xDBFFF),
@@ -53,7 +58,11 @@ enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + 4, OBJ_FM6BANK 
  * inside FL_STORE_OK and the update loader's scan, each project sector's tail kept erased as before. The first ten
  * sectors of every copy are the standard build's, so a record of ten sectors or fewer reads the same in either build;
  * a longer one is too long for the standard build (st_head: len > ST_PROJ_MAX), its slot empty there. Going back to
- * the standard build, the presets kept in those sectors are gone once a long project was saved over them. */
+ * the standard build, the presets kept in those sectors are gone once a long project was saved over them.
+ * The device templates (OBJ_TPL, tpl.c) take the one sector still idle, the owned FM6 U33..U64's B copy 0xFA000: one
+ * sector for both copies, so a save rewrites it in place (st_save alternates the header's copy number; st_head reads
+ * the one whose number the header holds). A save cut off by power loss loses the templates (the editor sends them
+ * again), never a project. Back in the standard build, that copy's header names another object: copy A is used. */
 #define ST_PROJ_RUNS 3u
 static const struct { uint32_t at; uint8_t n; } ST_PROJ_RUN[8][ST_PROJ_RUNS] = {
     {{0xA0000u, 10}, {0xD8000u, 2}, {0, 0}}, {{0xAA000u, 10}, {0xDA000u, 2}, {0, 0}},   /* slot A (+ native FM6) */
@@ -120,6 +129,9 @@ static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy 
 {
     if (st_proj(obj)) return st_proj_sector(obj, copy, 0);
     if (obj == OBJ_LEARN) return 0x9D000u + copy * ST_SECTOR;       /* the free pair below the FM6 patch bank */
+#if TESSERA_MIDI_ONLY
+    if (obj == OBJ_TPL) return 0xFA000u;                            /* one sector (the flash map, above) */
+#endif
     if (obj >= OBJ_P5BANK0) return 0x93000u+(obj-OBJ_P5BANK0)*2u*ST_SECTOR+copy*ST_SECTOR;
     if (obj >= OBJ_NATIVEFM0) return 0xD8000u + (obj - OBJ_NATIVEFM0) * 2u * ST_SECTOR + copy * ST_SECTOR;
     if (obj == OBJ_UPFM6_EXT) return copy ? 0xFA000u : 0xE9000u;
@@ -261,6 +273,17 @@ static int st_load(uint32_t obj, void *dst, uint32_t max)
     if (st_read_range(obj, (uint32_t)cur, 0, dst, h.len)) return -1;
     return (int)h.len;
 }
+
+#if TESSERA_MIDI_ONLY
+/* n bytes at off of the object's current copy, its whole body checked first: 0 done (tpl.c reads one template) */
+static int st_load_at(uint32_t obj, uint32_t off, void *dst, uint32_t n)
+{
+    st_hdr_t h;
+    int cur;
+    if (obj >= OBJ_COUNT || (cur = st_current(obj, &h)) < 0 || off > h.len || n > h.len - off) return -1;
+    return st_read_range(obj, (uint32_t)cur, off, dst, n);
+}
+#endif
 
 /* a committed record is there, whatever it holds (st_load: -1 for one too big for its buffer too) */
 static int st_exists(uint32_t obj)

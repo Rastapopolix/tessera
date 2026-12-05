@@ -79,6 +79,30 @@ int main(void)
     bad += check("the sound's objects: a save writes nothing, nothing loads", ok);
     ok = st_load(OBJ_PROJ0, got, sizeof got) == (int)sizeof got && !memcmp(got, payload, sizeof got);
     bad += check("the projects untouched by those saves", ok);
+    /* the device templates (OBJ_TPL, tpl.c): one sector, idle in this build, rewritten in place */
+    {
+        uint32_t sec = st_sector(OBJ_TPL, 0), cap = st_capacity(OBJ_TPL), sz = 2836u, w;
+        for (copy = 0; copy < 2u; copy++) clash += owner[sec / ST_SECTOR] >= 0 || st_sector(OBJ_TPL, copy) != sec;
+        bad += check("templates: 0xFA000, one sector for both copies, no project's", sec == 0xFA000u && !clash);
+        bad += check("templates: inside the storage areas, not settings or OTA", FL_STORE_OK(sec, ST_SECTOR) && !st_gone(OBJ_TPL));
+        bad += check("templates: room for the record (8 x 354 B + magic)", cap >= sz);
+        ok = 1;
+        for (k = 0; k < 5u; k++) {                    /* saves alternate the header's copy in the same sector */
+            for (i = 0; i < sz; i++) payload[i] = (uint8_t)(i * 13u + k);
+            w = writes;
+            ok &= st_save(OBJ_TPL, payload, sz) == 0 && writes > w;
+            ok &= st_load(OBJ_TPL, got, sizeof got) == (int)sz && !memcmp(got, payload, sz);
+            ok &= st_load_at(OBJ_TPL, 4u + 354u * 3u, got, 354u) == 0 && !memcmp(got, payload + 4u + 354u * 3u, 354u);
+        }
+        ok &= st_load_at(OBJ_TPL, sz - 4u, got, 8u) != 0;   /* (past the record) */
+        for (i = ST_SECTOR - ST_TAIL; i < ST_SECTOR; i++) ok &= nor[sec + i] == 0xFFu;
+        bad += check("templates: five saves round trip, a slot read alone, tail erased", ok);
+        nor[sec + 32u + 100u] ^= 0x55u;             /* a broken body: nothing read */
+        bad += check("templates: a broken record reads as none", st_load_at(OBJ_TPL, 0, got, 4u) != 0);
+        for (i = 0; i < sizeof payload; i++) payload[i] = (uint8_t)(i * 37u + 11u);
+        ok = st_load(OBJ_PROJ0 + 3u, got, sizeof got) == (int)sizeof got && !memcmp(got, payload, sizeof got);
+        bad += check("templates: the projects untouched", ok);
+    }
     printf("storage_midi_test %s\n", bad ? "FAILED" : "passed");
     return !!bad;
 }
