@@ -21,7 +21,8 @@
                                     synth-only branch, one track, no sequencer), kept as published; optional
   webapp/synth-editor/              the synth-only branch's editor (publish_synth.py), kept as published
   webapp/installer/index.html       index_pkg.html, self-contained (fm1pkg.js, fm1ota.js, metadata inlined)
-  webapp/editor/index.html          editor.html (+ fukiai.ttf, FUKIAI-LICENSE.txt, fm1backup.js, demos/*.tsp)
+  webapp/editor/index.html          editor.html (+ fukiai.ttf, FUKIAI-LICENSE.txt, fm1backup.js, midi_guide.json,
+                                    demos/*.tsp)
   webapp/editor-beta/               the beta's editor, the same files from the beta's own web/ and demos/ (its Demo
                                     projects hold the CHK test projects); goes with the beta
   webapp/sim-beta/                  the beta's web simulator (web/sim/build.sh --release X.Y-betaN, publish_beta.py
@@ -143,8 +144,8 @@ def copy_editor(ed):
     ed.mkdir(parents=True, exist_ok=True)
     (ed / "index.html").write_text((HERE / "editor.html").read_text(encoding="utf-8").replace(
         'const WORDS_FILE = "";', f'const WORDS_FILE = "{words_file()}";', 1), encoding="utf-8")
-    for f in ("fukiai.ttf", "FUKIAI-LICENSE.txt", "fm1backup.js"):
-        if (HERE / f).exists():
+    for f in ("fukiai.ttf", "FUKIAI-LICENSE.txt", "fm1backup.js", "midi_guide.json"):   # (midi_guide.json: Tessera
+        if (HERE / f).exists():                                                         # MIDI's device library)
             shutil.copy(HERE / f, ed / f)
     (ed / "demos").mkdir(parents=True, exist_ok=True)
     for f in sorted((HERE.parent / "demos").glob("*.tsp")):

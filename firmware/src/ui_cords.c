@@ -256,6 +256,30 @@ static void cu_cc_text(char *b, uint32_t i)
     str_cpy(b, T[cord_cct[i] % CCT_N], 8);
     if (cord_cct[i] < CCT_BEND) fmt_int(b + str_len(b), (int32_t)cord_cc_n14(i));
 }
+/* the device template on CC mod i's track (FX > PROGRAM's DEVICE, tpl.c): 0 none */
+static const tpl_t *cu_tpl(uint32_t i)
+{
+    int32_t v = tpl_track(cord_get(i)->dst_trk % NTRK);
+    return v > 0 ? tpl_params((uint32_t)v - 1u) : 0;
+}
+/* the control of template t that CC mod i sends (its TYPE and number the same): its index, -1 none */
+static int32_t cu_tpl_at(const tpl_t *t, uint32_t i)
+{
+    uint32_t k;
+    for (k = 0; t && cord_cct[i] < CCT_BEND && k < t->n; k++)
+        if (TPL_TYPE(t->p[k].msg) == cord_cct[i] && TPL_NUM(t->p[k].msg) == cord_cc_n14(i)) return (int32_t)k;
+    return -1;
+}
+/* that control's name into b (TPL_PNAME + 1 bytes): 1 there ("CUTOFF" in place of "CC 74") */
+static int cu_tpl_name(char *b, uint32_t i)
+{
+    const tpl_t *t = cu_tpl(i);
+    int32_t k = cu_tpl_at(t, i);
+    if (k < 0) return 0;
+    memcpy(b, t->p[k].name, TPL_PNAME);
+    b[TPL_PNAME] = 0;
+    return 1;
+}
 #endif
 /* a destination's name: E1..E8 by the destination track's engine (as MOD names them); an effect's RTE, CHR by the
  * effect (cu_fx_name) */
@@ -266,7 +290,8 @@ static const char *cu_dst_name(const cord_t *c)
     if (c->dst == CD_CC && c >= cord_get(0) && c < cord_get(0) + CORD_LIVE) {   /* CC OUT: "CC 74", its number */
         static char b[TESSERA_MIDI_ONLY ? 12 : 8];
 #if TESSERA_MIDI_ONLY
-        cu_cc_text(b, (uint32_t)(c - cord_get(0)));     /* ("CC14 1", "NRPN 300", "BEND", "PRESS") */
+        if (!cu_tpl_name(b, (uint32_t)(c - cord_get(0))))   /* (a device template's control: its name) */
+            cu_cc_text(b, (uint32_t)(c - cord_get(0)));     /* ("CC14 1", "NRPN 300", "BEND", "PRESS") */
 #else
         str_cpy(b, "CC ", sizeof b);
         fmt_int(b + 3, (int32_t)cord_cc_num((uint32_t)(c - cord_get(0))));
@@ -310,7 +335,14 @@ static const char *cu_dst_mono(const cord_t *c)
 {
     static char b[8];
     if (c->dst == CD_CC) {                              /* (CC OUT: "CC74", three digits "C119") */
-        const char *n = cu_dst_name(c) + 3;
+        const char *n;
+#if TESSERA_MIDI_ONLY
+        if (c >= cord_get(0) && c < cord_get(0) + CORD_LIVE && cu_tpl_name(b, (uint32_t)(c - cord_get(0)))) {
+            b[4] = 0;                                   /* (a device template's control: its name's first four) */
+            return b;
+        }
+#endif
+        n = cu_dst_name(c) + 3;
         b[0] = 'C'; b[1] = 'C';
         str_cpy(b + (str_len(n) > 2u ? 1 : 2), n, 4);
         return b;
@@ -743,6 +775,23 @@ static int cu_cc_knob(int32_t steps)
     if (c->dst != CD_CC) return 0;
 #if TESSERA_MIDI_ONLY
     if (cord_cct[cord_ui_sel] >= CCT_BEND) return 1;    /* (BEND, PRESS: no number) */
+    {
+        const tpl_t *t = cu_tpl(cord_ui_sel);
+        if (t && t->n) {                                /* (a device template on the track: its controls, a detent each,
+                                                         * TYPE and number together) */
+            char m[20];
+            int32_t k = cu_tpl_at(t, cord_ui_sel), n = (int32_t)t->n;
+            k = k < 0 ? (steps > 0 ? 0 : n - 1) : clamp(k + (steps > 0 ? 1 : -1), 0, n - 1);
+            cord_cc_type(cord_ui_sel, TPL_TYPE(t->p[k].msg));
+            cord_cc_set14(cord_ui_sel, TPL_NUM(t->p[k].msg));
+            memcpy(m, t->p[k].name, TPL_PNAME);
+            m[TPL_PNAME] = 0;
+            str_cpy(m + str_len(m), " ", 2);
+            cu_cc_text(m + str_len(m), cord_ui_sel);   /* ("CUTOFF CC 74") */
+            ui_message(m);
+            return 1;
+        }
+    }
     cord_cc_set14(cord_ui_sel, (uint32_t)clamp((int32_t)cord_cc_n14(cord_ui_sel) +
                                                accel(EN_K1 + 2u, steps, (int32_t)cord_cc_hi(cord_ui_sel) + 1), 0,
                                                (int32_t)cord_cc_hi(cord_ui_sel)));

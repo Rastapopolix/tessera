@@ -22,6 +22,5 @@
 #endif
 #include "upreset.c"
 #include "project.c"
-#include "tpl.c"                     /* the device templates (Tessera MIDI; else nothing) */
 #include "fm6_store.c"
 #include "generate.c"                /* GENERATE: a whole piece from a style and a seed (TESS_GENERATE; else nothing) */

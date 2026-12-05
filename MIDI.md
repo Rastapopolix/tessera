@@ -77,7 +77,7 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
 | **NUDGE** | NUDGE, CLOCK, STRUM CURVE | NUDGE moves the track -20 to +20 ms against your other gear; CLOCK sends clock notes on its channel (C2 a clock, C#2 run, D2 reset) for MIDI-to-CV modules |
 | **CHANNELS** | SPREAD, its channels, BASS | SPREAD sends a POLY track's notes over 2 to 8 channels (by chord, or one after another), for a polysynth with a voice per channel; BASS gives the bass note its own channel |
 | **ROUTE** | PORT, SPLIT LOW, HIGH, CH | PORT sends the track to ALL devices or one; SPLIT sends a note range on its own channel. Hold OCT- for a velocity layer: notes that hard or harder on their own channel |
-| **PROGRAM** | PROGRAM, BANK, SUB | A Program Change, sent when the project loads and when you set it. Hold OCT- for one per FORM section (A, B, C) |
+| **PROGRAM** | PROGRAM, BANK, SUB, DEVICE | A Program Change, sent when the project loads and when you set it. Hold OCT- for one per FORM section (A, B, C). DEVICE: the gear on the track, one of your device templates (below) |
 | **MODULAR** | ACC, SLIDE, FINE, GATE | A step's accent and slide as CCs (127 or 0, just before the note); FINE detunes the track -50 to +50 cents with pitch bend; GATE: PLAY (as played), TRIG (a 10 ms trigger) or HELD (on until the next note) |
 
 ## MIDI SETUP: devices, clock and thru
@@ -110,6 +110,18 @@ A drum track's 8 lanes (and any track running ATLAS) can each have their own NOT
 COND, and their own LEN, DIV, EUCL (with ROT) and RATCH: SEQ > **LANE** and **LANE+** (hold OCT- for COND and
 NUDGE); a black key picks the lane. Extra pads **X1 to X4** (white keys 1 to 4 on LANE) send a step's other notes,
 such as a crash recorded from MIDI IN, for gear with more than 8 pads. All at 0, the grid plays as before.
+
+### Device templates
+
+Like OXI One's instrument definitions, a **device template** tells Tessera MIDI about a piece of gear: its name, the
+names and numbers of up to 40 of its controls (CC, 14-bit CC or NRPN) and the notes and channels of its drum pads. The
+web editor sends up to 8 of them to the FM-1, which keeps them for every project (they are the device's, not a
+project's). Pick one on a track with FX > PROGRAM, KNOB 4 **DEVICE**: on a drum track its pads go into the lanes'
+NOTE and CH (and X1 to X4's), so a Rytm or an EP-40 plays its own sounds at once; a pad the template leaves at 0 keeps
+the lane's. On MODS, a CC mod on that track shows the template's control by name (CUTOFF in place of CC 74), and
+OCT- + KNOB 3 steps through the template's controls, its CC, 14-bit CC or NRPN set at once. The project saves the
+template's name; the notes are saved in the lanes, so the project plays the same on an FM-1 without the template,
+which then shows NONE.
 
 ## Chords and the arp
 

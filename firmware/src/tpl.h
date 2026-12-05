@@ -1,0 +1,37 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Theo Dainis (melodee-tess) */
+/* Tessera MIDI's device templates (tpl.c): the template and what the rest of the firmware calls. Included by tessera.h
+ * (Tessera MIDI only), before the UI, which tpl.c follows in the FM-1's unity build */
+#ifndef TPL_H
+#define TPL_H
+#define TPL_SLOTS 8u
+#define TPL_PARAMS 40u
+#define TPL_PADS (TESS_DL_N + TESS_DX_N)            /* the drum lanes, then the extra pads X1..X4 */
+#define TPL_NAME 8u                                 /* a template's name, 0-padded */
+#define TPL_PNAME 6u                                /* a parameter's name, 0-padded */
+#define TPL_MAGIC 0x314C5054u                       /* "TPL1" */
+enum { TPL_CC, TPL_CC14, TPL_NRPN };                /* a parameter's message (tpl_param_t.msg bits 14..15) */
+#define TPL_TYPE(msg) ((uint32_t)(msg) >> 14)
+#define TPL_NUM(msg) ((uint32_t)(msg) & 0x3FFFu)    /* CC 0..127; CC14 its MSB's 0..31 (the LSB's: +32); NRPN 0..16383 */
+typedef struct {
+    char     name[TPL_PNAME];
+    uint16_t msg;                                   /* type << 14 | number */
+} tpl_param_t;
+typedef struct {
+    uint8_t     used, n;                            /* used: 1; n parameters */
+    char        name[TPL_NAME];
+    uint8_t     note[TPL_PADS];                     /* 0 leave the pad's (AUTO), else 1..127 */
+    uint8_t     ch[TPL_PADS];                       /* 0 leave the pad's (the track's), else 1..16 */
+    tpl_param_t p[TPL_PARAMS];
+} tpl_t;
+_Static_assert(sizeof(tpl_param_t) == 8u && sizeof(tpl_t) == 354u, "the device templates' record layout is stored");
+_Static_assert(TPL_PADS == 12u, "a template's pads: the drum lanes, then X1..X4");
+
+static int32_t tpl_track(uint32_t tr);                   /* a track's DEVICE (TX_TPL): 0 NONE, else the slot + 1 */
+static void tpl_track_set(uint32_t tr, uint32_t v);      /* .. turned to v: its name kept, its drum pads into the lanes */
+static const char *tpl_name(uint32_t k);                 /* slot k's name (NUL padded to 8), all NUL empty */
+static const tpl_t *tpl_params(uint32_t k);              /* slot k's template (its controls), 0 an empty slot */
+static void tpl_tracks_loaded(void);                     /* a project loaded */
+static void tpl_cache_read(void);                        /* the templates' names and pads into RAM (boot, a PUT) */
+static int tpl_name_fix(char *s, uint32_t n);            /* a name of at most n, upper-cased in place: 1 good */
+#endif
