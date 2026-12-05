@@ -9,7 +9,7 @@ A second build for driving synths, drum machines and modulars. It makes no sound
 * **MIDI effects** on FX, per track: ECHO, FEEL (strum, fixed velocity, humanise), VELOCITY and PITCH ranges with a DOUBLE note, TIMING (NUDGE -20 to +20 ms, clock notes for MIDI-to-CV modules).
 * **Routing**: CHANNELS spreads a polysynth's notes over several channels; ROUTE sends a track to one device, a SPLIT range or a velocity layer to their own channels; PROGRAM sends a Program Change at load and one for each FORM section.
 * **The USB host**: up to four devices on a powered hub, each keeping its number by its ID (MIDI SETUP > DEVICES), with CLOCK TO, THRU (TRACK or RAW), a MIDI MONITOR and a LOOPBACK timing check.
-* **For modulars**: monome crow over the USB host (four outputs as pitch, gates, triggers, envelopes, LFOs, clock; two inputs as CV, gate or clock), and FX > MODULAR (accent and slide as CCs, FINE tune, GATE as played, trigger or held). A 16x8 monome-style grid (such as an OXI One in grid mode) shows a drum track's lanes or all 8 tracks.
+* **For modulars**: monome crow over the USB host (four outputs as pitch, gates, triggers, envelopes, LFOs, clock; two inputs as CV, gate or clock), and FX > MODULAR (accent and slide as CCs, FINE tune, GATE as played, trigger or held).
 * **SCENES**: GLO > SCENES crossfades every track's HOME knobs, level, pan and CC envelopes between two of eight scenes; XFADE is also a mod source and a HOME knob.
 * **Drum lanes**: each lane of a drum track (or any ATLAS track) with its own note, channel, NUDGE, length and Euclid, plus four extra pads.
 * **ENV CC and LFO CC**: each track's envelope and LFO as CCs; MIXER's LEVEL and PAN go out as CC 7 and 10.

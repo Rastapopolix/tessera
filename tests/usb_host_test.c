@@ -1184,22 +1184,6 @@ static void crow_in(const uint8_t *b, uint32_t n)
     ct_in[ct_inn] = 0;
 }
 static void ct_send(const char *t) { uint32_t n = (uint32_t)strlen(t); memcpy(ct_q + ct_qn, t, n); ct_qn += n; }
-static uint8_t gt_q[64], gt_in[64], gt_got[256];        /* grid.c's side: messages to send, bytes that came, what the
-                                                         * grid took */
-static uint32_t gt_qn, gt_inn, gt_gotn;
-static int grid_wants(void) { return gt_qn != 0; }
-static uint32_t grid_take(uint8_t *b, uint32_t max)
-{
-    uint32_t n = gt_qn < max ? gt_qn : max;
-    memcpy(b, gt_q, n);
-    memmove(gt_q, gt_q + n, gt_qn - n);
-    gt_qn -= n;
-    return n;
-}
-static void grid_in(const uint8_t *b, uint32_t n)
-{
-    for (uint32_t i = 0; i < n && gt_inn < sizeof gt_in; i++) gt_in[gt_inn++] = b[i];
-}
 static void ct_pump(int n)                              /* TIMER5's turns (a ms each); what crow takes (ACKed) kept as
                                                          * text */
 {
@@ -1303,13 +1287,11 @@ static void test_crow(void)
          "another serial left, unplug and back, one crow: OK");
 }
 
-/* a grid (an OXI One in grid mode: a serial device named "monome") beside crow and a keyboard: a slot of the same
- * kind named GRID, DTR set as a computer's driver does, its OUT grid.c's messages, its IN to grid.c, never the MIDI
- * ring; a second grid left alone; unplugged: gone, crow kept */
+/* a grid (an OXI One in grid mode: a serial device named "monome") beside crow and a keyboard: left alone since the
+ * grid left Tessera MIDI (2026-12): no slot, no DTR; crow and the keyboard as ever */
 static void test_grid(void)
 {
-    uint32_t s, gs = 0, ga, e;
-    static const uint8_t row[7] = {0x1B, 0, 0, 0xF0, 0, 0, 0x09}, key[6] = {0x21, 3, 2, 0x20, 3, 2};
+    uint32_t s;
     connect(HUB);
     dev[HUB].port_dev[1] = GRID + 1;                    /* port 1 the grid, 2 crow, 3 the keyboard */
     dev[HUB].port_dev[2] = CROW + 1;
@@ -1317,51 +1299,15 @@ static void test_grid(void)
     assert(enumerate());
     tick_main(30);
     uh.msg = 0;
-    ga = dev[GRID].addr;
-    for (s = 0; s < UH_DEVS; s++) if (uh_d[s].addr == ga) gs = s + 1u;
-    assert(gs && uh_grid == gs && uh_d[gs - 1u].cdc == UH_GRID && !strcmp(uh_d[gs - 1u].name, "GRID"));
-    assert(uh_crow && uh_crow != gs && dev[GRID].line_state == 0x103 && !dev[CROW].line_state);
-    /* MIDI: the keyboard's, never the grid's */
-    got_clear(); gt_gotn = 0;
+    for (s = 0; s < UH_DEVS; s++) assert(!uh_d[s].addr || uh_d[s].addr != dev[GRID].addr);
+    assert(uh_crow && !dev[GRID].line_state);
+    got_clear();
     assert(midi_track_emit(0x643C9009u));
     pump(20);
-    assert(mo_r == mo_w && got_n[dev[KBD].addr] == 1 && !got_n[ga]);
-    /* grid.c's rows: on the grid's turns */
-    memcpy(gt_q, row, 7); gt_qn = 7;
-    for (int n = 20; n--;) {
-        fm1_ms++;
-        usb_poll();
-        deliver_rx();
-        for (e = 1; e <= 4; e++)
-            if ((regs[e][17] & 1u) && !(regs[e][17] & 0x80u) && tx_at[e] == ga) {
-                memcpy(gt_got + gt_gotn, ep_tadr[e], ep_cnt[e]);
-                gt_gotn += ep_cnt[e];
-                regs[e][17] = 0;
-            } else if (regs[e][17] & 1u) {
-                regs[e][17] = 0;
-            }
-    }
-    assert(!gt_qn && gt_gotn == 7 && !memcmp(gt_got, row, 7));
-    /* the grid's keys: to grid.c, the MIDI ring untouched */
-    gt_inn = 0;
-    memcpy(rx_q[GRID][rx_head[GRID] % 8], key, 6);
-    rx_n[GRID][rx_head[GRID] % 8] = 6;
-    rx_head[GRID]++;
-    pump(20);
-    assert(gt_inn == 6 && !memcmp(gt_in, key, 6) && mi_w == mi_r);
-    /* a second grid: one at a time */
-    dev[SERIAL].name = "monome";
-    dev[HUB].port_dev[4] = SERIAL + 1; dev[HUB].port_chg[4] |= 1;
-    tick_main(30);
-    for (s = 0; s < UH_DEVS; s++) assert(!uh_d[s].addr || uh_d[s].addr != dev[SERIAL].addr);
-    /* unplugged: gone, crow and the keyboard kept */
-    dev[HUB].port_dev[1] = 0; dev[HUB].port_en[1] = 0; dev[HUB].port_chg[1] |= 1;
-    tick_main(30);
-    assert(!uh_grid && uh_crow && !uh_d[gs - 1u].addr);
+    assert(mo_r == mo_w && got_n[dev[KBD].addr] == 1);
     uh.want = 0; uh_task(fm1_ms); uh.msg = 0; midi_in_overflow = 0;
-    assert(!uh_grid && !uh_crow);
-    puts("USB host (UH_CDC): a grid (\"monome\") beside crow and a keyboard, GRID, DTR, its rows out, its keys in, "
-         "one grid, unplug: OK");
+    assert(!uh_crow);
+    puts("USB host (UH_CDC): a grid (\"monome\") is left alone beside crow and a keyboard: OK");
 }
 #endif
 

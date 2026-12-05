@@ -737,8 +737,6 @@ static void mo_prog_tick(uint32_t k, uint32_t ch)
  * 0..127), BASE + DEPTH x the LFO (-1..1, or 0..1 UNI: 100 % from 0 to 127 around 64), when the value changed and at most every 12 blocks (~9 ms) each, as a mod onto CC */
 enum { TM_IDLE, TM_ATK, TM_DEC, TM_SUS, TM_REL };
 static uint32_t tm_held[NTRK][4];                       /* the notes playing on each track, a bit each */
-static volatile uint16_t tm_played[NTRK];               /* the steps (seq_idx % 16) each track played a note on: a grid's
-                                                         * overview (grid.c, which clears the step ahead) */
 static volatile uint8_t tm_act[NTRK], tm_act_t[NTRK];   /* each track's latest note + 1, and the frames it stays lit
                                                          * for (HOME: ui_mono.c mo_stage_wave) */
 static uint8_t tm_stage[NTRK], tm_peak;                /* tm_peak bit k: its attack just ended (its top goes out
@@ -770,7 +768,6 @@ static void tm_gate(const track_t *t, uint32_t note, uint32_t on)   /* (voice.c 
     if (note > 127u) memset(tm_held[k], 0, sizeof tm_held[k]);
     else if (on) {
         *w |= bit;
-        tm_played[k] |= (uint16_t)(1u << (t->seq_idx & 15u));
         tm_act[k] = (uint8_t)(note + 1u), tm_act_t[k] = 6u;   /* (HOME's activity: ui_mono.c mo_stage_wave) */
         tm_stage[k] = TM_ATK;
         crow_note(k, note, 1, 1);                       /* (crow's PITCH, GATE, TRIG of the track) */
