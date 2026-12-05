@@ -646,9 +646,11 @@ static void sp_screen(void)
             if ((lb.n[0] || lb.n[1]) && lb_val(k, b, sizeof b)) { sp_add(" "); sp_add(b); }
         }
     if (!ui.home && cur_page()->scope == SC_TRACK && cur_page()->graph == GR_NONE &&
-        (cur_page()->id[0] == P_MSTRUM || cur_page()->id[0] == P_MNUDGE))   /* (FEEL's, NUDGE's picture: its words) */
+        (cur_page()->id[0] == P_MSTRUM || cur_page()->id[0] == P_MNUDGE || cur_page()->id[0] == P_MDBL))   /* (FEEL's,
+                                                         * NUDGE's, PITCH's picture: its words) */
         for (k = 0; k < 2u; k++) {
-            (cur_page()->id[0] == P_MSTRUM ? mfx_feel_words : mfx_nudge_words)(&trk[song.sel], k, b, sizeof b);
+            (cur_page()->id[0] == P_MSTRUM ? mfx_feel_words : cur_page()->id[0] == P_MNUDGE ? mfx_nudge_words :
+                                             mfx_pitch_words)(&trk[song.sel], k, b, sizeof b);
             if (b[0]) { sp_add(k ? ", " : ". "); sp_add(b); }
         }
     if (!ui.home && cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "MONITOR")) {   /* (the newest, as it
