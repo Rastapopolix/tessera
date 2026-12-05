@@ -32,6 +32,8 @@ typedef struct {
     tpl_t    t[TPL_SLOTS];
 } tpl_rec_t;
 _Static_assert(sizeof(tpl_param_t) == 8u && sizeof(tpl_t) == 354u, "the device templates' record layout is stored");
+#define TPL_AT(k) (4u + (uint32_t)(k) * (uint32_t)sizeof(tpl_t))   /* slot k's template in the record, after "TPL1" */
+_Static_assert(sizeof(tpl_rec_t) == TPL_AT(TPL_SLOTS), "the device templates' record: the magic, then the slots, no gaps");
 _Static_assert(TPL_PADS == 12u, "a template's pads: the drum lanes, then X1..X4");
 
 #if MELODEE_FLASH
@@ -82,7 +84,7 @@ static int tpl_get(uint32_t k, tpl_t *t)
 #if MELODEE_FLASH
     uint32_t magic = 0;
     if (st_load_at(OBJ_TPL, 0, &magic, sizeof magic) || magic != TPL_MAGIC ||
-        st_load_at(OBJ_TPL, (uint32_t)offsetof(tpl_rec_t, t) + k * (uint32_t)sizeof(tpl_t), t, sizeof *t))
+        st_load_at(OBJ_TPL, TPL_AT(k), t, sizeof *t))
         return -1;
 #else
     if (tpl_ram.magic != TPL_MAGIC) return -1;
