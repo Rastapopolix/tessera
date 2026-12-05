@@ -534,6 +534,31 @@ static void menu_order_test(void)
     press(B_HOME);
     ui.menu = 0; ui.msg_t = 0;
 }
+/* ATLAS's OCT+ sheet (Fourth part, Bank): BANK's genre whole (HIP-HOP, DOWNTEMPO), not the knob card's five letters */
+static void bank_names_test(void)
+{
+    static const struct { uint8_t bank; const char *name; } B[] = {
+        {GEN_AB_HIPHOP, "HIP-HOP"}, {GEN_AB_TECHNO, "TECHNO"}, {GEN_AB_AMBIENT, "AMBIENT"}, {GEN_AB_DOWNTEMPO, "DOWNTEMPO"},
+        {GEN_AB_DUB, "DUB"}, {GEN_AB_ALL, "ALL"}};
+    char v[20];
+    uint32_t i, k = SR_N;
+    tessera_reset();
+    song.sel = 0;
+    tessera_param_set(0, TX_MODE, TESS_ENG_GRIDS);
+    gen_sheet_rows();
+    for (i = 0; i < sr.n; i++)
+        if (sr.pid[i] == PID_TESS(TX_GRD_BANK)) k = i;
+    mcheck("ATLAS's sheet has its Bank row", k < sr.n);
+    for (i = 0; k < sr.n && i < sizeof B / sizeof B[0]; i++) {
+        char m[48];
+        tessera_param_set(0, TX_GRD_BANK, B[i].bank);
+        sr_v(v, k);
+        snprintf(m, sizeof m, "  Bank %s whole (%s)", B[i].name, v);
+        mcheck(m, !strcmp(v, B[i].name));
+    }
+    tessera_reset();
+}
+
 int main(void)
 {
     home_tap_test();
@@ -544,6 +569,7 @@ int main(void)
     all_test();
     names_test();
     menu_order_test();
+    bank_names_test();
     printf("%s\n", mfails ? "TM HOME TEST FAILED" : "tm home test passed");
     return mfails != 0;
 }
