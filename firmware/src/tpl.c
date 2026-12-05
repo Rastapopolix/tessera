@@ -5,12 +5,15 @@
  * NRPN number), and the notes and channels of its drum pads (lanes 1..8, then X1..X4). The web editor builds them
  * (its library from midi.guide, or a user's .oxiindef or CSV file) and sends them by command 77 (editor_tpl.c). They
  * are the device's, not a project's: flash object OBJ_TPL (storage.c), "TPL1" and the TPL_SLOTS templates, read one
- * template at a time (st_load_at), so they take no RAM until used. Nothing else writes the object. */
+ * template at a time (st_load_at); RAM holds their names and drum pads (tpl_cache) and the one template being drawn
+ * (tpl_buf). Nothing else writes the object. The types and what the rest calls: tpl.h */
 #if TESSERA_MIDI_ONLY
 typedef struct {
     uint32_t magic;
     tpl_t    t[TPL_SLOTS];
 } tpl_rec_t;
+#define TPL_AT(k) (4u + (uint32_t)(k) * (uint32_t)sizeof(tpl_t))   /* slot k's template in the record, after "TPL1" */
+_Static_assert(sizeof(tpl_rec_t) == TPL_AT(TPL_SLOTS), "the device templates' record: the magic, then the slots, no gaps");
 
 #if MELODEE_FLASH
 _Static_assert(sizeof(tpl_rec_t) <= TSP_MAX, "a templates record fits the project staging RAM (tpl_put)");
@@ -73,7 +76,7 @@ static int tpl_get(uint32_t k, tpl_t *t)
 #if MELODEE_FLASH
     uint32_t magic = 0;
     if (st_load_at(OBJ_TPL, 0, &magic, sizeof magic) || magic != TPL_MAGIC ||
-        st_load_at(OBJ_TPL, (uint32_t)offsetof(tpl_rec_t, t) + k * (uint32_t)sizeof(tpl_t), t, sizeof *t))
+        st_load_at(OBJ_TPL, TPL_AT(k), t, sizeof *t))
         return -1;
 #else
     if (tpl_ram.magic != TPL_MAGIC) return -1;

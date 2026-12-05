@@ -1453,8 +1453,9 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
 #if TESSERA_MIDI_ONLY                                  /* (ids in order: pid_find's binary search) */
     X_(TX_TPL, "DEVICE TEMPLATE", "The gear the track plays, from the device templates the web editor sends (up to 8, "
                                   "from its library or an OXI or CSV file): its drum pads' notes and channels go into the "
-                                  "drum lanes (a pad left 0 keeps the lane's). The project keeps the name. NONE: none. "
-                                  "FX > PROGRAM."),
+                                  "drum lanes (a pad left 0 keeps the lane's), its controls' names show on the MODS CC "
+                                  "map (OCT- + KNOB 3 steps through them). The project keeps the name. NONE: none. FX > "
+                                  "PROGRAM."),
 #endif
 #undef FC_KEY_TEXT
 #undef QD_MOVE_TEXT

@@ -226,7 +226,7 @@ qmap() {
         firmware/src/midi_*.c) QSEL="$QSEL $G_MIDI" ;;
         firmware/src/usb*) QSEL="$QSEL $G_USB" ;;
         firmware/src/editor*.c | firmware/src/sysex_library.c) QSEL="$QSEL editor_test tm_editor_test tm_tpl_test fm6_sysex_test web_tests" ;;
-        firmware/src/tpl.c) QSEL="$QSEL tm_tpl_test storage_midi_test" ;;
+        firmware/src/tpl.[ch]) QSEL="$QSEL tm_tpl_test tm_tpl_mods_test storage_midi_test" ;;
         firmware/src/scale*.[ch] | firmware/src/microtonal.h | firmware/src/tun*.h | firmware/src/uscale.h) QSEL="$QSEL $G_SCALE" ;;
         tests/golden.txt | tests/cpu_baseline.txt | tests/regress.c) QREG=1; QSEL="$QSEL regress" ;;
         tests/tessera_baseline.txt) QSEL="$QSEL tessera_test" ;;
@@ -703,6 +703,10 @@ if core && [ $TABLES = 1 ]; then
         -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0
+    t "MODS, Tessera MIDI: a device template's controls by name on the CC map, OCT- + KNOB 3 steps through them" \
+        tm_tpl_mods_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 \
+        -DMELODEE_USB_AUDIO=0 -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 \
+        -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "DX7 librarian: USB voice/bank receive, dump replies and malformed frame recovery" fm6_sysex_test $FW
     t "SWING: track + global at most 100, sequencer step lengths, the SWG display" swing_test -O2 $FW
     t "upgrade: a project with a generator on each track saved, booted, loaded (tests/upgrade_check.sh: from an older build)" \
