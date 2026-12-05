@@ -430,6 +430,11 @@ typedef struct {
     char             tname[TESSERA_TRACKS][TESS_TNAME_LEN];   /* each track's name (core.h TESS_TNAMES): NUL padded, not
                                                   * NUL ended at 8; all NUL unnamed. tess_tname, _set; TSP_TNAME */
 #endif
+#if TESSERA_MIDI_ONLY
+    char             tpl[TESSERA_TRACKS][8];     /* each track's device template (tpl.c; PROGRAM's TEMPLATE) by its name,
+                                                  * NUL padded; all NUL none. A name the device has no template of is
+                                                  * kept (saved again) and shows NONE. TSP_DTPL */
+#endif
     /* ENERGY (energy.c; the ENERGY page), the project's, not a track's: its slow tide and its rests */
     uint8_t          en_arc;                     /* 0..100: how far the tide swings, 0 off */
     uint8_t          en_rests;                   /* 0..100: how often the notes rest, 0 off */
@@ -849,6 +854,8 @@ enum {
 #if TESSERA_MIDI_ONLY
     TX_CH_START = 0xFB, TX_CH_RHY,                  /* (0x2FB, 0x2FC: CHORD START, the chord its progression begins on
                                                      * (gen_chord_t.rot), and RHYTHM, the chords' lengths (TSP_CHRD)) */
+    TX_TPL = 0xFD,                                  /* (0x2FD: PROGRAM's TEMPLATE, the track's device template, 0 NONE or
+                                                     * the device's slot 1..8: tessera.tpl by name, tpl.c) */
     TX_II = 0xFE, TX_II_NOTES,                      /* (0x2FE, 0x2FF: crow ii, tessera.ii: the track's TO, the project's
                                                      * NOTES (crow.c). The last ids below 0x300; 0xFF on a page only
                                                      * through pid.c page_tx) */
@@ -993,6 +1000,9 @@ void tessera_chord_step(uint32_t tr, uint32_t k, int32_t d);
 void tessera_chord_sq(uint32_t tr, uint32_t k, uint32_t inv, int32_t d);   /* step k's type (inv 0) or inversion turned */
 #endif
 #endif   /* CHORD USER: a key's chord (0 full) */
+#if TESSERA_MIDI_ONLY
+#include "tpl.h"                                         /* the device templates (tpl.c) */
+#endif
 /* STEP EVOLVE (step_evolve.c): a STEP track's EVOLVE page evolves its written steps; they stay as written until kept */
 int tessera_step_on(uint32_t tr);                        /* a STEP track (no generator, no ARP): its EVOLVE page */
 const step_t *tessera_step_vary(track_t *t, const step_t *s, step_t *out);   /* seq.c: the step as it plays */

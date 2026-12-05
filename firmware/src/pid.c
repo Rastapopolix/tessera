@@ -406,6 +406,7 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
 #endif
 #if TESSERA_MIDI_ONLY
     [TX_DL_NOTE] = PD("NOTE", F_DLNOTE, 0, 127, 0),
+    [TX_TPL] = PD("DEVICE", F_TPL, 0, 8, 0),
     [TX_DL_CH] = PE("CH", TX_N_CHBCH, 0),
 #endif
 #if TESS_DLANES
@@ -1472,7 +1473,12 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                   "short; 1-1-2 two short, one long; 3-1 long, short; each pattern two BARS long, so the "
                                   "bars stay in step. PUSH: each change a beat early. Older firmware plays EVEN. GEN sheet."),
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESSERA_MIDI_ONLY                                  /* (ids in order: pid_find's binary search) */
+    X_(TX_TPL, "DEVICE TEMPLATE", "The gear the track plays, from the device templates the web editor sends (up to 8, "
+                                  "from its library or an OXI or CSV file): its drum pads' notes and channels go into the "
+                                  "drum lanes (a pad left 0 keeps the lane's), its controls' names show on the MODS CC "
+                                  "map (OCT- + KNOB 3 steps through them). The project keeps the name. NONE: none. FX > "
+                                  "PROGRAM."),
     X_(TX_II, "CROW II TO", "Where the track's notes go over crow's ii bus: Just Friends or W/ on it (crow powers the "
                             "bus). JF: Just Friends' synth mode, a free voice of six for each note (the oldest stolen); "
                             "JF 1 to JF 6: that voice alone. W/: W/ synth's four voices; W/ 1 to W/ 4: that voice. "
@@ -1539,6 +1545,9 @@ _Static_assert(TXID_RT_PORT == TX_RT_PORT && TXID_RT_SPCH == TX_RT_SPCH && TXID_
                TXID_RT_BANKM == TX_RT_BANKM, "ROUTE, PROGRAM: their ids (params.c)");
 _Static_assert(TXID_MD_ACC == TX_MD_ACC && TXID_MD_SLIDE == TX_MD_SLIDE && TXID_MD_FINE == TX_MD_FINE &&
                TXID_MD_GATE == TX_MD_GATE, "MODULAR: its ids (params.c)");
+#if TESSERA_MIDI_ONLY
+_Static_assert(TXID_TPL == TX_TPL && TX_TPL == 0xFD, "PROGRAM's DEVICE: its id (params.c); ids are stored: never renumbered");
+#endif
 #endif
 #if TESS_ARP_X
 _Static_assert(TXID_AR_OCTM == TX_AR_OCTM && TXID_AR_LEN == TX_AR_LEN && TXID_AR_STEP == TX_AR_STEP &&

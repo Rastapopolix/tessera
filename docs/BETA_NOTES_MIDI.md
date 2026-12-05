@@ -93,14 +93,10 @@ the steps, what you expected and what happened).
 - Device ports: each USB device keeps its DEV 1 to 4 by its ID, over power-off and whichever hub port it is in. FX > DEVICES swaps two or forgets one; PORT, THRU FROM and CLOCK TO show the device's name, and MIDI OUT shows each track's device (its OCT+ sheet sets each track's PORT).
 - Every FX page shows its place (1/15 to 15/15) in the header, and the footer tabs read MOUT, MIN and CRIN.
 - NEW > ROLES reaches tracks 5 to 8: PRESETS picks the bank, as on HOME.
-- A grid over the USB host: a 16x8 grid that speaks monome's grid protocol, such as an OXI One started in its grid mode. Plug it into the FM-1's hub and turn USB HOST on; MENU > ABOUT shows "DEV n GRID". It works beside crow and your MIDI devices.
-- With a drum track selected the grid shows its lanes: a row a lane (KICK at the top), a column a step of the page you are on. A press turns that lane's hit on or off. Hits are lit, accents brighter, the playing step a dim column.
-- With any other track selected it shows all 8 tracks: a row a track, a column a step of the page each plays. On a step track a press adds a note (the last note you played or set) or takes the whole note away; ties show dimmer. Drum tracks show their steps with hits, generators the steps they played on their last pass (both read only). A muted track is dim.
 
 ## New in tm12
 - Fewer pages on FX: ECHO, FEEL, VELOCITY, PITCH, TIMING, CHANNELS, ROUTE and PROGRAM. The setup pages (DEVICES, MIDI OUT, MIDI IN, THRU, MONITOR, LOOPBACK, CROW, CROW IN) moved to MENU > MIDI SETUP: OCT+ opens it, SELECT turns through them, and it reopens on the page you used last.
 - The headers agree: every page with others shows its place (ENTRIES too), and FX, MIDI SETUP and GLO pages no longer show the channel where the place goes.
-- The grid: every row lights now (the OXI showed only the top row in tm11).
 
 ## New in tm13
 - GLO > SCENES: a crossfader. KNOB 1 picks scene A, KNOB 2 scene B (1 to 8), KNOB 3 is XFADE. A scene holds every track's HOME knob values, MIXER LEVEL and PAN, and ENV CC's and LFO CC's BASE and DEPTH; XFADE moves them from A to B and sends each as it changes.
@@ -108,7 +104,6 @@ the steps, what you expected and what happened).
 - XFADE is also a mod source (after CROW 1 and CROW 2), and HOME KNOBS can put it on a HOME knob.
 - FX > MODULAR (the last FX page): ACC CC and SLIDE CC send a step's accent and slide as a CC (127 or 0, just before the note); FINE tunes the track -50 to +50 cents with pitch bend; GATE: PLAYED, TRIG (10 ms, for envelopes and drum modules) or HELD (on until the track's next note).
 - HOME: each track's latest note shows as a bar at its pitch where the flat waveform was, lit while it sounds.
-- The grid: a press in the 8-track view selects that row's track (a drum row shows its lanes). Hold a note's pad and press a later pad on its row to set its length.
 
 ## New in tm14
 - MIDI SETUP > CLOCK: NOTES OUT, CLOCK OUT, CLOCK TO and MIDI CC IN, moved from MENU (they keep what you set). NOTE PREVIEW is gone from MENU: it played no MIDI.
@@ -186,7 +181,6 @@ the steps, what you expected and what happened).
 - crow: GATE then PITCH from a track into an oscillator (an octave is an octave), TRIG and CLOCK into a clocked module, ENV and LFO as smooth voltages, crow's inputs as CV and clock; crow together with a MIDI device on the hub, and unplugged and back while playing.
 - The USB host, in this order: your one device as before (ABOUT's first line should read ROOT FS HUB 09, not HUB FAIL); two devices, each track on its own PORT; plugging one in or out while the other plays; a fourth device.
 - Device ports: each device keeps its DEV 1 to 4 by its ID, over power-off and whichever hub port it is in. FX > DEVICES: KNOB k picks DEV k's device, OCT- held forgets one that is away. PORT, THRU FROM and CLOCK TO show the device's name; MIDI OUT shows each track's device, and its OCT+ sheet sets each track's PORT.
-- A grid (an OXI One in grid mode): hits on and off while playing, notes on a step track from the overview, generators lighting up as they play, LEN shorter than 16, page 2 of a 32-step track, with crow and a MIDI device on the hub too, and unplugged and back.
 - SCENES: store two scenes, crossfade them by hand and with XFADE as a mod; MODULAR's accent and slide CCs into a MIDI-to-CV module, TRIG and HELD gates, FINE against another oscillator.
 - Dub mutes (tm17): in a FORM with sections A, B and C, take the kick and snare out of B on ENTRIES (OCT- held, white keys 10 then 1 and 2) and check they drop and come back exactly on the section lines; THROW on and the last hit echoes.
 - Bar moves (tm17): GLO > MOVES, take a bass out for the last bar of a section; then try DRAW with each STYLE (DUB, TECHNO, HOUSE, HIP-HOP, DNB) and tell us which ones sound right and which don't.

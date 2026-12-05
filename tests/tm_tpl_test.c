@@ -2,7 +2,10 @@
  * Copyright (C) 2026 Theo Dainis (melodee-tess) */
 /* Tessera MIDI's device templates (tpl.c) through the editor's command 77 (editor_tpl.c): INFO's tag 0x44, LIST, PUT,
  * GET, ERASE round trips, names fixed (upper case) or refused, ranges refused, a wrong length refused, the store kept
- * as it was by a refused PUT. The flash object itself: storage_midi_test. Build as Tessera MIDI. */
+ * as it was by a refused PUT. A track's DEVICE (TX_TPL, FX > PROGRAM): its value and name, the drum pads into the lanes,
+ * TSP_DTPL saved and read, a template sent again in another slot found by its name. The MODS CC map: tm_tpl_mods_test.
+ * The flash object itself:
+ * storage_midi_test. Build as Tessera MIDI. */
 #define EDITOR_TEST_NO_MAIN
 #include "editor_test.c"
 
@@ -21,6 +24,93 @@ static uint32_t put_frame(uint8_t *f, uint32_t slot, const char *name, uint32_t 
         f[at++] = (uint8_t)type; f[at++] = (uint8_t)((num + i) >> 7); f[at++] = (uint8_t)((num + i) & 127u);
     }
     return at;
+}
+static uint32_t pack(void)
+{
+    project_capture(&proj_scratch);
+    proj_wire_gen++;
+    return tsp_pack(proj_wire_u.raw, &proj_scratch, 1);
+}
+static int load(const uint8_t *raw, uint32_t len)
+{
+    if (!tsp_valid(raw, len)) return 1;
+    if (project_restore_runtime(&proj_scratch)) return 1;
+    tsp_restore(raw);
+    return 0;
+}
+static const char *shown(int32_t v)                /* DEVICE's value as a knob shows it */
+{
+    static char val[12];
+    const char *u;
+    param_format(&TX_DESC[TX_TPL], v, val, &u);
+    return val;
+}
+static int track_tests(uint8_t *f)
+{
+    static uint8_t rec[sizeof proj_wire_u.raw];
+    uint8_t q[2];
+    uint32_t m, len;
+    int bad = 0;
+    tessera_reset();
+    bad += check("DEVICE: slot 0 RYTM, slot 1 empty; NONE, RYTM, -- shown",
+                 !strcmp(shown(0), "NONE") && !strcmp(shown(1), "RYTM") && !strcmp(shown(2), "--") &&
+                 tessera_param_get(2, TX_TPL) == 0);
+    tessera.dl[2][3].note = 99; tessera.dl[2][0].ch = 5; tessera.dx[2][1].note = 7;
+    tessera_param_set(2, TX_TPL, 1);
+    bad += check("DEVICE RYTM on T3: its name kept, value 1",
+                 !memcmp(tessera.tpl[2], "RYTM\0\0\0\0", 8) && tessera_param_get(2, TX_TPL) == 1 && !tessera.tpl[1][0]);
+    bad += check("DEVICE RYTM: its pads into T3's lanes (NOTE 36.., CH 10) and X1..X4 (NOTE 44.., CH 1..4)",
+                 tessera.dl[2][0].note == 36 && tessera.dl[2][3].note == 39 && tessera.dl[2][0].ch == 10 &&
+                 tessera.dl[2][7].note == 43 && tessera.dx[2][0].note == 44 && tessera.dx[2][1].note == 45 &&
+                 tessera.dx[2][3].ch == 4 && tessera.dl[1][0].note == 0);
+    tessera_param_set(2, TX_TPL, 0);
+    bad += check("DEVICE NONE: the name gone, the lanes kept", !tessera.tpl[2][0] && tessera_param_get(2, TX_TPL) == 0 &&
+                 tessera.dl[2][0].note == 36);
+    tessera_param_set(2, TX_TPL, 2);
+    bad += check("DEVICE on an empty slot: no name, value 2 (the knob passes it)", !tessera.tpl[2][0] &&
+                 tessera_param_get(2, TX_TPL) == 2);
+    m = put_frame(f, 1, "ep 40", 0, TPL_CC, 0);
+    f[9] = 0; f[10] = 0; f[11] = 60; f[12] = 0;  /* (pad 1: leave its note and channel; pad 2's note 60, channel kept) */
+    bad += check("PUT EP 40 (no parameters) into slot 1", !args(request(ED_TEMPLATE, f, m))[1]);
+    tessera.dl[4][0].note = 50; tessera.dl[4][0].ch = 3; tessera.dl[4][1].ch = 2;
+    tessera_param_set(4, TX_TPL, 2);
+    bad += check("a pad's 0 leaves the lane's NOTE / CH", tessera.dl[4][0].note == 50 && tessera.dl[4][0].ch == 3 &&
+                 tessera.dl[4][1].note == 60 && tessera.dl[4][1].ch == 2 && tessera.dl[4][2].note == 38 &&
+                 !memcmp(tessera.tpl[4], "EP 40", 6) && !strcmp(shown(2), "EP 40"));
+    tessera_param_set(4, TX_TPL, 0);
+    len = pack();
+    bad += check("no track with a template: no TSP_DTPL saved", len && !load(proj_wire_u.raw, len) && !tsp_seen.at[TSP_DTPL]);
+    tessera_param_set(2, TX_TPL, 1);
+    tessera_param_set(7, TX_TPL, 2);
+    len = pack();
+    memcpy(rec, proj_wire_u.raw, len);
+    memset(tessera.tpl, 0, sizeof tessera.tpl);
+    bad += check("TSP_DTPL saved (64 B) and read: T3 RYTM, T8 EP 40",
+                 !load(rec, len) && tsp_seen.len[TSP_DTPL] == 64u && tessera_param_get(2, TX_TPL) == 1 &&
+                 tessera_param_get(7, TX_TPL) == 2 && tessera_param_get(0, TX_TPL) == 0);
+    q[0] = 3; q[1] = 0;
+    (void)request(ED_TEMPLATE, q, 2);
+    bad += check("RYTM erased: T3 shows NONE, its name kept", tessera_param_get(2, TX_TPL) == 0 &&
+                 !memcmp(tessera.tpl[2], "RYTM", 5));
+    len = pack();
+    bad += check("a template the device lacks: its name saved again", !load(proj_wire_u.raw, len) &&
+                 !memcmp(tessera.tpl[2], "RYTM", 5) && tessera_param_get(2, TX_TPL) == 0);
+    m = put_frame(f, 5, "Rytm", 2, TPL_CC, 74);
+    (void)request(ED_TEMPLATE, f, m);
+    bad += check("RYTM sent again into slot 5: T3 finds it by name (6)", tessera_param_get(2, TX_TPL) == 6);
+    tessera_param_set(7, TX_TPL, 2);
+    len = pack();
+    memcpy(rec, proj_wire_u.raw, len);
+    {
+        uint32_t sum;
+        bad += check("(T8 EP 40 saved)", !load(rec, len) && tsp_seen.at[TSP_DTPL] && !memcmp(tessera.tpl[7], "EP 40", 6));
+        memcpy(rec + tsp_seen.at[TSP_DTPL] + 8u * 7u, "a~b", 4);
+        sum = proj_hash(rec, len - 4u);
+        memcpy(rec + len - 4u, &sum, 4);
+    }
+    bad += check("a saved name the device would not take: dropped", !load(rec, len) && !tessera.tpl[7][0] &&
+                 !memcmp(tessera.tpl[2], "RYTM", 5));
+    return bad;
 }
 int main(void)
 {
@@ -99,6 +189,7 @@ int main(void)
     bad += check("slot 0 kept", args(n)[1] == 0 && args(n)[3] == 2);
     q[0] = 9;
     bad += check("an unknown op: rc 1", args(request(ED_TEMPLATE, q, 2))[1] == 1u);
+    bad += track_tests(f);
     printf("%s\n", bad ? "TM TEMPLATE TEST FAILED" : "tm template test passed");
     return bad != 0;
 }
