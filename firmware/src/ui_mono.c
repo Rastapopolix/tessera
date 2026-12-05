@@ -2575,6 +2575,19 @@ static void mo_pic_ccspan(const track_t *t, int lfo)
 static void mo_cat(char *b, uint32_t size, const char *s) { str_cpy(b + str_len(b), s, size - str_len(b)); }
 static void mo_catn(char *b, uint32_t size, int32_t v) { char n[12]; fmt_int(n, v); mo_cat(b, size, n); }
 static int32_t tm_pic_vin(const track_t *t) { return t->p[P_MVEL] > 0 ? t->p[P_MVEL] : 64; }   /* (FEEL's VEL: all) */
+/* ECHO (midi_out.c mfx_on_at): repeat i of a note of middle velocity (VELOCITY's, as tm_pic_vin) and middle C, its
+ * velocity and semitones on (i 0: the note); returns how many repeats are sent, i < 0: *v the last one's */
+static int32_t tm_pic_echo(const track_t *t, int32_t i, int32_t *v)
+{
+    int32_t r = clamp(t->p[P_MECHO], 0, 8), fade = clamp(t->p[P_MEFADE], 0, 100), k, n = 60;
+    *v = mfx_vel(t, tm_pic_vin(t));
+    for (k = 1; k <= r && k != i + 1; k++) {
+        int32_t w = *v * (100 - fade) / 100;
+        if (w < 1 || n + t->p[P_MEPIT] < 0 || n + t->p[P_MEPIT] > 127) break;
+        *v = w; n += t->p[P_MEPIT];
+    }
+    return i < 0 ? k - 1 : n - 60;
+}
 static int tm_pic_words(char *b, uint32_t size)
 {
     const page_t *p = cur_page();
@@ -2586,6 +2599,14 @@ static int tm_pic_words(char *b, uint32_t size)
         mo_catn(b, size, tm_pic_vin(t));
         mo_cat(b, size, " OUT ");
         mo_catn(b, size, mfx_vel(t, tm_pic_vin(t)));
+        return 1;
+    }
+    if (p->id[0] == P_MECHO) {                          /* ECHO: the repeats heard, the last one's velocity */
+        int32_t v, n = tm_pic_echo(t, -1, &v);
+        if (!n) { mo_cat(b, size, "ECHO OFF"); return 1; }
+        mo_catn(b, size, n);
+        mo_cat(b, size, n == 1 ? " REPEAT, LAST " : " REPEATS, LAST ");
+        mo_catn(b, size, v);
         return 1;
     }
     return 0;
@@ -2615,6 +2636,33 @@ static void mo_pic_vel(const track_t *t)
     if (*o) *o++ = 0;                                   /* (two lines: IN n, OUT n) */
     mo_text(b, 66, 66, MO_INK);
     mo_text(o, 66, 78, MO_INK);
+}
+/* ECHO: the note and its repeats as dots along a time line, as big as loud (FADE), up or down by PITCH, TIME apart
+ * (a beat 24 px; squeezed to fit 8), the sentence over them */
+static void mo_pic_echo(const track_t *t)
+{
+    static const uint8_t T24[8] = {3, 4, 6, 8, 9, 12, 18, 24};   /* (midi_out.c mfx_on_at's TIME24, MFX_MS) */
+    static const uint16_t MS[12] = {10, 20, 30, 40, 50, 75, 100, 150, 200, 300, 400, 500};
+    int32_t ti = clamp(t->p[P_METIME], 0, 19), v, i, n = tm_pic_echo(t, -1, &v), dx, x, y, d, top;
+    uint32_t bs = beat_samples();
+    char b[24];
+    dx = ti < 8 ? T24[ti] : bs ? (int32_t)(mfx_ms(MS[ti - 8]) * 24u / bs) : 24;
+    if (n && dx * n > 100) dx = 100 / n;
+    if (dx < 2) dx = 2;
+    top = tm_pic_echo(t, n, &v);                        /* (the last one's semitones: up to 16 px either way) */
+    if (top < 0) top = -top;
+    if (top < 16) top = 16;
+    mo_fill(8, 100, 104, 1, MO_DIM);
+    for (i = 0; i <= n; i++) {
+        d = tm_pic_echo(t, i, &v);
+        x = 10 + i * dx;
+        y = 80 - d * 16 / top;
+        d = 2 + v * 5 / 127;                            /* (2..7 px across) */
+        mo_fill(x, 98, 1, 2, MO_DIM);
+        mo_fill(x - d / 2, y - d / 2, d, d, MO_INK);
+    }
+    tm_pic_words(b, sizeof b);
+    mo_text(b, 60 - mo_tw(b) / 2, 54, n ? MO_INK : MO_DIM);
 }
 #endif
 /* SCENES (scene.c): the crossfader, A's number at its left end, B's at its right, the thumb at XFADE; FOLLOW gliding
@@ -3433,6 +3481,10 @@ static void mo_picture(void)
     }
 #endif
 #if TESSERA_MIDI_ONLY
+    if (pg->scope == SC_TRACK && pg->graph == GR_NONE && pg->id[0] == P_MECHO) {
+        mo_pic_echo(t);                                 /* (ECHO: the repeats) */
+        return;
+    }
     if (pg->scope == SC_TRACK && pg->graph == GR_NONE && pg->id[0] == P_MVMIN) {
         mo_pic_vel(t);                                  /* (VELOCITY: the curve) */
         return;
