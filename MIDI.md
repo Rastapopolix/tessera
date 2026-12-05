@@ -47,7 +47,7 @@ AUDIO CLICK.
 | **FX** | The MIDI effects and routing, nine pages (below) |
 | **MENU > MIDI SETUP** | DEVICES, MIDI OUT, MIDI IN, CLOCK, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW, CROW IN. OCT+ opens it, SELECT turns through them; it reopens on the page you used last |
 | **MIXER** | LEVEL goes out as CC 7 and PAN as CC 10 when you move them |
-| **GLO** | MIXER, PERF, ENTRIES, CHAIN, PIECE, LANDSCAPE, **SCENES** |
+| **GLO** | MIXER, PERF, **SCENES**, ENTRIES, MOVES, CHAIN, PIECE, LANDSCAPE |
 | **SAVE** | PROJECT; hold SAVE to quick-save |
 | **MODS** | Only the destinations that do something over MIDI; ENV and LFO work as sources |
 | **MENU** | NOTES OUT, CLOCK OUT, CLOCK TO and MIDI CC IN are on MIDI SETUP > CLOCK; no NOTE PREVIEW (it plays no MIDI) |
