@@ -4,8 +4,8 @@
  * most every ~9 ms, the queue's packets whole lines ending in a newline; a full queue keeps the gate's off; STOP and
  * PANIC set the gates low; CLOCK and RESET from PLAY; crow's replies (^^stream, ^^change) as the sources CROW 1, 2 and
  * as a clock in; saved (TSP_CROW); the pages CROW and CROW IN. crow ii: Just Friends' lines (mode, play_voice with the
- * voices picked here, HELD and PLUCK, a fixed voice, NUDGE, STOP, the rate cap, mode(0)), saved (TSP_CROWII), the page
- * CROW II. Built as Tessera MIDI by tests/run_tests.sh (the USB
+ * voices picked here, HELD and PLUCK, a fixed voice, NUDGE, STOP, the rate cap, mode(0)), W/ synth's (ar_mode as
+ * NOTES, its four voices, beside JF's), saved (TSP_CROWII), the page CROW II. Built as Tessera MIDI by tests/run_tests.sh (the USB
  * side, the CDC device on the host: tests/usb_host_test.c, UH_CDC) */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
@@ -328,6 +328,46 @@ static void ii_jf(void)
     CHECK(!txn, "  then nothing (%s)", txt);
 }
 
+/* 12: crow ii to W/ synth: ar_mode as NOTES, four voices, beside JF */
+static void ii_ws(void)
+{
+    reset();
+    tessera.ii.to[2] = II_WS;
+    blocks(4, 1);
+    CHECK(!strcmp(txt, "crow.reset()\nii.pullup(true) ii.wsyn.ar_mode(0)\n"), "W/ set on T3: pull-ups, ar_mode(0) "
+          "(HELD), no mode call (%s)", txt);
+    clear();
+    trk_note_on(&trk[2], 60, 127); blocks(2, 1); trk_note_off(&trk[2], 60); blocks(2, 1);
+    CHECK(!strcmp(txt, "ii.wsyn.play_voice(1,1,5)\nii.wsyn.play_voice(1,1,0)\n"), "  C4 at 127 on voice 1, its off at "
+          "level 0 (%s)", txt);
+    clear();
+    tessera.ii.pluck = 1; blocks(2, 1);
+    CHECK(!strcmp(txt, "ii.pullup(true) ii.wsyn.ar_mode(1)\n"), "  NOTES PLUCK: ar_mode(1) (%s)", txt);
+    clear();
+    trk_note_on(&trk[2], 62, 100); blocks(2, 1); trk_note_off(&trk[2], 62); blocks(2, 1);
+    CHECK(count("\n") == 1u && has("ii.wsyn.play_voice(") && has(",1.167,3.94)\n"), "  .. a note, no off (%s)", txt);
+    tessera.ii.pluck = 0; blocks(2, 1); clear();
+    for (uint32_t n = 0; n < 5u; n++) trk_note_on(&trk[2], 48 + n, 100);
+    blocks(4, 1);
+    CHECK(count("ii.wsyn.play_voice(") == 5u && !has("play_voice(5,") && !has("play_voice(0,"), "  five notes on four "
+          "voices: the fifth takes the oldest (%s)", txt);
+    for (uint32_t n = 0; n < 5u; n++) trk_note_off(&trk[2], 48 + n);
+    blocks(4, 1); clear();
+    tessera.ii.to[0] = II_JF; tessera.ii.to[3] = II_WS1 + 3;   /* (T1 JF, T4 W/ 4) */
+    blocks(4, 1); clear();
+    trk_note_on(&trk[0], 60, 100); trk_note_on(&trk[2], 64, 100); trk_note_on(&trk[3], 67, 100); blocks(2, 1);
+    CHECK(has("ii.jf.play_voice(1,1,3.94)") && has("ii.wsyn.play_voice(4,1.583,3.94)") && has("ii.wsyn.play_voice(") &&
+          count("play_voice(4,") == 1u, "JF and W/ together: T1 on JF, T3 on W/ (not voice 4), T4 on W/ 4 (%s)", txt);
+    clear();
+    midi_out_stop(); blocks(4, 1);
+    CHECK(has("ii.jf.play_voice(0,0,0)") && has("ii.wsyn.play_voice(1,") && has("ii.wsyn.play_voice(4,") &&
+          count(",0)") == 5u, "STOP: JF's six in one call, W/'s four one each (W/ has no 'all') (%s)", txt);
+    clear();
+    memset(&tessera.ii, 0, sizeof tessera.ii); blocks(40, 1);   /* (STOP spent the rate's calls: these wait) */
+    CHECK(has("ii.jf.mode(0)") && !has("ar_mode") && count("ii.wsyn.play_voice(") == 4u, "all OFF: JF's mode(0); W/'s "
+          "voices let go, no mode call (%s)", txt);
+}
+
 /* 9: saved (TSP_CROW) and read back; all OFF: no part */
 static uint32_t pack(void)
 {
@@ -365,13 +405,13 @@ static void saved(void)
     CHECK(len && !load(rec, len) && !tsp_seen.at[TSP_CROW] && !tessera.crow.o[2].mode && !tsp_seen.at[TSP_CROWII] &&
           !tessera.ii.to[3], "  all OFF: no part saved, and a record without it reads as all OFF (crow ii's too)");
     memset(&tessera.crow, 0, sizeof tessera.crow);
-    tessera.ii.to[0] = II_JF; tessera.ii.to[7] = II_JF1 + 5; tessera.ii.pluck = 1;
+    tessera.ii.to[0] = II_JF; tessera.ii.to[7] = II_JF1 + 5; tessera.ii.to[5] = II_WS1 + 3; tessera.ii.pluck = 1;
     len = pack();
     memcpy(rec, proj_wire_u.raw, len);
     memset(&tessera.ii, 0, sizeof tessera.ii);
     CHECK(len && !load(rec, len) && tsp_seen.at[TSP_CROWII] && tessera.ii.to[0] == II_JF && tessera.ii.to[7] == II_JF1 + 5 &&
-          !tessera.ii.to[1] && tessera.ii.pluck == 1u && !tsp_seen.at[TSP_CROW], "crow ii saved (TSP_CROWII) and read back: "
-          "T1 JF, T8 JF 6, PLUCK");
+          !tessera.ii.to[1] && tessera.ii.to[5] == II_WS1 + 3 && tessera.ii.pluck == 1u && !tsp_seen.at[TSP_CROW],
+          "crow ii saved (TSP_CROWII) and read back: T1 JF, T8 JF 6, T6 W/ 4, PLUCK");
     memset(&tessera.ii, 0, sizeof tessera.ii);
 }
 
@@ -448,6 +488,7 @@ int main(void)
     clocks();
     inputs();
     ii_jf();
+    ii_ws();
     saved();
     pages();
     uh_crow = 0;

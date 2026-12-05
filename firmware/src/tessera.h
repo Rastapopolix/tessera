@@ -238,9 +238,9 @@ typedef struct {
     uint8_t in[2];        /* CR_IN_*: crow's inputs */
     uint8_t rsv;
 } tess_crow_t;
-/* crow ii (crow.c; MIDI SETUP > CROW II): each track's notes to Just Friends on crow's ii bus. All 0 as before:
- * nothing on the bus. The project's; saved in TSP_CROWII */
-enum { II_OFF, II_JF, II_JF1, II_N = II_JF1 + 6 };   /* (TX_II; saved: append only) */
+/* crow ii (crow.c; MIDI SETUP > CROW II): each track's notes to Just Friends or W/ synth on crow's ii bus. All 0 as
+ * before: nothing on the bus. The project's; saved in TSP_CROWII */
+enum { II_OFF, II_JF, II_JF1, II_WS = II_JF1 + 6, II_WS1, II_N = II_WS1 + 4 };   /* (TX_II; saved: append only) */
 typedef struct {
     uint8_t to[8];        /* II_*: each track's (TX_II) */
     uint8_t pluck;        /* NOTES (TX_II_NOTES): 0 HELD (a note-off releases the voice), 1 PLUCK (none sent) */

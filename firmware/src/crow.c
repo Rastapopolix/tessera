@@ -198,8 +198,11 @@ static struct {
     volatile uint8_t stop;                              /* STOP / PANIC: every voice let go (ii_tick) */
 } ii TM_POOL;
 static const uint8_t II_NV[2] = {6, 4};                 /* (JF's voices, W/'s) */
-static uint32_t ii_mod(uint32_t to) { return to ? 0u : 2u; }   /* (2: none) */
-static uint32_t ii_fix(uint32_t to) { return to >= II_JF1 ? to - II_JF1 : 9u; }   /* (9: poly) */
+static uint32_t ii_mod(uint32_t to) { return to >= II_WS ? 1u : to ? 0u : 2u; }   /* (0 JF, 1 W/, 2 none) */
+static uint32_t ii_fix(uint32_t to)                     /* (the fixed voice 0..; 9: poly) */
+{
+    return to >= II_WS1 ? to - II_WS1 : to >= II_JF1 && to < II_WS ? to - II_JF1 : 9u;
+}
 static void ii_ev(uint32_t m, uint32_t v, int32_t mv, int32_t lv, uint32_t late)   /* (full: a note-on dropped, else the
                                                          * last one waiting given up for it) */
 {
@@ -237,7 +240,7 @@ static void ii_note(uint32_t k, uint32_t note, uint32_t vel)   /* (crow_note) */
 }
 static char *ii_call(char *d, const ii_ev_t *e)         /* "ii.jf.play_voice(1,0.5,3.94)" */
 {
-    if (e->v == II_MODE && e->lv) d = cr_s(d, "ii.pullup(true) ");   /* (a script may have turned them off) */
+    if (e->v == II_MODE && (e->lv || e->m)) d = cr_s(d, "ii.pullup(true) ");   /* (a script may have turned them off) */
     d = cr_s(d, e->m ? "ii.wsyn." : "ii.jf.");
     if (e->v == II_MODE) return cr_s(cr_u(cr_s(d, e->m ? "ar_mode(" : "mode("), (uint32_t)e->lv), ")");
     d = cr_s(d, "play_voice(");
@@ -272,6 +275,8 @@ static void ii_tick(void)
             }
         }
     if (want & 1u && !(ii.on & 1u)) ii_ev(0, II_MODE, 0, 1, 0), ii.on |= 1u;   /* (JF's six voices ring once) */
+    k = 2u | (uint32_t)tessera.ii.pluck << 2;           /* (W/: ar_mode as NOTES, again when NOTES changes) */
+    if (want & 2u && (ii.on & 6u) != k) ii_ev(1, II_MODE, 0, tessera.ii.pluck, 0), ii.on = (uint8_t)((ii.on & 1u) | k);
     if (++ii.tb >= II_RATE) ii.tb = 0, ii.used -= ii.used > 0;
     for (i = j = 0; i < ii.nev; i++) {                  /* the calls due, as the rate lets them, on whole lines */
         char c[48];

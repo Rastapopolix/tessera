@@ -140,7 +140,8 @@ static const char *const TX_N_RTCH[] = {"OFF", "1", "2", "3", "4", "5", "6", "7"
 static const char *const TX_N_CRMODE[] = {"OFF", "PITCH", "GATE", "TRIG", "ENV", "LFO", "MOD", "CLOCK", "RESET"};
 static const char *const TX_N_CRRANGE[] = {"AUTO", "5V BI", "0-10V", "0-5V"};   /* (tessera.h CR_R_*) */
 static const char *const TX_N_CRIN[] = {"OFF", "CV", "GATE", "CLOCK"};          /* (CR_IN_*) */
-static const char *const TX_N_II[] = {"OFF", "JF", "JF 1", "JF 2", "JF 3", "JF 4", "JF 5", "JF 6"};   /* (II_*) */
+static const char *const TX_N_II[] = {"OFF", "JF", "JF 1", "JF 2", "JF 3", "JF 4", "JF 5", "JF 6", "W/", "W/ 1", "W/ 2",
+                                      "W/ 3", "W/ 4"};                         /* (II_*) */
 static const char *const TX_N_IINOTES[] = {"HELD", "PLUCK"};
 #endif
 #endif
@@ -1472,14 +1473,16 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                   "bars stay in step. PUSH: each change a beat early. Older firmware plays EVEN. GEN sheet."),
 #endif
 #if TESSERA_MIDI_ONLY
-    X_(TX_II, "CROW II TO", "Where the track's notes go over crow's ii bus: Just Friends on it (crow powers the bus). "
-                            "JF: Just Friends' synth mode, a free voice of six for each note (the oldest stolen); JF 1 "
-                            "to JF 6: that voice alone. Velocity sets the level (127: 5 V); pitch 1 V an octave, C3 at 0 V, with the track's "
+    X_(TX_II, "CROW II TO", "Where the track's notes go over crow's ii bus: Just Friends or W/ on it (crow powers the "
+                            "bus). JF: Just Friends' synth mode, a free voice of six for each note (the oldest stolen); "
+                            "JF 1 to JF 6: that voice alone. W/: W/ synth's four voices; W/ 1 to W/ 4: that voice. "
+                            "Velocity sets the level (127: 5 V); pitch 1 V an octave, C3 at 0 V, with the track's "
                             "TRANSPOSE. The first track set turns JF's synth mode on (its six voices ring once), the "
                             "last one off. OFF: none. MIDI SETUP > CROW II."),
     X_(TX_II_NOTES, "CROW II NOTES", "How the ii notes end, every track's. HELD: a note holds until its note-off, then "
-                                     "lets go (JF's switch on SUSTAIN). PLUCK: no note-offs (JF on TRANSIENT). STOP "
-                                     "and MIDI PANIC let every voice go. MIDI SETUP > CROW II."),
+                                     "lets go (JF's switch on SUSTAIN; W/ gated). PLUCK: no note-offs (JF on "
+                                     "TRANSIENT; W/ in its attack-release mode, set from here). STOP and MIDI PANIC "
+                                     "let every voice go. MIDI SETUP > CROW II."),
 #endif
 #undef FC_KEY_TEXT
 #undef QD_MOVE_TEXT
