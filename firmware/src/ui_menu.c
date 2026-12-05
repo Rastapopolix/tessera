@@ -28,7 +28,7 @@
  * ABOUT). NOTE PREVIEW, NOTES OUT, CLOCK OUT and MIDI CC IN have no rows (MIDI SETUP > CLOCK has them): after MI_COUNT */
 enum { MI_SETUP,
 #if MELODEE_USB_HOST
-       MI_USB_HOST,
+       MI_USB_HOST, MI_HOST_ASK,
 #endif
        MI_MIDI_LEARN,
        MI_MUTES, MI_CLICK, MI_CLICK_LEVEL, MI_COUNTIN, MI_ADD, MI_AUTOSAVE,
@@ -100,9 +100,6 @@ enum { MI_COLOR,
 #endif
 #if MELODEE_USB_HOST
        MI_USB_HOST,
-#if TESSERA_MIDI_ONLY
-       MI_HOST_ASK,
-#endif
 #endif
 #if !TESS_HOSTED
        MI_SIM,
@@ -116,7 +113,7 @@ static const char *const GAMMA_NAME[GAMMA_N] = {"G2.2", "G1.8", "G2.5", "G1.0", 
 #if TESSERA_MIDI_ONLY
 static const char *const MI_NAME[MI_COUNT] = {"MIDI SETUP",
 #if MELODEE_USB_HOST
-                                              "USB HOST",
+                                              "USB HOST", "HOST ASK",
 #endif
                                               "MIDI LEARN",
                                               "MUTES", "AUDIO CLICK", "CLICK LEVEL", "COUNT-IN", "CHORD ENTRY", "AUTOSAVE",
@@ -186,9 +183,6 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR",
 #endif
 #if MELODEE_USB_HOST
                                               "USB HOST",
-#if TESSERA_MIDI_ONLY
-                                              "HOST ASK",
-#endif
 #endif
 #if !TESS_HOSTED
                                               "SIM CONTROL",
