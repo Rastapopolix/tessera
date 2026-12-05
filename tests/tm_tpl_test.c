@@ -3,7 +3,8 @@
 /* Tessera MIDI's device templates (tpl.c) through the editor's command 77 (editor_tpl.c): INFO's tag 0x44, LIST, PUT,
  * GET, ERASE round trips, names fixed (upper case) or refused, ranges refused, a wrong length refused, the store kept
  * as it was by a refused PUT. A track's DEVICE (TX_TPL, FX > PROGRAM): its value and name, the drum pads into the lanes,
- * TSP_DTPL saved and read, a template sent again in another slot found by its name. The flash object itself:
+ * TSP_DTPL saved and read, a template sent again in another slot found by its name. The MODS CC map: tm_tpl_mods_test.
+ * The flash object itself:
  * storage_midi_test. Build as Tessera MIDI. */
 #define EDITOR_TEST_NO_MAIN
 #include "editor_test.c"

@@ -42,6 +42,7 @@ static int ed_tpl_handle(uint32_t cmd, const uint8_t *a, uint32_t na)
 {
     uint32_t op = na ? a[0] : 127u, k = na > 1u ? a[1] : 127u, rc = 0, i;
     if (cmd != ED_TEMPLATE) return 0;
+    tpl_buf_at = 0;                                  /* (tpl_buf is this command's now) */
     if (op == 0u) rc = na != 1u;
     else if (op == 1u) rc = na != 2u || tpl_get(k, &tpl_buf);
     else if (op == 3u) rc = na != 2u || k >= TPL_SLOTS;

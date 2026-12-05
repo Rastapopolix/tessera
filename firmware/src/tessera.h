@@ -985,13 +985,7 @@ void tessera_chord_sq(uint32_t tr, uint32_t k, uint32_t inv, int32_t d);   /* st
 #endif
 #endif   /* CHORD USER: a key's chord (0 full) */
 #if TESSERA_MIDI_ONLY
-/* the device templates (tpl.c, after this): a track's TEMPLATE (TX_TPL) */
-static int32_t tpl_track(uint32_t tr);                   /* 0 NONE, else the slot + 1 */
-static void tpl_track_set(uint32_t tr, uint32_t v);      /* .. turned to v: its name kept, its drum pads into the lanes */
-static const char *tpl_name(uint32_t k);                 /* slot k's name (NUL padded to 8), all NUL empty */
-static void tpl_tracks_loaded(void);                     /* a project loaded */
-static int tpl_name_fix(char *s, uint32_t n);            /* a name of at most n, upper-cased in place: 1 good */
-static void tpl_cache_read(void);                        /* the templates' names and pads into RAM (boot, a PUT) */
+#include "tpl.h"                                         /* the device templates (tpl.c) */
 #endif
 /* STEP EVOLVE (step_evolve.c): a STEP track's EVOLVE page evolves its written steps; they stay as written until kept */
 int tessera_step_on(uint32_t tr);                        /* a STEP track (no generator, no ARP): its EVOLVE page */

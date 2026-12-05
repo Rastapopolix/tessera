@@ -7,32 +7,10 @@
  * are the device's, not a project's: flash object OBJ_TPL (storage.c), "TPL1" and the TPL_SLOTS templates, read one
  * template at a time (st_load_at), so they take no RAM until used. Nothing else writes the object. */
 #if TESSERA_MIDI_ONLY
-#define TPL_SLOTS 8u
-#define TPL_PARAMS 40u
-#define TPL_PADS (TESS_DL_N + TESS_DX_N)            /* the drum lanes, then the extra pads X1..X4 */
-#define TPL_NAME 8u                                 /* a template's name, 0-padded */
-#define TPL_PNAME 6u                                /* a parameter's name, 0-padded */
-#define TPL_MAGIC 0x314C5054u                       /* "TPL1" */
-enum { TPL_CC, TPL_CC14, TPL_NRPN };                /* a parameter's message (tpl_param_t.msg bits 14..15) */
-#define TPL_TYPE(msg) ((uint32_t)(msg) >> 14)
-#define TPL_NUM(msg) ((uint32_t)(msg) & 0x3FFFu)    /* CC 0..127; CC14 its MSB's 0..31 (the LSB's: +32); NRPN 0..16383 */
-typedef struct {
-    char     name[TPL_PNAME];
-    uint16_t msg;                                   /* type << 14 | number */
-} tpl_param_t;
-typedef struct {
-    uint8_t     used, n;                            /* used: 1; n parameters */
-    char        name[TPL_NAME];
-    uint8_t     note[TPL_PADS];                     /* 0 leave the pad's (AUTO), else 1..127 */
-    uint8_t     ch[TPL_PADS];                       /* 0 leave the pad's (the track's), else 1..16 */
-    tpl_param_t p[TPL_PARAMS];
-} tpl_t;
 typedef struct {
     uint32_t magic;
     tpl_t    t[TPL_SLOTS];
 } tpl_rec_t;
-_Static_assert(sizeof(tpl_param_t) == 8u && sizeof(tpl_t) == 354u, "the device templates' record layout is stored");
-_Static_assert(TPL_PADS == 12u, "a template's pads: the drum lanes, then X1..X4");
 
 #if MELODEE_FLASH
 _Static_assert(sizeof(tpl_rec_t) <= TSP_MAX, "a templates record fits the project staging RAM (tpl_put)");
@@ -75,7 +53,9 @@ static int tpl_ok(tpl_t *t)
     return 1;
 }
 
-static tpl_t tpl_buf;                               /* one template: the editor's PUT and GET, a track's pick */
+static tpl_t tpl_buf;                               /* one template: the editor's PUT and GET, the MODS CC map's */
+static uint8_t tpl_buf_at;                          /* the slot + 1 whose template tpl_buf holds for tpl_params, 0 none
+                                                     * (the editor's command clears it) */
 /* each slot's name (all NUL: empty) and drum pads, in RAM: a track's TEMPLATE is read and set with the interrupts off,
  * never from flash */
 static struct {
@@ -182,6 +162,18 @@ static void tpl_track_set(uint32_t tr, uint32_t v)
         if (tpl_cache[v - 1u].note[i]) *note = tpl_cache[v - 1u].note[i];
         if (tpl_cache[v - 1u].ch[i]) *ch = tpl_cache[v - 1u].ch[i];
     }
+}
+/* slot k's template, kept in tpl_buf while it is the one asked for (the MODS CC map reads it as it draws, from the main
+ * loop): 0 an empty slot */
+static const tpl_t *tpl_params(uint32_t k)
+{
+    if (k >= TPL_SLOTS || !tpl_name(k)[0]) return 0;
+    if (tpl_buf_at != k + 1u) {
+        tpl_buf_at = 0;
+        if (tpl_get(k, &tpl_buf)) return 0;
+        tpl_buf_at = (uint8_t)(k + 1u);
+    }
+    return &tpl_buf;
 }
 static void tpl_tracks_loaded(void) { memset(tpl_sel, 0, sizeof tpl_sel); }   /* a project loaded: the names decide */
 #endif
