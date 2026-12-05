@@ -2541,8 +2541,6 @@ static void mo_pic_midiin(void)
     }
 }
 #if TESSERA_MIDI_ONLY
-/* FX > LOOPBACK (midi_out.c lb_*): the notes' and the clock's time back, average and spread, and the spread of the
- * pulses' intervals, in ms to a tenth; nothing back yet: what to cable. Drawn, it keeps the measuring on */
 #if TESSERA_MIDI_ONLY
 /* ENV CC / LFO CC (Tessera MIDI, midi_out.c tm_mod_tick): where the CC moves on a 0..127 bar. ENV sends BASE and up to
  * 2 x DEPTH more as the envelope opens; LFO swings DEPTH either side of BASE; both held to 0..127. DEPTH 0 sends none */
@@ -2571,6 +2569,36 @@ static void mo_pic_ccspan(const track_t *t, int lfo)
     mo_textr("127", 112, 84, MO_DIM);
 }
 #endif
+/* SCENES (scene.c): the crossfader, A's number at its left end, B's at its right, the thumb at XFADE; FOLLOW gliding
+ * (FORM, n BAR): a mark over where to. Under it each track's LEVEL: a tick at scene A's (left edge), at B's (right),
+ * the fill to the LEVEL now, so XFADE turned slides every track between its marks. The selected track's number lit */
+static int32_t scf_target(void);                        /* (scene.c) */
+static void mo_pic_scenes(void)
+{
+    uint32_t a = tessera.sc_a % TESS_SC_N, b = (tessera.sc_b ^ 1u) % TESS_SC_N, tr;
+    int32_t x0, v, to = scf_target();
+    char n[4];
+#define SXX(v) (14 + (int32_t)(v) * 91 / 127)
+#define SCY(v) (96 - (int32_t)(v) * 28 / 127)
+    mo_fill(14, 60, 92, 1, MO_DIM);
+    fmt_int(n, (int32_t)a + 1); mo_textr(n, 11, 57, MO_INK);
+    fmt_int(n, (int32_t)b + 1); mo_text(n, 109, 57, MO_INK);
+    if (to >= 0 && to != tessera.sc_x) { mo_fill(SXX(to) - 2, 52, 5, 1, MO_INK); mo_fill(SXX(to) - 1, 53, 3, 1, MO_INK); mo_fill(SXX(to), 54, 1, 1, MO_INK); }
+    mo_fill(SXX(tessera.sc_x) - 1, 56, 3, 9, MO_INK);
+    for (tr = 0; tr < TESSERA_TRACKS; tr++) {
+        x0 = 14 + (int32_t)tr * 12;
+        v = clamp(trk[tr].p[P_LEVEL], 0, 127);
+        mo_fill(x0 + 2, 68, 3, 29, MO_DIM);
+        mo_fill(x0 + 2, SCY(v), 3, 97 - SCY(v), MO_INK);
+        mo_fill(x0, SCY(tessera.sc_xset >> a & 1u ? tessera.sc_ex[a][tr][0] : v), 2, 1, MO_INK);
+        mo_fill(x0 + 5, SCY(tessera.sc_xset >> b & 1u ? tessera.sc_ex[b][tr][0] : v), 2, 1, MO_INK);
+        fmt_int(n, (int32_t)tr + 1); mo_text(n, x0 + 1, 100, tr == song.sel ? MO_INK : MO_DIM);
+    }
+#undef SXX
+#undef SCY
+}
+/* FX > LOOPBACK (midi_out.c lb_*): the notes' and the clock's time back, average and spread, and the spread of the
+ * pulses' intervals, in ms to a tenth; nothing back yet: what to cable. Drawn, it keeps the measuring on */
 static void mo_pic_loop(void)
 {
     uint32_t r;
@@ -3359,6 +3387,10 @@ static void mo_picture(void)
 #if TESSERA_MIDI_ONLY
     if (pg->scope == SC_TRACK && pg->graph == GR_NONE && (pg->id[0] == P_ECC || pg->id[0] == P_LCC)) {
         mo_pic_ccspan(t, pg->id[0] == P_LCC);           /* (ENV CC, LFO CC: the CC's range) */
+        return;
+    }
+    if (pg->scope == SC_TMTX && pg->graph == GR_NONE && str_eq(pg->title, "SCENES")) {
+        mo_pic_scenes();
         return;
     }
     if (pg->scope == SC_GLOBAL && pg->graph == GR_NONE && str_eq(pg->title, "LOOPBACK")) {

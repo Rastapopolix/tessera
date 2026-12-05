@@ -139,6 +139,19 @@ int main(void)
         tmk_words(w, TMK_XFADE);
         CHECK(!strcmp(w, "XFADE") && tmk_what(&trk[0], 3) == TMK_XFADE, "HOME KNOB 4: XFADE");
     }
+    {                                                   /* the picture's words: XFADE turned says the scenes too */
+        char w[48];
+        ui.home = 0; go_title("SCENES");
+        tessera.sc_a = 1; tessera.sc_b = 4u ^ 1u; tessera.sc_x = 40;
+        sp.turned = 3;
+        CHECK(sp_knob(2, w, sizeof w) && !strcmp(w, "XFADE 40, A 2, B 5"), "SCENES: XFADE turned says \"%s\"", w);
+        sp.turned = 0;
+        CHECK(sp_knob(2, w, sizeof w) && !strcmp(w, "XFADE 40"), "  the page read: XFADE alone (\"%s\")", w);
+        tessera.lf[LF_SCF] = SCF_ARC; song.playing = 1;
+        CHECK(scf_target() < 0, "  FOLLOW ARC: no mark (the thumb moves itself)");
+        tessera.lf[LF_SCF] = 0; song.playing = 0;
+        frame();                                        /* (drawn: the picture) */
+    }
     printf(fails ? "tm scenes test: %d FAILED\n" : "tm scenes test: ok\n", fails);
     return fails != 0;
 }

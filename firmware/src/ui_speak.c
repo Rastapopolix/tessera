@@ -372,6 +372,12 @@ static int sp_knob(uint32_t k, char *b, uint32_t size)
 #if TESSERA_MIDI_ONLY
     if (!ui.home && tm_master_col(cur_page()->graph, k & 3u))   /* (MASTER KNOB's value) */
         sp_cat(b, size, "MASTER");
+    if (!ui.home && sp.turned == (k & 3u) + 1u && cur_page()->scope == SC_TMTX && cur_page()->id[k & 3u] == TXID_SC_X) {
+        str_cpy(b + str_len(b), ", A", size - str_len(b));   /* (SCENES' picture: XFADE n, A a, B b) */
+        sp_num(b, size, (int32_t)(tessera.sc_a % TESS_SC_N) + 1);
+        str_cpy(b + str_len(b), ", B", size - str_len(b));
+        sp_num(b, size, (int32_t)((tessera.sc_b ^ 1u) % TESS_SC_N) + 1);
+    }
 #endif
     return 1;
 }
