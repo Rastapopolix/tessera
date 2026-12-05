@@ -1674,8 +1674,16 @@ static void mo_pic_chord(uint32_t tr)
         }
 #endif
         mo_chord_card(b, x, cw - 1, 55, on ? MO_BG : MO_INK);
+#if TESS_CH_RHY
+        if (on && song.playing && g->n) {               /* (RHYTHM: this chord's own length) */
+            uint32_t in, cl, bt = tess_steps_per_bar(&trk[tr]) / 4u;
+            gen_chord_slot(g, g->n - 1u, len, bt ? bt : 1u, &in, &cl);
+            mo_hl(x, 73, (cw - 1) * (int32_t)(in + 1u) / (int32_t)cl, MO_INK);
+        }
+#else
         if (on && song.playing && g->n)
             mo_hl(x, 73, (cw - 1) * (int32_t)((g->n - 1u) % len + 1u) / (int32_t)len, MO_INK);
+#endif
     }
     for (k = 0; k < 12u; k++) {
         int32_t x = 4 + (int32_t)k * 9, y = BLACK[k] ? 78 : 86;
