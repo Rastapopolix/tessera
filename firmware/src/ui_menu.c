@@ -21,8 +21,49 @@
  * PRESETS scrolls from ABOUT through all credits. ui.menu: 1 list, 2 information. */
 /* ------------------------------------------------------------ menu --- */
 #define MENU_HEAD 24                     /* the menu's own title strip (Stage and the pages: H_HEAD) */
-/* the rows in groups (3.3): the screen, the controls, playing, MIDI, USB, then the tools and ABOUT. MI_CLICK .. MI_ADD stay
- * together (menu_value, menu_input take them as a range) */
+/* the rows in groups (3.3): the screen, the controls, playing, MIDI, USB, then the tools and ABOUT (Tessera MIDI: its own
+ * order below). MI_CLICK .. MI_ADD stay together (menu_value, menu_input take them as a range) */
+#if TESSERA_MIDI_ONLY
+/* Tessera MIDI (3.7.7): MIDI first, then playing, the controls, the screen, and the device (USB, BATTERY, the tools,
+ * ABOUT). NOTE PREVIEW, NOTES OUT, CLOCK OUT and MIDI CC IN have no rows (MIDI SETUP > CLOCK has them): after MI_COUNT */
+enum { MI_SETUP,
+#if MELODEE_USB_HOST
+       MI_USB_HOST,
+#endif
+       MI_MIDI_LEARN,
+       MI_MUTES, MI_CLICK, MI_CLICK_LEVEL, MI_COUNTIN, MI_ADD, MI_AUTOSAVE,
+       MI_TRACK_KNOB, MI_MASTER, MI_HOLD, MI_ACCEL,
+       MI_COLOR,
+#if MELODEE_LOOK
+       MI_GROUND,
+#if !TESS_HOSTED
+       MI_KNOBS, MI_LARGE,
+#endif
+       MI_TEXT, MI_IDLE,
+#endif
+       MI_LIGHTS, MI_NLIGHT,
+#if !TESS_HOSTED
+       MI_SCREEN,
+       MI_GAMMA,
+#endif
+#if MELODEE_USB_AUDIO && !TESS_HOSTED
+       MI_USB, MI_USB_VOLUME,
+#endif
+#if TESS_HAS_BATTERY
+       MI_BATTERY,
+#endif
+#if MELODEE_VOICE_BUDGET
+       MI_OVERLOAD,
+#endif
+#if !TESS_HOSTED
+       MI_SIM,
+       MI_PANEL,
+#endif
+       MI_ABOUT, MI_BACK,
+       MI_COUNT,
+       MI_PREVIEW, MI_MIDI_OUT, MI_CLOCK_OUT, MI_CC_IN   /* (no rows: never selected) */
+};
+#else
 enum { MI_COLOR,
 #if MELODEE_LOOK
        MI_GROUND,
@@ -45,27 +86,16 @@ enum { MI_COLOR,
        MI_GAMMA,
 #endif
        MI_HOLD, MI_ACCEL, MI_TRACK_KNOB,
-#if TESSERA_MIDI_ONLY
-       MI_MASTER,
-#endif
-#if TESSERA_MIDI_ONLY                                   /* (no NOTE PREVIEW: it plays no MIDI; NOTES OUT, CLOCK OUT, CLOCK
-                                                         * TO and MIDI CC IN are MIDI SETUP > CLOCK's: after MI_COUNT) */
-       MI_MUTES, MI_CLICK, MI_CLICK_LEVEL, MI_COUNTIN, MI_ADD, MI_AUTOSAVE,
-       MI_SETUP,
-#else
        MI_MUTES, MI_CLICK, MI_CLICK_LEVEL, MI_COUNTIN, MI_PREVIEW, MI_ADD, MI_AUTOSAVE,
        MI_MIDI_OUT,
 #if !TESS_HOSTED
        MI_CLOCK_OUT,
 #endif
        MI_CC_IN,
-#endif
        MI_MIDI_LEARN,
 #if MELODEE_USB_AUDIO && !TESS_HOSTED
        MI_USB,
-#if !TESSERA_MIDI_ONLY
        MI_USB_INPUT,
-#endif
        MI_USB_VOLUME,
 #endif
 #if MELODEE_USB_HOST
@@ -80,11 +110,45 @@ enum { MI_COLOR,
 #endif
        MI_ABOUT, MI_BACK,
        MI_COUNT
-#if TESSERA_MIDI_ONLY
-       , MI_PREVIEW, MI_MIDI_OUT, MI_CLOCK_OUT, MI_CC_IN   /* (no rows: never selected) */
-#endif
 };
+#endif
 static const char *const GAMMA_NAME[GAMMA_N] = {"G2.2", "G1.8", "G2.5", "G1.0", "TUNED", "TUNED+VCOM"};   /* (lcd.c) */
+#if TESSERA_MIDI_ONLY
+static const char *const MI_NAME[MI_COUNT] = {"MIDI SETUP",
+#if MELODEE_USB_HOST
+                                              "USB HOST",
+#endif
+                                              "MIDI LEARN",
+                                              "MUTES", "AUDIO CLICK", "CLICK LEVEL", "COUNT-IN", "CHORD ENTRY", "AUTOSAVE",
+                                              "TRACK KNOB", "MASTER KNOB", "HOLD", "KNOB ACCEL",
+                                              "COLOR",
+#if MELODEE_LOOK
+                                              "GROUND",
+#if !TESS_HOSTED
+                                              "KNOBS", "LARGE VALUE",
+#endif
+                                              "TEXT", "IDLE",
+#endif
+                                              "LIGHTS", "NOTE LIGHTS",
+#if !TESS_HOSTED
+                                              "SCREEN OFF",
+                                              "PANEL GAMMA",
+#endif
+#if MELODEE_USB_AUDIO && !TESS_HOSTED
+                                              "USB AUDIO", "USB VOLUME",
+#endif
+#if TESS_HAS_BATTERY
+                                              "BATTERY",
+#endif
+#if MELODEE_VOICE_BUDGET
+                                              "OVERLOAD",
+#endif
+#if !TESS_HOSTED
+                                              "SIM CONTROL",
+                                              "CALIBRATION",
+#endif
+                                              "ABOUT", "BACK"};
+#else
 static const char *const MI_NAME[MI_COUNT] = {"COLOR",
 #if MELODEE_LOOK
                                               "GROUND",
@@ -107,13 +171,6 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR",
                                               "PANEL GAMMA",
 #endif
                                               "HOLD", "KNOB ACCEL", "TRACK KNOB",
-#if TESSERA_MIDI_ONLY
-                                              "MASTER KNOB",
-#endif
-#if TESSERA_MIDI_ONLY
-                                              "MUTES", "AUDIO CLICK", "CLICK LEVEL", "COUNT-IN", "CHORD ENTRY",
-                                              "AUTOSAVE", "MIDI SETUP",
-#else
                                               "MUTES", "AUDIO CLICK", "CLICK LEVEL", "COUNT-IN", "NOTE PREVIEW", "CHORD ENTRY",
                                               "AUTOSAVE",
                                               "NOTES OUT",
@@ -121,13 +178,10 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR",
                                               "CLOCK OUT",
 #endif
                                               "MIDI CC IN",
-#endif
                                               "MIDI LEARN",
 #if MELODEE_USB_AUDIO && !TESS_HOSTED
                                               "USB AUDIO",
-#if !TESSERA_MIDI_ONLY
                                               "USB OUTPUT",
-#endif
                                               "USB VOLUME",
 #endif
 #if MELODEE_USB_HOST
@@ -141,6 +195,7 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR",
                                               "CALIBRATION",
 #endif
                                               "ABOUT", "BACK"};
+#endif
 _Static_assert(MI_ADD - MI_CLICK == (TESSERA_MIDI_ONLY ? 3 : 4), "MI_CLICK .. MI_ADD in a row");
 #if MELODEE_USB_HOST
 static uint8_t settings_host_no;   /* MENU > HOST ASK OFF (Tessera MIDI): no USB HOST? at start (settings_persist.c) */
@@ -728,6 +783,10 @@ static void menu_mono(void)
 {
     uint32_t first = ui.menu_sel >= MENU_VISIBLE ? ui.menu_sel - MENU_VISIBLE + 1u : 0u, i;
     int32_t top, hh = (int32_t)MENU_VISIBLE * 11;
+#if TESSERA_MIDI_ONLY
+    if (ui.menu_sel == MI_COLOR && menu_cols)           /* (the COLOR sheet draws below its row: COLOR on top) */
+        first = MI_COLOR;
+#endif
     UZ(uz_list_set(EN_K1, EN_K2, (int32_t)ui.menu_sel, (int32_t)first, 1));
     UZ(uz_begin(UZ_G_LIST));
     for (top = 0; top < 108; top += 54) {               /* (the rows below the menu's strip, in two canvases) */

@@ -497,6 +497,43 @@ static void names_test(void)
     mcheck("NEW (tessera_reset): unnamed", name_is(2, "") && name_is(6, ""));
 }
 
+
+/* the HOME-held menu in Tessera MIDI's order (3.7.7): MIDI, playing, the controls, the screen, the device; it opens on
+ * MIDI SETUP. The COLOR sheet (halfway down) scrolls COLOR to the top row; a picture to TM_HOME_PPM/menu_*.ppm */
+static void menu_order_test(void)
+{
+    uint32_t i, pal = settings.palette;
+    mcheck("menu order: MIDI SETUP, (USB HOST, HOST ASK,) MIDI LEARN first", MI_SETUP == 0 &&
+#if MELODEE_USB_HOST
+           MI_USB_HOST == 1 && MI_USB_HOST < MI_MIDI_LEARN &&
+#endif
+           MI_MIDI_LEARN <= 3 &&
+           !strcmp(MI_NAME[0], "MIDI SETUP") && !strcmp(MI_NAME[MI_MIDI_LEARN], "MIDI LEARN") &&
+           !strcmp(MI_NAME[MI_MUTES], "MUTES") && !strcmp(MI_NAME[MI_COLOR], "COLOR") &&
+           !strcmp(MI_NAME[MI_BATTERY], "BATTERY") && !strcmp(MI_NAME[MI_PANEL], "CALIBRATION"));
+    mcheck("menu order: playing, then the controls, the screen, the device", MI_MUTES == MI_MIDI_LEARN + 1 &&
+           MI_AUTOSAVE < MI_TRACK_KNOB && MI_TRACK_KNOB < MI_MASTER && MI_MASTER < MI_HOLD && MI_ACCEL < MI_COLOR &&
+           MI_COLOR < MI_GAMMA && MI_GAMMA < MI_BATTERY && MI_BATTERY < MI_SIM && MI_PANEL < MI_ABOUT &&
+           MI_BACK == MI_COUNT - 1);
+    ui.home = 1; ui.msg_t = 0; tm_all = 0;
+    hold(B_HOME);
+    ui.force = 1; frame(); frame();
+    mcheck("the menu opens on MIDI SETUP", ui.menu == 1 && ui.menu_sel == MI_SETUP);
+    shot("menu_top");
+    for (i = 0; i < MI_COUNT && ui.menu_sel != MI_COLOR; i++) turn(EN_K1, 1);
+    turn(EN_K2, 1);
+    settle();
+    ui.force = 1; frame(); frame();
+    mcheck("COLOR: KNOB 2 opens the sheet and picks the next ink", ui.menu_sel == MI_COLOR && menu_cols &&
+           settings.palette != pal);
+    shot("menu_color");
+    turn(EN_K1, 1);
+    mcheck("KNOB 1 off COLOR folds the sheet", ui.menu_sel == MI_COLOR + 1 && !menu_cols);
+    settings.palette = (uint8_t)pal;
+    hold(B_HOME);
+    press(B_HOME);
+    ui.menu = 0; ui.msg_t = 0;
+}
 /* ATLAS's OCT+ sheet (Fourth part, Bank): BANK's genre whole (HIP-HOP, DOWNTEMPO), not the knob card's five letters */
 static void bank_names_test(void)
 {
@@ -531,6 +568,7 @@ int main(void)
     activity_test();
     all_test();
     names_test();
+    menu_order_test();
     bank_names_test();
     printf("%s\n", mfails ? "TM HOME TEST FAILED" : "tm home test passed");
     return mfails != 0;
