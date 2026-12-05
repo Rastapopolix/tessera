@@ -227,8 +227,8 @@ static void ii_note(uint32_t k, uint32_t note, uint32_t vel)   /* (crow_note) */
         for (w = 0; w < TESSERA_TRACKS; w++)
             if (ii_mod(tessera.ii.to[w]) == m && ii_fix(tessera.ii.to[w]) < 6u) fix |= 1u << ii_fix(tessera.ii.to[w]);
         for (w = 0; w < II_NV[m]; w++) {
-            uint32_t o = (uint16_t)(ii.clk - ii.age[m][w]) + (ii.tk[m][w] ? 0u : 0x10000u) + 1u;
-            if (ii.tk[m][w] == k + 1u && ii.nt[m][w] == note) o = 0x20000u;
+            uint32_t o = (uint16_t)(ii.clk - ii.age[m][w]) + (ii.tk[m][w] ? 0u : 1u << 16) + 1u;
+            if (ii.tk[m][w] == k + 1u && ii.nt[m][w] == note) o = 2u << 16;
             if (!(fix >> w & 1u) && o > best) best = o, v = w;
         }
         if (!best) return;                              /* (every voice a track's own) */
