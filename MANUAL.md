@@ -3122,7 +3122,7 @@ channels 1 to 4 to one track each. The sample rate is 44.1 kHz; set the project 
 ## Tessera MIDI
 
 > **In short:** a second build of Tessera for driving other gear. It makes no sound of its own: every track goes out
-> over MIDI (USB, or the USB host with up to four devices, crow and a grid). In return it has 8 tracks, 32 mods, no
+> over MIDI (USB, or the USB host with up to four devices and crow). In return it has 8 tracks, 32 mods, no
 > voice limit, MIDI effects, routing, scenes and the modular extras. Choose it in the installer; choose the standard
 > build to go back. Same version number, same projects.
 
@@ -3135,7 +3135,7 @@ mods all work as this manual describes. What it adds:
 - **32 mods** (16 in the standard build) and **no voice limit**: any track can send chords of up to six notes.
 - The 8-track features: the ATLAS genre banks, GEN LANE and RANGE, CHORD USER qualities, chord chops, FOLLOW KICK,
   ENTRIES across 8 tracks, DROP, and the LFO's SLOPE.
-- The MIDI effects, routing, scenes, drum lanes, crow and grid support below.
+- The MIDI effects, routing, scenes, drum lanes and crow support below.
 
 Not in Tessera MIDI: the sounds (FM6, ORACLE, TRIO, PHYS, DRUM), the effects and sends, PRESETS' sound browser, the
 voice BUDGET, stems over USB, GENERATE, and SysEx sounds (DX7 voices and banks). The chapters about them carry a
@@ -3218,16 +3218,12 @@ straight line from A to B and sends it as it changes. To store, rest XFADE at an
 into A, right into B. The white keys jump to a scene. XFADE is also a mod source and can sit on a HOME knob. A loaded
 project sends nothing until XFADE moves.
 
-### crow and a grid over the USB host
+### crow over the USB host
 
 - **monome crow** on the powered hub: **CROW** gives its four outputs each a job from a track (PITCH at 1 V per
   octave, GATE, TRIG, ENV, LFO, MOD, CLOCK or RESET) with SLEW; hold OCT- for RANGE, TRANSPOSE and the reference note.
   **CROW IN** takes crow's two inputs as CV (the mod sources CROW 1 and 2), GATE or CLOCK. Nothing goes to crow until
   you set an output, so its own script keeps playing until then.
-- **A 16x8 grid** that speaks monome's grid protocol (such as an OXI One started in its grid mode): with a drum track
-  selected it shows the lanes (a row a lane, a press turns a hit on or off); otherwise all 8 tracks, a row each. A
-  press on a row selects that track; on a step track it adds or takes away a note, and holding a note while pressing a
-  later pad on its row sets its length.
 
 ### Projects and going back
 
