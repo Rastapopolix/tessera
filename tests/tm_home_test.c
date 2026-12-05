@@ -503,7 +503,11 @@ static void names_test(void)
 static void menu_order_test(void)
 {
     uint32_t i, pal = settings.palette;
-    mcheck("menu order: MIDI SETUP, (USB HOST,) MIDI LEARN first", MI_SETUP == 0 && MI_MIDI_LEARN == 1 + MELODEE_USB_HOST &&
+    mcheck("menu order: MIDI SETUP, (USB HOST, HOST ASK,) MIDI LEARN first", MI_SETUP == 0 &&
+#if MELODEE_USB_HOST
+           MI_USB_HOST == 1 && MI_USB_HOST < MI_MIDI_LEARN &&
+#endif
+           MI_MIDI_LEARN <= 3 &&
            !strcmp(MI_NAME[0], "MIDI SETUP") && !strcmp(MI_NAME[MI_MIDI_LEARN], "MIDI LEARN") &&
            !strcmp(MI_NAME[MI_MUTES], "MUTES") && !strcmp(MI_NAME[MI_COLOR], "COLOR") &&
            !strcmp(MI_NAME[MI_BATTERY], "BATTERY") && !strcmp(MI_NAME[MI_PANEL], "CALIBRATION"));
