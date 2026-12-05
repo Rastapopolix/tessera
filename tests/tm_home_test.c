@@ -505,7 +505,7 @@ static void menu_order_test(void)
     uint32_t i, pal = settings.palette;
     mcheck("menu order: MIDI SETUP, (USB HOST, HOST ASK,) MIDI LEARN first", MI_SETUP == 0 &&
 #if MELODEE_USB_HOST
-           MI_USB_HOST == 1 && MI_USB_HOST < MI_MIDI_LEARN &&
+           MI_USB_HOST == 1 && MI_HOST_ASK == 2 && !strcmp(MI_NAME[MI_HOST_ASK], "HOST ASK") && MI_MIDI_LEARN == 3 &&
 #endif
            MI_MIDI_LEARN <= 3 &&
            !strcmp(MI_NAME[0], "MIDI SETUP") && !strcmp(MI_NAME[MI_MIDI_LEARN], "MIDI LEARN") &&
