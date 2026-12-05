@@ -2002,6 +2002,12 @@ static void confirm_text(char *a, char *b)
         str_cpy(a + str_len(a), "?", 2);
         user_name(k, b);
         break;
+#if MELODEE_USB_HOST && TESSERA_MIDI_ONLY
+    case CF_USB_HOST:                                   /* (ui_input.c uh_boot_ask: no computer on the port) */
+        str_cpy(a, "TURN ON USB HOST?", 24);
+        str_cpy(b, "No computer: play USB gear", 32);
+        break;
+#endif
     case CF_OLD_SETTINGS:
         str_cpy(a, "REPLACE OLD SETTINGS?", 24);
         str_cpy(b, "Old settings/template replaced", 32);

@@ -2405,6 +2405,10 @@ static void ui_confirm_accept(void)
     ui.confirm = 0;
     ui.force = 1;
     if(kind==CF_OLD_SETTINGS){settings_old_accept();settings_save();
+#if MELODEE_USB_HOST && TESSERA_MIDI_ONLY
+    } else if (kind == CF_USB_HOST) {                  /* USB HOST? at start: yes (uh_task switches the port) */
+        uh.want = 1;
+#endif
     } else if(kind==CF_OLD_TEMPLATE){settings_old_accept();template_save();
 #if !TESSERA_MIDI_ONLY                                  /* (Tessera MIDI: no presets, ui_slots.c slot_kind) */
     } else if(kind==CF_IMPORT){preset_old_allow(1);sysex_commit();preset_old_allow(0);
@@ -2467,6 +2471,40 @@ static void ui_confirm_accept(void)
         }
     }
 }
+
+#if MELODEE_USB_HOST && TESSERA_MIDI_ONLY
+/* USB HOST? at start (Tessera MIDI; main.c, every loop): every boot is a USB device (usb_host.c), so a computer can
+ * always update it. When no computer has taken the port UH_ASK_MS after the splash, it asks once whether to host the
+ * USB gear instead: OCT+ turns USB HOST on, OCT- leaves it off. A computer arriving while it asks calls it off; past
+ * UH_ASK_LATE (a menu or a dialog open all that time) it no longer asks. MENU > HOST ASK OFF: never */
+#define UH_ASK_MS 3000u
+#define UH_ASK_LATE 30000u
+static uint8_t uh_ask;                                  /* 0 not started, 1 waiting, 2 asking, 3 done */
+static uint32_t uh_ask_t0;
+static void uh_boot_ask(uint32_t now)
+{
+    if (uh_ask == 3u)
+        return;
+    if (!uh_ask) {
+        uh_ask = 1u;
+        uh_ask_t0 = now;
+    }
+    if (usb.config || uh.want || settings_host_no || now - uh_ask_t0 > UH_ASK_LATE) {
+        if (uh_ask == 2u && ui.confirm == CF_USB_HOST) {
+            ui.confirm = 0;
+            ui.force = 1;
+        }
+        uh_ask = 3u;
+    } else if (uh_ask == 2u) {
+        if (ui.confirm != CF_USB_HOST)
+            uh_ask = 3u;                                /* answered */
+    } else if (now - uh_ask_t0 >= UH_ASK_MS && !ui.menu && !ui.confirm && !ui.layer && !pop.on && !name_on() &&
+               !new_on()) {
+        confirm_open(CF_USB_HOST, 0);
+        uh_ask = 2u;
+    }
+}
+#endif
 
 /* SIM CONTROL (panel.c sim; the menu turns it on while the simulator mirrors the panel, panel_out): the keys go quiet
  * (seq.c kb_remote) and every note playing stops; the UI takes no input but the knobs' turns, which PANEL sends on

@@ -76,6 +76,12 @@ static uint8_t settings_ktrn;
 /* PATTERNS' CHANGE ON (seq.c settings_pat_q), the device's: favorites.factory[1] (DIGITAL's, retired) byte 10, PATQ_TAG
  * | 0..2 (LOOP, BAR, PHRASE); untagged LOOP. Older firmware keeps it with the favorites, unread */
 #define PATQ_TAG 0xC4u
+#if MELODEE_USB_HOST
+/* MENU > HOST ASK (Tessera MIDI's USB HOST? at start, ui_input.c uh_boot_ask), the device's: favorites.factory[1]
+ * (DIGITAL's, retired) byte 11 HOSTNO_TAG: never asks; any other byte asks. Older firmware keeps it, unread */
+#define HOSTNO_TAG 0xA7u
+static uint8_t settings_host_no;                        /* (1: HOST ASK OFF; ui_menu.c too) */
+#endif
 #if MELODEE_USB_HOST && UH_MULTI
 /* the USB host's ports (usb_host.c uh_mid: DEV 1..4's devices, VID:PID): favorites.factory[1] (DIGITAL's, retired:
  * no engine's stars) byte 8 DEVS_TAG, bytes 12..27 the four, low byte first. Untagged: none known (the devices take
@@ -165,6 +171,9 @@ static int settings_import(persist_t *p, int n)
                                   p->favorites.factory[1][9] & 31u : 0u);
         settings_pat_q = (uint8_t)((p->favorites.factory[1][10] & 0xFCu) == PATQ_TAG && (p->favorites.factory[1][10] & 3u) < PQ_N ?
                                    p->favorites.factory[1][10] & 3u : PQ_LOOP);
+#if MELODEE_USB_HOST
+        settings_host_no = p->favorites.factory[1][11] == HOSTNO_TAG;
+#endif
         mo_clk_port = (uint8_t)((u[23] & 0xF0u) == CLKTO_TAG && (u[23] & 15u) && (u[23] & 15u) <= 4u ?
                                 1u << ((u[23] & 15u) - 1u) : 0u);
     }
@@ -269,6 +278,9 @@ static void settings_export(persist_t *p)
     for (uint32_t k = 0; k < 4u; k++) p->favorites.factory[8][19 + k] = settings_thru[k];
     p->favorites.factory[1][9] = (uint8_t)(KTRN_TAG | settings_ktrn);
     p->favorites.factory[1][10] = (uint8_t)(PATQ_TAG | settings_pat_q % PQ_N);
+#if MELODEE_USB_HOST
+    p->favorites.factory[1][11] = settings_host_no ? HOSTNO_TAG : 0u;
+#endif
     p->favorites.factory[8][23] = (uint8_t)(CLKTO_TAG | (mo_clk_port ? (uint32_t)__builtin_ctz(mo_clk_port) + 1u : 0u));
 #if MELODEE_USB_HOST && UH_MULTI
     p->favorites.factory[1][8] = DEVS_TAG;

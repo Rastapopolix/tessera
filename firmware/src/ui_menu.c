@@ -70,6 +70,9 @@ enum { MI_COLOR,
 #endif
 #if MELODEE_USB_HOST
        MI_USB_HOST,
+#if TESSERA_MIDI_ONLY
+       MI_HOST_ASK,
+#endif
 #endif
 #if !TESS_HOSTED
        MI_SIM,
@@ -129,6 +132,9 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR",
 #endif
 #if MELODEE_USB_HOST
                                               "USB HOST",
+#if TESSERA_MIDI_ONLY
+                                              "HOST ASK",
+#endif
 #endif
 #if !TESS_HOSTED
                                               "SIM CONTROL",
@@ -136,6 +142,9 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR",
 #endif
                                               "ABOUT", "BACK"};
 _Static_assert(MI_ADD - MI_CLICK == (TESSERA_MIDI_ONLY ? 3 : 4), "MI_CLICK .. MI_ADD in a row");
+#if MELODEE_USB_HOST
+static uint8_t settings_host_no;   /* MENU > HOST ASK OFF (Tessera MIDI): no USB HOST? at start (settings_persist.c) */
+#endif
 static uint8_t menu_cols;   /* Mono: the COLOR sheet open (KNOB 2 or OCT+ on COLOR; KNOB 1 off it, OCT- or closing folds it:
                              * HOME held shows the list first, beta3 Theo) */
 #if MELODEE_USB_AUDIO && !TESS_HOSTED
@@ -621,6 +630,9 @@ static const char *menu_value(uint32_t i, char *b, uint32_t size)
     }
 #if MELODEE_USB_HOST
     if (i == MI_USB_HOST) value = uh.want ? "ON" : "OFF";
+#if TESSERA_MIDI_ONLY
+    if (i == MI_HOST_ASK) value = settings_host_no ? "OFF" : "ON";
+#endif
 #endif
 #if !TESS_HOSTED
     if (i == MI_SIM) value = panel_out ? "OFF" : "NO SIM";   /* (on: the menu is out of reach, ui_input.c sim_input) */
@@ -1077,6 +1089,12 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
         uh.want = (uint8_t)(s > 0 ? 1u : s < 0 ? 0u : !uh.want);
         ui.force = 1; ok = 0;                          /* (not saved: the next boot is a USB device again; usb_host.c) */
     }
+#if TESSERA_MIDI_ONLY
+    if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_HOST_ASK) {   /* KNOB 2 right ON, left OFF; OCT+ toggles */
+        settings_host_no = (uint8_t)(s > 0 ? 0u : s < 0 ? 1u : !settings_host_no);
+        ui.force = 1; ok = 0;                          /* (saved as the menu closes: settings_persist.c) */
+    }
+#endif
 #endif
 #if !TESS_HOSTED
     if ((s > 0 || ok) && ui.menu == 1 && ui.menu_sel == MI_SIM) {   /* KNOB 2 right or OCT+: on, while the simulator */

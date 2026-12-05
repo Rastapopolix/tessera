@@ -315,6 +315,9 @@ static void fm1_main(void)
 #endif
 #endif
         usb_retry(fm1_ms);
+#if MELODEE_USB_HOST && TESSERA_MIDI_ONLY
+        uh_boot_ask(fm1_ms);                            /* USB HOST? when no computer took the port (ui_input.c) */
+#endif
 #if MELODEE_USB_AUDIO
         if (ua_off_apply(fm1_ms)) {                     /* the menu switched Melodee Out / In: the host re-reads */
             settings_save();                            /* while off the bus: no USB deadline missed */
