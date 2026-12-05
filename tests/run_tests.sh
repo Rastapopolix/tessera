@@ -225,6 +225,7 @@ qmap() {
             firmware/src/upreset.c | firmware/src/favorites.c) QSEL="$QSEL $G_STORE" ;;
         firmware/src/midi_*.c) QSEL="$QSEL $G_MIDI" ;;
         firmware/src/usb*) QSEL="$QSEL $G_USB" ;;
+        web/midi_guide.json | tools/gen_midi_guide.py) QSEL="$QSEL web_tests" ;;
         firmware/src/editor*.c | firmware/src/sysex_library.c) QSEL="$QSEL editor_test tm_editor_test tm_tpl_test fm6_sysex_test web_tests" ;;
         firmware/src/tpl.[ch]) QSEL="$QSEL tm_tpl_test tm_tpl_mods_test storage_midi_test" ;;
         firmware/src/scale*.[ch] | firmware/src/microtonal.h | firmware/src/tun*.h | firmware/src/uscale.h) QSEL="$QSEL $G_SCALE" ;;
@@ -394,6 +395,7 @@ web_tests() {                                     # the editor mock's tables mus
     if command -v node >/dev/null 2>&1; then
         step "web pages: editor protocol, package builder, update protocol" node web/test_web.mjs
         step "web backup: capture, validation before writes, restore order" node web/test_backup.mjs
+        step "device library: web/midi_guide.json's shape, credit and licence" python3 tools/gen_midi_guide.py --check
         if python3 -c "import fontTools" 2>/dev/null; then
             step "web pages: Tessera Mono is the firmware's 5 x 7 font" python3 tools/gen_mono_webfont.py --check
         fi

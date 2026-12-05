@@ -37,7 +37,7 @@ const E = vm.runInNewContext(proto + `
 ;({ frame, unframe, parse, req, Link, parseWav, resample, normalize, takeSample, autoTrim, zoomView, rootFromName, buildSlot, makeMockDevice, CMD, SMP,
    UP, bank, nativeBank, capturePatch, auditionPatch, startWatch, libraryFile, readLibraryFile, paramKeys, patternFromSteps, stepsFromPattern, upName,
    mixer, parseNotes, parseHits, hitsText, gridFromSteps, LANE_NOTE, LANE_OF, readDevicePreferences, devicePresetRows, engineOrder, ENGINE_ORDER, aliasOf, fmtValue, FM6,
-   FM4, fromDigital, nativeImportTargets, scaleRows, SCALE_INFO, parseScala, tuneName, tuneValid, TUNE, STATS, statsFields, findDevicePorts, probeFm1, writesDevice, MidiRec, smfBytes, readSmf, smfSources, smfToSteps })`,
+   FM4, fromDigital, nativeImportTargets, scaleRows, SCALE_INFO, parseScala, tuneName, tuneValid, TUNE, tplShort, tplName, tplFromGuide, tplFromFile, tplFromDevice, STATS, statsFields, findDevicePorts, probeFm1, writesDevice, MidiRec, smfBytes, readSmf, smfSources, smfToSteps })`,
 { setTimeout, clearTimeout, setInterval, clearInterval, console, Date: TestDate });
 
 {
@@ -168,6 +168,29 @@ async function editorTessMidi() {
   r = await tp(E.req.tpl(3, 2));
   ok(!r.rc && (await tp(E.req.tpl(1, 2))).rc === 1, "templates: erase empties the slot");
   ok(E.writesDevice(E.req.tplPut(0, t)) && !E.writesDevice(E.req.tpl(0)) && !E.writesDevice(E.req.tpl(1, 0)), "templates: PUT writes, LIST and GET read");
+  /* the editor's side (S4): names, the library's controls, files */
+  ok(E.tplShort("Filter: Cutoff") === "CUTOFF" && E.tplShort("Resonance") === "RSNNC" &&
+     E.tplShort("Amp: Env Attack").length <= 6 && E.tplShort("Analog Rytm", 8) === "ANLGRYTM" && E.tplName("a~b c ", 8) === "AB C",
+     "templates: short names (CUTOFF, RSNNC, ANLGRYTM), the device's characters only");
+  const js = JSON.stringify;
+  ok(js(E.tplFromGuide(["Cutoff", 74, -1, 300])) === js({ full: "Cutoff", name: "CUTOFF", type: 0, num: 74 }) &&
+     E.tplFromGuide(["Fine", 7, 39, -1]).type === 1 && E.tplFromGuide(["X", 120, -1, 1000]).type === 2 && E.tplFromGuide(["X", 125, -1, -1]) === null,
+     "templates: a library control: CC14 where the fine part is cc + 32, CC, else NRPN; CC 120.. none");
+  const lib = JSON.parse(readFileSync(new URL("./midi_guide.json", import.meta.url), "utf8"));
+  const rytm = lib.devices.find((d) => d.d === "Analog Rytm MKII"), dr = E.tplFromDevice(rytm);
+  ok(lib.license.includes("CC BY-SA 4.0") && dr.name === "ANLGRYTM" && dr.pads.length === 12 && dr.pads[0].ch === 1 && dr.params.length > 40 && !dr.params.some((p) => p.on),
+     "templates: the library (CC BY-SA 4.0): Analog Rytm MKII, its 12 drum sounds into the pads, nothing ticked");
+  const csv = E.tplFromFile("x.csv", "manufacturer,device,section,parameter_name,cc_msb,cc_lsb,nrpn_msb,nrpn_lsb\nAcme,Box 1,F,\"Filter: Cutoff, hi\",74,,,\nAcme,Box 1,F,Res,,,1,2\n");
+  ok(csv.name === "BOX 1" && csv.params.length === 2 && csv.params[0].num === 74 && csv.params[1].type === 2 && csv.params[1].num === 130,
+     "templates: a midi.guide CSV file (quoted commas, an NRPN)");
+  const trig = E.tplFromFile("t.csv", "manufacturer,device,section,sound_name,sound_description,midi_channel,note_number_min_value,note_number_max_value,note_number_default_value\nA,B,G,Kick,,10,36,36,36\nA,B,G,Snare,,10,38,38,\n");
+  ok(trig.pads.length === 2 && trig.pads[1].note === 38 && trig.pads[0].ch === 10 && trig.pads[0].label === "Kick", "templates: a .triggers.csv into the pads");
+  const oxi = E.tplFromFile("my.oxiindef", JSON.stringify({ name: "Moog Sub", params: [{ name: "Cutoff", shortName: "CUT", type: "CC7", cc: 19 },
+    { name: "Fine", type: "CC14", cc: 3 }, { name: "Glide", type: "NRPN", msb: 1, lsb: 5 }] }));
+  ok(oxi.name === "MOOG SUB" && oxi.params.length === 3 && oxi.params[0].name === "CUT" && oxi.params[1].type === 1 && oxi.params[2].type === 2 && oxi.params[2].num === 133 && oxi.params.every((p) => p.on),
+     "templates: an instrument definition (JSON, read loosely): CC7, CC14, NRPN by msb/lsb");
+  let bad = false; try { E.tplFromFile("x.json", "{}"); } catch { bad = true; }
+  ok(bad, "templates: a file with no controls refused");
   link.close(); m.stop();
   const s = E.makeMockDevice({ auto: false }), si = [...s.access.inputs.values()][0], so = [...s.access.outputs.values()][0];
   const l2 = new E.Link((d) => so.send(d), { timeout: 200 }); si.onmidimessage = (e) => l2.receive(e.data);
@@ -1483,7 +1506,7 @@ async function editorSessions() {
     parse: { 1: r => r, 2: () => ({ used: false }), 3: () => ({}), 4: r => r },
     req: { info: () => "info", project: () => "project", smpInfo: () => "sample", dump: () => "dump" },
     paramKeys: noop, libAdopt: () => { adoptStarted?.(); return adopted || Promise.resolve(); },
-    buildUI: () => { shown++; }, renderPanels: noop, loadSteps: noop, readTunings: noop, readTxDesc: noop, readTx: noop,
+    buildUI: () => { shown++; }, renderPanels: noop, loadSteps: noop, readTunings: noop, readTemplates: noop, readTxDesc: noop, readTx: noop,
     startWatch: async () => false, renderLive: noop, renderLib: noop,
     renderBank: noop, updateBrowser: noop, renderSysinfo: noop, sayK: noop, report: noop, syncPreferences: noop,
     writesDevice: r => r === "write", t: k => k, maybeReload: noop, blockedReload: false, renderEdit: noop, setTimeout,
