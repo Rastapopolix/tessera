@@ -2597,11 +2597,37 @@ static int32_t tm_pic_echo(const track_t *t, int32_t i, int32_t *v)
     }
     return i < 0 ? k - 1 : n - 60;
 }
+/* ROUTE (midi_out.c, tessera.rt): line 0, the SPLIT's notes and their channel; line 1, the rest's (the track's) */
+static void tm_route_words(const track_t *t, uint32_t line, char *b, uint32_t size)
+{
+    const tess_rt_t *r = &tessera.rt[song.sel % TESSERA_TRACKS];
+    uint32_t ch = midi_out_channel(t);
+    b[0] = 0;
+    if (!line) {
+        if (!r->sp_ch) { mo_cat(b, size, "NO SPLIT"); return; }
+        if (r->sp_lo > 127u - r->sp_hi) { mo_cat(b, size, "SPLIT EMPTY"); return; }
+        mfx_note_cat(b, size, r->sp_lo);
+        mo_cat(b, size, "..");
+        mfx_note_cat(b, size, 127 - r->sp_hi);
+        mo_cat(b, size, ": CH");
+        mo_catn(b, size, r->sp_ch);
+        return;
+    }
+    mo_cat(b, size, r->sp_ch && r->sp_lo <= 127u - r->sp_hi ? "THE REST: " : "ALL: ");
+    if (ch == MIDI_OUT_NONE) mo_cat(b, size, "MIDI OFF");
+    else { mo_cat(b, size, "CH"); mo_catn(b, size, (int32_t)ch + 1); }
+}
 static int tm_pic_words(char *b, uint32_t size)
 {
     const page_t *p = cur_page();
     const track_t *t = TSEL;
     b[0] = 0;
+    if (p->scope == SC_TMTX && p->graph == GR_NONE && p->id[0] == TXID_RT_PORT) {   /* ROUTE: the SPLIT, the rest */
+        tm_route_words(t, 0, b, size);
+        mo_cat(b, size, ", ");
+        tm_route_words(t, 1, b + str_len(b), size - str_len(b));
+        return 1;
+    }
     if (p->scope != SC_TRACK || p->graph != GR_NONE) return 0;
     if (p->id[0] == P_MVMIN) {                          /* VELOCITY: where a middle note lands (FEEL's VEL: every note) */
         mo_cat(b, size, t->p[P_MVEL] > 0 ? "VEL " : "IN ");
@@ -2672,6 +2698,17 @@ static void mo_pic_echo(const track_t *t)
     }
     tm_pic_words(b, sizeof b);
     mo_text(b, 60 - mo_tw(b) / 2, 54, n ? MO_INK : MO_DIM);
+}
+/* ROUTE (FX): SPLIT's notes (as played) lit on MIDI's 0..127, their channel over it, the track's for the rest under */
+static void mo_pic_route(const track_t *t)
+{
+    const tess_rt_t *r = &tessera.rt[song.sel % TESSERA_TRACKS];
+    char b[24];
+    mo_bar127(70, r->sp_ch ? r->sp_lo : 1, r->sp_ch ? 127 - r->sp_hi : 0, 1);
+    tm_route_words(t, 0, b, sizeof b);
+    mo_text(b, 60 - mo_tw(b) / 2, 54, r->sp_ch ? MO_INK : MO_DIM);
+    tm_route_words(t, 1, b, sizeof b);
+    mo_text(b, 60 - mo_tw(b) / 2, 98, MO_INK);
 }
 #endif
 /* FEEL (midi_out.c mfx_tick, mfx_on): a four-note chord, low note at the bottom, each start where STRUM, DIR and STRUM
@@ -3548,6 +3585,10 @@ static void mo_picture(void)
     }
 #endif
 #if TESSERA_MIDI_ONLY
+    if (pg->scope == SC_TMTX && pg->graph == GR_NONE && pg->id[0] == TXID_RT_PORT) {
+        mo_pic_route(t);                                /* (ROUTE: the SPLIT) */
+        return;
+    }
     if (pg->scope == SC_TRACK && pg->graph == GR_NONE && pg->id[0] == P_MECHO) {
         mo_pic_echo(t);                                 /* (ECHO: the repeats) */
         return;
