@@ -86,6 +86,10 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
   play. Each keeps its number by its ID, over power-off and whichever hub port it is in. **DEVICES**: KNOB k picks
   DEV k's device; hold OCT- to forget one that is away. PORT, THRU FROM and CLOCK TO show the device's name, and
   MENU > ABOUT shows each one's name and ID.
+- **USB HOST? at start:** USB HOST is never saved, so every start talks to a computer first (updates and the editor
+  always work). When no computer has connected 3 seconds after the start screen, Tessera MIDI asks **TURN ON USB
+  HOST?**: OCT+ turns it on, OCT- leaves it off. With a computer plugged in it never asks. MENU > **HOST ASK** OFF
+  stops the question (kept with the device).
 - **MIDI OUT** lists all 8 tracks with their channel and device; its OCT+ sheet sets each track's PORT. **MIDI IN**
   sets what comes in: the port, the drum channel, the routing and the clock.
 - **CLOCK**: NOTE (NOTES OUT: KEYS, ALL or OFF), CLK (CLOCK OUT: MIDI clock with START and STOP), TO (CLOCK TO: the
