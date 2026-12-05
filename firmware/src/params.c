@@ -1041,6 +1041,10 @@ static const page_t PAGES[] = {
                                                         * solo, FILL, TAP (ui_input.c tracks_edit) */
     {"PERF", FAM_GLO, SC_GLOBAL, GR_PERF, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: MACRO 1..4, the project's cord sources
                                                                    * (cord.c CS_MACRO1; the Mono look only) */
+#if TESSERA_MIDI_ONLY                                   /* (after PERF: the hands-on pages together, MIXER PERF SCENES) */
+    {"SCENES", FAM_GLO, SC_TMTX, GR_NONE, {TXID_SC_A, TXID_SC_B, TXID_SC_X, TXID_SC_F}},   /* A, B, XFADE, FOLLOW
+                                                                         * (scene.c) */
+#endif
     {"ENTRIES", FAM_GLO, SC_GLOBAL, GR_ENTRIES, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: ENTRIES DWELL STYLE FADE; OCT+
                                                                            * held each track's ROLE (entries.c) */
 #if CORE_TRACKS > 4                                     /* (tessera.h's TESSERA_TRACKS: not yet defined here) */
@@ -1092,8 +1096,6 @@ static const page_t PAGES[] = {
     {"CROW IN", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CR_IN1, TXID_CR_IN2, 0xFF, 0xFF}},   /* its inputs (crow.c) */
     {"LOOPBACK", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the timing measured, MIDI OUT into MIDI IN
                                                                          * (midi_out.c lb_*, ui_mono.c mo_pic_loop) */
-    {"SCENES", FAM_GLO, SC_TMTX, GR_NONE, {TXID_SC_A, TXID_SC_B, TXID_SC_X, TXID_SC_F}},   /* A, B, XFADE, FOLLOW
-                                                                         * (scene.c) */
 #endif
     {"PRESETS", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* browser: KNOB 1 LIST, 2 / PRESETS the sounds */
     {"USER", FAM_SAVE, SC_GLOBAL, GR_USER, {0xFF, 0xFF, 0xFF, 0xFF}},       /* user presets: SLOT LOAD ERASE SAVE */
