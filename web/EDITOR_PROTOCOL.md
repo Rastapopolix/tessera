@@ -960,6 +960,34 @@ written to flash, so the transport keeps playing.
 | 3 clear | slot | slot (TUNING on that slot becomes OFF) |
 | 4 select | TUNING 0..slots | TUNING |
 
+### Device templates (command 77, Tessera MIDI)
+
+A Tessera MIDI build appends `44 01 slots params pads` to INFO (tag D, version 1: 8 slots, 40 parameters, 12 pads).
+A device template describes another instrument, as OXI One's instrument definitions do: a name, up to 40 of its
+controls (a short name and a CC, a 14-bit CC or an NRPN number) and the notes and channels of its drum pads (the
+drum lanes 1..8, then the extra pads X1..X4). The editor builds them (its device library from midi.guide, or a
+user's `.oxiindef` or CSV file) and sends them; the device keeps them in its own flash (not a project's: every
+project sees the same eight), so a project names the template its tracks use and plays the same without it. The
+Synth build has no command 77 and no tag D.
+
+Request `77 op [args]`, reply `77 op rc [data]`; rc 0 done, 1 bad arguments (or an empty slot to get), 2 the flash
+write failed. PUT and ERASE write flash: they stop the transport first, as a user preset's PUT does.
+
+| op | request args | reply data (rc 0) |
+| --- | --- | --- |
+| 0 list | — | slots, params max, pads, then per slot: used (0/1), n, name string ("" empty) |
+| 1 get | slot 0..7 | slot, n, name string, 12 × pad, n × parameter |
+| 2 put | slot 0..7, n 0..40, name string, 12 × pad, n × parameter | slot |
+| 3 erase | slot 0..7 | slot |
+
+- A **name** is a 0-ended string: a template's 1..8 characters, a parameter's 1..6, from a track name's set
+  (space, A..Z, 0..9, `- . _ / # +`); the device upper-cases a..z and drops trailing spaces; anything else (or a
+  leading space) refuses the PUT.
+- A **pad** is two bytes: note (0 leave the lane's own, 1..127) and channel (0 leave the lane's, 1..16).
+- A **parameter** is its name, then type (0 CC, 1 CC14, 2 NRPN), then its number as two 7-bit bytes, high first:
+  a CC 0..127, a CC14 its MSB 0..31 (the LSB is that + 32), an NRPN 0..16383 (MSB × 128 + LSB).
+- A whole PUT (40 parameters) is under 450 bytes: one frame.
+
 ### Prophet native programs (engine 19)
 
 INFO adds the capability bytes `35 01 13 10 11 12 14 00 01` (hex): tag 0x35,

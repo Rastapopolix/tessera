@@ -149,12 +149,33 @@ async function editorTessMidi() {
   const prefs = await E.readDevicePreferences((r, o) => rq(r, { ...o, timeout: 150, retries: 0 }), info, [], null);
   ok(prefs && !(prefs.state.caps & 8) && !prefs.slots && E.devicePresetRows(info, [], prefs).length === 0,
     "Tessera MIDI: preferences read with no user bank (UP_LIST unanswered: the connect stalled)");
+  /* the device templates, command 77 (editor_tpl.c, tests/tm_tpl_test.c) */
+  ok(info.tpl && info.tpl.slots === 8 && info.tpl.params === 40 && info.tpl.pads === 12, "Tessera MIDI: INFO tag 0x44 (8 templates of 40 parameters, 12 pads)");
+  const T = E.CMD.TEMPLATE, tp = async (r) => E.parse[T](await rq(r));
+  const pads = Array.from({ length: 12 }, (_, i) => ({ note: 36 + i, ch: i < 8 ? 10 : 0 }));
+  const t = { name: "RYTM", pads, params: [{ name: "CUTOFF", type: 0, num: 74 }, { name: "PITCH", type: 2, num: 16300 }, { name: "FINE", type: 1, num: 31 }] };
+  let r = await tp(E.req.tplPut(2, t));
+  ok(!r.rc && r.slot === 2, "templates: put RYTM in slot 2");
+  r = await tp(E.req.tpl(1, 2));
+  ok(!r.rc && r.name === "RYTM" && r.pads[11].note === 47 && r.pads[0].ch === 10 && r.params.length === 3 && r.params[1].num === 16300 &&
+     r.params[2].type === 1 && r.params[0].name === "CUTOFF", "templates: get it back as sent");
+  r = await tp(E.req.tplPut(1, { ...t, name: "TOO LONG!" }));
+  ok(r.rc === 1, "templates: a 9-character name refused");
+  r = await tp(E.req.tplPut(1, { ...t, params: [{ name: "X", type: 0, num: 128 }] }));
+  ok(r.rc === 1, "templates: CC 128 refused");
+  r = await tp(E.req.tpl(0));
+  ok(!r.rc && r.list.length === 8 && r.list[2].used && r.list[2].n === 3 && r.list[2].name === "RYTM" && !r.list[1].used, "templates: the list");
+  r = await tp(E.req.tpl(3, 2));
+  ok(!r.rc && (await tp(E.req.tpl(1, 2))).rc === 1, "templates: erase empties the slot");
+  ok(E.writesDevice(E.req.tplPut(0, t)) && !E.writesDevice(E.req.tpl(0)) && !E.writesDevice(E.req.tpl(1, 0)), "templates: PUT writes, LIST and GET read");
   link.close(); m.stop();
   const s = E.makeMockDevice({ auto: false }), si = [...s.access.inputs.values()][0], so = [...s.access.outputs.values()][0];
   const l2 = new E.Link((d) => so.send(d), { timeout: 200 }); si.onmidimessage = (e) => l2.receive(e.data);
   const i2 = E.parse[E.CMD.INFO](await l2.request(E.req.info()));
   let none = false; try { await l2.request(E.req.get(3, 0)); } catch { none = true; }
   ok(!i2.tx && none, "Tessera MIDI: the Synth (mock) has no tag and no scope 2..");
+  let noTpl = false; try { await l2.request(E.req.tpl(0), { timeout: 150, retries: 0, quiet: true }); } catch { noTpl = true; }
+  ok(!i2.tpl && noTpl, "templates: the Synth (mock) has no tag 0x44 and no command 77");
   l2.close(); s.stop();
 }
 await editorTessMidi();
