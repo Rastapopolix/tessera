@@ -2569,6 +2569,54 @@ static void mo_pic_ccspan(const track_t *t, int lfo)
     mo_textr("127", 112, 84, MO_DIM);
 }
 #endif
+#if TESSERA_MIDI_ONLY
+/* the FX pages' pictures (VELOCITY ..): what each shows, in words, drawn with it and said by the reader as the page
+ * opens and as a knob turns (ui_speak.c sp_screen, sp_knob); 0: the page has none */
+static void mo_cat(char *b, uint32_t size, const char *s) { str_cpy(b + str_len(b), s, size - str_len(b)); }
+static void mo_catn(char *b, uint32_t size, int32_t v) { char n[12]; fmt_int(n, v); mo_cat(b, size, n); }
+static int32_t tm_pic_vin(const track_t *t) { return t->p[P_MVEL] > 0 ? t->p[P_MVEL] : 64; }   /* (FEEL's VEL: all) */
+static int tm_pic_words(char *b, uint32_t size)
+{
+    const page_t *p = cur_page();
+    const track_t *t = TSEL;
+    b[0] = 0;
+    if (p->scope != SC_TRACK || p->graph != GR_NONE) return 0;
+    if (p->id[0] == P_MVMIN) {                          /* VELOCITY: where a middle note lands (FEEL's VEL: every note) */
+        mo_cat(b, size, t->p[P_MVEL] > 0 ? "VEL " : "IN ");
+        mo_catn(b, size, tm_pic_vin(t));
+        mo_cat(b, size, " OUT ");
+        mo_catn(b, size, mfx_vel(t, tm_pic_vin(t)));
+        return 1;
+    }
+    return 0;
+}
+/* VELOCITY (midi_out.c mfx_vel): the curve, the velocity in along, out up, as sent; a dot where a middle 64 (or FEEL's
+ * VEL, every note's) goes out, its numbers beside */
+static void mo_pic_vel(const track_t *t)
+{
+    int32_t c, x, y, px = 0, py = 0, v = tm_pic_vin(t);
+    char b[24], *o;
+#define VLY(v) (102 - ((v) - 1) * 47 / 126)
+    mo_box(8, 54, 50, 50, MO_DIM);
+    for (c = 0; c < 48; c++) {
+        x = 9 + c;
+        y = VLY(mfx_vel(t, 1 + c * 126 / 47));
+        if (c) mo_line(px, py, x, y, MO_INK);
+        px = x; py = y;
+    }
+    x = 9 + (v - 1) * 47 / 126;
+    y = VLY(mfx_vel(t, v));
+#undef VLY
+    mo_fill(x, y + 2, 1, 103 - y - 2, MO_DIM);
+    mo_fill(x - 1, y - 1, 3, 3, MO_INK);
+    tm_pic_words(b, sizeof b);
+    for (o = b; *o && !(o[0] == ' ' && o[1] == 'O'); o++)
+        ;
+    if (*o) *o++ = 0;                                   /* (two lines: IN n, OUT n) */
+    mo_text(b, 66, 66, MO_INK);
+    mo_text(o, 66, 78, MO_INK);
+}
+#endif
 /* SCENES (scene.c): the crossfader, A's number at its left end, B's at its right, the thumb at XFADE; FOLLOW gliding
  * (FORM, n BAR): a mark over where to. Under it each track's LEVEL: a tick at scene A's (left edge), at B's (right),
  * the fill to the LEVEL now, so XFADE turned slides every track between its marks. The selected track's number lit */
@@ -3385,6 +3433,10 @@ static void mo_picture(void)
     }
 #endif
 #if TESSERA_MIDI_ONLY
+    if (pg->scope == SC_TRACK && pg->graph == GR_NONE && pg->id[0] == P_MVMIN) {
+        mo_pic_vel(t);                                  /* (VELOCITY: the curve) */
+        return;
+    }
     if (pg->scope == SC_TRACK && pg->graph == GR_NONE && (pg->id[0] == P_ECC || pg->id[0] == P_LCC)) {
         mo_pic_ccspan(t, pg->id[0] == P_LCC);           /* (ENV CC, LFO CC: the CC's range) */
         return;

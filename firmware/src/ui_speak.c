@@ -378,6 +378,13 @@ static int sp_knob(uint32_t k, char *b, uint32_t size)
         str_cpy(b + str_len(b), ", B", size - str_len(b));
         sp_num(b, size, (int32_t)((tessera.sc_b ^ 1u) % TESS_SC_N) + 1);
     }
+    if (!ui.home && sp.turned == (k & 3u) + 1u) {     /* (an FX page's picture: what it shows now, ui_mono.c) */
+        char w[40];
+        if (tm_pic_words(w, sizeof w)) {
+            str_cpy(b + str_len(b), ", ", size - str_len(b));
+            str_cpy(b + str_len(b), w, size - str_len(b));
+        }
+    }
 #endif
     return 1;
 }
@@ -645,6 +652,10 @@ static void sp_screen(void)
             sp_add(LB_ROW[lb.n[0] || lb.n[1] ? k : 5u + k]);
             if ((lb.n[0] || lb.n[1]) && lb_val(k, b, sizeof b)) { sp_add(" "); sp_add(b); }
         }
+    if (!ui.home && tm_pic_words(b, sizeof b)) {     /* (an FX page's picture, ui_mono.c) */
+        sp_add(". ");
+        sp_add(b);
+    }
     if (!ui.home && cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "MONITOR")) {   /* (the newest, as it
                                                          * opens; none: waiting) */
         sp_add(". ");
