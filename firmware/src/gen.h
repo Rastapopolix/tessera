@@ -229,6 +229,17 @@ enum { GEN_CH_HOLD, GEN_CH_BEAT, GEN_CH_STEP, GEN_CH_OFF, GEN_CH_DOUBLE, GEN_CH_
 #define TESS_CH_QUAL 0
 #endif
 #endif
+/* START and RHYTHM (Tessera MIDI's): START is rot, set by hand (TX_CH_START); RHYTHM the chords' lengths (TX_CH_RHY,
+ * saved in TSP_CHRD; older firmware plays EVEN): EVEN BARS each; LONG-SHORT-SHORT, SHORT-SHORT-LONG, LONG-SHORT halves
+ * of BARS (2 1 1, 1 1 2, 3 1), each pattern two BARS long; PUSH each change a beat early (append only) */
+#ifndef TESS_CH_RHY
+#if defined(TESSERA_MIDI_ONLY) && TESSERA_MIDI_ONLY
+#define TESS_CH_RHY 1
+#else
+#define TESS_CH_RHY 0
+#endif
+#endif
+enum { GEN_CH_EVEN, GEN_CH_LSS, GEN_CH_SSL, GEN_CH_LS, GEN_CH_PUSH, GEN_CH_RHYS };
 typedef struct {
     uint8_t  prog;        /* GEN_CH_*: the progression */
     uint8_t  bars;        /* 0..3: 1/2, 1, 2, 4 bars a chord */
@@ -248,6 +259,9 @@ typedef struct {
     uint8_t  sk, sn;      /* this strike's place in the bar, the bar's strikes (MOVE WHEN: tessera.c) */
     uint8_t  slast;       /* 1: the chord's last strike before it changes */
     uint8_t  bar;         /* the bars since PLAY (WHEN RAND's draw) */
+#if TESS_CH_RHY
+    uint8_t  rhy;         /* GEN_CH_EVEN ..: RHYTHM, the chords' lengths */
+#endif
 } gen_chord_t;
 
 /* A FORM section's settings for the generator that made it (tessera.h tessera_sec_t keeps them and the phrase).

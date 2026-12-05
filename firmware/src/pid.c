@@ -14,6 +14,10 @@ static const char *const TX_N_DIV[] = {"OFF", "/1", "/2", "/3", "/4", "/5", "/6"
 static const char *const TX_N_EVERY[] = {"OFF", "1", "2", "4", "8", "16"};
 static const char *const TX_N_SCFOL[] = {"OFF", "ARC", "FORM", "1 BAR", "2 BAR", "4 BAR", "8 BAR"};   /* (SCENES FOLLOW: scene.c) */
 static const char *const TX_N_ETFCC[] = {"OFF", "CC 7", "CC 11"};   /* (ENTRIES FADE CC: cord.c cord_mix_tick) */
+#if TESSERA_MIDI_ONLY   /* (TESS_CH_RHY: gen.h) */
+static const char *const TX_N_CHRHY[] = {"EVEN", "2-1-1", "1-1-2", "3-1", "PUSH"};   /* (CHORD RHYTHM: halves of BARS;
+                                                     * gen.c gen_chord_slot) */
+#endif
 static const char *const TX_N_MDGATE[] = {"PLAY", "TRIG", "HELD"};   /* (five letters at most: a knob shows five) */   /* (FX > MODULAR's GATE: midi_out.c mo_gate) */
 static const char *const TX_N_FORM[] = {"OFF", "AB", "ABAC", "ABCB", "AABA", "ABCA", "AABC"};
 #if CORE_TRACKS > 4
@@ -449,6 +453,10 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
 #if TESSERA_MIDI_ONLY
     [TX_SC_FOLLOW] = PE("FOLLOW", TX_N_SCFOL, 0),
     [TX_ET_FCC] = PE("FADE CC", TX_N_ETFCC, 0),
+#endif
+#if TESSERA_MIDI_ONLY   /* (TESS_CH_RHY: gen.h) */
+    [TX_CH_START] = PD("START", F_INT, 0, 7, 0),
+    [TX_CH_RHY] = PE("RHYTHM", TX_N_CHRHY, 0),
 #endif
 #if TESS_ARP_X
     [TX_AR_NOTE] = PD("NOTE", F_ARNOTE, TESS_AS_REST, 24, 0),
@@ -1448,6 +1456,14 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                     "TECHNO: the bass out at the start, the kick out before the drop. HOUSE: kick and "
                                     "bass out together. HIP-HOP: the beat and bass drop together at the end. DNB: drums "
                                     "out at the start, the bass drop at the end. GLO > MOVES, KNOB 3."),
+#endif
+#if TESSERA_MIDI_ONLY   /* (TESS_CH_RHY: gen.h) */
+    X_(TX_CH_START, "CHORD START", "How many chords into its progression the loop begins, 0 to 7 (past its last: round "
+                                   "again): POP from 2 plays vi IV I V, the anthem order. EVOLVE turns it on. Older "
+                                   "firmware plays it too. GEN sheet."),
+    X_(TX_CH_RHY, "CHORD RHYTHM", "The chords' lengths, in halves of BARS: EVEN each BARS long; 2-1-1 one long, two "
+                                  "short; 1-1-2 two short, one long; 3-1 long, short; each pattern two BARS long, so the "
+                                  "bars stay in step. PUSH: each change a beat early. Older firmware plays EVEN. GEN sheet."),
 #endif
 #undef FC_KEY_TEXT
 #undef QD_MOVE_TEXT

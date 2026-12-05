@@ -316,6 +316,9 @@ ABAB	A, B, A, B
 AAAB	A, A, A, B
 ABCD	A, B, C, D
 2-5-1	two five one
+2-1-1	two one one
+1-1-2	one one two
+3-1	three one
 
 
 # scales (scales.h N_SCALE)

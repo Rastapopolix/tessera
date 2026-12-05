@@ -940,7 +940,8 @@ static int gen_chord_user_add(gen_chord_t *g, uint32_t deg, int first)
     g->uq[g->ulen] = 0;                                 /* (AUTO: the track's CHRD) */
 #endif
     g->user[g->ulen++] = (uint8_t)(deg % 7u);
-    g->rot = 0;                                         /* (the progression from its first chord, as played in) */
+    if (!TESS_CH_RHY) g->rot = 0;                       /* (the progression from its first chord, as played in; Tessera
+                                                         * MIDI: from START's) */
     return 1;
 }
 /* a chord's length in steps: BARS of the clock's bars (1/2 bar: at least a step) */
@@ -948,6 +949,38 @@ static uint32_t gen_chord_steps(const gen_chord_t *g, uint32_t steps_per_bar)
 {
     uint32_t spb = steps_per_bar ? steps_per_bar : 16u;
     return g->bars ? spb << (g->bars > 3u ? 2u : g->bars - 1u) : (spb / 2u ? spb / 2u : 1u);
+}
+/* the chord slot step n is in, since PLAY (its chord: the slot % the progression's length), BARS len steps a chord:
+ * *in the step in it, *clen its length. RHYTHM (Tessera MIDI): the patterns' halves of len, two len a pattern (the bars
+ * stay in step); PUSH each change beat steps early, the first chord that much shorter */
+#if TESS_CH_RHY
+static const uint8_t GEN_CH_RHY_W[GEN_CH_RHYS][3] = {{2}, {2, 1, 1}, {1, 1, 2}, {3, 1}, {2}};
+#endif
+static uint32_t gen_chord_slot(const gen_chord_t *g, uint32_t n, uint32_t len, uint32_t beat, uint32_t *in, uint32_t *clen)
+{
+#if TESS_CH_RHY
+    uint32_t r = g->rhy < GEN_CH_RHYS ? g->rhy : GEN_CH_EVEN, m, j, c = 0, a = 0, b = 0;
+    const uint8_t *w = GEN_CH_RHY_W[r];
+    if (r == GEN_CH_PUSH && beat < len) {
+        if (n + beat < len) { *in = n; *clen = len - beat; return 0; }
+        n += beat;
+    }
+    if (r != GEN_CH_EVEN && r != GEN_CH_PUSH) {
+        m = n % (2u * len);
+        for (j = 0; j < 3u && w[j]; j++) {
+            a = c * len / 2u;
+            c += w[j];
+            b = c * len / 2u;
+            if (m < b) break;
+        }
+        *in = m - a; *clen = b - a;
+        return n / (2u * len) * (r == GEN_CH_LS ? 2u : 3u) + j;
+    }
+#else
+    (void)beat;
+#endif
+    *in = n % len; *clen = len;
+    return n / len;
 }
 /* a walk from the tonic: each chord a fourth or fifth from the last, or the relative a third down (no chord twice) */
 static void gen_chord_fill(gen_chord_t *g, uint32_t seed)
@@ -968,10 +1001,11 @@ static void gen_chord_start(gen_chord_t *g) { g->n = 0; }
  * first strike of a chord louder. The CV: the degree */
 static void gen_chord_tick(gen_chord_t *g, const gen_clock_t *clk, gen_out_t *out)
 {
-    uint32_t len = gen_chord_steps(g, clk->steps_per_bar), in = g->n % len, beat = clk->steps_per_bar / 4u;
-    uint32_t i = (g->n / len) % gen_chord_len(g), deg = gen_chord_degree(g, i);
-    uint32_t off;
+    uint32_t len = gen_chord_steps(g, clk->steps_per_bar), in, beat = clk->steps_per_bar / 4u;
+    uint32_t i, deg, off;
     if (!beat) beat = 1u;
+    i = gen_chord_slot(g, g->n, len, beat, &in, &len) % gen_chord_len(g);
+    deg = gen_chord_degree(g, i);
     off = beat < 2u ? 2u : beat;
     g->idx = (uint8_t)i;
     g->deg = (uint8_t)deg;
