@@ -2665,6 +2665,70 @@ static void mo_pic_echo(const track_t *t)
     mo_text(b, 60 - mo_tw(b) / 2, 54, n ? MO_INK : MO_DIM);
 }
 #endif
+/* FEEL (midi_out.c mfx_tick, mfx_on): a four-note chord, low note at the bottom, each start where STRUM, DIR and STRUM
+ * CURVE put it (RANDOM: one order of many), a line on while it holds; HUMAN: dim after each start, how late it may
+ * come. The time line fits the spread; the words give it in ms */
+static void mo_pic_feel(const track_t *t)
+{
+    static const uint8_t RND[4] = {2, 0, 3, 1};         /* (RANDOM: the note started i-th, 0 the lowest) */
+    int32_t hm = clamp(t->p[P_MHUMAN], 0, 100) * 20 / 100 * 10, end, i, n, x, y, dir = clamp(t->p[P_MSDIR], 0, 2);
+    char b[24];
+    end = (mfx_strum_at10(t, 3) + hm) * 5 / 4;           /* (room after the last start: it holds too) */
+    if (end < 10) end = 10;
+#define FLX(v) (10 + (v) * 90 / end)
+    for (i = 0; i < 4; i++) {
+        n = dir == 0 ? i : dir == 1 ? 3 - i : RND[i];
+        y = 86 - n * 8;
+        x = FLX(mfx_strum_at10(t, (uint32_t)i));
+        if (hm) mo_fill(x, y + 1, FLX(mfx_strum_at10(t, (uint32_t)i) + hm) - x + 1, 3, MO_DIM);
+        mo_fill(x, y, 2, 5, MO_INK);
+        mo_fill(x + 2, y + 2, 110 - x, 1, MO_INK);
+    }
+#undef FLX
+    mo_fill(10, 94, 101, 1, MO_DIM);
+    mfx_feel_words(t, 0, b, sizeof b);
+    mo_text(b, 60 - mo_tw(b) / 2, 52, MO_INK);
+    mfx_feel_words(t, 1, b, sizeof b);
+    mo_text(b, 60 - mo_tw(b) / 2, 98, MO_DIM);
+}
+/* NUDGE (midi_out.c mo_lead): the beat, dim, and the track's notes as a bar NUDGE away from it, -20..20 ms */
+static void mo_pic_nudge(const track_t *t)
+{
+    int32_t n = clamp(t->p[P_MNUDGE], -20, 20), v;
+    char b[24];
+    mo_fill(10, 80, 101, 1, MO_DIM);
+    for (v = -20; v <= 20; v += 5) mo_fill(60 + v * 5 / 2, 78, 1, 5, MO_DIM);
+    mo_fill(60, 70, 1, 21, MO_DIM);
+    mo_fill(59 + n * 5 / 2, 72, 3, 17, MO_INK);
+    mo_text("EARLY", 10, 62, MO_DIM);
+    mo_textr("LATE", 111, 62, MO_DIM);
+    mfx_nudge_words(t, 0, b, sizeof b);
+    mo_text(b, 60 - mo_tw(b) / 2, 52, MO_INK);
+    mfx_nudge_words(t, 1, b, sizeof b);
+    mo_text(b, 60 - mo_tw(b) / 2, 96, MO_DIM);
+}
+/* PITCH (midi_out.c mfx_on, mfx_range): MIDI's notes 0..127 as a bar, C's ticked, LOW..HIGH lit (where notes fold
+ * to); middle C as it goes out, tall, and its DOUBLE beside it. A drum track: its words only */
+static void mo_pic_pitch(const track_t *t)
+{
+    int32_t f = (int32_t)mfx_range(t, 60u), d = t->p[P_MDBL], lo = clamp(t->p[P_MRLO], 0, 127), hi = clamp(t->p[P_MRHI], 0, 127), c;
+    char b[24];
+    mfx_pitch_words(t, 0, b, sizeof b);
+    mo_text(b, 60 - mo_tw(b) / 2, 52, MO_INK);
+    if (drum_track(t)) return;
+#define PNX(v) (8 + (v) * 103 / 127)
+    mo_box(8, 70, 104, 8, MO_DIM);
+    if (lo <= hi) mo_fill(PNX(lo), 72, PNX(hi) - PNX(lo) + 1, 4, MO_INK);
+    for (c = 0; c <= 120; c += 12) mo_fill(PNX(c), 79, 1, 2, MO_DIM);
+    f = clamp(f, 0, 127);
+    mo_fill(PNX(f) - 1, 64, 3, 20, MO_INK);
+    if (d && f + d >= 0 && f + d <= 127) mo_fill(PNX(f + d), 66, 1, 16, MO_INK);
+#undef PNX
+    mo_text("C-1", 8, 86, MO_DIM);
+    mo_textr("G9", 112, 86, MO_DIM);
+    mfx_pitch_words(t, 1, b, sizeof b);
+    mo_text(b, 60 - mo_tw(b) / 2, 98, MO_DIM);
+}
 /* SCENES (scene.c): the crossfader, A's number at its left end, B's at its right, the thumb at XFADE; FOLLOW gliding
  * (FORM, n BAR): a mark over where to. Under it each track's LEVEL: a tick at scene A's (left edge), at B's (right),
  * the fill to the LEVEL now, so XFADE turned slides every track between its marks. The selected track's number lit */
@@ -3491,6 +3555,12 @@ static void mo_picture(void)
     }
     if (pg->scope == SC_TRACK && pg->graph == GR_NONE && (pg->id[0] == P_ECC || pg->id[0] == P_LCC)) {
         mo_pic_ccspan(t, pg->id[0] == P_LCC);           /* (ENV CC, LFO CC: the CC's range) */
+        return;
+    }
+    if (pg->scope == SC_TRACK && pg->graph == GR_NONE && (pg->id[0] == P_MSTRUM || pg->id[0] == P_MNUDGE || pg->id[0] == P_MDBL)) {
+        if (pg->id[0] == P_MSTRUM) mo_pic_feel(t);      /* (FEEL, NUDGE, PITCH) */
+        else if (pg->id[0] == P_MNUDGE) mo_pic_nudge(t);
+        else mo_pic_pitch(t);
         return;
     }
     if (pg->scope == SC_TMTX && pg->graph == GR_NONE && str_eq(pg->title, "SCENES")) {

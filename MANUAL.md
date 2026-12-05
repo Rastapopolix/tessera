@@ -3122,7 +3122,7 @@ channels 1 to 4 to one track each. The sample rate is 44.1 kHz; set the project 
 ## Tessera MIDI
 
 > **In short:** a second build of Tessera for driving other gear. It makes no sound of its own: every track goes out
-> over MIDI (USB, or the USB host with up to four devices, crow and a grid). In return it has 8 tracks, 32 mods, no
+> over MIDI (USB, or the USB host with up to four devices and crow). In return it has 8 tracks, 32 mods, no
 > voice limit, MIDI effects, routing, scenes and the modular extras. Choose it in the installer; choose Tessera Synth
 > (the standard build) to go back. It has its own version numbers; the projects open in both.
 

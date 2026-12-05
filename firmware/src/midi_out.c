@@ -346,6 +346,71 @@ static uint16_t mfx_late_ms(uint32_t late) { late = (late * 10u + 440u) / 441u; 
 static uint32_t mfx_strum(int32_t v)                    /* STRUM: 0 off, else GLIDE's curve (F_TIME), as samples */
 { return v > 0 ? time_ms_x10((uint32_t)clamp(v, 1, 84)) * 441u / 100u : 0u; }
 
+#if TESSERA_MIDI_ONLY
+/* FEEL's and NUDGE's pictures and their words (ui_mono.c mo_pic_feel / mo_pic_nudge, ui_speak.c sp_screen). Note i of a
+ * four-note chord starts this long after the first, tenths of a ms, as mfx_tick spreads it (STRUM, STRUM CURVE) */
+static int32_t mfx_strum_at10(const track_t *t, uint32_t i)
+{
+    int32_t g = t->p[P_MSTRUM] > 0 ? (int32_t)time_ms_x10((uint32_t)clamp(t->p[P_MSTRUM], 1, 84)) : 0;
+    return (int32_t)i * g + (clamp(t->p[P_MSCURVE], 27, 227) - 127) * (int32_t)i * ((int32_t)i - 3) * g / 300;
+}
+static void mfx_ms_cat(char *b, uint32_t size, int32_t ms, const char *after)   /* "120MS LATE" (words.tsv #MS) */
+{
+    fmt_int(b + str_len(b), ms);
+    str_cpy(b + str_len(b), "MS", size - str_len(b));
+    str_cpy(b + str_len(b), after, size - str_len(b));
+}
+/* line 0: how a chord's notes start ("UP OVER 132MS", "ALL AT ONCE"); line 1: HUMAN's lateness, "" with none (mfx_on:
+ * up to HUMAN % of 20 ms late, and as much velocity either way) */
+static void mfx_feel_words(const track_t *t, uint32_t line, char *b, uint32_t size)
+{
+    static const char *const DIR[3] = {"UP OVER ", "DOWN OVER ", "RANDOM, "};
+    int32_t h = clamp(t->p[P_MHUMAN], 0, 100) * 20 / 100;
+    b[0] = 0;
+    if (line) { if (h) { str_cpy(b, "UP TO ", size); mfx_ms_cat(b, size, h, " LATE"); } return; }
+    if (t->p[P_MSTRUM] <= 0) { str_cpy(b, "ALL AT ONCE", size); return; }
+    str_cpy(b, DIR[clamp(t->p[P_MSDIR], 0, 2)], size);
+    mfx_ms_cat(b, size, (mfx_strum_at10(t, 3) + 5) / 10, "");
+}
+/* line 0: where NUDGE puts the track's notes against the beat; line 1: below 0, the others wait instead (mo_delay_now) */
+static void mfx_nudge_words(const track_t *t, uint32_t line, char *b, uint32_t size)
+{
+    int32_t n = clamp(t->p[P_MNUDGE], -20, 20);
+    b[0] = 0;
+    if (line) { if (n < 0) str_cpy(b, "THE OTHERS WAIT", size); return; }
+    if (!n) str_cpy(b, "ON THE BEAT", size);
+    else mfx_ms_cat(b, size, n < 0 ? -n : n, n < 0 ? " EARLY" : " LATE");
+}
+static void mfx_note_cat(char *b, uint32_t size, int32_t n)   /* "C#3" (LOW and HIGH's names, param_format) */
+{
+    n = clamp(n, 0, 127);
+    str_cpy(b + str_len(b), N_NOTE[n % 12], size - str_len(b));
+    fmt_int(b + str_len(b), n / 12 - 1);
+}
+/* PITCH's (mfx_on): line 0, where LOW and HIGH fold the notes by octaves (a drum track: as played, its notes are its
+ * drums; LOW and HIGH under an octave apart: some notes can't fold in); line 1, DOUBLE and its VEL, "" at DOUBLE 0 */
+static void mfx_pitch_words(const track_t *t, uint32_t line, char *b, uint32_t size)
+{
+    int32_t lo = t->p[P_MRLO], hi = t->p[P_MRHI], d = t->p[P_MDBL];
+    b[0] = 0;
+    if (drum_track(t)) { if (!line) str_cpy(b, "DRUMS AS PLAYED", size); return; }
+    if (line) {
+        if (!d) return;
+        str_cpy(b, d > 0 ? "DOUBLE +" : "DOUBLE -", size);
+        fmt_int(b + str_len(b), d > 0 ? d : -d);
+        str_cpy(b + str_len(b), " AT ", size - str_len(b));
+        fmt_int(b + str_len(b), clamp(t->p[P_MDVEL], 1, 100));
+        str_cpy(b + str_len(b), "%", size - str_len(b));
+        return;
+    }
+    if (lo <= 0 && hi >= 127) { str_cpy(b, "NOTES AS PLAYED", size); return; }
+    if (hi - lo < 11) { str_cpy(b, "UNDER AN OCTAVE", size); return; }
+    str_cpy(b, "FOLDS INTO ", size);
+    mfx_note_cat(b, size, lo);
+    str_cpy(b + str_len(b), "..", size - str_len(b));
+    mfx_note_cat(b, size, hi);
+}
+#endif
 static void mfx_put(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel, uint32_t late)
 {
     uint32_t i, j;
@@ -672,8 +737,6 @@ static void mo_prog_tick(uint32_t k, uint32_t ch)
  * 0..127), BASE + DEPTH x the LFO (-1..1, or 0..1 UNI: 100 % from 0 to 127 around 64), when the value changed and at most every 12 blocks (~9 ms) each, as a mod onto CC */
 enum { TM_IDLE, TM_ATK, TM_DEC, TM_SUS, TM_REL };
 static uint32_t tm_held[NTRK][4];                       /* the notes playing on each track, a bit each */
-static volatile uint16_t tm_played[NTRK];               /* the steps (seq_idx % 16) each track played a note on: a grid's
-                                                         * overview (grid.c, which clears the step ahead) */
 static volatile uint8_t tm_act[NTRK], tm_act_t[NTRK];   /* each track's latest note + 1, and the frames it stays lit
                                                          * for (HOME: ui_mono.c mo_stage_wave) */
 static uint8_t tm_stage[NTRK], tm_peak;                /* tm_peak bit k: its attack just ended (its top goes out
@@ -705,7 +768,6 @@ static void tm_gate(const track_t *t, uint32_t note, uint32_t on)   /* (voice.c 
     if (note > 127u) memset(tm_held[k], 0, sizeof tm_held[k]);
     else if (on) {
         *w |= bit;
-        tm_played[k] |= (uint16_t)(1u << (t->seq_idx & 15u));
         tm_act[k] = (uint8_t)(note + 1u), tm_act_t[k] = 6u;   /* (HOME's activity: ui_mono.c mo_stage_wave) */
         tm_stage[k] = TM_ATK;
         crow_note(k, note, 1, 1);                       /* (crow's PITCH, GATE, TRIG of the track) */
