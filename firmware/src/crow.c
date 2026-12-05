@@ -222,7 +222,7 @@ static void ii_note(uint32_t k, uint32_t note, uint32_t vel)   /* (crow_note) */
     for (w = 0; w < 12u; w++)                           /* off (note past 127: all): the voices with it */
         if (ii.tk[w / 6u][w % 6u] == k + 1u && (note > 127u || (!vel && ii.nt[w / 6u][w % 6u] == note)))
             ii_off(w / 6u, w % 6u, late);
-    if (m > 1u || !vel || note > 127u) return;
+    if (m > 1u || !vel || note > 127u || !(ii.on >> m & 1u)) return;   /* (none before the module's mode: ii_tick) */
     if ((v = ii_fix(to)) > 5u) {                        /* poly: the same note's voice, a free one, the oldest */
         for (w = 0; w < TESSERA_TRACKS; w++)
             if (ii_mod(tessera.ii.to[w]) == m && ii_fix(tessera.ii.to[w]) < 6u) fix |= 1u << ii_fix(tessera.ii.to[w]);
