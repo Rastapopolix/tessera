@@ -2543,6 +2543,34 @@ static void mo_pic_midiin(void)
 #if TESSERA_MIDI_ONLY
 /* FX > LOOPBACK (midi_out.c lb_*): the notes' and the clock's time back, average and spread, and the spread of the
  * pulses' intervals, in ms to a tenth; nothing back yet: what to cable. Drawn, it keeps the measuring on */
+#if TESSERA_MIDI_ONLY
+/* ENV CC / LFO CC (Tessera MIDI, midi_out.c tm_mod_tick): where the CC moves on a 0..127 bar. ENV sends BASE and up to
+ * 2 x DEPTH more as the envelope opens; LFO swings DEPTH either side of BASE; both held to 0..127. DEPTH 0 sends none */
+static void mo_pic_ccspan(const track_t *t, int lfo)
+{
+    int32_t base = t->p[lfo ? P_LBASE : P_EBASE], depth = t->p[lfo ? P_LDEPTH : P_EDEPTH], lo, hi, x0, x1;
+    char b[24], n[8];
+    lo = base + (((lfo ? 1 : 2) * depth * (lfo ? -32768 : 0)) >> 15);   /* (the ends as tm_mod_tick sends them: */
+    hi = base + (((lfo ? 1 : 2) * depth * 32767) >> 15);                  /*  its source at each end) */
+    if (lo > hi) { x0 = lo; lo = hi; hi = x0; }
+    lo = clamp(lo, 0, 127); hi = clamp(hi, 0, 127); base = clamp(base, 0, 127);
+#define CCX(v) (8 + (v) * 103 / 127)
+    mo_box(8, 70, 104, 8, MO_DIM);
+    if (depth) {
+        x0 = CCX(lo); x1 = CCX(hi);
+        mo_fill(x0, 72, x1 - x0 + 1, 4, MO_INK);
+        str_cpy(b, lfo ? "SWINGS " : "SENDS ", sizeof b);
+        fmt_int(n, lo); str_cpy(b + str_len(b), n, sizeof b - str_len(b));
+        str_cpy(b + str_len(b), " TO ", sizeof b - str_len(b));
+        fmt_int(n, hi); str_cpy(b + str_len(b), n, sizeof b - str_len(b));
+    } else str_cpy(b, "DEPTH 0: OFF", sizeof b);
+    mo_fill(CCX(base), 66, 1, 16, MO_INK);
+#undef CCX
+    mo_text(b, 60 - mo_tw(b) / 2, 56, depth ? MO_INK : MO_DIM);
+    mo_text("0", 8, 84, MO_DIM);
+    mo_textr("127", 112, 84, MO_DIM);
+}
+#endif
 static void mo_pic_loop(void)
 {
     uint32_t r;
@@ -3329,6 +3357,10 @@ static void mo_picture(void)
     }
 #endif
 #if TESSERA_MIDI_ONLY
+    if (pg->scope == SC_TRACK && pg->graph == GR_NONE && (pg->id[0] == P_ECC || pg->id[0] == P_LCC)) {
+        mo_pic_ccspan(t, pg->id[0] == P_LCC);           /* (ENV CC, LFO CC: the CC's range) */
+        return;
+    }
     if (pg->scope == SC_GLOBAL && pg->graph == GR_NONE && str_eq(pg->title, "LOOPBACK")) {
         mo_pic_loop();
         return;
