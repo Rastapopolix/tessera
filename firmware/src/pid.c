@@ -399,6 +399,7 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
 #endif
 #if TESSERA_MIDI_ONLY
     [TX_DL_NOTE] = PD("NOTE", F_DLNOTE, 0, 127, 0),
+    [TX_TPL] = PD("DEVICE", F_TPL, 0, 8, 0),
     [TX_DL_CH] = PE("CH", TX_N_CHBCH, 0),
 #endif
 #if TESS_DLANES
@@ -1449,6 +1450,12 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                     "bass out together. HIP-HOP: the beat and bass drop together at the end. DNB: drums "
                                     "out at the start, the bass drop at the end. GLO > MOVES, KNOB 3."),
 #endif
+#if TESSERA_MIDI_ONLY                                  /* (ids in order: pid_find's binary search) */
+    X_(TX_TPL, "DEVICE TEMPLATE", "The gear the track plays, from the device templates the web editor sends (up to 8, "
+                                  "from its library or an OXI or CSV file): its drum pads' notes and channels go into the "
+                                  "drum lanes (a pad left 0 keeps the lane's). The project keeps the name. NONE: none. "
+                                  "FX > PROGRAM."),
+#endif
 #undef FC_KEY_TEXT
 #undef QD_MOVE_TEXT
 #undef QD_EVERY_TEXT
@@ -1504,6 +1511,9 @@ _Static_assert(TXID_RT_PORT == TX_RT_PORT && TXID_RT_SPCH == TX_RT_SPCH && TXID_
                TXID_RT_BANKM == TX_RT_BANKM, "ROUTE, PROGRAM: their ids (params.c)");
 _Static_assert(TXID_MD_ACC == TX_MD_ACC && TXID_MD_SLIDE == TX_MD_SLIDE && TXID_MD_FINE == TX_MD_FINE &&
                TXID_MD_GATE == TX_MD_GATE, "MODULAR: its ids (params.c)");
+#if TESSERA_MIDI_ONLY
+_Static_assert(TXID_TPL == TX_TPL && TX_TPL == 0xFD, "PROGRAM's DEVICE: its id (params.c); ids are stored: never renumbered");
+#endif
 #endif
 #if TESS_ARP_X
 _Static_assert(TXID_AR_OCTM == TX_AR_OCTM && TXID_AR_LEN == TX_AR_LEN && TXID_AR_STEP == TX_AR_STEP &&

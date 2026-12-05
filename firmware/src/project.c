@@ -1007,6 +1007,9 @@ static void persist_boot(void)                    /* before settings_init / pane
         }
     }
     mlearn_load();
+#if TESSERA_MIDI_ONLY
+    tpl_cache_read();                               /* (the device templates' names and pads: tpl.c) */
+#endif
     {   /* projects: fill empty RAM slots from flash, so the slot list is right after power-on */
         uint32_t i;
         for (i = 0; i < 4u; i++)

@@ -3691,6 +3691,7 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
 #endif
 #if TESSERA_MIDI_ONLY
     case TX_ET_CELLA: case TX_ET_CELLB: case TX_ET_CELLC: return tessera.et_grid[x - TX_ET_CELLA] >> (2u * tr) & 3u;
+    case TX_TPL: return tpl_track(tr);
 #endif
 #if TESS_ARP_X
     case TX_AR_FAST: case TX_AR_OCTM: case TX_AR_RESTART: case TX_AR_SRC: case TX_AR_LEN:
@@ -3989,6 +3990,7 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
     }
 #endif
 #if TESSERA_MIDI_ONLY
+    case TX_TPL: tpl_track_set(tr, (uint32_t)tess_clampi(v, 0, 8)); return;   /* (tpl.c) */
     case TX_ET_CELLA: case TX_ET_CELLB: case TX_ET_CELLC: {   /* (ENTRIES' grid: two bits a track, AUTO..FADE) */
         uint32_t s = x - TX_ET_CELLA, sh = 2u * tr;
         tessera.et_grid[s] = (uint16_t)((tessera.et_grid[s] & ~(3u << sh)) | (uint32_t)tess_clampi(v, 0, 3) << sh);

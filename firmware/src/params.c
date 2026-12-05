@@ -555,6 +555,8 @@ enum { TMK_GENA = 120, TMK_GENB, TMK_GENC, TMK_GATE, TMK_XFADE, TMK_MAX = TMK_XF
 #define F_DXIN (F_ECHOMS + 8)            /* an extra pad's IN: OFF, else the note */
 #define F_CRSRC (F_ECHOMS + 8)           /* FX > CROW's SOURCE: a track, a mod or a division, as its MODE says (crow.c) */
 #define F_CRSLEW (F_ECHOMS + 9)          /* .. its SLEW: OFF, else SMOOTH's times */
+#define F_TPL (F_ECHOMS + 10)            /* PROGRAM's DEVICE: NONE, else a device template's name (tpl.c) */
+static const char *tpl_name(uint32_t k);  /* tpl.c: slot k's name, NUL padded to 8, all NUL empty */
 static uint32_t crow_src_kind(void);     /* crow.c: 0 none, 1 a track, 2 a mod, 3 a division */
 static const uint8_t TMK_ASG[4] = {P_HK1, P_HK2, P_HK3, P_HK4};
 static const uint8_t TMK_VAL[4] = {P_HV1, P_HV2, P_HV3, P_HV4};
@@ -604,6 +606,11 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #if TESSERA_MIDI_ONLY
     if (d->fmt == F_TMKNOB) {
         tmk_words(val, (uint32_t)v);
+        fmt_named = 1;
+        return;
+    }
+    if (d->fmt == F_TPL) {                             /* (a device template: its name, six letters of it) */
+        str_cpy(val, !v ? "NONE" : tpl_name((uint32_t)v - 1u)[0] ? tpl_name((uint32_t)v - 1u) : "--", 7);
         fmt_named = 1;
         return;
     }
@@ -863,6 +870,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #endif
 #if TESSERA_MIDI_ONLY
 #define TXID_CH_BASSCH 0xBFu                             /* (tessera.h, after this: TX_CH_BASSCH ..; pid.c checks) */
+#define TXID_TPL 0xFDu                                   /* (PROGRAM's DEVICE: TX_TPL) */
 #endif
 #if TESS_DLANES
 #define TXID_DL_NOTE 0xC2u                               /* (a drum lane's: TX_DL_NOTE ..) */
@@ -1087,8 +1095,9 @@ static const page_t PAGES[] = {
     {"CHANNELS", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CH_RR, TXID_CH_RRN, TXID_CH_BASSCH, 0xFF}},   /* (TX_* ids: midi_out.c mo_route) */
     {"ROUTE", FAM_GLO, SC_TMTX, GR_NONE, {TXID_RT_PORT, TXID_RT_SPLO, TXID_RT_SPHI, TXID_RT_SPCH}},   /* PORT, SPLIT; OCT-
                                                          * held: VEL AT, VEL CH (pid.c page_tx; midi_out.c mo_route) */
-    {"PROGRAM", FAM_GLO, SC_TMTX, GR_NONE, {TXID_RT_PROG, TXID_RT_BANKM, TXID_RT_BANKL, 0xFF}},   /* OCT- held: PROGRAM A,
-                                                         * B, C (midi_out.c mo_prog_tick, form_chain.c fc_pc_tick) */
+    {"PROGRAM", FAM_GLO, SC_TMTX, GR_NONE, {TXID_RT_PROG, TXID_RT_BANKM, TXID_RT_BANKL, TXID_TPL}},   /* OCT- held: PROGRAM A,
+                                                         * B, C (midi_out.c mo_prog_tick, form_chain.c fc_pc_tick);
+                                                         * DEVICE: the track's device template (tpl.c) */
     {"MODULAR", FAM_GLO, SC_TMTX, GR_NONE, {TXID_MD_ACC, TXID_MD_SLIDE, TXID_MD_FINE, TXID_MD_GATE}},   /* ACC CC, SLIDE CC,
                                                          * FINE (midi_out.c mo_mdcc, mo_centre) */
     {"CROW", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CR_OUT, TXID_CR_MODE, TXID_CR_SRC, TXID_CR_SLEW}},   /* crow's outputs (the

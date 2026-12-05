@@ -421,6 +421,11 @@ typedef struct {
     char             tname[TESSERA_TRACKS][TESS_TNAME_LEN];   /* each track's name (core.h TESS_TNAMES): NUL padded, not
                                                   * NUL ended at 8; all NUL unnamed. tess_tname, _set; TSP_TNAME */
 #endif
+#if TESSERA_MIDI_ONLY
+    char             tpl[TESSERA_TRACKS][8];     /* each track's device template (tpl.c; PROGRAM's TEMPLATE) by its name,
+                                                  * NUL padded; all NUL none. A name the device has no template of is
+                                                  * kept (saved again) and shows NONE. TSP_DTPL */
+#endif
     /* ENERGY (energy.c; the ENERGY page), the project's, not a track's: its slow tide and its rests */
     uint8_t          en_arc;                     /* 0..100: how far the tide swings, 0 off */
     uint8_t          en_rests;                   /* 0..100: how often the notes rest, 0 off */
@@ -837,6 +842,10 @@ enum {
     TX_MV_AMOUNT, TX_MV_STYLE,                      /* (TX_MV_STYLE: TESS_MV_STYLES of them, entries.c MV_RULES) */                      /* (0x2F9, 0x2FA: GLO > MOVES' generator, the project's: how many
                                                      * bars DRAW cuts, by which rules; tessera.mv_*, entries.c) */
 #endif
+#if TESSERA_MIDI_ONLY
+    TX_TPL = 0xFD,                                  /* (0x2FD: PROGRAM's TEMPLATE, the track's device template, 0 NONE or
+                                                     * the device's slot 1..8: tessera.tpl by name, tpl.c) */
+#endif
     TX_COUNT
 };
 _Static_assert(TX_TW_HOLD == 0x91 && TX_FC_KEYC == 0x93 && TX_SUB_SPLIT_HOW == 0x95 && TX_TW_FRHY == 0x97 &&
@@ -975,6 +984,15 @@ void tessera_chord_step(uint32_t tr, uint32_t k, int32_t d);
 void tessera_chord_sq(uint32_t tr, uint32_t k, uint32_t inv, int32_t d);   /* step k's type (inv 0) or inversion turned */
 #endif
 #endif   /* CHORD USER: a key's chord (0 full) */
+#if TESSERA_MIDI_ONLY
+/* the device templates (tpl.c, after this): a track's TEMPLATE (TX_TPL) */
+static int32_t tpl_track(uint32_t tr);                   /* 0 NONE, else the slot + 1 */
+static void tpl_track_set(uint32_t tr, uint32_t v);      /* .. turned to v: its name kept, its drum pads into the lanes */
+static const char *tpl_name(uint32_t k);                 /* slot k's name (NUL padded to 8), all NUL empty */
+static void tpl_tracks_loaded(void);                     /* a project loaded */
+static int tpl_name_fix(char *s, uint32_t n);            /* a name of at most n, upper-cased in place: 1 good */
+static void tpl_cache_read(void);                        /* the templates' names and pads into RAM (boot, a PUT) */
+#endif
 /* STEP EVOLVE (step_evolve.c): a STEP track's EVOLVE page evolves its written steps; they stay as written until kept */
 int tessera_step_on(uint32_t tr);                        /* a STEP track (no generator, no ARP): its EVOLVE page */
 const step_t *tessera_step_vary(track_t *t, const step_t *s, step_t *out);   /* seq.c: the step as it plays */

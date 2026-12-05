@@ -40,34 +40,36 @@ static int ed_tpl_put(const uint8_t *a, uint32_t na, tpl_t *t)   /* op 2's argum
 }
 static int ed_tpl_handle(uint32_t cmd, const uint8_t *a, uint32_t na)
 {
-    static tpl_t t;
     uint32_t op = na ? a[0] : 127u, k = na > 1u ? a[1] : 127u, rc = 0, i;
     if (cmd != ED_TEMPLATE) return 0;
     if (op == 0u) rc = na != 1u;
-    else if (op == 1u) rc = na != 2u || tpl_get(k, &t);
+    else if (op == 1u) rc = na != 2u || tpl_get(k, &tpl_buf);
     else if (op == 3u) rc = na != 2u || k >= TPL_SLOTS;
-    else if (op == 2u) rc = k >= TPL_SLOTS || !ed_tpl_put(a, na, &t);
+    else if (op == 2u) rc = k >= TPL_SLOTS || !ed_tpl_put(a, na, &tpl_buf);
     else rc = 1;
     if (!rc && (op == 2u || op == 3u))
-        rc = ed_flash_stop() ? 2u : (uint32_t)tpl_put(k, op == 2u ? &t : 0);
-    if (!rc && op >= 2u) ui.force = 1;
+        rc = ed_flash_stop() ? 2u : (uint32_t)tpl_put(k, op == 2u ? &tpl_buf : 0);
+    if (!rc && op >= 2u) {
+        tpl_cache_read();                          /* (the tracks' TEMPLATE: new names, pads) */
+        ui.force = 1;
+    }
     ed_b(op); ed_b(rc);
     if (rc) return 1;
     if (op == 0u) {
         ed_b(TPL_SLOTS); ed_b(TPL_PARAMS); ed_b(TPL_PADS);
         for (k = 0; k < TPL_SLOTS; k++) {
-            int got = !tpl_get(k, &t);
-            ed_b((uint32_t)got); ed_b(got ? t.n : 0u); ed_str(got ? t.name : "", TPL_NAME);
+            int got = !tpl_get(k, &tpl_buf);
+            ed_b((uint32_t)got); ed_b(got ? tpl_buf.n : 0u); ed_str(got ? tpl_buf.name : "", TPL_NAME);
         }
         return 1;
     }
     ed_b(k);
     if (op == 1u) {
-        ed_b(t.n); ed_str(t.name, TPL_NAME);
-        for (i = 0; i < TPL_PADS; i++) { ed_b(t.note[i]); ed_b(t.ch[i]); }
-        for (i = 0; i < t.n; i++) {
-            ed_str(t.p[i].name, TPL_PNAME);
-            ed_b(TPL_TYPE(t.p[i].msg)); ed_b(TPL_NUM(t.p[i].msg) >> 7); ed_b(TPL_NUM(t.p[i].msg) & 127u);
+        ed_b(tpl_buf.n); ed_str(tpl_buf.name, TPL_NAME);
+        for (i = 0; i < TPL_PADS; i++) { ed_b(tpl_buf.note[i]); ed_b(tpl_buf.ch[i]); }
+        for (i = 0; i < tpl_buf.n; i++) {
+            ed_str(tpl_buf.p[i].name, TPL_PNAME);
+            ed_b(TPL_TYPE(tpl_buf.p[i].msg)); ed_b(TPL_NUM(tpl_buf.p[i].msg) >> 7); ed_b(TPL_NUM(tpl_buf.p[i].msg) & 127u);
         }
     }
     return 1;

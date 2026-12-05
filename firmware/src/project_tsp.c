@@ -99,6 +99,11 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
                                                        * (8 tracks'), its bars of the phrase out; only when one is out.
                                                        * The FM-1 Synth build and older firmware skip it */
 #endif
+#if TESSERA_MIDI_ONLY
+       TSP_DTPL = 78,                                 /* each track's device template (tessera.tpl, tpl.c) by its name: 8
+                                                       * tracks' of 8 bytes; only when one has one. Its drum pads are the
+                                                       * lanes' (TSP_DLANE, TSP_DXTRA). Older firmware skips it */
+#endif
        TSP_PARTS };   /* (TSP_SUB: each track's SHAPE; none: EVEN;
                                               * TSP_MIDI: each track's MIDI OUT channel; none: AUTO; TSP_KEY: KEY LINK; none: OWN;
                                               * TSP_SEED: each track's SOURCE, then each one's KEEP; none: OFF, FREE;
@@ -258,6 +263,10 @@ _Static_assert(TSP_ARP == 64 && sizeof tessera.ar == 37u * TESSERA_TRACKS, "the 
 #endif
 #if TESS_CH_SQ
 _Static_assert(TSP_CHSQI == 62 && TESS_CH_SLEN * TESSERA_TRACKS <= 255u && CH_QMAX <= TESS_SQ_TYPE,
+               "the parts' numbers are stored: never renumbered");
+#endif
+#if TESSERA_MIDI_ONLY
+_Static_assert(TSP_DTPL == 78 && sizeof tessera.tpl == 8u * TESSERA_TRACKS && TESSERA_TRACKS == 8u,
                "the parts' numbers are stored: never renumbered");
 #endif
 #if TESS_TNAMES
@@ -757,6 +766,16 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
             tsp_begin(&w, TSP_TNAME, 1);
             tsp_bytes(&w, tessera.tname, sizeof tessera.tname);
             for (t = TESSERA_TRACKS * TESS_TNAME_LEN; t < TSP_TNAME_LEN; t++) tsp_byte(&w, 0);
+            tsp_end(&w);
+        }
+#endif
+#if TESSERA_MIDI_ONLY
+        for (t = 0; t < TESSERA_TRACKS && !tessera.tpl[t][0]; t++)
+            ;
+        if (t < TESSERA_TRACKS) {                       /* (the tracks' device templates: only when one has one; older
+                                                         * firmware skips it) */
+            tsp_begin(&w, TSP_DTPL, 1);
+            tsp_bytes(&w, tessera.tpl, sizeof tessera.tpl);
             tsp_end(&w);
         }
 #endif
@@ -1295,6 +1314,9 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_SCENEX, 255u, 255u, 0, sizeof tessera.sc_ex + 1u},   /* (any byte: each clamped as read) */
     {TSP_LFORM, 255u, 255u, 0, 4u},                 /* (any byte: each clamped as read) */
 #endif
+#if TESSERA_MIDI_ONLY
+    {TSP_DTPL, 255u, 255u, 0, sizeof tessera.tpl},  /* (any byte: tpl_name_fix drops a name it would not take) */
+#endif
 #if TESS_TNAMES
     {TSP_TNAME, 255u, 255u, 0, TSP_TNAME_LEN},      /* (any byte: tess_tname_set keeps the NAME screen's set) */
 #endif
@@ -1650,6 +1672,15 @@ static void tsp_restore(const uint8_t *raw)
         tessera.lf[LF_FCC] = (uint8_t)(p[1] < FCC_N ? p[1] : 0u);
         if (p[2] == 1u) tessera.pl_end = PL_END_NEXT;
     }
+#endif
+#if TESSERA_MIDI_ONLY
+    memset(tessera.tpl, 0, sizeof tessera.tpl);        /* (the tracks' device templates; none saved: none) */
+    if (tsp_seen.at[TSP_DTPL])
+        for (uint32_t k = 0; k < TESSERA_TRACKS; k++) {
+            memcpy(tessera.tpl[k], raw + tsp_seen.at[TSP_DTPL] + k * 8u, 8u);
+            if (!tpl_name_fix(tessera.tpl[k], 8u)) memset(tessera.tpl[k], 0, 8u);
+        }
+    tpl_tracks_loaded();
 #endif
 #if TESS_TNAMES
     memset(tessera.tname, 0, sizeof tessera.tname);    /* (the tracks' names; none saved: unnamed) */
