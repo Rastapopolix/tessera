@@ -1,7 +1,7 @@
 # The Tessera MIDI manual
 
 > **In short:** a second build of Tessera for driving other gear. It makes no sound of its own: every track goes out
-> over MIDI (USB, or the USB host with up to four devices, crow and a grid). In return it has 8 tracks, 32 mods, no
+> over MIDI (USB, or the USB host with up to four devices and crow). In return it has 8 tracks, 32 mods, no
 > voice limit, MIDI effects, routing, scenes and the modular extras. Choose it in the installer; choose Tessera Synth
 > (the standard build) to go back. It has its own version numbers; the projects open in both.
 
@@ -26,7 +26,7 @@ mods all work as the [Tessera Synth manual](MANUAL.md) describes. What it adds:
 - **32 mods** (16 in the standard build) and **no voice limit**: any track can send chords of up to six notes.
 - The 8-track features: the ATLAS genre banks, GEN LANE and RANGE, CHORD USER qualities, chord chops, FOLLOW KICK,
   ENTRIES across 8 tracks, DROP, and the LFO's SLOPE.
-- The MIDI effects, routing, scenes, drum lanes, crow and grid support below.
+- The MIDI effects, routing, scenes, drum lanes and crow support below.
 - **More long form**: scenes that follow the piece, fades as CCs, the dub FORMs, a set of projects played one after
   another, three mod sources that know where the piece is, and a dice for the whole form (below).
 
@@ -156,16 +156,12 @@ The long-form layers work as in the [Tessera Synth manual](MANUAL.md); Tessera M
 > **Try this:** store a sparse scene in A and a full one in B, set CHAIN's FORM to ABAC and SCENES FOLLOW to 2 BAR,
 > then roll the form on PIECE and let it play.
 
-## crow and a grid over the USB host
+## crow over the USB host
 
 - **monome crow** on the powered hub: **CROW** gives its four outputs each a job from a track (PITCH at 1 V per
   octave, GATE, TRIG, ENV, LFO, MOD, CLOCK or RESET) with SLEW; hold OCT- for RANGE, TRANSPOSE and the reference note.
   **CROW IN** takes crow's two inputs as CV (the mod sources CROW 1 and 2), GATE or CLOCK. Nothing goes to crow until
   you set an output, so its own script keeps playing until then.
-- **A 16x8 grid** that speaks monome's grid protocol (such as an OXI One started in its grid mode): with a drum track
-  selected it shows the lanes (a row a lane, a press turns a hit on or off); otherwise all 8 tracks, a row each. A
-  press on a row selects that track; on a step track it adds or takes away a note, and holding a note while pressing a
-  later pad on its row sets its length.
 
 ## Projects and going back
 

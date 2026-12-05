@@ -104,6 +104,11 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
                                                        * tracks' of 8 bytes; only when one has one. Its drum pads are the
                                                        * lanes' (TSP_DLANE, TSP_DXTRA). Older firmware skips it */
 #endif
+#if TESS_CH_RHY
+       TSP_CHRD = 79,                                 /* CHORD RHYTHM, a byte a track (tessera.chord[].rhy; START is the
+                                                       * record's ROT); only when one is not EVEN. Older firmware skips
+                                                       * it and plays EVEN */
+#endif
        TSP_PARTS };   /* (TSP_SUB: each track's SHAPE; none: EVEN;
                                               * TSP_MIDI: each track's MIDI OUT channel; none: AUTO; TSP_KEY: KEY LINK; none: OWN;
                                               * TSP_SEED: each track's SOURCE, then each one's KEEP; none: OFF, FREE;
@@ -219,6 +224,9 @@ _Static_assert(TSP_EGRID == 51 && sizeof tessera.et_grid == 6u, "the parts' numb
 _Static_assert(TSP_EPART == 75 && sizeof tessera.et_parts == 3u * TESSERA_TRACKS && TESSERA_TRACKS == 8u,
                "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_DUBX == 76, "the parts' numbers are stored: never renumbered");
+#if TESS_CH_RHY
+_Static_assert(TSP_CHRD == 79 && TSP_PARTS == 80, "the parts' numbers are stored: never renumbered (the highest last)");
+#endif
 _Static_assert(TSP_EBARS == 77 && sizeof tessera.et_bars == 2u * 3u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 #endif
 #if TESS_ATLAS_BANKS
@@ -937,6 +945,15 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
             tsp_end(&w);
         }
 #endif
+#if TESS_CH_RHY
+        for (t = 0; t < TESSERA_TRACKS; t++)           /* (CHORD RHYTHM: only when a track's is not EVEN) */
+            if (tessera.chord[t].rhy) {
+                tsp_begin(&w, TSP_CHRD, 1);
+                for (t = 0; t < TESSERA_TRACKS; t++) tsp_byte(&w, tessera.chord[t].rhy);
+                tsp_end(&w);
+                break;
+            }
+#endif
 #if TESS_CHOPS
         for (t = 0; t < TESSERA_TRACKS; t++)           /* (CHORD HIT's chops: only when a track has one) */
             if (tessera.chord[t].hit >= GEN_CH_DOUBLE) {
@@ -1269,6 +1286,9 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_EGRID, 255u, 0, 6u, 6u},
     {TSP_EPART, 255u, 0, 3u * TESSERA_TRACKS, 3u * TESSERA_TRACKS},
     {TSP_DUBX, 255u, 255u, 0, 4u},
+#if TESS_CH_RHY
+    {TSP_CHRD, 255u, 255u, 0, TESSERA_TRACKS},      /* (any byte: clamped as read) */
+#endif
     {TSP_EBARS, 255u, 0, 6u * TESSERA_TRACKS, 6u * TESSERA_TRACKS},                  /* (any byte: each clamped as read; the spares for later steps) */
 #endif
 #if TESS_ATLAS_BANKS
@@ -1745,6 +1765,12 @@ static void tsp_restore(const uint8_t *raw)
         tessera.mv_amount = (uint8_t)(!a ? 50u : a > 101u ? 100u : a - 1u);
         tessera.mv_style = (uint8_t)(st < TESS_MV_STYLES ? st : 0u);
     }
+#if TESS_CH_RHY
+    for (t = 0; t < TESSERA_TRACKS; t++) {             /* (CHORD RHYTHM; none saved: EVEN) */
+        uint32_t r = tsp_seen.at[TSP_CHRD] ? raw[tsp_seen.at[TSP_CHRD] + t] : 0u;
+        tessera.chord[t].rhy = (uint8_t)(r < GEN_CH_RHYS ? r : GEN_CH_EVEN);
+    }
+#endif
 #if TESS_ATLAS_BANKS
     for (t = 0; t < TESSERA_TRACKS; t++)               /* (ATLAS's BANKs; none saved: ALL) */
         tessera.grids[t].bank = tsp_seen.at[TSP_ABANK] ? raw[tsp_seen.at[TSP_ABANK] + t] : 0u;

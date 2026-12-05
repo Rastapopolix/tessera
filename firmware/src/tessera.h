@@ -843,6 +843,8 @@ enum {
                                                      * bars DRAW cuts, by which rules; tessera.mv_*, entries.c) */
 #endif
 #if TESSERA_MIDI_ONLY
+    TX_CH_START = 0xFB, TX_CH_RHY,                  /* (0x2FB, 0x2FC: CHORD START, the chord its progression begins on
+                                                     * (gen_chord_t.rot), and RHYTHM, the chords' lengths (TSP_CHRD)) */
     TX_TPL = 0xFD,                                  /* (0x2FD: PROGRAM's TEMPLATE, the track's device template, 0 NONE or
                                                      * the device's slot 1..8: tessera.tpl by name, tpl.c) */
 #endif
@@ -874,7 +876,8 @@ _Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD && TX_CH_BASSCH == 0xBF && 
                TX_DL_NOTE == 0xC2 && TX_DL_NUDGE == 0xCB && TX_ET_CELLA == 0xCC && TX_ET_CELLC == 0xCE &&
                TX_AR_FAST == 0xCF && TX_AR_GATE == 0xD8 && TX_RT_PORT == 0xD9 && TX_RT_PROGC == 0xE4 &&
                TX_CR_OUT == 0xE5 && TX_CR_IN2 == 0xED && TX_SC_A == 0xEF && TX_SC_X == 0xF1 && TX_MD_ACC == 0xF2 &&
-               TX_MD_FINE == 0xF4 && TX_MD_GATE == 0xF5 && TX_SC_FOLLOW == 0xF6 && TX_ET_FCC == 0xF7,
+               TX_MD_FINE == 0xF4 && TX_MD_GATE == 0xF5 && TX_SC_FOLLOW == 0xF6 && TX_ET_FCC == 0xF7 &&
+               TX_CH_START == 0xFB && TX_CH_RHY == 0xFC,
                "parameter ids are stored: never renumbered");
 /* the long-form extras (tessera.lf; TSP_LFORM): SCENES FOLLOW (scene.c), ENTRIES FADE CC (cord.c cord_mix_tick) */
 enum { LF_SCF, LF_FCC, LF_N = 4 };

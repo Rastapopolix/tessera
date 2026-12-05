@@ -1674,8 +1674,16 @@ static void mo_pic_chord(uint32_t tr)
         }
 #endif
         mo_chord_card(b, x, cw - 1, 55, on ? MO_BG : MO_INK);
+#if TESS_CH_RHY
+        if (on && song.playing && g->n) {               /* (RHYTHM: this chord's own length) */
+            uint32_t in, cl, bt = tess_steps_per_bar(&trk[tr]) / 4u;
+            gen_chord_slot(g, g->n - 1u, len, bt ? bt : 1u, &in, &cl);
+            mo_hl(x, 73, (cw - 1) * (int32_t)(in + 1u) / (int32_t)cl, MO_INK);
+        }
+#else
         if (on && song.playing && g->n)
             mo_hl(x, 73, (cw - 1) * (int32_t)((g->n - 1u) % len + 1u) / (int32_t)len, MO_INK);
+#endif
     }
     for (k = 0; k < 12u; k++) {
         int32_t x = 4 + (int32_t)k * 9, y = BLACK[k] ? 78 : 86;
@@ -2541,36 +2549,264 @@ static void mo_pic_midiin(void)
     }
 }
 #if TESSERA_MIDI_ONLY
-/* FX > LOOPBACK (midi_out.c lb_*): the notes' and the clock's time back, average and spread, and the spread of the
- * pulses' intervals, in ms to a tenth; nothing back yet: what to cable. Drawn, it keeps the measuring on */
 #if TESSERA_MIDI_ONLY
+/* MIDI's 0..127 as a bar, its box at y (8 px): lo..hi lit (lo > hi: none); keys: a tick under each C, C-1 and G9
+ * under its ends (ENV CC / LFO CC, PITCH, ROUTE) */
+#define M127X(v) (8 + (int32_t)(v) * 103 / 127)
+static void mo_bar127(int32_t y, int32_t lo, int32_t hi, int keys)
+{
+    int32_t c;
+    mo_box(8, y, 104, 8, MO_DIM);
+    if (lo <= hi) mo_fill(M127X(lo), y + 2, M127X(hi) - M127X(lo) + 1, 4, MO_INK);
+    if (!keys) return;
+    for (c = 0; c <= 120; c += 12) mo_fill(M127X(c), y + 9, 1, 2, MO_DIM);
+    mo_text("C-1", 8, y + 16, MO_DIM);
+    mo_textr("G9", 112, y + 16, MO_DIM);
+}
 /* ENV CC / LFO CC (Tessera MIDI, midi_out.c tm_mod_tick): where the CC moves on a 0..127 bar. ENV sends BASE and up to
  * 2 x DEPTH more as the envelope opens; LFO swings DEPTH either side of BASE; both held to 0..127. DEPTH 0 sends none */
 static void mo_pic_ccspan(const track_t *t, int lfo)
 {
-    int32_t base = t->p[lfo ? P_LBASE : P_EBASE], depth = t->p[lfo ? P_LDEPTH : P_EDEPTH], lo, hi, x0, x1;
+    int32_t base = t->p[lfo ? P_LBASE : P_EBASE], depth = t->p[lfo ? P_LDEPTH : P_EDEPTH], lo, hi, x0;
     char b[24], n[8];
     lo = base + (((lfo ? 1 : 2) * depth * (lfo ? -32768 : 0)) >> 15);   /* (the ends as tm_mod_tick sends them: */
     hi = base + (((lfo ? 1 : 2) * depth * 32767) >> 15);                  /*  its source at each end) */
     if (lo > hi) { x0 = lo; lo = hi; hi = x0; }
     lo = clamp(lo, 0, 127); hi = clamp(hi, 0, 127); base = clamp(base, 0, 127);
-#define CCX(v) (8 + (v) * 103 / 127)
-    mo_box(8, 70, 104, 8, MO_DIM);
+    mo_bar127(70, depth ? lo : 1, depth ? hi : 0, 0);
     if (depth) {
-        x0 = CCX(lo); x1 = CCX(hi);
-        mo_fill(x0, 72, x1 - x0 + 1, 4, MO_INK);
         str_cpy(b, lfo ? "SWINGS " : "SENDS ", sizeof b);
         fmt_int(n, lo); str_cpy(b + str_len(b), n, sizeof b - str_len(b));
         str_cpy(b + str_len(b), " TO ", sizeof b - str_len(b));
         fmt_int(n, hi); str_cpy(b + str_len(b), n, sizeof b - str_len(b));
     } else str_cpy(b, "DEPTH 0: OFF", sizeof b);
-    mo_fill(CCX(base), 66, 1, 16, MO_INK);
-#undef CCX
+    mo_fill(M127X(base), 66, 1, 16, MO_INK);
     mo_text(b, 60 - mo_tw(b) / 2, 56, depth ? MO_INK : MO_DIM);
     mo_text("0", 8, 84, MO_DIM);
     mo_textr("127", 112, 84, MO_DIM);
 }
 #endif
+#if TESSERA_MIDI_ONLY
+/* the FX pages' pictures (VELOCITY ..): what each shows, in words, drawn with it and said by the reader as the page
+ * opens and as a knob turns (ui_speak.c sp_screen, sp_knob); 0: the page has none */
+static void mo_cat(char *b, uint32_t size, const char *s) { str_cpy(b + str_len(b), s, size - str_len(b)); }
+static void mo_catn(char *b, uint32_t size, int32_t v) { char n[12]; fmt_int(n, v); mo_cat(b, size, n); }
+static int32_t tm_pic_vin(const track_t *t) { return t->p[P_MVEL] > 0 ? t->p[P_MVEL] : 64; }   /* (FEEL's VEL: all) */
+/* ECHO (midi_out.c mfx_on_at): repeat i of a note of middle velocity (VELOCITY's, as tm_pic_vin) and middle C, its
+ * velocity and semitones on (i 0: the note); returns how many repeats are sent, i < 0: *v the last one's */
+static int32_t tm_pic_echo(const track_t *t, int32_t i, int32_t *v)
+{
+    int32_t r = clamp(t->p[P_MECHO], 0, 8), fade = clamp(t->p[P_MEFADE], 0, 100), k, n = 60;
+    *v = mfx_vel(t, tm_pic_vin(t));
+    for (k = 1; k <= r && k != i + 1; k++) {
+        int32_t w = *v * (100 - fade) / 100;
+        if (w < 1 || n + t->p[P_MEPIT] < 0 || n + t->p[P_MEPIT] > 127) break;
+        *v = w; n += t->p[P_MEPIT];
+    }
+    return i < 0 ? k - 1 : n - 60;
+}
+/* ROUTE (midi_out.c, tessera.rt): line 0, the SPLIT's notes and their channel; line 1, the rest's (the track's) */
+static void tm_route_words(const track_t *t, uint32_t line, char *b, uint32_t size)
+{
+    const tess_rt_t *r = &tessera.rt[song.sel % TESSERA_TRACKS];
+    uint32_t ch = midi_out_channel(t);
+    b[0] = 0;
+    if (!line) {
+        if (!r->sp_ch) { mo_cat(b, size, "NO SPLIT"); return; }
+        if (r->sp_lo > 127u - r->sp_hi) { mo_cat(b, size, "SPLIT EMPTY"); return; }
+        mfx_note_cat(b, size, r->sp_lo);
+        mo_cat(b, size, "..");
+        mfx_note_cat(b, size, 127 - r->sp_hi);
+        mo_cat(b, size, ": CH");
+        mo_catn(b, size, r->sp_ch);
+        return;
+    }
+    mo_cat(b, size, r->sp_ch && r->sp_lo <= 127u - r->sp_hi ? "THE REST: " : "ALL: ");
+    if (ch == MIDI_OUT_NONE) mo_cat(b, size, "MIDI OFF");
+    else { mo_cat(b, size, "CH"); mo_catn(b, size, (int32_t)ch + 1); }
+}
+static int tm_pic_words(char *b, uint32_t size)
+{
+    const page_t *p = cur_page();
+    const track_t *t = TSEL;
+    b[0] = 0;
+    if (p->scope == SC_TMTX && p->graph == GR_NONE && p->id[0] == TXID_RT_PORT) {   /* ROUTE: the SPLIT, the rest */
+        tm_route_words(t, 0, b, size);
+        mo_cat(b, size, ", ");
+        tm_route_words(t, 1, b + str_len(b), size - str_len(b));
+        return 1;
+    }
+    if (p->scope != SC_TRACK || p->graph != GR_NONE) return 0;
+    if (p->id[0] == P_MVMIN) {                          /* VELOCITY: where a middle note lands (FEEL's VEL: every note) */
+        mo_cat(b, size, t->p[P_MVEL] > 0 ? "VEL " : "IN ");
+        mo_catn(b, size, tm_pic_vin(t));
+        mo_cat(b, size, " OUT ");
+        mo_catn(b, size, mfx_vel(t, tm_pic_vin(t)));
+        return 1;
+    }
+    if (p->id[0] == P_MECHO) {                          /* ECHO: the repeats heard, the last one's velocity */
+        int32_t v, n = tm_pic_echo(t, -1, &v);
+        if (!n) { mo_cat(b, size, "ECHO OFF"); return 1; }
+        mo_catn(b, size, n);
+        mo_cat(b, size, n == 1 ? " REPEAT, LAST " : " REPEATS, LAST ");
+        mo_catn(b, size, v);
+        return 1;
+    }
+    return 0;
+}
+/* VELOCITY (midi_out.c mfx_vel): the curve, the velocity in along, out up, as sent; a dot where a middle 64 (or FEEL's
+ * VEL, every note's) goes out, its numbers beside */
+static void mo_pic_vel(const track_t *t)
+{
+    int32_t c, x, y, px = 0, py = 0, v = tm_pic_vin(t);
+    char b[24], *o;
+#define VLY(v) (102 - ((v) - 1) * 47 / 126)
+    mo_box(8, 54, 50, 50, MO_DIM);
+    for (c = 0; c < 48; c++) {
+        x = 9 + c;
+        y = VLY(mfx_vel(t, 1 + c * 126 / 47));
+        if (c) mo_line(px, py, x, y, MO_INK);
+        px = x; py = y;
+    }
+    x = 9 + (v - 1) * 47 / 126;
+    y = VLY(mfx_vel(t, v));
+#undef VLY
+    mo_fill(x, y + 2, 1, 103 - y - 2, MO_DIM);
+    mo_fill(x - 1, y - 1, 3, 3, MO_INK);
+    tm_pic_words(b, sizeof b);
+    for (o = b; *o && !(o[0] == ' ' && o[1] == 'O'); o++)
+        ;
+    if (*o) *o++ = 0;                                   /* (two lines: IN n, OUT n) */
+    mo_text(b, 66, 66, MO_INK);
+    mo_text(o, 66, 78, MO_INK);
+}
+/* ECHO: the note and its repeats as dots along a time line, as big as loud (FADE), up or down by PITCH, TIME apart
+ * (a beat 24 px; squeezed to fit 8), the sentence over them */
+static void mo_pic_echo(const track_t *t)
+{
+    static const uint8_t T24[8] = {3, 4, 6, 8, 9, 12, 18, 24};   /* (midi_out.c mfx_on_at's TIME24, MFX_MS) */
+    static const uint16_t MS[12] = {10, 20, 30, 40, 50, 75, 100, 150, 200, 300, 400, 500};
+    int32_t ti = clamp(t->p[P_METIME], 0, 19), v, i, n = tm_pic_echo(t, -1, &v), dx, x, y, d, top;
+    uint32_t bs = beat_samples();
+    char b[24];
+    dx = ti < 8 ? T24[ti] : bs ? (int32_t)(mfx_ms(MS[ti - 8]) * 24u / bs) : 24;
+    if (n && dx * n > 100) dx = 100 / n;
+    if (dx < 2) dx = 2;
+    top = tm_pic_echo(t, n, &v);                        /* (the last one's semitones: up to 16 px either way) */
+    if (top < 0) top = -top;
+    if (top < 16) top = 16;
+    mo_fill(8, 100, 104, 1, MO_DIM);
+    for (i = 0; i <= n; i++) {
+        d = tm_pic_echo(t, i, &v);
+        x = 10 + i * dx;
+        y = 80 - d * 16 / top;
+        d = 2 + v * 5 / 127;                            /* (2..7 px across) */
+        mo_fill(x, 98, 1, 2, MO_DIM);
+        mo_fill(x - d / 2, y - d / 2, d, d, MO_INK);
+    }
+    tm_pic_words(b, sizeof b);
+    mo_text(b, 60 - mo_tw(b) / 2, 54, n ? MO_INK : MO_DIM);
+}
+/* ROUTE (FX): SPLIT's notes (as played) lit on MIDI's 0..127, their channel over it, the track's for the rest under */
+static void mo_pic_route(const track_t *t)
+{
+    const tess_rt_t *r = &tessera.rt[song.sel % TESSERA_TRACKS];
+    char b[24];
+    mo_bar127(70, r->sp_ch ? r->sp_lo : 1, r->sp_ch ? 127 - r->sp_hi : 0, 1);
+    tm_route_words(t, 0, b, sizeof b);
+    mo_text(b, 60 - mo_tw(b) / 2, 54, r->sp_ch ? MO_INK : MO_DIM);
+    tm_route_words(t, 1, b, sizeof b);
+    mo_text(b, 60 - mo_tw(b) / 2, 98, MO_INK);
+}
+#endif
+/* FEEL (midi_out.c mfx_tick, mfx_on): a four-note chord, low note at the bottom, each start where STRUM, DIR and STRUM
+ * CURVE put it (RANDOM: one order of many), a line on while it holds; HUMAN: dim after each start, how late it may
+ * come. The time line fits the spread; the words give it in ms */
+static void mo_pic_feel(const track_t *t)
+{
+    static const uint8_t RND[4] = {2, 0, 3, 1};         /* (RANDOM: the note started i-th, 0 the lowest) */
+    int32_t hm = clamp(t->p[P_MHUMAN], 0, 100) * 20 / 100 * 10, end, i, n, x, y, dir = clamp(t->p[P_MSDIR], 0, 2);
+    char b[24];
+    end = (mfx_strum_at10(t, 3) + hm) * 5 / 4;           /* (room after the last start: it holds too) */
+    if (end < 10) end = 10;
+#define FLX(v) (10 + (v) * 90 / end)
+    for (i = 0; i < 4; i++) {
+        n = dir == 0 ? i : dir == 1 ? 3 - i : RND[i];
+        y = 86 - n * 8;
+        x = FLX(mfx_strum_at10(t, (uint32_t)i));
+        if (hm) mo_fill(x, y + 1, FLX(mfx_strum_at10(t, (uint32_t)i) + hm) - x + 1, 3, MO_DIM);
+        mo_fill(x, y, 2, 5, MO_INK);
+        mo_fill(x + 2, y + 2, 110 - x, 1, MO_INK);
+    }
+#undef FLX
+    mo_fill(10, 94, 101, 1, MO_DIM);
+    mfx_feel_words(t, 0, b, sizeof b);
+    mo_text(b, 60 - mo_tw(b) / 2, 52, MO_INK);
+    mfx_feel_words(t, 1, b, sizeof b);
+    mo_text(b, 60 - mo_tw(b) / 2, 98, MO_DIM);
+}
+/* NUDGE (midi_out.c mo_lead): the beat, dim, and the track's notes as a bar NUDGE away from it, -20..20 ms */
+static void mo_pic_nudge(const track_t *t)
+{
+    int32_t n = clamp(t->p[P_MNUDGE], -20, 20), v;
+    char b[24];
+    mo_fill(10, 80, 101, 1, MO_DIM);
+    for (v = -20; v <= 20; v += 5) mo_fill(60 + v * 5 / 2, 78, 1, 5, MO_DIM);
+    mo_fill(60, 70, 1, 21, MO_DIM);
+    mo_fill(59 + n * 5 / 2, 72, 3, 17, MO_INK);
+    mo_text("EARLY", 10, 62, MO_DIM);
+    mo_textr("LATE", 111, 62, MO_DIM);
+    mfx_nudge_words(t, 0, b, sizeof b);
+    mo_text(b, 60 - mo_tw(b) / 2, 52, MO_INK);
+    mfx_nudge_words(t, 1, b, sizeof b);
+    mo_text(b, 60 - mo_tw(b) / 2, 96, MO_DIM);
+}
+/* PITCH (midi_out.c mfx_on, mfx_range): MIDI's notes 0..127 as a bar, C's ticked, LOW..HIGH lit (where notes fold
+ * to); middle C as it goes out, tall, and its DOUBLE beside it. A drum track: its words only */
+static void mo_pic_pitch(const track_t *t)
+{
+    int32_t f = (int32_t)mfx_range(t, 60u), d = t->p[P_MDBL], lo = clamp(t->p[P_MRLO], 0, 127), hi = clamp(t->p[P_MRHI], 0, 127);
+    char b[24];
+    mfx_pitch_words(t, 0, b, sizeof b);
+    mo_text(b, 60 - mo_tw(b) / 2, 52, MO_INK);
+    if (drum_track(t)) return;
+    mo_bar127(70, lo, hi, 1);
+    f = clamp(f, 0, 127);
+    mo_fill(M127X(f) - 1, 64, 3, 20, MO_INK);
+    if (d && f + d >= 0 && f + d <= 127) mo_fill(M127X(f + d), 66, 1, 16, MO_INK);
+    mfx_pitch_words(t, 1, b, sizeof b);
+    mo_text(b, 60 - mo_tw(b) / 2, 98, MO_DIM);
+}
+/* SCENES (scene.c): the crossfader, A's number at its left end, B's at its right, the thumb at XFADE; FOLLOW gliding
+ * (FORM, n BAR): a mark over where to. Under it each track's LEVEL: a tick at scene A's (left edge), at B's (right),
+ * the fill to the LEVEL now, so XFADE turned slides every track between its marks. The selected track's number lit */
+static int32_t scf_target(void);                        /* (scene.c) */
+static void mo_pic_scenes(void)
+{
+    uint32_t a = tessera.sc_a % TESS_SC_N, b = (tessera.sc_b ^ 1u) % TESS_SC_N, tr;
+    int32_t x0, v, to = scf_target();
+    char n[4];
+#define SXX(v) (14 + (int32_t)(v) * 91 / 127)
+#define SCY(v) (96 - (int32_t)(v) * 28 / 127)
+    mo_fill(14, 60, 92, 1, MO_DIM);
+    fmt_int(n, (int32_t)a + 1); mo_textr(n, 11, 57, MO_INK);
+    fmt_int(n, (int32_t)b + 1); mo_text(n, 109, 57, MO_INK);
+    if (to >= 0 && to != tessera.sc_x) { mo_fill(SXX(to) - 2, 52, 5, 1, MO_INK); mo_fill(SXX(to) - 1, 53, 3, 1, MO_INK); mo_fill(SXX(to), 54, 1, 1, MO_INK); }
+    mo_fill(SXX(tessera.sc_x) - 1, 56, 3, 9, MO_INK);
+    for (tr = 0; tr < TESSERA_TRACKS; tr++) {
+        x0 = 14 + (int32_t)tr * 12;
+        v = clamp(trk[tr].p[P_LEVEL], 0, 127);
+        mo_fill(x0 + 2, 68, 3, 29, MO_DIM);
+        mo_fill(x0 + 2, SCY(v), 3, 97 - SCY(v), MO_INK);
+        mo_fill(x0, SCY(tessera.sc_xset >> a & 1u ? tessera.sc_ex[a][tr][0] : v), 2, 1, MO_INK);
+        mo_fill(x0 + 5, SCY(tessera.sc_xset >> b & 1u ? tessera.sc_ex[b][tr][0] : v), 2, 1, MO_INK);
+        fmt_int(n, (int32_t)tr + 1); mo_text(n, x0 + 1, 100, tr == song.sel ? MO_INK : MO_DIM);
+    }
+#undef SXX
+#undef SCY
+}
+/* FX > LOOPBACK (midi_out.c lb_*): the notes' and the clock's time back, average and spread, and the spread of the
+ * pulses' intervals, in ms to a tenth; nothing back yet: what to cable. Drawn, it keeps the measuring on */
 static void mo_pic_loop(void)
 {
     uint32_t r;
@@ -3357,8 +3593,30 @@ static void mo_picture(void)
     }
 #endif
 #if TESSERA_MIDI_ONLY
+    if (pg->scope == SC_TMTX && pg->graph == GR_NONE && pg->id[0] == TXID_RT_PORT) {
+        mo_pic_route(t);                                /* (ROUTE: the SPLIT) */
+        return;
+    }
+    if (pg->scope == SC_TRACK && pg->graph == GR_NONE && pg->id[0] == P_MECHO) {
+        mo_pic_echo(t);                                 /* (ECHO: the repeats) */
+        return;
+    }
+    if (pg->scope == SC_TRACK && pg->graph == GR_NONE && pg->id[0] == P_MVMIN) {
+        mo_pic_vel(t);                                  /* (VELOCITY: the curve) */
+        return;
+    }
     if (pg->scope == SC_TRACK && pg->graph == GR_NONE && (pg->id[0] == P_ECC || pg->id[0] == P_LCC)) {
         mo_pic_ccspan(t, pg->id[0] == P_LCC);           /* (ENV CC, LFO CC: the CC's range) */
+        return;
+    }
+    if (pg->scope == SC_TRACK && pg->graph == GR_NONE && (pg->id[0] == P_MSTRUM || pg->id[0] == P_MNUDGE || pg->id[0] == P_MDBL)) {
+        if (pg->id[0] == P_MSTRUM) mo_pic_feel(t);      /* (FEEL, NUDGE, PITCH) */
+        else if (pg->id[0] == P_MNUDGE) mo_pic_nudge(t);
+        else mo_pic_pitch(t);
+        return;
+    }
+    if (pg->scope == SC_TMTX && pg->graph == GR_NONE && str_eq(pg->title, "SCENES")) {
+        mo_pic_scenes();
         return;
     }
     if (pg->scope == SC_GLOBAL && pg->graph == GR_NONE && str_eq(pg->title, "LOOPBACK")) {

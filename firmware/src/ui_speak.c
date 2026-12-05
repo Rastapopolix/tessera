@@ -372,6 +372,19 @@ static int sp_knob(uint32_t k, char *b, uint32_t size)
 #if TESSERA_MIDI_ONLY
     if (!ui.home && tm_master_col(cur_page()->graph, k & 3u))   /* (MASTER KNOB's value) */
         sp_cat(b, size, "MASTER");
+    if (!ui.home && sp.turned == (k & 3u) + 1u && cur_page()->scope == SC_TMTX && cur_page()->id[k & 3u] == TXID_SC_X) {
+        str_cpy(b + str_len(b), ", A", size - str_len(b));   /* (SCENES' picture: XFADE n, A a, B b) */
+        sp_num(b, size, (int32_t)(tessera.sc_a % TESS_SC_N) + 1);
+        str_cpy(b + str_len(b), ", B", size - str_len(b));
+        sp_num(b, size, (int32_t)((tessera.sc_b ^ 1u) % TESS_SC_N) + 1);
+    }
+    if (!ui.home && sp.turned == (k & 3u) + 1u) {     /* (an FX page's picture: what it shows now, ui_mono.c) */
+        char w[40];
+        if (tm_pic_words(w, sizeof w)) {
+            str_cpy(b + str_len(b), ", ", size - str_len(b));
+            str_cpy(b + str_len(b), w, size - str_len(b));
+        }
+    }
 #endif
     return 1;
 }
@@ -638,6 +651,18 @@ static void sp_screen(void)
             sp_add(k ? ", " : ". ");
             sp_add(LB_ROW[lb.n[0] || lb.n[1] ? k : 5u + k]);
             if ((lb.n[0] || lb.n[1]) && lb_val(k, b, sizeof b)) { sp_add(" "); sp_add(b); }
+        }
+    if (!ui.home && tm_pic_words(b, sizeof b)) {     /* (an FX page's picture, ui_mono.c) */
+        sp_add(". ");
+        sp_add(b);
+    }
+    if (!ui.home && cur_page()->scope == SC_TRACK && cur_page()->graph == GR_NONE &&
+        (cur_page()->id[0] == P_MSTRUM || cur_page()->id[0] == P_MNUDGE || cur_page()->id[0] == P_MDBL))   /* (FEEL's,
+                                                         * NUDGE's, PITCH's picture: its words) */
+        for (k = 0; k < 2u; k++) {
+            (cur_page()->id[0] == P_MSTRUM ? mfx_feel_words : cur_page()->id[0] == P_MNUDGE ? mfx_nudge_words :
+                                             mfx_pitch_words)(&trk[song.sel], k, b, sizeof b);
+            if (b[0]) { sp_add(k ? ", " : ". "); sp_add(b); }
         }
     if (!ui.home && cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "MONITOR")) {   /* (the newest, as it
                                                          * opens; none: waiting) */

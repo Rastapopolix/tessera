@@ -3807,6 +3807,10 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
     case TX_CH_BARS: return tessera.chord[tr].bars;
     case TX_CH_HIT: return tessera.chord[tr].hit;
     case TX_CH_OCT: return tessera.chord[tr].oct;
+#if TESS_CH_RHY
+    case TX_CH_START: return tessera.chord[tr].rot;
+    case TX_CH_RHY: return tessera.chord[tr].rhy;
+#endif
     }
     return 0;
 }
@@ -4198,6 +4202,10 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
     case TX_CH_BARS: tessera.chord[tr].bars = (uint8_t)tess_clampi(v, 0, GEN_CH_BARS - 1); return;
     case TX_CH_HIT: tessera.chord[tr].hit = (uint8_t)tess_clampi(v, 0, (int32_t)GEN_CH_HITS - 1); return;
     case TX_CH_OCT: tessera.chord[tr].oct = (int8_t)tess_clampi(v, -2, 2); return;
+#if TESS_CH_RHY
+    case TX_CH_START: tessera.chord[tr].rot = (uint8_t)tess_clampi(v, 0, 7); return;
+    case TX_CH_RHY: tessera.chord[tr].rhy = (uint8_t)tess_clampi(v, 0, GEN_CH_RHYS - 1); return;
+#endif
     default:
         return;
     }
