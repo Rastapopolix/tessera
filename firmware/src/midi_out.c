@@ -346,6 +346,42 @@ static uint16_t mfx_late_ms(uint32_t late) { late = (late * 10u + 440u) / 441u; 
 static uint32_t mfx_strum(int32_t v)                    /* STRUM: 0 off, else GLIDE's curve (F_TIME), as samples */
 { return v > 0 ? time_ms_x10((uint32_t)clamp(v, 1, 84)) * 441u / 100u : 0u; }
 
+#if TESSERA_MIDI_ONLY
+/* FEEL's and NUDGE's pictures and their words (ui_mono.c mo_pic_feel / mo_pic_nudge, ui_speak.c sp_screen). Note i of a
+ * four-note chord starts this long after the first, tenths of a ms, as mfx_tick spreads it (STRUM, STRUM CURVE) */
+static int32_t mfx_strum_at10(const track_t *t, uint32_t i)
+{
+    int32_t g = t->p[P_MSTRUM] > 0 ? (int32_t)time_ms_x10((uint32_t)clamp(t->p[P_MSTRUM], 1, 84)) : 0;
+    return (int32_t)i * g + (clamp(t->p[P_MSCURVE], 27, 227) - 127) * (int32_t)i * ((int32_t)i - 3) * g / 300;
+}
+static void mfx_ms_cat(char *b, uint32_t size, int32_t ms, const char *after)   /* "120MS LATE" (words.tsv #MS) */
+{
+    fmt_int(b + str_len(b), ms);
+    str_cpy(b + str_len(b), "MS", size - str_len(b));
+    str_cpy(b + str_len(b), after, size - str_len(b));
+}
+/* line 0: how a chord's notes start ("UP OVER 132MS", "ALL AT ONCE"); line 1: HUMAN's lateness, "" with none (mfx_on:
+ * up to HUMAN % of 20 ms late, and as much velocity either way) */
+static void mfx_feel_words(const track_t *t, uint32_t line, char *b, uint32_t size)
+{
+    static const char *const DIR[3] = {"UP OVER ", "DOWN OVER ", "RANDOM, "};
+    int32_t h = clamp(t->p[P_MHUMAN], 0, 100) * 20 / 100;
+    b[0] = 0;
+    if (line) { if (h) { str_cpy(b, "UP TO ", size); mfx_ms_cat(b, size, h, " LATE"); } return; }
+    if (t->p[P_MSTRUM] <= 0) { str_cpy(b, "ALL AT ONCE", size); return; }
+    str_cpy(b, DIR[clamp(t->p[P_MSDIR], 0, 2)], size);
+    mfx_ms_cat(b, size, (mfx_strum_at10(t, 3) + 5) / 10, "");
+}
+/* line 0: where NUDGE puts the track's notes against the beat; line 1: below 0, the others wait instead (mo_delay_now) */
+static void mfx_nudge_words(const track_t *t, uint32_t line, char *b, uint32_t size)
+{
+    int32_t n = clamp(t->p[P_MNUDGE], -20, 20);
+    b[0] = 0;
+    if (line) { if (n < 0) str_cpy(b, "THE OTHERS WAIT", size); return; }
+    if (!n) str_cpy(b, "ON THE BEAT", size);
+    else mfx_ms_cat(b, size, n < 0 ? -n : n, n < 0 ? " EARLY" : " LATE");
+}
+#endif
 static void mfx_put(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel, uint32_t late)
 {
     uint32_t i, j;
