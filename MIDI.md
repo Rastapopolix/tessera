@@ -61,7 +61,12 @@ AUDIO CLICK.
 | TIMING SHAPE | Two more: **SWELL** and **FADE** space a ratchet's hits evenly, each one louder (from 30 % of the step's velocity) or softer (down to 30 %): rolls that build or die away |
 
 **HOME KNOBS** (EDIT, the second page): each of HOME's four knobs sends a CC, plays one of the track's own controls (GEN A to C, GATE)
-or turns the scenes' **XFADE**. **MENU > MASTER KNOB** plays ENERGY or a MACRO. **MIDI PANIC**: hold STOP, or GLO +
+or turns the scenes' **XFADE**. **MENU > MASTER KNOB** plays ENERGY, a MACRO, **USB VOL** (the device's USB VOLUME:
+the level of the computer's or iPad's audio through the FM-1, which iPadOS and macOS give no control for; saved once the
+knob rests) or **XFADE** (SCENES' crossfade, A to B). It never jumps: after power-on, a project load, another
+destination or the value changed elsewhere, it takes over only once turned past the value, and until then shows the value
+and which way to turn. HOME shows a small M while the value is away from its neutral (0; USB VOL 50 %); hold OCT- on HOME
+and turn MASTER to put it back there. **MIDI PANIC**: hold STOP, or GLO +
 PLAY while stopped. On STOP every note ends, then All Notes Off.
 
 ## FX: the MIDI effects and the routing

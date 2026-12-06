@@ -674,24 +674,35 @@ static void ui_message(const char *s) { ui_say(s, ""); }
 
 #if TESSERA_MIDI_ONLY
 /* Tessera MIDI's MASTER knob (no sound to turn up: main.c reads the pot). MENU > MASTER KNOB picks what it plays: OFF
- * (nothing moves unasked), ENERGY (the project's ENERGY LEVEL) or one of PERF's MACROs. The value is the project's,
- * not the pot's: after power-on, another destination, or the value changing elsewhere (its page, a project load, an
- * undo, the editor) the knob picks it up only once it passes it; until then a turn names the value and the way to it.
- * On HOME, OCT- held and MASTER turned puts the value back to 0 (picked up again from there). While MASTER KNOB is on,
- * HOME's OCT- therefore moves the octave when let go, and not at all after such a turn (ui_input.c).
- * A device setting, in the favorites (row 8 byte 24: MASTER_TAG | 1.. , any other byte OFF) */
-enum { TMM_OFF, TMM_ENERGY, TMM_MACRO1, TMM_N = TMM_MACRO1 + 4 };
+ * (nothing moves unasked), ENERGY (the project's ENERGY LEVEL), one of PERF's MACROs, USB VOL (the device's USB
+ * VOLUME: the computer's audio through the FM-1, which iPadOS and macOS give no control for, #1121) or XFADE (SCENES'
+ * crossfade A to B). The value is the project's or the device's, not the pot's: after power-on, another destination,
+ * or the value changing elsewhere (its page or MENU row, a project load, an undo, the editor, SCENES' FOLLOW) the knob
+ * picks it up only once it passes it; until then a turn names the value and the way to it. On HOME, OCT- held and
+ * MASTER turned puts the value back to its neutral (0; USB VOL its default, 50 %), picked up again from there. While
+ * MASTER KNOB is on, HOME's OCT- therefore moves the octave when let go, and not at all after such a turn (ui_input.c).
+ * USB VOL is saved with the settings once the knob has rested TMM_REST ms: one flash write a gesture, not a step.
+ * A device setting, in the favorites (row 8 byte 24: MASTER_TAG | 1.. , any other byte OFF: older firmware reads
+ * USB VOL and XFADE, appended, as OFF) */
+enum { TMM_OFF, TMM_ENERGY, TMM_MACRO1, TMM_USBVOL = TMM_MACRO1 + 4, TMM_XFADE, TMM_N };
 #define MASTER_SAVED (favorites.factory[8][24])
 #define MASTER_TAG 0xC8u
 #define TMM_MOVE 4u                                     /* the pot's steps (of ~1023) it moves before it counts */
-#define TMM_RESET 24u                                   /* .. with OCT- held, before the value goes to 0 */
-static const char *const TMM_NAME[TMM_N] = {"OFF", "ENERGY", "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4"};
+#define TMM_RESET 24u                                   /* .. with OCT- held, before the value goes to neutral */
+#define TMM_REST 2000u                                  /* USB VOL: saved once the knob rests this long (ms) */
+#if !MELODEE_USB_AUDIO
+#define UA_VOLUME_DEFAULT 50u
+static uint8_t settings_usb_volume = UA_VOLUME_DEFAULT; /* (a build without USB audio: the knob's value kept, unheard) */
+#endif
+static const char *const TMM_NAME[TMM_N] = {"OFF", "ENERGY", "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4", "USB VOL",
+                                            "XFADE"};
 static struct {
     uint16_t at;                                        /* the pot where it last counted */
     int16_t wrote;                                      /* the value as the knob last saw it */
     uint8_t dest, caught;                               /* .. of this destination (0: none seen) */
     uint8_t dn;                                         /* HOME's OCT- held: 1 its octave waiting, 2 used to reset */
     uint16_t dn_at;                                     /* .. the pot when it went down */
+    uint32_t uv_at;                                     /* USB VOL set by the knob: when (|1; 0: saved) */
 } tmm;
 static uint32_t tm_master_dest(void)
 {
@@ -701,22 +712,33 @@ static uint32_t tm_master_dest(void)
 static void tm_master_pick(uint32_t dest) { MASTER_SAVED = (uint8_t)(dest ? MASTER_TAG + dest : 0u); }
 static int32_t tm_master_value(uint32_t dest)
 {
-    return dest == TMM_ENERGY ? tessera.en_level : tessera.macro[(dest - TMM_MACRO1) & 3u];
+    return dest == TMM_ENERGY ? tessera.en_level : dest == TMM_USBVOL ? (int32_t)settings_usb_volume :
+           dest == TMM_XFADE ? (int32_t)tessera.sc_x : tessera.macro[(dest - TMM_MACRO1) & 3u];
 }
+/* where OCT- held puts it back, and HOME's M is off */
+static int32_t tm_master_neutral(uint32_t dest) { return dest == TMM_USBVOL ? (int32_t)UA_VOLUME_DEFAULT : 0; }
 static void tm_master_set(uint32_t dest, int32_t v)
 {
-    tessera_param_set(0, dest == TMM_ENERGY ? TX_EN_LEVEL : TX_MACRO1 + dest - TMM_MACRO1, v);
+    if (dest == TMM_USBVOL) {                           /* (audio.c reads it each block; saved when the knob rests) */
+        settings_usb_volume = (uint8_t)clamp(v, 0, 100);
+        tmm.uv_at = fm1_ms | 1u;
+        return;
+    }
+    tessera_param_set(0, dest == TMM_ENERGY ? TX_EN_LEVEL : dest == TMM_XFADE ? TX_SC_X : TX_MACRO1 + dest - TMM_MACRO1,
+                      v);
 }
 /* the pot's place as the destination's value: its ends a little short of the pot's, ENERGY's middle held at 0 */
 static int32_t tm_master_map(uint32_t dest, uint32_t k10)
 {
     int32_t x = clamp((int32_t)k10 - 12, 0, 1000), v;
+    if (dest == TMM_XFADE)
+        return (x * 127 + 500) / 1000;
     if (dest != TMM_ENERGY)
         return (x + 5) / 10;
     v = (x + 2) / 5 - 100;
     return v >= -3 && v <= 3 ? 0 : v;
 }
-/* "ENERGY -40", "MACRO 2 75" */
+/* "ENERGY -40", "MACRO 2 75", "USB VOL 70%", "XFADE 64" */
 static void tm_master_words(char *b, uint32_t dest, uint32_t size)
 {
     int32_t v = tm_master_value(dest);
@@ -724,6 +746,8 @@ static void tm_master_words(char *b, uint32_t dest, uint32_t size)
     str_cpy(b, TMM_NAME[dest], size);
     str_cpy(b + str_len(b), v > 0 && dest == TMM_ENERGY ? " +" : " ", size - str_len(b));
     fmt_int(n, v);
+    if (dest == TMM_USBVOL)
+        str_cpy(n + str_len(n), "%", 2);
     str_cpy(b + str_len(b), n, size - str_len(b));
 }
 /* each main loop, the pot's reading (0 .. ~1023) */
@@ -731,6 +755,10 @@ static void tm_master_tick(uint32_t k10)
 {
     uint32_t dest = tm_master_dest();
     int32_t cur, was, m;
+    if (tmm.uv_at && fm1_ms - tmm.uv_at >= TMM_REST) {  /* USB VOL rested: saved (stopped; settings_poll waits) */
+        tmm.uv_at = 0;
+        settings_save();
+    }
     if (!dest) {
         tmm.dest = 0;
         return;
@@ -747,10 +775,10 @@ static void tm_master_tick(uint32_t k10)
         tmm.wrote = (int16_t)cur;
         tmm.caught = 0;
     }
-    if (tmm.dn) {                                       /* HOME's OCT- held: a turn puts the value back to 0 */
+    if (tmm.dn) {                                       /* HOME's OCT- held: a turn puts the value back to neutral */
         if (tmm.dn == 1u && (k10 > tmm.dn_at ? k10 - tmm.dn_at : tmm.dn_at - k10) >= TMM_RESET) {
             char b[24];
-            tm_master_set(dest, 0);
+            tm_master_set(dest, tm_master_neutral(dest));
             tmm.wrote = (int16_t)tm_master_value(dest);
             tmm.caught = 0;
             tmm.dn = 2;
@@ -789,11 +817,11 @@ static int tm_master_col(uint32_t graph, uint32_t k)
     uint32_t dest = tm_master_dest();
     return dest && (dest == TMM_ENERGY ? graph == GR_ENERGY && k == 2u : graph == GR_PERF && k == dest - TMM_MACRO1);
 }
-/* the value off its neutral (0): HOME marks it */
+/* the value off its neutral (0; USB VOL its default): HOME marks it */
 static int tm_master_off_neutral(void)
 {
     uint32_t dest = tm_master_dest();
-    return dest && tm_master_value(dest) != 0;
+    return dest && tm_master_value(dest) != tm_master_neutral(dest);
 }
 #else
 #define TM_MASTER_ON_ENERGY() 0
