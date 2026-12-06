@@ -474,7 +474,7 @@ static void help_find(uint32_t k)
     k &= 3u;
     help_tr = song.sel;
 #if TESSERA_MIDI_ONLY
-    if (!ui.home && page_tx(pg, k) != 0xFFu) {         /* (Tessera's own setting on a page: params.c page_tx) */
+    if (!ui.home && page_tx(pg, k) != PG_NOTX) {         /* (Tessera's own setting on a page: params.c page_tx) */
         help.pid = (uint16_t)PID_TESS(page_tx(pg, k));
         return;
     }

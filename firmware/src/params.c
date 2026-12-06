@@ -900,6 +900,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #define TXID_CR_SLEW 0xE8u
 #define TXID_CR_IN1 0xECu
 #define TXID_CR_IN2 0xEDu
+#define TXID_II 0xFEu                                    /* (crow ii's TO; its NOTES, 0x2FF: pid.c page_tx) */
 #endif
 enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE, FAM_ARP, FAM_SEQ, FAM_TRK,
        FAM_FX, FAM_COUNT };
@@ -1103,6 +1104,8 @@ static const page_t PAGES[] = {
     {"CROW", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CR_OUT, TXID_CR_MODE, TXID_CR_SRC, TXID_CR_SLEW}},   /* crow's outputs (the
                                                          * project's; OCT- held: RANGE, TRANSPOSE, REF: pid.c page_tx) */
     {"CROW IN", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CR_IN1, TXID_CR_IN2, 0xFF, 0xFF}},   /* its inputs (crow.c) */
+    {"CROW II", FAM_GLO, SC_TMTX, GR_NONE, {TXID_II, TXID_II, 0xFF, 0xFF}},   /* JF / W/ on its ii bus: the track's TO,
+                                                         * the project's NOTES (crow.c; pid.c page_tx) */
     {"LOOPBACK", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the timing measured, MIDI OUT into MIDI IN
                                                                          * (midi_out.c lb_*, ui_mono.c mo_pic_loop) */
 #endif
@@ -1269,6 +1272,11 @@ static uint32_t page_id(const page_t *pg, uint32_t slot)
 /* Tessera MIDI (and Cosmati's EXT track pages): a page's column that is one of Tessera's own settings (TX_*, the
  * selected track's), else 0xFF (pid.c page_tx). page_desc shows a copy of it (tmx_cell), ui_input.c edit_param writes
  * it back */
+#if TESSERA_MIDI_ONLY
+#define PG_NOTX 0x100u                                  /* (page_tx: none of Tessera's own; 0xFF is TX_II_NOTES) */
+#else
+#define PG_NOTX 0xFFu
+#endif
 static uint32_t page_tx(const page_t *pg, uint32_t slot);
 #if TESS_DLANES
 /* SEQ > LANE, LANE+: a drum lane's pages (the lane tessera.dl_sel, ui.lane, picks) */
@@ -1291,12 +1299,12 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
 #if TESSERA_MIDI_ONLY
     if (pg->scope == SC_TMHOME || pg->scope == SC_TMKNOBS)
         return tmk_desc(pg, slot, valp);
-    if ((id = page_tx(pg, slot)) != 0xFFu)
+    if ((id = page_tx(pg, slot)) != PG_NOTX)
         return page_tx_desc(id, slot, valp);
     if (pg->scope == SC_TMTX) { *valp = 0; return 0; }   /* (an empty column: none of the track's own) */
     id = page_id(pg, slot);
 #elif TESS_MIDI_FX
-    if ((id = page_tx(pg, slot)) != 0xFFu)
+    if ((id = page_tx(pg, slot)) != PG_NOTX)
         return page_tx_desc(id, slot, valp);
     if (pg->scope == SC_TMTX) { *valp = 0; return 0; }
     id = page_id(pg, slot);

@@ -191,6 +191,7 @@ qmap() {
         web/sim/build.sh | tools/build.py) QSEL="$QSEL sim_flags_test web_tests" ;;
         docs/* | web/*) QSEL="$QSEL web_tests nightly_site_test" ;;
         demos/*) QSEL="$QSEL demo_projects" ;;
+        firmware/src/gen_atlas_* | firmware/src/boot_lzma.h | tools/gen_atlas_banks.py) QSEL="$QSEL atlas_pack_test" ;;
         firmware/words.tsv | firmware/words_allow.txt) QSEL="$QSEL speak_test" ;;
         firmware/src/eng_fm6* | firmware/src/fm6_core.c) eng FM6 fm6_test fm6_ams_test synth_fpu_test dual_core_test ;;
         firmware/src/eng_phys.c | firmware/src/phys_*) eng PHYS phys_test phys_ref ;;
@@ -884,6 +885,8 @@ if core && [ $TABLES = 1 ]; then
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"' -- "$OUT/pid_midi_test" - docs/PARAMETERS_MIDI.md
     t "HELP: the device's packed help texts expand to pid.c's (tools/gen_help.py)" help_pack_test -O1 $FW
+    t "ATLAS's genre banks: Tessera MIDI's packed copy unpacks to them (tools/gen_atlas_banks.py, boot_lzma.h)" \
+        atlas_pack_test -O1 $FW
     t "TABLES: the computed readouts (TIME, LFO Hz, CUTOFF, dB) equal the tables they replace" tables_test -O1 $FW
     t "CORDS: the destination table, frozen against tests/cord_dests.txt" cord_test \
         -O1 $FW -- "$OUT/cord_test" tests/cord_dests.txt

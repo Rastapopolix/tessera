@@ -761,16 +761,17 @@ static int32_t tm_slew(int32_t *s, int32_t v, const track_t *t, uint32_t n)
 
 static void crow_note(uint32_t k, uint32_t note, uint32_t on, uint32_t held);   /* crow.c */
 static void crow_tick(void), crow_start(void), crow_stop(void), crow_clock(uint32_t n, uint32_t beat);
-static void tm_gate(const track_t *t, uint32_t note, uint32_t on)   /* (voice.c trk_note_on / trk_note_off; note
-                                                                      * past 127, off: all, trk_all_off) */
+static void tm_gate(const track_t *t, uint32_t note, uint32_t on)   /* (voice.c trk_note_on / trk_note_off; on: the
+                                                                      * velocity; note past 127, off: all, trk_all_off) */
 {
     uint32_t k = trk_index(t) % NTRK, bit = 1u << (note & 31u), *w = &tm_held[k][(note >> 5) & 3u], held;
     if (note > 127u) memset(tm_held[k], 0, sizeof tm_held[k]);
     else if (on) {
+        held = (tm_held[k][0] | tm_held[k][1] | tm_held[k][2] | tm_held[k][3]) != 0u;   /* (crow: legato) */
         *w |= bit;
         tm_act[k] = (uint8_t)(note + 1u), tm_act_t[k] = 6u;   /* (HOME's activity: ui_mono.c mo_stage_wave) */
         tm_stage[k] = TM_ATK;
-        crow_note(k, note, 1, 1);                       /* (crow's PITCH, GATE, TRIG of the track) */
+        crow_note(k, note, on, held);                   /* (crow's PITCH, GATE, TRIG, ENV of the track; ii's level) */
         return;
     }
     *w &= ~bit;

@@ -224,7 +224,8 @@ typedef struct {
 #define TESS_CR_OUTS 4u
 enum { CR_OFF, CR_PITCH, CR_GATE, CR_TRIG, CR_ENV, CR_LFO, CR_MOD, CR_CLOCK, CR_RESET, CR_MODES };   /* (saved: append) */
 enum { CR_R_AUTO, CR_R_BI5, CR_R_UNI10, CR_R_UNI5, CR_RANGES };
-enum { CR_IN_OFF, CR_IN_STREAM, CR_IN_GATE, CR_IN_CLOCK, CR_INS };
+enum { CR_IN_OFF, CR_IN_STREAM, CR_IN_GATE, CR_IN_CLOCK, CR_IN_NOTE, CR_INS = CR_IN_NOTE + 8 };   /* (NOTE T1..T8;
+                                                         * saved: append; older firmware reads past CLOCK as OFF) */
 typedef struct {
     uint8_t mode;         /* CR_*: what the output plays */
     uint8_t src;          /* PITCH .. LFO: the track 0..7; MOD: the mod 0..31; CLOCK: 1/4 1/8 1/16 1/32 PPQN */
@@ -238,6 +239,14 @@ typedef struct {
     uint8_t in[2];        /* CR_IN_*: crow's inputs */
     uint8_t rsv;
 } tess_crow_t;
+/* crow ii (crow.c; MIDI SETUP > CROW II): each track's notes to Just Friends or W/ synth on crow's ii bus. All 0 as
+ * before: nothing on the bus. The project's; saved in TSP_CROWII */
+enum { II_OFF, II_JF, II_JF1, II_WS = II_JF1 + 6, II_WS1, II_N = II_WS1 + 4 };   /* (TX_II; saved: append only) */
+typedef struct {
+    uint8_t to[8];        /* II_*: each track's (TX_II) */
+    uint8_t pluck;        /* NOTES (TX_II_NOTES): 0 HELD (a note-off releases the voice), 1 PLUCK (none sent) */
+    uint8_t rsv[3];
+} tess_ii_t;
 #endif
 
 /* Master Tessera Engine State */
@@ -397,6 +406,7 @@ typedef struct {
 #endif
 #if TESSERA_MIDI_ONLY
     tess_crow_t      crow;                       /* crow's outputs and inputs (above); TSP_CROW */
+    tess_ii_t        ii;                         /* crow ii's: each track's JF / W/ (above); TSP_CROWII */
 #endif
 #if TESS_MIDI_FX
     /* the scenes (scene.c; GLO > SCENES), the project's: each track's four HOME knob values (a CC's value or GATE), A and
@@ -847,6 +857,9 @@ enum {
                                                      * (gen_chord_t.rot), and RHYTHM, the chords' lengths (TSP_CHRD)) */
     TX_TPL = 0xFD,                                  /* (0x2FD: PROGRAM's TEMPLATE, the track's device template, 0 NONE or
                                                      * the device's slot 1..8: tessera.tpl by name, tpl.c) */
+    TX_II = 0xFE, TX_II_NOTES,                      /* (0x2FE, 0x2FF: crow ii, tessera.ii: the track's TO, the project's
+                                                     * NOTES (crow.c). The last ids below 0x300; 0xFF on a page only
+                                                     * through pid.c page_tx) */
 #endif
     TX_COUNT
 };
@@ -877,13 +890,14 @@ _Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD && TX_CH_BASSCH == 0xBF && 
                TX_AR_FAST == 0xCF && TX_AR_GATE == 0xD8 && TX_RT_PORT == 0xD9 && TX_RT_PROGC == 0xE4 &&
                TX_CR_OUT == 0xE5 && TX_CR_IN2 == 0xED && TX_SC_A == 0xEF && TX_SC_X == 0xF1 && TX_MD_ACC == 0xF2 &&
                TX_MD_FINE == 0xF4 && TX_MD_GATE == 0xF5 && TX_SC_FOLLOW == 0xF6 && TX_ET_FCC == 0xF7 &&
-               TX_CH_START == 0xFB && TX_CH_RHY == 0xFC,
+               TX_CH_START == 0xFB && TX_CH_RHY == 0xFC && TX_II == 0xFE && TX_II_NOTES == 0xFF && TX_COUNT == 0x100,
                "parameter ids are stored: never renumbered");
 /* the long-form extras (tessera.lf; TSP_LFORM): SCENES FOLLOW (scene.c), ENTRIES FADE CC (cord.c cord_mix_tick) */
 enum { LF_SCF, LF_FCC, LF_N = 4 };
 enum { SCF_OFF, SCF_ARC, SCF_FORM, SCF_G1, SCF_G2, SCF_G4, SCF_G8, SCF_N };   /* TX_SC_FOLLOW (saved: append only) */
 enum { FCC_OFF, FCC_7, FCC_11, FCC_N };                                       /* TX_ET_FCC (saved: append only) */
 _Static_assert(sizeof(tess_crow_t) == 24u, "TSP_CROW: its bytes");
+_Static_assert(sizeof(tess_ii_t) == 12u && TESSERA_TRACKS <= 8u, "TSP_CROWII: its bytes");
 #endif
 #if TESS_DLANES
 _Static_assert(TX_DL_NOTE == 0xC2 && TX_DL_NUDGE == 0xCB, "parameter ids are stored: never renumbered");
