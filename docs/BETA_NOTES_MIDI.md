@@ -185,4 +185,4 @@ the steps, what you expected and what happened).
 - Dub mutes (tm17): in a FORM with sections A, B and C, take the kick and snare out of B on ENTRIES (OCT- held, white keys 10 then 1 and 2) and check they drop and come back exactly on the section lines; THROW on and the last hit echoes.
 - Bar moves (tm17): GLO > MOVES, take a bass out for the last bar of a section; then try DRAW with each STYLE (DUB, TECHNO, HOUSE, HIP-HOP, DNB) and tell us which ones sound right and which don't.
 - Known: copying a track does not copy its routing yet.
-- Known: copying a track does not copy its lane settings; a negative NUDGE on a lane with its own LEN or DIV plays on time.
+- Known: copying a track does not copy its lane settings.
