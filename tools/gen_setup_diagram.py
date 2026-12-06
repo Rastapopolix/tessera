@@ -4,7 +4,7 @@
 """The Tessera MIDI manual's hardware picture (MIDI.md, MIDI SETUP), in the guide clips' style: outlines on black,
 the FM-1's panel in outline (tools/guide_video.py's layout), labels in the device's 5 x 7 font.
 
-  python3 tools/gen_setup_diagram.py        (writes assets/gallery/midi_setup.png; needs Pillow)
+  python3 tools/gen_setup_diagram.py        (writes assets/brand/midi_setup.png; needs Pillow)
 
 Top: USB HOST on. A power supply into a powered (PD) hub's power input, the FM-1 into its
 upstream port, the devices into its downstream ones; the hub powers and charges the FM-1 back up the USB-C cable
@@ -24,7 +24,7 @@ from gen_brand import text as mono, text_w                # noqa: E402  (the dev
 from guide_video import BG, CTRL, DIM, DIMTXT, HOT, PANEL_H, PANEL_W, WHITE   # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "assets/gallery/midi_setup.png"
+OUT = ROOT / "assets/brand/midi_setup.png"
 W, H = 3560, 2100                                       # drawn here; saved at half
 LINE = (205, 205, 205)                                  # a device's outline
 POWER = (120, 200, 255)                                 # power, never MIDI
