@@ -156,6 +156,11 @@ the steps, what you expected and what happened).
 - The bars count from each phrase's start, so they follow the CHAIN wherever it goes; the same section always plays the same. A cut on the bar line; with THROW on, the last hit before it echoes. SOLO hears every bar.
 - Saved with the project. Older betas and Tessera Synth open it with every bar playing.
 
+## New in tm18: two more MASTER KNOB choices
+- MENU > MASTER KNOB > USB VOL: the master knob sets USB VOLUME, the level of your computer's or iPad's audio through the FM-1 (iPadOS and macOS give you no volume control for it). It never jumps to full: after power-on, or after USB VOLUME changes in MENU, it takes over only once turned past the level; until then it shows the level and which way to turn. Saved once the knob rests. HOME shows the small M while it is away from 50 %; hold OCT- on HOME and turn MASTER to put it back to 50 %.
+- MENU > MASTER KNOB > XFADE: the master knob plays SCENES' crossfade, A to B, with the same pick-up. OCT- held and MASTER turned goes back to A.
+- An older beta reads either choice as OFF.
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
@@ -181,8 +186,7 @@ the steps, what you expected and what happened).
 - crow: GATE then PITCH from a track into an oscillator (an octave is an octave), TRIG and CLOCK into a clocked module, ENV and LFO as smooth voltages, crow's inputs as CV and clock; crow together with a MIDI device on the hub, and unplugged and back while playing.
 - The USB host, in this order: your one device as before (ABOUT's first line should read ROOT FS HUB 09, not HUB FAIL); two devices, each track on its own PORT; plugging one in or out while the other plays; a fourth device.
 - Device ports: each device keeps its DEV 1 to 4 by its ID, over power-off and whichever hub port it is in. FX > DEVICES: KNOB k picks DEV k's device, OCT- held forgets one that is away. PORT, THRU FROM and CLOCK TO show the device's name; MIDI OUT shows each track's device, and its OCT+ sheet sets each track's PORT.
+- MASTER KNOB > USB VOL with an iPad or Mac playing through the FM-1: no jump at power-on, the level kept after a power cycle; MASTER KNOB > XFADE between two scenes.
 - SCENES: store two scenes, crossfade them by hand and with XFADE as a mod; MODULAR's accent and slide CCs into a MIDI-to-CV module, TRIG and HELD gates, FINE against another oscillator.
 - Dub mutes (tm17): in a FORM with sections A, B and C, take the kick and snare out of B on ENTRIES (OCT- held, white keys 10 then 1 and 2) and check they drop and come back exactly on the section lines; THROW on and the last hit echoes.
 - Bar moves (tm17): GLO > MOVES, take a bass out for the last bar of a section; then try DRAW with each STYLE (DUB, TECHNO, HOUSE, HIP-HOP, DNB) and tell us which ones sound right and which don't.
-- Known: copying a track does not copy its routing yet.
-- Known: copying a track does not copy its lane settings.

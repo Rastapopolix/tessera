@@ -268,6 +268,10 @@ static int ota_ufw(uint8_t *hdr, uint32_t *fl_off, uint32_t *fl_len, uint32_t *o
     return 0;
 }
 
+#ifdef OTA_VM_PUT                                /* (Tessera MIDI: storage.c puts the official firmware's VM back) */
+static uint8_t ota_official;                     /* the package's loader is the official one (ota_stage) */
+#endif
+
 static int ota_stage(void)                       /* steps 1..6; 0 = host said success */
 {
     uint8_t *hdr = OTA_SCRATCH, *b = hdr + 0x400, *mine = b + 512;
@@ -293,6 +297,9 @@ static int ota_stage(void)                       /* steps 1..6; 0 = host said su
         ota_rd32(b + 0x20 + 8) != 0x01C0A800u)
         return -7;
     official = ota_rd16(b) == OTA_LDR_HCRC && ota_rd16(b + 2) == OTA_LDR_DCRC && len == OTA_LDR_LEN;
+#ifdef OTA_VM_PUT
+    ota_official = (uint8_t)official;
+#endif
     for (i = 0x48, own = 0; i + 16u <= 0x48u + 64u && !own; i++)    /* first LZ4 literals: crt0_ldr.S */
         own = ota_memeq(b + i, (const uint8_t *)"FELUCCA-LOADER-1", 16) && ota_rd32(b + 0x20 + 4) <= 0x14000u;
     if (!official && !own)
@@ -395,6 +402,11 @@ static int ota_session(void)
         ota_show(9, -14);
         return -14;
     }
+#ifdef OTA_VM_PUT
+    if (ota_official)                               /* back to the official firmware: its VM (radio calibration) as
+                                                     * it was, if Tessera kept it (a failed write: installed anyway) */
+        (void)OTA_VM_PUT();
+#endif
     ota_show(5, 0);
     ota_commit(parm);
     return 0;
