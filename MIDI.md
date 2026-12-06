@@ -119,6 +119,10 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
   play. Each keeps its number by its ID, over power-off and whichever hub port it is in. **DEVICES**: KNOB k picks
   DEV k's device; hold OCT- to forget one that is away. PORT, THRU FROM and CLOCK TO show the device's name, and
   MENU > ABOUT shows each one's name and ID.
+- **DIN or TRS.** The FM-1 has no MIDI sockets of its own: gear with DIN or 3.5 mm TRS MIDI connects through a
+  USB-MIDI cable or interface on the hub (the picture's DIN plug can as well be a TRS one, or a TRS-to-DIN adapter).
+  TRS MIDI comes wired two ways, Type A and Type B: use the cable or adapter your gear's manual names, since the
+  wrong one passes nothing.
 - **Two hosts don't connect.** With USB HOST on, the FM-1 is a host, as a computer and norns are: plug it into one
   of them only with USB HOST off. To have both, put a USB MIDI host box (or two USB-MIDI interfaces joined by a DIN
   cable) between them.
