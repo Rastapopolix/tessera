@@ -1984,7 +1984,7 @@ static void tsp_restore(const uint8_t *raw)
                 const uint8_t *q = c + t * sizeof(tess_crout_t);
                 tess_crout_t *o = &tessera.crow.o[t];
                 o->mode = (uint8_t)(q[0] < CR_MODES ? q[0] : 0u);
-                o->src = (uint8_t)(q[1] < (o->mode == CR_MOD ? 32u : o->mode == CR_CLOCK ? 5u : (uint32_t)NTRK) ? q[1] : 0u);
+                o->src = (uint8_t)(q[1] < CR_SRC_N(o->mode) ? q[1] : 0u);
                 o->slew = (uint8_t)(q[2] <= 100u ? q[2] : 0u);
                 o->range = (uint8_t)(q[3] < CR_RANGES ? q[3] : 0u);
                 o->tr = (int8_t)clamp((int8_t)q[4], -24, 24);

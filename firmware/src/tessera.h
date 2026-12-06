@@ -226,9 +226,14 @@ enum { CR_OFF, CR_PITCH, CR_GATE, CR_TRIG, CR_ENV, CR_LFO, CR_MOD, CR_CLOCK, CR_
 enum { CR_R_AUTO, CR_R_BI5, CR_R_UNI10, CR_R_UNI5, CR_RANGES };
 enum { CR_IN_OFF, CR_IN_STREAM, CR_IN_GATE, CR_IN_CLOCK, CR_IN_NOTE, CR_INS = CR_IN_NOTE + 8 };   /* (NOTE T1..T8;
                                                          * saved: append; older firmware reads past CLOCK as OFF) */
+/* CLOCK's FROM, the division (saved: append; older firmware reads past PPQN as 1/4), and RESET's, when it fires
+ * (older firmware: at PLAY whatever it is) */
+enum { CR_CK_4, CR_CK_8, CR_CK_16, CR_CK_32, CR_CK_PPQN, CR_CK_2, CR_CK_BAR, CR_CK_4T, CR_CK_8T, CR_CK_16T, CR_CK_N };
+enum { CR_RS_PLAY, CR_RS_SECT, CR_RS_PHRASE, CR_RS_ENTRY, CR_RS_LOOP, CR_RS_N = CR_RS_LOOP + 8 };   /* (LOOP T1..T8) */
+#define CR_SRC_N(m) ((m) == CR_MOD ? 32u : (m) == CR_CLOCK ? (uint32_t)CR_CK_N : (m) == CR_RESET ? (uint32_t)CR_RS_N : (uint32_t)NTRK)
 typedef struct {
     uint8_t mode;         /* CR_*: what the output plays */
-    uint8_t src;          /* PITCH .. LFO: the track 0..7; MOD: the mod 0..31; CLOCK: 1/4 1/8 1/16 1/32 PPQN */
+    uint8_t src;          /* PITCH .. LFO: the track 0..7; MOD: the mod 0..31; CLOCK: CR_CK_*; RESET: CR_RS_* */
     uint8_t slew;         /* 0..100 (SMOOTH's times): PITCH glides, ENV .. MOD at least ~9 ms */
     uint8_t range;        /* CR_R_*: ENV, LFO, MOD */
     int8_t  tr;           /* PITCH: TRANSPOSE, -24..24 semitones */

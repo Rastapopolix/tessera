@@ -145,6 +145,17 @@ static const cord_dest_t CORD_DESTS[CD_N] = {
 #if TESS_LFO_SLOPE
     [CD_LFO_RST] = {CD_LFO_RST, CK_LRST, 0, PID_NONE, "LFO RST" CD_FULL("starts the track's LFO again from its cycle's start as the move rises past half: a gate (EOC, IN, GATE) fires a SLOPE, with TRIG ONCE an envelope")},
 #endif
+#if TESSERA_MIDI_ONLY
+#define II_(d, n, h) [d] = {d, CK_II, 0, PID_NONE, n CD_FULL(h ", over crow's ii bus: -5..5 V as the mods move it both ways, 0..5 V one way")}
+    II_(CD_JF_RUN, "JF RUN", "Just Friends' RUN (its RUN mode on while a mod goes here)"),
+    II_(CD_WS_CURVE, "W/CURVE", "W/ synth's CURVE: square, triangle, sine"),
+    II_(CD_WS_RAMP, "W/RAMP", "W/ synth's RAMP: the wave's symmetry, ramp to saw"),
+    II_(CD_WS_FMI, "W/FM", "W/ synth's FM INDEX"),
+    II_(CD_WS_FME, "W/FMENV", "W/ synth's FM ENV: how much the vactrol moves the FM INDEX"),
+    II_(CD_WS_LPGT, "W/LPG", "W/ synth's LPG TIME: drones to blips"),
+    II_(CD_WS_LPGS, "W/SYMM", "W/ synth's LPG SYMMETRY: a fast attack to long swells"),
+#undef II_
+#endif
 };
 #undef V_
 #undef B_
@@ -241,6 +252,9 @@ static uint32_t cord_lrst_hi;
 static void cord_lrst_tick(void);
 #endif
 static uint8_t cord_mdset = 100;
+#if TESSERA_MIDI_ONLY
+static uint32_t cord_iim;                               /* (crow ii: bit i, cords[i] goes onto a JF / W/ setting) */
+#endif
 static int32_t cord_md = 32768;
 static void cord_mdepth_tick(void);
 void cord_tick(void)
@@ -616,6 +630,9 @@ static void cord_masks(void)
     cord_busm[2] = cord_busm[3] = 0;
 #endif
     cord_mdmask = 0;
+#if TESSERA_MIDI_ONLY
+    cord_iim = 0;
+#endif
     cord_clmask = 0;
     cord_clk_trk = 0;
     memset(cord_clcnt, 0, sizeof cord_clcnt);              /* (a cord edited: its divisions count afresh) */
@@ -675,6 +692,12 @@ static void cord_masks(void)
             cord_mdmask |= 1u << i;
             continue;
         }
+#if TESSERA_MIDI_ONLY
+        if (kind == CK_II) {                            /* (crow.c ii_mods) */
+            cord_iim |= 1u << i;
+            continue;
+        }
+#endif
         if (kind == CK_PLAY) {                          /* (cord_play_tick) */
             cord_playm[c->dst_trk] |= 1u << i;
             continue;
@@ -732,6 +755,9 @@ static void cord_reset(void)
     cord_hmask = cord_vmask = 0;
     memset(cord_hclk, 0, sizeof cord_hclk);
     cord_mdmask = cord_nsmask = 0;
+#if TESSERA_MIDI_ONLY
+    cord_iim = 0;
+#endif
     cord_shut = 0;
     for (t = 0; t < NTRK; t++) cord_playm[t] = 0;
 #if TESS_LFO_SLOPE
@@ -1183,6 +1209,18 @@ static __attribute__((noinline)) void cord_mdepth_tick(void)
     cord_md = clamp(s, 0, 32768);
 }
 uint32_t cord_mdepth_get(void) { return cord_mdset; }
+#if TESSERA_MIDI_ONLY
+/* crow ii (crow.c ii_mods): the mods onto destination d (CD_JF_RUN ..) together, Q15 as cord_share; 0: none goes there */
+static int cord_ii(uint32_t d, int32_t *s)
+{
+    uint32_t m = cord_iim, i;
+    int n = 0;
+    *s = 0;
+    for (i = 0; m; i++, m >>= 1)
+        if (m & 1u && cords[i].dst == d) *s += cord_share(&cords[i]), n = 1;
+    return n;
+}
+#endif
 
 /* each block with a mod onto a PLAY (cord_tick): a track shut while its mods together are under half. MOD DEPTH moves
  * the half with their moves (at 0 every track plays: the patch dry; above it a gate opens and shuts as set) */

@@ -1390,10 +1390,13 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_CR_MODE, "CROW MODE", "What the output plays. PITCH: the track's latest note, 1 V an octave (REF 0 V). GATE: "
                                 "5 V while a note of the track sounds. TRIG: a short pulse at each of its notes. ENV: "
                                 "the track's envelope, drawn by crow (crow 3 or later). LFO: its LFO. MOD: a mod's value. CLOCK: a pulse each "
-                                "division from PLAY. RESET: a pulse at PLAY. OFF: nothing (all OFF: nothing goes to "
+                                "division from PLAY. RESET: a pulse at PLAY and as its FROM. OFF: nothing (all OFF: nothing goes to "
                                 "crow). The first one set stops crow's own script. MIDI SETUP > CROW."),
     X_(TX_CR_SRC, "CROW FROM", "PITCH to LFO: the track (T1 to T8). MOD: the mod (MOD 1 to 32). CLOCK: the division, "
-                               "1/4 to 1/32 or each clock pulse (PPQN). MIDI SETUP > CROW."),
+                               "1/4 to 1/32, each clock pulse (PPQN), 1/2, a BAR, or the triplets 1/4T to 1/16T, all "
+                               "kept to the bar lines. RESET: when it fires besides PLAY. PLAY: only then. SECT: a new "
+                               "FORM section. PHRASE: every phrase line. ENTRY: ENTRIES takes a track out or brings one "
+                               "in. LOOP T1 to T8: the track's STEP pattern starts again. MIDI SETUP > CROW."),
     X_(TX_CR_SLEW, "CROW SLEW", "PITCH: the glide from a note still held to the next; after a rest it jumps. LFO, MOD: the "
                                 "smoothing (at least 9 ms). ENV: none. OFF: none. "
                                 "MIDI SETUP > CROW."),

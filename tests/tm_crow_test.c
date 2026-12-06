@@ -5,7 +5,8 @@
  * PANIC set the gates low; CLOCK and RESET from PLAY; crow's replies (^^stream, ^^change) as the sources CROW 1, 2 and
  * as a clock in; saved (TSP_CROW); the pages CROW and CROW IN. crow ii: Just Friends' lines (mode, play_voice with the
  * voices picked here, HELD and PLUCK, a fixed voice, NUDGE, STOP, the rate cap, mode(0)), W/ synth's (ar_mode as
- * NOTES, its four voices, beside JF's), saved (TSP_CROWII), the page CROW II. Built as Tessera MIDI by tests/run_tests.sh (the USB
+ * NOTES, its four voices, beside JF's), saved (TSP_CROWII), the page CROW II; MODS onto JF RUN and W/'s settings.
+ * CLOCK's 1/2, BAR and triplets on the bar lines; RESET at SECT, PHRASE, LOOP, ENTRY. Built as Tessera MIDI by tests/run_tests.sh (the USB
  * side, the CDC device on the host: tests/usb_host_test.c, UH_CDC) */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
@@ -303,6 +304,80 @@ static void clocks(void)
     transport_req = 2; blocks(64, 1);
 }
 
+/* 7b: CLOCK's divisions on the bar lines (1/2, BAR, 1/8T); RESET's FROM: SECT, PHRASE (FORM's), LOOP, ENTRY */
+static void events(void)
+{
+    reset();
+    tessera.fc_form = 2; tessera.fc_phrase = 0;         /* (ABAC, 4-bar phrases: 8 s at 120) */
+    tessera.fc_rep[0] = 2;                              /* (A twice: A A B A C) */
+    tessera.crow.o[0] = (tess_crout_t){CR_CLOCK, CR_CK_2, 0, 0, 0};
+    tessera.crow.o[1] = (tess_crout_t){CR_CLOCK, CR_CK_BAR, 0, 0, 0};
+    tessera.crow.o[2] = (tess_crout_t){CR_CLOCK, CR_CK_8T, 0, 0, 0};
+    tessera.crow.o[3] = (tess_crout_t){CR_RESET, CR_RS_PHRASE, 0, 0, 0};
+    blocks(4, 1); clear();
+    transport_req = 1;
+    blocks((uint32_t)(FS * 13u / 4u / CTL), 1);          /* (3.25 s: bars at 0, 2 s) */
+    CHECK(count("output[1]()\n") == 4u && count("output[2]()\n") == 2u && count("output[3]()\n") >= 19u &&
+          count("output[3]()\n") <= 20u, "CLOCK 1/2: 4 in 3.25 s (%u); BAR: 2 (%u); 1/8T: three a beat, 19-20 (%u)",
+          count("output[1]()\n"), count("output[2]()\n"), count("output[3]()\n"));
+    CHECK(count("output[4]()\n") == 1u, "  RESET PHRASE: PLAY's only, before the phrase line (%u)", count("output[4]()\n"));
+    transport_req = 2; blocks(64, 1);
+    tessera.crow.o[0] = (tess_crout_t){CR_RESET, CR_RS_SECT, 0, 0, 0};
+    tessera.crow.o[1] = (tess_crout_t){CR_RESET, CR_RS_LOOP + 1, 0, 0, 0};
+    tessera.crow.o[2] = (tess_crout_t){CR_RESET, CR_RS_ENTRY, 0, 0, 0};
+    blocks(4, 1); clear();
+    transport_req = 1;
+    blocks((uint32_t)(FS * 17u / CTL), 1);               /* (17 s: phrase lines at 8 s (A again), 16 s (B)) */
+    CHECK(count("output[4]()\n") == 3u && count("output[1]()\n") == 2u, "RESET PHRASE: PLAY + two phrase lines (%u); "
+          "SECT: PLAY + A to B, not A to A (%u)", count("output[4]()\n"), count("output[1]()\n"));
+    CHECK(count("output[2]()\n") == 9u && count("output[3]()\n") == 1u, "  LOOP T2: PLAY + each bar (its 16 steps "
+          "of 1/16) (%u); ENTRY: PLAY's alone, none left (%u)", count("output[2]()\n"), count("output[3]()\n"));
+    clear();
+    trk[1].seq_pass++; et.out ^= 1u;                    /* (T2's pattern again; ENTRIES takes T1 out) */
+    blocks(4, 1);
+    CHECK(count("output[2]()\n") == 1u && count("output[3]()\n") >= 1u && !has("output[1]()") && !has("output[4]()"),
+          "  T2 loops: LOOP T2 fires; ENTRIES changes: ENTRY fires; SECT, PHRASE not (%s)", txt);
+    transport_req = 2; blocks(64, 1);
+    tessera.fc_form = 0; tessera.fc_rep[0] = 1;
+    {
+        char v[8], w[8];
+        const char *u;
+        tessera.cr_sel = 1; param_format(&TX_DESC[TX_CR_SRC], CR_RS_LOOP + 1, v, &u);
+        tessera.cr_sel = 2; param_format(&TX_DESC[TX_CR_SRC], CR_RS_ENTRY, w, &u);
+        CHECK(!strcmp(v, "LOOP T2") && !strcmp(w, "ENTRY"), "  FROM shows LOOP T2, ENTRY (%s, %s)", v, w);
+        tessera.crow.o[0] = (tess_crout_t){CR_CLOCK, CR_CK_16T, 0, 0, 0};
+        tessera.cr_sel = 0; param_format(&TX_DESC[TX_CR_SRC], CR_CK_16T, v, &u);
+        CHECK(!strcmp(v, "1/16T"), "  .. and CLOCK's 1/16T (%s)", v);
+        tessera.cr_sel = 0;
+    }
+}
+
+/* 11: MODS onto JF RUN and W/ synth's settings (ii_mods) */
+static void ii_mods(void)
+{
+    cord_t c = {0};
+    reset();
+    c.dst = CD_JF_RUN; c.offset = 50;                   /* (a fixed mod: OFFSET 50 %, 2.5 V) */
+    cord_set(0, &c);
+    blocks(4, 1);
+    CHECK(has("crow.reset()\n") && has("ii.jf.run_mode(1) ii.jf.run(2.5)"), "a mod onto JF RUN: crow ours, RUN mode on, "
+          "2.5 V (%s)", txt);
+    clear();
+    blocks(40, 1);
+    CHECK(!txn, "  unchanged: nothing more (%s)", txt);
+    c.offset = -100; cord_set(0, &c);
+    c.dst = CD_WS_LPGT; c.offset = 20; cord_set(1, &c);
+    blocks(20, 1);
+    CHECK(has("ii.jf.run(-5)") && has("ii.wsyn.lpg_time(1)") && !has("run_mode"), "  changed: -5 V; W/ LPG TIME 1 V "
+          "beside it (%s)", txt);
+    clear();
+    c.dst = CD_OFF; cord_set(0, &c); cord_set(1, &c);
+    blocks(20, 1);
+    CHECK(!strcmp(txt, "ii.jf.run_mode(0)\n"), "  none onto RUN: its mode off; W/ left as it is (%s)", txt);
+    CHECK(cord_dest(CD_WS_LPGS) && cord_dest(CD_WS_LPGS)->kind == CK_II && cord_dest(CD_JF_RUN + 6u) == cord_dest(CD_WS_LPGS),
+          "  135..141: JF RUN, W/ CURVE RAMP FM FMENV LPG SYMM, the project's");
+}
+
 /* 8: crow's replies: ^^stream as CROW 1, ^^change as a gate and a clock in */
 static void inputs(void)
 {
@@ -585,10 +660,12 @@ int main(void)
     full();
     stop();
     clocks();
+    events();
     inputs();
     cv_notes();
     ii_jf();
     ii_ws();
+    ii_mods();
     saved();
     pages();
     uh_crow = 0;
