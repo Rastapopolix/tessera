@@ -7,7 +7,8 @@ two-page version is [docs/cheatsheet/tessera-cheatsheet.pdf](docs/cheatsheet/tes
 ARP, FX, LFO and OCT- on GEN work as soon as they are down. Page buttons act when let go. KNOB 1 to 4 are the four knobs from the left.
 
 **Tessera MIDI** (the build for driving other gear): FX opens the MIDI effects and routing (ECHO .. MODULAR), MENU >
-MIDI SETUP the devices, MIDI OUT / IN, THRU, MONITOR, LOOPBACK and crow; EDIT is VOICE; GLO adds SCENES; PRESETS on
+MIDI SETUP the devices, MIDI OUT / IN, CLOCK, AUDIO CLK, THRU, MONITOR, LOOPBACK and crow (CROW: the outputs, OCT- held
+RANGE / TRANSPOSE / REF; CROW IN; CROW II: Just Friends and W/); EDIT is VOICE; GLO adds SCENES; PRESETS on
 HOME picks tracks 1-4 or 5-8, and HOME on HOME goes 1-4, 5-8, ALL (all 8 tracks a row each; OK there names the track); hold STOP for MIDI PANIC. The sound pages are not there. See the
 [Tessera MIDI manual](MIDI.md).
 

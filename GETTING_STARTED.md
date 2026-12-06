@@ -3,6 +3,10 @@
 Your first half hour: from a fresh install to a piece that plays itself, one step at a time. Each step takes a minute
 or two, and you can stop after any of them. The [manual](MANUAL.md) has every detail when you want it.
 
+**Driving other gear?** **Tessera MIDI**, the build with no sound of its own that plays your synths, drum machines
+and modular (crow, Just Friends, W/), has its own [first steps](MIDI.md#first-steps). Everything from step 3 on
+works there too, with your gear making the sound.
+
 **No FM-1 to hand?** The [web simulator](https://rastapopolix.github.io/tessera/webapp/sim/) runs the same firmware
 in your browser, so you can follow along there.
 
@@ -16,7 +20,8 @@ You need the FM-1, a USB cable and Chrome or Edge on a computer.
 
 1. Connect the FM-1 directly by USB (not through a hub).
 2. Open the **[web installer](https://rastapopolix.github.io/tessera/webapp/installer/)** and follow it. Choose the
-   standard build; the single-core one is for the few FM-1s that crash with it.
+   standard build; the single-core one is for the few FM-1s that crash with it. (Tessera MIDI is a separate choice
+   there.)
 3. Don't unplug the FM-1 while it is writing.
 
 The installer can also take you back to the official firmware later, with a backup first. Tessera can overwrite the official firmware's radio calibration when it saves user presets U33 to U64 (or, in Tessera MIDI, a very long project in slot C or D). Tessera never uses it, but back on the official firmware its Bluetooth MIDI may not work as well.
@@ -95,6 +100,7 @@ asks for a key, a scale and a tempo, then a role for each track (drums, bass, ch
 - **[Tessera in plain words](MANUAL.md#tessera-in-plain-words)**: what every page is for, and which generator to
   reach for.
 - **[RECIPES](RECIPES.md)**: drones, chords that lead, pieces that play for hours, driving other synths.
+- **[The Tessera MIDI manual](MIDI.md)**: the build for driving other gear, with crow, Just Friends and W/.
 - **[The cheat sheet](https://github.com/Rastapopolix/tessera/blob/HEAD/docs/cheatsheet/tessera-cheatsheet.pdf)**:
   every button and combination on one printable page.
 - **[The manual as a PDF](https://rastapopolix.github.io/tessera/manual/tessera-manual.pdf)**: the whole manual, to
