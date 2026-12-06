@@ -255,10 +255,35 @@ static void gen_morph_tick(gen_morph_t *g, const gen_clock_t *clk, uint32_t *rnd
  * point blended by where it sits between them (Grids' ReadDrumMap and U8Mix) */
 static uint32_t gen_grids_mix(uint32_t a, uint32_t b, uint32_t bal) { return (a * (255u - bal) + b * bal) >> 8; }
 #if TESS_ATLAS_BANKS
+#if TESSERA_MIDI_ONLY                                   /* (Tessera MIDI's flash: the banks packed, ~1 KB for 31,200 B) */
+#define GEN_ATLAS_UNPACKED 1
+#include "boot_lzma.h"
+#include "gen_atlas_packed.h"
+#endif
 #include "gen_atlas_banks.h"
+#if GEN_ATLAS_UNPACKED
+static uint8_t GEN_ATLAS_BANK[GEN_AB_N - 1u][25][96] TM_POOL;
+static uint8_t gen_atlas_ok;                            /* 0 not yet, 1 unpacked, 2 malformed (ALL's map in its place) */
+_Static_assert(GEN_ATLAS_RAW == sizeof GEN_ATLAS_BANK, "gen_atlas_packed.h: tools/gen_atlas_banks.py's banks");
+/* the banks out of their packed copy (boot_lzma.h's decoder, the boot images'), once: main.c at power-on, before the
+ * audio starts (~31 KB, a few ms); else the first use (the host tests, the web simulator) */
+static void gen_atlas_unpack(void)
+{
+    static uint16_t probs[BOOT_LZMA_PROBS] TM_POOL;     /* (8 KB: no stack has room) */
+    if (!gen_atlas_ok)
+        gen_atlas_ok = boot_lzma(&GEN_ATLAS_BANK[0][0][0], GEN_ATLAS_RAW, GEN_ATLAS_PACKED, sizeof GEN_ATLAS_PACKED,
+                                 probs) ? 1u : 2u;
+}
+#endif
 /* the map BANK picks: Grids' own (ALL), else the genre's */
 static const uint8_t (*gen_grids_map(const gen_grids_t *g))[96]
 {
+#if GEN_ATLAS_UNPACKED
+    if (gen_atlas_ok != 1u) {
+        gen_atlas_unpack();
+        if (gen_atlas_ok != 1u) return GEN_GRIDS_NODE;
+    }
+#endif
     return g->bank && g->bank < GEN_AB_N ? GEN_ATLAS_BANK[g->bank - 1u] : GEN_GRIDS_NODE;
 }
 #else
