@@ -446,7 +446,7 @@ TWEAK's FOLLOW and HOLD and TWEAK 2's TO and WITH can name any of the eight.
 
 | | Key | Does |
 |---|---|---|
-| **COPY TRACK** | Ctrl+C | the track whole: sound, patterns, settings, mods onto it, timed notes and motion, chord qualities and ENTRIES cells |
+| **COPY TRACK** | Ctrl+C | the track whole: sound, patterns, settings, mods onto it, timed notes and motion, chord qualities and ENTRIES cells, its drum lanes, arp and (an EXT track) routing |
 | **PASTE TRACK** | Ctrl+V | replaces the track with the copy. It keeps its own MIDI OUT channel, and **pasted mods and references keep their track numbers** |
 | **PASTE SOUND** | Ctrl+Shift+V | only the engine, sound settings and the FM6, ORACLE and DRUM patches |
 | **MOVE UP / DOWN** | Alt+Up / Down | swaps with the neighbour and renumbers every reference to them: mods, FOLLOW, BRANCH, LOGIC, HOLD, SOURCE, QUAD LINK, SECTION PC, timed notes, motion |
