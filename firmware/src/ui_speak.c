@@ -664,6 +664,9 @@ static void sp_screen(void)
                                              mfx_pitch_words)(&trk[song.sel], k, b, sizeof b);
             if (b[0]) { sp_add(k ? ", " : ". "); sp_add(b); }
         }
+    if (tm_tuner_page())                                /* (TUNER: the note, its Hz, AUTO's step or result) */
+        for (k = 0; k < 3u; k++)
+            if (crow_tuner_line(k, b, sizeof b)) { sp_add(". "); sp_add(b); }
     if (!ui.home && cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "MONITOR")) {   /* (the newest, as it
                                                          * opens; none: waiting) */
         sp_add(". ");
