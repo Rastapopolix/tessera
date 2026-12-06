@@ -236,6 +236,36 @@ static void nudge(void)
     k = first_on(KICK); h = first_on(HAT);
     CHECK(k != ~0u && h != ~0u && (k - h) * CTL >= 400u && (k - h) * CTL <= 480u && balanced(),
           "NUDGE -10 ms: the kick %u samples after the hat", (k - h) * CTL);
+    tessera.dl[0][3].len = 4;                          /* a FREE lane early: as early */
+    play(2);
+    k = first_on(KICK); h = first_on(HAT);
+    CHECK(k != ~0u && h != ~0u && (k - h) * CTL >= 400u && (k - h) * CTL <= 480u && balanced(),
+          "  on a lane with its own LEN: the kick %u samples after the hat", (k - h) * CTL);
+    tessera.dl[0][3].len = 0; tessera.dl[0][3].div = 1u + 2u;
+    play(2);
+    k = first_on(KICK); h = first_on(HAT);
+    CHECK(k != ~0u && h != ~0u && (k - h) * CTL >= 400u && (k - h) * CTL <= 480u && balanced(),
+          "  .. its own DIV: the kick %u samples after the hat", (k - h) * CTL);
+    {   /* the step's NUDGE early (a quarter of a step): a FREE lane's hit as early as the grid's */
+        static const uint8_t LEN[3] = {8, 0, 0}, DIV[3] = {0, 1u + 2u, 0}, RAT[3] = {0, 0, 1};   /* (LEN 8: its step 4
+                                                         * the grid's step 4) */
+        static const char *const HOW[3] = {"its own LEN (8)", "its own DIV (1/16)", "its own RATCH x1"};
+        uint32_t span = 44100u * 15u / 120u, i;
+        for (i = 0; i < 3u; i++) {
+            setup();
+            hits(0, 0x0010u); hits(3, 0x0011u);
+            step_set_nudge(&trk[0].step[4], -4);
+            tessera.dl[0][3].len = LEN[i]; tessera.dl[0][3].div = DIV[i]; tessera.dl[0][3].ratch = RAT[i];
+            play(6);
+            k = first_on(KICK);
+            h = ~0u;
+            for (uint32_t j = 0, n = 0; j < ln; j++)       /* (the hat's second on: step 4's) */
+                if (is_on(j) && d1(j) == HAT && ++n == 2u) { h = lt[j] - t0; break; }
+            CHECK(k != ~0u && h != ~0u && (k > h ? k - h : h - k) * CTL <= 2u * CTL && balanced(),
+                  "a step NUDGE -4 on %s: the hat with the kick, a quarter step early (%d samples apart; %u early)",
+                  HOW[i], (int)(h - k) * (int)CTL, 4u * span - k * CTL);
+        }
+    }
 }
 
 static void params(void)
