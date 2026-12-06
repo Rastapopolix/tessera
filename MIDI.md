@@ -172,6 +172,10 @@ The long-form layers work as in the [Tessera Synth manual](MANUAL.md); Tessera M
   you set an output, so its own script keeps playing until then. ENV is drawn by crow itself from the track's ATK,
   DEC, SUS and REL (crow 3 or later): smooth, with a line a note instead of a stream. PITCH's SLEW glides only from a
   held note to the next (legato); a note after a rest jumps.
+- **CROW's SET** (hold OCT- on CROW, turn KNOB 1) fills all four outputs at once from the selected track (A) and the
+  next (B): **2 VOICE** (1 PITCH A, 2 GATE A, 3 PITCH B, 4 GATE B), **2V ENV** (the same with ENV in place of GATE),
+  **4 GATE** (the selected track and the next three) or **CLK RST** (1 CLOCK 1/16, 2 RESET, 3 CLOCK 1/4, 4 CLOCK 1/8).
+  Only MODE and FROM change; turn back to **--** for the outputs as they were, let OCT- go to keep them.
 
 ## Projects and going back
 

@@ -638,6 +638,34 @@ static void crow_in(const uint8_t *b, uint32_t n)
     }
 }
 
+/* MIDI SETUP > CROW, OCT- held, KNOB 1 SET: the four outputs' MODE and FROM filled at once, from the selected track A
+ * and the next, B (their SLEW, RANGE, TRANSPOSE kept): an action, nothing saved but the outputs it sets (older firmware
+ * reads them as any). Each detent the next choice, live; back at -- the outputs as they were before the first; OCT- let
+ * go keeps them (pid.c page_tx: the knob shows -- again) */
+enum { CRS_NONE, CRS_2V, CRS_2VENV, CRS_4G, CRS_CLK, CRS_N };
+static const char *const CRS_NAME[CRS_N] = {"--", "2 VOICE", "2V ENV", "4 GATE", "CLK RST"};
+static const param_desc_t CRS_DESC = PE("SET", CRS_NAME, 0);
+static struct { tess_crout_t was[TESS_CR_OUTS]; int16_t pos; } crs;
+static const param_desc_t *crow_set_desc(int16_t *pos) { *pos = crs.pos; return &CRS_DESC; }   /* (pid.c page_tx_desc) */
+static void crow_set_end(void) { crs.pos = CRS_NONE; }
+static void crow_set(int32_t v)
+{
+    static const uint8_t MODE[CRS_N][TESS_CR_OUTS] = {{0}, {CR_PITCH, CR_GATE, CR_PITCH, CR_GATE},
+        {CR_PITCH, CR_ENV, CR_PITCH, CR_ENV}, {CR_GATE, CR_GATE, CR_GATE, CR_GATE}, {CR_CLOCK, CR_RESET, CR_CLOCK, CR_CLOCK}};
+    static const uint8_t SRC[CRS_N][TESS_CR_OUTS] = {{0}, {0, 0, 1, 1}, {0, 0, 1, 1}, {0, 1, 2, 3}, {2, 0, 0, 1}};   /* (a
+                                                         * track after A; CLOCK: 1/16, 1/4, 1/8) */
+    tess_crout_t *c = tessera.crow.o;
+    uint32_t a = song.sel % TESSERA_TRACKS, o;
+    v = clamp(v, 0, CRS_N - 1);
+    if (!crs.pos) memcpy(crs.was, c, sizeof crs.was);
+    crs.pos = (int16_t)v;
+    if (!v) { memcpy(c, crs.was, sizeof crs.was); return; }
+    for (o = 0; o < TESS_CR_OUTS; o++) {
+        c[o].mode = MODE[v][o];
+        c[o].src = (uint8_t)(MODE[v][o] == CR_CLOCK || MODE[v][o] == CR_RESET ? SRC[v][o] : (a + SRC[v][o]) % TESSERA_TRACKS);
+    }
+}
+
 /* FX > CROW: what the output picked takes as its FROM (params.c F_CRSRC): 0 none, 1 a track, 2 a mod, 3 a division */
 static uint32_t crow_src_kind(void)
 {
