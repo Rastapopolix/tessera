@@ -29,6 +29,7 @@ W, H = 3560, 2100                                       # drawn here; saved at h
 LINE = (205, 205, 205)                                  # a device's outline
 POWER = (120, 200, 255)                                 # power, never MIDI
 BAD = (255, 112, 100)
+GAP = 16                                                # every arrow stops this far short of a device, and leaves it as far off
 
 
 def label(d, x, y, s, px=4, fill=WHITE, centre=True):
@@ -350,11 +351,11 @@ def main():
     px, py = hx + 30, 330
     psu(d, px, py)
     label(d, px + 75, py - 100, "POWER", 4, POWER)
-    arrow(d, (px + 75, py + 150), (px + 75, hy - 10), POWER, 8)
+    arrow(d, (px + 75, py + 150), (px + 75, hy - GAP), POWER, 8)
     hub(d, hx, hy, hw, hh, px + 75)
 
     # the FM-1 <-> hub cable: MIDI one way, power the other
-    path(d, [(usb[0], usb[1] - 16), (usb[0], over), (port[0] + 60, over), (port[0] + 60, port[1]), (hx - 4, port[1])],
+    path(d, [(usb[0], usb[1] - 16 - GAP), (usb[0], over), (port[0] + 60, over), (port[0] + 60, port[1]), (hx - GAP, port[1])],
          HOT, 10)
     mx = (port[0] + 60 + hx) // 2
     label(d, mx, port[1] - 110, "MIDI OUT", 4, HOT)
@@ -363,7 +364,7 @@ def main():
     label(d, mx, port[1] + 76, "POWER IN", 4, POWER)
 
     # the hub's three devices
-    out = (hx + hw + 4, hy + hh // 2)
+    out = (hx + hw + GAP, hy + hh // 2)
     split = 1900
 
     # 1: crow, its ii bus (on its back) on to Just Friends and W/, its outputs to the modular
@@ -371,7 +372,7 @@ def main():
     cx = 2010
     cw, ch, usb = crow_panel(d, cx, top, mm)
     label(d, cx + cw // 2, top + ch + 26, "CROW", 5)
-    path(d, [out, (split, out[1]), (split, usb[1]), (usb[0] - 12, usb[1])], HOT, 10)
+    path(d, [out, (split, out[1]), (split, usb[1]), (cx - GAP, usb[1])], HOT, 10)
     jx = 2170
     jw, _ = jf_panel(d, jx, top, mm)
     label(d, jx + jw // 2, top + ch + 26, "JUST FRIENDS", 5)
@@ -384,18 +385,18 @@ def main():
     dashed(d, (cx + cw // 2, ii_y), (wx + ww // 2, ii_y), HOT)
     label(d, (cx + jx + jw) // 2 - 40, ii_y - 54, "II BUS", 4, HOT)
     oy = top + ch * 0.55                                # crow's outputs, out to the modular
-    arrow(d, (cx - 14, oy), (cx - 130, oy), HOT, 8)
+    arrow(d, (cx - GAP, oy), (cx - 130, oy), HOT, 8)
     for k, t in enumerate(("CV AND GATES", "TO YOUR", "MODULAR")):
         label(d, cx - 150 - text_w(t, 4), oy - 120 + k * 50, t, 4, DIMTXT, centre=False)
 
     # 2: a USB-to-MIDI cable into a synth with DIN MIDI
     ry = 1190
     usb_end, din_end = din_cable(d, 2000, ry)
-    path(d, [out, (split, out[1]), (split, usb_end[1]), (usb_end[0] - 4, usb_end[1])], HOT, 10)
+    path(d, [out, (split, out[1]), (split, usb_end[1]), (usb_end[0] - GAP, usb_end[1])], HOT, 10)
     label(d, 2085 + 130, ry + 120, "USB-MIDI CABLE", 4, DIMTXT)
     kx, ky, kw, kh = 2540, ry - 70, 560, 250
     keyboard(d, kx, ky, kw, kh)
-    arrow(d, din_end, (kx - 4, din_end[1]), HOT, 8)
+    arrow(d, (din_end[0] + GAP, din_end[1]), (kx - GAP, din_end[1]), HOT, 8)
     label(d, kx + kw // 2, ky + kh + 26, "SYNTH OR DRUM MACHINE", 5)
     label(d, kx + kw // 2, ky + kh + 80, "WITH DIN MIDI", 5)
     mcx, mtop = 3250, ky - 130                          # or a MIDI-to-CV module on the same cable
@@ -408,7 +409,7 @@ def main():
     dy = 1600
     dmx, dmw, dmh = 2540, 560, 300
     drum_machine(d, dmx, dy, dmw, dmh)
-    path(d, [out, (split, out[1]), (split, dy + dmh // 2), (dmx - 4, dy + dmh // 2)], HOT, 10)
+    path(d, [out, (split, out[1]), (split, dy + dmh // 2), (dmx - GAP, dy + dmh // 2)], HOT, 10)
     label(d, dmx + dmw // 2, dy + dmh + 26, "SYNTH OR DRUM MACHINE", 5)
     label(d, dmx + dmw // 2, dy + dmh + 80, "WITH USB MIDI", 5)
 
@@ -419,7 +420,7 @@ def main():
     sw, sh = fm1(im, 90, by + 110, 0.36)
     lx, lw, lh = 590, 300, 220
     laptop(d, lx, by + 110, lw, lh)
-    arrow(d, (90 + sw + 10, by + 110 + sh // 2), (lx - 10, by + 110 + sh // 2), HOT, 8)
+    arrow(d, (90 + sw + GAP, by + 110 + sh // 2), (lx - GAP, by + 110 + sh // 2), HOT, 8)
     label(d, lx + lw // 2, by + 110 + lh + 26, "COMPUTER OR IPAD", 4)
 
     tx = 1000
@@ -430,7 +431,7 @@ def main():
     norns_box(d, nx, by + 110, nw, nh)
     label(d, nx + nw // 2, by + 110 + nh + 20, "NORNS, COMPUTER", 3, DIMTXT)
     mid = (tx + s2w + nx) // 2, by + 110 + s2h // 2
-    d.line(((tx + s2w + 10, mid[1]), (nx - 10, mid[1])), fill=DIM, width=6)
+    d.line(((tx + s2w + GAP, mid[1]), (nx - GAP, mid[1])), fill=DIM, width=6)
     d.line(((mid[0] - 34, mid[1] - 34), (mid[0] + 34, mid[1] + 34)), fill=BAD, width=10)
     d.line(((mid[0] - 34, mid[1] + 34), (mid[0] + 34, mid[1] - 34)), fill=BAD, width=10)
     label(d, tx, by + 110 + max(s2h, nh) + 80, "A USB MIDI HOST BOX GOES BETWEEN", 3, DIMTXT, centre=False)
