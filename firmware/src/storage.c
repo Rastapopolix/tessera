@@ -283,6 +283,138 @@ static int st_load_at(uint32_t obj, uint32_t off, void *dst, uint32_t n)
     if (obj >= OBJ_COUNT || (cur = st_current(obj, &h)) < 0 || off > h.len || n > h.len - off) return -1;
     return st_read_range(obj, (uint32_t)cur, off, dst, n);
 }
+
+/* The official firmware's VM (its settings and the radio's calibration: a log after the magic 55 AA AA 55, at 0xE8000
+ * on an FM-1, 0xE7000 a candidate; Melodee 1.6 ble/ble_vm.c, Optimist's MEMORY-MAP.md) lies under slot C's B copy, its
+ * Bluetooth records (BTIF, 0xE9000) under slot D's A copy. Tessera never reads them; the official firmware does after
+ * going back. So a copy of the VM's log is kept in the settings sectors' unused bytes 32..255 (after the commit record,
+ * before the payload at ST_PAYLOAD_OFF; no firmware reads them): taken at boot while the VM is whole (st_vm_keep),
+ * carried by every settings save (st_save), written back when the official firmware is installed (st_vm_put, ota.c).
+ * The copy: "TVMC", the log's length (2 B), its area / 4 KiB (2 B), the log's CRC-32, then the log: the area's bytes
+ * up to the log's end when they fit, else the magic and the four RF records 106, 107, 108, 187 as they were.
+ * A record: [low byte of CRC-16/XMODEM of the data] [id 7:0] [id 11:8 | len 3:0 << 4] [len 11:4], the data; the log
+ * ends at the first failing check; the last record of an id wins. */
+#define VM_KEEP_AT 32u
+#define VM_KEEP_HDR 12u
+#define VM_KEEP_SIZE (ST_PAYLOAD_OFF - VM_KEEP_AT)                  /* 224 B */
+#define VM_KEEP_MAX (VM_KEEP_SIZE - VM_KEEP_HDR)                    /* the log: 212 B */
+#define VM_KEEP_MARK 0x434D5654u                                   /* "TVMC" */
+static const uint16_t VM_ID[4] = {106, 107, 108, 187};
+static const uint8_t VM_LEN[4] = {2, 7, 20, 68};
+
+static uint32_t vm_crc16(const uint8_t *p, uint32_t n, uint32_t crc)   /* CRC-16/XMODEM (poly 0x1021, init 0) */
+{
+    while (n--) {
+        crc ^= (uint32_t)*p++ << 8;
+        for (uint32_t k = 0; k < 8u; k++) crc = (crc & 0x8000u ? (crc << 1) ^ 0x1021u : crc << 1) & 0xFFFFu;
+    }
+    return crc;
+}
+static uint32_t vm_rd32(const uint8_t *b) { return b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24; }
+static void vm_wr32(uint8_t *b, uint32_t v) { b[0] = (uint8_t)v; b[1] = (uint8_t)(v >> 8); b[2] = (uint8_t)(v >> 16); b[3] = (uint8_t)(v >> 24); }
+
+/* the VM at area holds a whole RF set (the four records, 187's own CRC): the log's end, at[] each record's offset;
+ * 0 not (st_buf: scratch) */
+static uint32_t vm_scan(uint32_t area, uint32_t at[4])
+{
+    uint8_t h[4];
+    uint32_t off = 4, have = 0, id, len, crc, k, n, i;
+    if (st_read(area, h, 4) || vm_rd32(h) != 0x55AAAA55u)
+        return 0;
+    while (off + 4u <= ST_SECTOR && !st_read(area + off, h, 4)) {
+        id = h[1] | (h[2] & 15u) << 8;
+        len = (uint32_t)(h[2] >> 4) | (uint32_t)h[3] << 4;
+        if (off + 4u + len > ST_SECTOR)
+            break;
+        for (crc = 0, k = 0; k < len; k += n) {
+            n = len - k > sizeof st_buf ? sizeof st_buf : len - k;
+            if (st_read(area + off + 4u + k, st_buf, n)) return 0;
+            crc = vm_crc16(st_buf, n, crc);
+        }
+        if ((crc & 0xFFu) != h[0])
+            break;
+        for (i = 0; i < 4u && VM_ID[i] != id; i++)
+            ;
+        if (i < 4u) {
+            have = len == VM_LEN[i] ? have | 1u << i : have & ~(1u << i);
+            at[i] = off;
+        }
+        off += 4u + len;
+    }
+    if (have != 15u || st_read(area + at[3] + 4u, st_buf, 68) || vm_crc16(st_buf, 64, 0) != (st_buf[64] | (uint32_t)st_buf[65] << 8))
+        return 0;
+    return off;
+}
+
+/* the copy of the VM at area, built in st_buf: its size, 0 when that VM is not whole */
+static uint32_t vm_copy(uint32_t area)
+{
+    uint32_t at[4], end = vm_scan(area, at), n = 4, i;
+    uint8_t *d = st_buf + VM_KEEP_HDR;
+    if (!end)
+        return 0;
+    if (end <= VM_KEEP_MAX) {
+        if (st_read(area, d, n = end)) return 0;
+    } else {
+        vm_wr32(d, 0x55AAAA55u);
+        for (i = 0; i < 4u; n += 4u + VM_LEN[i], i++)
+            if (st_read(area + at[i], d + n, 4u + VM_LEN[i])) return 0;
+    }
+    vm_wr32(st_buf, VM_KEEP_MARK);
+    vm_wr32(st_buf + 4, n | (area >> 12) << 16);
+    vm_wr32(st_buf + 8, st_crc32(d, n));
+    return VM_KEEP_HDR + n;
+}
+
+/* settings copy c's kept copy, read into st_buf: its size, 0 none (or damaged) */
+static uint32_t vm_kept(uint32_t c)
+{
+    uint32_t n, area;
+    if (st_read(st_sector(OBJ_SETTINGS, c) + VM_KEEP_AT, st_buf, VM_KEEP_SIZE) || vm_rd32(st_buf) != VM_KEEP_MARK)
+        return 0;
+    n = st_buf[4] | (uint32_t)st_buf[5] << 8;
+    area = vm_rd32(st_buf + 4) >> 16 << 12;
+    return n >= 8u && n <= VM_KEEP_MAX && (area == 0xE8000u || area == 0xE7000u) &&
+           vm_rd32(st_buf + 8) == st_crc32(st_buf + VM_KEEP_HDR, n) ? VM_KEEP_HDR + n : 0;
+}
+
+/* at boot, after the settings load, before anything saves a project: the current settings copy keeps a copy (the
+ * other copy's, else the VM's, if whole) in its bytes still erased; no erase, nothing else written. On a unit whose
+ * VM is already gone there is nothing to keep */
+static void st_vm_keep(void)
+{
+    st_hdr_t h;
+    uint32_t n, i;
+    int cur = st_current(OBJ_SETTINGS, &h);
+    if (cur < 0 || vm_kept((uint32_t)cur))
+        return;
+    for (i = 0; i < VM_KEEP_SIZE && st_buf[i] == 0xFFu; i++)     /* (vm_kept read them) */
+        ;
+    if (i < VM_KEEP_SIZE)
+        return;                                    /* not erased: the next settings save gives a clean copy */
+    if ((n = vm_kept((uint32_t)cur ^ 1u)) || (n = vm_copy(0xE8000u)) || (n = vm_copy(0xE7000u)))
+        st_prog(st_sector(OBJ_SETTINGS, (uint32_t)cur) + VM_KEEP_AT, st_buf, n);
+}
+
+/* the official firmware is being installed (ota.c, once the host confirmed): the kept VM back where it was taken
+ * from, unless a whole VM is there. A long slot C record's B copy loses its last sector (its A copy stays).
+ * -> 0 written or nothing to do */
+static int st_vm_put(void)
+{
+    uint32_t at[4], n, area;
+    int c;
+    for (c = 0; c < 2 && !vm_kept((uint32_t)c); c++)
+        ;
+    if (c == 2)
+        return 0;
+    area = vm_rd32(st_buf + 4) >> 16 << 12;
+    if (vm_scan(area, at) || !(n = vm_kept((uint32_t)c)))   /* (the scan used st_buf: read the copy again) */
+        return 0;
+    if (st_erase(area) || st_prog(area, st_buf + VM_KEEP_HDR, n - VM_KEEP_HDR))
+        return -1;
+    return vm_scan(area, at) ? 0 : -1;
+}
+#define OTA_VM_PUT() st_vm_put()
 #endif
 
 /* a committed record is there, whatever it holds (st_load: -1 for one too big for its buffer too) */
@@ -332,6 +464,11 @@ static int st_save(uint32_t obj, const void *src, uint32_t len)
     h.crc = crc;
     h.rsv[0] = h.rsv[1] = 0xFFFFFFFFu;
     h.hcrc = st_crc32(&h, sizeof h - 4u);
+#if TESSERA_MIDI_ONLY
+    if (obj == OBJ_SETTINGS && cur >= 0 && (off = vm_kept((uint32_t)cur)) != 0 &&
+        (rc = st_prog(base + VM_KEEP_AT, st_buf, off)) != 0)   /* the kept VM goes with the settings */
+        return rc;
+#endif
     if ((rc = st_prog(base, &h, sizeof h)) != 0)       /* the commit record, last */
         return rc;
     {   /* read back: a write-protected or failing part must not report SAVED */
