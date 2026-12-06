@@ -40,6 +40,32 @@ tiles arranged into a larger pattern. The word also meant a die, which suits the
 cut tiles into geometric patterns. Tessera for FM-1 is not
 related to the Tessera plugins for VCV Rack, nor to Audio Damage's Tessera.
 
+## Tessera MIDI: public beta
+
+<p align="center"><b>The FM-1 as a sequencer for your other gear, and your modular.</b></p>
+
+**Tessera MIDI** is a second build of Tessera with the sound engines taken out and the room used for MIDI: everything
+on this page that makes music (the generators, the long form, harmony, the mods) now plays your synths, drum
+machines and modular instead. Choose it in the [web installer](https://rastapopolix.github.io/tessera/webapp/installer/);
+choose the standard build to go back. Projects open in both.
+
+- **8 tracks** (four at a time, or all eight on one screen), **32 mods**, **no voice limit**: chords of up to six notes.
+- **MIDI effects and routing** per track: echo, strum, humanise, velocity and pitch ranges, channel spread for
+  polysynths, splits and velocity layers, Program Changes per section, a groove over every track.
+- **The USB host**: up to four MIDI devices on a powered hub, with clock, thru, a monitor and a timing check.
+- **Drum lanes**: each drum lane on its own note and channel with its own length and Euclid, and device templates
+  that load a drum machine's pads.
+- **SCENES**: a crossfader between eight scenes of knob values, by hand or following the form.
+- **crow**: four outputs as pitch, gates, triggers, envelopes drawn by crow, LFOs, mods, a clock in step with the bar
+  and resets on each section, phrase or entry; two inputs as mods, gates, a clock or notes.
+- **Just Friends and W/** over crow's ii bus: played as polysynths (or a voice a track), with mods onto JF's RUN and
+  W/'s wave, FM and low-pass gate, so the piece's ENERGY or form moves their sound.
+
+It is a **public beta**: back up with the web editor before you install it, and tell us what works and what doesn't
+in an [issue](https://github.com/Rastapopolix/tessera/issues) (say "Tessera MIDI" and its version). Read the
+**[Tessera MIDI manual](MIDI.md)** (also [on the site](https://rastapopolix.github.io/tessera/midi/)) and the
+[recipes for crow, Just Friends and W/](RECIPES.md#tessera-midi-crow-just-friends-and-w).
+
 ## New in 3.7
 
 - **Capture-to-loop**: TURING, EUCLID, MARKOV and MORPH have a new SOURCE, **KEYS**. Play a phrase on the track's
@@ -107,6 +133,7 @@ and sequences from the computer with the [web editor](https://rastapopolix.githu
 
 Each release has two builds: `tessera-X.Y.fwsc` (standard, dual core: start here) and
 `tessera-X.Y-1core.fwsc` (single core, for FM-1s that crash with the standard build).
+The installer also offers **Tessera MIDI**, the build for driving other gear, under its own heading.
 
 When a beta is out, the installer offers it as **Beta**, with what is new. Found a problem? Open an [issue](https://github.com/Rastapopolix/tessera/issues) with the firmware version (MENU > ABOUT), the steps, and what you expected.
 
@@ -145,6 +172,8 @@ later) works with Tessera 3.3 and later only: earlier Tessera reports an identit
   DRUM (808, 909), with three insert effects a track and three send effects, a resonant FILTER and DRIVE (new in 3.7) among them.
 * **MIDI OUT** of every track and the generators, each on a channel of its own (GLO > MIDI OUT), and **CLOCK OUT**,
   over USB.
+* **Tessera MIDI**, a second build for driving other gear: 8 tracks, MIDI effects and routing, the USB host, and
+  crow, Just Friends and W/ for modulars ([above](#tessera-midi-public-beta)).
 * **USB audio**: stereo in and out with a computer, or the four tracks as separate stems (new in 3.5).
 * **Its own look**: one ink on black and a 5 x 7 pixel font, as on a monochrome OLED; YELLOW by default, or
   WHITE, GREEN, BLUE, RED, or ORANGE, PINK, HOT PINK or LILAC as the FM-1's shells, or MOSAIC, SUNSET, OCEAN or NEON: a colour per
@@ -204,6 +233,8 @@ inspired by **norns** scripts (ideas only, no code copied): **QUAD** by initener
 **CONSTELLATION** by timothy-taylor's Constellation, **AWAKE** by tehn's Awake and **SERIES** by nørgård.
 **ORACLE** is Melodee's Prophet engine (after the Prophet-5) under its own name, with its own sounds. The TIDE and SWARM mod sources are inspired by **Triple Sloth** by Nonlinear Circuits (Andrew Fitch) and **ochd** by
 Instruō and DivKid.
+Tessera MIDI drives **crow** by monome over USB and, through crow's ii bus, **Just Friends** and **W/** by
+Mannequins (Whimsical Raps), with the ii commands crow itself defines.
 
 Thanks to the testers and everyone who reported a bug or asked for a feature: BobFromson, pavig-coder (u/paulvigo on Reddit, for all
 the feedback), bambalaya,

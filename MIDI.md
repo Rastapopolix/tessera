@@ -26,7 +26,8 @@ mods all work as the [Tessera Synth manual](MANUAL.md) describes. What it adds:
 - **32 mods** (16 in the standard build) and **no voice limit**: any track can send chords of up to six notes.
 - The 8-track features: the ATLAS genre banks, GEN LANE and RANGE, CHORD USER qualities, chord chops, FOLLOW KICK,
   ENTRIES across 8 tracks, DROP, and the LFO's SLOPE.
-- The MIDI effects, routing, scenes, drum lanes and crow support below.
+- The MIDI effects, routing, scenes and drum lanes below, and **crow**: CV and gates out, CV in, and Just Friends and
+  W/ played over crow's ii bus.
 - **More long form**: scenes that follow the piece, fades as CCs, the dub FORMs, a set of projects played one after
   another, three mod sources that know where the piece is, and a dice for the whole form (below).
 
@@ -34,6 +35,31 @@ Not in Tessera MIDI: the sounds (FM6, ORACLE, TRIO, PHYS, DRUM), the effects and
 voice BUDGET, stems over USB, GENERATE, and SysEx sounds (DX7 voices and banks). The chapters about them in the
 [Tessera Synth manual](MANUAL.md) carry a *Not in Tessera MIDI* note. USB audio still works (a computer or iPad plays through the FM-1), and so does the
 AUDIO CLICK.
+
+## First steps
+
+1. **Back up**, then install. Connect the FM-1 directly by USB, open the
+   [web editor](https://rastapopolix.github.io/tessera/webapp/editor/) and save a full backup. Then open the
+   [web installer](https://rastapopolix.github.io/tessera/webapp/installer/) in Chrome or Edge and choose **Tessera
+   MIDI** (dual core; single core only for the few FM-1s that crash with it). To go back later, install the standard
+   build the same way.
+2. **Connect your gear.** A computer or a USB MIDI synth plugged straight in works at once. For hardware with a USB
+   port of its own (a drum machine, a polysynth, crow), turn on **USB HOST** (Tessera MIDI asks at start when no
+   computer is there) and plug them into a powered hub on the FM-1: up to four devices. A hub with its own power
+   supply (PD) also powers and charges the FM-1 through the same cable; the picture under
+   [MIDI SETUP](#midi-setup-devices-clock-and-thru) shows how it all connects.
+3. **Give each track a channel.** Hold **HOME** for the menu, open **MIDI SETUP** and turn SELECT to **MIDI OUT**:
+   it lists all 8 tracks with their channel and device, a knob for each track. AUTO puts tracks 1 to 4 on channels 1
+   to 4; set each track to its synth's channel (a drum machine is often on 10), or OFF.
+4. **Play.** Pick a track with ALGORITHM, press PLAY, and give it a generator as on the standard build (SEQ > GEN,
+   MODE TURING). Its notes go out on its channel; MIDI SETUP > **MONITOR** shows them going.
+5. **Clock.** MIDI SETUP > **CLOCK**, CLK on: your gear follows Tessera's tempo, START and STOP included.
+6. **A modular?** Plug in crow, then MIDI SETUP > **CROW**: output 1 to PITCH from T1, output 2 to GATE from T1, and
+   track 1 plays your oscillator. With Just Friends or W/ on crow's ii bus, MIDI SETUP > **CROW II**, TO **JF** or
+   **W/**: track 1 plays it, chords and all. See [crow, Just Friends and W/](#crow-just-friends-and-w).
+
+Everything else (generators, FORM, ENTRIES, PIECE, ENERGY, harmony, MODS) works as the
+[Tessera Synth manual](MANUAL.md) and [Getting started](GETTING_STARTED.md) describe.
 
 ## What changes on the panel
 
@@ -45,7 +71,7 @@ AUDIO CLICK.
 | **ENV** | ENV (ATK DEC SUS REL, started by every note) and **ENV CC**: CC number, DEPTH, BASE, SMOOTH |
 | **LFO** | **LFO CC** in place of LFO DEST: the LFO as a CC swinging around BASE |
 | **FX** | The MIDI effects and routing, nine pages (below) |
-| **MENU > MIDI SETUP** | DEVICES, MIDI OUT, MIDI IN, CLOCK, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW, CROW IN, CROW II, TUNER. OCT+ opens it, SELECT turns through them; it reopens on the page you used last |
+| **MENU > MIDI SETUP** | DEVICES, MIDI OUT, MIDI IN, CLOCK, AUDIO CLK, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW, CROW IN, CROW II, TUNER. OCT+ opens it, SELECT turns through them; it reopens on the page you used last |
 | **MIXER** | LEVEL goes out as CC 7 and PAN as CC 10 when you move them |
 | **GLO** | MIXER, PERF, **SCENES**, ENTRIES, MOVES, CHAIN, PIECE, LANDSCAPE |
 | **SAVE** | PROJECT; hold SAVE to quick-save |
@@ -87,10 +113,22 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
 
 ## MIDI SETUP: devices, clock and thru
 
+<p align="center"><img src="assets/brand/midi_setup.png" alt="How to connect Tessera MIDI. Top, USB HOST on: a power supply feeds a powered USB hub's PD input; the FM-1 goes into the hub's upstream port, the devices into its other ports; one USB-C cable carries the FM-1's MIDI out to the hub and brings power back to charge the FM-1. From the hub: crow, whose ii bus goes on to Just Friends and W/ and whose outputs send CV and gates to the modular; a USB-to-MIDI cable into a synth or drum machine with DIN MIDI, or into a MIDI-to-CV Eurorack module; and a synth or drum machine with USB MIDI. Bottom left, USB HOST off: the FM-1 plugged straight into a computer or iPad. Bottom right: the FM-1 with USB HOST on and norns or a computer cannot be connected directly, since both are USB hosts; a USB MIDI host box goes between them." width="720"></p>
+
 - **USB HOST** (MENU) on: up to four MIDI devices on a powered hub (DEV 1 to 4), plugged in or out while the others
   play. Each keeps its number by its ID, over power-off and whichever hub port it is in. **DEVICES**: KNOB k picks
   DEV k's device; hold OCT- to forget one that is away. PORT, THRU FROM and CLOCK TO show the device's name, and
   MENU > ABOUT shows each one's name and ID.
+- **DIN or TRS.** The FM-1 has no MIDI sockets of its own: gear with DIN or 3.5 mm TRS MIDI connects through a
+  USB-MIDI cable or interface on the hub (the picture's DIN plug can as well be a TRS one, or a TRS-to-DIN adapter).
+  TRS MIDI comes wired two ways, Type A and Type B: use the cable or adapter your gear's manual names, since the
+  wrong one passes nothing.
+- **The hub's ports.** The FM-1 goes into the hub's **upstream** port (the one meant for a computer; on many PD hubs
+  a built-in USB-C cable), the power supply into its **PD** input, and your devices into its other ports. The FM-1 in
+  one of the device ports, or the supply in the upstream one, does not work.
+- **Two hosts don't connect.** With USB HOST on, the FM-1 is a host, as a computer and norns are: plug it into one
+  of them only with USB HOST off. To have both, put a USB MIDI host box (or two USB-MIDI interfaces joined by a DIN
+  cable) between them.
 - **USB HOST? at start:** USB HOST is never saved, so every start talks to a computer first (updates and the editor
   always work). When no computer has connected 3 seconds after the start screen, Tessera MIDI asks **TURN ON USB
   HOST?**: OCT+ turns it on, OCT- leaves it off. With a computer plugged in it never asks. MENU > **HOST ASK** OFF
@@ -99,6 +137,12 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
   sets what comes in: the port, the drum channel, the routing and the clock.
 - **CLOCK**: NOTE (NOTES OUT: KEYS, ALL or OFF), CLK (CLOCK OUT: MIDI clock with START and STOP), TO (CLOCK TO: the
   clock to all devices or one) and CC (MIDI CC IN: ON lets CCs and NRPNs set parameters). Kept with the device.
+- **AUDIO CLK** (a test): clock pulses on the headphone jack while playing, for a Volca's or a Pocket Operator's SYNC
+  IN or a modular's clock input. KNOB 1 RATE: OFF, 1/4, PO (two a beat: Volca and Pocket Operator sync), 1/16 or 24
+  (24 a beat), on the left channel. KNOB 2 RIGHT: RESET (a pulse on PLAY), CLOCK (as the left) or OFF. KNOB 3 WIDTH:
+  1 to 20 ms. KNOB 4 INV: negative pulses. Turn the FM-1's volume all the way up; the output is made for headphones,
+  so some inputs may not see the pulses. Not saved: OFF at each start. With crow, its CLOCK and RESET outputs are the
+  surer way into a modular.
 - **THRU**: OFF, TRACK (notes come in through the track that hears them and go out on its channel) or RAW (as they
   came, to the other devices). FROM picks where from, PASS what passes (notes, CCs, bend, all), CH a new channel.
 - **KEY TRNS**: a keyboard transposes the playing tracks. Set IN to its channel: each note there plays nothing and
@@ -161,33 +205,157 @@ The long-form layers work as in the [Tessera Synth manual](MANUAL.md); Tessera M
 > **Try this:** store a sparse scene in A and a full one in B, set CHAIN's FORM to ABAC and SCENES FOLLOW to 2 BAR,
 > then roll the form on PIECE and let it play.
 
-## crow over the USB host
+## crow, Just Friends and W/
 
-- **monome crow** on the powered hub: **CROW** gives its four outputs each a job from a track (PITCH at 1 V per
-  octave, GATE, TRIG, ENV, LFO, MOD, CLOCK or RESET) with SLEW; hold OCT- for RANGE, TRANSPOSE and the reference note.
-  **CROW IN** takes crow's two inputs as CV (the mod sources CROW 1 and 2), GATE, CLOCK or **NOTE T1..T8**: a pitch
-  CV (1 V per octave, the REF note at 0 V) played as notes on that track, as a MIDI keyboard would (its QUANT and
-  chord); with the other input on GATE (a Marbles t, a Teletype trigger) each gate plays the CV's note and holds it
-  while high, otherwise each new note plays. Nothing goes to crow until
-  you set an output, so its own script keeps playing until then. ENV is drawn by crow itself from the track's ATK,
-  DEC, SUS and REL (crow 3 or later): smooth, with a line a note instead of a stream. PITCH's SLEW glides only from a
-  held note to the next (legato); a note after a rest jumps.
-- **CROW's SET** (hold OCT- on CROW, turn KNOB 1) fills all four outputs at once from the selected track (A) and the
-  next (B): **2 VOICE** (1 PITCH A, 2 GATE A, 3 PITCH B, 4 GATE B), **2V ENV** (the same with ENV in place of GATE),
-  **4 GATE** (the selected track and the next three) or **CLK RST** (1 CLOCK 1/16, 2 RESET, 3 CLOCK 1/4, 4 CLOCK 1/8).
-  Only MODE and FROM change; turn back to **--** for the outputs as they were, let OCT- go to keep them.
-- **TUNER** (MIDI SETUP, after CROW II): patch an oscillator's output into crow's input 1 and the page shows its note,
-  how many cents off (a needle: a block in the middle when within 3 cents) and its Hz, at MENU's A4 and the project's
-  TUNE. Input 1 is crow's tuner only while the page is open; leave it and input 1 does what CROW IN says again.
-  Opening TUNER takes crow over as setting an output does (its own script stops).
-  **AUTO** tunes a PITCH output (KNOB 1, OUT, picks it; patch it to the same oscillator's 1 V/oct): turn KNOB 2 right
-  and crow plays 0, 1 and 2 V, hears the oscillator, and sets the output's **TRIM** (cents) and **STRETCH** (cents an
-  octave) so its notes land in tune, in the oscillator's own octave. It then checks the REF note and two octaves up
-  and shows **BEFORE** and **AFTER**, the worst cents off with the old tuning and the new. About 8 seconds; KNOB 2
-  left stops it, and with it stopped clears the output's tuning. No steady signal (NO SIGNAL, UNSTEADY, CHECK THE
-  PATCH): the old tuning stays. TRIM and STRETCH can be turned by hand (KNOBs 3 and 4) and are saved with the
-  project; an older Tessera MIDI build plays the outputs untuned. crow 3 or later; crow's freq mode works on input 1
-  only.
+> **In short:** plug a monome **crow** into the USB host and Tessera MIDI's tracks come out as control voltages:
+> pitch, gates, triggers, envelopes, LFOs, mods, a clock and resets that follow the form. crow's two inputs come back
+> in as mods, gates, a clock or notes. And over crow's **ii** bus, Tessera MIDI plays **Just Friends** and **W/** as
+> polysynths and moves their sound with mods, with no MIDI module in between.
+
+**Connecting.** Turn on MENU > **USB HOST** and plug crow into the powered hub, as you would a MIDI device; it
+shares the hub with your MIDI gear. Nothing goes to crow until you give it something
+to do (an output, an input, a CROW II track or a mod onto Just Friends or W/), so crow's own script keeps running until
+then; once Tessera uses crow, crow's script stops. For Just Friends and W/, connect them to crow's ii header with an ii cable, as
+for norns or Teletype. ENV needs **crow 3 or later** (update crow first if it is older). The crow settings are saved with
+the project.
+
+The three pages are on **MENU > MIDI SETUP** (SELECT turns to them): **CROW** (the outputs), **CROW IN** (the inputs)
+and **CROW II** (Just Friends and W/).
+
+### CROW: the four outputs
+
+KNOB 1 **OUTPUT** picks one of crow's outputs (1 to 4); the other knobs set it. KNOB 2 **MODE** says what it plays,
+KNOB 3 **FROM** where from, KNOB 4 **SLEW** how smoothly. Hold **OCT-** for **RANGE**, **TRANSPOSE** and **REF**.
+
+| MODE | FROM | What comes out |
+|---|---|---|
+| **PITCH** | a track (T1 to T8) | Its latest note at 1 V an octave: the **REF** note (C4 unless you change it) at 0 V, plus TRANSPOSE (-24 to 24) and the track's own. **SLEW** glides from a note still held to the next (legato); a note after a rest jumps, so a glide never smears the start of a phrase |
+| **GATE** | a track | 5 V while one of its notes sounds |
+| **TRIG** | a track | A short pulse at each of its notes, for envelopes and drums that want a trigger |
+| **ENV** | a track | The track's envelope (ENV's ATK, DEC, SUS, REL), drawn by crow itself: smooth, and a short line a note over USB rather than a stream. It follows the track's NUDGE as GATE does. crow 3 or later |
+| **LFO** | a track | Its LFO, SLEW smoothing it |
+| **MOD** | a mod (MOD 1 to 32) | That mod's value, so any source Tessera has (ENERGY, a TIDE, a PERF macro, SECTION, PHRASE ..) can become a voltage. Give the mod a source and any destination; the output follows it |
+| **CLOCK** | a division | A pulse each 1/2, 1/4, 1/8, 1/16 or 1/32, each **BAR**, at the triplets **1/4T**, **1/8T** and **1/16T**, or at each MIDI clock pulse (**PPQN**). Every division counts from the bar lines, so a clock divider or a sequencer downstream stays in phase with the bar, even after a jump in the song |
+| **RESET** | an event | A pulse at PLAY and, as FROM says: **PLAY** (only then), **SECT** (each new FORM section), **PHRASE** (each phrase line), **ENTRY** (each time ENTRIES takes a track out or brings one in), **LOOP T1** to **T8** (each time that track's STEP pattern starts again: 16 sixteenth steps, every bar) |
+
+- **RANGE** (OCT- held) sets the voltage ENV, LFO and MOD span: **AUTO** (0 to 5 V, or -5 to 5 V for a source that
+  swings both ways, as the LFO), **5V BI** (-5 to 5 V), **0-10V** or **0-5V**.
+- **REF** is the note every PITCH output plays at 0 V; set it to the note your oscillator is tuned to at 0 V.
+- PHRASE follows the CHAIN's PHRASE length (in bars). SECT needs the CHAIN's FORM on, and ENTRY needs ENTRIES at
+  work; without them they fire only at PLAY.
+- An output set OFF sends nothing. With every output OFF, nothing goes to crow.
+- A PITCH output can be tuned to its oscillator: see TUNER below.
+
+**SET: all four outputs in one turn.** Hold **OCT-** on CROW and turn KNOB 1 (**SET**). It fills the four outputs
+from the selected track (A) and the next (B):
+
+| SET | Out 1 | Out 2 | Out 3 | Out 4 |
+|---|---|---|---|---|
+| **2 VOICE** | PITCH A | GATE A | PITCH B | GATE B |
+| **2V ENV** | PITCH A | ENV A | PITCH B | ENV B |
+| **4 GATE** | GATE A | GATE B | GATE of the track after | GATE of the one after that |
+| **CLK RST** | CLOCK 1/16 | RESET | CLOCK 1/4 | CLOCK 1/8 |
+
+Only MODE and FROM change (SLEW, RANGE and TRANSPOSE stay). Turn back to **--** for the outputs as they were; let
+OCT- go to keep the choice.
+
+### CROW IN: the two inputs
+
+KNOB 1 sets input 1, KNOB 2 input 2.
+
+| Setting | What it does |
+|---|---|
+| **CV** | The voltage, 50 times a second, as the mod source **CROW 1** (or **CROW 2**): -5 to 5 V. Patch it on MODS to anything a mod can move |
+| **GATE** | 1 while the input is above 1 V. Into a track's **CLOCK** mod, each gate steps the track: a modular clock or a gate sequence drives it |
+| **CLOCK** | Each rising edge is a clock pulse, and Tessera follows it as it follows MIDI clock (MENU's clock in, at its PPQN: 4 for sixteenths) |
+| **NOTE T1** to **T8** | The voltage played as notes on that track, 1 V an octave with the REF note at 0 V, as a MIDI keyboard plays it: through the track's QUANT and its chord, and out over MIDI. With the other input on **GATE**, each gate plays the CV's note and holds it while the gate is high (a Marbles X with its t, or a Teletype CV with a trigger). Without a gate, each new note plays and ends the last |
+
+### CROW II: Just Friends and W/
+
+On **CROW II**, KNOB 1 **TO** sends the selected track's notes (ALGORITHM picks the track) over the ii bus, and KNOB 2
+**NOTES** says how every track's ii notes end.
+
+| TO | What plays |
+|---|---|
+| **JF** | Just Friends as a six-voice polysynth: each note takes a free voice, the oldest is stolen. Chords play whole |
+| **JF 1** to **JF 6** | That one voice of Just Friends: give each of up to six tracks its own voice for separate lines |
+| **W/** | W/ as a four-voice polysynth (W/ set to its synth mode) |
+| **W/ 1** to **W/ 4** | That one voice of W/ |
+| **JF UNI** | Unison: every note on all six Just Friends voices at once, one big voice (the last note wins), for a thick bass or lead |
+| **W/ UNI** | Unison on W/'s four voices |
+| **JF KIT** | Just Friends as six drums: synth mode off, and each note triggers one of JF's six channels (IDENTITY to 6N) at the velocity. On a drum track, lanes 1 to 6 play channels 1 to 6 (lanes 7 and 8 nothing); on any other track, C3 is channel 1, C#3 channel 2 .. F3 channel 6, and again each six semitones. The pitch and sound are JF's own (TIME, INTONE, RAMP, CURVE): MODE on TRANSIENT for pings and plucks |
+| **OFF** | Nothing over ii |
+
+- **Pitch:** 1 V an octave with **C3 at 0 V** (as Just Friends and W/ expect over ii; the CROW outputs' REF does not
+  apply), plus the track's TRANSPOSE. **Velocity** sets the level: 127 is 5 V, so velocity plays as dynamics.
+- **NOTES HELD**: a note sounds until its note-off. Set Just Friends' MODE switch to **SUSTAIN**. W/ is gated.
+- **NOTES PLUCK**: no note-offs; every note rings out by itself. Set Just Friends' MODE switch to **TRANSIENT**.
+  W/ goes into its attack-release mode by itself.
+- Tessera turns Just Friends' synth mode on with the first track set to JF (its six voices may ring once) and off
+  again with the last.
+- **JF KIT** needs synth mode off, so while any track is on JF KIT, the tracks on JF, JF 1 to 6 or JF UNI send
+  nothing. Turn JF KIT off and they play again. W/ tracks are not affected.
+- STOP and MIDI PANIC let every voice go.
+- The track still sends its notes over MIDI on its channel too, and its CROW outputs still play: one track can
+  play Just Friends, a MIDI synth and a crow output at once.
+- crow passes on at most about 16 ii messages at a time, so Tessera spaces them out: chords and fast lines on several
+  tracks are fine, but a note can arrive a little late in a very dense moment.
+
+### Mods onto Just Friends and W/
+
+On **MODS**, KNOB 3's destinations under **PROJECT** include seven that go over the ii bus as voltages, -5 to 5 V at
+an amount of 100 %:
+
+| Destination | What it moves |
+|---|---|
+| **JF RUN** | Just Friends' RUN voltage, as a cable in its RUN jack. Tessera turns RUN mode on while a mod goes here, and off when none does |
+| **W/CURVE** | W/'s wave shape |
+| **W/RAMP** | W/'s wave symmetry |
+| **W/FM** | W/'s FM index |
+| **W/FMENV** | How far W/'s envelope moves its FM |
+| **W/LPG** | W/'s low-pass gate time: short plucks to long tails |
+| **W/SYMM** | W/'s low-pass gate symmetry: the attack against the decay |
+
+A value goes out when it moves by 20 mV, at most about 100 times a second each. They move the whole module, so they
+need no CROW II track. Any source works: ENERGY, so the piece's tide
+opens W/'s FM as it builds; SECTION, so each FORM section has its own Just Friends shape; or crow's own input,
+CROW 1.
+
+> **Try this:** a CHORD track to **JF** (CROW II, NOTES HELD, Just Friends on SUSTAIN), a mod from **ENERGY** to
+> **JF RUN**, and ENERGY's **ARC** at 50: the chords change colour as the piece swells and thins. More in the
+> [recipes](RECIPES.md#tessera-midi-crow-just-friends-and-w).
+
+### TUNER: tune an oscillator, and AUTO-tune an output
+
+**TUNER** (MIDI SETUP, after CROW II): patch an oscillator's output into crow's **input 1**. The page shows its note,
+how many cents off it is (a needle; a block in the middle when within 3 cents) and its Hz, at MENU's A4 and the
+project's TUNE. Input 1 is the tuner's only while the page is open; leave it and input 1 does what CROW IN says
+again. Opening TUNER takes crow over, as setting an output does (crow's own script stops).
+
+**AUTO** tunes a PITCH output to the oscillator it plays:
+
+1. Patch crow's PITCH output (KNOB 1, **OUT**, picks it) to the oscillator's 1 V/oct input, and the oscillator's
+   output to crow's input 1.
+2. Turn **KNOB 2** right. crow plays 0, 1 and 2 V, listens, and sets the output's **TRIM** (cents) and **STRETCH**
+   (cents an octave) so its notes land in tune, in the oscillator's own octave.
+3. It checks the REF note and two octaves up and shows **BEFORE** and **AFTER**: the worst cents off with the old
+   tuning and with the new. About 8 seconds in all.
+
+- KNOB 2 left stops it; turned left again while stopped, it clears the output's tuning.
+- No steady signal (**NO SIGNAL**, **UNSTEADY**, **CHECK THE PATCH**): the old tuning stays. Check the patch and
+  that the oscillator is not being modulated.
+- TRIM and STRETCH can also be turned by hand (KNOBs 3 and 4) and are saved with the project. An older Tessera MIDI
+  build plays the outputs untuned.
+- crow 3 or later; crow can measure a frequency on input 1 only.
+
+### crow and older firmware
+
+- A project with a mod onto **JF RUN** or any **W/** destination loses **all its mods** in a build without them
+  (Tessera MIDI test builds before tm18, Tessera Synth, Cosmati): its mods are refused together. Keep a copy before
+  opening it there.
+- Older Tessera MIDI builds play the new CLOCK divisions (1/2, BAR, the triplets) as 1/4, fire a RESET on SECT,
+  PHRASE, ENTRY or LOOP only at PLAY, read CROW IN's NOTE T1 to T8 as OFF, and send nothing over CROW II. Builds before
+  JF UNI, W/ UNI and JF KIT read a track on them as OFF.
 
 ## Projects and going back
 
@@ -199,5 +367,7 @@ The long-form layers work as in the [Tessera Synth manual](MANUAL.md); Tessera M
   more than about 38 KB opens only in Tessera MIDI.
 - The web editor's projects and steps work, and it shows Tessera MIDI's own pages (MIDI FX, routing, scenes, crow,
   drum lanes, MIDI SETUP); its sound pages are hidden.
+- A project with a mod onto Just Friends or W/ loses all its mods on a build without them: see
+  [crow and older firmware](#crow-and-older-firmware).
 - Older firmware opens a project that uses the long-form settings above and plays without them: END NEXT plays as
   LOOP, and a mod from SECTION, PHRASE or PIECE shows its source as off.

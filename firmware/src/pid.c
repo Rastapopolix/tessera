@@ -1402,8 +1402,8 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                 "MIDI SETUP > CROW."),
     X_(TX_CR_RANGE, "CROW RANGE", "ENV, LFO, MOD: the voltage they span. AUTO: 0 to 5 V, or -5 to 5 V for a two-way "
                                   "source (the LFO); 5V BI (-5 to 5 V), 0-10V, 0-5V. MIDI SETUP > CROW, OCT- held."),
-    X_(TX_CR_TR, "CROW TRANSPOSE", "PITCH: semitones added to the notes, -24 to 24 (the track's TRANSPOSE too). FX > "
-                                   "CROW, OCT- held."),
+    X_(TX_CR_TR, "CROW TRANSPOSE", "PITCH: semitones added to the notes, -24 to 24 (the track's TRANSPOSE too). MIDI "
+                                   "SETUP > CROW, OCT- held."),
     X_(TX_CR_REF, "CROW REFERENCE", "The note PITCH outputs play at 0 V, every output's (C4 by default). MIDI SETUP > CROW, OCT- "
                                     "held."),
     X_(TX_CR_IN1, "CROW INPUT 1", "What crow's input 1 does. CV: its voltage, 50 times a second, as the mod source CROW "
