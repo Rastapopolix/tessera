@@ -6,7 +6,8 @@ the FM-1's panel in outline (tools/guide_video.py's layout), labels in the devic
 
   python3 tools/gen_setup_diagram.py        (writes assets/gallery/midi_setup.png; needs Pillow)
 
-Top: USB HOST on. A power supply into a powered (PD) hub; the hub powers and charges the FM-1 back up the USB-C cable
+Top: USB HOST on. A power supply into a powered (PD) hub's power input, the FM-1 into its
+upstream port, the devices into its downstream ones; the hub powers and charges the FM-1 back up the USB-C cable
 that carries its MIDI out, and passes the MIDI on to crow (its ii bus on to Just Friends and W/, its outputs to the
 modular), a USB-to-MIDI cable into a synth with DIN MIDI or a
 MIDI-to-CV module, and a synth or drum machine with USB MIDI. Bottom left: USB
@@ -266,12 +267,19 @@ def drum_machine(d, x, y, w, h):
             d.rounded_rectangle((px0, py0, px0 + pw, py0 + pw), 8, outline=LINE, width=4)
 
 
-def hub(d, x, y, w, h):
+def hub(d, x, y, w, h, pd_x):
+    """a powered hub and its three kinds of port: its upstream USB-C on the left (the FM-1, the host), its PD power
+    input on top at pd_x, four downstream USB-A ports on the right (the devices)"""
     d.rounded_rectangle((x, y, x + w, y + h), 20, outline=LINE, width=5)
-    for i in range(4):
-        px0 = x + 40 + i * (w - 80) // 4
-        d.rounded_rectangle((px0 + 8, y + h - 60, px0 + (w - 80) // 4 - 8, y + h - 30), 6, outline=LINE, width=4)
-    d.ellipse((x + w - 50, y + 26, x + w - 30, y + 46), fill=POWER)
+    cy = y + h // 2
+    d.rounded_rectangle((x - 6, cy - 30, x + 18, cy + 30), 8, outline=LINE, width=4)        # upstream, USB-C
+    label(d, x + 36, cy - 14, "FM-1", 4, DIMTXT, centre=False)
+    d.rounded_rectangle((pd_x - 30, y - 6, pd_x + 30, y + 18), 8, outline=POWER, width=4)   # PD in, USB-C
+    label(d, pd_x, y + 40, "PD IN", 4, POWER)
+    for i in range(4):                                  # downstream, USB-A
+        py = y + 30 + i * (h - 60) // 4
+        d.rectangle((x + w - 30, py + 8, x + w + 6, py + (h - 60) // 4 - 8), outline=LINE, width=4)
+    label(d, x + w - 44 - text_w("DEVICES", 4), cy - 14, "DEVICES", 4, DIMTXT, centre=False)
 
 
 def psu(d, x, y):
@@ -329,16 +337,16 @@ def main():
     d.rounded_rectangle((usb[0] - 34, usb[1] - 16, usb[0] + 34, usb[1] + 4), 6, outline=LINE, width=4)
     over = fy - 90
 
-    hx, hw, hh = 1350, 420, 230
+    hx, hw, hh = 1350, 440, 270
     hy = port[1] - hh // 2
-    hub(d, hx, hy, hw, hh)
     label(d, hx + hw // 2, hy + hh + 30, "POWERED HUB (PD)", 5)
 
     # power: the supply into the hub, the hub back up the cable into the FM-1
     px, py = hx + 30, 330
     psu(d, px, py)
     label(d, px + 75, py - 100, "POWER", 4, POWER)
-    arrow(d, (px + 75, py + 150), (px + 75, hy - 4), POWER, 8)
+    arrow(d, (px + 75, py + 150), (px + 75, hy - 10), POWER, 8)
+    hub(d, hx, hy, hw, hh, px + 75)
 
     # the FM-1 <-> hub cable: MIDI one way, power the other
     path(d, [(usb[0], usb[1] - 16), (usb[0], over), (port[0] + 60, over), (port[0] + 60, port[1]), (hx - 4, port[1])],

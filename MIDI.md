@@ -113,7 +113,7 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
 
 ## MIDI SETUP: devices, clock and thru
 
-<p align="center"><img src="assets/gallery/midi_setup.png" alt="How to connect Tessera MIDI. Top, USB HOST on: a power supply feeds a powered USB hub; one USB-C cable carries the FM-1's MIDI out to the hub and brings power back to charge the FM-1. From the hub: crow, whose ii bus goes on to Just Friends and W/ and whose outputs send CV and gates to the modular; a USB-to-MIDI cable into a synth or drum machine with DIN MIDI, or into a MIDI-to-CV Eurorack module; and a synth or drum machine with USB MIDI. Bottom left, USB HOST off: the FM-1 plugged straight into a computer or iPad. Bottom right: the FM-1 with USB HOST on and norns or a computer cannot be connected directly, since both are USB hosts; a USB MIDI host box goes between them." width="720"></p>
+<p align="center"><img src="assets/gallery/midi_setup.png" alt="How to connect Tessera MIDI. Top, USB HOST on: a power supply feeds a powered USB hub's PD input; the FM-1 goes into the hub's upstream port, the devices into its other ports; one USB-C cable carries the FM-1's MIDI out to the hub and brings power back to charge the FM-1. From the hub: crow, whose ii bus goes on to Just Friends and W/ and whose outputs send CV and gates to the modular; a USB-to-MIDI cable into a synth or drum machine with DIN MIDI, or into a MIDI-to-CV Eurorack module; and a synth or drum machine with USB MIDI. Bottom left, USB HOST off: the FM-1 plugged straight into a computer or iPad. Bottom right: the FM-1 with USB HOST on and norns or a computer cannot be connected directly, since both are USB hosts; a USB MIDI host box goes between them." width="720"></p>
 
 - **USB HOST** (MENU) on: up to four MIDI devices on a powered hub (DEV 1 to 4), plugged in or out while the others
   play. Each keeps its number by its ID, over power-off and whichever hub port it is in. **DEVICES**: KNOB k picks
@@ -123,6 +123,9 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
   USB-MIDI cable or interface on the hub (the picture's DIN plug can as well be a TRS one, or a TRS-to-DIN adapter).
   TRS MIDI comes wired two ways, Type A and Type B: use the cable or adapter your gear's manual names, since the
   wrong one passes nothing.
+- **The hub's ports.** The FM-1 goes into the hub's **upstream** port (the one meant for a computer; on many PD hubs
+  a built-in USB-C cable), the power supply into its **PD** input, and your devices into its other ports. The FM-1 in
+  one of the device ports, or the supply in the upstream one, does not work.
 - **Two hosts don't connect.** With USB HOST on, the FM-1 is a host, as a computer and norns are: plug it into one
   of them only with USB HOST off. To have both, put a USB MIDI host box (or two USB-MIDI interfaces joined by a DIN
   cable) between them.
