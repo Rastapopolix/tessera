@@ -415,6 +415,7 @@ SPP	song position
 CV	C V
 MOD#	mod #
 XFADE	crossfade
+VOL	volume
 TRIG	trigger
 GRV	groove
 SHUF8	shuffle eighths

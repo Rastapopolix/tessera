@@ -360,6 +360,95 @@ static void master_test(void)
     pot(1000);
     mcheck("OFF again: nothing", tessera.macro[1] <= 32 && tessera.en_level < -30 && favorites.factory[8][24] == 0);
 }
+/* USB VOL (#1121) and XFADE: the same pick-up; USB VOL's neutral is its default, saved once the knob rests */
+static void master_more_test(void)
+{
+    uint32_t i;
+    ui_power_on();
+    reader(ANN_HELLO);
+    frame();
+    hold(B_HOME);
+    for (i = 0; i < MI_COUNT && ui.menu_sel != MI_MASTER; i++) turn(EN_K1, 1);
+    for (i = 0; i < 9u; i++) turn(EN_K2, 1);
+    mcheck("MENU > MASTER KNOB: past MACRO 4, USB VOL then XFADE (the end)", tm_master_dest() == TMM_XFADE);
+    turn(EN_K2, -1);
+    said_clear();
+    settle();
+    mcheck("... USB VOL, its byte MASTER_TAG + 6 (older firmware: OFF)", tm_master_dest() == TMM_USBVOL &&
+           favorites.factory[8][24] == MASTER_TAG + 6u && !strcmp(TMM_NAME[TMM_USBVOL], "USB VOL"));
+    hold(B_HOME);
+    press(B_HOME);
+    if (!ui.home) press(B_HOME);
+    if (tm_all) press(B_HOME), settle();
+    mcheck("the default level: no M", settings_usb_volume == UA_VOLUME_DEFAULT && !tm_master_off_neutral());
+
+    /* power-on with the pot at the top: no jump to full volume */
+    tmm.dest = 0;                                       /* (as after power-on) */
+    pot(1023);
+    pot(1000);
+    pot(900);
+    mcheck("USB VOL: the pot at the top moves nothing", settings_usb_volume == UA_VOLUME_DEFAULT);
+    ui.msg_t = 0;
+    pot(800);
+    mcheck("... a toast with the level and the way (USB VOL 50% <)", str_eq(ui.msg, "USB VOL 50% <") &&
+           settings_usb_volume == UA_VOLUME_DEFAULT);
+    pot(400);
+    mcheck("... past it: caught, the level follows", settings_usb_volume >= 38 && settings_usb_volume <= 40);
+    pot(1023);
+    mcheck("... to the top: 100 %", settings_usb_volume == 100u);
+    mcheck("... not saved while turning (one write a gesture)", tmm.uv_at != 0);
+    for (i = 0; i < 140u; i++) frame(), tm_master_tick(1023);
+    mcheck("... saved once the knob rested", tmm.uv_at == 0);
+    ui.force = 1;
+    frame();
+    mcheck("away from the default: HOME's M", tm_master_off_neutral());
+    sp_screen();
+    mcheck("... said MASTER USB VOL 100%", strstr(sp_buf, "MASTER USB VOL 100%") != 0);
+
+    /* MENU's USB VOLUME changed: picked up again */
+    settings_usb_volume = 30;
+    pot(900);
+    mcheck("set in MENU: the knob no longer moves it", settings_usb_volume == 30u);
+    pot(200);
+    mcheck("... passed: caught", settings_usb_volume < 30u);
+
+    /* OCT- held and MASTER turned: back to the default, not 0 */
+    pot(600);
+    btn_down(B_OCTDN);
+    frame();
+    pot(660);
+    mcheck("OCT- held, turned: USB VOL back to 50 %, said", settings_usb_volume == UA_VOLUME_DEFAULT &&
+           str_eq(ui.msg, "USB VOL 50%"));
+    btn_up(B_OCTDN);
+    frame();
+    frame();
+    mcheck("... no octave shift, no M", song.octave == 0 && !tm_master_off_neutral());
+    for (i = 0; i < 140u; i++) frame(), tm_master_tick(660);
+
+    /* XFADE: SCENES' crossfade, picked up the same way */
+    tm_master_pick(TMM_XFADE);
+    tessera.sc_x = 64;
+    pot(1023);
+    pot(1000);
+    mcheck("XFADE: another destination, nothing jumps", tessera.sc_x == 64u);
+    pot(800);
+    mcheck("... not caught yet (XFADE 64 <)", tessera.sc_x == 64u && str_eq(ui.msg, "XFADE 64 <"));
+    pot(300);
+    mcheck("... past it: caught, the crossfade follows", tessera.sc_x >= 34u && tessera.sc_x <= 37u);
+    pot(0);
+    mcheck("... to the bottom: scene A (0)", tessera.sc_x == 0u && !tm_master_off_neutral());
+    pot(1023);
+    mcheck("... to the top: scene B (127), HOME's M", tessera.sc_x == 127u && tm_master_off_neutral());
+    mcheck("USB VOL left as it was", settings_usb_volume == UA_VOLUME_DEFAULT);
+    btn_down(B_OCTDN);
+    frame();
+    pot(960);
+    mcheck("OCT- held, turned: XFADE back to A (0)", tessera.sc_x == 0u);
+    btn_up(B_OCTDN);
+    frame();
+    tm_master_pick(TMM_OFF);
+    song.octave = 0;
+}
 
 /* HOME's activity (no sound: no waveform): each track's latest note, lit a few frames and while it sounds */
 static void activity_test(void)
@@ -564,6 +653,7 @@ int main(void)
     home_tap_test();
     home_knobs_test();
     master_test();
+    master_more_test();
     slots_test();
     activity_test();
     all_test();
