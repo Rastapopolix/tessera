@@ -36,10 +36,10 @@ def label(d, x, y, s, px=4, fill=WHITE, centre=True):
 
 def arrow(d, a, b, fill, width=8, head=26):
     """a line a -> b with a head at b"""
-    d.line((a, b), fill=fill, width=width)
     (x0, y0), (x1, y1) = a, b
     n = max(1.0, ((x1 - x0) ** 2 + (y1 - y0) ** 2) ** 0.5)
     ux, uy = (x1 - x0) / n, (y1 - y0) / n
+    d.line((a, (x1 - head * 0.8 * ux, y1 - head * 0.8 * uy)), fill=fill, width=width)   # (stops under the head: a sharp tip)
     d.polygon([(x1, y1), (x1 - head * ux - head * 0.6 * uy, y1 - head * uy + head * 0.6 * ux),
                (x1 - head * ux + head * 0.6 * uy, y1 - head * uy - head * 0.6 * ux)], fill=fill)
 
@@ -354,7 +354,7 @@ def main():
     split = 1900
 
     # 1: crow, its ii bus (on its back) on to Just Friends and W/, its outputs to the modular
-    mm, top = 6.4, 215
+    mm, top = 5.1, 215
     cx = 2010
     cw, ch, usb = crow_panel(d, cx, top, mm)
     label(d, cx + cw // 2, top + ch + 26, "CROW", 5)
@@ -362,7 +362,7 @@ def main():
     jx = 2170
     jw, _ = jf_panel(d, jx, top, mm)
     label(d, jx + jw // 2, top + ch + 26, "JUST FRIENDS", 5)
-    wx = 2720
+    wx = 2610
     ww, _ = wslash_panel(d, wx, top, mm)
     label(d, wx + ww // 2, top + ch + 26, "W/", 5)
     ii_y = top - 60
@@ -371,9 +371,9 @@ def main():
     dashed(d, (cx + cw // 2, ii_y), (wx + ww // 2, ii_y), HOT)
     label(d, (cx + jx + jw) // 2 - 40, ii_y - 54, "II BUS", 4, HOT)
     oy = top + ch * 0.55                                # crow's outputs, out to the modular
-    arrow(d, (cx - 14, oy), (cx - 170, oy), HOT, 8)
+    arrow(d, (cx - 14, oy), (cx - 130, oy), HOT, 8)
     for k, t in enumerate(("CV AND GATES", "TO YOUR", "MODULAR")):
-        label(d, cx - 190 - text_w(t, 4), oy - 120 + k * 50, t, 4, DIMTXT, centre=False)
+        label(d, cx - 150 - text_w(t, 4), oy - 120 + k * 50, t, 4, DIMTXT, centre=False)
 
     # 2: a USB-to-MIDI cable into a synth with DIN MIDI
     ry = 1190
