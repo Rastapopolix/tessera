@@ -7,12 +7,14 @@ Found a problem? Open an issue: <https://github.com/Rastapopolix/tessera/issues>
 the steps, what you expected and what happened).
 
 ## Tessera MIDI: the FM-1 as a sequencer for your other gear
+- New to it? The manual: https://rastapopolix.github.io/tessera/midi/ (first steps, every page, crow, Just Friends and W/).
 - No sound of its own: everything goes out over MIDI (USB, or USB host).
+- For modulars: monome crow on the USB host (CV and gates out, CV in), and Just Friends and W/ played over crow's ii bus.
 - 8 tracks instead of 4, four at a time: ALGORITHM picks the track (past T4: tracks 5 to 8), PRESETS on HOME picks the bank (right 5-8, left 1-4). The header shows the bank.
 - 32 mods instead of 16, and no voice limit: any track can send full chords.
 - The 8-track features: the ATLAS genre banks, GEN LANE and RANGE, CHORD USER qualities, chord chops, FOLLOW KICK, ENTRIES across 8 tracks, DROP.
 - SLOPE (a rise and fall LFO) and Program Change in.
-- The buttons: FX opens ECHO, FEEL, VELOCITY, PITCH, NUDGE (the MIDI FX), CHANNELS, ROUTE, PROGRAM and MODULAR. MENU > MIDI SETUP opens DEVICES, MIDI OUT, MIDI IN, CLOCK, AUDIO CLK, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW and CROW IN. EDIT opens VOICE (POLY or MONO, PRIO, ALLOC, MUTE). SAVE opens PROJECT; hold SAVE to quick-save. The sound and effect pages are gone.
+- The buttons: FX opens ECHO, FEEL, VELOCITY, PITCH, NUDGE (the MIDI FX), CHANNELS, ROUTE, PROGRAM and MODULAR. MENU > MIDI SETUP opens DEVICES, MIDI OUT, MIDI IN, CLOCK, AUDIO CLK, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW, CROW IN and CROW II. EDIT opens VOICE (POLY or MONO, PRIO, ALLOC, MUTE). SAVE opens PROJECT; hold SAVE to quick-save. The sound and effect pages are gone.
 - Where a sound's name was, a track shows its MIDI channel (CH 3, or OFF); HOME shows what plays each track (STEP, TURING ..).
 - NOTES OUT (MIDI SETUP > CLOCK) is ALL: the sequencer's notes go out, not only the keys.
 
@@ -161,6 +163,23 @@ the steps, what you expected and what happened).
 - MENU > MASTER KNOB > XFADE: the master knob plays SCENES' crossfade, A to B, with the same pick-up. OCT- held and MASTER turned goes back to A.
 - An older beta reads either choice as OFF.
 
+## New in tm18: Just Friends and W/ over crow's ii bus
+- MIDI SETUP > CROW II (after CROW IN): KNOB 1 TO sends the selected track's notes to Just Friends or W/ on crow's ii bus. JF: Just Friends as a six-voice polysynth (chords included, the oldest note stolen); JF 1 to JF 6: one voice, so each track can have its own. W/: W/'s synth mode, four voices; W/ 1 to W/ 4: one voice.
+- KNOB 2 NOTES, every track's: HELD (a note sounds until its note-off; Just Friends' MODE switch on SUSTAIN) or PLUCK (no note-offs; JF on TRANSIENT, W/ in its attack-release mode). Velocity sets the level; C3 is 0 V, with the track's TRANSPOSE. STOP and MIDI PANIC let every voice go.
+- Mods onto Just Friends and W/: on MODS, under PROJECT, JF RUN (RUN mode goes on while a mod goes there) and W/CURVE, W/RAMP, W/FM, W/FMENV, W/LPG and W/SYMM, -5 to 5 V. ENERGY, SECTION or an LFO can now move the module's sound as well as its notes.
+- A project with one of these mods loses all its mods on an older beta, Tessera Synth or Cosmati. Older betas send nothing over CROW II.
+
+## New in tm18: crow follows the form
+- CROW's CLOCK has 1/2, BAR and the triplets 1/4T, 1/8T and 1/16T, and every division now counts from the bar lines, so a modular stays in phase with the bar after a jump.
+- A RESET output fires at PLAY and, as its FROM says, at each new FORM section (SECT), each phrase line (PHRASE), when ENTRIES takes a track out or brings one in (ENTRY), or when a track's STEP pattern starts again (LOOP T1 to T8): a reset for a sequencer, a script trigger for Teletype.
+- An ENV output is now drawn by crow itself (crow 3 or later): smooth, a short line a note instead of a stream. It follows the track's NUDGE.
+- PITCH's SLEW glides only from a held note to the next; a note after a rest jumps.
+- CROW IN's NOTE T1 to T8: a pitch CV played as notes on that track, through its QUANT and chord; with the other input on GATE, each gate plays the CV's note and holds it (a Marbles X and its t, a Teletype CV and trigger).
+- Older betas play the new divisions as 1/4, fire such a RESET only at PLAY and read NOTE T1 to T8 as OFF.
+
+## Also new in tm18
+- ATLAS's genre banks take 30 KB less of the flash (packed, unpacked at start): room for what you ask for next. They should play exactly as before.
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
@@ -186,6 +205,11 @@ the steps, what you expected and what happened).
 - crow: GATE then PITCH from a track into an oscillator (an octave is an octave), TRIG and CLOCK into a clocked module, ENV and LFO as smooth voltages, crow's inputs as CV and clock; crow together with a MIDI device on the hub, and unplugged and back while playing.
 - The USB host, in this order: your one device as before (ABOUT's first line should read ROOT FS HUB 09, not HUB FAIL); two devices, each track on its own PORT; plugging one in or out while the other plays; a fourth device.
 - Device ports: each device keeps its DEV 1 to 4 by its ID, over power-off and whichever hub port it is in. FX > DEVICES: KNOB k picks DEV k's device, OCT- held forgets one that is away. PORT, THRU FROM and CLOCK TO show the device's name; MIDI OUT shows each track's device, and its OCT+ sheet sets each track's PORT.
+- crow ii (tm18): a CHORD track to JF with NOTES HELD and PLUCK; six tracks on JF 1 to JF 6; a track to W/ (does a HELD note let go?); STOP with every voice sounding.
+- crow ENV (tm18, crow 3 or later): into a VCA, with fast and slow ATK and REL; legato PITCH glides with SLEW.
+- crow follows the form (tm18): RESET on SECT, PHRASE, ENTRY and LOOP into a sequencer's reset or Teletype; CLOCK on BAR and the triplets into a clocked module.
+- Mods onto JF RUN and W/'s FM and LPG from ENERGY or an LFO; CV notes from Marbles or Teletype on CROW IN.
+- ATLAS's genre banks (tm18): your ATLAS projects should sound exactly as on tm17.
 - MASTER KNOB > USB VOL with an iPad or Mac playing through the FM-1: no jump at power-on, the level kept after a power cycle; MASTER KNOB > XFADE between two scenes.
 - SCENES: store two scenes, crossfade them by hand and with XFADE as a mod; MODULAR's accent and slide CCs into a MIDI-to-CV module, TRIG and HELD gates, FINE against another oscillator.
 - Dub mutes (tm17): in a FORM with sections A, B and C, take the kick and snare out of B on ENTRIES (OCT- held, white keys 10 then 1 and 2) and check they drop and come back exactly on the section lines; THROW on and the last hit echoes.
