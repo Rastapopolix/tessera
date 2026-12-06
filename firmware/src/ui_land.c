@@ -6,7 +6,7 @@
  * open its velocity. ENERGY's tide gathers the clouds and lowers them (full) or thins them (sparse); while playing they
  * drift. Stars come out as the music thins, all of them when nothing has played for a while; then the water is still
  * and nothing is drawn again. Drawn from code; the notes come from land_feed.c, read only while the page is open. The
- * whole page below the header (no dials: the knobs do nothing here). GROUND LIGHT: the same water by day, a sun in the
+ * whole page below the header (no dials: the knobs are the project's MACRO 1..4, as on PERF, a readout while turned). GROUND LIGHT: the same water by day, a sun in the
  * moon's place and no stars.
  * The layers each tell something, and only when switched on: a PIECE's time moves the moon on its arc and its phase (a
  * thin crescent rising, full at the zenith, the other crescent setting), its
@@ -24,6 +24,19 @@
 #define LAND_RIP 12                                     /* rings at once (the oldest gives way) */
 #define LAND_LIFE 1600u                                 /* ms a ring opens and fades */
 #define LAND_STARS 28
+#if TESSERA_MIDI_ONLY                                   /* (room in its flash: the night alive while nothing plays) */
+#define LAND_QUIET_FLICKER !(fm1_ms >> 8 & 15u)         /* the lantern flickers now and then */
+#define LAND_TWINKLE(s) ((s >> 23 ^ fm1_ms >> 9) & 7u)  /* a bright star dims now and then */
+#define LAND_NIGHT_T (ux.light ? 0u : fm1_ms >> 9)      /* so the night is drawn again twice a second */
+#define LAND_RIPT (song.playing ? fm1_ms / 80u : fm1_ms / 400u)   /* the reflections ripple stopped too, slower */
+#define LAND_RIP_STOP 1
+#else
+#define LAND_QUIET_FLICKER 0u
+#define LAND_TWINKLE(s) 1u
+#define LAND_NIGHT_T 0u
+#define LAND_RIPT (fm1_ms / 80u)                        /* (the reflections still when stopped) */
+#define LAND_RIP_STOP 0
+#endif
 #define LAND_MX 94                                      /* the moon (LENGTH FREE: it stays here) */
 #define LAND_MY 22
 #define LAND_ML 8                                       /* a planned piece: its arc, rising at the left, highest */
@@ -60,7 +73,9 @@ static uint16_t land_ink(uint32_t part, int dim)       /* part: 0 moon (by day t
 static struct {
     uint32_t t0[LAND_RIP];                              /* when the drop landed (fm1_ms) */
     uint8_t x[LAND_RIP], y[LAND_RIP], r[LAND_RIP], tr[LAND_RIP], vel[LAND_RIP], used[LAND_RIP];
-    uint32_t last, drift, act, n;                       /* last frame (ms), drift (ms played), notes lately (Q8), drops */
+    uint32_t last, drift, act, n, flk;                  /* last frame (ms), drift (ms played), notes lately (Q8), drops;
+                                                         * the notes of the last half second or so (Q8: the lantern) */
+    uint8_t gl;                                         /* the lantern's glow over its 4: 0..2 */
     uint8_t rd;                                         /* the feed read up to here */
     int32_t mx, my;                                     /* the moon (1/16 cells) */
     uint8_t mset;                                       /* placed since the page opened */
@@ -284,7 +299,7 @@ static void land_drop(uint32_t tr, uint32_t note, uint32_t vel)
     land.tr[k] = (uint8_t)tr;
     land.vel[k] = (uint8_t)vel;
     land.n++;
-    land.act += 256u;
+    land.act += 256u, land.flk += 256u;
     land.quiet = 0, land.fish = 0;
 }
 
@@ -320,6 +335,13 @@ static void land_step(void)
     for (; fm1_ms - land.tk >= 100u; land.tk += 100u) { /* each 0.1 s: the mist toward a rest; each second: the wind */
         if (energy_resting() && song.playing) { if (land.mist < 16u) land.mist++; }
         else if (land.mist) land.mist--;
+        land.flk -= land.flk >> 2;
+        if (land.wt & 1u) {                             /* the lantern, a step each 0.2 s at most: brighter as notes stand
+                                                         * out from the last few seconds' (at any density), a flicker in
+                                                         * the quiet now and then */
+            uint32_t t = (land.flk * 16u > land.act) + (land.flk * 10u > land.act) + LAND_QUIET_FLICKER;
+            land.gl = (uint8_t)(land.gl + (t > land.gl) - (t < land.gl));
+        }
         if (++land.wt < 10u) continue;
         land.wt = 0;
         if (tessera.en_arc) {                           /* (the tide's slope, per second: about +-700 at most) */
@@ -356,12 +378,8 @@ static int land_moving(void)
         if (land.used[i]) return 1;
     return land.fish == 1u;
 }
-static uint32_t land_glow(void)                         /* the lantern's glow: 4 still, up to 6 as the notes land */
-{
-    uint32_t a = land.act >> 9;
-    return 4u + (a > 2u ? 2u : a);
-}
-static int land_rip(void) { return land_moving() || song.playing; }   /* the water moving: reflections shimmer */
+static uint32_t land_glow(void) { return 4u + land.gl; }   /* the lantern's glow: 4, up to 6 (land_step) */
+static int land_rip(void) { return land_moving() || song.playing || LAND_RIP_STOP; }   /* the water moving: reflections shimmer */
 #define LAND_STARS_MIN 10u                              /* (the stars always out at night, however busy) */
 static uint32_t land_stars(void)                        /* the few at four notes a second, all once quiet */
 {
@@ -383,7 +401,7 @@ static uint32_t land_sig(void)
     return (land_moving() || anim ? fm1_ms / 40u + 1u : 0u) ^ land_stars() << 20 ^ land_cover() << 26 ^
            (uint32_t)(land.cdr / 700) << 8 ^ (uint32_t)(land.mx >> 4) << 12 ^ (uint32_t)(land.my >> 4) << 19 ^
            (uint32_t)land.ph >> 11 << 24 ^ land_dusk() << 16 ^ land.seed ^ land.sec << 28 ^ (land.mist ? fm1_ms / 350u : 0u) << 5 ^
-           (song.playing ? fm1_ms / 80u : 0u) << 2 ^ land_glow() << 4;         /* (playing: the moon's reflection shimmers, between notes too) */
+           (song.playing || LAND_RIP_STOP ? LAND_RIPT : 0u) << 2 ^ land_glow() << 4 ^ LAND_NIGHT_T << 7;         /* (playing: the moon's reflection shimmers, between notes too) */
 }
 
 static void land_ring(int32_t x, int32_t y, int32_t rx, int32_t ry, int dashed, uint16_t c)
@@ -423,7 +441,7 @@ static void land_pic(uint32_t el, int32_t gx, uint16_t hills)
     for (pass = !lit; pass < 2; pass++)
         for (r = 0; r < h; r++) {
             y = LAND_H + h - r;                         /* (the reflection: the bottom row just under the water's line) */
-            sh = land_rip() ? (int32_t)((fm1_ms / 80u + (uint32_t)(h - 1 - r) / 2u) % 3u) - 1 : 0;
+            sh = land_rip() ? (int32_t)((LAND_RIPT + (uint32_t)(h - 1 - r) / 2u) % 3u) - 1 : 0;
             for (c = 0; c < w; c++) {
                 if (!(LAND_PICS[p[0] + r] >> (pw - 1 - (c < pw ? c : w - 1 - c)) & 1)) continue;
                 if (!pass) { if (r < h - 1) mo_fill(gx + c - 1, gy + r - 1, 3, 3, MO_BG); continue; }
@@ -468,7 +486,8 @@ static void mo_pic_land(void)
         x = 2 + (int32_t)((s >> 8) % 116u);
         y = LAND_TOP + 2 + (int32_t)((s >> 20) % (uint32_t)(LAND_H - LAND_TOP - 12));
         if (i < stars + 3u && ((x - mx) * (x - mx) + (y - my) * (y - my) > 81))   /* (the next three: dim, coming or going) */
-            mo_px(x, y, i < stars && (s >> 30) ? MO_HOT : MO_DIM);
+            mo_px(x, y, i < stars && (s >> 30) && LAND_TWINKLE(s) ? MO_HOT : MO_DIM);   /* (a bright one
+                                                         * dims now and then: twinkling) */
     }
     if (ux.light) {                                     /* by day the sun: a ring, eight short rays */
         land_disc(mx, my, 4, moon);
@@ -515,7 +534,8 @@ static void mo_pic_land(void)
     land_shore(land.sec, 120 - toff, hills);
     mo_hl(0, LAND_H, 120, water);
     for (y = LAND_H + 3, i = 0; my - 5 < land_hill(mx) && y < MO_PY1 - 2 && i < 6u - land.mist * 6u / 16u; y += 4, i++) {   /* the moon in the water (it shivers under rings) */
-        int32_t w = 7 - (int32_t)i, sh = land_moving() || song.playing ? (int32_t)((fm1_ms / 80u + i) % 3u) - 1 : 0;   /* (still when stopped) */
+        int32_t w = 7 - (int32_t)i, sh = land_rip() ? (int32_t)((LAND_RIPT + i) % 3u) - 1 : 0;   /* (still when stopped,
+                                                         * but in Tessera MIDI) */
         if (w < 2) break;
         for (x = 0; x < w; x += 2) mo_px(mx - w / 2 + x + sh, y, deep);
     }
