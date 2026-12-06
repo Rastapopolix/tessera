@@ -16,6 +16,9 @@ knobs. Recipes tagged **(3.6.1)** need 3.6.1 or later (the IN source). For the l
 **New here?** Start with [First steps: you have a loop, what next?](#first-steps-you-have-a-loop-what-next).
 Or [start from a demo](#start-from-a-demo): load the piece nearest to what you want and change it.
 
+**On Tessera MIDI?** The recipes work there too, with MIDI gear in place of the sounds. Its own, for crow, Just
+Friends and W/, are [at the end](#tessera-midi-crow-just-friends-and-w).
+
 **Recipes**
 
 - [Start from a demo](#start-from-a-demo)
@@ -66,6 +69,22 @@ Or [start from a demo](#start-from-a-demo): load the piece nearest to what you w
 - [A cord that opens and closes (scaling a mod, 3.5)](#a-cord-that-opens-and-closes-scaling-a-mod-35)
 - [A brake for the whole patch (MOD DEPTH, 3.5)](#a-brake-for-the-whole-patch-mod-depth-35)
 - [A strummed chord pad (STRUM, 3.5)](#a-strummed-chord-pad-strum-35)
+
+**Tessera MIDI: crow, Just Friends and W/**
+
+- [A modular voice from a track](#a-modular-voice-from-a-track)
+- [Just Friends as a six-voice chord synth](#just-friends-as-a-six-voice-chord-synth)
+- [A line a voice: Just Friends as six monosynths](#a-line-a-voice-just-friends-as-six-monosynths)
+- [A fat unison bass on Just Friends (JF UNI)](#a-fat-unison-bass-on-just-friends-jf-uni)
+- [Just Friends as a drum kit (JF KIT)](#just-friends-as-a-drum-kit-jf-kit)
+- [W/ that opens as the piece builds](#w-that-opens-as-the-piece-builds)
+- [Just Friends' RUN from the form](#just-friends-run-from-the-form)
+- [Resets and triggers that follow the form](#resets-and-triggers-that-follow-the-form)
+- [A clock that keeps to the bar](#a-clock-that-keeps-to-the-bar)
+- [Marbles plays Tessera (CV in as notes)](#marbles-plays-tessera-cv-in-as-notes)
+- [A modular LFO that moves Tessera](#a-modular-lfo-that-moves-tessera)
+- [In tune in eight seconds (TUNER and AUTO)](#in-tune-in-eight-seconds-tuner-and-auto)
+- [Two modular voices in one turn (CROW's SET)](#two-modular-voices-in-one-turn-crows-set)
 
 **[Tips](#tips)**
 
@@ -893,6 +912,128 @@ A chord whose notes start a little apart, as a played one.
    all the notes end together.
 
 MIDI OUT sends the notes spread too. On 3.4.x the chords play together, and SUS2, 7SUS4, ADD9 and MAJ6 as power chords.
+
+---
+
+## Tessera MIDI: crow, Just Friends and W/
+
+These need **Tessera MIDI** (choose it in the installer) and a monome **crow** on the USB host's hub; Just Friends and
+W/ connect to crow's ii header. The pages are on **MIDI SETUP** (hold HOME for the menu, then MIDI SETUP; SELECT turns
+through its pages). The [Tessera MIDI manual](MIDI.md#crow-just-friends-and-w) has every setting.
+
+### A modular voice from a track
+
+1. **CROW**: KNOB 1 to output **1**, MODE **PITCH**, FROM **T1**. Patch output 1 to your oscillator's 1 V/oct input.
+2. KNOB 1 to output **2**, MODE **ENV**, FROM **T1**. Patch it to a VCA or a low-pass gate. (crow 3 or later; on an
+   older crow use **GATE** into the module's own envelope.)
+3. Hold **OCT-** and set **REF** to the note your oscillator plays at 0 V (C4 if you tuned it there).
+4. Track 1 plays it: steps, a generator, the arp. The envelope follows the track's **ENV** page (ATK, DEC, SUS, REL).
+5. For legato glides, set output 1's **SLEW** to about 20: tied notes glide, a note after a rest jumps.
+
+### Just Friends as a six-voice chord synth
+
+1. Just Friends' MODE switch on **SUSTAIN**, its RANGE switch on **SOUND**.
+2. A track with chords: SEQ > GEN, MODE **CHORD**.
+3. **CROW II**: KNOB 1 TO **JF**, KNOB 2 NOTES **HELD**. Just Friends' six voices ring once as its synth mode comes
+   on, then play the chords, the oldest note giving way when a seventh comes.
+4. For plucked chords, NOTES **PLUCK** and Just Friends' switch on **TRANSIENT**: no note-offs, each voice rings out.
+5. Velocity sets each voice's level: FX > FEEL's **VEL** at 0 keeps the generator's dynamics.
+
+### A line a voice: Just Friends as six monosynths
+
+1. Up to six tracks, each with its own line (a TURING, a bass with FOLLOW, an AWAKE ...).
+2. **CROW II**: select each track with ALGORITHM and set TO to its own voice: **JF 1**, **JF 2**, **JF 3** ...
+3. Each track now plays only its voice, so a bass on JF 1 never steals the melody's voice on JF 6.
+
+### A fat unison bass on Just Friends (JF UNI)
+
+1. Just Friends' MODE switch on **SUSTAIN**, its RANGE switch on **SOUND**.
+2. A bass track: SEQ > GEN, a low line (a TURING, or a bass with **FOLLOW**).
+3. **CROW II**: KNOB 1 TO **JF UNI**. Every note plays on all six voices at once, one big voice; the last note
+   played is the one you hear.
+4. JF's own knobs shape the stack: RAMP and CURVE for the tone, and Tessera's VEL for the level.
+5. On W/, **W/ UNI** stacks its four voices the same way.
+
+### Just Friends as a drum kit (JF KIT)
+
+1. Just Friends' MODE switch on **TRANSIENT**, RANGE on **SOUND**. TIME sets the pitch, INTONE spreads the six
+   channels apart, RAMP and CURVE the click and decay.
+2. A drum track, or any track running MODE **ATLAS**.
+3. **CROW II**: KNOB 1 TO **JF KIT**. Tessera turns JF's synth mode off; lanes 1 to 6 (kick, snare, ...) now
+   ping JF's channels IDENTITY to 6N, at the velocity, so ATLAS's accents and ghost notes come through.
+4. On a melodic track instead, C3 to F3 play channels 1 to 6, and again each six semitones up and down.
+5. While a track is on JF KIT, other tracks set to JF send nothing (JF is out of synth mode). W/ keeps playing:
+   W/ on the bass, JF on the drums.
+
+### W/ that opens as the piece builds
+
+1. A track to **W/** on CROW II (W/ in its synth mode), NOTES **PLUCK**.
+2. **ARP**, tap to **ENERGY**, and turn **ARC** to about 50: the piece swells and thins over minutes.
+3. **LFO > MODS**, a free mod: KNOB 1 source **ENERGY**, KNOB 3 destination **W/FM** (under PROJECT), KNOB 4 about
+   60 %. The busier the piece, the brighter W/.
+4. A second mod: source **ENERGY**, destination **W/LPG**, about 40 %: longer tails at the peaks, short plucks in the
+   quiet parts.
+
+### Just Friends' RUN from the form
+
+1. Just Friends playing from a track (as above), then a mod: source **SECTION**, destination **JF RUN**, 100 %.
+2. Set GLO > CHAIN's **FORM** to **ABAC**. Tessera turns Just Friends' RUN mode on, and each section (A, B, C) gives
+   it its own RUN voltage, so its timbre changes on the section lines.
+3. For a slow sweep instead, use the track's **LFO** as the source, at a slow RATE.
+
+### Resets and triggers that follow the form
+
+A sequencer or a Teletype script that knows where the piece is:
+
+1. **CROW**: an output, MODE **RESET**, FROM **SECT**. It fires at PLAY and at each new FORM section. Patch it to a
+   sequencer's reset input, so its pattern starts again at every A, B and C.
+2. Another output, MODE **RESET**, FROM **PHRASE**: a trigger on every phrase line (GLO > CHAIN's PHRASE sets how
+   many bars). Into a Teletype trigger input, its script runs at each phrase.
+3. **ENTRY** fires each time ENTRIES takes a track out or brings one in; **LOOP T1** to **T8** each time that
+   track's STEP pattern starts again: a reset for a module that should follow a pattern of odd length.
+
+### A clock that keeps to the bar
+
+1. **CROW**: an output, MODE **CLOCK**, FROM **1/16** into a clocked sequencer; another, FROM **BAR**, into its reset
+   or a slow divider.
+2. For swung modular parts against Tessera's straight ones, try **1/8T** or **1/16T**: the triplets meet the bar
+   lines, so everything comes back together on the one.
+3. Every division counts from the bar lines, not from the last pulse, so a song position or a CHAIN jump never puts
+   the modular out of phase.
+
+### Marbles plays Tessera (CV in as notes)
+
+1. Marbles' **X1** into crow's input 1, its **t1** into input 2.
+2. **CROW IN**: KNOB 1 **NOTE T3**, KNOB 2 **GATE**.
+3. Each gate on t1 plays X1's voltage as a note on track 3, held while the gate is high, through the track's
+   **QUANT** and its chord: Marbles' random voltages come out in Tessera's key, on the track's MIDI channel.
+4. With KNOB 2 OFF, each new voltage plays a note and ends the last.
+
+### A modular LFO that moves Tessera
+
+1. An LFO (or a Maths, a Triple Sloth ...) into crow's input 1. **CROW IN**: KNOB 1 **CV**.
+2. **LFO > MODS**: source **CROW 1**, destination anything: a generator's density, the arp's rate, a CC on another
+   synth. The modular now plays a part in the patch.
+
+### In tune in eight seconds (TUNER and AUTO)
+
+1. **CROW**: output 1 on **PITCH** from your track, patched to the oscillator's 1 V/oct input.
+2. Patch the oscillator's output into crow's **input 1** too.
+3. **MIDI SETUP > TUNER**: the page shows the note it hears and how far off. Tune the oscillator's coarse knob to
+   the REF note (C4 unless you changed it).
+4. KNOB 1 **OUT** on **1**, then turn **KNOB 2** right: crow plays three voltages, listens, and sets output 1's
+   TRIM and STRETCH. **BEFORE** and **AFTER** show the worst cents off, before and after.
+5. Patch the oscillator back to your mixer. The tuning is saved with the project.
+
+### Two modular voices in one turn (CROW's SET)
+
+1. Select track 1 (ALGORITHM), then on **CROW** hold **OCT-** and turn KNOB 1 to **2 VOICE**. Let OCT- go.
+2. Outputs 1 and 2 are now track 1's PITCH and GATE, outputs 3 and 4 track 2's. Patch two oscillators and two
+   envelopes (or two low-pass gates).
+3. **2V ENV** gives crow's own envelopes in place of the gates (crow 3 or later); **CLK RST** turns crow into a clock
+   and reset source for the rest of the modular.
+
+---
 
 ## Tips
 
