@@ -1,0 +1,373 @@
+# The Tessera MIDI manual
+
+> **In short:** a second build of Tessera for driving other gear. It makes no sound of its own: every track goes out
+> over MIDI (USB, or the USB host with up to four devices and crow). In return it has 8 tracks, 32 mods, no
+> voice limit, MIDI effects, routing, scenes and the modular extras. Choose it in the installer; choose Tessera Synth
+> (the standard build) to go back. It has its own version numbers; the projects open in both.
+
+Tessera MIDI is the same firmware with the sound engines and effects taken out and the room used for MIDI. The
+sequencer, the generators, the long form (EVOLVE, FORM, ENTRIES, CHAIN, PIECE, LANDSCAPE), ENERGY, harmony and the
+mods all work as the [Tessera Synth manual](MANUAL.md) describes. What it adds:
+
+- **8 tracks**, four at a time: ALGORITHM picks the track (past T4: tracks 5 to 8); **PRESETS** on HOME picks the bank
+  (right 5-8, left 1-4), on MIDI OUT and MIDI IN too. The header shows the bank.
+- **ALL, HOME's third screen**: HOME on HOME goes 1-4, 5-8, ALL and round. ALL shows all 8 tracks a row each: the
+  track's number, the device it plays (or a dash), what plays it (TRNG, ECLD ..), its channel (`--` when OFF), its
+  pattern, and a light while it sends a note (a dash when muted). The selected track's row is inverted, and the lines
+  under the rows say it in words (`T3 TURING CH 3`, its device, POLY or MONO). PRESETS moves the selection up and down
+  the rows, the four knobs are the selected track's as on HOME, and OCT- goes back to its bank. HOME comes back to
+  whichever screen you used last.
+- **Track names**: on ALL, **OK (OCT+)** names the selected track, up to 8 characters, on the same NAME screen projects
+  use (the white keys type, the black keys move, space and delete; OCT+ keeps it, OCT- cancels). It works while
+  playing. An empty name means unnamed. The name shows on its ALL row (an unnamed track shows its device dim, or a
+  dash) and on HOME in place of the channel (`BASS` / `LINE`; one long word: its first four letters, then the next
+  four), and the screen reader says it after the track's number. Names are saved with the project; NEW clears them.
+  A project with names still opens on older firmware and on Tessera Synth, without the names.
+- **32 mods** (16 in the standard build) and **no voice limit**: any track can send chords of up to six notes.
+- The 8-track features: the ATLAS genre banks, GEN LANE and RANGE, CHORD USER qualities, chord chops, FOLLOW KICK,
+  ENTRIES across 8 tracks, DROP, and the LFO's SLOPE.
+- The MIDI effects, routing, scenes and drum lanes below, and **crow**: CV and gates out, CV in, and Just Friends and
+  W/ played over crow's ii bus.
+- **More long form**: scenes that follow the piece, fades as CCs, the dub FORMs, a set of projects played one after
+  another, three mod sources that know where the piece is, and a dice for the whole form (below).
+
+Not in Tessera MIDI: the sounds (FM6, ORACLE, TRIO, PHYS, DRUM), the effects and sends, PRESETS' sound browser, the
+voice BUDGET, stems over USB, GENERATE, and SysEx sounds (DX7 voices and banks). The chapters about them in the
+[Tessera Synth manual](MANUAL.md) carry a *Not in Tessera MIDI* note. USB audio still works (a computer or iPad plays through the FM-1), and so does the
+AUDIO CLICK.
+
+## First steps
+
+1. **Back up**, then install. Connect the FM-1 directly by USB, open the
+   [web editor](https://rastapopolix.github.io/tessera/webapp/editor/) and save a full backup. Then open the
+   [web installer](https://rastapopolix.github.io/tessera/webapp/installer/) in Chrome or Edge and choose **Tessera
+   MIDI** (dual core; single core only for the few FM-1s that crash with it). To go back later, install the standard
+   build the same way.
+2. **Connect your gear.** A computer or a USB MIDI synth plugged straight in works at once. For hardware with a USB
+   port of its own (a drum machine, a polysynth, crow), turn on **USB HOST** (Tessera MIDI asks at start when no
+   computer is there) and plug them into a powered hub on the FM-1: up to four devices. A hub with its own power
+   supply (PD) also powers and charges the FM-1 through the same cable; the picture under
+   [MIDI SETUP](#midi-setup-devices-clock-and-thru) shows how it all connects.
+3. **Give each track a channel.** Hold **HOME** for the menu, open **MIDI SETUP** and turn SELECT to **MIDI OUT**:
+   it lists all 8 tracks with their channel and device, a knob for each track. AUTO puts tracks 1 to 4 on channels 1
+   to 4; set each track to its synth's channel (a drum machine is often on 10), or OFF.
+4. **Play.** Pick a track with ALGORITHM, press PLAY, and give it a generator as on the standard build (SEQ > GEN,
+   MODE TURING). Its notes go out on its channel; MIDI SETUP > **MONITOR** shows them going.
+5. **Clock.** MIDI SETUP > **CLOCK**, CLK on: your gear follows Tessera's tempo, START and STOP included.
+6. **A modular?** Plug in crow, then MIDI SETUP > **CROW**: output 1 to PITCH from T1, output 2 to GATE from T1, and
+   track 1 plays your oscillator. With Just Friends or W/ on crow's ii bus, MIDI SETUP > **CROW II**, TO **JF** or
+   **W/**: track 1 plays it, chords and all. See [crow, Just Friends and W/](#crow-just-friends-and-w).
+
+Everything else (generators, FORM, ENTRIES, PIECE, ENERGY, harmony, MODS) works as the
+[Tessera Synth manual](MANUAL.md) and [Getting started](GETTING_STARTED.md) describe.
+
+## What changes on the panel
+
+| Where | In Tessera MIDI |
+|---|---|
+| A track's name | Its MIDI channel (CH 3, or OFF) where the sound's name was; HOME shows what plays it (STEP, TURING ..) and POLY or MONO |
+| HOME's panel | Each shown track's latest note as a bar at its pitch (lit while it sounds), in place of the waveform |
+| **EDIT** | **VOICE**: POLY or MONO, BEND (your synth's bend range, for microtonal scales) and PRIO |
+| **ENV** | ENV (ATK DEC SUS REL, started by every note) and **ENV CC**: CC number, DEPTH, BASE, SMOOTH |
+| **LFO** | **LFO CC** in place of LFO DEST: the LFO as a CC swinging around BASE |
+| **FX** | The MIDI effects and routing, nine pages (below) |
+| **MENU > MIDI SETUP** | DEVICES, MIDI OUT, MIDI IN, CLOCK, AUDIO CLK, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW, CROW IN, CROW II, TUNER. OCT+ opens it, SELECT turns through them; it reopens on the page you used last |
+| **MIXER** | LEVEL goes out as CC 7 and PAN as CC 10 when you move them |
+| **GLO** | MIXER, PERF, **SCENES**, ENTRIES, MOVES, CHAIN, PIECE, LANDSCAPE |
+| **SAVE** | PROJECT; hold SAVE to quick-save |
+| **MODS** | Only the destinations that do something over MIDI; ENV and LFO work as sources |
+| **MENU** | NOTES OUT, CLOCK OUT, CLOCK TO and MIDI CC IN are on MIDI SETUP > CLOCK; no NOTE PREVIEW (it plays no MIDI) |
+| MIDI SETUP > CLOCK's NOTE | ALL by default: the sequencer's notes go out, not only the keys |
+| PATTERNS, OCT+ held | **Change on**: a pattern you pick while playing starts at the end of the loop (LOOP, as always), on the next bar line (BAR) or on the next phrase line (PHRASE, FORM's PHRASE length), counted from PLAY. Kept with the device |
+| SEQ > TEMPO > **GROOVE** | A feel over every track's sequenced notes: a 16-step template, from PLAY, of small delays and accents. LAID (2 and 4 behind), DRAG, SHUF8 (eighths swung), DILLA, SAMBA, SKANK (the offbeat late), HUMAN, ACCNT (accents, velocity only). The steps follow each track's DIV; notes keep their length; the keys stay as played. Saved with the project; OFF as played |
+| GLO + **D5** / **E5** held | **ROLL** (beat repeat): the selected track's last step again every 1/16 (D5) or 1/32 (E5) while held; the track plays on underneath and comes back when you let go (on the synth these keys are THROW) |
+| A step's **Condition** | Two more: **PRE** plays when the track's last step with a condition of its own played, **!PRE** when it did not (as on Elektron boxes) |
+| A step's **Random note** | On: the step plays one of its notes at random each time, or with one note one of the scale's from it up to the octave. Older firmware opens the project and plays these steps plainly |
+| NOTES / PATTERN, OCT+ held | **Dice** rolls a new line: each step of LEN plays at the density (KNOB 2), a note of the track's scale inside **Dice range** octaves round C4; on a drum track the selected lane's hits. Hold EDIT to undo it |
+| TIMING SHAPE | Two more: **SWELL** and **FADE** space a ratchet's hits evenly, each one louder (from 30 % of the step's velocity) or softer (down to 30 %): rolls that build or die away |
+
+**HOME KNOBS** (EDIT, the second page): each of HOME's four knobs sends a CC, plays one of the track's own controls (GEN A to C, GATE)
+or turns the scenes' **XFADE**. **MENU > MASTER KNOB** plays ENERGY, a MACRO, **USB VOL** (the device's USB VOLUME:
+the level of the computer's or iPad's audio through the FM-1, which iPadOS and macOS give no control for; saved once the
+knob rests) or **XFADE** (SCENES' crossfade, A to B). It never jumps: after power-on, a project load, another
+destination or the value changed elsewhere, it takes over only once turned past the value, and until then shows the value
+and which way to turn. HOME shows a small M while the value is away from its neutral (0; USB VOL 50 %); hold OCT- on HOME
+and turn MASTER to put it back there. **MIDI PANIC**: hold STOP, or GLO +
+PLAY while stopped. On STOP every note ends, then All Notes Off.
+
+## FX: the MIDI effects and the routing
+
+Each page is per track. Every one at 0 or OFF leaves the notes as played.
+
+| Page | Knobs | What it does |
+|---|---|---|
+| **ECHO** | ECHO, TIME, FADE, PITCH | Repeats each note up to 8 times, TIME apart (1/32 to 1/4, or ms), each FADE % softer and PITCH semitones apart |
+| **FEEL** | STRUM, DIR, VEL, HUMAN | STRUM spreads a chord's notes (up to 100 ms, up, down or random); VEL sends every note at one velocity; HUMAN plays notes a little late and softer or harder |
+| **VELOCITY** | LOW, HIGH, CURVE | Squeezes every note's velocity into a range |
+| **PITCH** | DOUBLE, VEL, LOW, HIGH | DOUBLE adds a note that many semitones away at VEL % velocity; LOW and HIGH fold notes into a range |
+| **NUDGE** | NUDGE, CLOCK, STRUM CURVE | NUDGE moves the track -20 to +20 ms against your other gear; CLOCK sends clock notes on its channel (C2 a clock, C#2 run, D2 reset) for MIDI-to-CV modules |
+| **CHANNELS** | SPREAD, its channels, BASS | SPREAD sends a POLY track's notes over 2 to 8 channels (by chord, or one after another), for a polysynth with a voice per channel; BASS gives the bass note its own channel |
+| **ROUTE** | PORT, SPLIT LOW, HIGH, CH | PORT sends the track to ALL devices or one; SPLIT sends a note range on its own channel. Hold OCT- for a velocity layer: notes that hard or harder on their own channel |
+| **PROGRAM** | PROGRAM, BANK, SUB, DEVICE | A Program Change, sent when the project loads and when you set it. Hold OCT- for one per FORM section (A, B, C). DEVICE: the gear on the track, one of your device templates (below) |
+| **MODULAR** | ACC, SLIDE, FINE, GATE | A step's accent and slide as CCs (127 or 0, just before the note); FINE detunes the track -50 to +50 cents with pitch bend; GATE: PLAY (as played), TRIG (a 10 ms trigger) or HELD (on until the next note) |
+
+## MIDI SETUP: devices, clock and thru
+
+<p align="center"><img src="assets/brand/midi_setup.png" alt="How to connect Tessera MIDI. Top, USB HOST on: a power supply feeds a powered USB hub's PD input; the FM-1 goes into the hub's upstream port, the devices into its other ports; one USB-C cable carries the FM-1's MIDI out to the hub and brings power back to charge the FM-1. From the hub: crow, whose ii bus goes on to Just Friends and W/ and whose outputs send CV and gates to the modular; a USB-to-MIDI cable into a synth or drum machine with DIN MIDI, or into a MIDI-to-CV Eurorack module; and a synth or drum machine with USB MIDI. Bottom left, USB HOST off: the FM-1 plugged straight into a computer or iPad. Bottom right: the FM-1 with USB HOST on and norns or a computer cannot be connected directly, since both are USB hosts; a USB MIDI host box goes between them." width="720"></p>
+
+- **USB HOST** (MENU) on: up to four MIDI devices on a powered hub (DEV 1 to 4), plugged in or out while the others
+  play. Each keeps its number by its ID, over power-off and whichever hub port it is in. **DEVICES**: KNOB k picks
+  DEV k's device; hold OCT- to forget one that is away. PORT, THRU FROM and CLOCK TO show the device's name, and
+  MENU > ABOUT shows each one's name and ID.
+- **DIN or TRS.** The FM-1 has no MIDI sockets of its own: gear with DIN or 3.5 mm TRS MIDI connects through a
+  USB-MIDI cable or interface on the hub (the picture's DIN plug can as well be a TRS one, or a TRS-to-DIN adapter).
+  TRS MIDI comes wired two ways, Type A and Type B: use the cable or adapter your gear's manual names, since the
+  wrong one passes nothing.
+- **The hub's ports.** The FM-1 goes into the hub's **upstream** port (the one meant for a computer; on many PD hubs
+  a built-in USB-C cable), the power supply into its **PD** input, and your devices into its other ports. The FM-1 in
+  one of the device ports, or the supply in the upstream one, does not work.
+- **Two hosts don't connect.** With USB HOST on, the FM-1 is a host, as a computer and norns are: plug it into one
+  of them only with USB HOST off. To have both, put a USB MIDI host box (or two USB-MIDI interfaces joined by a DIN
+  cable) between them.
+- **USB HOST? at start:** USB HOST is never saved, so every start talks to a computer first (updates and the editor
+  always work). When no computer has connected 3 seconds after the start screen, Tessera MIDI asks **TURN ON USB
+  HOST?**: OCT+ turns it on, OCT- leaves it off. With a computer plugged in it never asks. MENU > **HOST ASK** OFF
+  stops the question (kept with the device).
+- **MIDI OUT** lists all 8 tracks with their channel and device; its OCT+ sheet sets each track's PORT. **MIDI IN**
+  sets what comes in: the port, the drum channel, the routing and the clock.
+- **CLOCK**: NOTE (NOTES OUT: KEYS, ALL or OFF), CLK (CLOCK OUT: MIDI clock with START and STOP), TO (CLOCK TO: the
+  clock to all devices or one) and CC (MIDI CC IN: ON lets CCs and NRPNs set parameters). Kept with the device.
+- **AUDIO CLK** (a test): clock pulses on the headphone jack while playing, for a Volca's or a Pocket Operator's SYNC
+  IN or a modular's clock input. KNOB 1 RATE: OFF, 1/4, PO (two a beat: Volca and Pocket Operator sync), 1/16 or 24
+  (24 a beat), on the left channel. KNOB 2 RIGHT: RESET (a pulse on PLAY), CLOCK (as the left) or OFF. KNOB 3 WIDTH:
+  1 to 20 ms. KNOB 4 INV: negative pulses. Turn the FM-1's volume all the way up; the output is made for headphones,
+  so some inputs may not see the pulses. Not saved: OFF at each start. With crow, its CLOCK and RESET outputs are the
+  surer way into a modular.
+- **THRU**: OFF, TRACK (notes come in through the track that hears them and go out on its channel) or RAW (as they
+  came, to the other devices). FROM picks where from, PASS what passes (notes, CCs, bend, all), CH a new channel.
+- **KEY TRNS**: a keyboard transposes the playing tracks. Set IN to its channel: each note there plays nothing and
+  moves every track but the drums by its distance from C4 (D4: up 2), until the next note; C4 puts them back. NOW
+  shows the transpose and turns it by hand. IN is kept with the device; NOW starts at 0.
+- **MONITOR**: the last six MIDI events in and out. **LOOPBACK**: cable MIDI out back into MIDI in and leave the page
+  open to measure the timing.
+- **The CC map**: on MODS, pick a CC mod and hold OCT-: TYPE (CC, 14-bit CC, NRPN, BEND, PRESSURE), its number and
+  channel. To learn one, hold OCT- and move a knob on your gear.
+
+## Drum tracks and lanes
+
+A drum track's 8 lanes (and any track running ATLAS) can each have their own NOTE, channel and NUDGE, CHANCE and
+COND, and their own LEN, DIV, EUCL (with ROT) and RATCH: SEQ > **LANE** and **LANE+** (hold OCT- for COND and
+NUDGE); a black key picks the lane. Extra pads **X1 to X4** (white keys 1 to 4 on LANE) send a step's other notes,
+such as a crash recorded from MIDI IN, for gear with more than 8 pads. All at 0, the grid plays as before.
+
+### Device templates
+
+Like OXI One's instrument definitions, a **device template** tells Tessera MIDI about a piece of gear: its name, the
+names and numbers of up to 40 of its controls (CC, 14-bit CC or NRPN) and the notes and channels of its drum pads. The
+web editor sends up to 8 of them to the FM-1, which keeps them for every project (they are the device's, not a
+project's). Pick one on a track with FX > PROGRAM, KNOB 4 **DEVICE**: on a drum track its pads go into the lanes'
+NOTE and CH (and X1 to X4's), so a Rytm or an EP-40 plays its own sounds at once; a pad the template leaves at 0 keeps
+the lane's. On MODS, a CC mod on that track shows the template's control by name (CUTOFF in place of CC 74), and
+OCT- + KNOB 3 steps through the template's controls, its CC, 14-bit CC or NRPN set at once. The project saves the
+template's name; the notes are saved in the lanes, so the project plays the same on an FM-1 without the template,
+which then shows NONE.
+
+## Chords and the arp
+
+Chords go up to six notes, with 9TH, 11TH, 13TH, MIN9, DIM, AUG, M7B5 and 6/9; VOIC adds DROP2 and DROP3; SCL >
+CHORD adds SPREAD and BASS. The CHORD generator's STEPS page takes a chord type and an inversion per step, and
+**CHORDS** (PROG USER) writes a progression a chord at a time. The arp has a **FAST** rate past 1/32 (10 to 60 notes a
+second), the modes SHUF, CONV, DIVG, THUMB and PINKY, octaves up to 8, **ARP+** (OCT MODE, RESTART, FROM another
+track's notes, LEN) and **ARP SEQ** (16 steps of offsets, rests, ratchets and accents).
+
+## SCENES: a crossfader
+
+**GLO > SCENES**: KNOB 1 picks scene **A**, KNOB 2 scene **B** (1 to 8), KNOB 3 is **XFADE**. A scene holds every
+track's HOME knob values, MIXER LEVEL and PAN, and ENV CC's and LFO CC's BASE and DEPTH. XFADE moves each value in a
+straight line from A to B and sends it as it changes. To store, rest XFADE at an end and turn the knobs: left stores
+into A, right into B. The white keys jump to a scene. XFADE is also a mod source and can sit on a HOME knob. A loaded
+project sends nothing until XFADE moves.
+
+## The long form over MIDI
+
+The long-form layers work as in the [Tessera Synth manual](MANUAL.md); Tessera MIDI adds these. Each is off until you set it.
+
+| Where | What it does |
+|---|---|
+| GLO > SCENES, KNOB 4: **FOLLOW** | XFADE moves by itself while the piece plays, once a scene is stored. **ARC**: with the ENERGY tide (or the PIECE shape, with a PIECE LENGTH): sparse at scene A, full at B. **FORM**: with the CHAIN's section: A at scene A, B at scene B, C halfway, on the section's line. **1, 2, 4 or 8 BAR**: as FORM, gliding there over that many bars. OFF, stopped, or the CHAIN's FORM OFF: XFADE stays where you set it |
+| GLO > ENTRIES, OCT+ held: **FADE CC** | How an entry's FADE reaches your gear. OFF: by note velocity. **CC 7**: the track's MIXER LEVEL, scaled by the fade, so held pads and drones fade too. **CC 11**: an expression CC, LEVEL left alone. With a CC the velocity stays as played |
+| GLO > CHAIN, OCT+ held: **Dub form** | KNOB 2 picks VERSION, SHOWCASE, ROCKERS, ROOTS or STEPPERS; OCT+ writes it: the CHAIN (FORM, PHRASE, REPEATs, WANDER 0) and ENTRIES (AMOUNT, DWELL, STYLE, the A/B/C grid by each track's ROLE). The row is red because it overwrites them; all of it stays editable |
+| GLO > PIECE, KNOB 4: END **NEXT** | At the end the piece fades out as STOP, then the next saved project (A to D, round from SLOT's) loads and plays: a set that can run for hours. With no other project saved, the same one again |
+| GLO > PIECE, OCT+ held: **Roll the form** | Rolls the long-form settings and leaves the tracks alone: CHAIN (FORM, PHRASE, WANDER, REPEATs), ENTRIES (AMOUNT, DWELL, STYLE, FADE), PIECE (SHAPE, PEAK, COUNT; a LENGTH only if it was FREE; END kept) and ENERGY (ARC, RESTS). **Undo roll** puts back what was there before the last roll |
+| MODS sources **SECTION**, **PHRASE**, **PIECE** | Where the piece is. SECTION: the CHAIN's section (A 0, B half, C full). PHRASE: a ramp from 0 to full over each phrase. PIECE: the time from the start to the PIECE's LENGTH (unlike ENERGY, which follows its shape). Stopped, FORM OFF or LENGTH FREE: 0. They come last in the list, after CROW 1, CROW 2 and XFADE |
+| FLOURISH WHAT **ECHO** | Throws the flourish through the track's MIDI ECHO: with FX > ECHO off, 3 repeats a dotted 1/8 apart, each 30 % softer (HEAT 3: 6); with ECHO on, its own repeats, TIME, FADE and PITCH (HEAT 3: all 8) |
+
+> **Try this:** store a sparse scene in A and a full one in B, set CHAIN's FORM to ABAC and SCENES FOLLOW to 2 BAR,
+> then roll the form on PIECE and let it play.
+
+## crow, Just Friends and W/
+
+> **In short:** plug a monome **crow** into the USB host and Tessera MIDI's tracks come out as control voltages:
+> pitch, gates, triggers, envelopes, LFOs, mods, a clock and resets that follow the form. crow's two inputs come back
+> in as mods, gates, a clock or notes. And over crow's **ii** bus, Tessera MIDI plays **Just Friends** and **W/** as
+> polysynths and moves their sound with mods, with no MIDI module in between.
+
+**Connecting.** Turn on MENU > **USB HOST** and plug crow into the powered hub, as you would a MIDI device; it
+shares the hub with your MIDI gear. Nothing goes to crow until you give it something
+to do (an output, an input, a CROW II track or a mod onto Just Friends or W/), so crow's own script keeps running until
+then; once Tessera uses crow, crow's script stops. For Just Friends and W/, connect them to crow's ii header with an ii cable, as
+for norns or Teletype. ENV needs **crow 3 or later** (update crow first if it is older). The crow settings are saved with
+the project.
+
+The three pages are on **MENU > MIDI SETUP** (SELECT turns to them): **CROW** (the outputs), **CROW IN** (the inputs)
+and **CROW II** (Just Friends and W/).
+
+### CROW: the four outputs
+
+KNOB 1 **OUTPUT** picks one of crow's outputs (1 to 4); the other knobs set it. KNOB 2 **MODE** says what it plays,
+KNOB 3 **FROM** where from, KNOB 4 **SLEW** how smoothly. Hold **OCT-** for **RANGE**, **TRANSPOSE** and **REF**.
+
+| MODE | FROM | What comes out |
+|---|---|---|
+| **PITCH** | a track (T1 to T8) | Its latest note at 1 V an octave: the **REF** note (C4 unless you change it) at 0 V, plus TRANSPOSE (-24 to 24) and the track's own. **SLEW** glides from a note still held to the next (legato); a note after a rest jumps, so a glide never smears the start of a phrase |
+| **GATE** | a track | 5 V while one of its notes sounds |
+| **TRIG** | a track | A short pulse at each of its notes, for envelopes and drums that want a trigger |
+| **ENV** | a track | The track's envelope (ENV's ATK, DEC, SUS, REL), drawn by crow itself: smooth, and a short line a note over USB rather than a stream. It follows the track's NUDGE as GATE does. crow 3 or later |
+| **LFO** | a track | Its LFO, SLEW smoothing it |
+| **MOD** | a mod (MOD 1 to 32) | That mod's value, so any source Tessera has (ENERGY, a TIDE, a PERF macro, SECTION, PHRASE ..) can become a voltage. Give the mod a source and any destination; the output follows it |
+| **CLOCK** | a division | A pulse each 1/2, 1/4, 1/8, 1/16 or 1/32, each **BAR**, at the triplets **1/4T**, **1/8T** and **1/16T**, or at each MIDI clock pulse (**PPQN**). Every division counts from the bar lines, so a clock divider or a sequencer downstream stays in phase with the bar, even after a jump in the song |
+| **RESET** | an event | A pulse at PLAY and, as FROM says: **PLAY** (only then), **SECT** (each new FORM section), **PHRASE** (each phrase line), **ENTRY** (each time ENTRIES takes a track out or brings one in), **LOOP T1** to **T8** (each time that track's STEP pattern starts again: 16 sixteenth steps, every bar) |
+
+- **RANGE** (OCT- held) sets the voltage ENV, LFO and MOD span: **AUTO** (0 to 5 V, or -5 to 5 V for a source that
+  swings both ways, as the LFO), **5V BI** (-5 to 5 V), **0-10V** or **0-5V**.
+- **REF** is the note every PITCH output plays at 0 V; set it to the note your oscillator is tuned to at 0 V.
+- PHRASE follows the CHAIN's PHRASE length (in bars). SECT needs the CHAIN's FORM on, and ENTRY needs ENTRIES at
+  work; without them they fire only at PLAY.
+- An output set OFF sends nothing. With every output OFF, nothing goes to crow.
+- A PITCH output can be tuned to its oscillator: see TUNER below.
+
+**SET: all four outputs in one turn.** Hold **OCT-** on CROW and turn KNOB 1 (**SET**). It fills the four outputs
+from the selected track (A) and the next (B):
+
+| SET | Out 1 | Out 2 | Out 3 | Out 4 |
+|---|---|---|---|---|
+| **2 VOICE** | PITCH A | GATE A | PITCH B | GATE B |
+| **2V ENV** | PITCH A | ENV A | PITCH B | ENV B |
+| **4 GATE** | GATE A | GATE B | GATE of the track after | GATE of the one after that |
+| **CLK RST** | CLOCK 1/16 | RESET | CLOCK 1/4 | CLOCK 1/8 |
+
+Only MODE and FROM change (SLEW, RANGE and TRANSPOSE stay). Turn back to **--** for the outputs as they were; let
+OCT- go to keep the choice.
+
+### CROW IN: the two inputs
+
+KNOB 1 sets input 1, KNOB 2 input 2.
+
+| Setting | What it does |
+|---|---|
+| **CV** | The voltage, 50 times a second, as the mod source **CROW 1** (or **CROW 2**): -5 to 5 V. Patch it on MODS to anything a mod can move |
+| **GATE** | 1 while the input is above 1 V. Into a track's **CLOCK** mod, each gate steps the track: a modular clock or a gate sequence drives it |
+| **CLOCK** | Each rising edge is a clock pulse, and Tessera follows it as it follows MIDI clock (MENU's clock in, at its PPQN: 4 for sixteenths) |
+| **NOTE T1** to **T8** | The voltage played as notes on that track, 1 V an octave with the REF note at 0 V, as a MIDI keyboard plays it: through the track's QUANT and its chord, and out over MIDI. With the other input on **GATE**, each gate plays the CV's note and holds it while the gate is high (a Marbles X with its t, or a Teletype CV with a trigger). Without a gate, each new note plays and ends the last |
+
+### CROW II: Just Friends and W/
+
+On **CROW II**, KNOB 1 **TO** sends the selected track's notes (ALGORITHM picks the track) over the ii bus, and KNOB 2
+**NOTES** says how every track's ii notes end.
+
+| TO | What plays |
+|---|---|
+| **JF** | Just Friends as a six-voice polysynth: each note takes a free voice, the oldest is stolen. Chords play whole |
+| **JF 1** to **JF 6** | That one voice of Just Friends: give each of up to six tracks its own voice for separate lines |
+| **W/** | W/ as a four-voice polysynth (W/ set to its synth mode) |
+| **W/ 1** to **W/ 4** | That one voice of W/ |
+| **JF UNI** | Unison: every note on all six Just Friends voices at once, one big voice (the last note wins), for a thick bass or lead |
+| **W/ UNI** | Unison on W/'s four voices |
+| **JF KIT** | Just Friends as six drums: synth mode off, and each note triggers one of JF's six channels (IDENTITY to 6N) at the velocity. On a drum track, lanes 1 to 6 play channels 1 to 6 (lanes 7 and 8 nothing); on any other track, C3 is channel 1, C#3 channel 2 .. F3 channel 6, and again each six semitones. The pitch and sound are JF's own (TIME, INTONE, RAMP, CURVE): MODE on TRANSIENT for pings and plucks |
+| **OFF** | Nothing over ii |
+
+- **Pitch:** 1 V an octave with **C3 at 0 V** (as Just Friends and W/ expect over ii; the CROW outputs' REF does not
+  apply), plus the track's TRANSPOSE. **Velocity** sets the level: 127 is 5 V, so velocity plays as dynamics.
+- **NOTES HELD**: a note sounds until its note-off. Set Just Friends' MODE switch to **SUSTAIN**. W/ is gated.
+- **NOTES PLUCK**: no note-offs; every note rings out by itself. Set Just Friends' MODE switch to **TRANSIENT**.
+  W/ goes into its attack-release mode by itself.
+- Tessera turns Just Friends' synth mode on with the first track set to JF (its six voices may ring once) and off
+  again with the last.
+- **JF KIT** needs synth mode off, so while any track is on JF KIT, the tracks on JF, JF 1 to 6 or JF UNI send
+  nothing. Turn JF KIT off and they play again. W/ tracks are not affected.
+- STOP and MIDI PANIC let every voice go.
+- The track still sends its notes over MIDI on its channel too, and its CROW outputs still play: one track can
+  play Just Friends, a MIDI synth and a crow output at once.
+- crow passes on at most about 16 ii messages at a time, so Tessera spaces them out: chords and fast lines on several
+  tracks are fine, but a note can arrive a little late in a very dense moment.
+
+### Mods onto Just Friends and W/
+
+On **MODS**, KNOB 3's destinations under **PROJECT** include seven that go over the ii bus as voltages, -5 to 5 V at
+an amount of 100 %:
+
+| Destination | What it moves |
+|---|---|
+| **JF RUN** | Just Friends' RUN voltage, as a cable in its RUN jack. Tessera turns RUN mode on while a mod goes here, and off when none does |
+| **W/CURVE** | W/'s wave shape |
+| **W/RAMP** | W/'s wave symmetry |
+| **W/FM** | W/'s FM index |
+| **W/FMENV** | How far W/'s envelope moves its FM |
+| **W/LPG** | W/'s low-pass gate time: short plucks to long tails |
+| **W/SYMM** | W/'s low-pass gate symmetry: the attack against the decay |
+
+A value goes out when it moves by 20 mV, at most about 100 times a second each. They move the whole module, so they
+need no CROW II track. Any source works: ENERGY, so the piece's tide
+opens W/'s FM as it builds; SECTION, so each FORM section has its own Just Friends shape; or crow's own input,
+CROW 1.
+
+> **Try this:** a CHORD track to **JF** (CROW II, NOTES HELD, Just Friends on SUSTAIN), a mod from **ENERGY** to
+> **JF RUN**, and ENERGY's **ARC** at 50: the chords change colour as the piece swells and thins. More in the
+> [recipes](RECIPES.md#tessera-midi-crow-just-friends-and-w).
+
+### TUNER: tune an oscillator, and AUTO-tune an output
+
+**TUNER** (MIDI SETUP, after CROW II): patch an oscillator's output into crow's **input 1**. The page shows its note,
+how many cents off it is (a needle; a block in the middle when within 3 cents) and its Hz, at MENU's A4 and the
+project's TUNE. Input 1 is the tuner's only while the page is open; leave it and input 1 does what CROW IN says
+again. Opening TUNER takes crow over, as setting an output does (crow's own script stops).
+
+**AUTO** tunes a PITCH output to the oscillator it plays:
+
+1. Patch crow's PITCH output (KNOB 1, **OUT**, picks it) to the oscillator's 1 V/oct input, and the oscillator's
+   output to crow's input 1.
+2. Turn **KNOB 2** right. crow plays 0, 1 and 2 V, listens, and sets the output's **TRIM** (cents) and **STRETCH**
+   (cents an octave) so its notes land in tune, in the oscillator's own octave.
+3. It checks the REF note and two octaves up and shows **BEFORE** and **AFTER**: the worst cents off with the old
+   tuning and with the new. About 8 seconds in all.
+
+- KNOB 2 left stops it; turned left again while stopped, it clears the output's tuning.
+- No steady signal (**NO SIGNAL**, **UNSTEADY**, **CHECK THE PATCH**): the old tuning stays. Check the patch and
+  that the oscillator is not being modulated.
+- TRIM and STRETCH can also be turned by hand (KNOBs 3 and 4) and are saved with the project. An older Tessera MIDI
+  build plays the outputs untuned.
+- crow 3 or later; crow can measure a frequency on input 1 only.
+
+### crow and older firmware
+
+- A project with a mod onto **JF RUN** or any **W/** destination loses **all its mods** in a build without them
+  (Tessera MIDI test builds before tm18, Tessera Synth, Cosmati): its mods are refused together. Keep a copy before
+  opening it there.
+- Older Tessera MIDI builds play the new CLOCK divisions (1/2, BAR, the triplets) as 1/4, fire a RESET on SECT,
+  PHRASE, ENTRY or LOOP only at PLAY, read CROW IN's NOTE T1 to T8 as OFF, and send nothing over CROW II. Builds before
+  JF UNI, W/ UNI and JF KIT read a track on them as OFF.
+
+## Projects and going back
+
+- Projects open in both builds. A standard project's sounds are kept unread in Tessera MIDI and saved back, so it
+  plays the same when you go back. Tracks 5 to 8 of a Tessera MIDI project are kept by the standard build and play in
+  Cosmati.
+- Tessera MIDI keeps big projects in the flash the user presets and FM6 voice banks used: once one is saved there,
+  those presets are gone when you go back to the standard build. **Back up with the web editor first.** A project of
+  more than about 38 KB opens only in Tessera MIDI.
+- The web editor's projects and steps work, and it shows Tessera MIDI's own pages (MIDI FX, routing, scenes, crow,
+  drum lanes, MIDI SETUP); its sound pages are hidden.
+- A project with a mod onto Just Friends or W/ loses all its mods on a build without them: see
+  [crow and older firmware](#crow-and-older-firmware).
+- Older firmware opens a project that uses the long-form settings above and plays without them: END NEXT plays as
+  LOOP, and a mod from SECTION, PHRASE or PIECE shows its source as off.
