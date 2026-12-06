@@ -430,6 +430,9 @@ JF	Just Friends
 JF #	Just Friends voice #
 W/	W slash
 W/ #	W slash voice #
+JF UNI	Just Friends unison
+W/ UNI	W slash unison
+JF KIT	Just Friends kit
 # crow: CLOCK's triplets, RESET's FROM; MODS onto Just Friends' RUN and W/ synth's settings
 1/4T	quarter triplets
 1/8T	eighth triplets
