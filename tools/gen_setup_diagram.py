@@ -272,14 +272,14 @@ def hub(d, x, y, w, h, pd_x):
     input on top at pd_x, four downstream USB-A ports on the right (the devices)"""
     d.rounded_rectangle((x, y, x + w, y + h), 20, outline=LINE, width=5)
     cy = y + h // 2
-    d.rounded_rectangle((x - 6, cy - 30, x + 18, cy + 30), 8, outline=LINE, width=4)        # upstream, USB-C
-    label(d, x + 36, cy - 14, "FM-1", 4, DIMTXT, centre=False)
-    d.rounded_rectangle((pd_x - 30, y - 6, pd_x + 30, y + 18), 8, outline=POWER, width=4)   # PD in, USB-C
-    label(d, pd_x, y + 40, "PD IN", 4, POWER)
+    d.rounded_rectangle((x + 18, cy - 30, x + 40, cy + 30), 8, outline=LINE, width=4)       # upstream, USB-C (inside the outline)
+    label(d, x + 58, cy - 14, "FM-1", 4, DIMTXT, centre=False)
+    d.rounded_rectangle((pd_x - 30, y + 18, pd_x + 30, y + 40), 8, outline=POWER, width=4)  # PD in, USB-C
+    label(d, pd_x, y + 58, "PD IN", 4, POWER)
     for i in range(4):                                  # downstream, USB-A
         py = y + 30 + i * (h - 60) // 4
-        d.rectangle((x + w - 30, py + 8, x + w + 6, py + (h - 60) // 4 - 8), outline=LINE, width=4)
-    label(d, x + w - 44 - text_w("DEVICES", 4), cy - 14, "DEVICES", 4, DIMTXT, centre=False)
+        d.rectangle((x + w - 54, py + 8, x + w - 20, py + (h - 60) // 4 - 8), outline=LINE, width=4)
+    label(d, x + w - 72 - text_w("DEVICES", 4), cy - 14, "DEVICES", 4, DIMTXT, centre=False)
 
 
 def psu(d, x, y):
@@ -324,9 +324,6 @@ def norns_box(d, x, y, w, h):
                         (0.60, 0.87, False), (0.77, 0.87, False)):     # K1 E1 E2 E3 K2 K3
         r = w * (0.045 if enc else 0.034)
         d.ellipse((X(fx) - r, Y(fy) - r, X(fx) + r, Y(fy) + r), outline=LINE, width=4)
-        if enc:
-            r *= 0.7
-            d.ellipse((X(fx) - r, Y(fy) - r, X(fx) + r, Y(fy) + r), outline=LINE, width=3)
 
 
 def main():
