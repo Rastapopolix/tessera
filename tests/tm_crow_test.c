@@ -542,6 +542,53 @@ static void ii_ws(void)
           "voices let go, no mode call (%s)", txt);
 }
 
+/* 13: JF UNI, W/ UNI and JF KIT */
+static void ii_uni_kit(void)
+{
+    reset();
+    tessera.ii.to[0] = II_JFU; tessera.ii.to[1] = II_WSU;
+    blocks(4, 1); clear();
+    trk_note_on(&trk[0], 60, 127); blocks(2, 1);
+    CHECK(!strcmp(txt, "ii.jf.play_voice(0,1,5)\n"), "JF UNI: a note on voice 0, all six, one call (%s)", txt);
+    clear();
+    trk_note_on(&trk[0], 62, 127); trk_note_off(&trk[0], 60); blocks(2, 1);
+    CHECK(!strcmp(txt, "ii.jf.play_voice(0,1.167,5)\n"), "  legato: the new note, the old one's off nothing (%s)", txt);
+    clear();
+    trk_note_off(&trk[0], 62); blocks(2, 1);
+    CHECK(!strcmp(txt, "ii.jf.play_voice(0,1.167,0)\n"), "  its off: one call at level 0 (%s)", txt);
+    clear();
+    trk_note_on(&trk[1], 48, 127); blocks(4, 1);
+    CHECK(count("ii.wsyn.play_voice(") == 4u && has("play_voice(1,0,5)") && has("play_voice(4,0,5)"), "W/ UNI: on "
+          "voices 1 to 4 (%s)", txt);
+    clear();
+    trk_note_off(&trk[1], 48); blocks(4, 1);
+    CHECK(count(",0)") == 4u, "  its off: four at level 0 (%s)", txt);
+    clear();
+    tessera.ii.to[2] = II_JFK; blocks(4, 1);
+    CHECK(!strcmp(txt, "ii.jf.play_voice(0,0,0) ii.pullup(true) ii.jf.mode(0)\n"), "JF KIT on T3: JF UNI's voices "
+          "let go, synth mode off with the pull-ups, once (%s)", txt);
+    clear();
+    trk_note_on(&trk[2], 50, 127); trk_note_on(&trk[2], 59, 100); blocks(2, 1);
+    CHECK(!strcmp(txt, "ii.jf.vtrigger(3,5) ii.jf.vtrigger(6,3.94)\n"), "  D3 IDENTITY..: channel 3, B3 channel 6 "
+          "(each six semitones), at the velocity (%s)", txt);
+    clear();
+    trk_note_off(&trk[2], 50); blocks(2, 1);
+    CHECK(!strcmp(txt, "ii.jf.vtrigger(3,0)\n"), "  HELD: its off at level 0 (%s)", txt);
+    clear();
+    trk_note_on(&trk[0], 60, 127); blocks(2, 1);
+    CHECK(!has("ii.jf."), "  T1's JF UNI quiet while a track is on JF KIT (%s)", txt);
+    clear();
+    midi_out_stop(); blocks(4, 1);
+    CHECK(has("ii.jf.vtrigger(6,0)") && !has("vtrigger(3,"), "STOP: the held channel let go (%s)", txt);
+    clear();
+    tessera.ii.to[2] = II_OFF; blocks(4, 1);
+    CHECK(!strcmp(txt, "ii.pullup(true) ii.jf.mode(1)\n"), "JF KIT off: T1's JF UNI turns synth mode on again (%s)", txt);
+    clear();
+    tessera.ii.to[2] = II_JFK; trk_note_on(&trk[0], 60, 127); blocks(4, 1);
+    CHECK(count("mode(") == 1u && has("ii.jf.mode(0)") && !has("mode(1)"), "  on again: one mode(0), the note none "
+          "(%s)", txt);
+}
+
 /* 9: saved (TSP_CROW) and read back; all OFF: no part */
 static uint32_t pack(void)
 {
@@ -839,6 +886,7 @@ int main(void)
     cv_notes();
     ii_jf();
     ii_ws();
+    ii_uni_kit();
     ii_mods();
     saved();
     pages();
