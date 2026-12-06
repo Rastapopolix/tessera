@@ -201,6 +201,39 @@ def wslash_panel(d, x, y, mm):
     return w, h
 
 
+def midicv_panel(d, x, y, mm):
+    """a MIDI-to-CV module, 4HP (after Erica Synths' Black MIDI-CV): a GLIDE knob, three rows of two jacks with LEDs
+    between, two voice LEDs, the DIN MIDI socket at the foot"""
+    w, h = rack(d, x, y, 4, mm)
+    X = lambda f: x + w * f                             # noqa: E731
+    Y = lambda f: y + h * f                             # noqa: E731
+    hole(d, X(0.2), Y(0.02), mm)
+    hole(d, X(0.8), Y(0.98), mm)
+    knob(d, X(0.5), Y(0.13), 5.2 * mm, mm, -0.5)        # GLIDE
+    for fy in (0.32, 0.44, 0.56):                       # CLK MOD, CV1 GATE1, CV2 GATE2
+        jack(d, X(0.27), Y(fy), mm)
+        jack(d, X(0.73), Y(fy), mm)
+        r = 0.9 * mm
+        d.ellipse((X(0.5) - r, Y(fy) - r, X(0.5) + r, Y(fy) + r), outline=LINE, width=3)
+    for fy in (0.655, 0.69):                            # 1 VOICE, 2 VOICE
+        r = 0.9 * mm
+        d.ellipse((X(0.5) - r, Y(fy) - r, X(0.5) + r, Y(fy) + r), outline=LINE, width=3)
+    din(d, X(0.5), Y(0.83), 6.6 * mm, 5)
+    return w, h
+
+
+def din(d, cx, cy, r, width):
+    """a DIN MIDI socket: a circle, five pins round its top, the key at the foot"""
+    import math
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=LINE, width=width)
+    for k in range(5):
+        a = math.pi * (0.1 + 0.2 * k)
+        px, py = cx - r * 0.6 * math.cos(a), cy - r * 0.6 * math.sin(a) + r * 0.15
+        q = max(3, r * 0.1)
+        d.ellipse((px - q, py - q, px + q, py + q), fill=LINE)
+    d.rectangle((cx - r * 0.12, cy + r * 0.72, cx + r * 0.12, cy + r), fill=LINE)
+
+
 def keyboard(d, x, y, w, h):
     d.rounded_rectangle((x, y, x + w, y + h), 18, outline=LINE, width=5)
     d.rounded_rectangle((x + 26, y + 26, x + w * 2 // 5, y + h * 2 // 5), 8, outline=LINE, width=4)
@@ -350,12 +383,13 @@ def main():
     kx, ky, kw, kh = 2540, ry - 70, 560, 250
     keyboard(d, kx, ky, kw, kh)
     arrow(d, din_end, (kx - 4, din_end[1]), HOT, 8)
-    label(d, kx + kw // 2, ky + kh + 26, "SYNTH WITH DIN MIDI", 5)
-    mcx, mcw, mch = 3240, 220, 330                      # or a MIDI-to-CV module on the same cable
-    module(d, mcx, ky - 40, mcw, mch, jacks=[1] * 4, knobs=1)
+    label(d, kx + kw // 2, ky + kh + 26, "SYNTH OR DRUM MACHINE", 5)
+    label(d, kx + kw // 2, ky + kh + 80, "WITH DIN MIDI", 5)
+    mcx, mtop = 3250, ky - 130                          # or a MIDI-to-CV module on the same cable
+    mcw, mch = midicv_panel(d, mcx, mtop, mm)
     label(d, (kx + kw + mcx) // 2, din_end[1] - 17, "OR", 5, HOT)
-    label(d, mcx + mcw // 2, ky - 40 + mch + 26, "MIDI TO CV", 4)
-    label(d, mcx + mcw // 2, ky - 40 + mch + 70, "MODULE", 4)
+    label(d, mcx + mcw // 2, mtop + mch + 26, "MIDI TO CV", 4)
+    label(d, mcx + mcw // 2, mtop + mch + 70, "MODULE", 4)
 
     # 3: a drum machine or synth with USB MIDI
     dy = 1600
