@@ -30,7 +30,8 @@
  * ON. The old recording-preferences bit 6 is still written for older firmware, and no longer read.
  * favorites.factory[8] bytes 2..3: PPQN_TAG, then G_PPQN 1..4 (MIDI clock pulses a beat, the device's like CLK: project.c
  * glo_kept); untagged = 0, 24 pulses. Older firmware keeps them with the favorites, unread.
- * favorites.factory[8][24]: Tessera MIDI's MENU > MASTER KNOB (ui.c MASTER_TAG + 1..5); any other byte OFF.
+ * favorites.factory[8][24]: Tessera MIDI's MENU > MASTER KNOB (ui.c MASTER_TAG + 1..7: ENERGY, MACRO 1-4, USB VOL, XFADE);
+ * any other byte OFF.
  * favorites.factory[8][29]: tagged GROUND LIGHT (Mono, gfx.c ux_ground; since 3.5); any other byte DARK. The palette id
  * stays as it was, so older firmware keeps the ink (on black).
  * favorites.factory[8][31]: tagged NOTE LIGHTS STEP or ALL (ui.c NLIGHT_SAVED); any other byte OFF.

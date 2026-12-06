@@ -367,7 +367,8 @@ void tess_core_tracks_do(const tess_zone_t *z, uint32_t action, int32_t n);
  * front end may keep or hand to another instance of the same build (tess_track.c has the layout).
  * copy: track's copy into out, its length (0 = cap too small; tess_core_tsp_max() always holds one).
  * paste: a copy into track: TESS_PASTE_TRACK the track whole (its MIDI OUT channel stays the target's; its mods and
- * references keep their track numbers), TESS_PASTE_SOUND the sound alone (as a user preset load). 0 done, 1 refused.
+ * references keep their track numbers; its routing, drum lanes and arp come with it), TESS_PASTE_SOUND the sound alone
+ * (as a user preset load: the target's routing, lanes and arp kept). 0 done, 1 refused.
  * swap: tracks a and b change places whole, every reference to them (mods, FOLLOW, BRANCH, LOGIC, SOURCE, QUAD LINK,
  * timed notes, motion; the selected track) renumbered: a move up or down. 0 done, 1 refused. Motion is tracks 1..4's:
  * a track moved or pasted past 4 has none */
