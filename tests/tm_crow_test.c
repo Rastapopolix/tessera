@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Tessera MIDI's crow (crow.c): nothing goes to crow while every output and input is OFF; the first one set sends
  * crow.reset(), then each output's settings; PITCH, GATE, TRIG from the track's notes (NUDGE late), ENV and LFO at
- * most every ~9 ms, the queue's packets whole lines ending in a newline; a full queue keeps the gate's off; STOP and
+ * most every ~9 ms (ENV drawn by crow: an ASL action, dyn values, (true) / (false) a note; PITCH's glide only legato), the queue's packets whole lines ending in a newline; a full queue keeps the gate's off; STOP and
  * PANIC set the gates low; CLOCK and RESET from PLAY; crow's replies (^^stream, ^^change) as the sources CROW 1, 2 and
  * as a clock in; saved (TSP_CROW); the pages CROW and CROW IN. crow ii: Just Friends' lines (mode, play_voice with the
  * voices picked here, HELD and PLUCK, a fixed voice, NUDGE, STOP, the rate cap, mode(0)), W/ synth's (ar_mode as
@@ -27,7 +27,7 @@ static void take(void)                                  /* TIMER5's turns: packe
     uint32_t n;
     while ((n = crow_take(b, sizeof b)) != 0) {
         pkts++;
-        if (b[n - 1u] != '\n' || n > 64u) bad_pkts++;
+        if ((b[n - 1u] != '\n' && n != 64u) || n > 64u) bad_pkts++;   /* (64 and no newline: a long line's piece) */
         for (uint32_t i = 0; i < n && txn + 1u < sizeof txt; i++) txt[txn++] = (char)b[i];
         txt[txn] = 0;
     }
@@ -155,6 +155,65 @@ static void kinds(void)
     CHECK(count("output[4].volts=0\n") == 1u && !has("output[4].volts=") == 0, "  set OFF: 0 V once, then nothing");
     clear(); blocks(30, 1);
     CHECK(!has("output[4]"), "  .. nothing more");
+}
+
+/* 4b: ENV drawn by crow: the action once, a line a note-on and the last note-off, timed as the track's envelope; the
+ * levels and the decay as dyn values when they change; no stream. PITCH glides only from a held note */
+static void env(void)
+{
+    reset();
+    trk[0].p[P_ATK] = 0; trk[0].p[P_DEC] = 127; trk[0].p[P_SUS] = 127; trk[0].p[P_REL] = 127;
+    tessera.crow.o[0] = (tess_crout_t){CR_ENV, 0, 0, 0, 0};
+    blocks(4, 1);
+    CHECK(has("output[1].slew=0\noutput[1].volts=0\noutput[1].action={held{to(dyn{t=5},dyn{a=0.001}),to(dyn{s=5},dyn{d=0})},"
+              "to(dyn{b=0},dyn{r=9.997})}\n") && !bad_pkts,
+          "ENV: at 0 V, then crow's envelope: held attack + decay, release, dyn values (%s)", txt);
+    clear();
+    trk_note_on(&trk[0], 60, 100); blocks(2, 1);
+    CHECK(has("output[1].dyn.a=0.001 output[1](true)\n"), "  a note: its attack time, then (true) (%s)", txt);
+    clear();
+    blocks(600, 1);
+    CHECK(!has("output[1]"), "  held: nothing more (no stream) (%s)", txt);
+    trk_note_off(&trk[0], 60); blocks(2, 1);
+    CHECK(has("output[1].dyn.r=9.997 output[1](false)\n"), "  let go at the top: REL's whole time, then (false) (%s)", txt);
+    clear();
+    trk_note_on(&trk[0], 60, 100); blocks(1, 1); trk_note_on(&trk[0], 64, 100); blocks(2, 1);
+    trk_note_off(&trk[0], 60); blocks(2, 1);
+    CHECK(count("(true)") == 2u && !has("(false)"), "  a second note: (true) again; one of two let go: no (false)");
+    trk_note_off(&trk[0], 64); blocks(2, 1); clear();
+    blocks(2000, 1);                                    /* (the release half way: REL 10 s) */
+    trk[0].p[P_ATK] = 127;                              /* (ATK 10 s; 2000 blocks, ~1.45 s, of the 10 s release gone) */
+    trk_note_on(&trk[0], 60, 100); blocks(2, 1);
+    CHECK(has("output[1].dyn.a=1.4"), "  a note while it falls: the attack for what is left, ~1.45 s of 10 (%s)", txt);
+    clear(); blocks(100, 1); trk_note_off(&trk[0], 60); blocks(2, 1);
+    CHECK(has("output[1].dyn.r=8.") && has("(false)"), "  let go on the way up: the release from there, ~8.6 s of 10 (%s)", txt);
+    trk[0].p[P_ATK] = 0;
+    clear();
+    trk[0].p[P_SUS] = 64; tessera.crow.o[0].range = CR_R_BI5; blocks(30, 1);
+    CHECK(has("output[1].dyn.t=5\n") == 0 && has("output[1].dyn.s=0.039\n") && has("output[1].dyn.b=-5\n") &&
+          has("output[1].dyn.d=4.958\n"), "  SUS 64, RANGE 5V BI: s, b, d as dyn values, t as it was (%s)", txt);
+    clear(); blocks(30, 1);
+    CHECK(!txn, "  .. and nothing more while unchanged");
+    trk[0].p[P_SUS] = 127; tessera.crow.o[0].range = 0;
+    trk_note_on(&trk[0], 60, 100); blocks(30, 1); clear();
+    midi_out_panic(); blocks(2, 1);
+    CHECK(has("output[1](false)\n") && !has("output[1].volts"), "  PANIC: the held envelope lets go (%s)", txt);
+    blocks(30, 1);
+    tessera.crow.o[0].mode = CR_OFF; clear(); blocks(4, 1);
+    CHECK(has("output[1].volts=0\n"), "  set OFF: 0 V (a volts= ends the action)");
+    /* PITCH: glide from a held note only */
+    reset();
+    tessera.crow.o[1] = (tess_crout_t){CR_PITCH, 0, 50, 0, 0};
+    blocks(4, 1); clear();
+    trk_note_on(&trk[0], 72, 100); blocks(2, 1);
+    CHECK(has("output[2](to(1,0))\n") && !has("output[2].volts"), "PITCH, SLEW set: a note after silence jumps (%s)", txt);
+    clear();
+    trk_note_on(&trk[0], 74, 100); blocks(2, 1);
+    CHECK(has("output[2].volts=1.167\n"), "  a note while one is held glides (%s)", txt);
+    trk_note_off(&trk[0], 72); trk_note_off(&trk[0], 74); blocks(2, 1); clear();
+    trk_note_on(&trk[0], 60, 100); trk_note_on(&trk[0], 64, 100); blocks(2, 1);
+    CHECK(has("output[2](to(0.333,0))\n"), "  a chord after silence: its last note, at once (%s)", txt);
+    trk_note_off(&trk[0], 60); trk_note_off(&trk[0], 64); blocks(2, 1);
 }
 
 /* 5: crow slow (the queue full): the gate's off is kept, and goes once there is room */
@@ -483,6 +542,7 @@ int main(void)
     notes();
     nudge();
     kinds();
+    env();
     full();
     stop();
     clocks();

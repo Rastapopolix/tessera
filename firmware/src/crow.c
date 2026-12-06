@@ -3,18 +3,19 @@
 /* crow (Tessera MIDI): the FM-1, as the USB host, drives a monome crow, a eurorack module that takes Lua over its USB
  * serial port (usb_host.c's CDC slot), and reads its two inputs. Its protocol is crow's own (monome/crow, GPL-3.0:
  * lib/caw.c, lua/output.lua, lua/input.lua): short Lua lines, each ending in a newline, a USB packet of whole lines
- * run as one chunk; crow says ^^stream(n,v) and ^^change(n,s) back. No crow code or tables are used here.
+ * run as one chunk (a longer line in 64-byte pieces, crow putting them together until one ends in a newline); crow
+ * says ^^stream(n,v) and ^^change(n,s) back. No crow code or tables are used here.
  *
  * FX > CROW (tessera.crow, the project's; saved in TSP_CROW): each of the four outputs OFF, or
  *   PITCH  the track's latest note at 1 V an octave, REF NOTE 0 V, its TRANSPOSE (and the track's) added; SLEW glides
  *   GATE   5 V while a note of the track sounds          TRIG  a 10 ms pulse of 5 V at each of its notes
- *   ENV    the track's envelope (as ENV CC)              LFO   its LFO with its FADE (as LFO CC)
+ *   ENV    the track's envelope, drawn by crow (cr_env)  LFO   its LFO with its FADE (as LFO CC)
  *   MOD    a mod's value (1..32, as the mod moves its destination: a CC mod's too)
  *   CLOCK  a pulse each 1/4 .. 1/32 or PPQN pulse from PLAY (as CLOCK NOTES)     RESET  a pulse at PLAY
- * ENV, LFO and MOD in RANGE: AUTO (0..5 V one way, -5..5 V two-way), -5..5, 0..10, 0..5 V; sent at most every 12
- * blocks (~9 ms) when changed, crow's slew at least that long so it is smooth. PITCH, GATE and TRIG go out the
- * track's NUDGE late, as its MIDI notes (midi_out.c mo_lead); CLOCK and RESET as the clock out (mo_delay); ENV, LFO
- * and MOD as they are now (not nudged).
+ * ENV, LFO and MOD in RANGE: AUTO (0..5 V one way, -5..5 V two-way), -5..5, 0..10, 0..5 V. LFO and MOD sent at most
+ * every 12 blocks (~9 ms) when changed, crow's slew at least that long so it is smooth. PITCH glides (SLEW) only from a
+ * note still held: a note after silence jumps. PITCH, GATE, TRIG and ENV go out the track's NUDGE late, as its MIDI
+ * notes (midi_out.c mo_lead); CLOCK and RESET as the clock out (mo_delay); LFO and MOD as they are now (not nudged).
  * FX > CROW IN: each input OFF, STREAM (a value 50 times a second: the mod source CROW 1 / 2, -5..5 V as -1..1), GATE
  * (its level, both edges: the source 1 while above 1 V; into a track's CLOCK mod it steps the track) or CLOCK (each
  * rising edge a MIDI clock pulse from crow's device: MENU's clock in follows it at its PPQN; 4 for sixteenths).
@@ -45,6 +46,8 @@ static struct {
     int16_t sent[TESS_CR_OUTS];                         /* the mV sent last (CR_NONE: none) */
     uint16_t at[TESS_CR_OUTS];                          /* the block it went (ENV, LFO, MOD) */
     uint8_t trig[TESS_CR_OUTS];                         /* a pulse owed */
+    uint8_t jump[TESS_CR_OUTS];                         /* PITCH: the value due goes at once, no glide (after silence) */
+    int16_t env[TESS_CR_OUTS][4];                       /* ENV: crow's dyn t, s, b (mV) and d (ms) as sent (cr_env) */
     tess_crow_t was;                                    /* the settings crow has (the lines sent for them) */
     uint8_t live;                                       /* reset sent: crow is ours */
     volatile uint8_t stop;                              /* STOP / PANIC: the gates low (crow_tick) */
@@ -68,7 +71,7 @@ static void cr_put(const char *s, uint32_t n)           /* a whole line (with it
     cr_qw += n;
 }
 /* TIMER5: as many whole lines as fit in max bytes into b (a packet ending in a newline: crow runs it). A line longer
- * than max (never made) goes in pieces, crow putting them together */
+ * than max (ENV's action) goes in pieces, crow putting them together */
 static uint32_t crow_take(uint8_t *b, uint32_t max)
 {
     uint32_t n = 0, r = cr_qr, w = cr_qw, i, k;
@@ -156,9 +159,31 @@ static int32_t cr_cont(const tess_crout_t *c)           /* ENV, LFO, MOD now, mV
 static uint32_t cr_slew_ms(const tess_crout_t *c)       /* crow's slew for the output, ms */
 {
     uint32_t ms = c->slew ? time_ms_x10((uint32_t)clamp(c->slew, 1, 100)) / 10u : 0u;
-    if (c->mode == CR_GATE || c->mode == CR_TRIG || c->mode == CR_CLOCK || c->mode == CR_RESET) return 0;
-    if (c->mode >= CR_ENV && ms < CR_EVERY * 1000u * CTL / FS + 1u) ms = CR_EVERY * 1000u * CTL / FS + 1u;
+    if (c->mode == CR_GATE || c->mode == CR_TRIG || c->mode == CR_ENV || c->mode == CR_CLOCK || c->mode == CR_RESET)
+        return 0;
+    if (c->mode >= CR_LFO && ms < CR_EVERY * 1000u * CTL / FS + 1u) ms = CR_EVERY * 1000u * CTL / FS + 1u;
     return ms;
+}
+
+/* ENV: the track's envelope (midi_out.c tm_env_tick: straight segments, ATK, DEC and REL each the time of the whole
+ * 0..1) drawn by crow, from one ASL action sent once (cr_conf_out; crow's lua/asl.lua: held{} holds until
+ * output[n](false); its adsr() is not used, its top is 7 V): {held{to(t,a),to(s,d)},to(b,r)}, every value a dyn{}.
+ * The levels (RANGE: t the top, s SUS, b the base) and the decay go as dyn values when they change (at most every
+ * 12 blocks); each note's attack and the last note-off's release are timed for the distance left (tm_lvl, the same
+ * envelope here), then output[n](true) / (false). crow 3 or later (dyn, held) */
+static uint32_t cr_env_ms(uint32_t k, uint32_t p, int32_t q24)  /* track k's ATK, DEC or REL (p) over q24 of 0..1, ms */
+{
+    uint32_t f = time_ms_x10((uint32_t)clamp(trk[k % NTRK].p[p], 0, 127));   /* (ms x 10) */
+    return f * ((uint32_t)clamp(q24, 0, 1 << 24) >> 12) / 40960u;
+}
+static void cr_env(const tess_crout_t *c, int16_t *v)  /* ENV's dyn values now: t, s, b mV; d ms */
+{
+    uint32_t k = cr_tr(c);
+    int32_t sus = clamp(trk[k].p[P_SUS], 0, 127) * 132104;   /* (Q24, as tm_env_tick) */
+    v[0] = (int16_t)cr_ranged(c, 32767);
+    v[1] = (int16_t)cr_ranged(c, sus >> 9);
+    v[2] = (int16_t)cr_ranged(c, 0);
+    v[3] = (int16_t)cr_env_ms(k, P_DEC, (1 << 24) - sus);
 }
 
 /* an event for output o, due `late` samples on: the last one waiting at the same time is replaced (the newest value
@@ -294,7 +319,8 @@ static void ii_tick(void)
     if (d != b) cr_line(b, d);
 }
 
-/* tm_gate: track k's note (past 127, on 0: all off; on: its velocity), held: whether a note of it still sounds */
+/* tm_gate: track k's note (past 127, on 0: all off; on: its velocity), held: whether a note of it still sounds (on:
+ * whether one sounded already) */
 static void crow_note(uint32_t k, uint32_t note, uint32_t on, uint32_t held)
 {
     uint32_t o, late;
@@ -306,9 +332,13 @@ static void crow_note(uint32_t k, uint32_t note, uint32_t on, uint32_t held)
         if (cr_tr(c) != k % NTRK) continue;
         if (c->mode == CR_PITCH && on && note < 128u) {
             int32_t s = (int32_t)note + c->tr + (k < TESSERA_TRACKS ? tessera.midi_tr[k] : 0) - (60 + tessera.crow.ref);
-            cr_ev(o, (s * 2000 + (s < 0 ? -12 : 12)) / 24, 0, late);   /* (1 V an octave, rounded to the mV) */
+            cr_ev(o, (s * 2000 + (s < 0 ? -12 : 12)) / 24, held ? 0u : 2u, late);   /* (1 V an octave, rounded to
+                                                         * the mV; 2: after silence, no glide) */
         } else if (c->mode == CR_GATE)
             cr_ev(o, on || held ? 5000 : 0, 0, late);
+        else if (c->mode == CR_ENV && (on ? note < 128u : !held))   /* (its time in mv: an attack, a release) */
+            cr_ev(o, (int32_t)(on ? cr_env_ms(k, P_ATK, (1 << 24) - tm_lvl[k % NTRK]) : cr_env_ms(k, P_REL, tm_lvl[k % NTRK])),
+                  on ? 1u : 0u, late);
         else if (c->mode == CR_TRIG && on && note < 128u)
             cr_ev(o, 0, 1, late);
     }
@@ -343,14 +373,14 @@ static int cr_any(const tess_crow_t *s)
 static int cr_conf_out(uint32_t o)
 {
     const tess_crout_t *c = cr_o(o);
-    char b[40], *d;
+    char b[128], *d;
     uint32_t ms;
     if (!c->mode) {
         if (!cr.was.o[o].mode) return 1;
         cr.low |= (uint8_t)(1u << o);                   /* (OFF: 0 V once, then nothing) */
         return 1;
     }
-    if (cr_room() < 64u) return 0;
+    if (cr_room() < (c->mode == CR_ENV ? 192u : 64u)) return 0;
     ms = cr_slew_ms(c);
     d = cr_s(cr_out(b, o), ".slew=");
     d = cr_volts(d, (int32_t)ms);                       /* (ms as seconds: the same digits) */
@@ -361,6 +391,20 @@ static int cr_conf_out(uint32_t o)
     cr.sent[o] = CR_NONE;
     cr.nev[o] = 0;
     if (c->mode == CR_GATE || c->mode == CR_TRIG || c->mode == CR_CLOCK || c->mode == CR_RESET) cr.low |= (uint8_t)(1u << o);
+    if (c->mode == CR_ENV) {                            /* (at its base, then the action: a volts= after would undo it) */
+        int16_t *v = cr.env[o];
+        uint32_t k = cr_tr(c);
+        cr_env(c, v);
+        cr.low &= (uint8_t)~(1u << o);
+        cr_send_volts(o, v[2]);
+        d = cr_volts(cr_s(cr_out(b, o), ".action={held{to(dyn{t="), v[0]);
+        d = cr_volts(cr_s(d, "},dyn{a="), (int32_t)cr_env_ms(k, P_ATK, 1 << 24));
+        d = cr_volts(cr_s(d, "}),to(dyn{s="), v[1]);
+        d = cr_volts(cr_s(d, "},dyn{d="), v[3]);
+        d = cr_volts(cr_s(d, "})},to(dyn{b="), v[2]);
+        d = cr_volts(cr_s(d, "},dyn{r="), (int32_t)cr_env_ms(k, P_REL, clamp(trk[k].p[P_SUS], 0, 127) * 132104));
+        cr_line(b, cr_s(d, "})}"));
+    }
     return 1;
 }
 static int cr_conf_in(uint32_t i)
@@ -418,25 +462,50 @@ static void crow_tick(void)
             cr.sent[o] = 0;
         }
         if (!c->mode) continue;
+        if (c->mode == CR_ENV) {                        /* (its notes due, in order, a line each; then the dyn values) */
+            char b[48], *d;
+            int16_t v[4];
+            for (i = 0; i < n && (int32_t)(mfx_now - cr.ev[o][i].due) >= 0; i++) {
+                d = cr_volts(cr_s(cr_out(b, o), cr.ev[o][i].trig ? ".dyn.a=" : ".dyn.r="), cr.ev[o][i].mv);
+                if (!cr_line(b, cr_s(cr_out(cr_s(d, " "), o), cr.ev[o][i].trig ? "(true)" : "(false)"))) break;
+            }
+            for (j = 0; i < n; ) cr.ev[o][j++] = cr.ev[o][i++];
+            cr.nev[o] = (uint8_t)j;
+            if ((uint16_t)(cr.blk - cr.at[o]) < CR_EVERY) continue;
+            cr.at[o] = cr.blk;
+            cr_env(c, v);
+            for (i = 0; i < 4u; i++) {
+                if (v[i] == cr.env[o][i]) continue;
+                d = cr_s(cr_out(b, o), ".dyn.");
+                *d++ = "tsbd"[i];
+                if (!cr_line(b, cr_volts(cr_s(d, "="), v[i]))) break;
+                cr.env[o][i] = v[i];
+            }
+            continue;
+        }
         for (i = j = 0; i < n; i++) {                   /* due: the newest value, a pulse */
             if ((int32_t)(mfx_now - cr.ev[o][i].due) < 0) { cr.ev[o][j++] = cr.ev[o][i]; continue; }
-            if (cr.ev[o][i].trig) cr.trig[o] = 1;
-            else mv = cr.ev[o][i].mv;
+            if (cr.ev[o][i].trig == 1u) cr.trig[o] = 1;
+            else mv = cr.ev[o][i].mv, cr.jump[o] |= cr.ev[o][i].trig;   /* (PITCH: one after silence, no glide) */
         }
         cr.nev[o] = (uint8_t)j;
-        if (c->mode >= CR_ENV && c->mode <= CR_MOD) {
+        if (c->mode >= CR_LFO && c->mode <= CR_MOD) {
             if ((uint16_t)(cr.blk - cr.at[o]) < CR_EVERY) continue;
             mv = cr_cont(c);
             if (mv == cr.sent[o] || (cr.sent[o] != CR_NONE && mv - cr.sent[o] < 3 && cr.sent[o] - mv < 3)) continue;
             cr.at[o] = cr.blk;
         }
         if (mv != CR_NONE && mv != cr.sent[o]) {
-            if (!cr_send_volts(o, mv)) {                /* (no room: a gate's edge waits, a value comes again) */
-                if (c->mode == CR_PITCH || c->mode == CR_GATE) cr_ev(o, mv, 0, 0);
+            char b[32];
+            if (!(cr.jump[o] && c->slew ? cr_line(b, cr_s(cr_volts(cr_s(cr_out(b, o), "(to("), mv), ",0))"))
+                                        : cr_send_volts(o, mv))) {   /* (no room: a gate's edge waits, a value again) */
+                if (c->mode == CR_PITCH || c->mode == CR_GATE) cr_ev(o, mv, cr.jump[o] ? 2u : 0u, 0);
+                cr.jump[o] = 0;
                 continue;
             }
             cr.sent[o] = (int16_t)mv;
         }
+        cr.jump[o] = 0;
         if (cr.trig[o]) {
             char b[16];
             if (cr_line(b, cr_s(cr_out(b, o), "()"))) cr.trig[o] = 0;

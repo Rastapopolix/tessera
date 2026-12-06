@@ -767,10 +767,11 @@ static void tm_gate(const track_t *t, uint32_t note, uint32_t on)   /* (voice.c 
     uint32_t k = trk_index(t) % NTRK, bit = 1u << (note & 31u), *w = &tm_held[k][(note >> 5) & 3u], held;
     if (note > 127u) memset(tm_held[k], 0, sizeof tm_held[k]);
     else if (on) {
+        held = (tm_held[k][0] | tm_held[k][1] | tm_held[k][2] | tm_held[k][3]) != 0u;   /* (crow: legato) */
         *w |= bit;
         tm_act[k] = (uint8_t)(note + 1u), tm_act_t[k] = 6u;   /* (HOME's activity: ui_mono.c mo_stage_wave) */
         tm_stage[k] = TM_ATK;
-        crow_note(k, note, on, 1);                      /* (crow's PITCH, GATE, TRIG of the track; ii's level) */
+        crow_note(k, note, on, held);                   /* (crow's PITCH, GATE, TRIG, ENV of the track; ii's level) */
         return;
     }
     *w &= ~bit;

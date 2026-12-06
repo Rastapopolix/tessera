@@ -1387,13 +1387,14 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_CR_OUT, "CROW OUTPUT", "Which of crow's four outputs MIDI SETUP > CROW sets. crow (monome) on the USB host's hub takes "
                                  "lines of Lua over USB: the FM-1 plays its outputs and reads its inputs."),
     X_(TX_CR_MODE, "CROW MODE", "What the output plays. PITCH: the track's latest note, 1 V an octave (REF 0 V). GATE: "
-                                "5 V while a note of the track sounds. TRIG: a short pulse at each of its notes. ENV, "
-                                "LFO: the track's envelope or LFO as a voltage. MOD: a mod's value. CLOCK: a pulse each "
+                                "5 V while a note of the track sounds. TRIG: a short pulse at each of its notes. ENV: "
+                                "the track's envelope, drawn by crow (crow 3 or later). LFO: its LFO. MOD: a mod's value. CLOCK: a pulse each "
                                 "division from PLAY. RESET: a pulse at PLAY. OFF: nothing (all OFF: nothing goes to "
                                 "crow). The first one set stops crow's own script. MIDI SETUP > CROW."),
     X_(TX_CR_SRC, "CROW FROM", "PITCH to LFO: the track (T1 to T8). MOD: the mod (MOD 1 to 32). CLOCK: the division, "
                                "1/4 to 1/32 or each clock pulse (PPQN). MIDI SETUP > CROW."),
-    X_(TX_CR_SLEW, "CROW SLEW", "PITCH: the glide to each note. ENV, LFO, MOD: the smoothing (at least 9 ms). OFF: none. "
+    X_(TX_CR_SLEW, "CROW SLEW", "PITCH: the glide from a note still held to the next; after a rest it jumps. LFO, MOD: the "
+                                "smoothing (at least 9 ms). ENV: none. OFF: none. "
                                 "MIDI SETUP > CROW."),
     X_(TX_CR_RANGE, "CROW RANGE", "ENV, LFO, MOD: the voltage they span. AUTO: 0 to 5 V, or -5 to 5 V for a two-way "
                                   "source (the LFO); 5V BI (-5 to 5 V), 0-10V, 0-5V. MIDI SETUP > CROW, OCT- held."),

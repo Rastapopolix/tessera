@@ -161,7 +161,9 @@ The long-form layers work as in the [Tessera Synth manual](MANUAL.md); Tessera M
 - **monome crow** on the powered hub: **CROW** gives its four outputs each a job from a track (PITCH at 1 V per
   octave, GATE, TRIG, ENV, LFO, MOD, CLOCK or RESET) with SLEW; hold OCT- for RANGE, TRANSPOSE and the reference note.
   **CROW IN** takes crow's two inputs as CV (the mod sources CROW 1 and 2), GATE or CLOCK. Nothing goes to crow until
-  you set an output, so its own script keeps playing until then.
+  you set an output, so its own script keeps playing until then. ENV is drawn by crow itself from the track's ATK,
+  DEC, SUS and REL (crow 3 or later): smooth, with a line a note instead of a stream. PITCH's SLEW glides only from a
+  held note to the next (legato); a note after a rest jumps.
 
 ## Projects and going back
 
