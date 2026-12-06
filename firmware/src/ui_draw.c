@@ -1218,6 +1218,16 @@ static void draw_columns_(void)
         }
         return;
     }
+    if (tm_tuner_page()) {                              /* TUNER: OUT, AUTO, TRIM, STRETCH (cents; dim: not a PITCH out) */
+        static const char *const NAME[4] = {"OUT", "AUTO", "TRIM", "STRETCH"};
+        int pitch = tessera.crow.o[tessera.cr_sel % TESS_CR_OUTS].mode == CR_PITCH;
+        for (uint32_t k = 0; k < 4u; k++) {
+            char b[8], w[6];
+            str_cpy(w, tm_tuner_value(k, b), sizeof w);
+            draw_column(k, NAME[k], w, k >= 2u ? "ct" : "", k && !pitch ? T_DIM : VAL(k), -1, ICON_NONE);
+        }
+        return;
+    }
     if (tm_aclk_page()) {                               /* AUDIO CLK: RATE, RIGHT, WIDTH, INV */
         static const char *const NAME[4] = {"RATE", "RIGHT", "WIDTH", "INV"};
         for (uint32_t k = 0; k < 4u; k++) {

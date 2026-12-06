@@ -45,7 +45,7 @@ AUDIO CLICK.
 | **ENV** | ENV (ATK DEC SUS REL, started by every note) and **ENV CC**: CC number, DEPTH, BASE, SMOOTH |
 | **LFO** | **LFO CC** in place of LFO DEST: the LFO as a CC swinging around BASE |
 | **FX** | The MIDI effects and routing, nine pages (below) |
-| **MENU > MIDI SETUP** | DEVICES, MIDI OUT, MIDI IN, CLOCK, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW, CROW IN. OCT+ opens it, SELECT turns through them; it reopens on the page you used last |
+| **MENU > MIDI SETUP** | DEVICES, MIDI OUT, MIDI IN, CLOCK, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW, CROW IN, CROW II, TUNER. OCT+ opens it, SELECT turns through them; it reopens on the page you used last |
 | **MIXER** | LEVEL goes out as CC 7 and PAN as CC 10 when you move them |
 | **GLO** | MIXER, PERF, **SCENES**, ENTRIES, MOVES, CHAIN, PIECE, LANDSCAPE |
 | **SAVE** | PROJECT; hold SAVE to quick-save |
@@ -172,6 +172,22 @@ The long-form layers work as in the [Tessera Synth manual](MANUAL.md); Tessera M
   you set an output, so its own script keeps playing until then. ENV is drawn by crow itself from the track's ATK,
   DEC, SUS and REL (crow 3 or later): smooth, with a line a note instead of a stream. PITCH's SLEW glides only from a
   held note to the next (legato); a note after a rest jumps.
+- **CROW's SET** (hold OCT- on CROW, turn KNOB 1) fills all four outputs at once from the selected track (A) and the
+  next (B): **2 VOICE** (1 PITCH A, 2 GATE A, 3 PITCH B, 4 GATE B), **2V ENV** (the same with ENV in place of GATE),
+  **4 GATE** (the selected track and the next three) or **CLK RST** (1 CLOCK 1/16, 2 RESET, 3 CLOCK 1/4, 4 CLOCK 1/8).
+  Only MODE and FROM change; turn back to **--** for the outputs as they were, let OCT- go to keep them.
+- **TUNER** (MIDI SETUP, after CROW II): patch an oscillator's output into crow's input 1 and the page shows its note,
+  how many cents off (a needle: a block in the middle when within 3 cents) and its Hz, at MENU's A4 and the project's
+  TUNE. Input 1 is crow's tuner only while the page is open; leave it and input 1 does what CROW IN says again.
+  Opening TUNER takes crow over as setting an output does (its own script stops).
+  **AUTO** tunes a PITCH output (KNOB 1, OUT, picks it; patch it to the same oscillator's 1 V/oct): turn KNOB 2 right
+  and crow plays 0, 1 and 2 V, hears the oscillator, and sets the output's **TRIM** (cents) and **STRETCH** (cents an
+  octave) so its notes land in tune, in the oscillator's own octave. It then checks the REF note and two octaves up
+  and shows **BEFORE** and **AFTER**, the worst cents off with the old tuning and the new. About 8 seconds; KNOB 2
+  left stops it, and with it stopped clears the output's tuning. No steady signal (NO SIGNAL, UNSTEADY, CHECK THE
+  PATCH): the old tuning stays. TRIM and STRETCH can be turned by hand (KNOBs 3 and 4) and are saved with the
+  project; an older Tessera MIDI build plays the outputs untuned. crow 3 or later; crow's freq mode works on input 1
+  only.
 
 ## Projects and going back
 

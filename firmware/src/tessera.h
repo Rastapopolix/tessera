@@ -247,6 +247,10 @@ typedef struct {
     uint8_t pluck;        /* NOTES (TX_II_NOTES): 0 HELD (a note-off releases the voice), 1 PLUCK (none sent) */
     uint8_t rsv[3];
 } tess_ii_t;
+/* crow's outputs tuned (crow.c; MIDI SETUP > TUNER: AUTO, TRIM, STRETCH), the project's: each PITCH output's TRIM (at
+ * the REF note) and STRETCH (an octave's), tenths of a cent at 1 V an octave. All 0: as before. Saved in TSP_CRTUNE */
+#define TESS_CRT_MAX 12000                          /* (either: 1200 cents, an octave, at most each way) */
+typedef struct { int16_t trim[TESS_CR_OUTS], str[TESS_CR_OUTS]; } tess_crtune_t;
 #endif
 
 /* Master Tessera Engine State */
@@ -407,6 +411,7 @@ typedef struct {
 #if TESSERA_MIDI_ONLY
     tess_crow_t      crow;                       /* crow's outputs and inputs (above); TSP_CROW */
     tess_ii_t        ii;                         /* crow ii's: each track's JF / W/ (above); TSP_CROWII */
+    tess_crtune_t    crt;                        /* crow's outputs tuned (above); TSP_CRTUNE */
 #endif
 #if TESS_MIDI_FX
     /* the scenes (scene.c; GLO > SCENES), the project's: each track's four HOME knob values (a CC's value or GATE), A and
