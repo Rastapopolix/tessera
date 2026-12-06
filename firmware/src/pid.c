@@ -142,7 +142,7 @@ static const char *const TX_N_CRRANGE[] = {"AUTO", "5V BI", "0-10V", "0-5V"};   
 static const char *const TX_N_CRIN[] = {"OFF", "CV", "GATE", "CLOCK", "NOTE T1", "NOTE T2", "NOTE T3", "NOTE T4",
                                          "NOTE T5", "NOTE T6", "NOTE T7", "NOTE T8"};   /* (CR_IN_*) */
 static const char *const TX_N_II[] = {"OFF", "JF", "JF 1", "JF 2", "JF 3", "JF 4", "JF 5", "JF 6", "W/", "W/ 1", "W/ 2",
-                                      "W/ 3", "W/ 4"};                         /* (II_*) */
+                                      "W/ 3", "W/ 4", "JF UNI", "W/ UNI", "JF KIT"};   /* (II_*) */
 static const char *const TX_N_IINOTES[] = {"HELD", "PLUCK"};
 #endif
 #endif
@@ -1390,10 +1390,13 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_CR_MODE, "CROW MODE", "What the output plays. PITCH: the track's latest note, 1 V an octave (REF 0 V). GATE: "
                                 "5 V while a note of the track sounds. TRIG: a short pulse at each of its notes. ENV: "
                                 "the track's envelope, drawn by crow (crow 3 or later). LFO: its LFO. MOD: a mod's value. CLOCK: a pulse each "
-                                "division from PLAY. RESET: a pulse at PLAY. OFF: nothing (all OFF: nothing goes to "
+                                "division from PLAY. RESET: a pulse at PLAY and as its FROM. OFF: nothing (all OFF: nothing goes to "
                                 "crow). The first one set stops crow's own script. MIDI SETUP > CROW."),
     X_(TX_CR_SRC, "CROW FROM", "PITCH to LFO: the track (T1 to T8). MOD: the mod (MOD 1 to 32). CLOCK: the division, "
-                               "1/4 to 1/32 or each clock pulse (PPQN). MIDI SETUP > CROW."),
+                               "1/4 to 1/32, each clock pulse (PPQN), 1/2, a BAR, or the triplets 1/4T to 1/16T, all "
+                               "kept to the bar lines. RESET: when it fires besides PLAY. PLAY: only then. SECT: a new "
+                               "FORM section. PHRASE: every phrase line. ENTRY: ENTRIES takes a track out or brings one "
+                               "in. LOOP T1 to T8: the track's STEP pattern starts again. MIDI SETUP > CROW."),
     X_(TX_CR_SLEW, "CROW SLEW", "PITCH: the glide from a note still held to the next; after a rest it jumps. LFO, MOD: the "
                                 "smoothing (at least 9 ms). ENV: none. OFF: none. "
                                 "MIDI SETUP > CROW."),
@@ -1489,7 +1492,11 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                             "JF 1 to JF 6: that voice alone. W/: W/ synth's four voices; W/ 1 to W/ 4: that voice. "
                             "Velocity sets the level (127: 5 V); pitch 1 V an octave, C3 at 0 V, with the track's "
                             "TRANSPOSE. The first track set turns JF's synth mode on (its six voices ring once), the "
-                            "last one off. OFF: none. MIDI SETUP > CROW II."),
+                            "last one off. JF UNI, W/ UNI: every voice plays each note (one big voice, the last note "
+                            "wins). JF KIT: JF as six drums, synth mode off: a drum track's lanes 1 to 6 (else C3 to "
+                            "F3, again each six semitones) trigger IDENTITY to 6N at the velocity, their pitch JF's "
+                            "own; while a track is on JF KIT the other JF tracks send nothing. OFF: none. MIDI SETUP > "
+                            "CROW II."),
     X_(TX_II_NOTES, "CROW II NOTES", "How the ii notes end, every track's. HELD: a note holds until its note-off, then "
                                      "lets go (JF's switch on SUSTAIN; W/ gated). PLUCK: no note-offs (JF on "
                                      "TRANSIENT; W/ in its attack-release mode, set from here). STOP and MIDI PANIC "

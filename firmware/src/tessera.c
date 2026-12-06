@@ -4016,11 +4016,11 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
     case TX_CR_MODE: case TX_CR_SRC: case TX_CR_SLEW: case TX_CR_RANGE: case TX_CR_TR: {
         tess_crout_t *c = &tessera.crow.o[tessera.cr_sel % TESS_CR_OUTS];
         if (x == TX_CR_MODE) c->mode = (uint8_t)tess_clampi(v, 0, CR_MODES - 1);
-        else if (x == TX_CR_SRC) c->src = (uint8_t)tess_clampi(v, 0, c->mode == CR_MOD ? 31 : c->mode == CR_CLOCK ? 4 : NTRK - 1);
+        else if (x == TX_CR_SRC) c->src = (uint8_t)tess_clampi(v, 0, (int32_t)CR_SRC_N(c->mode) - 1);
         else if (x == TX_CR_SLEW) c->slew = (uint8_t)tess_clampi(v, 0, 100);
         else if (x == TX_CR_RANGE) c->range = (uint8_t)tess_clampi(v, 0, CR_RANGES - 1);
         else c->tr = (int8_t)tess_clampi(v, -24, 24);
-        if (x == TX_CR_MODE) c->src = (uint8_t)tess_clampi(c->src, 0, c->mode == CR_MOD ? 31 : c->mode == CR_CLOCK ? 4 : NTRK - 1);
+        if (x == TX_CR_MODE) c->src = (uint8_t)tess_clampi(c->src, 0, (int32_t)CR_SRC_N(c->mode) - 1);
         return;
     }
     case TX_CR_REF: tessera.crow.ref = (int8_t)(tess_clampi(v, 0, 127) - 60); return;

@@ -64,7 +64,12 @@ enum { CK_VOICE, CK_BLOCK, CK_DEPTH, CK_STEP, CK_CC, CK_CLOCK, CK_PLAY, CK_SEQ, 
 #if TESS_LFO_SLOPE
        CK_LRST,
 #endif
-       CK_GLOBAL, CK_CORD, CK_FILL, CK_TEMPO, CK_BUS, CK_MDEPTH };
+       CK_GLOBAL, CK_CORD, CK_FILL, CK_TEMPO, CK_BUS, CK_MDEPTH,
+#if TESSERA_MIDI_ONLY
+       CK_II,                                                       /* a Just Friends / W/ setting on crow's ii bus
+                                                                     * (crow.c ii_mods): the project's */
+#endif
+};
 
 /* Destination codes. FROZEN: saved cords keep them; new ones at the end, a retired one stays as a gap */
 enum {
@@ -130,6 +135,11 @@ enum {
 #if TESS_LFO_SLOPE
     CD_LFO_RST = 134,                                               /* the track's LFO started again (CK_LRST); 132-133
                                                                      * BUS C, BUS D (claimed) */
+#endif
+#if TESSERA_MIDI_ONLY
+    CD_JF_RUN = 135,                                                /* crow ii (CK_II): Just Friends' RUN, then W/ */
+    CD_WS_CURVE, CD_WS_RAMP, CD_WS_FMI, CD_WS_FME, CD_WS_LPGT, CD_WS_LPGS,   /* synth's CURVE, RAMP, FM INDEX, FM ENV,
+                                                                     * LPG TIME, LPG SYMMETRY (135..141) */
 #endif
     CD_N
 };

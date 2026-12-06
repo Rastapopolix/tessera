@@ -557,7 +557,7 @@ enum { TMK_GENA = 120, TMK_GENB, TMK_GENC, TMK_GATE, TMK_XFADE, TMK_MAX = TMK_XF
 #define F_CRSLEW (F_ECHOMS + 9)          /* .. its SLEW: OFF, else SMOOTH's times */
 #define F_TPL (F_ECHOMS + 10)            /* PROGRAM's DEVICE: NONE, else a device template's name (tpl.c) */
 static const char *tpl_name(uint32_t k);  /* tpl.c: slot k's name, NUL padded to 8, all NUL empty */
-static uint32_t crow_src_kind(void);     /* crow.c: 0 none, 1 a track, 2 a mod, 3 a division */
+static uint32_t crow_src_kind(void);     /* crow.c: 0 none, 1 a track, 2 a mod, 3 a division, 4 RESET's when */
 static const uint8_t TMK_ASG[4] = {P_HK1, P_HK2, P_HK3, P_HK4};
 static const uint8_t TMK_VAL[4] = {P_HV1, P_HV2, P_HV3, P_HV4};
 static int16_t tmk_cell[4];
@@ -615,14 +615,16 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         return;
     }
     if (d->fmt == F_CRSRC) {                           /* (crow's SOURCE: T1, MOD 1, 1/16, as its MODE has it) */
-        static const char *const DIV[5] = {"1/4", "1/8", "1/16", "1/32", "PPQN"};
+        static const char *const DIV[10] = {"1/4", "1/8", "1/16", "1/32", "PPQN", "1/2", "BAR", "1/4T", "1/8T", "1/16T"};
+        static const char *const WHEN[4] = {"PLAY", "SECT", "PHRASE", "ENTRY"};   /* (tessera.h CR_CK_*, CR_RS_*) */
         uint32_t k = crow_src_kind();
         fmt_named = 1;
         if (!k) str_cpy(val, "--", 8);
-        else if (k == 3u) str_cpy(val, DIV[v % 5], 8);
+        else if (k == 3u) str_cpy(val, DIV[v % 10], 8);
+        else if (k == 4u && v < 4) str_cpy(val, WHEN[v], 8);
         else {
-            str_cpy(val, k == 1u ? "T" : "MOD", 8);
-            fmt_int(val + str_len(val), v + 1);
+            str_cpy(val, k == 1u ? "T" : k == 4u ? "LOOP T" : "MOD", 8);
+            fmt_int(val + str_len(val), v + 1 - (k == 4u ? 4 : 0));
         }
         return;
     }
