@@ -305,8 +305,15 @@ static int st_save(uint32_t obj, const void *src, uint32_t len)
     cur = st_current(obj, &h);
     seq = cur < 0 ? 0u : h.seq;
     base = st_sector(obj, cur == 0 ? 1u : 0u);       /* write the other copy */
-    uint32_t crc = st_crc32(src, len);
-    for (off = 0; off < st_sectors(obj); off++)         /* the copy's sectors, its first (the commit record's) first */
+    uint32_t crc = st_crc32(src, len), used = st_sectors(obj);
+#if TESSERA_MIDI_ONLY
+    if (st_proj(obj) && len > ST_SECTOR - ST_TAIL - sizeof h)   /* only the sectors the record takes: a short project
+                                                     * in slot C / D leaves the official firmware's VM and BTIF alone */
+        used = 2u + (len - (ST_SECTOR - ST_TAIL - sizeof h) - 1u) / (ST_SECTOR - ST_TAIL);
+    else if (st_proj(obj))
+        used = 1u;
+#endif
+    for (off = 0; off < used; off++)                     /* the copy's sectors, its first (the commit record's) first */
         if ((rc = st_erase(st_proj(obj) ? st_proj_sector(obj, cur == 0 ? 1u : 0u, off) : base)) != 0) return rc;
     for (off = 0; off < len;) {                         /* (a piece never runs past its sector's payload, span, or a page) */
         uint32_t span, addr = st_address(obj, cur == 0 ? 1u : 0u, off, &span);
