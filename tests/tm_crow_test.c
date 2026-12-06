@@ -557,6 +557,42 @@ static void pages(void)
           help.pid == PID_TESS(TX_CR_REF), "  OCT- held: RANGE 0-5V, TRANSPOSE -5, REF C3; KNOB 4's help REF");
     octdn(0);
     CHECK(!ui.home && str_eq(cur_page()->title, "CROW"), "  OCT- let go: still on CROW");
+    {                                                   /* SET (OCT- held, KNOB 1): the outputs from T3 and T4 */
+        tess_crout_t was[TESS_CR_OUTS];
+        tessera.crow.o[0] = (tess_crout_t){CR_LFO, 6, 20, CR_R_BI5, 0};
+        tessera.crow.o[1].slew = 7;
+        memcpy(was, tessera.crow.o, sizeof was);
+        octdn(1);
+        help_find(0);
+        CHECK(help.hp == HP_CR_SET, "  OCT- held, KNOB 1: SET, its help CROW SET");
+        turn(EN_K1, 1);
+        CHECK(tessera.crow.o[0].mode == CR_PITCH && tessera.crow.o[0].src == 2u && tessera.crow.o[1].mode == CR_GATE &&
+              tessera.crow.o[1].src == 2u && tessera.crow.o[2].mode == CR_PITCH && tessera.crow.o[2].src == 3u &&
+              tessera.crow.o[3].mode == CR_GATE && tessera.crow.o[3].src == 3u && tessera.crow.o[0].slew == 20u &&
+              tessera.crow.o[1].slew == 7u && tessera.crow.o[0].range == CR_R_BI5,
+              "  SET 2 VOICE: 1 PITCH T3, 2 GATE T3, 3 PITCH T4, 4 GATE T4; SLEW and RANGE kept");
+        turn(EN_K1, 1);
+        CHECK(tessera.crow.o[1].mode == CR_ENV && tessera.crow.o[3].mode == CR_ENV && tessera.crow.o[3].src == 3u,
+              "  2V ENV: ENV in place of GATE");
+        turn(EN_K1, 1);
+        CHECK(tessera.crow.o[0].mode == CR_GATE && tessera.crow.o[0].src == 2u && tessera.crow.o[3].mode == CR_GATE &&
+              tessera.crow.o[3].src == 5u, "  4 GATE: T3 .. T6");
+        turn(EN_K1, 1);
+        CHECK(tessera.crow.o[0].mode == CR_CLOCK && tessera.crow.o[0].src == 2u && tessera.crow.o[1].mode == CR_RESET &&
+              tessera.crow.o[2].src == 0u && tessera.crow.o[3].src == 1u, "  CLK RST: CLOCK 1/16, RESET, 1/4, 1/8");
+        turn(EN_K1, -9);
+        CHECK(!memcmp(was, tessera.crow.o, sizeof was), "  back to --: the outputs as they were");
+        turn(EN_K1, 3);
+        octdn(0);
+        CHECK(tessera.crow.o[2].mode == CR_GATE && tessera.crow.o[2].src == 4u, "  4 GATE, OCT- let go: kept");
+        octdn(1);
+        turn(EN_K1, 1);
+        CHECK(tessera.crow.o[0].mode == CR_PITCH && tessera.crow.o[3].mode == CR_GATE, "  OCT- again: SET from -- (2 VOICE)");
+        turn(EN_K1, -1);
+        CHECK(tessera.crow.o[2].mode == CR_GATE && tessera.crow.o[2].src == 4u, "  -- now: the 4 GATE kept before");
+        octdn(0);
+        memset(&tessera.crow, 0, sizeof tessera.crow);
+    }
     CHECK(go("CROW IN"), "CROW IN shown");
     turn(EN_K1, 1); turn(EN_K2, 3);
     CHECK(tessera.crow.in[0] == CR_IN_STREAM && tessera.crow.in[1] == CR_IN_CLOCK, "CROW IN: IN 1 CV, IN 2 CLOCK");

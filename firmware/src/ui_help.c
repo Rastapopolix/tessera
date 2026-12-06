@@ -26,6 +26,7 @@ enum {
     HP_TM_KNOB, HP_TM_DEV, HP_CHAIN_NOW, HP_EN_REST,    /* HOME KNOBS' columns, DEVICES' ports, CHAIN's and ENERGY's KNOB 4 */
     HP_CLK_NOTES, HP_CLK_OUT, HP_CLK_TO, HP_CLK_CCIN,   /* MIDI SETUP > CLOCK's (ui_menu.c tm_clk_knob) */
     HP_AC_RATE, HP_AC_RIGHT, HP_AC_WIDTH, HP_AC_INV,    /* MIDI SETUP > AUDIO CLK's (midi_out.c ac_knob) */
+    HP_CR_SET,                                          /* MIDI SETUP > CROW, OCT- held: SET (crow.c crow_set) */
 #endif
     HP_FMOP,                                            /* FM6's operator pages: FP_R1 .. FP_OP from here */
     HP_FMVOICE = HP_FMOP + FP_OP + 1,                   /* .. the voice's: FP_PR1 .. FP_TRNSP */
@@ -204,6 +205,11 @@ static const help_t HELP_PAGE[HP_ALL] = {
     H_(HP_AC_WIDTH, "AUDIO CLOCK WIDTH", "How long each pulse lasts, 1 to 20 ms. Longer for an input that misses short "
                                          "ones; shorter than the time between pulses."),
     H_(HP_AC_INV, "AUDIO CLOCK INVERT", "ON: the pulses go negative, for an input that reacts to the other edge."),
+    H_(HP_CR_SET, "CROW SET", "Fills crow's four outputs at once, from the selected track (A) and the next (B). 2 VOICE: "
+                              "1 PITCH A, 2 GATE A, 3 PITCH B, 4 GATE B. 2V ENV: the same with ENV for GATE. 4 GATE: "
+                              "the selected track and the next three. CLK RST: 1 CLOCK 1/16, 2 RESET, 3 CLOCK 1/4, "
+                              "4 CLOCK 1/8. Only MODE and FROM change. Turn back to -- for the outputs as they were; "
+                              "let OCT- go to keep them."),
     H_(HP_CLK_CCIN, "MIDI CC IN", "ON: CCs and NRPNs coming in set the tracks' parameters. OFF: they move nothing, for a "
                                   "sequencer that sends CCs to other gear on the same channels. Bend, mod wheel, "
                                   "sustain and aftertouch always play. Saved with the FM-1's settings."),
@@ -474,6 +480,10 @@ static void help_find(uint32_t k)
     k &= 3u;
     help_tr = song.sel;
 #if TESSERA_MIDI_ONLY
+    if (!ui.home && page_tx(pg, k) == PG_CRSET) {        /* (CROW's SET: an action, crow.c) */
+        help_hp(HP_CR_SET);
+        return;
+    }
     if (!ui.home && page_tx(pg, k) != PG_NOTX) {         /* (Tessera's own setting on a page: params.c page_tx) */
         help.pid = (uint16_t)PID_TESS(page_tx(pg, k));
         return;

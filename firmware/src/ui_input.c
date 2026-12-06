@@ -1460,7 +1460,8 @@ static void edit_param(uint32_t slot, int32_t steps)
         if (dl_layer_on() || ar_layer_on() || rt_layer_on()) oct_eat |= 2u, ui.oct_t0 |= 2u, oct_deferred = 0;   /* (LANE
                                                          * PLAY's, ARP SEQ's, ROUTE's, PROGRAM's
                                                          * layer: OCT- moves nothing) */
-        tessera_param_set(song.sel % TESSERA_TRACKS, page_tx(pg, slot), v);
+        if (page_tx(pg, slot) == PG_CRSET) crow_set(v); /* (CROW's SET: the outputs filled, crow.c) */
+        else tessera_param_set(song.sel % TESSERA_TRACKS, page_tx(pg, slot), v);
         return;
     }
     if (pg->scope == SC_TMHOME && vp == &tmk_cell[slot & 3u]) {
