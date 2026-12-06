@@ -1274,6 +1274,7 @@ static uint32_t page_id(const page_t *pg, uint32_t slot)
  * it back */
 #if TESSERA_MIDI_ONLY
 #define PG_NOTX 0x100u                                  /* (page_tx: none of Tessera's own; 0xFF is TX_II_NOTES) */
+#define PG_CRSET 0x101u                                 /* (CROW, OCT- held: SET, an action of crow.c's, no parameter) */
 #else
 #define PG_NOTX 0xFFu
 #endif

@@ -161,6 +161,10 @@ the steps, what you expected and what happened).
 - MENU > MASTER KNOB > XFADE: the master knob plays SCENES' crossfade, A to B, with the same pick-up. OCT- held and MASTER turned goes back to A.
 - An older beta reads either choice as OFF.
 
+## New in tm18: crow routing in one turn
+- MIDI SETUP > CROW, hold OCT- and turn KNOB 1 (SET): 2 VOICE sets out 1 PITCH and out 2 GATE from the selected track, out 3 PITCH and out 4 GATE from the next; 2V ENV the same with ENV for GATE; 4 GATE four gates from the selected track and the next three; CLK RST out 1 CLOCK 1/16, out 2 RESET, out 3 CLOCK 1/4, out 4 CLOCK 1/8.
+- Only MODE and FROM change (SLEW, RANGE and TRANSPOSE stay). Turn back to -- and the outputs are as they were; let OCT- go to keep the choice. RANGE, TRANSPOSE and REF stay on KNOBs 2 to 4.
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.

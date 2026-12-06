@@ -419,6 +419,11 @@ VOL	volume
 TRIG	trigger
 GRV	groove
 SHUF8	shuffle eighths
+# .. CROW's SET (OCT- held, KNOB 1: the outputs filled at once)
+2 VOICE	2 voices, pitch and gate
+2V ENV	2 voices, pitch and envelope
+4 GATE	4 gates
+CLK RST	clock and reset
 # Tessera MIDI's crow ii: MIDI SETUP > CROW II (Just Friends, W/ on crow's ii bus; said "I 2 C", its bus: "I I" fails the audit as a repeat)
 II	I 2 C
 JF	Just Friends
