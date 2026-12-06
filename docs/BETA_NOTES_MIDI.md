@@ -165,6 +165,12 @@ the steps, what you expected and what happened).
 - MIDI SETUP > CROW, hold OCT- and turn KNOB 1 (SET): 2 VOICE sets out 1 PITCH and out 2 GATE from the selected track, out 3 PITCH and out 4 GATE from the next; 2V ENV the same with ENV for GATE; 4 GATE four gates from the selected track and the next three; CLK RST out 1 CLOCK 1/16, out 2 RESET, out 3 CLOCK 1/4, out 4 CLOCK 1/8.
 - Only MODE and FROM change (SLEW, RANGE and TRANSPOSE stay). Turn back to -- and the outputs are as they were; let OCT- go to keep the choice. RANGE, TRANSPOSE and REF stay on KNOBs 2 to 4.
 
+## New in tm18: TUNER and AUTO tune for crow
+- MIDI SETUP > TUNER (after CROW II): patch an oscillator's output into crow's input 1. The page shows its note, the cents off on a needle (a block in the middle within 3 cents) and its Hz, at MENU's A4 and the project's TUNE. Input 1 is the tuner's only while TUNER is open; leave it and input 1 does what CROW IN says again.
+- AUTO: KNOB 1 (OUT) picks a PITCH output, patched to that oscillator's 1 V/oct. Turn KNOB 2 right: crow plays 0, 1 and 2 V, listens, and sets the output's TRIM and STRETCH so its notes land in tune (in the oscillator's own octave), then checks the REF note and two octaves up. About 8 seconds; the page shows BEFORE and AFTER, the worst cents off. KNOB 2 left stops it; stopped, it clears the output's tuning.
+- No steady signal: NO SIGNAL ON IN 1, UNSTEADY or CHECK THE PATCH, and the old tuning stays. TRIM and STRETCH (KNOBs 3 and 4) can also be turned by hand; both are saved with the project. An older beta plays the outputs untuned.
+- Please tell us: does TUNER read the same as a hardware tuner, low notes (around 55 Hz) and high (around 880 Hz)? How close is AFTER, and does it stay in tune over a few octaves? This is the first time it meets a real crow.
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.

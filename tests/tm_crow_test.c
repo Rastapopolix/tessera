@@ -10,6 +10,7 @@
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 #include <stdio.h>
+#include <math.h>
 
 #if !TESSERA_MIDI_ONLY
 #error "tm_crow_test.c: build as Tessera MIDI (TESSERA_MIDI_ONLY=1)"
@@ -533,7 +534,7 @@ static void pages(void)
     song.sel = 2;
     ui.home = 1; frame();
     tm_setup_open();                                    /* (MENU > MIDI SETUP) */
-    for (taps = 0; taps < 13u; taps++, page_scroll(1)) {   /* (twelve pages: CROW II 2026-12-05) */
+    for (taps = 0; taps < 13u; taps++, page_scroll(1)) {   /* (thirteen pages: TUNER 2026-12-07) */
         if (!ui.home && str_eq(cur_page()->title, "CROW")) seen |= 1u;
         if (!ui.home && str_eq(cur_page()->title, "CROW IN")) seen |= 2u;
         if (!ui.home && str_eq(cur_page()->title, "CROW II")) seen |= 4u;
@@ -609,6 +610,143 @@ static void pages(void)
     ui.home = 1; frame();
 }
 
+/* 12: TUNER: crow's input 1 in freq mode while the page shows; the note heard; AUTO against a simulated oscillator.
+ * crow's reading as its ftrack.c would make it: the rising edges come k or k + 1 blocks (of 1500 a second) apart, each
+ * gap counting 1500 / gap once, so the mean of those (crow's smoothing) is high under 1500 Hz */
+static double vco_f0 = 130.0, vco_k = 0.98, vco_wob;   /* the oscillator: f0 at 0 V, 2^(k V); a wobble (cents) */
+static int vco_on = 1;
+static double crow_reads(double f)
+{
+    double g = 1500.0 / f, k = floor(g), q = g - k;
+    return f >= 1500.0 ? f : 1500.0 / k - q * 1500.0 / (k * (k + 1.0));
+}
+static double out1_volts(void)                          /* output 1's volts, the last line that set them */
+{
+    const char *a = 0, *p;
+    double v = 0;
+    for (p = txt; (p = strstr(p, "output[1]")) != 0; p++)
+        if (!strncmp(p + 9, "(to(", 4) || !strncmp(p + 9, ".volts=", 7)) a = p;
+    if (a) v = atof(a + (a[9] == '(' ? 13 : 16));
+    return v;
+}
+static void feed(double f)
+{
+    char b[48];
+    snprintf(b, sizeof b, "^^freq(1,%.14g)\n\r", crow_reads(f));
+    crow_in((const uint8_t *)b, (uint32_t)strlen(b));
+}
+static double vco_now(void) { static uint32_t n; return vco_f0 * pow(2.0, out1_volts() * vco_k + vco_wob * ((++n % 3u) - 1.0) / 1200.0); }
+static void run_ms(uint32_t ms)                         /* the page drawn, crow's reading every 50 ms */
+{
+    for (uint32_t i = 0; i < ms / 50u; i++) {
+        blocks(TN_BLK(50u), 1);
+        frame();
+        if (vco_on) feed(vco_now());
+    }
+}
+static double cents_off(double f, int note)             /* f against note's pitch class (A4 440), -600 .. 600 */
+{
+    double c = fmod(1200.0 * log2(f / (440.0 * pow(2.0, (note - 69) / 12.0))), 1200.0);
+    return c > 600.0 ? c - 1200.0 : c < -600.0 ? c + 1200.0 : c;
+}
+static void tuner(void)
+{
+    char b[32];
+    double c1, c2;
+    reset();
+    vco_on = 0;
+    CHECK(go("TUNER"), "TUNER shown");
+    run_ms(100);
+    CHECK(has("crow.reset()\n") && has("input[1].mode('freq',0.05)\n"), "TUNER, all else OFF: crow reset, input 1 freq (%s)", txt);
+    feed(440.0); blocks(2, 1);
+    CHECK(tn.p >= 68997 && tn.p <= 69003 && crow_tuner_line(0, b, sizeof b) && !strncmp(b, "A4 ", 3),
+          "  crow's ^^freq for 440 Hz (it reads %.2f): A4, %d tenths of a cent off (%s)", crow_reads(440.0), tn.p - 69000, b);
+    crow_tuner_line(1, b, sizeof b);
+    CHECK(!strcmp(b, "440.0 HZ"), "  its Hz, crow's bias undone (%s)", b);
+    feed(1760.0); blocks(2, 1);
+    CHECK(tn.p >= 92997 && tn.p <= 93003, "  1760 Hz (crow exact past 1500): A6 (%d)", tn.p);
+    tuning_a4 = 432; feed(432.0); blocks(2, 1);
+    CHECK(tn.p >= 68997 && tn.p <= 69003, "  MENU's A4 at 432: 432 Hz is A4 (%d)", tn.p);
+    tuning_a4 = 440;
+    feed(445.0); blocks(2, 1);
+    crow_tuner_line(0, b, sizeof b);
+    CHECK(tn.p > 69190 && tn.p < 69200 && !strcmp(b, "A4 +19.5 CENTS"), "  445 Hz: A4 +19.5 cents (%s)", b);
+    help_find(1);
+    CHECK(help.hp == HP_TN_AUTO, "  KNOB 2's help: TUNER AUTO");
+    tessera.crow.in[0] = CR_IN_STREAM;
+    clear(); run_ms(100);
+    CHECK(!has("input[1].mode('stream'"), "  CROW IN 1 set meanwhile: input 1 still the tuner's");
+    go("CROW IN"); clear(); blocks(TN_BLK(700u), 1);
+    CHECK(has("input[1].mode('stream',0.02)\n") && !has("freq"), "  TUNER left: input 1 as CROW IN has it again (%s)", txt);
+    tessera.crow.in[0] = 0; blocks(4, 1);
+
+    /* AUTO: out 1 PITCH from T1 into the oscillator (130 Hz at 0 V, 0.98 octave a volt) */
+    reset();
+    tessera.crow.o[0] = (tess_crout_t){CR_PITCH, 0, 0, 0, 0};
+    tessera.crt.trim[0] = 300;                          /* (a tuning before: BEFORE from it) */
+    tessera.cr_sel = 0; vco_wob = 0; vco_on = 1;
+    go("TUNER"); run_ms(500);
+    turn(EN_K2, 1);
+    run_ms(500);
+    CHECK(tn.st == TN_RUN && has("output[1](to(0,0))\n"), "AUTO: running, out 1 at 0 V first (%u)", tn.st);
+    trk_note_on(&trk[0], 72, 100); run_ms(100); trk_note_off(&trk[0], 72);
+    CHECK(out1_volts() == 0.0, "  a note of T1 meanwhile: not on the output");
+    run_ms(9000);
+    crow_tuner_line(2, b, sizeof b);
+    CHECK(tn.st == TN_DONE && tn.after > -30 && tn.after < 30 && (tn.before > 200 || tn.before < -200),
+          "  DONE: %s (TRIM %d, STRETCH %d)", b, tessera.crt.trim[0], tessera.crt.str[0]);
+    go("CROW"); blocks(TN_BLK(700u), 1); clear();
+    trk_note_on(&trk[0], 60, 100); blocks(2, 1); trk_note_off(&trk[0], 60); blocks(2, 1);
+    c1 = cents_off(vco_f0 * pow(2.0, out1_volts() * vco_k), 60);
+    clear();
+    trk_note_on(&trk[0], 91, 100); blocks(2, 1); trk_note_off(&trk[0], 91); blocks(2, 1);
+    c2 = cents_off(vco_f0 * pow(2.0, out1_volts() * vco_k), 91);
+    CHECK(c1 > -2.0 && c1 < 2.0 && c2 > -2.0 && c2 < 2.0, "  then C4 and G6 from T1 land in tune: %.2f, %.2f cents", c1, c2);
+    {
+        static uint8_t rec[TSP_MAX];
+        tess_crtune_t was = tessera.crt;
+        uint32_t len = pack();
+        memcpy(rec, proj_wire_u.raw, len);
+        memset(&tessera.crt, 0, sizeof tessera.crt);
+        CHECK(len && !load(rec, len) && tsp_seen.at[TSP_CRTUNE] && !memcmp(&was, &tessera.crt, sizeof was),
+              "  the tuning saved (TSP_CRTUNE) and read back");
+        memset(&tessera.crt, 0, sizeof tessera.crt);
+        len = pack();
+        memcpy(rec, proj_wire_u.raw, len);
+        tessera.crt.str[2] = 5;
+        CHECK(len && !load(rec, len) && !tsp_seen.at[TSP_CRTUNE] && !tessera.crt.str[2], "  untuned: no part, none read");
+    }
+
+    /* AUTO fails cleanly: the old tuning back */
+    go("TUNER"); run_ms(300);
+    tessera.crt.trim[0] = 123; tessera.crt.str[0] = -45;
+    vco_on = 0; turn(EN_K2, 1); run_ms(2500);
+    CHECK(tn.st == TN_FAIL && tn.why == TN_W_SIGNAL && tessera.crt.trim[0] == 123 && tessera.crt.str[0] == -45,
+          "AUTO, nothing heard: FAIL NO SIGNAL, the tuning as it was");
+    vco_on = 1; vco_wob = 40; turn(EN_K2, 1); run_ms(2500);
+    CHECK(tn.st == TN_FAIL && tn.why == TN_W_SHAKY, "  a reading that wobbles 40 cents: UNSTEADY (%u)", tn.why);
+    vco_wob = 0; vco_k = 0; turn(EN_K2, 1); run_ms(5000);
+    CHECK(tn.st == TN_FAIL && tn.why == TN_W_PATCH && tessera.crt.trim[0] == 123, "  an oscillator that does not follow: "
+          "CHECK PATCH (%u)", tn.why);
+    vco_k = 0.98; turn(EN_K2, 1); run_ms(1000); turn(EN_K2, -1); run_ms(100);
+    CHECK(tn.st == TN_FAIL && tn.why == TN_W_STOP, "  KNOB 2 left while it runs: STOPPED");
+    turn(EN_K2, 1); run_ms(1000); go("CROW IN"); clear(); blocks(TN_BLK(700u), 1);
+    CHECK(tn.st == TN_FAIL && tn.why == TN_W_STOP && tessera.crt.trim[0] == 123 && has("input[1].mode('none')\n"),
+          "  TUNER left while it runs: STOPPED, input 1 let go (%s)", txt);
+    go("TUNER"); frame();
+    turn(EN_K2, -1);
+    CHECK(!tessera.crt.trim[0] && !tessera.crt.str[0], "  KNOB 2 left, not running: the output's tuning cleared");
+    turn(EN_K3, 5); turn(EN_K4, -2);
+    CHECK(tessera.crt.trim[0] == 5 && tessera.crt.str[0] == -2, "  TRIM +0.5, STRETCH -0.2 by hand (%d %d)",
+          tessera.crt.trim[0], tessera.crt.str[0]);
+    tessera.crow.o[0].mode = CR_GATE; turn(EN_K2, 1); run_ms(200);
+    CHECK(tn.st == TN_FAIL && tn.why == TN_W_PITCH, "  out 1 a GATE: OUT NOT PITCH");
+    memset(&tessera.crt, 0, sizeof tessera.crt);
+    memset(&tessera.crow, 0, sizeof tessera.crow);
+    ui.home = 1; frame();
+    blocks(TN_BLK(700u), 1);
+}
+
 int main(void)
 {
     ui_power_on();
@@ -627,6 +765,7 @@ int main(void)
     ii_ws();
     saved();
     pages();
+    tuner();
     uh_crow = 0;
     printf(fails ? "tm crow test: %d FAILED\n" : "tm crow test: ok\n", fails);
     return fails != 0;

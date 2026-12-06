@@ -1049,6 +1049,35 @@ static void tm_knob_send(const track_t *t, uint32_t cc, uint32_t v)
     fm1_irq_on();
 }
 #endif
+#if TESSERA_MIDI_ONLY
+/* MIDI SETUP > TUNER's knobs: OUT (CROW's: the output AUTO, TRIM and STRETCH are for), AUTO (right: tune it; left:
+ * stop, or not running, its tuning cleared), TRIM, STRETCH (a tenth of a cent a detent, faster turned; crow.c tn) */
+static void tm_tuner_knob(uint32_t k, int32_t s)
+{
+    uint32_t o = tessera.cr_sel % TESS_CR_OUTS;
+    crow_tuner_keep();
+    if (!s) return;
+    if (k == 0u && !crow_tuner_busy()) tessera_param_set(0, TX_CR_OUT, (int32_t)o + 1 + (s > 0 ? 1 : -1));
+    else if (k == 1u && (s > 0 || crow_tuner_busy())) crow_tuner_auto(s);
+    else if (k == 1u) tessera.crt.trim[o] = tessera.crt.str[o] = 0;
+    else if (k >= 2u && !crow_tuner_busy()) {
+        int16_t *v = k == 2u ? &tessera.crt.trim[o] : &tessera.crt.str[o];
+        *v = (int16_t)clamp(*v + accel(EN_K1 + k, s, 2 * TESS_CRT_MAX), -TESS_CRT_MAX, TESS_CRT_MAX);
+    }
+}
+static const char *tm_tuner_value(uint32_t k, char *b)  /* (b: 8 bytes) */
+{
+    uint32_t o = tessera.cr_sel % TESS_CR_OUTS;
+    if (k == 0u) { fmt_int(b, (int32_t)o + 1); return b; }
+    if (k == 1u && crow_tuner_busy()) {                 /* (its step, "2/5") */
+        b[0] = (char)('1' + tn.step), b[1] = '/', b[2] = '5', b[3] = 0;
+        return b;
+    }
+    if (k == 1u) return tn.st == TN_FAIL ? "FAIL" : tessera.crt.trim[o] || tessera.crt.str[o] ? "ON" : "OFF";
+    tn_cents(b, k == 2u ? tessera.crt.trim[o] : tessera.crt.str[o], 1);
+    return b;
+}
+#endif
 static void edit_param(uint32_t slot, int32_t steps)
 {
     int16_t *vp;
@@ -1214,6 +1243,11 @@ static void edit_param(uint32_t slot, int32_t steps)
     }
     if (tm_aclk_page()) {                           /* AUDIO CLK: KNOB k row k, a step a detent (midi_out.c) */
         ac_knob(slot, steps);
+        ui.force = 1;
+        return;
+    }
+    if (tm_tuner_page()) {                          /* TUNER: OUT, AUTO, TRIM, STRETCH (below) */
+        tm_tuner_knob(slot, steps);
         ui.force = 1;
         return;
     }
