@@ -197,7 +197,7 @@ def wslash_panel(d, x, y, mm):
         d.ellipse((cx - r * 0.55, Y(fy) - r * 0.55, cx + r * 0.55, Y(fy) + r * 0.55), fill=LINE)
     for fy in (0.57, 0.665, 0.76):                      # THIS, THAT, IN
         jack(d, cx, Y(fy), mm)
-    d.rectangle((x + 5, Y(0.885), x + w - 5, Y(0.955)), outline=LINE, width=3)
+    d.rounded_rectangle((x + 5, Y(0.885), x + w - 5, Y(0.955)), 5, outline=LINE, width=3)
     jack(d, cx, Y(0.92), mm)                            # OUT
     return w, h
 
@@ -278,7 +278,7 @@ def hub(d, x, y, w, h, pd_x):
     label(d, pd_x, y + 58, "PD IN", 4, POWER)
     for i in range(4):                                  # downstream, USB-A
         py = y + 30 + i * (h - 60) // 4
-        d.rectangle((x + w - 54, py + 8, x + w - 20, py + (h - 60) // 4 - 8), outline=LINE, width=4)
+        d.rounded_rectangle((x + w - 54, py + 8, x + w - 20, py + (h - 60) // 4 - 8), 6, outline=LINE, width=4)
     label(d, x + w - 72 - text_w("DEVICES", 4), cy - 14, "DEVICES", 4, DIMTXT, centre=False)
 
 
