@@ -17,20 +17,21 @@
  *   NOTES' IN (0 / 1) and its four offsets + 12 (0..24; IN 0, 12 without), then BY STEPS' length and 16 offsets + 12,
  *   then its name (TESS_TNAME_LEN bytes, NUL padded; all 0 unnamed or without names), then its drum-part mutes in
  *   ENTRIES' letters A, B, C (a byte each: its lanes out, tessera.et_parts), then its bar moves in A, B, C (a u16
- *   each, low byte first: tessera.et_bars).
+ *   each, low byte first: tessera.et_bars), then this build's MIDI extras (tt_mx_put: its routing, drum lanes, arp,
+ *   STEPS' chord types, CHORD's voicing, MODULAR; Tessera MIDI's extra pads and device template), as the build keeps them.
  * A paste of the TRACK keeps the target's MIDI OUT channel and the mods' and references' track numbers (Theo
  * 2026-11-26: a pasted track's mods that point at other tracks keep their numbers); one of the SOUND alone changes
  * what a user preset load does (the engine and the parameters param_kept leaves, the FM6, ORACLE and DRUM patches).
  * A swap moves two tracks whole and renumbers every reference to them, so the piece plays on as before. */
 
 #if CORE_TRACKS > 4
-#define TT_VER 11u                                       /* (2: the qualities and the grid's cells; 3: ATLAS's BANK;
+#define TT_VER 12u                                      /* (2: the qualities and the grid's cells; 3: ATLAS's BANK;
                                                          * 4: FLOURISH's WHERE, WHAT, HEAT; 5: CHORD HIT's chop;
                                                          * 6: the generator's LANE and RANGE; 7: CHORD MOVE BY
                                                          * NOTES' IN and four offsets; 8: BY STEPS' length
                                                          * and 16 offsets; 9: the track's name; 10: its drum-part
-                                                         * mutes; 11: its bar moves) */
-#define TT_MORE (GEN_CH_USER_N + 14u + 16u + TESS_TNAME_LEN + 3u + 6u)   /* (the bytes after the motion) */
+                                                         * mutes; 11: its bar moves; 12: the MIDI extras) */
+#define TT_MORE (GEN_CH_USER_N + 14u + 16u + TESS_TNAME_LEN + 3u + 6u + TT_MX)   /* (the bytes after the motion) */
 #define TT_HEAD 9u                                       /* "TTK1", version, NTRK, the track, u16 body length */
 #define TT_CORD 9u                                       /* a mod's bytes */
 #define TT_MOT 5u                                        /* a motion event's bytes */
@@ -96,6 +97,137 @@ static void tt_cells_set(uint32_t t, uint32_t c)
 {
     for (uint32_t s = 0; s < 3u; s++)
         tessera.et_grid[s] = (uint16_t)((tessera.et_grid[s] & ~(3u << (2u * t))) | (c >> (2u * s) & 3u) << (2u * t));
+}
+
+/* the MIDI extras a track keeps outside its body, this build's (TT_MX bytes): STEPS' chord types (TSP_CHSQI); CHORD's
+ * SPREAD, BASS, BASS CH, CH SPREAD, its count (TSP_TMVOX), MODULAR's CCs, FINE, GATE (TSP_MODX), the routing (TSP_ROUTE);
+ * the drum lanes (TSP_DLANE); the arp's (TSP_ARP); Tessera MIDI's extra pads X1..X4 (TSP_DXTRA) and device template
+ * (TSP_DTPL). Copied raw, checked as the record's parts are read */
+#if TESS_CH_SQ
+#define TT_MX_SQ TESS_CH_SLEN
+#else
+#define TT_MX_SQ 0u
+#endif
+#if TESS_MIDI_FX
+#define TT_MX_FX (5u + 4u + sizeof(tess_rt_t))
+static const uint8_t TT_RT_HI[sizeof(tess_rt_t)] = {TESS_RT_PORTS, 127, 127, 16, 127, 16, 128, 128, 128, 128, 128, 128};
+#else
+#define TT_MX_FX 0u
+#endif
+#if TESS_DLANES
+#define TT_MX_DL (TESS_DL_N * sizeof(tess_dlane_t))
+#else
+#define TT_MX_DL 0u
+#endif
+#if TESS_ARP_X
+#define TT_MX_AR sizeof(tess_arp_t)
+#else
+#define TT_MX_AR 0u
+#endif
+#if TESSERA_MIDI_ONLY
+#define TT_MX_TM (TESS_DX_N * sizeof(tess_dxpad_t) + 8u)
+#else
+#define TT_MX_TM 0u
+#endif
+#define TT_MX (TT_MX_SQ + TT_MX_FX + TT_MX_DL + TT_MX_AR + TT_MX_TM)
+
+static void tt_mx_put(uint8_t *o, uint32_t t)
+{
+    (void)o; (void)t;
+#if TESS_CH_SQ
+    memcpy(o, tessera.ch_sq[t], TT_MX_SQ); o += TT_MX_SQ;
+#endif
+#if TESS_MIDI_FX
+    *o++ = tessera.ch_spread[t]; *o++ = tessera.ch_bass[t]; *o++ = tessera.ch_bassch[t];
+    *o++ = tessera.ch_rr[t]; *o++ = tessera.ch_rrn[t];
+    *o++ = tessera.md_cc[t][0]; *o++ = tessera.md_cc[t][1]; *o++ = (uint8_t)tessera.md_fine[t]; *o++ = tessera.md_gate[t];
+    memcpy(o, &tessera.rt[t], sizeof tessera.rt[t]); o += sizeof tessera.rt[t];
+#endif
+#if TESS_DLANES
+    memcpy(o, tessera.dl[t], TT_MX_DL); o += TT_MX_DL;
+#endif
+#if TESS_ARP_X
+    memcpy(o, &tessera.ar[t], TT_MX_AR); o += TT_MX_AR;
+#endif
+#if TESSERA_MIDI_ONLY
+    memcpy(o, tessera.dx[t], sizeof tessera.dx[t]); o += sizeof tessera.dx[t];
+    memcpy(o, tessera.tpl[t], 8u);
+#endif
+}
+/* 1: in range (as project_tsp.c reads each part) */
+static int tt_mx_ok(const uint8_t *p)
+{
+    uint32_t i;
+    (void)p; (void)i;
+#if TESS_CH_SQ
+    for (i = 0; i < TT_MX_SQ; i++)
+        if ((p[i] & TESS_SQ_TYPE) > CH_QMAX || p[i] >> TESS_SQ_INV > 3u) return 0;
+    p += TT_MX_SQ;
+#endif
+#if TESS_MIDI_FX
+    if (p[0] > 3u || p[1] > 2u || p[2] > 16u || p[3] > TESS_RR_ROUND || (p[4] && (p[4] < 2u || p[4] > 8u)) ||
+        p[5] > 119u || p[6] > 119u || (int8_t)p[7] < -50 || (int8_t)p[7] > 50 || p[8] > 2u) return 0;
+    p += 9u;
+    for (i = 0; i < sizeof(tess_rt_t); i++)
+        if (p[i] > TT_RT_HI[i]) return 0;
+    p += sizeof(tess_rt_t);
+#endif
+#if TESS_DLANES
+    for (i = 0; i < TT_MX_DL; i++) {
+        uint32_t b = i % sizeof(tess_dlane_t);
+        if (b < sizeof TESS_DL_HI ? p[i] > TESS_DL_HI[b] : (int8_t)p[i] < -TESS_DL_MS || (int8_t)p[i] > TESS_DL_MS) return 0;
+    }
+    p += TT_MX_DL;
+#endif
+#if TESS_ARP_X
+    {
+        static const uint8_t HI[5] = {TESS_AF_N, TESS_AO_EACH, TESS_AR_BAR, TESSERA_TRACKS, TESS_AS_N};
+        for (i = 0; i < 5u; i++)
+            if (p[i] > HI[i]) return 0;
+        for (i = 0; i < TESS_AS_N; i++)
+            if ((int8_t)p[5u + i] < TESS_AS_REST || (int8_t)p[5u + i] > 24 ||
+                p[5u + TESS_AS_N + i] >> TESS_AS_GSH > TESS_AG_TIE) return 0;
+    }
+    p += TT_MX_AR;
+#endif
+#if TESSERA_MIDI_ONLY
+    for (i = 0; i < sizeof(tess_dxpad_t) * TESS_DX_N; i++)
+        if (p[i] > (i % 3u == 2u ? 16u : 127u)) return 0;
+    p += sizeof(tess_dxpad_t) * TESS_DX_N;
+    if (p[0]) {                                          /* (a template's name: as the record's, tpl_name_fix) */
+        char nb[8];
+        memcpy(nb, p, 8u);
+        if (!tpl_name_fix(nb, 8u) || memcmp(nb, p, 8u)) return 0;
+    } else
+        for (i = 1; i < 8u; i++)
+            if (p[i]) return 0;
+#endif
+    return 1;
+}
+/* the extras (checked: tt_mx_ok) into track t */
+static void tt_mx_set(const uint8_t *p, uint32_t t)
+{
+    (void)p; (void)t;
+#if TESS_CH_SQ
+    memcpy(tessera.ch_sq[t], p, TT_MX_SQ); p += TT_MX_SQ;
+#endif
+#if TESS_MIDI_FX
+    tessera.ch_spread[t] = *p++; tessera.ch_bass[t] = *p++; tessera.ch_bassch[t] = *p++;
+    tessera.ch_rr[t] = *p++; tessera.ch_rrn[t] = *p++;
+    tessera.md_cc[t][0] = *p++; tessera.md_cc[t][1] = *p++; tessera.md_fine[t] = (int8_t)*p++; tessera.md_gate[t] = *p++;
+    memcpy(&tessera.rt[t], p, sizeof tessera.rt[t]); p += sizeof tessera.rt[t];
+#endif
+#if TESS_DLANES
+    memcpy(tessera.dl[t], p, TT_MX_DL); p += TT_MX_DL;
+#endif
+#if TESS_ARP_X
+    memcpy(&tessera.ar[t], p, TT_MX_AR); p += TT_MX_AR;
+#endif
+#if TESSERA_MIDI_ONLY
+    memcpy(tessera.dx[t], p, sizeof tessera.dx[t]); p += sizeof tessera.dx[t];
+    memcpy(tessera.tpl[t], p, 8u);
+    tpl_sel[t] = 0;                                      /* (the name decides, as after a load) */
+#endif
 }
 
 static uint32_t tt_owner_trk(const recorded_note_t *r) { return (uint32_t)(r->owner & REC_OWNER_MASK) / NPAT; }
@@ -184,6 +316,8 @@ uint32_t tess_core_track_copy(uint32_t track, uint8_t *out, uint32_t cap)
     for (uint32_t s = 0; s < 3u; s++) out[pos++] = tessera.et_parts[s][track];
     for (uint32_t s = 0; s < 3u; s++)                    /* (its bar moves, A B C, low byte first) */
         out[pos++] = (uint8_t)tessera.et_bars[s][track], out[pos++] = (uint8_t)(tessera.et_bars[s][track] >> 8);
+    tt_mx_put(out + pos, track);                         /* (this build's MIDI extras) */
+    pos += TT_MX;
 #undef TT_ROOM
     return pos;
 }
@@ -245,6 +379,7 @@ static int tt_parse(const uint8_t *in, uint32_t len, tt_parts_t *q)
     if (p[GEN_CH_USER_N + 13u] > 16u) return 0;
     for (i = 14u; i < 30u; i++)
         if (p[GEN_CH_USER_N + i] > 24u) return 0;
+    if (!tt_mx_ok(p + TT_MORE - TT_MX)) return 0;
     p += TT_MORE;                                        /* (the name: any byte, tess_tname_set keeps it to the set) */
 #undef TT_NEED
     return p == e;
@@ -315,6 +450,10 @@ static void tt_paste_track(const tt_parts_t *q, uint32_t t)
         const uint8_t *m = q->more + GEN_CH_USER_N + 30u + TESS_TNAME_LEN + 3u + 2u * i;
         tessera.et_bars[i][t] = (uint16_t)(m[0] | m[1] << 8);
     }
+    tt_mx_set(q->more + TT_MORE - TT_MX, t);             /* (its routing, lanes, arp: the MIDI extras) */
+#if TESS_ARP_X
+    if (tessera.ar[t].src == t + 1u) tessera.ar[t].src = 0;   /* (its arp FROM: never itself) */
+#endif
     tt_cords_off(t);
     for (i = at = 0; i < q->ncord; i++) {                /* (no free cord left: the rest left out) */
         const uint8_t *c = q->cords + i * TT_CORD;
@@ -484,10 +623,11 @@ uint32_t tess_core_track_swap(uint32_t a, uint32_t b)
             uint16_t w = tessera.et_bars[s][a];   /* (the bar moves) */
             tessera.et_bars[s][a] = tessera.et_bars[s][b], tessera.et_bars[s][b] = w;
         }
-#if TESSERA_MIDI_ONLY
-        {
-            uint8_t *f[5] = {tessera.ch_spread, tessera.ch_bass, tessera.ch_bassch, tessera.ch_rr, tessera.ch_rrn}, k;
-            for (uint32_t j = 0; j < 5u; j++) k = f[j][a], f[j][a] = f[j][b], f[j][b] = k;
+#if TESS_CH_SQ || TESS_MIDI_FX
+        {                                              /* (the MIDI extras: routing, lanes, arp ..) */
+            uint8_t xa[TT_MX], xb[TT_MX];
+            tt_mx_put(xa, a); tt_mx_put(xb, b);
+            tt_mx_set(xb, a); tt_mx_set(xa, b);
         }
 #endif
         TESS_IRQ_ON();
@@ -499,6 +639,9 @@ uint32_t tess_core_track_swap(uint32_t a, uint32_t b)
         if (tessera.sd_src[t] != TESS_SD_KEYS) tessera.sd_src[t] = tt_swap1(tessera.sd_src[t], a, b);
         /* QUAD LINK: tracks 1..4's (a bit each); one past 4 has none, so a bit of a track moving there goes */
         tessera.quad[t].link = (uint8_t)(tt_swapbit(tessera.quad[t].link, a, b) & 15u & ~(1u << t));
+#if TESS_ARP_X
+        tessera.ar[t].src = tt_swap1(tessera.ar[t].src, a, b);   /* (the arp FROM a track) */
+#endif
     }
     TESS_IRQ_OFF();
     for (i = 0; i < CORD_LIVE; i++) {

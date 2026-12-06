@@ -1570,8 +1570,12 @@ static int dx_on(void) { return song.sel < TESSERA_TRACKS && tessera.dl_sel[song
 _Static_assert(TXID_CR_OUT == TX_CR_OUT && TXID_CR_MODE == TX_CR_MODE && TXID_CR_SRC == TX_CR_SRC &&
                TXID_CR_SLEW == TX_CR_SLEW && TXID_CR_IN1 == TX_CR_IN1 && TXID_CR_IN2 == TX_CR_IN2 && TXID_II == TX_II &&
                NELEM(TX_N_II) == II_N, "CROW, CROW IN, CROW II: their ids (params.c)");
+static const param_desc_t *crow_set_desc(int16_t *pos);   /* (crow.c: CROW's SET) */
+static void crow_set_end(void);
 static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc) */
 {
+    if (pg->scope == SC_TMTX && pg->id[0] == TX_CR_OUT && !rt_layer_on()) crow_set_end();   /* (CROW drawn without
+                                                         * OCT-: SET's choice kept, the knob back at --) */
     if (pg->scope == SC_TMTX && pg->id[0] == TX_II)    /* (CROW II: TO, NOTES; 0xFF cannot be a page's id) */
         return (slot & 3u) > 1u ? PG_NOTX : TX_II + (slot & 1u);
     if (pg->scope == SC_TMTX && (pg->id[0] == TX_DL_NOTE || pg->id[0] == TX_DL_EUCL) && dx_on())   /* (an extra pad:
@@ -1584,8 +1588,8 @@ static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_des
     if (pg->scope == SC_TMTX && pg->id[0] == TX_DL_EUCL && dl_layer_on())   /* (LANE+, OCT- held: COND, NUDGE) */
         return (slot & 3u) > 1u ? PG_NOTX : (slot & 1u) ? TX_DL_NUDGE : TX_DL_COND;
     if (pg->scope == SC_TMTX && rt_layer_on()) {        /* (ROUTE, OCT- held: VEL AT, VEL CH; PROGRAM: A, B, C; CROW:
-                                                         * OUT, RANGE, TRANSPOSE, REF) */
-        if (pg->id[0] == TX_CR_OUT) return (slot & 3u) ? TX_CR_RANGE + (slot & 3u) - 1u : TX_CR_OUT;
+                                                         * SET, RANGE, TRANSPOSE, REF) */
+        if (pg->id[0] == TX_CR_OUT) return (slot & 3u) ? TX_CR_RANGE + (slot & 3u) - 1u : PG_CRSET;
         if (pg->id[0] == TX_RT_PORT) return (slot & 3u) > 1u ? PG_NOTX : (slot & 1u) ? TX_RT_VLCH : TX_RT_VLAT;
         return (slot & 3u) > 2u ? PG_NOTX : TX_RT_PROGA + (slot & 3u);
     }
@@ -1595,6 +1599,7 @@ static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_des
 }
 static const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **valp)
 {
+    if (x == PG_CRSET) { *valp = &tmx_cell[slot & 3u]; return crow_set_desc(*valp); }   /* (ui_input.c edit_param) */
     tmx_cell[slot & 3u] = (int16_t)tessera_param_get(song.sel % TESSERA_TRACKS, x);
     *valp = &tmx_cell[slot & 3u];
     return &TX_DESC[x];

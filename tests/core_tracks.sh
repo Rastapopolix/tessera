@@ -55,6 +55,20 @@ $CC -O1 -w -ffp-contract=off -Ifirmware/src -Iplatform/core -Ibuild/gen -DTESS_H
     { echo "core_tracks: track_copy_test failed to build"; exit 1; }
 "$OUT/track_copy_test" demos/still-tide.tsp > "$OUT/track_copy_test.log" || { cat "$OUT/track_copy_test.log"; fails=$((fails + 1)); }
 tail -1 "$OUT/track_copy_test.log"
+# .. and with the MIDI extras a copy carries (routing, drum lanes, arp): Cosmati's EXT tracks, Tessera MIDI's
+for v in ext midi; do
+    case $v in
+        ext) F="-DMELODEE_FM6=1 -DMELODEE_PHYS=1 -DMELODEE_EXT=1 -DMELODEE_VERSION=\"plugin\"" ;;
+        midi) F="-DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_VOICE_BUDGET=0
+                 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 -DTESS_GENERATE=0 -DMELODEE_VERSION=\"midi\"" ;;
+    esac
+    # shellcheck disable=SC2086
+    $CC -O1 -w -ffp-contract=off -Ifirmware/src -Iplatform/core -Ibuild/gen -DTESS_HOST_CLOCK=1 -DTESS_PLUGIN_IO=1 \
+        -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_LOOK=1 $F -DCORE_TRACKS=8 tests/track_copy_test.c \
+        -o "$OUT/track_copy_$v" -lm || { echo "core_tracks: track_copy_test ($v) failed to build"; exit 1; }
+    "$OUT/track_copy_$v" demos/still-tide.tsp > "$OUT/track_copy_$v.log" || { cat "$OUT/track_copy_$v.log"; fails=$((fails + 1)); }
+    echo "$v: $(tail -1 "$OUT/track_copy_$v.log")"
+done
 $CC -O1 -w -ffp-contract=off -Ifirmware/src -Iplatform/core -Ibuild/gen -DTESS_HOST_CLOCK=1 -DTESS_PLUGIN_IO=1 \
     -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_LOOK=1 -DMELODEE_FM6=1 -DMELODEE_PHYS=1 \
     '-DMELODEE_VERSION="plugin"' -DCORE_TRACKS=8 tests/dub_test.c -o "$OUT/dub_test" -lm ||
