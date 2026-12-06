@@ -12,11 +12,20 @@ each hit an importance 1..9 ('.' none); column x keeps the hits of importance KE
 moves past its column. A kept hit's chance is CHANCE(importance): 9 the strongest and an accent (over 192, gen.c
 gen_grids_hit), 1 a ghost DENS has to be high to let through. The 32nds between (odd steps) are left empty.
 
-  python3 tools/gen_atlas_banks.py           writes firmware/src/gen_atlas_banks.h
-  python3 tools/gen_atlas_banks.py --check   fails when the header is not this script's (tests/run_tests.sh)
+Tessera MIDI's flash: the same maps packed (raw LZMA1, as the boot images: tools/boot_audio.py, boot_lzma.h) in
+firmware/src/gen_atlas_packed.h, about 1 KB for the 31,200 B; gen.c unpacks them once into RAM there.
+
+  python3 tools/gen_atlas_banks.py           writes firmware/src/gen_atlas_banks.h and gen_atlas_packed.h
+  python3 tools/gen_atlas_banks.py --check   fails when the headers are not this script's (tests/run_tests.sh): the
+                                             packed one by what it unpacks to (another xz may pack other bytes)
 """
+import lzma
 import os
+import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from boot_audio import FILTERS  # noqa: E402  (lc 1, lp 1, pb 1, the end marker: boot_lzma.h decodes it)
 
 KEEP = (8, 6, 4, 2, 1)
 
@@ -137,6 +146,38 @@ def node(feel, x):
     return out
 
 
+def raw():
+    """the banks' bytes, as GEN_ATLAS_BANK holds them"""
+    out = []
+    for _, _, feels in BANKS:
+        for x in range(5):
+            for y in range(5):
+                out += node(feels[y], x)
+    return bytes(out)
+
+
+def packed_header(data):
+    rows = ["/* SPDX-License-Identifier: GPL-3.0-only",
+            " * Copyright (C) 2026 Theo Dainis */",
+            "/* ATLAS's genre banks packed for Tessera MIDI's flash (gen.c unpacks them once into RAM), made by",
+            " * tools/gen_atlas_banks.py: edit that, not this. GEN_ATLAS_BANK's bytes (gen_atlas_banks.h) as raw LZMA1, as",
+            " * boot_lzma.h decodes it (lc 1, lp 1, pb 1, the end marker) */",
+            "#ifndef GEN_ATLAS_PACKED_H", "#define GEN_ATLAS_PACKED_H", "",
+            f"#define GEN_ATLAS_RAW {len(raw())}u",
+            f"static const uint8_t GEN_ATLAS_PACKED[{len(data)}] = {{"]
+    for i in range(0, len(data), 24):
+        rows.append("    " + ",".join(str(b) for b in data[i:i + 24]) + ",")
+    rows += ["};", "", "#endif", ""]
+    return "\n".join(rows)
+
+
+def packed_bytes(text):
+    """the bytes of a gen_atlas_packed.h"""
+    body = text[text.index("GEN_ATLAS_PACKED["):]
+    body = body[body.index("{") + 1:body.index("};")]
+    return bytes(int(v) for v in re.findall(r"\d+", body))
+
+
 def header():
     rows = ["/* SPDX-License-Identifier: GPL-3.0-only",
             " * Copyright (C) 2026 Theo Dainis */",
@@ -145,6 +186,7 @@ def header():
             " * skeleton to its fullest. GEN_AB_SNARE: the note the bank's snare lane plays (38 SD, 37 RIM, 39 CLAP) */",
             "#ifndef GEN_ATLAS_BANKS_H", "#define GEN_ATLAS_BANKS_H", "",
             f"_Static_assert(GEN_AB_N == {len(NAMES)}, \"gen.h GEN_AB_*: tools/gen_atlas_banks.py's banks\");",
+            "#if !GEN_ATLAS_UNPACKED   /* (Tessera MIDI: gen_atlas_packed.h, unpacked into RAM by gen.c) */",
             "static const uint8_t GEN_ATLAS_BANK[GEN_AB_N - 1u][25][96] = {"]
     for name, _, feels in BANKS:
         assert len(feels) == 5, name
@@ -155,22 +197,37 @@ def header():
                 rows.append("        {" + ",".join(str(b) for b in v) + f"}},   /* x {x}, y {y} */")
         rows.append("    },")
     rows.append("};")
+    rows.append("#endif")
     rows.append("static const uint8_t GEN_AB_SNARE[GEN_AB_N - 1u] = {" + ", ".join(str(b[1]) for b in BANKS) + "};")
     rows += ["", "#endif", ""]
     return "\n".join(rows)
 
 
 def main():
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "firmware", "src", "gen_atlas_banks.h")
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "firmware", "src")
+    path, ppath = os.path.join(src, "gen_atlas_banks.h"), os.path.join(src, "gen_atlas_packed.h")
     text = header()
     if "--check" in sys.argv:
         with open(path) as f:
             if f.read() != text:
                 sys.exit("gen_atlas_banks.h is not tools/gen_atlas_banks.py's: run it")
+        with open(ppath) as f:
+            try:
+                same = lzma.decompress(packed_bytes(f.read()), format=lzma.FORMAT_RAW, filters=FILTERS) == raw()
+            except lzma.LZMAError:
+                same = False
+            if not same:
+                sys.exit("gen_atlas_packed.h does not unpack to tools/gen_atlas_banks.py's banks: run it")
         return
+    data = lzma.compress(raw(), format=lzma.FORMAT_RAW, filters=FILTERS)
+    if lzma.decompress(data, format=lzma.FORMAT_RAW, filters=FILTERS) != raw():
+        sys.exit("gen_atlas_banks: the packed banks' round trip failed")
     with open(path, "w") as f:
         f.write(text)
-    print(f"gen_atlas_banks: {len(BANKS)} banks, {len(BANKS) * 25 * 96} B -> {os.path.normpath(path)}")
+    with open(ppath, "w") as f:
+        f.write(packed_header(data))
+    print(f"gen_atlas_banks: {len(BANKS)} banks, {len(raw())} B -> {os.path.normpath(path)}; packed {len(data)} B -> "
+          f"{os.path.normpath(ppath)}")
 
 
 if __name__ == "__main__":
