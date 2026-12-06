@@ -75,12 +75,16 @@ Friends and W/, are [at the end](#tessera-midi-crow-just-friends-and-w).
 - [A modular voice from a track](#a-modular-voice-from-a-track)
 - [Just Friends as a six-voice chord synth](#just-friends-as-a-six-voice-chord-synth)
 - [A line a voice: Just Friends as six monosynths](#a-line-a-voice-just-friends-as-six-monosynths)
+- [A fat unison bass on Just Friends (JF UNI)](#a-fat-unison-bass-on-just-friends-jf-uni)
+- [Just Friends as a drum kit (JF KIT)](#just-friends-as-a-drum-kit-jf-kit)
 - [W/ that opens as the piece builds](#w-that-opens-as-the-piece-builds)
 - [Just Friends' RUN from the form](#just-friends-run-from-the-form)
 - [Resets and triggers that follow the form](#resets-and-triggers-that-follow-the-form)
 - [A clock that keeps to the bar](#a-clock-that-keeps-to-the-bar)
 - [Marbles plays Tessera (CV in as notes)](#marbles-plays-tessera-cv-in-as-notes)
 - [A modular LFO that moves Tessera](#a-modular-lfo-that-moves-tessera)
+- [In tune in eight seconds (TUNER and AUTO)](#in-tune-in-eight-seconds-tuner-and-auto)
+- [Two modular voices in one turn (CROW's SET)](#two-modular-voices-in-one-turn-crows-set)
 
 **[Tips](#tips)**
 
@@ -941,6 +945,26 @@ through its pages). The [Tessera MIDI manual](MIDI.md#crow-just-friends-and-w) h
 2. **CROW II**: select each track with ALGORITHM and set TO to its own voice: **JF 1**, **JF 2**, **JF 3** ...
 3. Each track now plays only its voice, so a bass on JF 1 never steals the melody's voice on JF 6.
 
+### A fat unison bass on Just Friends (JF UNI)
+
+1. Just Friends' MODE switch on **SUSTAIN**, its RANGE switch on **SOUND**.
+2. A bass track: SEQ > GEN, a low line (a TURING, or a bass with **FOLLOW**).
+3. **CROW II**: KNOB 1 TO **JF UNI**. Every note plays on all six voices at once, one big voice; the last note
+   played is the one you hear.
+4. JF's own knobs shape the stack: RAMP and CURVE for the tone, and Tessera's VEL for the level.
+5. On W/, **W/ UNI** stacks its four voices the same way.
+
+### Just Friends as a drum kit (JF KIT)
+
+1. Just Friends' MODE switch on **TRANSIENT**, RANGE on **SOUND**. TIME sets the pitch, INTONE spreads the six
+   channels apart, RAMP and CURVE the click and decay.
+2. A drum track, or any track running MODE **ATLAS**.
+3. **CROW II**: KNOB 1 TO **JF KIT**. Tessera turns JF's synth mode off; lanes 1 to 6 (kick, snare, ...) now
+   ping JF's channels IDENTITY to 6N, at the velocity, so ATLAS's accents and ghost notes come through.
+4. On a melodic track instead, C3 to F3 play channels 1 to 6, and again each six semitones up and down.
+5. While a track is on JF KIT, other tracks set to JF send nothing (JF is out of synth mode). W/ keeps playing:
+   W/ on the bass, JF on the drums.
+
 ### W/ that opens as the piece builds
 
 1. A track to **W/** on CROW II (W/ in its synth mode), NOTES **PLUCK**.
@@ -990,6 +1014,24 @@ A sequencer or a Teletype script that knows where the piece is:
 1. An LFO (or a Maths, a Triple Sloth ...) into crow's input 1. **CROW IN**: KNOB 1 **CV**.
 2. **LFO > MODS**: source **CROW 1**, destination anything: a generator's density, the arp's rate, a CC on another
    synth. The modular now plays a part in the patch.
+
+### In tune in eight seconds (TUNER and AUTO)
+
+1. **CROW**: output 1 on **PITCH** from your track, patched to the oscillator's 1 V/oct input.
+2. Patch the oscillator's output into crow's **input 1** too.
+3. **MIDI SETUP > TUNER**: the page shows the note it hears and how far off. Tune the oscillator's coarse knob to
+   the REF note (C4 unless you changed it).
+4. KNOB 1 **OUT** on **1**, then turn **KNOB 2** right: crow plays three voltages, listens, and sets output 1's
+   TRIM and STRETCH. **BEFORE** and **AFTER** show the worst cents off, before and after.
+5. Patch the oscillator back to your mixer. The tuning is saved with the project.
+
+### Two modular voices in one turn (CROW's SET)
+
+1. Select track 1 (ALGORITHM), then on **CROW** hold **OCT-** and turn KNOB 1 to **2 VOICE**. Let OCT- go.
+2. Outputs 1 and 2 are now track 1's PITCH and GATE, outputs 3 and 4 track 2's. Patch two oscillators and two
+   envelopes (or two low-pass gates).
+3. **2V ENV** gives crow's own envelopes in place of the gates (crow 3 or later); **CLK RST** turns crow into a clock
+   and reset source for the rest of the modular.
 
 ---
 

@@ -142,7 +142,7 @@ static const char *const TX_N_CRRANGE[] = {"AUTO", "5V BI", "0-10V", "0-5V"};   
 static const char *const TX_N_CRIN[] = {"OFF", "CV", "GATE", "CLOCK", "NOTE T1", "NOTE T2", "NOTE T3", "NOTE T4",
                                          "NOTE T5", "NOTE T6", "NOTE T7", "NOTE T8"};   /* (CR_IN_*) */
 static const char *const TX_N_II[] = {"OFF", "JF", "JF 1", "JF 2", "JF 3", "JF 4", "JF 5", "JF 6", "W/", "W/ 1", "W/ 2",
-                                      "W/ 3", "W/ 4"};                         /* (II_*) */
+                                      "W/ 3", "W/ 4", "JF UNI", "W/ UNI", "JF KIT"};   /* (II_*) */
 static const char *const TX_N_IINOTES[] = {"HELD", "PLUCK"};
 #endif
 #endif
@@ -1492,7 +1492,11 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                             "JF 1 to JF 6: that voice alone. W/: W/ synth's four voices; W/ 1 to W/ 4: that voice. "
                             "Velocity sets the level (127: 5 V); pitch 1 V an octave, C3 at 0 V, with the track's "
                             "TRANSPOSE. The first track set turns JF's synth mode on (its six voices ring once), the "
-                            "last one off. OFF: none. MIDI SETUP > CROW II."),
+                            "last one off. JF UNI, W/ UNI: every voice plays each note (one big voice, the last note "
+                            "wins). JF KIT: JF as six drums, synth mode off: a drum track's lanes 1 to 6 (else C3 to "
+                            "F3, again each six semitones) trigger IDENTITY to 6N at the velocity, their pitch JF's "
+                            "own; while a track is on JF KIT the other JF tracks send nothing. OFF: none. MIDI SETUP > "
+                            "CROW II."),
     X_(TX_II_NOTES, "CROW II NOTES", "How the ii notes end, every track's. HELD: a note holds until its note-off, then "
                                      "lets go (JF's switch on SUSTAIN; W/ gated). PLUCK: no note-offs (JF on "
                                      "TRANSIENT; W/ in its attack-release mode, set from here). STOP and MIDI PANIC "
@@ -1570,8 +1574,12 @@ static int dx_on(void) { return song.sel < TESSERA_TRACKS && tessera.dl_sel[song
 _Static_assert(TXID_CR_OUT == TX_CR_OUT && TXID_CR_MODE == TX_CR_MODE && TXID_CR_SRC == TX_CR_SRC &&
                TXID_CR_SLEW == TX_CR_SLEW && TXID_CR_IN1 == TX_CR_IN1 && TXID_CR_IN2 == TX_CR_IN2 && TXID_II == TX_II &&
                NELEM(TX_N_II) == II_N, "CROW, CROW IN, CROW II: their ids (params.c)");
+static const param_desc_t *crow_set_desc(int16_t *pos);   /* (crow.c: CROW's SET) */
+static void crow_set_end(void);
 static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc) */
 {
+    if (pg->scope == SC_TMTX && pg->id[0] == TX_CR_OUT && !rt_layer_on()) crow_set_end();   /* (CROW drawn without
+                                                         * OCT-: SET's choice kept, the knob back at --) */
     if (pg->scope == SC_TMTX && pg->id[0] == TX_II)    /* (CROW II: TO, NOTES; 0xFF cannot be a page's id) */
         return (slot & 3u) > 1u ? PG_NOTX : TX_II + (slot & 1u);
     if (pg->scope == SC_TMTX && (pg->id[0] == TX_DL_NOTE || pg->id[0] == TX_DL_EUCL) && dx_on())   /* (an extra pad:
@@ -1584,8 +1592,8 @@ static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_des
     if (pg->scope == SC_TMTX && pg->id[0] == TX_DL_EUCL && dl_layer_on())   /* (LANE+, OCT- held: COND, NUDGE) */
         return (slot & 3u) > 1u ? PG_NOTX : (slot & 1u) ? TX_DL_NUDGE : TX_DL_COND;
     if (pg->scope == SC_TMTX && rt_layer_on()) {        /* (ROUTE, OCT- held: VEL AT, VEL CH; PROGRAM: A, B, C; CROW:
-                                                         * OUT, RANGE, TRANSPOSE, REF) */
-        if (pg->id[0] == TX_CR_OUT) return (slot & 3u) ? TX_CR_RANGE + (slot & 3u) - 1u : TX_CR_OUT;
+                                                         * SET, RANGE, TRANSPOSE, REF) */
+        if (pg->id[0] == TX_CR_OUT) return (slot & 3u) ? TX_CR_RANGE + (slot & 3u) - 1u : PG_CRSET;
         if (pg->id[0] == TX_RT_PORT) return (slot & 3u) > 1u ? PG_NOTX : (slot & 1u) ? TX_RT_VLCH : TX_RT_VLAT;
         return (slot & 3u) > 2u ? PG_NOTX : TX_RT_PROGA + (slot & 3u);
     }
@@ -1595,6 +1603,7 @@ static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_des
 }
 static const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **valp)
 {
+    if (x == PG_CRSET) { *valp = &tmx_cell[slot & 3u]; return crow_set_desc(*valp); }   /* (ui_input.c edit_param) */
     tmx_cell[slot & 3u] = (int16_t)tessera_param_get(song.sel % TESSERA_TRACKS, x);
     *valp = &tmx_cell[slot & 3u];
     return &TX_DESC[x];

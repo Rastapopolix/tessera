@@ -26,6 +26,8 @@ enum {
     HP_TM_KNOB, HP_TM_DEV, HP_CHAIN_NOW, HP_EN_REST,    /* HOME KNOBS' columns, DEVICES' ports, CHAIN's and ENERGY's KNOB 4 */
     HP_CLK_NOTES, HP_CLK_OUT, HP_CLK_TO, HP_CLK_CCIN,   /* MIDI SETUP > CLOCK's (ui_menu.c tm_clk_knob) */
     HP_AC_RATE, HP_AC_RIGHT, HP_AC_WIDTH, HP_AC_INV,    /* MIDI SETUP > AUDIO CLK's (midi_out.c ac_knob) */
+    HP_CR_SET,                                          /* MIDI SETUP > CROW, OCT- held: SET (crow.c crow_set) */
+    HP_TN_OUT, HP_TN_AUTO, HP_TN_TRIM, HP_TN_STR,       /* MIDI SETUP > TUNER's (ui_input.c tm_tuner_knob) */
 #endif
     HP_FMOP,                                            /* FM6's operator pages: FP_R1 .. FP_OP from here */
     HP_FMVOICE = HP_FMOP + FP_OP + 1,                   /* .. the voice's: FP_PR1 .. FP_TRNSP */
@@ -204,6 +206,25 @@ static const help_t HELP_PAGE[HP_ALL] = {
     H_(HP_AC_WIDTH, "AUDIO CLOCK WIDTH", "How long each pulse lasts, 1 to 20 ms. Longer for an input that misses short "
                                          "ones; shorter than the time between pulses."),
     H_(HP_AC_INV, "AUDIO CLOCK INVERT", "ON: the pulses go negative, for an input that reacts to the other edge."),
+    H_(HP_CR_SET, "CROW SET", "Fills crow's four outputs at once, from the selected track (A) and the next (B). 2 VOICE: "
+                              "1 PITCH A, 2 GATE A, 3 PITCH B, 4 GATE B. 2V ENV: the same with ENV for GATE. 4 GATE: "
+                              "the selected track and the next three. CLK RST: 1 CLOCK 1/16, 2 RESET, 3 CLOCK 1/4, "
+                              "4 CLOCK 1/8. Only MODE and FROM change. Turn back to -- for the outputs as they were; "
+                              "let OCT- go to keep them."),
+    H_(HP_TN_OUT, "TUNER OUT", "The crow output AUTO, TRIM and STRETCH are for (CROW's OUT): a PITCH output patched "
+                               "to the oscillator's 1 V/oct. While TUNER is open, crow's input 1 hears the "
+                               "oscillator's output and the page shows its note, cents and Hz (MENU's A4, the "
+                               "project's TUNE); left, input 1 does what CROW IN says again."),
+    H_(HP_TN_AUTO, "TUNER AUTO", "Turn right: crow plays the output at 0, 1 and 2 V, hears the oscillator, and sets "
+                                 "TRIM and STRETCH so its notes land in tune (in the oscillator's own octave); then "
+                                 "checks the REF note and two octaves up. About 8 seconds: the page shows BEFORE and "
+                                 "AFTER, the worst cents off. Turn left to stop it; stopped, left clears the output's "
+                                 "tuning. No steady signal: the old tuning stays."),
+    H_(HP_TN_TRIM, "TUNER TRIM", "Moves the output's notes up or down, in cents (a tenth a detent, faster turned). "
+                                 "AUTO sets it. Saved with the project."),
+    H_(HP_TN_STR, "TUNER STRETCH", "Widens or narrows the output's octaves, in cents an octave from the REF note, for "
+                                   "an oscillator that does not track 1 V an octave exactly. AUTO sets it. Saved "
+                                   "with the project."),
     H_(HP_CLK_CCIN, "MIDI CC IN", "ON: CCs and NRPNs coming in set the tracks' parameters. OFF: they move nothing, for a "
                                   "sequencer that sends CCs to other gear on the same channels. Bend, mod wheel, "
                                   "sustain and aftertouch always play. Saved with the FM-1's settings."),
@@ -474,6 +495,10 @@ static void help_find(uint32_t k)
     k &= 3u;
     help_tr = song.sel;
 #if TESSERA_MIDI_ONLY
+    if (!ui.home && page_tx(pg, k) == PG_CRSET) {        /* (CROW's SET: an action, crow.c) */
+        help_hp(HP_CR_SET);
+        return;
+    }
     if (!ui.home && page_tx(pg, k) != PG_NOTX) {         /* (Tessera's own setting on a page: params.c page_tx) */
         help.pid = (uint16_t)PID_TESS(page_tx(pg, k));
         return;
@@ -617,6 +642,10 @@ static void help_find(uint32_t k)
     }
     if (tm_aclk_page()) {
         help_hp(HP_AC_RATE + k);
+        return;
+    }
+    if (tm_tuner_page()) {
+        help_hp(HP_TN_OUT + k);
         return;
     }
     if (pg->graph == GR_CHAIN && !chain_layer_on() && k == 3u) {

@@ -71,7 +71,7 @@ Everything else (generators, FORM, ENTRIES, PIECE, ENERGY, harmony, MODS) works 
 | **ENV** | ENV (ATK DEC SUS REL, started by every note) and **ENV CC**: CC number, DEPTH, BASE, SMOOTH |
 | **LFO** | **LFO CC** in place of LFO DEST: the LFO as a CC swinging around BASE |
 | **FX** | The MIDI effects and routing, nine pages (below) |
-| **MENU > MIDI SETUP** | DEVICES, MIDI OUT, MIDI IN, CLOCK, AUDIO CLK, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW, CROW IN, CROW II. OCT+ opens it, SELECT turns through them; it reopens on the page you used last |
+| **MENU > MIDI SETUP** | DEVICES, MIDI OUT, MIDI IN, CLOCK, AUDIO CLK, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW, CROW IN, CROW II, TUNER. OCT+ opens it, SELECT turns through them; it reopens on the page you used last |
 | **MIXER** | LEVEL goes out as CC 7 and PAN as CC 10 when you move them |
 | **GLO** | MIXER, PERF, **SCENES**, ENTRIES, MOVES, CHAIN, PIECE, LANDSCAPE |
 | **SAVE** | PROJECT; hold SAVE to quick-save |
@@ -244,6 +244,20 @@ KNOB 3 **FROM** where from, KNOB 4 **SLEW** how smoothly. Hold **OCT-** for **RA
 - PHRASE follows the CHAIN's PHRASE length (in bars). SECT needs the CHAIN's FORM on, and ENTRY needs ENTRIES at
   work; without them they fire only at PLAY.
 - An output set OFF sends nothing. With every output OFF, nothing goes to crow.
+- A PITCH output can be tuned to its oscillator: see TUNER below.
+
+**SET: all four outputs in one turn.** Hold **OCT-** on CROW and turn KNOB 1 (**SET**). It fills the four outputs
+from the selected track (A) and the next (B):
+
+| SET | Out 1 | Out 2 | Out 3 | Out 4 |
+|---|---|---|---|---|
+| **2 VOICE** | PITCH A | GATE A | PITCH B | GATE B |
+| **2V ENV** | PITCH A | ENV A | PITCH B | ENV B |
+| **4 GATE** | GATE A | GATE B | GATE of the track after | GATE of the one after that |
+| **CLK RST** | CLOCK 1/16 | RESET | CLOCK 1/4 | CLOCK 1/8 |
+
+Only MODE and FROM change (SLEW, RANGE and TRANSPOSE stay). Turn back to **--** for the outputs as they were; let
+OCT- go to keep the choice.
 
 ### CROW IN: the two inputs
 
@@ -267,6 +281,9 @@ On **CROW II**, KNOB 1 **TO** sends the selected track's notes (ALGORITHM picks 
 | **JF 1** to **JF 6** | That one voice of Just Friends: give each of up to six tracks its own voice for separate lines |
 | **W/** | W/ as a four-voice polysynth (W/ set to its synth mode) |
 | **W/ 1** to **W/ 4** | That one voice of W/ |
+| **JF UNI** | Unison: every note on all six Just Friends voices at once, one big voice (the last note wins), for a thick bass or lead |
+| **W/ UNI** | Unison on W/'s four voices |
+| **JF KIT** | Just Friends as six drums: synth mode off, and each note triggers one of JF's six channels (IDENTITY to 6N) at the velocity. On a drum track, lanes 1 to 6 play channels 1 to 6 (lanes 7 and 8 nothing); on any other track, C3 is channel 1, C#3 channel 2 .. F3 channel 6, and again each six semitones. The pitch and sound are JF's own (TIME, INTONE, RAMP, CURVE): MODE on TRANSIENT for pings and plucks |
 | **OFF** | Nothing over ii |
 
 - **Pitch:** 1 V an octave with **C3 at 0 V** (as Just Friends and W/ expect over ii; the CROW outputs' REF does not
@@ -276,6 +293,8 @@ On **CROW II**, KNOB 1 **TO** sends the selected track's notes (ALGORITHM picks 
   W/ goes into its attack-release mode by itself.
 - Tessera turns Just Friends' synth mode on with the first track set to JF (its six voices may ring once) and off
   again with the last.
+- **JF KIT** needs synth mode off, so while any track is on JF KIT, the tracks on JF, JF 1 to 6 or JF UNI send
+  nothing. Turn JF KIT off and they play again. W/ tracks are not affected.
 - STOP and MIDI PANIC let every voice go.
 - The track still sends its notes over MIDI on its channel too, and its CROW outputs still play: one track can
   play Just Friends, a MIDI synth and a crow output at once.
@@ -306,13 +325,37 @@ CROW 1.
 > **JF RUN**, and ENERGY's **ARC** at 50: the chords change colour as the piece swells and thins. More in the
 > [recipes](RECIPES.md#tessera-midi-crow-just-friends-and-w).
 
+### TUNER: tune an oscillator, and AUTO-tune an output
+
+**TUNER** (MIDI SETUP, after CROW II): patch an oscillator's output into crow's **input 1**. The page shows its note,
+how many cents off it is (a needle; a block in the middle when within 3 cents) and its Hz, at MENU's A4 and the
+project's TUNE. Input 1 is the tuner's only while the page is open; leave it and input 1 does what CROW IN says
+again. Opening TUNER takes crow over, as setting an output does (crow's own script stops).
+
+**AUTO** tunes a PITCH output to the oscillator it plays:
+
+1. Patch crow's PITCH output (KNOB 1, **OUT**, picks it) to the oscillator's 1 V/oct input, and the oscillator's
+   output to crow's input 1.
+2. Turn **KNOB 2** right. crow plays 0, 1 and 2 V, listens, and sets the output's **TRIM** (cents) and **STRETCH**
+   (cents an octave) so its notes land in tune, in the oscillator's own octave.
+3. It checks the REF note and two octaves up and shows **BEFORE** and **AFTER**: the worst cents off with the old
+   tuning and with the new. About 8 seconds in all.
+
+- KNOB 2 left stops it; turned left again while stopped, it clears the output's tuning.
+- No steady signal (**NO SIGNAL**, **UNSTEADY**, **CHECK THE PATCH**): the old tuning stays. Check the patch and
+  that the oscillator is not being modulated.
+- TRIM and STRETCH can also be turned by hand (KNOBs 3 and 4) and are saved with the project. An older Tessera MIDI
+  build plays the outputs untuned.
+- crow 3 or later; crow can measure a frequency on input 1 only.
+
 ### crow and older firmware
 
 - A project with a mod onto **JF RUN** or any **W/** destination loses **all its mods** in a build without them
   (Tessera MIDI test builds before tm18, Tessera Synth, Cosmati): its mods are refused together. Keep a copy before
   opening it there.
 - Older Tessera MIDI builds play the new CLOCK divisions (1/2, BAR, the triplets) as 1/4, fire a RESET on SECT,
-  PHRASE, ENTRY or LOOP only at PLAY, read CROW IN's NOTE T1 to T8 as OFF, and send nothing over CROW II.
+  PHRASE, ENTRY or LOOP only at PLAY, read CROW IN's NOTE T1 to T8 as OFF, and send nothing over CROW II. Builds before
+  JF UNI, W/ UNI and JF KIT read a track on them as OFF.
 
 ## Projects and going back
 

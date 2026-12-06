@@ -14,7 +14,7 @@ the steps, what you expected and what happened).
 - 32 mods instead of 16, and no voice limit: any track can send full chords.
 - The 8-track features: the ATLAS genre banks, GEN LANE and RANGE, CHORD USER qualities, chord chops, FOLLOW KICK, ENTRIES across 8 tracks, DROP.
 - SLOPE (a rise and fall LFO) and Program Change in.
-- The buttons: FX opens ECHO, FEEL, VELOCITY, PITCH, NUDGE (the MIDI FX), CHANNELS, ROUTE, PROGRAM and MODULAR. MENU > MIDI SETUP opens DEVICES, MIDI OUT, MIDI IN, CLOCK, AUDIO CLK, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW, CROW IN and CROW II. EDIT opens VOICE (POLY or MONO, PRIO, ALLOC, MUTE). SAVE opens PROJECT; hold SAVE to quick-save. The sound and effect pages are gone.
+- The buttons: FX opens ECHO, FEEL, VELOCITY, PITCH, NUDGE (the MIDI FX), CHANNELS, ROUTE, PROGRAM and MODULAR. MENU > MIDI SETUP opens DEVICES, MIDI OUT, MIDI IN, CLOCK, AUDIO CLK, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW, CROW IN, CROW II and TUNER. EDIT opens VOICE (POLY or MONO, PRIO, ALLOC, MUTE). SAVE opens PROJECT; hold SAVE to quick-save. The sound and effect pages are gone.
 - Where a sound's name was, a track shows its MIDI channel (CH 3, or OFF); HOME shows what plays each track (STEP, TURING ..).
 - NOTES OUT (MIDI SETUP > CLOCK) is ALL: the sequencer's notes go out, not only the keys.
 
@@ -167,7 +167,9 @@ the steps, what you expected and what happened).
 - MIDI SETUP > CROW II (after CROW IN): KNOB 1 TO sends the selected track's notes to Just Friends or W/ on crow's ii bus. JF: Just Friends as a six-voice polysynth (chords included, the oldest note stolen); JF 1 to JF 6: one voice, so each track can have its own. W/: W/'s synth mode, four voices; W/ 1 to W/ 4: one voice.
 - KNOB 2 NOTES, every track's: HELD (a note sounds until its note-off; Just Friends' MODE switch on SUSTAIN) or PLUCK (no note-offs; JF on TRANSIENT, W/ in its attack-release mode). Velocity sets the level; C3 is 0 V, with the track's TRANSPOSE. STOP and MIDI PANIC let every voice go.
 - Mods onto Just Friends and W/: on MODS, under PROJECT, JF RUN (RUN mode goes on while a mod goes there) and W/CURVE, W/RAMP, W/FM, W/FMENV, W/LPG and W/SYMM, -5 to 5 V. ENERGY, SECTION or an LFO can now move the module's sound as well as its notes.
+- More TO choices: JF UNI (each note on all six JF voices at once: one fat voice), W/ UNI (the same on W/'s four), and JF KIT (JF as six drums, synth mode off: a drum track's or ATLAS's lanes 1 to 6, or C3 to F3 on another track, ping IDENTITY to 6N at the velocity; JF's own knobs set the pitch and sound). While a track is on JF KIT, tracks on JF send nothing.
 - A project with one of these mods loses all its mods on an older beta, Tessera Synth or Cosmati. Older betas send nothing over CROW II.
+- Please tell us: does JF KIT's velocity come through as you'd expect from ATLAS's accents, and does switching JF KIT off bring JF's synth tracks back cleanly?
 
 ## New in tm18: crow follows the form
 - CROW's CLOCK has 1/2, BAR and the triplets 1/4T, 1/8T and 1/16T, and every division now counts from the bar lines, so a modular stays in phase with the bar after a jump.
@@ -179,6 +181,16 @@ the steps, what you expected and what happened).
 
 ## Also new in tm18
 - ATLAS's genre banks take 30 KB less of the flash (packed, unpacked at start): room for what you ask for next. They should play exactly as before.
+
+## New in tm18: crow routing in one turn
+- MIDI SETUP > CROW, hold OCT- and turn KNOB 1 (SET): 2 VOICE sets out 1 PITCH and out 2 GATE from the selected track, out 3 PITCH and out 4 GATE from the next; 2V ENV the same with ENV for GATE; 4 GATE four gates from the selected track and the next three; CLK RST out 1 CLOCK 1/16, out 2 RESET, out 3 CLOCK 1/4, out 4 CLOCK 1/8.
+- Only MODE and FROM change (SLEW, RANGE and TRANSPOSE stay). Turn back to -- and the outputs are as they were; let OCT- go to keep the choice. RANGE, TRANSPOSE and REF stay on KNOBs 2 to 4.
+
+## New in tm18: TUNER and AUTO tune for crow
+- MIDI SETUP > TUNER (after CROW II): patch an oscillator's output into crow's input 1. The page shows its note, the cents off on a needle (a block in the middle within 3 cents) and its Hz, at MENU's A4 and the project's TUNE. Input 1 is the tuner's only while TUNER is open; leave it and input 1 does what CROW IN says again.
+- AUTO: KNOB 1 (OUT) picks a PITCH output, patched to that oscillator's 1 V/oct. Turn KNOB 2 right: crow plays 0, 1 and 2 V, listens, and sets the output's TRIM and STRETCH so its notes land in tune (in the oscillator's own octave), then checks the REF note and two octaves up. About 8 seconds; the page shows BEFORE and AFTER, the worst cents off. KNOB 2 left stops it; stopped, it clears the output's tuning.
+- No steady signal: NO SIGNAL ON IN 1, UNSTEADY or CHECK THE PATCH, and the old tuning stays. TRIM and STRETCH (KNOBs 3 and 4) can also be turned by hand; both are saved with the project. An older beta plays the outputs untuned.
+- Please tell us: does TUNER read the same as a hardware tuner, low notes (around 55 Hz) and high (around 880 Hz)? How close is AFTER, and does it stay in tune over a few octaves? This is the first time it meets a real crow.
 
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
@@ -214,4 +226,3 @@ the steps, what you expected and what happened).
 - SCENES: store two scenes, crossfade them by hand and with XFADE as a mod; MODULAR's accent and slide CCs into a MIDI-to-CV module, TRIG and HELD gates, FINE against another oscillator.
 - Dub mutes (tm17): in a FORM with sections A, B and C, take the kick and snare out of B on ENTRIES (OCT- held, white keys 10 then 1 and 2) and check they drop and come back exactly on the section lines; THROW on and the last hit echoes.
 - Bar moves (tm17): GLO > MOVES, take a bass out for the last bar of a section; then try DRAW with each STYLE (DUB, TECHNO, HOUSE, HIP-HOP, DNB) and tell us which ones sound right and which don't.
-- Known: a negative NUDGE on a lane with its own LEN or DIV plays on time.
