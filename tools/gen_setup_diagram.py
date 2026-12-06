@@ -314,11 +314,19 @@ def laptop(d, x, y, w, h):
 
 
 def norns_box(d, x, y, w, h):
-    d.rounded_rectangle((x, y, x + w, y + h), 22, outline=LINE, width=5)
-    d.rounded_rectangle((x + 40, y + 50, x + w - 40, y + h // 2 + 20), 8, outline=DIM, width=3)
-    for i in range(3):
-        cx = x + w * (i + 1) // 4
-        d.ellipse((cx - 24, y + h - 100, cx + 24, y + h - 52), outline=LINE, width=4)
+    """monome norns from above (Theo's drawing): K1 and E1 upper left, the screen lower left, E2 and E3 at the right
+    with K2 and K3 below them"""
+    d.rounded_rectangle((x, y, x + w, y + h), 14, outline=LINE, width=5)
+    X = lambda f: x + w * f                             # noqa: E731
+    Y = lambda f: y + h * f                             # noqa: E731
+    d.rounded_rectangle((X(0.07), Y(0.57), X(0.51), Y(0.90)), 4, outline=LINE, width=4)    # the screen
+    for fx, fy, enc in ((0.11, 0.41, False), (0.22, 0.41, True), (0.69, 0.66, True), (0.85, 0.66, True),
+                        (0.60, 0.87, False), (0.77, 0.87, False)):     # K1 E1 E2 E3 K2 K3
+        r = w * (0.045 if enc else 0.034)
+        d.ellipse((X(fx) - r, Y(fy) - r, X(fx) + r, Y(fy) + r), outline=LINE, width=4)
+        if enc:
+            r *= 0.7
+            d.ellipse((X(fx) - r, Y(fy) - r, X(fx) + r, Y(fy) + r), outline=LINE, width=3)
 
 
 def main():
@@ -421,7 +429,7 @@ def main():
     label(d, tx, by, "TWO HOSTS: NO LINK", 5, BAD, centre=False)
     s2w, s2h = fm1(im, tx, by + 110, 0.30)
     label(d, tx + s2w // 2, by + 110 + s2h + 20, "USB HOST ON", 3, DIMTXT)
-    nx, nw, nh = tx + s2w + 170, 240, 190
+    nx, nw, nh = tx + s2w + 170, 280, 178
     norns_box(d, nx, by + 110, nw, nh)
     label(d, nx + nw // 2, by + 110 + nh + 20, "NORNS, COMPUTER", 3, DIMTXT)
     mid = (tx + s2w + nx) // 2, by + 110 + s2h // 2
