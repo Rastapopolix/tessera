@@ -139,7 +139,8 @@ static const char *const TX_N_RTCH[] = {"OFF", "1", "2", "3", "4", "5", "6", "7"
                                         "14", "15", "16"};
 static const char *const TX_N_CRMODE[] = {"OFF", "PITCH", "GATE", "TRIG", "ENV", "LFO", "MOD", "CLOCK", "RESET"};
 static const char *const TX_N_CRRANGE[] = {"AUTO", "5V BI", "0-10V", "0-5V"};   /* (tessera.h CR_R_*) */
-static const char *const TX_N_CRIN[] = {"OFF", "CV", "GATE", "CLOCK"};          /* (CR_IN_*) */
+static const char *const TX_N_CRIN[] = {"OFF", "CV", "GATE", "CLOCK", "NOTE T1", "NOTE T2", "NOTE T3", "NOTE T4",
+                                         "NOTE T5", "NOTE T6", "NOTE T7", "NOTE T8"};   /* (CR_IN_*) */
 static const char *const TX_N_II[] = {"OFF", "JF", "JF 1", "JF 2", "JF 3", "JF 4", "JF 5", "JF 6", "W/", "W/ 1", "W/ 2",
                                       "W/ 3", "W/ 4"};                         /* (II_*) */
 static const char *const TX_N_IINOTES[] = {"HELD", "PLUCK"};
@@ -1405,7 +1406,10 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_CR_IN1, "CROW INPUT 1", "What crow's input 1 does. CV: its voltage, 50 times a second, as the mod source CROW "
                                   "1 (-5 to 5 V). GATE: 1 while it is above 1 V (into a track's CLOCK mod, each gate steps "
                                   "the track). CLOCK: each rising edge a MIDI clock pulse from crow (MENU's clock in "
-                                  "follows it at its PPQN: 4 for sixteenths). OFF: none. MIDI SETUP > CROW IN."),
+                                  "follows it at its PPQN: 4 for sixteenths). NOTE T1 to T8: its voltage as notes on the "
+                                  "track, 1 V an octave (crow's REF NOTE at 0 V), as a MIDI keyboard plays it (its "
+                                  "QUANT, its chord): with the other input on GATE, the note at each gate, held while "
+                                  "the gate is high; else each new note, until the next. OFF: none. MIDI SETUP > CROW IN."),
     X_(TX_CR_IN2, "CROW INPUT 2", "As INPUT 1, for crow's input 2 (the mod source CROW 2). MIDI SETUP > CROW IN."),
     X_(TX_DX_IN, "EXTRA PAD IN", "On a drum or ATLAS track, an extra pad X1 to X4 (SEQ > LANE, white keys 1 to 4): the "
                                  "note in the steps it catches, beside the 8 lanes (a crash, another pad recorded from "

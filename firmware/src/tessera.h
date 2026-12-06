@@ -224,7 +224,8 @@ typedef struct {
 #define TESS_CR_OUTS 4u
 enum { CR_OFF, CR_PITCH, CR_GATE, CR_TRIG, CR_ENV, CR_LFO, CR_MOD, CR_CLOCK, CR_RESET, CR_MODES };   /* (saved: append) */
 enum { CR_R_AUTO, CR_R_BI5, CR_R_UNI10, CR_R_UNI5, CR_RANGES };
-enum { CR_IN_OFF, CR_IN_STREAM, CR_IN_GATE, CR_IN_CLOCK, CR_INS };
+enum { CR_IN_OFF, CR_IN_STREAM, CR_IN_GATE, CR_IN_CLOCK, CR_IN_NOTE, CR_INS = CR_IN_NOTE + 8 };   /* (NOTE T1..T8;
+                                                         * saved: append; older firmware reads past CLOCK as OFF) */
 typedef struct {
     uint8_t mode;         /* CR_*: what the output plays */
     uint8_t src;          /* PITCH .. LFO: the track 0..7; MOD: the mod 0..31; CLOCK: 1/4 1/8 1/16 1/32 PPQN */

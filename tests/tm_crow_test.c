@@ -216,6 +216,45 @@ static void env(void)
     trk_note_off(&trk[0], 60); trk_note_off(&trk[0], 64); blocks(2, 1);
 }
 
+/* 8b: CROW IN NOTE: a CV as T2's notes (seen here on crow's own PITCH and GATE from T2): each new note; with the other
+ * input on GATE, the note at each gate, ~5 ms on (the CV may come after its gate), held while the gate is high */
+static void cv_notes(void)
+{
+#define SAY(x) crow_in((const uint8_t *)(x), (uint32_t)strlen(x))
+    uint32_t b;
+    reset();
+    tessera.crow.in[0] = CR_IN_NOTE + 1u;
+    tessera.crow.o[0] = (tess_crout_t){CR_PITCH, 1, 0, 0, 0};
+    tessera.crow.o[1] = (tess_crout_t){CR_GATE, 1, 0, 0, 0};
+    blocks(4, 1);
+    CHECK(has("input[1].mode('scale',{0,1,2,3,4,5,6,7,8,9,10,11})\n"), "NOTE T2: crow's scale mode, chromatic (%s)", txt);
+    clear();
+    SAY("^^scale(1,{index=7,octave=1,note=7,volts=1.5833333333333})\n\r"); blocks(2, 1);
+    CHECK(has("output[1].volts=1.583\n") && has("output[2].volts=5\n"), "  1.58 V: G4 on T2 (PITCH, GATE) (%s)", txt);
+    clear();
+    SAY("^^scale(1,{index=0,octave=-1,note=0,volts=-1})\n\r"); blocks(2, 1);
+    CHECK(has("output[1].volts=-1\n") && !has("output[2].volts=0"), "  -1 V: C3, the gate held over (legato) (%s)", txt);
+    tessera.crow.in[1] = CR_IN_GATE; blocks(4, 1); clear();
+    CHECK(1, "  IN 2 GATE:");
+    SAY("^^scale(1,{index=0,octave=1,note=0,volts=1})\n\r"); blocks(4, 1);
+    CHECK(!has("output[1].volts=1\n") && !has("output[2].volts=5"), "    a new CV alone plays nothing (%s)", txt);
+    SAY("^^change(2,1)\n\r");
+    for (b = 0; b < 30u && !has("output[2].volts=5"); b++) blocks(1, 1);
+    CHECK(has("output[1].volts=1\n") && b >= 5u && b <= 9u, "    a gate: the CV's note, %u blocks on (%s)", b, txt);
+    clear(); blocks(30, 1);
+    CHECK(!has("output[2].volts=0"), "    held while the gate is high");
+    SAY("^^change(2,0)\n\r"); blocks(2, 1);
+    CHECK(has("output[2].volts=0\n"), "    the gate's fall ends it (%s)", txt);
+    clear();
+    SAY("^^change(2,1)\n\r"); blocks(2, 1);
+    SAY("^^scale(1,{index=0,octave=2,note=0,volts=2})\n\r"); blocks(10, 1);
+    CHECK(has("output[1].volts=2\n") && !has("output[1].volts=1\n"), "    the CV 1.5 ms after its gate: still that note (%s)", txt);
+    tessera.crow.in[0] = CR_IN_OFF; blocks(3, 1);
+    CHECK(has("output[2].volts=0\n") && has("input[1].mode('none')"), "  IN 1 OFF: its note ends (%s)", txt);
+    tessera.crow.in[1] = CR_IN_OFF; blocks(2, 1);
+#undef SAY
+}
+
 /* 5: crow slow (the queue full): the gate's off is kept, and goes once there is room */
 static void full(void)
 {
@@ -547,6 +586,7 @@ int main(void)
     stop();
     clocks();
     inputs();
+    cv_notes();
     ii_jf();
     ii_ws();
     saved();

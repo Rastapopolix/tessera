@@ -17,8 +17,9 @@
  * note still held: a note after silence jumps. PITCH, GATE, TRIG and ENV go out the track's NUDGE late, as its MIDI
  * notes (midi_out.c mo_lead); CLOCK and RESET as the clock out (mo_delay); LFO and MOD as they are now (not nudged).
  * FX > CROW IN: each input OFF, STREAM (a value 50 times a second: the mod source CROW 1 / 2, -5..5 V as -1..1), GATE
- * (its level, both edges: the source 1 while above 1 V; into a track's CLOCK mod it steps the track) or CLOCK (each
- * rising edge a MIDI clock pulse from crow's device: MENU's clock in follows it at its PPQN; 4 for sixteenths).
+ * (its level, both edges: the source 1 while above 1 V; into a track's CLOCK mod it steps the track), CLOCK (each
+ * rising edge a MIDI clock pulse from crow's device: MENU's clock in follows it at its PPQN; 4 for sixteenths) or
+ * NOTE T1..T8 (crow's scale mode: its voltage as the track's notes, below, cr_notes).
  *
  * MIDI SETUP > CROW II: each track's notes to Just Friends or W/ synth on crow's ii bus (below, ii_note).
  *
@@ -57,7 +58,12 @@ static struct {
     uint16_t blk;
     volatile int16_t in_mv[2];                          /* crow's inputs: STREAM's value, mV */
     volatile uint8_t in_hi[2];                          /* GATE's level */
-    char ln[40];                                        /* crow's line coming in */
+    volatile int16_t in_nt[2];                          /* NOTE: crow's latest note, semitones from 0 V */
+    volatile uint8_t in_seq[2], in_rise[2];             /* (a new note, a gate's rising edge: counted for crow_tick) */
+    uint8_t nt_seq[2], nt_rise[2], nt_pend[2], nt_tr[2], nt_n[2];   /* (cr_notes: what it saw, a note owed in n blocks,
+                                                         * the track and the notes playing) */
+    uint8_t nt_on[2][CHORD_MAX];
+    char ln[72];                                        /* crow's line coming in (^^scale's up to ~64) */
     uint8_t lnn;
 } cr TM_POOL;
 
@@ -409,13 +415,63 @@ static int cr_conf_out(uint32_t o)
 }
 static int cr_conf_in(uint32_t i)
 {
-    static const char *const MODE[CR_INS] = {"'none'", "'stream',0.02", "'change',1,0.1,'both'", "'change',1,0.1,'rising'"};
-    char b[48], *d = cr_s(b, "input[");
+    static const char *const MODE[CR_IN_NOTE + 1] = {"'none'", "'stream',0.02", "'change',1,0.1,'both'",
+                                                     "'change',1,0.1,'rising'", "'scale',{0,1,2,3,4,5,6,7,8,9,10,11}"};
+    uint32_t m = tessera.crow.in[i] % CR_INS;
+    char b[64], *d = cr_s(b, "input[");
     *d++ = (char)('1' + i);
-    d = cr_s(cr_s(cr_s(d, "].mode("), MODE[tessera.crow.in[i] % CR_INS]), ")");
+    d = cr_s(cr_s(cr_s(d, "].mode("), MODE[m < CR_IN_NOTE ? m : CR_IN_NOTE]), ")");
     cr.in_mv[i] = 0;
     cr.in_hi[i] = 0;
     return cr_line(b, d);
+}
+
+/* CROW IN NOTE T1..T8: a CV in as the track's notes (cr_parse's ^^scale, chromatic), played as a MIDI keyboard on it
+ * plays (seq.c midi_map with the track's QUANT, chord_build, input_on / input_off, MIDI OUT's midi_out_key). With the
+ * other input on GATE, its rising edge plays the latest note CR_NT_WAIT blocks on (a module's CV and gate change
+ * together, and crow may say them in either order), its fall ends it; else each new note plays, the last ending */
+#define CR_NT_WAIT 7u                                   /* (~5 ms) */
+static void cr_nt_off(uint32_t i)
+{
+    track_t *t = &trk[cr.nt_tr[i] % NTRK];
+    for (uint32_t j = 0; j < cr.nt_n[i]; j++)
+        if (!midi_local_held(t, cr.nt_on[i][j])) input_off(t, cr.nt_on[i][j]), midi_out_key(t, cr.nt_on[i][j], 0);
+    cr.nt_n[i] = 0;
+}
+static void cr_nt_on(uint32_t i, uint32_t k)
+{
+    track_t *t = &trk[k % NTRK];
+    int32_t n = 60 + tessera.crow.ref + cr.in_nt[i];
+    uint32_t m, j;
+    cr_nt_off(i);
+    if (n < 0 || n > 127 || (m = midi_map(t, (uint32_t)n)) == KB_SILENT) return;
+    cr.nt_tr[i] = (uint8_t)k;
+    cr.nt_n[i] = (uint8_t)chord_build(t, m, cr.nt_on[i]);
+    for (j = 0; j < cr.nt_n[i]; j++)
+        if (!midi_local_held(t, cr.nt_on[i][j]) && !midi_note_held(t, cr.nt_on[i][j]))
+            input_on(t, cr.nt_on[i][j], 100), midi_out_key(t, cr.nt_on[i][j], 100);
+}
+static void cr_notes(void)
+{
+    for (uint32_t i = 0; i < 2u; i++) {
+        uint32_t k = tessera.crow.in[i];
+        uint8_t sq = cr.in_seq[i], ri = cr.in_rise[i ^ 1u];
+        if (k < CR_IN_NOTE || k >= CR_INS || (cr.nt_n[i] && cr.nt_tr[i] != k - CR_IN_NOTE)) {
+            if (cr.nt_n[i]) cr_nt_off(i);               /* (not NOTE, or another track now) */
+            cr.nt_pend[i] = 0;
+            if (k < CR_IN_NOTE || k >= CR_INS) { cr.nt_seq[i] = sq, cr.nt_rise[i] = ri; continue; }
+        }
+        k -= CR_IN_NOTE;
+        if (tessera.crow.in[i ^ 1u] == CR_IN_GATE) {    /* (the note at each gate) */
+            cr.nt_seq[i] = sq;
+            if (ri != cr.nt_rise[i]) cr.nt_rise[i] = ri, cr.nt_pend[i] = CR_NT_WAIT;
+            if (cr.nt_pend[i]) { if (!--cr.nt_pend[i]) cr_nt_on(i, k); }
+            else if (cr.nt_n[i] && !cr.in_hi[i ^ 1u]) cr_nt_off(i);
+        } else {                                        /* (each new note) */
+            cr.nt_rise[i] = ri, cr.nt_pend[i] = 0;
+            if (sq != cr.nt_seq[i]) cr.nt_seq[i] = sq, cr_nt_on(i, k);
+        }
+    }
 }
 
 /* each audio block (tm_mod_tick): crow's settings when they changed, then each output's values due */
@@ -425,6 +481,8 @@ static void crow_tick(void)
     const tess_crow_t *s = &tessera.crow;
     cr.blk++;
     if (!uh_crow) {                                     /* (no crow: when one comes, everything again) */
+        if (cr.nt_n[0]) cr_nt_off(0);                   /* (its notes end) */
+        if (cr.nt_n[1]) cr_nt_off(1);
         cr.live = 0;
         cr.stop = 0;
         memset(&ii, 0, sizeof ii);                      /* (ii: modes asked again, voices free) */
@@ -444,6 +502,7 @@ static void crow_tick(void)
             cr.was.o[o] = s->o[o];                      /* (FROM, RANGE, TRANSPOSE: in the values, no line) */
     for (o = 0; o < 2u; o++)
         if (s->in[o] != cr.was.in[o] && cr_conf_in(o)) cr.was.in[o] = s->in[o];
+    cr_notes();
     if (cr.stop) {                                      /* STOP / PANIC: the gates low, what waits dropped */
         cr.stop = 0;
         for (o = 0; o < TESS_CR_OUTS; o++)
@@ -533,15 +592,32 @@ static int32_t cr_num(const char *p)                    /* "-0.12345678", "3", "
     if (*p == 'e' || *p == 'E') v = p[1] == '-' ? 0 : 99000;   /* (tiny, or huge) */
     return neg ? -v : v;
 }
-static void cr_parse(const char *l)                     /* one of crow's lines: ^^stream(n,v), ^^change(n,s) */
+static const char *cr_after(const char *l, const char *k)   /* l just past k's first time in it (0: not in it) */
+{
+    for (; *l; l++) {
+        uint32_t i = 0;
+        while (k[i] && l[i] == k[i]) i++;
+        if (!k[i]) return l + i;
+    }
+    return 0;
+}
+/* one of crow's lines: ^^stream(n,v), ^^change(n,s), ^^scale(n,{index=i,octave=o,note=s,volts=v}) */
+static void cr_parse(const char *l)
 {
     uint32_t i, ch, st = l[2] == 's';
     static const char *const W[2] = {"^^change(", "^^stream("};
+    const char *o = cr_after(l, ",octave="), *n = cr_after(l, ",note=");
+    if (l[0] == '^' && l[1] == '^' && l[2] == 's' && l[3] == 'c' && o && n && (ch = (uint32_t)(l[8] - '1')) < 2u) {
+        cr.in_nt[ch] = (int16_t)clamp(cr_num(o) / 1000 * 12 + cr_num(n) / 1000, -127, 127);   /* (chromatic) */
+        cr.in_seq[ch]++;
+        return;
+    }
     for (i = 0; W[st][i]; i++) if (l[i] != W[st][i]) return;
     ch = (uint32_t)(l[i] - '1');
     if (ch > 1u || l[i + 1] != ',') return;
     if (st) { cr.in_mv[ch] = (int16_t)clamp(cr_num(l + i + 2), -10000, 10000); return; }
     st = l[i + 2] == '1';
+    if (st && !cr.in_hi[ch]) cr.in_rise[ch]++;          /* (a gate's rising edge: NOTE on the other input) */
     if (tessera.crow.in[ch] != CR_IN_CLOCK) cr.in_hi[ch] = (uint8_t)st;   /* (GATE: both edges come) */
     else if (st && uh_crow)                             /* (CLOCK: crow says only the rising ones, each a pulse) */
         midi_enqueue(0x0Fu | 0xF8u << 8 | (uint32_t)uh_crow << 4, 1u);   /* (a clock pulse from crow's device) */
