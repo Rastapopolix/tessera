@@ -314,5 +314,6 @@
         "Bar moves (tm17): GLO > MOVES, take a bass out for the last bar of a section; then try DRAW with each STYLE (DUB, TECHNO, HOUSE, HIP-HOP, DNB) and tell us which ones sound right and which don't."
       ]
     ]
-  ]
+  ],
+  "editor": "../editor-midi/"
 }
