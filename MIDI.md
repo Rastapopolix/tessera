@@ -346,6 +346,11 @@ again. Opening TUNER takes crow over, as setting an output does (crow's own scri
   that the oscillator is not being modulated.
 - TRIM and STRETCH can also be turned by hand (KNOBs 3 and 4) and are saved with the project. An older Tessera MIDI
   build plays the outputs untuned.
+- crow smooths what it hears, so its own reading takes about half a second to settle on a new note; TUNER shows
+  where it is heading, so the needle lands in about 0.2 s. While TUNER is open, outputs on LFO, ENV or MOD send a
+  quarter as often, to leave crow time to listen.
+- **CROW BUSY**: crow fell behind (its event queue was full), so readings come late. Set outputs you don't need
+  for now to OFF while you tune.
 - crow 3 or later; crow can measure a frequency on input 1 only.
 
 ### crow and older firmware

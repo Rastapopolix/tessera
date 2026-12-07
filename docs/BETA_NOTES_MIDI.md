@@ -192,6 +192,11 @@ the steps, what you expected and what happened).
 - No steady signal: NO SIGNAL ON IN 1, UNSTEADY or CHECK THE PATCH, and the old tuning stays. TRIM and STRETCH (KNOBs 3 and 4) can also be turned by hand; both are saved with the project. An older beta plays the outputs untuned.
 - Please tell us: does TUNER read the same as a hardware tuner, low notes (around 55 Hz) and high (around 880 Hz)? How close is AFTER, and does it stay in tune over a few octaves? This is the first time it meets a real crow.
 
+## New in tm19: a quicker TUNER
+- TUNER's needle follows a new note in about 0.2 s: crow smooths its own reading over about half a second, and TUNER now shows where that reading is heading.
+- While TUNER is open, crow outputs on LFO, ENV or MOD send a quarter as often, so crow has time to listen.
+- CROW BUSY under the needle: crow fell behind and its readings come late. Please tell us if you see it, and what your CROW outputs were set to; and whether TUNER still lags by seconds.
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
