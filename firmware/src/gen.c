@@ -142,14 +142,14 @@ static uint32_t gen_cs_planet(const gen_constel_t *g, uint32_t c)
     static const uint16_t PER[5] = {64, 96, 128, 192, 256};
     uint32_t h = g->planet ? gen_cs_planet_of(g->sky) : 0u;
     if (!h || (c != ~0u && (c + (h >> 8 & 255u)) % PER[(h >> 2 & 7u) % 5u])) return 0;
-    return ((h >> 16) & 7u) + 1u | ((h >> 20 & 15u) % 3u) << 4;
+    return (((h >> 16) & 7u) + 1u) | ((h >> 20 & 15u) % 3u) << 4;
 }
 /* the flyby's note n (0..3) from the planet pl (gen_cs_planet's): a star's code. Its chord on its row, in the scale:
  * UP root third fifth octave, DOWN the other way, ROUND up and back; louder each, the last twice as long */
 static uint32_t gen_cs_figure(uint32_t pl, uint32_t n)
 {
     static const uint8_t FIG[3][4] = {{0, 2, 4, 7}, {7, 4, 2, 0}, {0, 4, 7, 4}};
-    return (pl & 15u) + FIG[(pl >> 4) % 3u][n & 3u] | (n & 3u) << 4 | (n >= 3u ? 3u : 1u) << 6;
+    return ((pl & 15u) + FIG[(pl >> 4) % 3u][n & 3u]) | (n & 3u) << 4 | (n >= 3u ? 3u : 1u) << 6;
 }
 #define GEN_CS_PL(g, c) gen_cs_planet(g, c)
 #else
@@ -725,7 +725,7 @@ static void gen_constel_tick(gen_constel_t *g, const gen_clock_t *clk, uint32_t 
         g->fly &= 7u;
         if (g->fly) {
             st = gen_cs_figure(gen_cs_planet(g, ~0u), 4u - g->fly);
-            g->fly = (uint8_t)(g->fly - 1u | 8u);
+            g->fly = (uint8_t)((g->fly - 1u) | 8u);
         }
     }
 #endif
