@@ -136,7 +136,7 @@ the steps, what you expected and what happened).
 - KNOB 2 RIGHT: RESET (a pulse on PLAY, for a reset input), CLOCK (the same pulses as the left) or OFF.
 - KNOB 3 WIDTH: each pulse 1 to 20 ms. KNOB 4 INV: the pulses negative, for an input that reacts to the other edge.
 - Turn the FM-1's volume all the way up. Its output is made for headphones, so some modular inputs may not see the pulses: tell us which work and which don't.
-- Not saved yet: AUDIO CLK is OFF each time the FM-1 starts.
+- Kept on the FM-1 since tm19 (before: OFF at each start).
 
 ## Also new in tm16
 - Device names keep the model: an Analog Rytm shows as RYTM (not ANALOG R), an Analog Four MKII as FOUR.
@@ -215,6 +215,10 @@ the steps, what you expected and what happened).
 - MENU > MIDI SETUP > AUDIO CLK's RATE, RIGHT, WIDTH and INV are kept on the FM-1 (for every project) and come back at power-on, like CLOCK's settings.
 - RIGHT's RESET is a pulse on PLAY, not a gate: on a modular clock like Pamela's, set its input to RESET, not RUN.
 
+## New in tm19: its own web editor
+- The installer's Tessera MIDI choice links Tessera MIDI's own editor. Use it with Tessera MIDI: Projects tab, Device templates, to send your templates to the FM-1.
+- With Tessera MIDI connected, the editor's Sound tab reads Track, and the synth's demo sounds are hidden.
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
@@ -248,4 +252,5 @@ the steps, what you expected and what happened).
 - MASTER KNOB > USB VOL with an iPad or Mac playing through the FM-1: no jump at power-on, the level kept after a power cycle; MASTER KNOB > XFADE between two scenes.
 - SCENES: store two scenes, crossfade them by hand and with XFADE as a mod; MODULAR's accent and slide CCs into a MIDI-to-CV module, TRIG and HELD gates, FINE against another oscillator.
 - Dub mutes (tm17): in a FORM with sections A, B and C, take the kick and snare out of B on ENTRIES (OCT- held, white keys 10 then 1 and 2) and check they drop and come back exactly on the section lines; THROW on and the last hit echoes.
+- tm19: the TUNER with an oscillator into crow's input 1 (how fast the needle settles, and whether CROW BUSY shows); a device template on a track, its names on HOME and MODS; AUDIO CLK after a power cycle; PLANET ON in CONSTELLATION.
 - Bar moves (tm17): GLO > MOVES, take a bass out for the last bar of a section; then try DRAW with each STYLE (DUB, TECHNO, HOUSE, HIP-HOP, DNB) and tell us which ones sound right and which don't.
