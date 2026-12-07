@@ -5823,17 +5823,21 @@ static void mo_scales(uint32_t scale, uint32_t total, uint32_t rank, uint32_t fa
                 char l[12];
                 for (k = cut; n > 10u && k > 3u; k--)  /* (at a space or after a hyphen that fits) */
                     if (b[k] == ' ' || b[k - 1u] == '-') { cut = k; break; }
+                int32_t y = n > 10u ? 36 : 41;          /* (a name in one line: it and the count centred, as far
+                                                         * apart as a two-line name's second line and its count) */
                 mo_fill(48, 33, 68, 33, MO_INK);
                 mo_cut(l, b, cut);
-                mo_text(l, 51, 36, MO_BG);
+                mo_text(l, 51, y, MO_BG);
                 while (b[cut] == ' ') cut++;
-                mo_cut(l, b + cut, 10);
-                mo_text(l, 51, 45, MO_BG);
+                if (n > 10u) {
+                    mo_cut(l, b + cut, 10);
+                    mo_text(l, 51, y += 9, MO_BG);
+                }
                 if (scale_pick_fav(id))
-                    mo_text("*", 110, 36, MO_BG);
+                    mo_text("*", 110, n > 10u ? 36 : y, MO_BG);
                 fmt_int(b, (int32_t)scale_pick_degrees(id));
                 str_cpy(b + str_len(b), scale_pick_nonoct(id) ? " NON-OCT" : " NOTES", 10);
-                mo_text(b, 51, 56, MO_BG);
+                mo_text(b, 51, y + 11, MO_BG);
             } else {
                 b[11] = 0;
                 mo_text(b, 50, d < 0 ? 36 + d * 11 : 59 + d * 11, d == -1 || d == 1 ? MO_INK : MO_DIM);
