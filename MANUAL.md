@@ -1099,9 +1099,10 @@ The grid's columns can turn between the rows, so notes travel from track to trac
 | 3 | **LEN** (1–16) | The loop's length. |
 | 4 | **FILL** | OFF: the steps between stars rest. ARP: the last four stars again, low to high and softer. |
 | GEN sheet | **Size** (0–7) | How many rows either side of the crosshair a star still plays in. |
+| GEN sheet | **Planet** (Tessera MIDI) | ON: one sky in four has a planet, a ringed disc low in the sky, coming round at the same bars every time (every 4 to 16 bars at 1/16). Caught as a star is, it plays its chord in the scale over four steps (up, down or up and back), louder each, into the loop, while the sky's stars wait. NONE: this sky has none (ROLL for another). Off by default. |
 
 - **AUTO** steers the ship for you: OFF follows Y, 1 to 9 is a wander of its own (faster further up), and SEEK flies
-  to the next star. It has no knob: set it with a mod to **C AUTO** (a cord with no source is a fixed value; see
+  to the next star (or the planet). It has no knob: set it with a mod to **C AUTO** (a cord with no source is a fixed value; see
   [MODS](#mods-the-modulation-cords)).
 - **Colours:** in the MOSAIC, SUNSET, OCEAN and NEON palettes the sky takes all four colours. Each star has the colour
   of its size, the constellation and the crosshair have colours of their own, and the ship is white.
