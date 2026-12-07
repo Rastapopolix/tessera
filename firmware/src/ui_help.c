@@ -200,7 +200,7 @@ static const help_t HELP_PAGE[HP_ALL] = {
                               "name). Saved with the FM-1's settings."),
     H_(HP_AC_RATE, "AUDIO CLOCK", "Clock pulses on the headphone jack's left while playing: OFF, 1/4 (a pulse a beat), "
                                   "PO (two a beat: a Pocket Operator's or a Volca's SYNC IN), 1/16 or 24 (24 a beat). "
-                                  "Turn the FM-1's volume up. A test: not saved."),
+                                  "Turn the FM-1's volume up. Kept on the FM-1, for every project."),
     H_(HP_AC_RIGHT, "AUDIO CLOCK RIGHT", "The headphone jack's right: RESET a pulse on PLAY, CLOCK the same pulses as "
                                          "the left, OFF nothing."),
     H_(HP_AC_WIDTH, "AUDIO CLOCK WIDTH", "How long each pulse lasts, 1 to 20 ms. Longer for an input that misses short "

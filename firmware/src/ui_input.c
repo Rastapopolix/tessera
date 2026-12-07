@@ -1243,6 +1243,7 @@ static void edit_param(uint32_t slot, int32_t steps)
     }
     if (tm_aclk_page()) {                           /* AUDIO CLK: KNOB k row k, a step a detent (midi_out.c) */
         ac_knob(slot, steps);
+        if (steps) settings_save();                 /* (the device's: settings_persist.c ACLK_TAG; written when stopped) */
         ui.force = 1;
         return;
     }

@@ -211,6 +211,10 @@ the steps, what you expected and what happened).
 ## New in tm19: device template names on HOME
 - With a device template on the track (FX > PROGRAM, DEVICE), a HOME knob on one of its CCs shows the control's name (CUTOFF in place of CC74), on HOME and on EDIT > HOME KNOBS.
 
+## New in tm19: AUDIO CLK is kept
+- MENU > MIDI SETUP > AUDIO CLK's RATE, RIGHT, WIDTH and INV are kept on the FM-1 (for every project) and come back at power-on, like CLOCK's settings.
+- RIGHT's RESET is a pulse on PLAY, not a gate: on a modular clock like Pamela's, set its input to RESET, not RUN.
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
