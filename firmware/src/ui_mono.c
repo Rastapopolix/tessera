@@ -1460,15 +1460,25 @@ static void mo_pic_quad(uint32_t tr)
         mo_textc(e, cx + 1, 101, c);
         if (sel) mo_hl(x, 57, 16, MO_INK);
     }
+#if TESSERA_TRACKS > 4                                  /* (8 tracks: the selected track's four, T1..T4 or T5..T8, as
+                                                         * HOME's banks; all eight do not fit over the footer) */
+    for (r = tr & ~3u; r < (tr & ~3u) + 4u && r < TESSERA_TRACKS; r++) {
+        const gen_quad_t *q = tessera_quad(r);
+        int on = tessera.mode[r] == TESS_ENG_QUAD;
+        int32_t y = 59 + (int32_t)(r & 3u) * 10;
+#define MO_QL_DX 2                                      /* (eight LINK dots under the RANGE: 2 apart) */
+#else
     for (r = 0; r < TESSERA_TRACKS; r++) {
         const gen_quad_t *q = tessera_quad(r);
         int on = tessera.mode[r] == TESS_ENG_QUAD;
         int32_t y = 59 + (int32_t)r * 10;
+#define MO_QL_DX 4
+#endif
         uint16_t c = on ? MO_TRK(r) : mo_tdim(r);
         char lb[3] = {'T', (char)('1' + r), 0};
 #if TESS_HAS_POINTER
         if (!cv_under) {                                /* (zones: a row, its track picked) */
-            if (!r)
+            if (r == (TESSERA_TRACKS > 4 ? (tr & ~3u) : 0u))
                 uz_begin(UZ_G_PIC);
             uz_add(UZ_G_PIC, UZ_TRACK, 0, y - 1, 120, 10, -1, -1, (int32_t)r, lb, "");
         }
@@ -1488,7 +1498,7 @@ static void mo_pic_quad(uint32_t tr)
         if (q->range == GEN_QR_LOW)
             mo_px(106, y + 3, c);
         for (k = 0; k < TESSERA_TRACKS; k++)            /* (its LINKs, under the RANGE) */
-            if (k != r) mo_px(102 + (int32_t)k * 4, y + 8, on && ((q->link >> k) & 1u) ? MO_TRK(k) : mo_tdim(k));
+            if (k != r) mo_px(102 + (int32_t)k * MO_QL_DX, y + 8, on && ((q->link >> k) & 1u) ? MO_TRK(k) : mo_tdim(k));
         for (i = 0; i < 4u; i++) {
             int32_t x = 30 + (int32_t)i * 18, v = q->cell[i] > 21u ? 21 : q->cell[i], h;
             int cur = on && i == q->pos;
