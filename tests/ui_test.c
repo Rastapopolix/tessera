@@ -5232,6 +5232,37 @@ static int test_land_places(void)
     bad += check("  unnamed: nothing on any shore, no bridge", !land.kind && land.el[0] == LE_NONE && land.el[1] == LE_NONE);
     return bad;
 }
+/* LANDSCAPE's lantern: lit by the music mid-scene, not only as the activity crosses a level (Theo 2026-12-07: it moved
+ * only between sections): over a steady stream of notes the glow keeps changing, 4..6, a step each 0.2 s at most;
+ * stopped and quiet it settles at 4 (Tessera MIDI: flickers to 5 now and then) */
+static int test_land_lantern(void)
+{
+    int bad = 0, ok = 1;
+    uint32_t i, ch = 0, g, was, t0 = 0, seen = 0;
+    ui_power_on();
+    go_title("LANDSCAPE");
+    song.playing = 1;
+    for (i = 0; i < 50u; i++) frame();
+    was = land_glow();
+    for (i = 0; i < 600u; i++) {                        /* (about 8 notes a second, unevenly: a busy middle of a scene) */
+        if ((i * 7u + i / 9u * 5u) % 6u == 0u) trk_note_on(&trk[i % 4u], 48u + (i * 5u) % 24u, 90u);
+        if (i % 6u == 3u) trk_note_off(&trk[(i + 1u) % 4u], 48u + ((i - 3u) * 5u) % 24u);
+        frame();
+        g = land_glow();
+        seen |= 1u << g;
+        ok &= g >= 4u && g <= 6u;
+        if (g != was) {
+            ok &= (g > was ? g - was : was - g) == 1u && (!ch || fm1_ms - t0 >= 180u);
+            ch++, t0 = fm1_ms, was = g;
+        }
+    }
+    bad += check("LANDSCAPE's lantern, a busy scene: the glow keeps changing (4..6, a step each 0.2 s at most)",
+                 ok && ch >= 6u && (seen & 0x70u) == 0x70u);
+    song.playing = 0;
+    for (i = 0; i < 400u; i++) frame();
+    bad += check("  stopped and quiet: it settles at 4", land_glow() <= 4u + (uint32_t)TESSERA_MIDI_ONLY);
+    return bad;
+}
 /* LANDSCAPE travelling to a new CHAIN section's shore: the two shores blended where they meet, nothing of the blend
  * left at either end of the travel */
 static int test_land_seam(void)
