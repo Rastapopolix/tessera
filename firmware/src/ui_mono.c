@@ -5833,7 +5833,7 @@ static void mo_scales(uint32_t scale, uint32_t total, uint32_t rank, uint32_t fa
                     mo_text("*", 110, 36, MO_BG);
                 fmt_int(b, (int32_t)scale_pick_degrees(id));
                 str_cpy(b + str_len(b), scale_pick_nonoct(id) ? " NON-OCT" : " NOTES", 10);
-                mo_text(b, 51, 56, MO_BG);
+                mo_text(b, 51, n > 10u ? 56 : 47, MO_BG);   /* (under a one-line name: no blank line between) */
             } else {
                 b[11] = 0;
                 mo_text(b, 50, d < 0 ? 36 + d * 11 : 59 + d * 11, d == -1 || d == 1 ? MO_INK : MO_DIM);
