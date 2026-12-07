@@ -221,6 +221,7 @@ the steps, what you expected and what happened).
 
 ## New in tm20
 - HOME's knobs show a device template's 14-bit controls by name too (the Digitone's FLTRFR on CC 23), not only its plain CCs. The knob sends the first CC, which moves the control coarsely.
+- Pictures on three pages: SEQ > TEMPO shows two beats with the swing, the groove and the QNT grid, and the beat in ms; EDIT > VOICE shows notes going in and what goes out for the row picked (POLY, MONO, LEGATO, UNISON, PRIORITY, ALLOCATION, MUTE); FX > CHANNELS shows a chord's notes going to their channels (SPREAD, COUNT, BASS).
 - CROW II: setting a track's TO from OFF onto Just Friends or W/ shows ALSO MIDI CH 5 (its channel), since the track's notes still go out over MIDI too. Set the track's MIDI channel to OFF if nothing should play there.
 
 ## Good to know

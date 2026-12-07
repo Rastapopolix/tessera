@@ -2739,6 +2739,64 @@ static void mo_pic_route(const track_t *t)
     tm_route_words(t, 1, b, sizeof b);
     mo_text(b, 60 - mo_tw(b) / 2, 98, MO_INK);
 }
+/* TEMPO (Theo 2026-12-08: a picture of its own): two beats, 8 steps of 14 px. BPM: a beat's length in ms; SWG: the
+ * offbeats later (core.h swing_step_len: 0.4 of a step at 100); GRV: each step's height its velocity and its nudge
+ * (midi_out.c mo_groove, its first 8 steps); QNT: the ticks recordings snap to. What the knob turning changes is lit */
+static void mo_pic_tempo(void)
+{
+    static const uint8_t QG[11] = {0, 24, 12, 6, 3, 16, 8, 48, 96, 192, 255};   /* (QNT's grid, in 1/6 steps) */
+    uint32_t g = (uint32_t)song.g[G_GROOVE], q = (uint32_t)TSEL->p[P_RECQ] % 11u, i, b, h;
+    int32_t bpm = song.g[G_BPM] > 0 ? song.g[G_BPM] : 120, sw = track_swing(TSEL), x;
+    char m[24];
+    fmt_int(m, 60000 / bpm);
+    str_cpy(m + str_len(m), " MS A BEAT", 12);
+    mo_text(m, 4, 54, mo_col[0].hot ? MO_HOT : MO_INK);
+    for (i = 0; i < 8u; i++) {
+        b = g && g <= 8u ? GROOVES[g - 1u][i] : (i & 3u) ? 0x08u : 0x0Fu;   /* (no groove: the beats a little taller) */
+        h = (40u + 5u * (b & 15u)) * 24u / 115u;
+        x = 6 + (int32_t)i * 14 + ((i & 1u) ? sw * 56 / 1000 : 0) + (g && g <= 8u ? (int32_t)(b >> 4) * 14 / 20 : 0);
+        mo_fill(x, 92 - (int32_t)h, 4, (int32_t)h, mo_col[3].hot || (mo_col[1].hot && (i & 1u)) ? MO_HOT : MO_INK);
+    }
+    mo_hl(4, 93, 112, MO_DIM);
+    if (q && QG[q] <= 48u)                              /* (QNT: a tick a grid line; 1/1 and longer: past the picture) */
+        for (i = 0; i < 48u; i += QG[q]) mo_vl(6 + (int32_t)i * 14 / 6, 95, 3, mo_col[2].hot ? MO_HOT : MO_DIM);
+    mo_text("TAP: GLO + F4", 4, 101, MO_DIM);
+}
+/* FX > CHANNELS (midi_out.c mo_route): a chord of four, the lowest at the foot, each to the channel it goes out on:
+ * OFF all on the track's; CHORD up from it, a note a channel; ROUND the notes in turn (drawn one after another);
+ * COUNT the cells from the track's channel; BASS not SAME: the lowest to a cell of its own. MONO and kits: one channel */
+static void mo_pic_channels(void)
+{
+    uint32_t k = song.sel % TESSERA_TRACKS, poly = trk_vmode(TSEL) == V_POLY && !drum_track(TSEL), own = midi_out_channel(TSEL),
+             rr = poly ? tessera.ch_rr[k] % 3u : 0u, n = rr ? (tessera.ch_rrn[k] ? clamp(tessera.ch_rrn[k], 2, 8) : TESS_RR_DEF) : 1u,
+             bass = poly ? tessera.ch_bassch[k] : 0u, i;
+    int32_t cw = 76 / (int32_t)n, cx;
+    char b[8];
+    if (own == MIDI_OUT_NONE) {
+        mo_textc("MIDI OUT: CH OFF", 60, 74, MO_DIM);
+        return;
+    }
+    mo_text("CH", 4, 56, MO_DIM);
+    mo_text("NOTES", 4, 84, MO_DIM);
+    for (i = 0; i < n; i++) {                           /* (the cells: the channels SPREAD uses, from the track's) */
+        cx = 40 + (int32_t)i * cw;
+        mo_box(cx, 54, cw - 2, 11, mo_col[1].hot ? MO_HOT : MO_INK);
+        fmt_int(b, (int32_t)((own + i) % 16u) + 1);
+        mo_textc(b, cx + (cw - 2) / 2, 56, MO_INK);
+    }
+    if (bass) {                                         /* (BASS: its own cell, under the lowest note) */
+        str_cpy(b, "BASS ", 6);
+        fmt_int(b + 5, (int32_t)bass);
+        mo_box(40, 96, 46, 11, mo_col[2].hot ? MO_HOT : MO_INK);
+        mo_textc(b, 63, 98, MO_INK);
+    }
+    for (i = 0; i < 4u; i++) {                          /* (the notes, low to high from the left) */
+        int32_t nx = 46 + (int32_t)i * 20, to = rr ? (int32_t)((i - (bass != 0u)) % n) : 0;
+        mo_fill(nx - 2, 83, 5, 5, MO_INK);
+        if (bass && !i) mo_vl(nx, 89, 7, mo_col[2].hot ? MO_HOT : MO_INK);
+        else mo_line(nx, 82, 40 + to * cw + (cw - 2) / 2, 66, mo_col[0].hot ? MO_HOT : MO_INK);
+    }
+}
 #endif
 /* FEEL (midi_out.c mfx_tick, mfx_on): a four-note chord, low note at the bottom, each start where STRUM, DIR and STRUM
  * CURVE put it (RANDOM: one order of many), a line on while it holds; HUMAN: dim after each start, how late it may
@@ -3639,6 +3697,14 @@ static void mo_picture(void)
     }
 #endif
 #if TESSERA_MIDI_ONLY
+    if (pg->scope == SC_GLOBAL && pg->graph == GR_NONE && pg->id[0] == G_BPM) {
+        mo_pic_tempo();                                 /* (TEMPO: a bar, its swing, groove and QNT grid) */
+        return;
+    }
+    if (pg->scope == SC_TMTX && pg->graph == GR_NONE && pg->id[0] == TXID_CH_RR) {
+        mo_pic_channels();                              /* (FX > CHANNELS: a chord's notes to their channels) */
+        return;
+    }
     if (pg->scope == SC_TMTX && pg->graph == GR_NONE && pg->id[0] == TXID_RT_PORT) {
         mo_pic_route(t);                                /* (ROUTE: the SPLIT) */
         return;
@@ -4207,6 +4273,51 @@ static void mo_scale_pic(int32_t y, int32_t h)
     }
     cv_blit(0, (uint32_t)y);
 }
+#if TESSERA_MIDI_ONLY
+/* VOICE's list (Theo 2026-12-08: a picture each), under its rows: four notes held IN (left, time across, the highest
+ * at the top), what goes OUT (right): POLY a voice a note on four lanes (the fourth note, after the first ended: ROT the
+ * next free voice, REUSE the one last nearest its pitch); MONO, LEG and UNI one line, the note PRIO picks (MONO a tick
+ * where a note starts again, UNI thick); MUTE nothing. The row picked: its part lit and a line of words */
+static void mo_voice_pic(int32_t y, int32_t h, uint32_t row)
+{
+    static const uint8_t NY[4] = {26, 2, 14, 20}, T0[4] = {0, 6, 12, 22}, T1[4] = {14, 34, 40, 46};
+    uint32_t vm = (uint32_t)TSEL->p[P_VOICE] % 4u, pr = (uint32_t)TSEL->p[P_PRIO] % 3u, re = TSEL->p[P_ALLOC] != 0,
+             mute = TSEL->p[P_MUTE] != 0, i, t;
+    int32_t last = -1;
+    uint16_t out = row < 2u ? MO_HOT : MO_INK;
+    static const char *const W[4][4] = {{"A VOICE A NOTE", "ONE NOTE, STRUCK", "ONE NOTE, TIED ON", "ALL ON ONE NOTE"},
+                                        {"LAST HELD WINS", "LOWEST WINS", "HIGHEST WINS", "PRIO: MONO ONLY"},
+                                        {"NEXT FREE VOICE", "NEAREST VOICE", "ALLOC: POLY ONLY", ""},
+                                        {"PLAYING", "MUTED: NONE SENT", "", ""}};
+    cv_begin(240, (uint32_t)h, MO_BG);
+    for (i = 0; i < 4u; i++) mo_fill(4 + T0[i], NY[i], T1[i] - T0[i], 3, MO_INK);
+    mo_text("IN", 4, 32, MO_DIM);
+    mo_text("OUT", 66, 32, MO_DIM);
+    mo_line(55, 14, 61, 14, MO_DIM);
+    if (mute) for (i = 0; i < 4u; i++) mo_hl(66, 3 + 8 * (int32_t)i, 48, MO_DIM);
+    else if (!vm)                                       /* POLY: lanes 1..4 */
+        for (i = 0; i < 4u; i++) {
+            uint32_t lane = i < 3u ? i : re ? 0u : 3u;
+            mo_hl(66, 3 + 8 * (int32_t)lane, 48, MO_DIM);
+            mo_fill(66 + T0[i], 2 + 8 * (int32_t)lane, T1[i] - T0[i], 3, i == 3u && row == 2u ? MO_HOT : out);
+        }
+    else
+        for (t = 0; t < 47u; t++) {                     /* MONO, LEG, UNI: the note PRIO picks of those held */
+            int32_t pick = -1;
+            for (i = 0; i < 4u; i++)
+                if (t >= T0[i] && t < T1[i] &&
+                    (pick < 0 || (pr == 0u ? T0[i] > T0[pick] : pr == 1u ? NY[i] > NY[pick] : NY[i] < NY[pick])))
+                    pick = (int32_t)i;
+            if (pick < 0) { last = -1; continue; }
+            mo_fill(66 + (int32_t)t, NY[pick] - (vm == 3u), 1, vm == 3u ? 5 : 3, out);
+            if (pick != last && (vm == 1u || last < 0)) mo_vl(66 + (int32_t)t, NY[pick] - 3, 2, out);
+            last = pick;
+        }
+    mo_text(W[row % 4u][row == 1u && !vm ? 3u : row == 2u && vm ? 2u : row == 0u ? vm : row == 1u ? pr : row == 2u ? re : mute],
+            4, 42, MO_INK);
+    cv_blit(0, (uint32_t)y);
+}
+#endif
 /* the sound's strip at the bottom (pv_sound; 20 px): the page tabs where the page has them, else the track, its
  * engine and its sound's name */
 static void mo_sound_strip(int32_t y, const char *en, const char *nm);
