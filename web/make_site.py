@@ -190,6 +190,7 @@ def main(pkg, single, version, out, nightly=None, installer_only=False, synth=No
     if raw1 == raw:
         raise SystemExit(f"{single} is {pkg}: the single-core package is built with MELODEE_DUAL_CORE=0")
     beta_editor = bool(beta)                        # (a beta published now: its editor is this checkout's)
+    midi_editor = bool(midi)                        # (Tessera MIDI published now: the same, at webapp/editor-midi)
     if beta is None:
         beta = published(out, "beta")
     if beta and version_key(beta["version"]) <= version_key(version):
@@ -206,6 +207,8 @@ def main(pkg, single, version, out, nightly=None, installer_only=False, synth=No
                          "build's, e.g. 3.7.7-tm1)")
     midi_files, midi_meta = (channel(midi, "midi", "tessera-midi", "develop" if "-tm" in midi["version"] else
                                      "v" + midi["version"]) if midi else ({}, None))
+    if midi_meta and (midi_editor or (out / "webapp" / "editor-midi" / "index.html").exists()):
+        midi_meta["editor"] = "../editor-midi/"     # (its editor: device templates, CROW II .. the release's lacks)
     if nightly is None:
         nightly = published(out, "nightly")
     nightly_files, nightly_meta = channel(nightly, "nightly", "melodee-nightly", "next") if nightly else ({}, None)
@@ -279,6 +282,11 @@ def main(pkg, single, version, out, nightly=None, installer_only=False, synth=No
         copy_editor(bed)
     elif not beta_meta and bed.exists():
         shutil.rmtree(bed)
+    med = out / "webapp" / "editor-midi"
+    if midi_meta and midi_editor:
+        copy_editor(med)
+    elif not midi_meta and med.exists():
+        shutil.rmtree(med)
     bsim = out / "webapp" / "sim-beta"
     if beta_meta and beta_sim:
         copy_sim(beta_sim, bsim, beta_meta["version"])

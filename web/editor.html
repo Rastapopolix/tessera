@@ -5752,6 +5752,9 @@ function renderPanels() {
   }
   $("browser").hidden = tm;
   $("health").hidden = tm;                                            /* (its audio counters: command 72, not in TM) */
+  $("demos-panel").hidden = tm;                                       /* (the demos are the synth's sounds) */
+  const st = $("tab-sound"), sk = tm ? "track" : "sound";             /* (TM: the track's MIDI pages, not a sound) */
+  if (st.dataset.t !== sk) { st.dataset.t = sk; setLabel(st, t(sk)); }
   const ready = !!dev && !!dev.dump;
   let hint = "";
   for (const p of document.querySelectorAll(".panel")) {

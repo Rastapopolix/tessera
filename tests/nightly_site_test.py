@@ -12,6 +12,7 @@ from make_site import main
 from publish_nightly import publish
 from publish_synth import publish as publish_synth
 from publish_beta import publish as publish_beta
+from publish_midi import publish as publish_midi
 
 
 def package(path, product, variant):
@@ -184,6 +185,32 @@ class NightlySite(unittest.TestCase):
             self.assertFalse(any(site.glob("firmware/tessera-3.4-beta*.fwsc")))
             self.assertFalse((site / "webapp/editor-beta").exists())
 
+
+    def test_midi_editor(self):
+        """Tessera MIDI's test build comes with its own editor (device templates ..) at webapp/editor-midi, linked from
+        its choice; the release's editor is left alone; --off takes both away"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dual = package(root / "release.fwsc", "FM-1_83773022", 1)
+            single = package(root / "single.fwsc", "FM-1_83773022", 2)
+            tm = package(root / "tm.fwsc", "FM-1_833", 3)
+            tm1 = package(root / "tm-1core.fwsc", "FM-1_833", 4)
+            site = root / "site"
+            main(dual, single, "3.7.7", site)
+            editor, installer = site / "webapp/editor/index.html", site / "webapp/installer/index.html"
+            editor.write_text("existing published editor")
+            publish_midi(site, str(tm), str(tm1), "3.7.7-tm19", "abcdef1" * 5 + "abcde", "2026-12-07T19:00:00Z")
+            self.assertEqual(editor.read_text(), "existing published editor")
+            med = site / "webapp/editor-midi"
+            self.assertIn("devtpl", (med / "index.html").read_text())
+            self.assertTrue((med / "fm1backup.js").exists())
+            self.assertIn('"editor": "../editor-midi/"', installer.read_text())
+            main(dual, single, "3.7.7", site, installer_only=True)   # (a later run that keeps the channel keeps it)
+            self.assertTrue((med / "index.html").exists())
+            self.assertIn('"editor": "../editor-midi/"', installer.read_text())
+            publish_midi(site, off=True)
+            self.assertFalse(med.exists())
+            self.assertNotIn("editor-midi", json.dumps(json.loads((site / "firmware/release.json").read_text())))
 
 if __name__ == "__main__":
     unittest.main()

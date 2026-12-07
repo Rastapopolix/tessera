@@ -165,7 +165,8 @@ such as a crash recorded from MIDI IN, for gear with more than 8 pads. All at 0,
 Like OXI One's instrument definitions, a **device template** tells Tessera MIDI about a piece of gear: its name, the
 names and numbers of up to 40 of its controls (CC, 14-bit CC or NRPN) and the notes and channels of its drum pads. The
 web editor sends up to 8 of them to the FM-1, which keeps them for every project (they are the device's, not a
-project's). Pick one on a track with FX > PROGRAM, KNOB 4 **DEVICE**: on a drum track its pads go into the lanes'
+project's): use Tessera MIDI's own editor (the installer's Tessera MIDI choice links it), Projects tab, **Device
+templates**, which shows once Tessera MIDI is connected. Pick one on a track with FX > PROGRAM, KNOB 4 **DEVICE**: on a drum track its pads go into the lanes'
 NOTE and CH (and X1 to X4's), so a Rytm or an EP-40 plays its own sounds at once; a pad the template leaves at 0 keeps
 the lane's. On MODS, a CC mod on that track shows the template's control by name (CUTOFF in place of CC 74), and
 OCT- + KNOB 3 steps through the template's controls, its CC, 14-bit CC or NRPN set at once. The project saves the
