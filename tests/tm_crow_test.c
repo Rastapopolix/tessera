@@ -758,10 +758,10 @@ static void feed(double f)
     crow_in((const uint8_t *)b, (uint32_t)strlen(b));
 }
 static double vco_now(void) { static uint32_t n; return vco_f0 * pow(2.0, out1_volts() * vco_k + vco_wob * ((++n % 3u) - 1.0) / 1200.0); }
-static void run_ms(uint32_t ms)                         /* the page drawn, crow's reading every 50 ms */
+static void run_ms(uint32_t ms)                         /* the page drawn, crow's reading every 100 ms */
 {
-    for (uint32_t i = 0; i < ms / 50u; i++) {
-        blocks(TN_BLK(50u), 1);
+    for (uint32_t i = 0; i < ms / 100u; i++) {
+        blocks(TN_BLK(100u), 1);
         frame();
         if (vco_on) feed(vco_now());
     }
@@ -779,7 +779,7 @@ static void tuner(void)
     vco_on = 0;
     CHECK(go("TUNER"), "TUNER shown");
     run_ms(100);
-    CHECK(has("crow.reset()\n") && has("input[1].mode('freq',0.05)\n"), "TUNER, all else OFF: crow reset, input 1 freq (%s)", txt);
+    CHECK(has("crow.reset()\n") && has("input[1].mode('freq',0.1)\n"), "TUNER, all else OFF: crow reset, input 1 freq (%s)", txt);
     feed(440.0); blocks(2, 1);
     CHECK(tn.p >= 68997 && tn.p <= 69003 && crow_tuner_line(0, b, sizeof b) && !strncmp(b, "A4 ", 3),
           "  crow's ^^freq for 440 Hz (it reads %.2f): A4, %d tenths of a cent off (%s)", crow_reads(440.0), tn.p - 69000, b);
@@ -793,6 +793,33 @@ static void tuner(void)
     feed(445.0); blocks(2, 1);
     crow_tuner_line(0, b, sizeof b);
     CHECK(tn.p > 69190 && tn.p < 69200 && !strcmp(b, "A4 +19.5 CENTS"), "  445 Hz: A4 +19.5 cents (%s)", b);
+    {   /* a new note, crow's reading slewed as its ftrack.c slews it (each crossing's 1500 / gap through 0.1, then two
+         * slews of 0.013 a block, 1500 blocks a second), read every 150 blocks: the needle there well before crow */
+        double last = crow_reads(440.0), z = last, zz = last, f = 659.255, ph = 0;   /* (A4 to E5) */
+        uint32_t k, ms_fast = 0, ms_crow = 0, gap = 0;
+        int steady = 1;
+        feed(440.0); blocks(2, 1); feed(440.0); blocks(2, 1); feed(440.0); blocks(2, 1);
+        for (k = 1; k <= 1500u; k++) {
+            gap++;
+            if ((ph += f / 1500.0) >= 1.0) ph -= 1.0, last += 0.1 * (1500.0 / gap - last), gap = 0;
+            z += 0.013 * (last - z), zz += 0.013 * (z - zz);
+            if (k % 150u == 0u) {
+                char l[48];
+                snprintf(l, sizeof l, "^^freq(1,%.14g)\n\r", zz);
+                crow_in((const uint8_t *)l, (uint32_t)strlen(l));
+                blocks(2, 1);
+                if (!ms_fast && tn.p >= 76000 - 50 && tn.p <= 76000 + 50) ms_fast = k * 2u / 3u;
+                if (!ms_crow && fabs(1200.0 * log2(zz / crow_reads(f))) < 5.0) ms_crow = k * 2u / 3u;
+                if (ms_fast && k * 2u / 3u >= ms_fast + 200u) steady &= tn.p >= 76000 - 50 && tn.p <= 76000 + 50;
+            }
+        }
+        CHECK(ms_fast && ms_fast <= 300u && ms_crow >= 400u && steady,
+              "  A4 to E5: the needle within 5 cents in %u ms (crow's own reading: %u ms), and stays", ms_fast, ms_crow);
+    }
+    crow_in((const uint8_t *)"event queue full!\n\r", 19u); blocks(2, 1);
+    crow_tuner_line(2, b, sizeof b);
+    CHECK(!strcmp(b, "CROW BUSY"), "  crow says its event queue is full: %s", b);
+    tn.busy = 0;
     help_find(1);
     CHECK(help.hp == HP_TN_AUTO, "  KNOB 2's help: TUNER AUTO");
     tessera.crow.in[0] = CR_IN_STREAM;

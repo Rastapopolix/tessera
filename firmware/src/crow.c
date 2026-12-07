@@ -39,6 +39,9 @@ static uint8_t uh_crow;                                 /* (no USB host here: th
 #define CR_Q 256u                                       /* the text queue, bytes (a power of two) */
 #define CR_EV 8u                                        /* each output's events waiting for their NUDGE */
 #define CR_EVERY 12u                                    /* blocks between two values of ENV, LFO, MOD (~9 ms) */
+static uint8_t cr_slow;                                 /* TUNER open: those values a quarter as often (crow.c tn), so
+                                                         * crow's Lua keeps up with its freq readings */
+#define CR_GAP ((uint16_t)(CR_EVERY << (cr_slow ? 2u : 0u)))
 #define CR_NONE (-32768)
 static char cr_q[CR_Q] TM_POOL;
 static volatile uint32_t cr_qw, cr_qr;
@@ -404,7 +407,7 @@ static void ii_tick(void)
             if (p || !(ii.on & 8u)) continue;
             e = cr_s(e, "ii.jf.run_mode(0)");           /* (RUN the jack's again) */
         } else {
-            if (ii.psent >> p & 1u && ((uint16_t)(cr.blk - ii.pat[p]) < CR_EVERY || (mv - ii.pv[p] < 20 && ii.pv[p] - mv < 20)))
+            if (ii.psent >> p & 1u && ((uint16_t)(cr.blk - ii.pat[p]) < CR_GAP || (mv - ii.pv[p] < 20 && ii.pv[p] - mv < 20)))
                 continue;
             if (!p && !(ii.on & 8u)) e = cr_s(e, "ii.jf.run_mode(1) ");
             e = cr_volts(cr_s(cr_s(e, "ii."), II_P[p]), mv);
@@ -606,11 +609,16 @@ static void cr_notes(void)
  * through them (its slope: the oscillator's tenths of a cent a volt). TRIM moves the REF note onto the scale's note
  * (the nearest one: the oscillator's octave stays its own), STRETCH makes its octaves 1 V. Then the REF note and two
  * octaves up through the new tuning, heard: AFTER, the worse; BEFORE the same for the old tuning, from the line. A
- * failure, or the page left, puts the old tuning back */
+ * failure, or the page left, puts the old tuning back.
+ * Shown, a reading is crow's slewed one (ftrack.c: two one-pole slews of 0.013 a block, ~0.5 s to settle a step):
+ * while it moves, the value it is heading for instead (tn_ahead), so the needle follows a new note in ~0.2 s. crow's
+ * event queue (lib/events.c, 40) full ("event queue full!"): TUNER says CROW BUSY a while */
 #define TN_EDGES 1500000u                               /* (crow's blocks a second, mHz) */
 #define TN_BLK(ms) ((ms) * (FS / 100u) / (CTL * 10u))   /* (ms in audio blocks) */
 #define TN_SET TN_BLK(700u)
-#define TN_READ TN_BLK(800u)
+#define TN_READ TN_BLK(900u)
+#define TN_EVERY "0.1"                                 /* (crow's freq every 0.1 s: 150 of its blocks) */
+#define TN_RHO 0.1405f                                  /* (each slew over 150 blocks: 0.987^150) */
 #define TN_MIN 6u
 #define TN_SPREAD 200                                   /* (20 cents) */
 #define TN_IN 0xFEu                                     /* (cr.was.in[0]: freq asked) */
@@ -627,6 +635,9 @@ static struct {
     uint16_t t;
     int32_t p, sum, lo, hi, pt[5], a, b, before, after; /* the pitch now (-1: none); AUTO's */
     uint32_t hz10;                                      /* the frequency now, tenths of a Hz */
+    float h[2];                                         /* the two readings before (tn_ahead) */
+    uint8_t nh;                                         /* how many of them follow on, 0..2 */
+    volatile uint16_t busy;                             /* blocks CROW BUSY still shows (crow's event queue full) */
     int16_t was[2];                                     /* the output's TRIM, STRETCH before AUTO */
 } tn TM_POOL;
 static int32_t tn_lg(uint32_t x)                        /* log2 x, Q16 (x > 0) */
@@ -683,19 +694,37 @@ static void tn_end(uint32_t st, uint32_t why)           /* AUTO over: DONE, or F
     cr.sent[tn.out] = CR_NONE;                          /* (the next note sent whatever it is) */
     cr.nev[tn.out] = 0;
 }
+/* the frequency crow's reading m is heading for (mHz), from the two before it (tn.h): its two slews in a row, a
+ * step in held, e = (A + B k) rho^k from the end, so m - 2 rho m1 + rho^2 m0 = (1 - rho)^2 x the end. Only while the
+ * three move one way, as a slewed reading does (a jump in it, or noise: as it is); within 0.25 % (4 cents): m as it
+ * is (settled; the guess's noise left out) */
+static uint32_t tn_ahead(uint32_t m)
+{
+    float x, d1 = tn.h[1] - tn.h[0], d2 = (float)m - tn.h[1];
+    if (tn.nh < 2u || !(d1 * d2 > 0.0f)) return m;
+    x = ((float)m - 2.0f * TN_RHO * tn.h[1] + TN_RHO * TN_RHO * tn.h[0]) / ((1.0f - TN_RHO) * (1.0f - TN_RHO));
+    if (x < 8000.0f || x > 4000000.0f || (x < (float)m * 1.0025f && x > (float)m * 0.9975f)) return m;
+    return (uint32_t)x;
+}
 /* each block (crow_tick), the tuner on: the reading in; AUTO's next step */
 static void tn_tick(void)
 {
     uint8_t rd = tn.rd;
     uint32_t mhz = tn.mhz;
+    if (tn.busy) tn.busy--;
     if (rd != tn.seen) {
+        int32_t p = tn_pitch(mhz);
+        uint32_t m = mhz;
+        if ((uint8_t)(rd - tn.seen) != 1u || p < 0) tn.nh = 0;   /* (one missed, or none: start again) */
+        else if (tn.st != TN_RUN) m = tn_ahead(mhz);    /* (AUTO counts crow's own) */
+        tn.h[0] = tn.h[1], tn.h[1] = (float)mhz, tn.nh = (uint8_t)(tn.nh < 2u ? tn.nh + 1u : 2u);
         tn.seen = rd;
-        tn.p = tn_pitch(mhz);
-        tn.hz10 = tn_hz10(mhz);
-        if (tn.st == TN_RUN && tn.t >= TN_SET && tn.p >= 0) {   /* (settled: counted) */
-            tn.sum += tn.p, tn.n++;
-            if (tn.n == 1u || tn.p < tn.lo) tn.lo = tn.p;
-            if (tn.n == 1u || tn.p > tn.hi) tn.hi = tn.p;
+        tn.p = m == mhz ? p : tn_pitch(m);
+        tn.hz10 = tn_hz10(m);
+        if (tn.st == TN_RUN && tn.t >= TN_SET && p >= 0) {   /* (settled: counted) */
+            tn.sum += p, tn.n++;
+            if (tn.n == 1u || p < tn.lo) tn.lo = p;
+            if (tn.n == 1u || p > tn.hi) tn.hi = p;
         }
     }
     if (tn.go == 1u && tn.st != TN_RUN) {               /* AUTO: the output, its tuning kept, the first step */
@@ -788,7 +817,7 @@ static int crow_tuner_line(uint32_t r, char *b, uint32_t size)
     } else if (tn.st == TN_FAIL)
         str_cpy(b, TN_WHY[tn.why % NELEM(TN_WHY)], size);
     else
-        str_cpy(b, !uh_crow ? "NO CROW" : p < 0 ? "OSCILLATOR TO IN 1" : "", size);
+        str_cpy(b, !uh_crow ? "NO CROW" : tn.busy ? "CROW BUSY" : p < 0 ? "OSCILLATOR TO IN 1" : "", size);
     return b[0] != 0;
 }
 
@@ -799,6 +828,7 @@ static void crow_tick(void)
     const tess_crow_t *s = &tessera.crow;
     cr.blk++;
     if (tune) tn.hold--;
+    cr_slow = (uint8_t)tune;
     if (!tune || !uh_crow) {                            /* (TUNER left, or no crow: AUTO stops, nothing heard) */
         if (tn.st == TN_RUN) tn_end(TN_FAIL, uh_crow ? TN_W_STOP : TN_W_CROW);
         tn.p = -1;
@@ -825,8 +855,8 @@ static void crow_tick(void)
             cr.was.o[o] = s->o[o];                      /* (FROM, RANGE, TRANSPOSE: in the values, no line) */
     if (tune && cr.was.in[0] != TN_IN) {               /* (TUNER: input 1 crow's freq; left, CROW IN's again below) */
         char b[32];
-        if (cr_line(b, cr_s(b, "input[1].mode('freq',0.05)")))
-            cr.was.in[0] = TN_IN, cr.in_mv[0] = 0, cr.in_hi[0] = 0, tn.mhz = 0, tn.p = -1;
+        if (cr_line(b, cr_s(b, "input[1].mode('freq'," TN_EVERY ")")))
+            cr.was.in[0] = TN_IN, cr.in_mv[0] = 0, cr.in_hi[0] = 0, tn.mhz = 0, tn.p = -1, tn.nh = 0;
     }
     for (o = tune ? 1u : 0u; o < 2u; o++)
         if (s->in[o] != cr.was.in[o] && cr_conf_in(o)) cr.was.in[o] = s->in[o];
@@ -860,7 +890,7 @@ static void crow_tick(void)
             }
             for (j = 0; i < n; ) cr.ev[o][j++] = cr.ev[o][i++];
             cr.nev[o] = (uint8_t)j;
-            if ((uint16_t)(cr.blk - cr.at[o]) < CR_EVERY) continue;
+            if ((uint16_t)(cr.blk - cr.at[o]) < CR_GAP) continue;
             cr.at[o] = cr.blk;
             cr_env(c, v);
             for (i = 0; i < 4u; i++) {
@@ -879,7 +909,7 @@ static void crow_tick(void)
         }
         cr.nev[o] = (uint8_t)j;
         if (c->mode >= CR_LFO && c->mode <= CR_MOD) {
-            if ((uint16_t)(cr.blk - cr.at[o]) < CR_EVERY) continue;
+            if ((uint16_t)(cr.blk - cr.at[o]) < CR_GAP) continue;
             mv = cr_cont(c);
             if (mv == cr.sent[o] || (cr.sent[o] != CR_NONE && mv - cr.sent[o] < 3 && cr.sent[o] - mv < 3)) continue;
             cr.at[o] = cr.blk;
@@ -947,6 +977,10 @@ static void cr_parse(const char *l)
     uint32_t i, ch, st = l[2] == 's';
     static const char *const W[2] = {"^^change(", "^^stream("};
     const char *o = cr_after(l, ",octave="), *n = cr_after(l, ",note=");
+    if (l[0] == 'e' && cr_after(l, "event queue full") == l + 16) {   /* (crow behind: TUNER says so) */
+        tn.busy = (uint16_t)TN_BLK(3000u);
+        return;
+    }
     if (l[0] == '^' && l[1] == '^' && (o = cr_after(l, "^^freq(1,")) == l + 9) {   /* (TUNER) */
         tn.mhz = cr_mhz(o);
         tn.rd++;

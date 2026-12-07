@@ -203,6 +203,11 @@ the steps, what you expected and what happened).
 - While stopped, the stars twinkle, the lantern flickers now and then and the reflections ripple slowly, so the night stays alive.
 - QUAD with tracks 5 to 8: its picture shows the selected track's four (T1-T4 or T5-T8), not eight rows running over the footer.
 
+## New in tm19: a quicker TUNER
+- TUNER's needle follows a new note in about 0.2 s: crow smooths its own reading over about half a second, and TUNER now shows where that reading is heading.
+- While TUNER is open, crow outputs on LFO, ENV or MOD send a quarter as often, so crow has time to listen.
+- CROW BUSY under the needle: crow fell behind and its readings come late. Please tell us if you see it, and what your CROW outputs were set to; and whether TUNER still lags by seconds.
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
