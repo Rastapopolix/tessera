@@ -102,6 +102,23 @@ int main(void)
         for (uint32_t i = 0; i < NPAGES; i++) seen += str_eq(PAGES[i].title, "AUDIO CLK") && tm_fx_at(i) != 0u;
         CHECK(seen == 1u, "  AUDIO CLK is one of MIDI SETUP's pages");
     }
+    {                                                   /* the device's settings (settings_persist.c ACLK_TAG) */
+        persist_t p;
+        memset(&p, 0, sizeof p);
+        ac_rate = AC_16; ac_right = AC_R_CLOCK; ac_width = 17; ac_inv = 1;
+        settings_export(&p);
+        ac_rate = AC_OFF; ac_right = AC_R_RESET; ac_width = 5; ac_inv = 0;
+        p.magic = PERSIST_MAGIC; settings_import(&p, (int)sizeof p);
+        CHECK(ac_rate == AC_16 && ac_right == AC_R_CLOCK && ac_width == 17 && ac_inv == 1,
+              "saved: 1/16, CLOCK, 17 MS, INV, back at power-on");
+        memset(&p, 0, sizeof p);
+        p.magic = PERSIST_MAGIC; settings_import(&p, (int)sizeof p);
+        CHECK(ac_rate == AC_OFF && ac_right == AC_R_RESET && ac_width == 5 && !ac_inv, "untagged: OFF, RESET, 5 MS, OFF");
+        p.favorites.factory[1][0] = 0xA0u | 7u << 2;    /* (a RATE past 24: not trusted) */
+        p.favorites.factory[1][1] = 0x40u | 5u;
+        settings_import(&p, (int)sizeof p);
+        CHECK(ac_rate == AC_OFF && ac_width == 5, "a bad RATE: the defaults");
+    }
     printf(fails ? "tm aclk test: %d FAILED\n" : "tm aclk test: ok\n", fails);
     return fails != 0;
 }

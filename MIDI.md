@@ -137,11 +137,13 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
   sets what comes in: the port, the drum channel, the routing and the clock.
 - **CLOCK**: NOTE (NOTES OUT: KEYS, ALL or OFF), CLK (CLOCK OUT: MIDI clock with START and STOP), TO (CLOCK TO: the
   clock to all devices or one) and CC (MIDI CC IN: ON lets CCs and NRPNs set parameters). Kept with the device.
-- **AUDIO CLK** (a test): clock pulses on the headphone jack while playing, for a Volca's or a Pocket Operator's SYNC
+- **AUDIO CLK**: clock pulses on the headphone jack while playing, for a Volca's or a Pocket Operator's SYNC
   IN or a modular's clock input. KNOB 1 RATE: OFF, 1/4, PO (two a beat: Volca and Pocket Operator sync), 1/16 or 24
-  (24 a beat), on the left channel. KNOB 2 RIGHT: RESET (a pulse on PLAY), CLOCK (as the left) or OFF. KNOB 3 WIDTH:
+  (24 a beat), on the left channel. KNOB 2 RIGHT: RESET (a pulse on PLAY, not a gate held while
+  playing: on a Pamela's, set the input to RESET, not RUN), CLOCK (as the left) or OFF. KNOB 3 WIDTH:
   1 to 20 ms. KNOB 4 INV: negative pulses. Turn the FM-1's volume all the way up; the output is made for headphones,
-  so some inputs may not see the pulses. Not saved: OFF at each start. With crow, its CLOCK and RESET outputs are the
+  so some inputs may not see the pulses (a modular's may need it boosted, by a VCA such as Veils). Kept on the FM-1, for
+  every project. With crow, its CLOCK and RESET outputs are the
   surer way into a modular.
 - **THRU**: OFF, TRACK (notes come in through the track that hears them and go out on its channel) or RAW (as they
   came, to the other devices). FROM picks where from, PASS what passes (notes, CCs, bend, all), CH a new channel.

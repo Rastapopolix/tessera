@@ -77,6 +77,11 @@ static uint8_t settings_ktrn;
 /* PATTERNS' CHANGE ON (seq.c settings_pat_q), the device's: favorites.factory[1] (DIGITAL's, retired) byte 10, PATQ_TAG
  * | 0..2 (LOOP, BAR, PHRASE); untagged LOOP. Older firmware keeps it with the favorites, unread */
 #define PATQ_TAG 0xC4u
+/* AUDIO CLK (midi_out.c ac_rate, ac_right, ac_width, ac_inv), the device's: favorites.factory[1] (DIGITAL's, retired: no
+ * engine's stars) byte 0 ACLK_TAG | RATE (0..4) << 2 | RIGHT (0..2), byte 1 ACLK_TAG2 | INV << 5 | WIDTH (1..20);
+ * untagged: OFF, RESET, 5 MS, OFF. Older firmware keeps them with the favorites, unread */
+#define ACLK_TAG 0xA0u
+#define ACLK_TAG2 0x40u
 #if MELODEE_USB_HOST
 /* MENU > HOST ASK (Tessera MIDI's USB HOST? at start, ui_input.c uh_boot_ask), the device's: favorites.factory[1]
  * (DIGITAL's, retired) byte 11 HOSTNO_TAG: never asks; any other byte asks. Older firmware keeps it, unread */
@@ -172,6 +177,15 @@ static int settings_import(persist_t *p, int n)
                                   p->favorites.factory[1][9] & 31u : 0u);
         settings_pat_q = (uint8_t)((p->favorites.factory[1][10] & 0xFCu) == PATQ_TAG && (p->favorites.factory[1][10] & 3u) < PQ_N ?
                                    p->favorites.factory[1][10] & 3u : PQ_LOOP);
+        {
+            const uint8_t a = p->favorites.factory[1][0], b = p->favorites.factory[1][1];
+            int ok = (a & 0xE0u) == ACLK_TAG && (a >> 2 & 7u) < AC_N && (a & 3u) < AC_R_N && (b & 0xC0u) == ACLK_TAG2 &&
+                     (b & 31u) >= 1u && (b & 31u) <= 20u;
+            ac_rate = ok ? (uint8_t)(a >> 2 & 7u) : AC_OFF;
+            ac_right = ok ? (uint8_t)(a & 3u) : AC_R_RESET;
+            ac_width = ok ? (uint8_t)(b & 31u) : 5u;
+            ac_inv = ok ? (uint8_t)(b >> 5 & 1u) : 0u;
+        }
 #if MELODEE_USB_HOST
         settings_host_no = p->favorites.factory[1][11] == HOSTNO_TAG;
 #endif
@@ -279,6 +293,8 @@ static void settings_export(persist_t *p)
     for (uint32_t k = 0; k < 4u; k++) p->favorites.factory[8][19 + k] = settings_thru[k];
     p->favorites.factory[1][9] = (uint8_t)(KTRN_TAG | settings_ktrn);
     p->favorites.factory[1][10] = (uint8_t)(PATQ_TAG | settings_pat_q % PQ_N);
+    p->favorites.factory[1][0] = (uint8_t)(ACLK_TAG | (ac_rate % AC_N) << 2 | ac_right % AC_R_N);
+    p->favorites.factory[1][1] = (uint8_t)(ACLK_TAG2 | (ac_inv != 0u) << 5 | clamp(ac_width, 1, 20));
 #if MELODEE_USB_HOST
     p->favorites.factory[1][11] = settings_host_no ? HOSTNO_TAG : 0u;
 #endif
