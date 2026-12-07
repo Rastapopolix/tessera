@@ -874,6 +874,11 @@ enum {
 #endif
     TX_COUNT
 };
+#if GEN_CS_PLANET
+#define TX_CS_PLANET TX_CL_RULE_RETIRED           /* (0x23B, a gap CELLS left, Tessera MIDI's: CONSTELLATION PLANET,
+                                                     * gen_constel_t.planet; TSP_CSPLN. The Synth build keeps the gap) */
+_Static_assert(TX_CS_PLANET == 0x3B, "CONSTELLATION PLANET: its id");
+#endif
 _Static_assert(TX_TW_HOLD == 0x91 && TX_FC_KEYC == 0x93 && TX_SUB_SPLIT_HOW == 0x95 && TX_TW_FRHY == 0x97 &&
                TX_PAT_GEN == 0x98 && TX_MIDI_DMAP == 0x99 && TX_ET_ORDER == 0x9A && TX_SEQ_DIR == 0x9B &&
                TX_CH_SDIR == 0x9D && TX_BUSB_LAG == 0xA1 && TX_MOD_DEPTH == 0xA2 && TX_AN_CHORD == 0xA3 &&

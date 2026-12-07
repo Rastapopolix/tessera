@@ -192,6 +192,17 @@ the steps, what you expected and what happened).
 - No steady signal: NO SIGNAL ON IN 1, UNSTEADY or CHECK THE PATCH, and the old tuning stays. TRIM and STRETCH (KNOBs 3 and 4) can also be turned by hand; both are saved with the project. An older beta plays the outputs untuned.
 - Please tell us: does TUNER read the same as a hardware tuner, low notes (around 55 Hz) and high (around 880 Hz)? How close is AFTER, and does it stay in tune over a few octaves? This is the first time it meets a real crow.
 
+## New in tm19: a rare planet in CONSTELLATION
+- On CONSTELLATION, hold OCT+ on GEN for the sheet: PLANET ON (under Size). One sky in four then has a planet, a ringed disc in the lower half of the sky, coming round at the same bars every time (every 4 to 16 bars at 1/16). The sheet says NONE when this sky has none: ROLL for another.
+- Catch it as you catch a star (within SIZE of the crosshair) and it plays its chord in the scale over four steps, up, down or up and back (each planet its own), louder each, the last note long; the sky's stars wait meanwhile. The figure goes into the loop, so LOCK can keep it. Miss it and nothing happens. AUTO SEEK steers for it; a wander meets it now and then.
+- Off by default, so your projects play as before. Saved with the project; an older beta opens it with no planet.
+- Please tell us: is it rare enough to be a find but often enough to be worth chasing?
+
+## New in tm19: LANDSCAPE and QUAD
+- LANDSCAPE's lantern now flickers with the music in the middle of a scene, brighter as notes stand out, easing back when they settle. Before, its glow sat at full from about a note a second.
+- While stopped, the stars twinkle, the lantern flickers now and then and the reflections ripple slowly, so the night stays alive.
+- QUAD with tracks 5 to 8: its picture shows the selected track's four (T1-T4 or T5-T8), not eight rows running over the footer.
+
 ## New in tm19: a quicker TUNER
 - TUNER's needle follows a new note in about 0.2 s: crow smooths its own reading over about half a second, and TUNER now shows where that reading is heading.
 - While TUNER is open, crow outputs on LFO, ENV or MOD send a quarter as often, so crow has time to listen.

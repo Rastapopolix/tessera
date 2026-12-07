@@ -1545,13 +1545,24 @@ static void mo_pic_constel(uint32_t tr)
         int32_t x = sx + i * cw, y, a;
         int heard = i <= 0 && ((g->trail >> (uint32_t)-i) & 1u);
         uint16_t c;
+#if GEN_CS_PLANET
+        uint32_t pl = gen_cs_planet(g, (uint32_t)g->col + (uint32_t)i);
+        if (pl) {                                       /* (the planet: a disc, its ring across; ringed again while its
+                                                         * figure plays) */
+            y = MCS_Y((pl & 15u) - 1u);
+            mo_disc(x, y, 2, MO_HOT);
+            mo_hl(x - 5, y + 1, 11, MO_HOT);
+            if (g->fly & 8u) mo_circ(x, y, 5, MO_HOT);
+            continue;
+        }
+#endif
         if (!st) continue;
         y = MCS_Y((st & 15u) - 1u);
         a = 1 + (int32_t)((st >> 6) & 3u) / 2;
         c = heard || (st >> 4) & 2u || i >= 0 ? MO_TRK((st >> 6) & 3u) : mo_tdim((st >> 6) & 3u);
         mo_hl(x - a, y, 2 * a + 1, c);
         mo_vl(x, y - a, 2 * a + 1, c);
-        if (!i && g->caught) mo_circ(x, y, 4, MO_HOT);
+        if (!i && g->caught && !GEN_CS_FLY(g)) mo_circ(x, y, 4, MO_HOT);
     }
     {
         int32_t y = MCS_Y(row), yt = MCS_Y(row + wd > 14 ? 14 : row + wd) - 2, yb = MCS_Y(row - wd < 0 ? 0 : row - wd) + 2;
