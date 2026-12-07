@@ -171,7 +171,7 @@ project's): use Tessera MIDI's own editor (the installer's Tessera MIDI choice l
 templates**, which shows once Tessera MIDI is connected. Pick one on a track with FX > PROGRAM, KNOB 4 **DEVICE**: on a drum track its pads go into the lanes'
 NOTE and CH (and X1 to X4's), so a Rytm or an EP-40 plays its own sounds at once; a pad the template leaves at 0 keeps
 the lane's. On MODS, a CC mod on that track shows the template's control by name (CUTOFF in place of CC 74), and
-OCT- + KNOB 3 steps through the template's controls, its CC, 14-bit CC or NRPN set at once. The project saves the
+OCT- + KNOB 3 steps through the template's controls, its CC, 14-bit CC or NRPN set at once. A HOME knob on one of its CCs shows the name too, on HOME and on EDIT > HOME KNOBS. The project saves the
 template's name; the notes are saved in the lanes, so the project plays the same on an FM-1 without the template,
 which then shows NONE.
 

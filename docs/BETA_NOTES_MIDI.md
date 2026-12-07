@@ -208,6 +208,9 @@ the steps, what you expected and what happened).
 - While TUNER is open, crow outputs on LFO, ENV or MOD send a quarter as often, so crow has time to listen.
 - CROW BUSY under the needle: crow fell behind and its readings come late. Please tell us if you see it, and what your CROW outputs were set to; and whether TUNER still lags by seconds.
 
+## New in tm19: device template names on HOME
+- With a device template on the track (FX > PROGRAM, DEVICE), a HOME knob on one of its CCs shows the control's name (CUTOFF in place of CC74), on HOME and on EDIT > HOME KNOBS.
+
 ## New in tm19: AUDIO CLK is kept
 - MENU > MIDI SETUP > AUDIO CLK's RATE, RIGHT, WIDTH and INV are kept on the FM-1 (for every project) and come back at power-on, like CLOCK's settings.
 - RIGHT's RESET is a pulse on PLAY, not a gate: on a modular clock like Pamela's, set its input to RESET, not RUN.

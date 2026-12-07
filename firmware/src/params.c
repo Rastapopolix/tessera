@@ -557,6 +557,7 @@ enum { TMK_GENA = 120, TMK_GENB, TMK_GENC, TMK_GATE, TMK_XFADE, TMK_MAX = TMK_XF
 #define F_CRSLEW (F_ECHOMS + 9)          /* .. its SLEW: OFF, else SMOOTH's times */
 #define F_TPL (F_ECHOMS + 10)            /* PROGRAM's DEVICE: NONE, else a device template's name (tpl.c) */
 static const char *tpl_name(uint32_t k);  /* tpl.c: slot k's name, NUL padded to 8, all NUL empty */
+static int tmk_tpl_name(char *b, uint32_t cc);   /* tpl.c: the selected track's template's name for CC cc, 1 there */
 static uint32_t crow_src_kind(void);     /* crow.c: 0 none, 1 a track, 2 a mod, 3 a division, 4 RESET's when */
 static const uint8_t TMK_ASG[4] = {P_HK1, P_HK2, P_HK3, P_HK4};
 static const uint8_t TMK_VAL[4] = {P_HV1, P_HV2, P_HV3, P_HV4};
@@ -569,8 +570,9 @@ static uint32_t tmk_what(const track_t *t, uint32_t k)
     return v ? (uint32_t)v : DEF[k & 3u];
 }
 static uint32_t tmk_value(const track_t *t, uint32_t k) { return ((uint32_t)t->p[TMK_VAL[k & 3u]] & 127u) ^ TMK_XOR; }
-static void tmk_words(char *b, uint32_t what)       /* "CC74", "GEN A", "GATE", "XFADE" */
+static void tmk_words(char *b, uint32_t what)       /* "CC74" (or its template name), "GEN A", "GATE", "XFADE" */
 {
+    if (what < TMK_GENA && tmk_tpl_name(b, what)) return;
     if (what == TMK_XFADE) str_cpy(b, "XFADE", 8);
     else if (what >= TMK_GATE) str_cpy(b, "GATE", 8);
     else if (what >= TMK_GENA) {
@@ -1256,8 +1258,10 @@ static const param_desc_t *tmk_desc(const page_t *pg, uint32_t slot, int16_t **v
         *valp = 0;
         return 0;
     }
-    str_cpy(name[k], "CC ", 8);
-    fmt_int(name[k] + 3, (int32_t)what);
+    if (!tmk_tpl_name(name[k], what)) {                 /* (a device template's control: its name) */
+        str_cpy(name[k], "CC ", 8);
+        fmt_int(name[k] + 3, (int32_t)what);
+    }
     d[k] = (param_desc_t){name[k], F_INT, 0, 127, 64, 0, 0};
     tmk_cell[k] = (int16_t)tmk_value(TSEL, k);
     return &d[k];
