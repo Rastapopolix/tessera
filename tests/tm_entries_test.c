@@ -100,11 +100,43 @@ static void dub_test(void)
            pop.on != POP_SHEET && tessera.fc_form && !tessera.fc_wander && tessera.et_amount);
 }
 
+/* CHAIN with all eight tracks following: the T1..T8 chips stay on the screen (16 px apart, T8 was cut off) */
+static void chain_chips_test(void)
+{
+    uint32_t i, past = 0, t8 = 0;
+    int32_t x, y;
+    go_title("CHAIN");
+    tessera.fc_form = 2;
+    for (i = 0; i < TESSERA_TRACKS; i++) { tessera.mode[i] = TESS_ENG_TURING; tessera.fc_follow[i] = 1; }
+    frame();
+    frame();
+    for (y = 184; y < 200; y++)                     /* (the chips' row; T8's chip, Mono pixel 101.., at 200..225) */
+        for (x = 200; x < 240; x++) {
+            int ink = host_screen[y * 240 + x] != swap16(MO_BG);
+            t8 += ink && x < 226;
+            past += ink && x >= 228;
+        }
+    mcheck("CHAIN, 8 tracks following: T8's chip on screen, nothing past x 227", t8 > 0u && !past);
+}
+
+/* MOVES, KNOB 4 right: the message names the style and fits the header's 15 letters ("MOVES DRAWN: TE" was cut) */
+static void moves_msg_test(void)
+{
+    go_title("MOVES");
+    tessera_param_set(0, TX_MV_STYLE, 3);           /* (HIP-HOP, the longest style name) */
+    turn(EN_K1 + 3, 1);
+    frame();
+    mcheck("MOVES, KNOB 4 right: \"DRAWN: HIP-HOP\", 15 letters or fewer",
+           str_eq(ui.msg, "DRAWN: HIP-HOP") && str_len(ui.msg) <= 15u);
+}
+
 int main(void)
 {
     layer_test();
     param_test();
     dub_test();
+    chain_chips_test();
+    moves_msg_test();
     printf("%s\n", mfails ? "TM ENTRIES TEST FAILED" : "tm entries test passed");
     return mfails != 0;
 }

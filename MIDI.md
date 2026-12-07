@@ -302,6 +302,8 @@ On **CROW II**, KNOB 1 **TO** sends the selected track's notes (ALGORITHM picks 
 - STOP and MIDI PANIC let every voice go.
 - The track still sends its notes over MIDI on its channel too, and its CROW outputs still play: one track can
   play Just Friends, a MIDI synth and a crow output at once.
+  Setting TO from OFF onto JF or W/ says **ALSO MIDI CH 5** (the track's channel) as a reminder; set MIDI OUT's
+  CH to OFF if nothing should play there.
 - crow passes on at most about 16 ii messages at a time, so Tessera spaces them out: chords and fast lines on several
   tracks are fine, but a note can arrive a little late in a very dense moment.
 

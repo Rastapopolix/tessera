@@ -1274,10 +1274,10 @@ static void edit_param(uint32_t slot, int32_t steps)
         else if (slot == 1u) tessera_param_set(0, TX_MV_AMOUNT, (int32_t)tessera.mv_amount + accel(EN_K1 + slot, steps, 50));
         else if (slot == 2u) tessera_param_set(0, TX_MV_STYLE, (int32_t)tessera.mv_style + steps);
         else if (steps > 0) {
-            char m[24] = "MOVES DRAWN: ";
+            char m[24] = "DRAWN: ";                     /* (the title bar holds 15 letters: "DRAWN: HIP-HOP" fits) */
             static const char *const ST[TESS_MV_STYLES] = {"DUB", "TECHNO", "HOUSE", "HIP-HOP", "DNB"};
             entries_moves_draw();
-            str_cpy(m + 13, ST[tessera.mv_style % TESS_MV_STYLES], sizeof m - 13);
+            str_cpy(m + 7, ST[tessera.mv_style % TESS_MV_STYLES], sizeof m - 7);
             ui_message(m);
         } else
             ui_message(entries_moves_undo() ? "MOVES UNDONE" : "NOTHING TO UNDO");
@@ -1496,7 +1496,18 @@ static void edit_param(uint32_t slot, int32_t steps)
                                                          * PLAY's, ARP SEQ's, ROUTE's, PROGRAM's
                                                          * layer: OCT- moves nothing) */
         if (page_tx(pg, slot) == PG_CRSET) crow_set(v); /* (CROW's SET: the outputs filled, crow.c) */
-        else tessera_param_set(song.sel % TESSERA_TRACKS, page_tx(pg, slot), v);
+        else {
+            uint32_t tr = song.sel % TESSERA_TRACKS, was = tessera.ii.to[tr], ch;
+            tessera_param_set(tr, page_tx(pg, slot), v);
+            if (page_tx(pg, slot) == TX_II && !was && tessera.ii.to[tr] &&
+                (ch = midi_out_channel(&trk[tr])) != MIDI_OUT_NONE) {   /* (OFF to JF or W/: its notes still go out
+                                                         * on its MIDI channel, so a synth there plays them too;
+                                                         * MIDI OUT's CH OFF stops that. Theo 2026-12-08) */
+                char m[16] = "ALSO MIDI CH ";
+                fmt_int(m + 13, (int32_t)ch + 1);
+                ui_message(m);
+            }
+        }
         return;
     }
     if (pg->scope == SC_TMHOME && vp == &tmk_cell[slot & 3u]) {
