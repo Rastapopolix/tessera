@@ -130,6 +130,33 @@ static void moves_msg_test(void)
            str_eq(ui.msg, "DRAWN: HIP-HOP") && str_len(ui.msg) <= 15u);
 }
 
+/* GLO's PROGRAM: DVC's box holds five letters (DIGIT); the picture below gives the whole name, DIGITONE, at twice the size:
+ * ink from x < 40 to x > 200 in its rows, Mono 68..81 */
+static void device_name_test(void)
+{
+    tpl_t t;
+    uint32_t lo = 0, hi = 0;
+    int32_t x, y;
+    memset(&t, 0, sizeof t);
+    t.used = 1;
+    memcpy(t.name, "DIGITONE", TPL_NAME);
+    tpl_put(0, &t);
+    track_select(0);
+    tpl_track_set(0, 1);
+    go_title("PROGRAM");
+    frame();
+    frame();
+    for (y = 136; y < 164; y++)
+        for (x = 0; x < 240; x++)
+            if (host_screen[y * 240 + x] != swap16(MO_BG)) {
+                lo += x < 40;
+                hi += x > 200;
+            }
+    mcheck("PROGRAM, DEVICE DIGITONE: the whole name under the knobs", lo > 0u && hi > 0u);
+    tpl_track_set(0, 0);
+    tpl_put(0, 0);
+}
+
 int main(void)
 {
     layer_test();
@@ -137,6 +164,7 @@ int main(void)
     dub_test();
     chain_chips_test();
     moves_msg_test();
+    device_name_test();
     printf("%s\n", mfails ? "TM ENTRIES TEST FAILED" : "tm entries test passed");
     return mfails != 0;
 }
