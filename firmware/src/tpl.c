@@ -178,5 +178,20 @@ static const tpl_t *tpl_params(uint32_t k)
     }
     return &tpl_buf;
 }
+/* the selected track's device template's control on CC cc (a plain CC, PROGRAM's DEVICE): its name into b
+ * (TPL_PNAME + 1 bytes), 1 there ("CUTOFF" in place of "CC74", as MODS shows it: ui_cords.c cu_tpl_name; params.c
+ * calls it for HOME's knobs) */
+static int tmk_tpl_name(char *b, uint32_t cc)
+{
+    int32_t v = tpl_track(song.sel % TESSERA_TRACKS);
+    const tpl_t *t = v > 0 ? tpl_params((uint32_t)v - 1u) : 0;
+    for (uint32_t k = 0; t && k < t->n; k++)
+        if (t->p[k].msg == (uint16_t)(TPL_CC << 14 | cc) && t->p[k].name[0]) {
+            memcpy(b, t->p[k].name, TPL_PNAME);
+            b[TPL_PNAME] = 0;
+            return 1;
+        }
+    return 0;
+}
 static void tpl_tracks_loaded(void) { memset(tpl_sel, 0, sizeof tpl_sel); }   /* a project loaded: the names decide */
 #endif
