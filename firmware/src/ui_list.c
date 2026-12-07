@@ -9,7 +9,7 @@
  * them: CS_CAPTURE); a page's picture under its rows (SCL: the octave, the scale lit; CHORD, LFO 2: their graphs).
  * Included by ui_draw.c */
 typedef struct { const char *page; uint8_t slot; } lrow_t;
-enum { LP_NONE, LP_SCALE, LP_GRAPH };
+enum { LP_NONE, LP_SCALE, LP_GRAPH, LP_VOICE };
 typedef struct { const char *title; uint8_t pic, n; lrow_t row[16]; } list_t;
 static const list_t LISTS[] = {
     {"SCL", LP_SCALE, 10, {{"SCL", 0}, {"KEY", 0}, {"SCALES", 1}, {"SCL", 2}, {"KEY", 3}, {"MPC", 0}, {"SCL", 3},
@@ -17,7 +17,7 @@ static const list_t LISTS[] = {
                                                         /* (KEY: KEY LINK, QNT LINK after QNT, the CHAIN's KEY B / C;
                                                          * MPC: QNT MPC's pad degree) */
 #if TESSERA_MIDI_ONLY
-    {"VOICE", LP_NONE, 4, {{"VOICE", 0}, {"VOICE", 3}, {"VOICE 2", 0}, {"VOICE 2", 3}}},   /* (Tessera MIDI: how a part
+    {"VOICE", LP_VOICE, 4, {{"VOICE", 0}, {"VOICE", 3}, {"VOICE 2", 0}, {"VOICE 2", 3}}},   /* (Tessera MIDI: how a part
                                                          * plays on the gear: VOICE, PRIO, ALLOC, MUTE; no sound) */
 #else
     {"VOICE", LP_NONE, 10, {{"PRESETS", 1}, {"VOICE", 0}, {"VOICE", 1}, {"VOICE", 2}, {"VOICE", 3}, {"VOICE 2", 0},
@@ -333,7 +333,7 @@ static void list_draw(void)
 {
     const list_t *l = list_on();
     uint32_t r, sig, vis;
-    int32_t pic_y = l->pic == LP_SCALE ? 142 : l->pic == LP_GRAPH ? 96 : PV_SOUND_Y;
+    int32_t pic_y = l->pic == LP_SCALE ? 142 : l->pic == LP_GRAPH ? 96 : l->pic == LP_VOICE ? 112 : PV_SOUND_Y;
     char lb[16], v[16];
     uint16_t vc;
     if (ui.force) {
@@ -375,6 +375,17 @@ static void list_draw(void)
 #endif
         }
     }
+#if TESSERA_MIDI_ONLY && MELODEE_LOOK
+    else if (l->pic == LP_VOICE) {                      /* (Tessera MIDI's VOICE: the notes in and out, the row's) */
+        static uint32_t pv;
+        uint32_t s2 = lst.row * 7u + (uint32_t)TSEL->p[P_VOICE] * 31u + (uint32_t)TSEL->p[P_PRIO] * 131u +
+                      (uint32_t)TSEL->p[P_ALLOC] * 523u + (uint32_t)TSEL->p[P_MUTE] * 1031u + ux.gen * 977u + ux.pal * 61u + song.sel * 7919u;
+        if (ui.force || s2 != pv) {
+            pv = s2;
+            mo_voice_pic(pic_y, PV_SOUND_Y - 2 - pic_y, lst.row);
+        }
+    }
+#endif
 #if !MELODEE_LOOK                                       /* (no list has one yet; Mono would draw its own) */
     else if (l->pic == LP_GRAPH) {                      /* (the page's graph, as the panel draws it) */
         graph_y = pic_y;

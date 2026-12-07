@@ -282,6 +282,9 @@ static void mo_list_rows(uint32_t n, uint32_t row, uint32_t first, uint32_t vis)
 static int list_text(uint32_t r, char *lb, char *v, uint16_t *vc);   /* a list row's texts (ui_list.c) */
 static void mo_sound(const char *en, const char *nm);
 static void mo_scale_pic(int32_t y, int32_t h);
+#if TESSERA_MIDI_ONLY
+static void mo_voice_pic(int32_t y, int32_t h, uint32_t row);
+#endif
 static void mo_confirm(const char *a, const char *b);
 static void mo_strip(uint32_t k, const char *nm, uint32_t lvl, int32_t pan, uint32_t flags, int32_t meter);
 static void mo_mixer_foot(void);                      /* (ui_mono.c: MIXER's legend and tabs) */
