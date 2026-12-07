@@ -2797,6 +2797,22 @@ static void mo_pic_channels(void)
         else mo_line(nx, 82, 40 + to * cw + (cw - 2) / 2, 66, mo_col[0].hot ? MO_HOT : MO_INK);
     }
 }
+/* GLO's PROGRAM: the track's DEVICE in full (its knob shows five letters: DIGIT for DIGITONE), twice the size */
+static void mo_pic_device(void)
+{
+    int32_t v = tpl_track(song.sel % TESSERA_TRACKS);
+    char b[TPL_NAME + 1];
+    mo_textc("DEVICE", 60, 54, MO_DIM);
+    if (!v || !tpl_name((uint32_t)v - 1u)[0]) {
+        mo_textc(v ? "AN EMPTY SLOT" : "NONE", 60, 70, mo_col[3].hot ? MO_HOT : MO_INK);
+        mo_textc("TEMPLATES COME FROM", 60, 88, MO_DIM);
+        mo_textc("THE WEB EDITOR", 60, 97, MO_DIM);
+        return;
+    }
+    memcpy(b, tpl_name((uint32_t)v - 1u), TPL_NAME);
+    b[TPL_NAME] = 0;
+    mo_text_s(b, 60 - (int32_t)str_len(b) * 6 + 1, 68, 2, mo_col[3].hot ? MO_HOT : MO_INK);
+}
 #endif
 /* FEEL (midi_out.c mfx_tick, mfx_on): a four-note chord, low note at the bottom, each start where STRUM, DIR and STRUM
  * CURVE put it (RANDOM: one order of many), a line on while it holds; HUMAN: dim after each start, how late it may
@@ -3699,6 +3715,10 @@ static void mo_picture(void)
 #if TESSERA_MIDI_ONLY
     if (pg->scope == SC_GLOBAL && pg->graph == GR_NONE && pg->id[0] == G_BPM) {
         mo_pic_tempo();                                 /* (TEMPO: a bar, its swing, groove and QNT grid) */
+        return;
+    }
+    if (pg->scope == SC_TMTX && pg->graph == GR_NONE && pg->id[3] == TXID_TPL) {
+        mo_pic_device();                                /* (GLO's PROGRAM: the DEVICE's whole name) */
         return;
     }
     if (pg->scope == SC_TMTX && pg->graph == GR_NONE && pg->id[0] == TXID_CH_RR) {
