@@ -219,6 +219,9 @@ the steps, what you expected and what happened).
 - The installer's Tessera MIDI choice links Tessera MIDI's own editor. Use it with Tessera MIDI: Projects tab, Device templates, to send your templates to the FM-1.
 - With Tessera MIDI connected, the editor's Sound tab reads Track, and the synth's demo sounds are hidden.
 
+## New in tm20
+- HOME's knobs show a device template's 14-bit controls by name too (the Digitone's FLTRFR on CC 23), not only its plain CCs. The knob sends the first CC, which moves the control coarsely.
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
