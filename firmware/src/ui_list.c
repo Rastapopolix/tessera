@@ -333,7 +333,11 @@ static void list_draw(void)
 {
     const list_t *l = list_on();
     uint32_t r, sig, vis;
+#if TESSERA_MIDI_ONLY
     int32_t pic_y = l->pic == LP_SCALE ? 142 : l->pic == LP_GRAPH ? 96 : l->pic == LP_VOICE ? 112 : PV_SOUND_Y;
+#else
+    int32_t pic_y = l->pic == LP_SCALE ? 142 : l->pic == LP_GRAPH ? 96 : PV_SOUND_Y;
+#endif
     char lb[16], v[16];
     uint16_t vc;
     if (ui.force) {
