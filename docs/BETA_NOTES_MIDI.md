@@ -224,6 +224,8 @@ the steps, what you expected and what happened).
 - Pictures on three pages: SEQ > TEMPO shows two beats with the swing, the groove and the QNT grid, and the beat in ms; EDIT > VOICE shows notes going in and what goes out for the row picked (POLY, MONO, LEGATO, UNISON, PRIORITY, ALLOCATION, MUTE); FX > CHANNELS shows a chord's notes going to their channels (SPREAD, COUNT, BASS).
 - CROW II: setting a track's TO from OFF onto Just Friends or W/ shows ALSO MIDI CH 5 (its channel), since the track's notes still go out over MIDI too. Set the track's MIDI channel to OFF if nothing should play there.
 - GLO > PROGRAM shows the track's DEVICE template by its whole name under the knobs (DIGITONE, ANLGRYTM): the DVC knob only has room for five letters.
+- Fixed: CHAIN's T8 chip ran off the screen with 8 tracks following; MOVES' message is now DRAWN: and the style (it was cut, MOVES DRAWN: TE).
+- The scale picker: under a one-line name (JUST MAJOR, CHROMATIC) the note count no longer has a blank line above it.
 
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
@@ -247,6 +249,7 @@ the steps, what you expected and what happened).
 - Six-note chords and channel SPREAD into a polysynth with a voice per channel.
 - The FAST arp into a MONO or LEGATO synth, and with an external clock; the arp FROM a CHORD track.
 - ENTRIES' grid: set a track IN for A and OUT for B, and check it follows the FORM.
+- The new pictures on TEMPO, EDIT > VOICE, FX > CHANNELS and GLO > PROGRAM: tell us if one shows something the gear does not do.
 - crow: GATE then PITCH from a track into an oscillator (an octave is an octave), TRIG and CLOCK into a clocked module, ENV and LFO as smooth voltages, crow's inputs as CV and clock; crow together with a MIDI device on the hub, and unplugged and back while playing.
 - The USB host, in this order: your one device as before (ABOUT's first line should read ROOT FS HUB 09, not HUB FAIL); two devices, each track on its own PORT; plugging one in or out while the other plays; a fourth device.
 - Device ports: each device keeps its DEV 1 to 4 by its ID, over power-off and whichever hub port it is in. FX > DEVICES: KNOB k picks DEV k's device, OCT- held forgets one that is away. PORT, THRU FROM and CLOCK TO show the device's name; MIDI OUT shows each track's device, and its OCT+ sheet sets each track's PORT.
