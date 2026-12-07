@@ -1274,10 +1274,10 @@ static void edit_param(uint32_t slot, int32_t steps)
         else if (slot == 1u) tessera_param_set(0, TX_MV_AMOUNT, (int32_t)tessera.mv_amount + accel(EN_K1 + slot, steps, 50));
         else if (slot == 2u) tessera_param_set(0, TX_MV_STYLE, (int32_t)tessera.mv_style + steps);
         else if (steps > 0) {
-            char m[24] = "MOVES DRAWN: ";
+            char m[24] = "DRAWN: ";                     /* (the title bar holds 15 letters: "DRAWN: HIP-HOP" fits) */
             static const char *const ST[TESS_MV_STYLES] = {"DUB", "TECHNO", "HOUSE", "HIP-HOP", "DNB"};
             entries_moves_draw();
-            str_cpy(m + 13, ST[tessera.mv_style % TESS_MV_STYLES], sizeof m - 13);
+            str_cpy(m + 7, ST[tessera.mv_style % TESS_MV_STYLES], sizeof m - 7);
             ui_message(m);
         } else
             ui_message(entries_moves_undo() ? "MOVES UNDONE" : "NOTHING TO UNDO");

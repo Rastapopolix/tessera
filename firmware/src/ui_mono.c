@@ -2158,9 +2158,9 @@ static void mo_pic_chain(void)
         if (on) mo_fill(x, 87, w * (int32_t)(r - left) / (int32_t)r, 2, MO_INK);
         x += w + 3;
     }
-    for (i = 0; i < TESSERA_TRACKS; i++) {
+    for (i = 0; i < TESSERA_TRACKS; i++) {              /* (8 tracks: 14 apart, so T8 stays on the screen) */
         char t[3] = {'T', (char)('1' + i), 0};
-        if (fc_follows(i)) mo_invc(t, 3 + (int32_t)i * 16, 93, MO_TRK(i));
+        if (fc_follows(i)) mo_invc(t, 3 + (int32_t)i * (TESSERA_TRACKS > 4 ? 14 : 16), 93, MO_TRK(i));
     }
 }
 /* PIECE: the SHAPE over the piece (USER: its points, OCT- held the one picked bigger); playing, the play head; the time left
