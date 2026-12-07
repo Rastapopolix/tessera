@@ -40,7 +40,10 @@ int main(void)
         tessera.midi_tr[k] = (int8_t)(j ? -5 : 7);
         tessera.midi_dmap[k] = (uint8_t)j;
     }
+    pid_set(PID_TESS(TX_CS_PLANET), 6u, 1);             /* (CONSTELLATION PLANET on track 7: TSP_CSPLN) */
     project_save(1);
+    pid_set(PID_TESS(TX_CS_PLANET), 6u, 0);
+    pid_set(PID_TESS(TX_CS_PLANET), 2u, 1);
     for (j = 0; j < 2u; j++) {                          /* everything changed */
         uint32_t k = TRK_OF[j];
         for (i = 0; i < sizeof IDS; i++) trk[k].p[IDS[i]] = track_desc(&trk[k], IDS[i])->def;
@@ -61,6 +64,13 @@ int main(void)
         snprintf(line, sizeof line, "T%u: its channel, TRANSPOSE and DRUM MAP back", (unsigned)k + 1u);
         mcheck(line, tessera.midi_ch[k] == 3u + 5u * j && tessera.midi_tr[k] == (j ? -5 : 7) && tessera.midi_dmap[k] == j);
     }
+    mcheck("T7: CONSTELLATION PLANET back on after a load, T3's off", tessera.constel[6].planet && !tessera.constel[2].planet);
+    pid_set(PID_TESS(TX_CS_PLANET), 6u, 0);             /* (none on: no part saved, and a load turns every one off) */
+    project_save(2);
+    pid_set(PID_TESS(TX_CS_PLANET), 0u, 1);
+    project_load(2);
+    for (i = 0; i < 40u; i++) { events_block(CTL); frame(); }
+    mcheck("PLANET: a project with none on loads with none", !tessera.constel[0].planet && !tessera.constel[6].planet);
     /* the keys on track 7: its channel (8), its TRANSPOSE (-5), no MIDI FX in the way */
     for (i = 0; i < sizeof IDS; i++) trk[6].p[IDS[i]] = track_desc(&trk[6], IDS[i])->def;
     trk[6].p[P_MUTE] = 0;

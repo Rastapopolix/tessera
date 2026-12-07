@@ -23,6 +23,8 @@ A second build for driving synths, drum machines and modulars. It makes no sound
 * **Drum lanes**: each lane of a drum track (or any ATLAS track) with its own note, channel, NUDGE, length and Euclid, plus four extra pads.
 * **ENV CC and LFO CC**: each track's envelope and LFO as CCs; MIXER's LEVEL and PAN go out as CC 7 and 10.
 * **HOME** shows each track's notes where the waveform was; **MIDI PANIC**: hold STOP.
+* **A rare planet in CONSTELLATION** (GEN sheet, PLANET): one sky in four has a planet coming round at the same bars; caught, it plays its chord in the scale over four steps into the loop. Off by default; older Tessera MIDI builds open the project with no planet.
+* **LANDSCAPE** lives on when stopped: the stars twinkle, the lantern flickers and the reflections ripple; while playing, the lantern flickers with the music.
 * **CHORD START and RHYTHM** (the CHORD generator's GEN sheet): START begins the progression on another of its chords (POP from 2 is the anthem order vi IV I V); RHYTHM gives the chords their own lengths: 2-1-1, 1-1-2 and 3-1 in halves of BARS, or PUSH, each change a beat early.
 
 ### 🔊 Sound (standard build)
