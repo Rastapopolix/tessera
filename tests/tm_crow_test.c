@@ -896,6 +896,41 @@ static void tuner(void)
     blocks(TN_BLK(700u), 1);
 }
 
+/* CROW II, TO from OFF onto JF or W/ while the track still has a MIDI channel: "ALSO MIDI CH n" (its notes go there
+ * too); with its channel OFF, or turning on from one ii voice to another, nothing said */
+static void ii_midi_warn(void)
+{
+    reset();
+    track_select(4);
+    go_title("CROW II");
+    tessera.ii.to[4] = 0;
+    tessera.midi_ch[4] = 0;
+    ui.msg[0] = 0; ui.msg_t = 0;
+    turn(EN_K1, 1);
+    frame();
+    CHECK(tessera.ii.to[4] == II_JF && str_eq(ui.msg, "ALSO MIDI CH 5"), "CROW II, T5 OFF to JF on AUTO: \"ALSO MIDI CH 5\" (%s)",
+          ui.msg);
+    ui.msg[0] = 0; ui.msg_t = 0;
+    turn(EN_K1, 1);
+    frame();
+    CHECK(tessera.ii.to[4] == II_JF + 1u && !ui.msg[0], "  JF to JF 1: nothing said (%s)", ui.msg);
+    turn(EN_K1, -9);
+    tessera.midi_ch[4] = 10;
+    ui.msg[0] = 0; ui.msg_t = 0;
+    turn(EN_K1, 1);
+    frame();
+    CHECK(str_eq(ui.msg, "ALSO MIDI CH 10"), "  T5 on CH 10: \"ALSO MIDI CH 10\" (%s)", ui.msg);
+    turn(EN_K1, -9);
+    tessera.midi_ch[4] = TESS_MIDI_OFF;
+    ui.msg[0] = 0; ui.msg_t = 0;
+    turn(EN_K1, 1);
+    frame();
+    CHECK(tessera.ii.to[4] == II_JF && !ui.msg[0], "  T5's MIDI OFF: nothing said (%s)", ui.msg);
+    turn(EN_K1, -9);
+    tessera.midi_ch[4] = 0;
+    track_select(0);
+}
+
 int main(void)
 {
     ui_power_on();
@@ -915,6 +950,7 @@ int main(void)
     ii_ws();
     ii_uni_kit();
     ii_mods();
+    ii_midi_warn();
     saved();
     pages();
     tuner();
