@@ -1496,7 +1496,18 @@ static void edit_param(uint32_t slot, int32_t steps)
                                                          * PLAY's, ARP SEQ's, ROUTE's, PROGRAM's
                                                          * layer: OCT- moves nothing) */
         if (page_tx(pg, slot) == PG_CRSET) crow_set(v); /* (CROW's SET: the outputs filled, crow.c) */
-        else tessera_param_set(song.sel % TESSERA_TRACKS, page_tx(pg, slot), v);
+        else {
+            uint32_t tr = song.sel % TESSERA_TRACKS, was = tessera.ii.to[tr], ch;
+            tessera_param_set(tr, page_tx(pg, slot), v);
+            if (page_tx(pg, slot) == TX_II && !was && tessera.ii.to[tr] &&
+                (ch = midi_out_channel(&trk[tr])) != MIDI_OUT_NONE) {   /* (OFF to JF or W/: its notes still go out
+                                                         * on its MIDI channel, so a synth there plays them too;
+                                                         * MIDI OUT's CH OFF stops that. Theo 2026-12-08) */
+                char m[16] = "ALSO MIDI CH ";
+                fmt_int(m + 13, (int32_t)ch + 1);
+                ui_message(m);
+            }
+        }
         return;
     }
     if (pg->scope == SC_TMHOME && vp == &tmk_cell[slot & 3u]) {

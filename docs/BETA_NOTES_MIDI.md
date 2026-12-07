@@ -221,6 +221,7 @@ the steps, what you expected and what happened).
 
 ## New in tm20
 - HOME's knobs show a device template's 14-bit controls by name too (the Digitone's FLTRFR on CC 23), not only its plain CCs. The knob sends the first CC, which moves the control coarsely.
+- CROW II: setting a track's TO from OFF onto Just Friends or W/ shows ALSO MIDI CH 5 (its channel), since the track's notes still go out over MIDI too. Set the track's MIDI channel to OFF if nothing should play there.
 
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
