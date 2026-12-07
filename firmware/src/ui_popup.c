@@ -384,6 +384,11 @@ static void sr_v(char *b, uint32_t k)
             str_cpy(b, w, 12);
     }
 #endif
+#if GEN_CS_PLANET
+    if (sr.pid[k] == PID_TESS(TX_CS_PLANET) && tessera_constel(sr.tr[k])->planet &&
+        !gen_cs_planet(tessera_constel(sr.tr[k]), ~0u))
+        str_cpy(b, "NONE", 12);                         /* (on, but this sky has none: ROLL for another) */
+#endif
     n = str_len(b);
     if (u[0] && n < 10u) {                              /* "40%", "2 st" */
         if (u[0] != '%') b[n++] = ' ';
@@ -415,7 +420,12 @@ static uint32_t gen_sheet_rows(void)
     uint32_t tr = song.sel, m = tr < TESSERA_TRACKS ? tessera.mode[tr] : TESS_ENG_OFF;
     sr.n = 0;
     if (m == TESS_ENG_QUAD) sr_add("Range", PID_TESS(TX_QD_RANGE), tr);
-    else if (m == TESS_ENG_CONSTEL) sr_add("Size", PID_TESS(TX_CS_SIZE), tr);
+    else if (m == TESS_ENG_CONSTEL) {
+        sr_add("Size", PID_TESS(TX_CS_SIZE), tr);
+#if GEN_CS_PLANET
+        sr_add("Planet", PID_TESS(TX_CS_PLANET), tr);
+#endif
+    }
     else if (m == TESS_ENG_GRIDS) {
         sr_add("Fourth part", PID_TESS(TX_GRD_TOMS), tr);
 #if TESS_ATLAS_BANKS

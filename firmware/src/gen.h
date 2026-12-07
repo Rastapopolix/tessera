@@ -153,7 +153,17 @@ typedef struct {
  * caught (LEN slots: the phrase position modulo LEN). LOCK is the chance a step plays the loop it holds instead of the
  * sky (100: the loop frozen). FILL ARP: a step with nothing to play plays the last few stars played instead, low to high
  * in turn, softer and at the GATE.
- * AUTO steers the ship: a wander, faster further up; at the top SEEK (towards the next star) */
+ * AUTO steers the ship: a wander, faster further up; at the top SEEK (towards the next star).
+ * PLANET (GEN_CS_PLANET builds): one sky in four, worked out from its seed as the stars are, has a planet coming round
+ * every 64..256 columns in the lower half of the sky; caught as a star is, it plays a figure of four notes in the
+ * scale (gen_cs_figure), into the loop, the sky unheard meanwhile. No draw: a sky without one plays as before */
+#ifndef GEN_CS_PLANET
+#if defined(TESSERA_MIDI_ONLY) && TESSERA_MIDI_ONLY
+#define GEN_CS_PLANET 1
+#else
+#define GEN_CS_PLANET 0
+#endif
+#endif
 #define GEN_CS_ROWS 15u       /* heights 0..14: two octaves of the scale and one more degree */
 #define GEN_CS_SEEK 10u       /* AUTO: SEEK */
 #define GEN_CS_AHEAD 6u       /* SEEK looks this many columns ahead */
@@ -178,7 +188,16 @@ typedef struct {
     uint8_t  arp[GEN_CS_ARP];   /* FILL ARP: the last stars played, newest first (a loop slot's value; not saved) */
     uint8_t  arp_n, arp_i;      /* how many, and the next to play (not saved) */
     uint8_t  filled;      /* the last step's FILL note (a loop slot's value), 0 none (the picture's) */
+#if GEN_CS_PLANET
+    uint8_t  planet;      /* PLANET: 1 the sky's planet comes round (TX_CS_PLANET; TSP_CSPLN) */
+    uint8_t  fly;         /* a flyby: bits 0..2 the figure's notes still to play, bit 3 this step played one */
+#endif
 } gen_constel_t;
+#if GEN_CS_PLANET
+#define GEN_CS_FLY(g) ((g)->fly & 8u)   /* this step played the planet's figure, not the sky */
+#else
+#define GEN_CS_FLY(g) 0
+#endif
 
 /* 11. Series (after norns' nørgård and Per Nørgård's infinity series: the idea only, no code): the melody that is the
  * same at every scale, worked out from the bits of the step's number. START picks where in the series it begins, INTV

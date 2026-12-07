@@ -127,6 +127,34 @@ static uint32_t gen_cs_star(uint32_t sky, uint32_t c, uint32_t layer, uint32_t d
     h >>= 8;
     return (h % GEN_CS_ROWS + 1u) | ((h >> 4) & 3u) << 4 | ((h >> 6) & 3u) << 6;
 }
+#if GEN_CS_PLANET
+/* Constellation's planet: its sky's hash, 0 when the sky has none (three in four). Bits 2..4 its period's choice, 8..15
+ * its phase, 16..18 its row, 20..23 its figure */
+static uint32_t gen_cs_planet_of(uint32_t sky)
+{
+    uint32_t h = gen_stream(sky * 0x2C1B3C6Du ^ 0x504C4E54u);
+    return h & 3u ? 0u : h | 1u << 31;
+}
+/* the planet at column c (PLANET on, the sky's, every 64..256 columns), or its code (c ~0): 0 none, else its row + 1 |
+ * its figure << 4 */
+static uint32_t gen_cs_planet(const gen_constel_t *g, uint32_t c)
+{
+    static const uint16_t PER[5] = {64, 96, 128, 192, 256};
+    uint32_t h = g->planet ? gen_cs_planet_of(g->sky) : 0u;
+    if (!h || (c != ~0u && (c + (h >> 8 & 255u)) % PER[(h >> 2 & 7u) % 5u])) return 0;
+    return ((h >> 16) & 7u) + 1u | ((h >> 20 & 15u) % 3u) << 4;
+}
+/* the flyby's note n (0..3) from the planet pl (gen_cs_planet's): a star's code. Its chord on its row, in the scale:
+ * UP root third fifth octave, DOWN the other way, ROUND up and back; louder each, the last twice as long */
+static uint32_t gen_cs_figure(uint32_t pl, uint32_t n)
+{
+    static const uint8_t FIG[3][4] = {{0, 2, 4, 7}, {7, 4, 2, 0}, {0, 4, 7, 4}};
+    return (pl & 15u) + FIG[(pl >> 4) % 3u][n & 3u] | (n & 3u) << 4 | (n >= 3u ? 3u : 1u) << 6;
+}
+#define GEN_CS_PL(g, c) gen_cs_planet(g, c)
+#else
+#define GEN_CS_PL(g, c) 0u
+#endif
 /* Constellation from a seed (ROLL; a track's first): a new sky, the loop empty (the ship catches it again) */
 static void gen_constel_fill(gen_constel_t *g, uint32_t seed)
 {
@@ -143,6 +171,9 @@ static void gen_constel_start(gen_constel_t *g)
     g->held = 0;
     g->trail = 0;
     g->arp_n = g->arp_i = 0;
+#if GEN_CS_PLANET
+    g->fly = 0;
+#endif
     g->filled = 0;
 }
 
@@ -652,6 +683,8 @@ static void gen_cs_steer(gen_constel_t *g, uint32_t *rnd)
     }
     if (g->autop >= GEN_CS_SEEK) {
         uint32_t k, st = 0;
+        for (k = 0; k < GEN_CS_AHEAD && !st; k++)      /* (a planet in reach first) */
+            st = GEN_CS_PL(g, g->col + k);
         for (k = 0; k < GEN_CS_AHEAD && !st; k++) st = gen_cs_star(g->sky, g->col + k, 0, g->dens);
         if (st) {
             int32_t d = (int32_t)((st & 15u) - 1u) * 256 + 128 - s;
@@ -682,9 +715,26 @@ static void gen_constel_tick(gen_constel_t *g, const gen_clock_t *clk, uint32_t 
     g->caught = 0;
     g->held = 0;
     st = gen_cs_star(g->sky, g->col, 0, g->dens);
+#if GEN_CS_PLANET
+    {                                                   /* (the planet hides its column's star; caught, its figure
+                                                         * plays the next four steps, the sky's stars unheard) */
+        uint32_t pl = gen_cs_planet(g, g->col);
+        int32_t w = g->size > 7u ? 7 : (int32_t)g->size, d = (int32_t)(pl & 15u) - 1 - row;
+        if (pl) st = 0;
+        if (pl && d >= -w && d <= w) g->fly = 4;
+        g->fly &= 7u;
+        if (g->fly) {
+            st = gen_cs_figure(gen_cs_planet(g, ~0u), 4u - g->fly);
+            g->fly = (uint8_t)(g->fly - 1u | 8u);
+        }
+    }
+#endif
     if (st) {
         int32_t d = (int32_t)(st & 15u) - 1 - row, w = g->size > 7u ? 7 : (int32_t)g->size;
         hit = d >= -w && d <= w;
+#if GEN_CS_PLANET
+        hit |= g->fly >> 3;                              /* (the figure plays wherever the ship is) */
+#endif
     }
     if (g->keep >= 100u || (g->keep && gen_rnd(rnd, 100u) < g->keep)) {
         g->held = (uint8_t)(slot + 1u);
@@ -693,7 +743,11 @@ static void gen_constel_tick(gen_constel_t *g, const gen_clock_t *clk, uint32_t 
         g->loop[slot] = (uint8_t)(hit ? st : 0u);
         if (hit) g->caught = (uint8_t)(slot + 1u);
     }
+#if GEN_CS_PLANET
+    g->trail = (uint8_t)(g->trail << 1 | (hit && !(g->fly & 8u)));   /* (the figure isn't the sky's) */
+#else
     g->trail = (uint8_t)(g->trail << 1 | hit);
+#endif
     out->cv = (int16_t)(row * 32767 / (int32_t)(GEN_CS_ROWS - 1u));
     v = g->loop[slot];
     g->filled = 0;

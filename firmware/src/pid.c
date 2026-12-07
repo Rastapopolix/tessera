@@ -39,6 +39,9 @@ static const char *const TX_N_QLINK[] = {"OFF", "T1", "T2", "T12", "T3", "T13", 
 static const char *const TX_N_QRANGE[] = {"3 OCT", "1 OCT", "2 OCT", "+-1"};
 static const char *const TX_N_QMOVE[] = {"STOP", "DOWN", "UP", "RAND"};
 static const char *const TX_N_CSFILL[] = {"OFF", "ARP"};
+#if GEN_CS_PLANET
+static const char *const TX_N_CSPLAN[] = {"OFF", "ON"};
+#endif
 static const char *const TX_N_CHPROG[] = {"POP", "50S", "2-5-1", "CIRCLE", "TWO", "DRONE", "WALK", "USER"};   /* (GEN_CH_*) */
 static const char *const TX_N_CHBARS[] = {"1/2", "1", "2", "4"};
 static const char *const TX_N_CHHIT[] = {"HOLD", "BEAT", "STEP", "OFFBEAT"
@@ -258,6 +261,9 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_QD_EVERY4] = PE("EVERY 4", TX_N_QEVERY, 3),
     [TX_CS_LEN] = PD("LEN", F_INT, 1, 16, 16),
     [TX_CS_FILL] = PE("FILL", TX_N_CSFILL, 0),
+#if GEN_CS_PLANET
+    [TX_CS_PLANET] = PE("PLANET", TX_N_CSPLAN, 0),
+#endif
     [TX_CH_PROG] = PE("PROG", TX_N_CHPROG, 0),
     [TX_CH_BARS] = PE("BARS", TX_N_CHBARS, 1),
     [TX_CH_HIT] = PE("HIT", TX_N_CHHIT, 0),
@@ -883,6 +889,13 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                   "higher wider leaps (folded back into two octaves)."),
     X_(TX_SR_LOOP, "SERIES LOOP", "OFF lets the series run on, never repeating; 1 to 16 plays that many steps of it "
                                   "round and round."),
+#if GEN_CS_PLANET                                      /* (0x23D: between SERIES LOOP and QUAD RANGE) */
+    X_(TX_CS_PLANET, "CONSTELLATION PLANET", "ON: one sky in four has a planet, coming round at the same bars every "
+                                             "time (every 4 to 16 bars at 1/16). Caught as a star is, it plays its "
+                                             "chord in the scale over four steps, up, down or up and back, louder each, "
+                                             "into the loop; the sky waits meanwhile. AUTO SEEK steers for it. The GEN "
+                                             "sheet says NONE when this sky has none: ROLL for another. OFF: no planet."),
+#endif
     X_(TX_QD_RANGE, "QUAD RANGE", "The octaves the row's notes fold into: 3 OCT as they are, 1 OCT or 2 OCT from the "
                                   "root up, +-1 an octave either side of it. The GEN sheet (OCT+ held), Range."),
 #define QD_MOVE_TEXT "How a column of QUAD's grid moves its cells between the four rows: STOP, DOWN (each note a track " \
