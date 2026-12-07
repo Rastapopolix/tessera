@@ -208,6 +208,9 @@ the steps, what you expected and what happened).
 - While TUNER is open, crow outputs on LFO, ENV or MOD send a quarter as often, so crow has time to listen.
 - CROW BUSY under the needle: crow fell behind and its readings come late. Please tell us if you see it, and what your CROW outputs were set to; and whether TUNER still lags by seconds.
 
+## New in tm19: device template names on HOME
+- With a device template on the track (FX > PROGRAM, DEVICE), a HOME knob on one of its CCs shows the control's name (CUTOFF in place of CC74), on HOME and on EDIT > HOME KNOBS.
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.

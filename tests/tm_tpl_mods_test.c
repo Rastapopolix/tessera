@@ -68,6 +68,22 @@ int main(void)
     (void)cu_cc_knob(1);
     CHECK(cord_cct[0] == CCT_NRPN && cord_cc_n14(0) == 301u && !strcmp(cu_dst_name(cord_get(0)), "NRPN 301"),
           "DEVICE NONE: KNOB 3 steps the number again (NRPN 301)");
+    {                                                   /* HOME's knobs (params.c tmk_words, tmk_desc): CC 74 by name */
+        char w[8];
+        song.sel = 1;
+        tessera_param_set(1, TX_TPL, 3);
+        tmk_words(w, tmk_what(TSEL, 0));
+        CHECK(!strcmp(w, "CUTOFF"), "HOME KNOB 1 (CC 74) on T2 DEVICE MONO: CUTOFF");
+        tmk_words(w, 77);
+        CHECK(!strcmp(w, "CC77"), "  CC 77, none of its controls: CC77");
+        tessera_param_set(1, TX_TPL, 4);
+        tmk_words(w, 74);
+        CHECK(!strcmp(w, "CC74"), "  DEVICE NRPN (no plain CC 74): CC74");
+        song.sel = 0;
+        tessera_param_set(1, TX_TPL, 3);
+        tmk_words(w, 74);
+        CHECK(!strcmp(w, "CC74"), "  T1 selected, the template T2's: CC74");
+    }
     printf("%s\n", fails ? "TM TEMPLATE MODS TEST FAILED" : "tm template mods test passed");
     return fails != 0;
 }
