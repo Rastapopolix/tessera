@@ -3,7 +3,9 @@
 """Put Tessera MIDI (TESSERA_MIDI_ONLY: 8 tracks, no sound; both cores) on an existing site checkout's installer, a
 choice of its own beside the beta, or take it off (--off); the release, the beta and the other channels stay. A
 release's (version X.Y[.Z], from release.yml's tessera-midi-X.Y packages) shows as "Tessera MIDI"; a test build's
-(X.Y[.Z]-tmN, beta.yml) as a test build, with its notes (docs/BETA_NOTES_MIDI.md) under it. --off ends either.
+(X.Y[.Z]-tmN, beta.yml) as a test build, with its notes (docs/BETA_NOTES_MIDI.md) under it. Its editor (this
+checkout's web/: device templates, CROW II and the rest the release's editor may lack) goes to webapp/editor-midi/,
+linked from its choice. --off ends either.
 
   web/publish_midi.py docs --dual tessera-midi-3.8.fwsc --single tessera-midi-3.8-1core.fwsc \\
       --version 3.8 --commit SHA --built-at 2026-12-03T08:00:00Z
