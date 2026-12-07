@@ -19,7 +19,7 @@ HOME picks tracks 1-4 or 5-8, and HOME on HOME goes 1-4, 5-8, ALL (all 8 tracks 
 | **HOME** | The home page: four tracks, their sounds and knobs |
 | **HOME** held | The menu (held again: leaves it) |
 | **ALGORITHM** | Picks the track, on every page (MENU > TRACK KNOB LEFT swaps it with PRESETS) |
-| **SELECT** | The pages of the section shown, both ways, stopping at the ends; on HOME and MIXER the tempo |
+| **SELECT** | The pages of the section shown, both ways, stopping at the ends; on HOME the tempo (anywhere else: GLO held + SELECT) |
 | A page button again | That section's next page (from elsewhere most return to the page last used) |
 | **OCT-** (off HOME) | Back: closes a list, sheet, map or selection; a page opened from the map or MATRIX: back there; else nothing (HOME: the home page) |
 | **OCT+** (off HOME) | Enter: opens the row, slot, note or mod picked; does the action picked; else nothing (the sheet: held) |
