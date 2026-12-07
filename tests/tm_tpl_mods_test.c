@@ -79,6 +79,24 @@ int main(void)
         tessera_param_set(1, TX_TPL, 4);
         tmk_words(w, 74);
         CHECK(!strcmp(w, "CC74"), "  DEVICE NRPN (no plain CC 74): CC74");
+        put(5, "DT", 2, TPL_CC14, 23);                  /* (CUTOFF CC14 23, CUT CC14 24: the Digitone's filter) */
+        tessera_param_set(1, TX_TPL, 6);
+        tmk_words(w, 23);
+        CHECK(!strcmp(w, "CUTOFF"), "  a 14-bit control (CC14 23): CC 23 on HOME shows its name");
+        put(6, "BOTH", 2, TPL_CC14, 16);                /* (CUTOFF CC14 16, CUT CC14 17) */
+        {
+            tpl_t t;
+            memset(&t, 0, sizeof t);
+            (void)tpl_get(6, &t);
+            t.p[2] = (tpl_param_t){{'P', 'O', 'R', 'T'}, (uint16_t)(TPL_CC << 14 | 16u)};   /* (and a plain CC 16 after it) */
+            t.n = 3;
+            CHECK(tpl_ok(&t) && !tpl_put(6, &t), "  (slot 7 rewritten)");
+            tpl_cache_read();
+            tpl_buf_at = 0;
+        }
+        tessera_param_set(1, TX_TPL, 7);
+        tmk_words(w, 16);
+        CHECK(!strcmp(w, "PORT"), "  a plain CC 16 and a 14-bit one on 16: the plain one's name");
         song.sel = 0;
         tessera_param_set(1, TX_TPL, 3);
         tmk_words(w, 74);
