@@ -516,6 +516,28 @@ static int name_is(uint32_t k, const char *s)
     if (strcmp(b, s)) printf("  T%u's name: \"%s\", not \"%s\"\n", k + 1u, b, s);
     return !strcmp(b, s);
 }
+/* NAME's KNOB 2 at the end: a new character from the one before it (its first detent that one again, then on), not
+ * from SPACE each time (Theo 2026-12-08: KNOB 1 right, KNOB 2 started over) */
+static void name_knob_test(void)
+{
+    ui_power_on();
+    press(B_HOME); press(B_HOME);
+    press(B_OCTUP);
+    frame();
+    mcheck("NAME for a track, empty", name_on() && nm.kind == NK_TRACK && nm.len == 0);
+    turn(EN_K1 + 1, 13);                               /* (SPACE + 13: M) */
+    turn(EN_K1, 1);
+    turn(EN_K1 + 1, 1);
+    mcheck("  M, KNOB 1 right, KNOB 2 one detent: M again", !strcmp(nm.s, "MM") && nm.len == 2);
+    turn(EN_K1, 1);
+    turn(EN_K1 + 1, 3);
+    mcheck("  KNOB 1 right, KNOB 2 three detents: O, on from M", !strcmp(nm.s, "MMO") && nm.len == 3);
+    turn(EN_K1, 1);
+    turn(EN_K1 + 1, -2);
+    mcheck("  KNOB 1 right, KNOB 2 two detents left: N, back from O", !strcmp(nm.s, "MMON") && nm.len == 4);
+    press(B_OCTDN);
+}
+
 static void names_test(void)
 {
     char a[8], b[8];
@@ -658,6 +680,7 @@ int main(void)
     activity_test();
     all_test();
     names_test();
+    name_knob_test();
     menu_order_test();
     bank_names_test();
     printf("%s\n", mfails ? "TM HOME TEST FAILED" : "tm home test passed");
