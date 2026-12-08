@@ -595,6 +595,9 @@ stall:
 }
 
 /* SysEx assembly: only short commands matter here */
+#if TESS_BIG_SCREEN
+static void bs_hello_in(uint32_t k);                   /* screen_mirror.c: an app watching the screen */
+#endif
 static void sysex_byte(uint8_t b)
 {
     static const uint8_t UBOOT_KEY[6] = {0xF0, 0x22, 0x24, 0x35, 0x7D, 0xF7};
@@ -636,6 +639,10 @@ static void sysex_byte(uint8_t b)
             ok = usb.sysex[i] == UBOOT_KEY[i];
         if (ok)
             usb.uboot_req = 1;
+#if TESS_BIG_SCREEN
+        else if (usb.sx_len == 6u && usb.sysex[1] == 0x7Du && usb.sysex[2] == 'F' && usb.sysex[3] == 'S')
+            bs_hello_in(usb.sysex[4]);                  /* BIG SCREEN's hello (screen_mirror.c) */
+#endif
 #if MELODEE_OTA
         else if (usb.sx_len == 6u && usb.sysex[1] == 0x22 && usb.sysex[2] == 0x24 && usb.sysex[3] == 0x35 &&
                  usb.sysex[4] == 0x7F)
