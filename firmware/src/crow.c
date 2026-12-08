@@ -66,8 +66,9 @@ static struct {
     volatile uint8_t in_hi[2];                          /* GATE's level */
     volatile int16_t in_nt[2];                          /* NOTE: crow's latest note, semitones from 0 V */
     volatile uint8_t in_seq[2], in_rise[2];             /* (a new note, a gate's rising edge: counted for crow_tick) */
-    uint8_t nt_seq[2], nt_rise[2], nt_pend[2], nt_tr[2], nt_n[2];   /* (cr_notes: what it saw, a note owed in n blocks,
-                                                         * the track and the notes playing) */
+    uint8_t nt_seq[2], nt_rise[2], nt_pend[2], nt_tr[2], nt_n[2], nt_min[2];   /* (cr_notes: what it saw, a note owed
+                                                         * in n blocks, the track and the notes playing, the blocks it
+                                                         * plays at least) */
     uint8_t nt_on[2][CHORD_MAX];
     char ln[72];                                        /* crow's line coming in (^^scale's up to ~64) */
     uint8_t lnn;
@@ -550,8 +551,13 @@ static int cr_conf_in(uint32_t i)
 /* CROW IN NOTE T1..T8: a CV in as the track's notes (cr_parse's ^^scale, chromatic), played as a MIDI keyboard on it
  * plays (seq.c midi_map with the track's QUANT, chord_build, input_on / input_off, MIDI OUT's midi_out_key). With the
  * other input on GATE, its rising edge plays the latest note CR_NT_WAIT blocks on (a module's CV and gate change
- * together, and crow may say them in either order), its fall ends it; else each new note plays, the last ending */
+ * together, and crow may say them in either order), its fall ends it, CR_NT_MIN after its start at the earliest (a
+ * trigger plays a note a synth hears); else each new note plays, the last ending */
 #define CR_NT_WAIT 7u                                   /* (~5 ms) */
+#define CR_NT_MIN 70u                                   /* (~50 ms: a gated note at least this long. A trigger (Marbles'
+                                                         * t) falls before CR_NT_WAIT is over, and its note was gone in a
+                                                         * block: too short for a synth's envelope to sound, Theo
+                                                         * 2026-12-08, Digitone and Monomachine) */
 static void cr_nt_off(uint32_t i)
 {
     track_t *t = &trk[cr.nt_tr[i] % NTRK];
@@ -568,6 +574,7 @@ static void cr_nt_on(uint32_t i, uint32_t k)
     if (n < 0 || n > 127 || (m = midi_map(t, (uint32_t)n)) == KB_SILENT) return;
     cr.nt_tr[i] = (uint8_t)k;
     cr.nt_n[i] = (uint8_t)chord_build(t, m, cr.nt_on[i]);
+    cr.nt_min[i] = (uint8_t)(tessera.crow.in[i ^ 1u] == CR_IN_GATE ? CR_NT_MIN : 0u);   /* (a gate's note only) */
     for (j = 0; j < cr.nt_n[i]; j++)
         if (!midi_local_held(t, cr.nt_on[i][j]) && !midi_note_held(t, cr.nt_on[i][j]))
             input_on(t, cr.nt_on[i][j], 100), midi_out_key(t, cr.nt_on[i][j], 100);
@@ -587,6 +594,7 @@ static void cr_notes(void)
             cr.nt_seq[i] = sq;
             if (ri != cr.nt_rise[i]) cr.nt_rise[i] = ri, cr.nt_pend[i] = CR_NT_WAIT;
             if (cr.nt_pend[i]) { if (!--cr.nt_pend[i]) cr_nt_on(i, k); }
+            else if (cr.nt_min[i]) cr.nt_min[i]--;      /* (its shortest: then the gate's fall ends it, or has) */
             else if (cr.nt_n[i] && !cr.in_hi[i ^ 1u]) cr_nt_off(i);
         } else {                                        /* (each new note) */
             cr.nt_rise[i] = ri, cr.nt_pend[i] = 0;

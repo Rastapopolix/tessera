@@ -243,10 +243,18 @@ static void cv_notes(void)
     SAY("^^change(2,1)\n\r");
     for (b = 0; b < 30u && !has("output[2].volts=5"); b++) blocks(1, 1);
     CHECK(has("output[1].volts=1\n") && b >= 5u && b <= 9u, "    a gate: the CV's note, %u blocks on (%s)", b, txt);
-    clear(); blocks(30, 1);
+    clear(); blocks(80, 1);
     CHECK(!has("output[2].volts=0"), "    held while the gate is high");
     SAY("^^change(2,0)\n\r"); blocks(2, 1);
     CHECK(has("output[2].volts=0\n"), "    the gate's fall ends it (%s)", txt);
+    clear();
+    SAY("^^change(2,1)\n\r"); blocks(2, 1);
+    SAY("^^change(2,0)\n\r");                         /* (a trigger: low before the note goes) */
+    for (b = 0; b < 30u && !has("output[2].volts=5"); b++) blocks(1, 1);
+    CHECK(has("output[2].volts=5"), "    a trigger, 1.5 ms: its note still plays (%s)", txt);
+    clear();
+    for (b = 0; b < 200u && !has("output[2].volts=0"); b++) blocks(1, 1);
+    CHECK(b >= 65u && b <= 75u, "    .. for ~50 ms (CR_NT_MIN), not a block (%u blocks)", b);
     clear();
     SAY("^^change(2,1)\n\r"); blocks(2, 1);
     SAY("^^scale(1,{index=0,octave=2,note=0,volts=2})\n\r"); blocks(10, 1);
