@@ -228,6 +228,7 @@ the steps, what you expected and what happened).
 - The scale picker: under a one-line name (JUST MAJOR, CHROMATIC) the note count no longer has a blank line above it.
 
 ## New in tm21
+- Naming (a track, a project): with the cursor at the end, KNOB 2 starts the new character from the one before it, not from SPACE. Its first detent gives the same letter again (for LL, SS), the next ones move on from there. The first character still starts from SPACE.
 - MODS: on a CC mod, holding OCT- and turning KNOB 3 now shows the number in the list as it turns (T1 CC 3, or the device template's name), and the header follows each turn. Before, the list said only CC and the header lagged a step, so the number showed only once the list closed.
 
 ## Good to know
