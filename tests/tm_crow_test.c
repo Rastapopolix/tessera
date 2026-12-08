@@ -259,6 +259,11 @@ static void cv_notes(void)
     SAY("^^change(2,1)\n\r"); blocks(2, 1);
     SAY("^^scale(1,{index=0,octave=2,note=0,volts=2})\n\r"); blocks(10, 1);
     CHECK(has("output[1].volts=2\n") && !has("output[1].volts=1\n"), "    the CV 1.5 ms after its gate: still that note (%s)", txt);
+    clear();
+    SAY("^^scale(1,{index=0,octave=3,note=0,volts=3})\n\r"); blocks(2, 1);
+    SAY("^^change(2,1)\n\r");                         /* (a 1 again: its 0 lost on the way, Theo 2026-12-08: a hub) */
+    for (b = 0; b < 30u && !has("output[1].volts=3\n"); b++) blocks(1, 1);
+    CHECK(has("output[1].volts=3\n"), "    a 1 again, the 0 before it lost: still a new gate, its note (%s)", txt);
     tessera.crow.in[0] = CR_IN_OFF; blocks(3, 1);
     CHECK(has("output[2].volts=0\n") && has("input[1].mode('none')"), "  IN 1 OFF: its note ends (%s)", txt);
     tessera.crow.in[1] = CR_IN_OFF; blocks(2, 1);

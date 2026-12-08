@@ -1467,6 +1467,8 @@ static void seq_grid_tick(track_t *t, uint32_t n)
             uint32_t tr_idx = trk_index(t);
             if (tr_idx < TESSERA_TRACKS && tessera.mode[tr_idx] != TESS_ENG_OFF) {
                 seq_gen_step(t, tr_idx, step_samples(t, period, SEQ_D(t).slot));   /* (now, or HUMAN's moment late) */
+                dl_track_step(t, step_samples(t, period, SEQ_D(t).slot));   /* (ATLAS: its EUCL lanes on top, drum_lanes.c;
+                                                     * another generator: none) */
             } else {
                 step_t sv;                          /* (STEP EVOLVE: the step with its change, tessera.c; not again for a
                                                      * step NUDGE played early) */
