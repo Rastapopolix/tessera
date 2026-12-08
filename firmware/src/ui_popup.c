@@ -1150,6 +1150,9 @@ static void pick_draw(void)
         return;
     }
     sig = (uint32_t)(cur + 1) * 7919u + pop.col * 131u + ux.gen * 977u + ux.pal * 31u + cord_ui_sel * 37u;
+#if TESSERA_MIDI_ONLY
+    if (cur_page()->graph == GR_CORDS) sig += cu_pick_sig() * 65537u;   /* (a CC mod's number turning: OCT- + KNOB 3) */
+#endif
     if (!ui.force && sig == pop.sig)
         return;
     pop.sig = sig;

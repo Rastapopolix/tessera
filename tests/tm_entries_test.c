@@ -157,6 +157,40 @@ static void device_name_test(void)
     tpl_put(0, 0);
 }
 
+/* MODS, a CC mod, OCT- held and KNOB 3 turned: the picker that opens names the mod's CC ("T1 CC 3", was "T1 CC"), and
+ * it and the header follow each turn (the picker's signature held no CC number; the header waited for the list to go) */
+static void mods_cc_pick_test(void)
+{
+    cord_t c = {0};
+    char b[20];
+    int32_t n, cur, tr;
+    uint32_t sig;
+    c.src = CS_LFO;
+    c.dst = CD_CC;
+    c.amount = 50;
+    track_select(0);
+    cord_ui_sel = 0;
+    (void)cord_set(0, &c);
+    cord_cc_set(0, 1u);
+    go_title("MODS");
+    frame();
+    btn_down(B_OCTDN);
+    frame();
+    turn(EN_K1 + 2, 1);
+    frame();
+    sig = pop.sig;
+    turn(EN_K1 + 2, 1);
+    frame();
+    (void)cu_pick(2u, &n, &cur);
+    cu_pick_label(b, 2u, cur, &tr);
+    btn_up(B_OCTDN);
+    frame();
+    mcheck("MODS, OCT- + KNOB 3 twice: CC 3, the picker's line T1 CC 3, redrawn, the header CC 3",
+           cord_cc_num(0) == 3u && pop.on == POP_PICK && str_eq(b, "T1 CC 3") && pop.sig != sig && str_eq(ui.msg, "CC 3"));
+    (void)cord_set(0, &(cord_t){0});
+    cord_cc_set(0, 1u);
+}
+
 int main(void)
 {
     layer_test();
@@ -165,6 +199,7 @@ int main(void)
     chain_chips_test();
     moves_msg_test();
     device_name_test();
+    mods_cc_pick_test();
     printf("%s\n", mfails ? "TM ENTRIES TEST FAILED" : "tm entries test passed");
     return mfails != 0;
 }
