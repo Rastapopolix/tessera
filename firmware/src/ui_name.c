@@ -17,7 +17,8 @@
  *                123 (digits and symbols): 1 2 3 4 5 6 7 8 9 0 - . _ / # + , one tap each.
  *   black keys   by name, in both octaves: F# cursor left, G# SPACE, A# cursor right, C# DELETE (the character
  *                before the cursor; held: repeats, as the arrows do), D# ABC / 123.
- *   KNOB 1       the cursor; KNOB 2 the character at the cursor (SPACE A..Z 0..9 - . _ / # +; at the end: a new one).
+ *   KNOB 1       the cursor; KNOB 2 the character at the cursor (SPACE A..Z 0..9 - . _ / # +; at the end: a new one,
+ *                in Tessera MIDI from the character before it: its first detent that one again; else from SPACE).
  *   LEDs         every key that types or edits is lit; the key whose letters are being cycled blinks.
  * Spaces at either end are dropped when it is written; an empty name: USER the automatic one, PROJECT none.
  * A track's name (TESS_TNAMES: Tessera MIDI's ALL, OCT+): NK_TRACK, at most TESS_TNAME_LEN, written at once (into the
@@ -278,8 +279,20 @@ static void nm_knob(uint32_t k, int32_t s)             /* KNOB 1 the cursor, KNO
         nm.cur = (uint8_t)clamp((int32_t)nm.cur + s, 0, nm.len);
         return;
     }
+#if TESSERA_MIDI_ONLY
+    if (nm.cur == nm.len) {                            /* at the end: a new character, from the one before it (its
+                                                         * first detent that one again, then on from it: KNOB 1 right,
+                                                         * KNOB 2 on, no turning back from SPACE each time; the Synth
+                                                         * has no room: from SPACE) */
+        if (!nm_insert(nm.cur ? nm.s[nm.cur - 1u] : ' '))
+            return;
+        if (nm.cur)                                     /* (the first character: from SPACE, as before) */
+            s -= s > 0 ? 1 : -1;
+    }
+#else
     if (nm.cur == nm.len && !nm_insert(' '))           /* at the end: a new character (from SPACE) */
         return;
+#endif
     for (i = 0; i < n && NM_SET[i] != nm.s[nm.cur]; i++)
         ;
     i = i < n ? i : 0;
