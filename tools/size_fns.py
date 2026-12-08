@@ -26,7 +26,9 @@ SIZE_FILES = ["ui.c", "gfx.c", "favorites.c", "icons.c", "ui_graph.c", "ui_draw.
               # the UI files other UI files #include (this list reads each file's own text, not what it includes):
               # the Mono look and its pages, the help lookup, the boot screens
               "ui_mono.c", "ui_land.c", "ui_cords.c", "ui_modsc.c", "ui_matrix.c", "ui_awake.c", "ui_learn.c",
-              "ui_help.c", "splash.c", "ui_boot.c"]
+              "ui_help.c", "splash.c", "ui_boot.c",
+              # BIG SCREEN: main loop only (its hello flag set by the USB interrupt: bs_hello_in)
+              "screen_mirror.c"]
 DEF = re.compile(r"^(?:static|void|int|uint\w*|int\w*|const)\b[^;=(]*?\b([A-Za-z_]\w*)\s*\(", re.M)
 # Stopped note transforms are infrequent main-loop work.
 # Keep their callers' common input/render paths compact as well as the helpers.

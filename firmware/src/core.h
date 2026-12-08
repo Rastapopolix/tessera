@@ -143,6 +143,9 @@ static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with th
 #ifndef TESSERA_MIDI_ONLY
 #define TESSERA_MIDI_ONLY 0      /* Tessera MIDI (tools/build.py): no sound; the sequencer, generators and MIDI only */
 #endif
+#ifndef TESS_BIG_SCREEN
+#define TESS_BIG_SCREEN 0        /* the screen mirror (screen_mirror.c; melodee.c turns it on for Tessera MIDI) */
+#endif
 /* Tessera MIDI's per-note tables go in the pool: its static RAM is nearly full, and without voices and FX most of
  * the pool is free. Zeroed at boot like .bss (main.c), so only for tables that start at 0 */
 #if TESSERA_MIDI_ONLY
