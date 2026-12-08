@@ -2295,8 +2295,13 @@ static void ui_draw_frame(void)
             draw_page();
             cv_dim = cv_under = 0;
             ui.force = 1;
-        } else if (pop.on == POP_PICK)
+        } else if (pop.on == POP_PICK) {
             pv_mod_chips();                             /* (the values under it, the page left as it is: no flash) */
+#if TESSERA_MIDI_ONLY
+            draw_head();                                /* (its message: MODS' OCT- + KNOB 3 names each CC as it turns,
+                                                         * the list open; drawn when it changed) */
+#endif
+        }
         melodee_dbg.stage = 7;
         pop_draw();
         ui.force = 0;

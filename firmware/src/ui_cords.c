@@ -684,8 +684,21 @@ static const char *cu_pick_name(uint32_t col, int32_t i, int32_t *tr)
     c = *cord_get(cord_ui_sel);                         /* (its source and destination: the list's order) */
     cu_dst_set(&c, (uint32_t)i);
     *tr = cu_global(c.dst) ? -1 : c.dst_trk;
+#if TESSERA_MIDI_ONLY
+    if (c.dst == CD_CC && i == (int32_t)cu_dst_of(cord_get(cord_ui_sel)))
+        return cu_dst_name(cord_get(cord_ui_sel));      /* (the mod's own CC: its number, "CC 3", or the template's
+                                                         * name; cu_dst_name names only a mod in the table) */
+#endif
     return cu_dst_name(&c);
 }
+#if TESSERA_MIDI_ONLY
+/* the picked mod's CC map (TYPE, number, channel) for the picker's signature: OCT- held + KNOB 3 turns the number with
+ * the list open, which redraws as it turns (ui_popup.c pick_draw) */
+static uint32_t cu_pick_sig(void)
+{
+    return cord_cc_n14(cord_ui_sel) * 17u + cord_cct[cord_ui_sel] * 5u + cord_cch[cord_ui_sel] * 257u;
+}
+#endif
 
 /* KNOB 3's list's title: the group of entry i, "T3 FEEL" (the project's: "SEND FX"); "" for -- */
 static void cu_pick_title(char *b, int32_t i)
