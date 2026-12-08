@@ -51,6 +51,19 @@ static uint32_t dx_pad(const track_t *t, uint32_t k, uint32_t note)
 }
 #endif
 static int dl_free(const tess_dlane_t *d) { return d->len || d->div || d->eucl || d->ratch; }
+/* an ATLAS track (Tessera MIDI): its lanes with EUCL play on top of the groove, stepped with ATLAS's steps (seq.c, after
+ * seq_gen_step), layered on its parts (a lane ATLAS plays too: both). Only EUCL: LEN, DIV and RATCH alone need a grid's
+ * hits to play, and ATLAS has no grid. Their velocity ATLAS's, varied by its HUMAN; their own CHANCE and COND; not
+ * ATLAS's CHAOS, DROP or ENERGY: a Euclidean rhythm stays steady against the groove (Theo, 2026-12-09) */
+static int dl_gen(uint32_t k)
+{
+#if TESSERA_MIDI_ONLY
+    return k < TESSERA_TRACKS && tessera.mode[k] == TESS_ENG_GRIDS;
+#else
+    (void)k;
+    return 0;
+#endif
+}
 static uint32_t dl_len(const track_t *t, const tess_dlane_t *d)
 {
     return d->len ? d->len : t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u;
@@ -119,7 +132,12 @@ static void dl_fire(track_t *t, uint32_t k, uint32_t l, uint32_t idx, uint32_t p
               (step_chance(s) >= 100u || rng() % 100u < step_chance(s));
     if (!hit || !dl_cond(t, d->cond, pass) || !dl_chance(d)) return;
     hits = d->ratch ? d->ratch : d->eucl ? 1u : step_ratch(s);
-    r->vel = (uint8_t)(step_accents(s) >> l & 1u ? 127u : s->vel ? s->vel : 96u);
+    if (d->eucl && dl_gen(k)) {                     /* (ATLAS's EUCL lane: no step to read, its parts' 96 and HUMAN) */
+        int32_t v = 96, j = (int32_t)(tessera.evolve[k].human / 5u);
+        if (j) v += (int32_t)(rng() % (uint32_t)(2 * j + 1)) - j;
+        r->vel = (uint8_t)(v < 1 ? 1 : v > 127 ? 127 : v);
+    } else
+        r->vel = (uint8_t)(step_accents(s) >> l & 1u ? 127u : s->vel ? s->vel : 96u);
     r->left = (uint8_t)hits;
     r->next = !d->eucl && step_nudge(s) > 0 ? (uint32_t)step_nudge(s) * span / 16u : 0u;
     r->gap = span / hits;
@@ -139,12 +157,15 @@ static void dl_advance(const track_t *t, const tess_dlane_t *d, dl_run_t *r)
  * it, the others' first step starts with the track's */
 static void dl_track_step(track_t *t, uint32_t span)
 {
-    uint32_t k = trk_index(t), l;
-    if (k >= TESSERA_TRACKS || !drum_track(t)) return;
+    uint32_t k = trk_index(t), l, gen;
+    if (k >= TESSERA_TRACKS) return;
+    gen = (uint32_t)dl_gen(k);
+    if (tessera.mode[k] != TESS_ENG_OFF ? !gen : !drum_track(t)) return;   /* (a STEP drum track's, or ATLAS's: seq.c) */
     for (l = 0; l < TESS_DL_N; l++) {
         const tess_dlane_t *d = &tessera.dl[k][l];
         dl_run_t *r = &dl_run[k][l];
         uint32_t ahead = dl_ahead[k] >> l & 1u;
+        if (gen && !d->eucl) continue;              /* (ATLAS: its EUCL lanes only) */
         if (!dl_free(d) || (d->div && r->run)) continue;
         dl_ahead[k] &= (uint8_t)~(1u << l);
         if (d->div) {                               /* (its own clock from here: dl_tick) */
@@ -196,7 +217,7 @@ static void dl_tick(track_t *t, uint32_t n)
     for (l = 0; l < TESS_DL_N; l++) {
         const tess_dlane_t *d = &tessera.dl[k][l];
         dl_run_t *r = &dl_run[k][l];
-        if (d->div && r->run && drum_track(t) && tessera.mode[k] == TESS_ENG_OFF) {
+        if (d->div && r->run && ((drum_track(t) && tessera.mode[k] == TESS_ENG_OFF) || (d->eucl && dl_gen(k)))) {
             uint32_t span = step_samples(t, seq_div_samples(d->div - 1u), r->idx);
             r->pos += n;
             if (r->pos >= span) {

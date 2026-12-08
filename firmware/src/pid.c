@@ -25,7 +25,14 @@ static const char *const TX_N_FOLLOW[] = {"OFF", "T1", "T2", "T3", "T4", "T5", "
 #else
 static const char *const TX_N_FOLLOW[] = {"OFF", "T1", "T2", "T3", "T4"};
 #endif
-static const char *const TX_N_SDSRC[] = {"OFF", "T1", "T2", "T3", "T4", "KEYS"};
+static const char *const TX_N_SDSRC[] = {"OFF", "T1", "T2", "T3", "T4",
+#if TESSERA_TRACKS > 4
+                                         "T5", "T6", "T7", "T8",   /* (Tessera MIDI: SOURCE any of the eight; KEYS is
+                                                         * TESS_SD_KEYS, TESSERA_TRACKS + 1. Four names only, the knobs
+                                                         * reached T5..T8 and showed KEYS and past the list) */
+#endif
+                                         "KEYS"};
+_Static_assert(sizeof TX_N_SDSRC / sizeof TX_N_SDSRC[0] == TESS_SD_KEYS + 1u, "SOURCE: a name each, OFF .. KEYS");
 static const char *const TX_N_BRMODE[] = {"COIN", "TOGGLE", "LATCH"};
 static const char *const TX_N_LOGIC[] = {"OFF", "AND", "OR", "XOR", "NOT"};
 static const char *const TX_N_COND[] = {"OFF", "1:2", "2:2", "1:4", "2:4", "3:4", "4:4", "1:8", "8:8", "FIRST", "!FIRST"};
@@ -1004,7 +1011,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                 "the others too, as the scale always is; drum tracks keep theirs. OWN: each track its "
                                 "own ROOT. Turning it on gives every track the selected track's key. SCL's Key link row; "
                                 "on in a new project, saved with it."),
-    X_(TX_SD_SOURCE, "SOURCE", "A STEP pattern for TURING, EUCLID, MARKOV or MORPH to play from: T1 to T4 is that "
+    X_(TX_SD_SOURCE, "SOURCE", "A STEP pattern for TURING, EUCLID, MARKOV or MORPH to play from: a track (T1 to T4; Tessera MIDI T1 to T8) is that "
                                "track's pattern playing now (this track's own too), which stays as written. KEYS: a take "
                                "played on this track's keys or MIDI IN (up to 16 notes; a bar without a key ends it, "
                                "the next note starts a new one; REC held prints it to STEP). TURING "
@@ -1324,7 +1331,8 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                    "over a kick in 1/16. TRK: the track's DIV and swing. SEQ > LANE."),
     X_(TX_DL_EUCL, "LANE EUCLID", "Plays this many hits spread as evenly as they go over the lane's length (a Euclidean "
                                   "rhythm) in place of the lane's hits on the grid, which stay as they were. 0: the grid. "
-                                  "SEQ > LANE+."),
+                                  "On an ATLAS track: played on top of its groove, the lane's LEN, DIV, ROT and RATCH "
+                                  "with it (without EUCL they do nothing there). SEQ > LANE+."),
     X_(TX_DL_ROT, "LANE ROTATE", "Turns the lane's Euclidean rhythm this many steps on. Only with EUCL. SEQ > LANE+."),
     X_(TX_DL_CHANCE, "LANE CHANCE", "The chance each hit of the lane plays, on top of the step's own CHANCE. 100: every "
                                     "hit. SEQ > LANE+."),

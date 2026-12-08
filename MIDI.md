@@ -157,9 +157,13 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
 
 ## Drum tracks and lanes
 
-A drum track's 8 lanes (and any track running ATLAS) can each have their own NOTE, channel and NUDGE, CHANCE and
-COND, and their own LEN, DIV, EUCL (with ROT) and RATCH: SEQ > **LANE** and **LANE+** (hold OCT- for COND and
-NUDGE); a black key picks the lane. Extra pads **X1 to X4** (white keys 1 to 4 on LANE) send a step's other notes,
+A drum track's 8 lanes can each have their own NOTE, channel and NUDGE, CHANCE and COND, and their own LEN, DIV, EUCL
+(with ROT) and RATCH: SEQ > **LANE** and **LANE+** (hold OCT- for COND and NUDGE); a black key picks the lane. A track
+running ATLAS has the lanes too: NOTE, channel and NUDGE for its parts, and **EUCL on top of the groove**: a lane with
+EUCL plays its Euclidean hits on ATLAS's steps (its own LEN, DIV, ROT, RATCH, CHANCE and COND; velocity varied by
+ATLAS's HUMAN, untouched by CHAOS, DROP and ENERGY), layered on ATLAS's parts, so a 5-in-16 rim or a 7-in-12 shaker runs
+steady against the moving groove. Pick a lane ATLAS doesn't play (CLAP, OPEN HAT, TOM, RIM or BELL, whichever its fourth
+part isn't) for a part of its own. Extra pads **X1 to X4** (white keys 1 to 4 on LANE) send a step's other notes,
 such as a crash recorded from MIDI IN, for gear with more than 8 pads. All at 0, the grid plays as before.
 
 ### Device templates
