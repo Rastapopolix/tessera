@@ -229,6 +229,7 @@ the steps, what you expected and what happened).
 
 ## New in tm21
 - MODS: on a CC mod, holding OCT- and turning KNOB 3 now shows the number in the list as it turns (T1 CC 3, or the device template's name), and the header follows each turn. Before, the list said only CC and the header lagged a step, so the number showed only once the list closed.
+- CROW IN, NOTE with the other input on GATE: a short trigger (Marbles' t) now plays a note of at least 50 ms. Before, a trigger shorter than about 5 ms gave a note under a millisecond long, which many synths did not sound, so notes came through only now and then. A longer gate still plays as long as it is high.
 
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
