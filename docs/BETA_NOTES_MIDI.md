@@ -232,6 +232,10 @@ the steps, what you expected and what happened).
 - MODS: on a CC mod, holding OCT- and turning KNOB 3 now shows the number in the list as it turns (T1 CC 3, or the device template's name), and the header follows each turn. Before, the list said only CC and the header lagged a step, so the number showed only once the list closed.
 - CROW IN, NOTE with the other input on GATE: a short trigger (Marbles' t) now plays a note of at least 50 ms. Before, a trigger shorter than about 5 ms gave a note under a millisecond long, which many synths did not sound, so notes came through only now and then. A longer gate still plays as long as it is high.
 
+## New: BIG SCREEN
+- Tessera MIDI's screen big on a computer or tablet, in pfkellogg's FM-1 Big Screen app (<https://github.com/pfkellogg/fm1-mirror>), over the USB cable. Nothing to turn on: open the app with the FM-1 plugged in. The app's title shows the project's name (TESSERA MIDI before it has one).
+- The notes come first: the screen goes out only between them, so a busy page may follow a moment late, never the other way round.
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
@@ -267,4 +271,5 @@ the steps, what you expected and what happened).
 - SCENES: store two scenes, crossfade them by hand and with XFADE as a mod; MODULAR's accent and slide CCs into a MIDI-to-CV module, TRIG and HELD gates, FINE against another oscillator.
 - Dub mutes (tm17): in a FORM with sections A, B and C, take the kick and snare out of B on ENTRIES (OCT- held, white keys 10 then 1 and 2) and check they drop and come back exactly on the section lines; THROW on and the last hit echoes.
 - tm19: the TUNER with an oscillator into crow's input 1 (how fast the needle settles, and whether CROW BUSY shows); a device template on a track, its names on HOME and MODS; AUDIO CLK after a power cycle; PLANET ON in CONSTELLATION.
+- BIG SCREEN: open FM-1 Big Screen on a Mac or PC with the FM-1 on USB; play all 8 tracks while it shows the screen and listen for anything late or missing; change pages, open the menu, name a project.
 - Bar moves (tm17): GLO > MOVES, take a bass out for the last bar of a section; then try DRAW with each STYLE (DUB, TECHNO, HOUSE, HIP-HOP, DNB) and tell us which ones sound right and which don't.
