@@ -211,7 +211,8 @@ qmap() {
             QSEL="$QSEL $G_UI pid_test pid_midi_test help_pack_test cord_test" ;;
         firmware/src/ui*.c | firmware/src/gfx.c | firmware/src/icons.c | firmware/src/screen.c | firmware/src/splash.c | \
             firmware/src/panel.c | firmware/src/browse.c) QSEL="$QSEL $G_UI" ;;
-        firmware/src/lcd.c) QSEL="$QSEL $G_UI lcd_overlap_test" ;;
+        firmware/src/lcd.c) QSEL="$QSEL $G_UI lcd_overlap_test tm_bigscreen_test" ;;
+        firmware/src/screen_mirror.c | tests/tm_bigscreen_test.c) QSEL="$QSEL tm_bigscreen_test" ;;
         firmware/src/chord.c) QSEL="$QSEL chord_test chord_test_8 chord_test_ext4" ;;
         firmware/src/seq*.c | firmware/src/step_*.[ch] | firmware/src/note_*.c | firmware/src/pattern.c | \
             firmware/src/recording*) QSEL="$QSEL $G_SEQ" ;;
@@ -818,6 +819,7 @@ if core && [ $TABLES = 1 ]; then
         tm_hostask_test -O1 $FW -DMELODEE_USB_HOST=1 -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's BIG SCREEN: hello, the screen and the name over SysEx, rows never ahead of a note, lost rows drawn again"         tm_bigscreen_test -O1 $FW -DTESS_BIG_SCREEN=1 -DMELODEE_OTA=1 -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0         -DMELODEE_USB_AUDIO=0 -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1         -DTESS_PC_IN=1 -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Tessera MIDI's AUDIO CLK: pulses on the headphone jack (1/4, PO, 1/16, 24), reset or clock on the right, WIDTH, INV" \
         tm_aclk_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
