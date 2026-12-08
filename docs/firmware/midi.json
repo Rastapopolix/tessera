@@ -1,9 +1,9 @@
 {
-  "version": "3.7.7-tm20",
+  "version": "3.7.7-tm21",
   "product": "FM-1_837",
   "branch": "develop",
-  "commit": "8cbd404bcc3dfc7c15e374cafaddcce9b7c1709f",
-  "builtAt": "2026-12-07T18:45:12Z",
+  "commit": "10f00b8d591dd4215c4fe05f7e40ab8ac344b919",
+  "builtAt": "2026-12-08T03:02:10Z",
   "pkg": {
     "dual": "../../firmware/tessera-midi.fwsc",
     "single": "../../firmware/tessera-midi-1core.fwsc"
@@ -327,6 +327,14 @@
         "GLO > PROGRAM shows the track's DEVICE template by its whole name under the knobs (DIGITONE, ANLGRYTM): the DVC knob only has room for five letters.",
         "Fixed: CHAIN's T8 chip ran off the screen with 8 tracks following; MOVES' message is now DRAWN: and the style (it was cut, MOVES DRAWN: TE).",
         "The scale picker: under a one-line name (JUST MAJOR, CHROMATIC) the note count no longer has a blank line above it."
+      ]
+    ],
+    [
+      "New in tm21",
+      [
+        "Naming (a track, a project): with the cursor at the end, KNOB 2 starts the new character from the one before it, not from SPACE. Its first detent gives the same letter again (for LL, SS), the next ones move on from there. The first character still starts from SPACE.",
+        "MODS: on a CC mod, holding OCT- and turning KNOB 3 now shows the number in the list as it turns (T1 CC 3, or the device template's name), and the header follows each turn. Before, the list said only CC and the header lagged a step, so the number showed only once the list closed.",
+        "CROW IN, NOTE with the other input on GATE: a short trigger (Marbles' t) now plays a note of at least 50 ms. Before, a trigger shorter than about 5 ms gave a note under a millisecond long, which many synths did not sound, so notes came through only now and then. A longer gate still plays as long as it is high."
       ]
     ],
     [
