@@ -1005,7 +1005,11 @@ static void cr_parse(const char *l)
     if (ch > 1u || l[i + 1] != ',') return;
     if (st) { cr.in_mv[ch] = (int16_t)clamp(cr_num(l + i + 2), -10000, 10000); return; }
     st = l[i + 2] == '1';
-    if (st && !cr.in_hi[ch]) cr.in_rise[ch]++;          /* (a gate's rising edge: NOTE on the other input) */
+    if (st) cr.in_rise[ch]++;                           /* (a gate's rising edge: NOTE on the other input. Every
+                                                         * ^^change(n,1) is one: crow's detector says 1 only after a 0,
+                                                         * so a 1 with in_hi still set means the 0 was lost on the way
+                                                         * (crow's USB text can be overwritten in flight, or a read
+                                                         * called off), and waiting for it lost this gate too) */
     if (tessera.crow.in[ch] != CR_IN_CLOCK) cr.in_hi[ch] = (uint8_t)st;   /* (GATE: both edges come) */
     else if (st && uh_crow)                             /* (CLOCK: crow says only the rising ones, each a pulse) */
         midi_enqueue(0x0Fu | 0xF8u << 8 | (uint32_t)uh_crow << 4, 1u);   /* (a clock pulse from crow's device) */

@@ -363,6 +363,48 @@ static void atlas_lanes(void)
     lanes_off();
 }
 
+/* EUCL lanes on an ATLAS track (drum_lanes.c dl_gen, Theo 2026-12-09): a lane with EUCL plays its hits on ATLAS's
+ * steps on top of the groove (its NOTE, CH; 96 at HUMAN 0); LEN alone plays nothing there (no grid); another
+ * generator: none */
+static uint32_t ons_note(uint32_t note, uint32_t *vel)
+{
+    uint32_t i, n = 0;
+    for (i = 0; i < ln; i++)
+        if (is_on(i) && d1(i) == note) n++, *vel = d2(i);
+    return n;
+}
+static void atlas_euclid(void)
+{
+    track_t *t = &trk[4];
+    uint32_t cb, rs, k, v = 0, v2 = 0;
+    const uint32_t CB = 56, RS = 37;                    /* (lanes 7, 6: eng_drum.c DRUM_LANE_NOTE) */
+    setup();
+    memset(t->step, 0, sizeof t->step);
+    t->eng_req = ENGI_FM6;
+    t->p[P_SLEN] = 16; t->p[P_SDIV] = 2;
+    tessera_param_set(4, TX_MODE, TESS_ENG_GRIDS);
+    tessera.evolve[4].human = 0;
+    tessera.midi_ch[4] = 5;
+    play(16);
+    CHECK(!ons_note(CB, &v) && ons(4, KICK), "ATLAS on T5, no lane set: no bell, its kick (%u)", ons(4, KICK));
+    tessera.dl[4][7].eucl = 5;                          /* (LEN 0: the track's 16) */
+    tessera.dl[4][6].len = 3;                           /* (LEN alone: a grid's lane, none on ATLAS) */
+    play(16);
+    cb = ons_note(CB, &v); rs = ons_note(RS, &v2); k = ons(4, KICK);
+    CHECK(cb == 5u && v == 96u && !rs && k && balanced(),
+          "  BELL EUCL 5: 5 bells in 16 steps at 96, on top of the kicks (%u, vel %u; kicks %u); RIM LEN 3 alone: none (%u)",
+          cb, v, k, rs);
+    tessera.dl[4][7].len = 8; tessera.dl[4][7].eucl = 3;
+    play(16);
+    CHECK(ons_note(CB, &v) == 6u, "  EUCL 3 over LEN 8: 6 bells in 16 steps (%u)", ons_note(CB, &v));
+    tessera_param_set(4, TX_MODE, TESS_ENG_EUCLID);
+    play(16);
+    CHECK(!ons_note(CB, &v), "  T5 EUCLID (not ATLAS): its lanes play nothing");
+    tessera_param_set(4, TX_MODE, TESS_ENG_OFF);
+    memset(tessera.midi_ch, 0, sizeof tessera.midi_ch);
+    lanes_off();
+}
+
 /* the extra pads X1..X4: a step's plain note (a crash) caught by IN, out as NOTE on CH, its off too; the white keys on
  * LANE pick them, KNOB 1 NOTE, 2 CH, 3 IN; saved (TSP_DXTRA) */
 static uint32_t white_key(uint32_t place)               /* the key (0..26) of white key place p */
@@ -553,6 +595,7 @@ int main(void)
     chance_ratch_cond();
     nudge();
     atlas_lanes();
+    atlas_euclid();
     hit_lanes();
     extra_pads();
     params();

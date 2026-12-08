@@ -232,6 +232,11 @@ the steps, what you expected and what happened).
 - MODS: on a CC mod, holding OCT- and turning KNOB 3 now shows the number in the list as it turns (T1 CC 3, or the device template's name), and the header follows each turn. Before, the list said only CC and the header lagged a step, so the number showed only once the list closed.
 - CROW IN, NOTE with the other input on GATE: a short trigger (Marbles' t) now plays a note of at least 50 ms. Before, a trigger shorter than about 5 ms gave a note under a millisecond long, which many synths did not sound, so notes came through only now and then. A longer gate still plays as long as it is high.
 
+## New in tm22
+- CROW IN with other USB devices on the hub: gates into crow (NOTE on one input, GATE on the other) no longer go missing. With any second device plugged in, two gates in three could be lost; the FM-1 now keeps listening to crow while the other devices have nothing to send, and still reads their MIDI in at least every 8 ms. A gate whose end was lost on the way no longer swallows the next one either.
+- SOURCE (TURING, EUCLID, MARKOV, MORPH, ANSWER: hold OCT- on GEN) reaches T5 to T8. Before, it stopped at T4, and T5 showed as KEYS.
+- Euclidean lanes on ATLAS: on an ATLAS track, a lane with EUCL set (SEQ > LANE+) plays its Euclidean hits on top of the groove, with its own NOTE, channel, LEN, DIV, ROT, RATCH, CHANCE and COND; HUMAN varies its velocity, CHAOS, DROP and ENERGY leave it steady. Pick a lane ATLAS doesn't play (CLAP, OPEN HAT, TOM, RIM or BELL, whichever its fourth part isn't) for a 5-in-16 rim or a 7-in-12 shaker against the groove. Lanes without EUCL do nothing on ATLAS, as before.
+
 ## New: BIG SCREEN
 - Tessera MIDI's screen big on a computer or tablet, in pfkellogg's FM-1 Big Screen app (<https://github.com/pfkellogg/fm1-mirror>), over the USB cable. Nothing to turn on: open the app with the FM-1 plugged in. The app's title shows the project's name (TESSERA MIDI before it has one).
 - The notes come first: the screen goes out only between them, so a busy page may follow a moment late, never the other way round.
@@ -270,6 +275,7 @@ the steps, what you expected and what happened).
 - MASTER KNOB > USB VOL with an iPad or Mac playing through the FM-1: no jump at power-on, the level kept after a power cycle; MASTER KNOB > XFADE between two scenes.
 - SCENES: store two scenes, crossfade them by hand and with XFADE as a mod; MODULAR's accent and slide CCs into a MIDI-to-CV module, TRIG and HELD gates, FINE against another oscillator.
 - Dub mutes (tm17): in a FORM with sections A, B and C, take the kick and snare out of B on ENTRIES (OCT- held, white keys 10 then 1 and 2) and check they drop and come back exactly on the section lines; THROW on and the last hit echoes.
+- tm22: CROW IN gates (Pamela's Pro Workout, Marbles' t) with one or more USB MIDI devices on the hub, and those devices' MIDI in still prompt; an ATLAS track with a EUCL lane on a free pad; SOURCE T5 to T8 on EUCLID and ANSWER.
 - tm19: the TUNER with an oscillator into crow's input 1 (how fast the needle settles, and whether CROW BUSY shows); a device template on a track, its names on HOME and MODS; AUDIO CLK after a power cycle; PLANET ON in CONSTELLATION.
 - BIG SCREEN: open FM-1 Big Screen on a Mac or PC with the FM-1 on USB; play all 8 tracks while it shows the screen and listen for anything late or missing; change pages, open the menu, name a project.
 - Bar moves (tm17): GLO > MOVES, take a bass out for the last bar of a section; then try DRAW with each STYLE (DUB, TECHNO, HOUSE, HIP-HOP, DNB) and tell us which ones sound right and which don't.

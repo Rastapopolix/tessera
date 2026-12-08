@@ -122,6 +122,9 @@ static struct {
 #define UH_NAK_TX 0u
 #endif
 #define UH_RX_MS 1u                                     /* an IN asked this long (ms, at least) may be called off */
+#define UH_CROW_RX_MS 8u                                /* crow's IN (CDC): called off for another device's IN only
+                                                         * after this long (an OUT waiting: at UH_RX_MS), so crow's text
+                                                         * is read whole while the others' MIDI in still has a turn */
 #define UH_NAME 12u
 #define UH_NAME_READ 32u                                /* (the product string read this long, then fitted: uh_name_fit) */
 typedef struct {
@@ -1372,6 +1375,19 @@ static int uh_others(uint32_t s)
     }
     return 0;
 }
+#if UH_CDC
+/* another device than s has an OUT waiting (crow's IN is called off for this only) */
+static int uh_others_out(uint32_t s)
+{
+    uint32_t k;
+    for (k = 0; k < UH_DEVS; k++) {
+        uh_dev_t *d = &uh_d[k];
+        if (k == s || !d->addr || d->dead) continue;
+        if (d->out_mps && uh_out_wants(d, k)) return 1;
+    }
+    return 0;
+}
+#endif
 
 static void uh_poll(void)                               /* TIMER5: the devices' turns */
 {
@@ -1400,6 +1416,14 @@ static void uh_poll(void)                               /* TIMER5: the devices' 
             return;
         }
         if (fm1_ms - uh_d[s].rx_ms < UH_RX_MS || (!uh_lock && !uh_others(s))) return;
+#if UH_CDC
+        if (uh_d[s].cdc && !uh_lock && !uh_others_out(s) && fm1_ms - uh_d[s].rx_ms < UH_CROW_RX_MS) return;   /* (crow's
+                                                         * IN stays asked: another device's OUT or a control transfer
+                                                         * calls it off, a quiet MIDI device's IN only after
+                                                         * UH_CROW_RX_MS. Called off every 1 ms, crow's text was lost:
+                                                         * CROW IN's gates went missing, 2 in 3, with any other device
+                                                         * on the hub, Theo 2026-12-08) */
+#endif
         sie_wr(S_INDEX, s + 1u);                        /* its IN, quiet: called off, the bus for the others */
         sie_wr(S_RXCSR1, 0x10u);                        /* (ReqPkt cleared, the FIFO flushed) */
         sie_wr(S_RXCSR1, 0);
