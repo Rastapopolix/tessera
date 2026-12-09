@@ -556,6 +556,7 @@ enum { TMK_GENA = 120, TMK_GENB, TMK_GENC, TMK_GATE, TMK_XFADE, TMK_MAX = TMK_XF
 #define F_CRSRC (F_ECHOMS + 8)           /* FX > CROW's SOURCE: a track, a mod or a division, as its MODE says (crow.c) */
 #define F_CRSLEW (F_ECHOMS + 9)          /* .. its SLEW: OFF, else SMOOTH's times */
 #define F_TPL (F_ECHOMS + 10)            /* PROGRAM's DEVICE: NONE, else a device template's name (tpl.c) */
+#define F_PCPROG (F_ECHOMS + 11)         /* PC SEQ's PROG: AUTO, else the program */
 static const char *tpl_name(uint32_t k);  /* tpl.c: slot k's name, NUL padded to 8, all NUL empty */
 static int tmk_tpl_name(char *b, uint32_t cc);   /* tpl.c: the selected track's template's name for CC cc, 1 there */
 static uint32_t crow_src_kind(void);     /* crow.c: 0 none, 1 a track, 2 a mod, 3 a division, 4 RESET's when */
@@ -637,13 +638,14 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         return;
     }
     if (d->fmt == F_DXIN && !v) { str_cpy(val, "OFF", 8); fmt_named = 1; return; }
-    if ((d->fmt == F_DLNOTE || d->fmt == F_DLLEN || d->fmt == F_DLOFF) && !v) {   /* (a drum lane's NOTE 0: the DRUM
-                                                         * MAP's; LEN 0: the track's; EUCL 0: the grid) */
-        str_cpy(val, d->fmt == F_DLNOTE ? "AUTO" : d->fmt == F_DLLEN ? "TRK" : "OFF", 8);
+    if ((d->fmt == F_DLNOTE || d->fmt == F_DLLEN || d->fmt == F_DLOFF || d->fmt == F_PCPROG) && !v) {   /* (a drum
+                                                         * lane's NOTE 0: the DRUM MAP's; LEN 0: the track's; EUCL 0: the
+                                                         * grid; PC SEQ's PROG 0: PROGRAM + the step) */
+        str_cpy(val, d->fmt == F_DLNOTE || d->fmt == F_PCPROG ? "AUTO" : d->fmt == F_DLLEN ? "TRK" : "OFF", 8);
         fmt_named = 1;
         return;
     }
-    if (d->fmt == F_DLLEN || d->fmt == F_DLOFF) {
+    if (d->fmt == F_DLLEN || d->fmt == F_DLOFF || d->fmt == F_PCPROG) {
         fmt_int(val, v);
         return;
     }
@@ -876,6 +878,8 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #define TXID_CH_BASSCH 0xBFu                             /* (tessera.h, after this: TX_CH_BASSCH ..; pid.c checks) */
 #define TXID_MIDI_CH 0x63u                               /* (FX > CHANNELS' KNOB 4: TX_MIDI_CH, MIDI OUT's channel) */
 #define TXID_TPL 0xFDu                                   /* (PROGRAM's DEVICE: TX_TPL) */
+#define TXID_PC_STEPS 0x3Cu                              /* (FX > PC SEQ: TX_PC_STEPS, TX_PC_EVERY) */
+#define TXID_PC_EVERY 0x3Du
 #endif
 #if TESS_DLANES
 #define TXID_DL_NOTE 0xC2u                               /* (a drum lane's: TX_DL_NOTE ..) */
@@ -1104,6 +1108,8 @@ static const page_t PAGES[] = {
     {"PROGRAM", FAM_GLO, SC_TMTX, GR_NONE, {TXID_RT_PROG, TXID_RT_BANKM, TXID_RT_BANKL, TXID_TPL}},   /* OCT- held: PROGRAM A,
                                                          * B, C (midi_out.c mo_prog_tick, form_chain.c fc_pc_tick);
                                                          * DEVICE: the track's device template (tpl.c) */
+    {"PC SEQ", FAM_GLO, SC_TMTX, GR_NONE, {TXID_PC_STEPS, TXID_PC_EVERY, 0xFF, 0xFF}},   /* STEPS, EVERY; STEP, PROG: the
+                                                         * step's program (pid.c page_tx PG_PCSTEP; midi_out.c pcs_note) */
     {"MODULAR", FAM_GLO, SC_TMTX, GR_NONE, {TXID_MD_ACC, TXID_MD_SLIDE, TXID_MD_FINE, TXID_MD_GATE}},   /* ACC CC, SLIDE CC,
                                                          * FINE (midi_out.c mo_mdcc, mo_centre) */
     {"CROW", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CR_OUT, TXID_CR_MODE, TXID_CR_SRC, TXID_CR_SLEW}},   /* crow's outputs (the
@@ -1284,6 +1290,8 @@ static uint32_t page_id(const page_t *pg, uint32_t slot)
 #if TESSERA_MIDI_ONLY
 #define PG_NOTX 0x100u                                  /* (page_tx: none of Tessera's own; 0xFF is TX_II_NOTES) */
 #define PG_CRSET 0x101u                                 /* (CROW, OCT- held: SET, an action of crow.c's, no parameter) */
+#define PG_PCSTEP 0x102u                                /* (PC SEQ: the step KNOB 4 sets, tessera.pcs_sel; no parameter) */
+#define PG_PCPROG 0x103u                                /* (.. and its PROG, tessera.pcs[].prog; no parameter of its own) */
 #else
 #define PG_NOTX 0xFFu
 #endif

@@ -3805,6 +3805,10 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
 #if GEN_CS_PLANET
     case TX_CS_PLANET: return tessera.constel[tr].planet;
 #endif
+#if TESSERA_MIDI_ONLY
+    case TX_PC_STEPS: return tessera.pcs[tr].steps ? tessera.pcs[tr].steps - 1 : 0;   /* (OFF, 2..8 as 0, 1..7) */
+    case TX_PC_EVERY: return tessera.pcs[tr].every + 1;
+#endif
     case TX_SR_START: return tessera.series[tr].start;
     case TX_SR_INTV: return tessera.series[tr].intv;
     case TX_SR_LOOP: return tessera.series[tr].loop;
@@ -4204,6 +4208,10 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
     case TX_CS_FILL: tessera.constel[tr].fill = (uint8_t)tess_clampi(v, 0, GEN_CS_FILL_COUNT - 1); return;
 #if GEN_CS_PLANET
     case TX_CS_PLANET: tessera.constel[tr].planet = (uint8_t)(v > 0); tessera.constel[tr].fly = 0; return;
+#endif
+#if TESSERA_MIDI_ONLY
+    case TX_PC_STEPS: v = tess_clampi(v, 0, TESS_PCS_N - 1); tessera.pcs[tr].steps = (uint8_t)(v ? v + 1 : 0); return;
+    case TX_PC_EVERY: tessera.pcs[tr].every = (uint8_t)(tess_clampi(v, 1, 64) - 1); return;
 #endif
     case TX_SR_START: tessera.series[tr].start = (uint8_t)tess_clampi(v, 0, 127); return;
     case TX_SR_INTV: tessera.series[tr].intv = (uint8_t)tess_clampi(v, 1, 7); return;

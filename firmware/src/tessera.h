@@ -257,6 +257,14 @@ typedef struct {
  * the REF note) and STRETCH (an octave's), tenths of a cent at 1 V an octave. All 0: as before. Saved in TSP_CRTUNE */
 #define TESS_CRT_MAX 12000                          /* (either: 1200 cents, an octave, at most each way) */
 typedef struct { int16_t trim[TESS_CR_OUTS], str[TESS_CR_OUTS]; } tess_crtune_t;
+/* PC SEQ (FX > PC SEQ; Spektro NGEN's ProgSeq; midi_out.c pcs_note), a track's: STEPS Program Changes taken in turn,
+ * the next one every EVERY notes the track plays (a chord: one), from PLAY. All 0: OFF, as before. TSP_PCSEQ */
+#define TESS_PCS_N 8u
+typedef struct {
+    uint8_t steps;        /* STEPS: 0 OFF, else 2..8 (TX_PC_STEPS) */
+    uint8_t every;        /* EVERY: the notes a step plays - 1 (0..63; TX_PC_EVERY) */
+    uint8_t prog[TESS_PCS_N];   /* each step's Program Change + 1; 0 AUTO: PROGRAM's (else 1) + the step's place - 1 */
+} tess_pcs_t;
 #endif
 
 /* Master Tessera Engine State */
@@ -418,6 +426,8 @@ typedef struct {
     tess_crow_t      crow;                       /* crow's outputs and inputs (above); TSP_CROW */
     tess_ii_t        ii;                         /* crow ii's: each track's JF / W/ (above); TSP_CROWII */
     tess_crtune_t    crt;                        /* crow's outputs tuned (above); TSP_CRTUNE */
+    tess_pcs_t       pcs[TESSERA_TRACKS];        /* PC SEQ (above); TSP_PCSEQ */
+    uint8_t          pcs_sel[TESSERA_TRACKS];    /* the step PC SEQ's STEP / PROG edit, not saved */
 #endif
 #if TESS_MIDI_FX
     /* the scenes (scene.c; GLO > SCENES), the project's: each track's four HOME knob values (a CC's value or GATE), A and
@@ -878,6 +888,11 @@ enum {
 #define TX_CS_PLANET TX_CL_RULE_RETIRED           /* (0x23B, a gap CELLS left, Tessera MIDI's: CONSTELLATION PLANET,
                                                      * gen_constel_t.planet; TSP_CSPLN. The Synth build keeps the gap) */
 _Static_assert(TX_CS_PLANET == 0x3B, "CONSTELLATION PLANET: its id");
+#endif
+#if TESSERA_MIDI_ONLY
+#define TX_PC_STEPS TX_CL_TAP_RETIRED             /* (0x23C, 0x23D: gaps CELLS left, Tessera MIDI's: PC SEQ's STEPS and */
+#define TX_PC_EVERY TX_CL_SPAN_RETIRED            /* EVERY, tessera.pcs; TSP_PCSEQ. The Synth build keeps the gaps) */
+_Static_assert(TX_PC_STEPS == 0x3C && TX_PC_EVERY == 0x3D, "PC SEQ: its ids");
 #endif
 _Static_assert(TX_TW_HOLD == 0x91 && TX_FC_KEYC == 0x93 && TX_SUB_SPLIT_HOW == 0x95 && TX_TW_FRHY == 0x97 &&
                TX_PAT_GEN == 0x98 && TX_MIDI_DMAP == 0x99 && TX_ET_ORDER == 0x9A && TX_SEQ_DIR == 0x9B &&

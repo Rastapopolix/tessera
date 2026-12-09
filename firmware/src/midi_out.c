@@ -556,9 +556,15 @@ static uint32_t mo_grv;                                 /* GROOVE: the sequenced
 #endif
 /* a note on: VEL or as played, HUMAN, VELOCITY; PITCH's LOW and HIGH, and its DOUBLE at VEL % of it (a drum track:
  * neither, its notes are its drums) */
+#if TESSERA_MIDI_ONLY
+static void pcs_note(uint32_t k);                       /* (PC SEQ, below) */
+#endif
 static void mfx_on(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel)
 {
     const track_t *t = &trk[k];
+#if TESSERA_MIDI_ONLY
+    pcs_note(k);                                        /* (PC SEQ: its Program Change first, before the note) */
+#endif
     uint32_t h = (uint32_t)clamp(t->p[P_MHUMAN], 0, 100), late = mo_lead(k) + mo_grv, f = note & 127u, drum = (uint32_t)drum_track(t);
     int32_t v = t->p[P_MVEL] > 0 ? t->p[P_MVEL] : (int32_t)vel, d = drum ? 0 : t->p[P_MDBL];
     if (h) {
@@ -725,6 +731,27 @@ static void mo_prog_tick(uint32_t k, uint32_t ch)
     mo_pg_was[k] = want;
     mo_prog_send(k, ch, r->prog);
 }
+#if TESSERA_MIDI_ONLY
+/* PC SEQ (FX > PC SEQ, tessera.pcs; Spektro NGEN's ProgSeq): the track's first note from PLAY sends step 1's Program
+ * Change (after the BANK, on the track's channel, before the note), every EVERY notes later the next step's, round its
+ * STEPS. A chord (the notes of one block) counts once. A step's PROG AUTO: PROGRAM (else 1) + its place. OFF: nothing */
+static uint8_t pcs_at[TESSERA_TRACKS], pcs_n[TESSERA_TRACKS];   /* the step playing, the notes it played */
+static uint32_t pcs_blk[TESSERA_TRACKS];                /* the block of the last note counted (mfx_now) */
+static void pcs_play(void) { memset(pcs_at, 0, sizeof pcs_at); memset(pcs_n, 0, sizeof pcs_n); }   /* (seq.c seq_start) */
+static void pcs_note(uint32_t k)
+{
+    const tess_pcs_t *s = &tessera.pcs[k % TESSERA_TRACKS];
+    uint32_t ch = midi_out_channel(&trk[k]), p;
+    if (k >= TESSERA_TRACKS || !s->steps || ch >= 16u || settings_midi_out == MIDI_OUT_OFF) return;
+    if (pcs_n[k] && pcs_blk[k] == mfx_now) return;     /* (the chord's other notes) */
+    pcs_blk[k] = mfx_now;
+    if (pcs_n[k] > s->every) pcs_n[k] = 0, pcs_at[k]++;
+    if (pcs_n[k]++) return;
+    pcs_at[k] = (uint8_t)(pcs_at[k] % s->steps);
+    p = s->prog[pcs_at[k]] ? s->prog[pcs_at[k]] : (tessera.rt[k].prog ? tessera.rt[k].prog : 1u) + pcs_at[k];
+    mo_prog_send(k, ch, p > 128u ? p - 128u : p);
+}
+#endif
 #endif
 
 #if TESSERA_MIDI_ONLY

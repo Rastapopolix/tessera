@@ -49,6 +49,9 @@ static const char *const TX_N_CSFILL[] = {"OFF", "ARP"};
 #if GEN_CS_PLANET
 static const char *const TX_N_CSPLAN[] = {"OFF", "ON"};
 #endif
+#if TESSERA_MIDI_ONLY
+static const char *const TX_N_PCSTEPS[] = {"OFF", "2", "3", "4", "5", "6", "7", "8"};   /* (PC SEQ's STEPS) */
+#endif
 static const char *const TX_N_CHPROG[] = {"POP", "50S", "2-5-1", "CIRCLE", "TWO", "DRONE", "WALK", "USER"};   /* (GEN_CH_*) */
 static const char *const TX_N_CHBARS[] = {"1/2", "1", "2", "4"};
 static const char *const TX_N_CHHIT[] = {"HOLD", "BEAT", "STEP", "OFFBEAT"
@@ -270,6 +273,10 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_CS_FILL] = PE("FILL", TX_N_CSFILL, 0),
 #if GEN_CS_PLANET
     [TX_CS_PLANET] = PE("PLANET", TX_N_CSPLAN, 0),
+#endif
+#if TESSERA_MIDI_ONLY
+    [TX_PC_STEPS] = PE("STEPS", TX_N_PCSTEPS, 0),
+    [TX_PC_EVERY] = PD("EVERY", F_INT, 1, 64, 1),
 #endif
     [TX_CH_PROG] = PE("PROG", TX_N_CHPROG, 0),
     [TX_CH_BARS] = PE("BARS", TX_N_CHBARS, 1),
@@ -904,6 +911,14 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                              "chord in the scale over four steps, up, down or up and back, louder each, "
                                              "into the loop; the sky waits meanwhile. AUTO SEEK steers for it. The GEN "
                                              "sheet says NONE when this sky has none: ROLL for another. OFF: no planet."),
+#endif
+#if TESSERA_MIDI_ONLY                                   /* (0x23C, 0x23D: PC SEQ, after the PLANET) */
+    X_(TX_PC_STEPS, "PC SEQ STEPS", "A Program Change sequence: 2 to 8 programs taken in turn, the next one every EVERY "
+                                    "notes the track plays (a chord counts once), from PLAY; each step's PROG (KNOB 3 the "
+                                    "step, KNOB 4 its program; AUTO: PROGRAM plus the step's place). One synth that "
+                                    "switches patches fast plays several sounds in turn. OFF: none. FX > PC SEQ."),
+    X_(TX_PC_EVERY, "PC SEQ EVERY", "How many notes the track plays (1 to 64; a chord counts once) before PC SEQ sends "
+                                    "its next program. FX > PC SEQ."),
 #endif
     X_(TX_QD_RANGE, "QUAD RANGE", "The octaves the row's notes fold into: 3 OCT as they are, 1 OCT or 2 OCT from the "
                                   "root up, +-1 an octave either side of it. The GEN sheet (OCT+ held), Range."),
@@ -1620,6 +1635,8 @@ static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_des
         if (pg->id[0] == TX_RT_PORT) return (slot & 3u) > 1u ? PG_NOTX : (slot & 1u) ? TX_RT_VLCH : TX_RT_VLAT;
         return (slot & 3u) > 2u ? PG_NOTX : TX_RT_PROGA + (slot & 3u);
     }
+    if (pg->scope == SC_TMTX && pg->id[0] == TX_PC_STEPS && (slot & 3u) > 1u)   /* (PC SEQ: STEP, its PROG) */
+        return (slot & 1u) ? PG_PCPROG : PG_PCSTEP;
     if (pg->graph == GR_CHORD && (slot & 3u) >= 2u) return (slot & 1u) ? TX_CH_BASS : TX_CH_SPREAD;   /* (SCL > CHORD) */
     if (pg->scope == SC_TMTX && pg->id[slot & 3u] != 0xFFu) return pg->id[slot & 3u];   /* (FX > CHANNELS) */
     return PG_NOTX;
@@ -1627,6 +1644,13 @@ static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_des
 static const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **valp)
 {
     if (x == PG_CRSET) { *valp = &tmx_cell[slot & 3u]; return crow_set_desc(*valp); }   /* (ui_input.c edit_param) */
+    if (x == PG_PCSTEP || x == PG_PCPROG) {             /* (PC SEQ's STEP and its PROG: ui_input.c edit_param) */
+        static const param_desc_t STEP = PD("STEP", F_INT, 1, TESS_PCS_N, 1), PROG = PD("PROG", F_PCPROG, 0, 128, 0);
+        uint32_t tr = song.sel % TESSERA_TRACKS, s = tessera.pcs_sel[tr] % TESS_PCS_N;
+        tmx_cell[slot & 3u] = (int16_t)(x == PG_PCSTEP ? s + 1u : tessera.pcs[tr].prog[s]);
+        *valp = &tmx_cell[slot & 3u];
+        return x == PG_PCSTEP ? &STEP : &PROG;
+    }
     tmx_cell[slot & 3u] = (int16_t)tessera_param_get(song.sel % TESSERA_TRACKS, x);
     *valp = &tmx_cell[slot & 3u];
     return &TX_DESC[x];
