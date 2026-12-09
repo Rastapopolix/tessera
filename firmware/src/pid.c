@@ -1641,16 +1641,25 @@ static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_des
     if (pg->scope == SC_TMTX && pg->id[slot & 3u] != 0xFFu) return pg->id[slot & 3u];   /* (FX > CHANNELS) */
     return PG_NOTX;
 }
+/* PC SEQ's STEP (tessera.pcs_sel) and the step's PROG: page cells, no parameter of their own (ui_input.c pcs_cell_set) */
+static __attribute__((noinline)) const param_desc_t *pcs_cell_desc(uint32_t x, uint32_t slot, int16_t **valp)
+{
+    static const param_desc_t STEP = PD("STEP", F_INT, 1, TESS_PCS_N, 1), PROG = PD("PROG", F_PCPROG, 0, 128, 0);
+    uint32_t tr = song.sel % TESSERA_TRACKS, s = tessera.pcs_sel[tr] % TESS_PCS_N;
+    tmx_cell[slot & 3u] = (int16_t)(x == PG_PCSTEP ? s + 1u : tessera.pcs[tr].prog[s]);
+    *valp = &tmx_cell[slot & 3u];
+    return x == PG_PCSTEP ? &STEP : &PROG;
+}
+static __attribute__((noinline)) void pcs_cell_set(uint32_t x, int32_t v)
+{
+    uint32_t tr = song.sel % TESSERA_TRACKS;
+    if (x == PG_PCSTEP) tessera.pcs_sel[tr] = (uint8_t)(clamp(v, 1, TESS_PCS_N) - 1);
+    else tessera.pcs[tr].prog[tessera.pcs_sel[tr] % TESS_PCS_N] = (uint8_t)clamp(v, 0, 128);
+}
 static const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **valp)
 {
     if (x == PG_CRSET) { *valp = &tmx_cell[slot & 3u]; return crow_set_desc(*valp); }   /* (ui_input.c edit_param) */
-    if (x == PG_PCSTEP || x == PG_PCPROG) {             /* (PC SEQ's STEP and its PROG: ui_input.c edit_param) */
-        static const param_desc_t STEP = PD("STEP", F_INT, 1, TESS_PCS_N, 1), PROG = PD("PROG", F_PCPROG, 0, 128, 0);
-        uint32_t tr = song.sel % TESSERA_TRACKS, s = tessera.pcs_sel[tr] % TESS_PCS_N;
-        tmx_cell[slot & 3u] = (int16_t)(x == PG_PCSTEP ? s + 1u : tessera.pcs[tr].prog[s]);
-        *valp = &tmx_cell[slot & 3u];
-        return x == PG_PCSTEP ? &STEP : &PROG;
-    }
+    if (x == PG_PCSTEP || x == PG_PCPROG) return pcs_cell_desc(x, slot, valp);   /* (PC SEQ's STEP and its PROG) */
     tmx_cell[slot & 3u] = (int16_t)tessera_param_get(song.sel % TESSERA_TRACKS, x);
     *valp = &tmx_cell[slot & 3u];
     return &TX_DESC[x];

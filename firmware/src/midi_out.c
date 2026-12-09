@@ -738,7 +738,7 @@ static void mo_prog_tick(uint32_t k, uint32_t ch)
 static uint8_t pcs_at[TESSERA_TRACKS], pcs_n[TESSERA_TRACKS];   /* the step playing, the notes it played */
 static uint32_t pcs_blk[TESSERA_TRACKS];                /* the block of the last note counted (mfx_now) */
 static void pcs_play(void) { memset(pcs_at, 0, sizeof pcs_at); memset(pcs_n, 0, sizeof pcs_n); }   /* (seq.c seq_start) */
-static void pcs_note(uint32_t k)
+static __attribute__((noinline)) void pcs_note(uint32_t k)   /* (noinline: mfx_on is inlined in many places) */
 {
     const tess_pcs_t *s = &tessera.pcs[k % TESSERA_TRACKS];
     uint32_t ch = midi_out_channel(&trk[k]), p;

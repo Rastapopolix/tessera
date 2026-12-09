@@ -337,6 +337,32 @@ static void tsp_bytes(tsp_w_t *w, const void *p, uint32_t n)
     memcpy(w->b + w->pos, p, n);
     w->pos += n;
 }
+static void tsp_begin(tsp_w_t *w, uint32_t id, uint32_t ver);
+static void tsp_end(tsp_w_t *w);
+#if TESSERA_MIDI_ONLY
+/* PC SEQ (tessera.pcs, TSP_PCSEQ): written only when a track's is on; read back clamped (none: OFF). Kept out of
+ * tsp_pack / tsp_restore (noinline): the flash */
+static __attribute__((noinline)) void tsp_pcs_put(tsp_w_t *w)
+{
+    for (uint32_t t = 0; t < TESSERA_TRACKS; t++)
+        if (tessera.pcs[t].steps) {
+            tsp_begin(w, TSP_PCSEQ, 1);
+            tsp_bytes(w, tessera.pcs, sizeof tessera.pcs);
+            tsp_end(w);
+            return;
+        }
+}
+static __attribute__((noinline)) void tsp_pcs_get(const uint8_t *c)
+{
+    memset(tessera.pcs, 0, sizeof tessera.pcs);
+    for (uint32_t t = 0; c && t < TESSERA_TRACKS; t++, c += 2u + TESS_PCS_N) {
+        tess_pcs_t *q = &tessera.pcs[t];
+        q->steps = (uint8_t)(c[0] >= 2u && c[0] <= TESS_PCS_N ? c[0] : 0u);
+        q->every = (uint8_t)(c[1] < 64u ? c[1] : 63u);
+        for (uint32_t i = 0; i < TESS_PCS_N; i++) q->prog[i] = (uint8_t)(c[2u + i] <= 128u ? c[2u + i] : 0u);
+    }
+}
+#endif
 static void tsp_begin(tsp_w_t *w, uint32_t id, uint32_t ver)   /* (its length filled in by tsp_end) */
 {
     tsp_byte(w, id); tsp_byte(w, ver); tsp_u16(w, 0);
@@ -1126,13 +1152,7 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
                 tsp_end(&w);
                 break;
             }
-        for (t = 0; t < TESSERA_TRACKS; t++)           /* (PC SEQ: only when a track's is on) */
-            if (tessera.pcs[t].steps) {
-                tsp_begin(&w, TSP_PCSEQ, 1);
-                tsp_bytes(&w, tessera.pcs, sizeof tessera.pcs);
-                tsp_end(&w);
-                break;
-            }
+        tsp_pcs_put(&w);                               /* (PC SEQ: only when a track's is on) */
         for (t = 0; t < TESSERA_TRACKS; t++)           /* (CONSTELLATION PLANET: only when a track's is on) */
             if (tessera.constel[t].planet) {
                 tsp_begin(&w, TSP_CSPLN, 1);
@@ -2036,14 +2056,7 @@ static void tsp_restore(const uint8_t *raw)
             (&tessera.crt.trim[0])[t] = (int16_t)(c ? clamp((int16_t)(c[2u * t] | c[2u * t + 1u] << 8), -TESS_CRT_MAX, TESS_CRT_MAX) : 0);
         c = tsp_seen.at[TSP_CSPLN] ? raw + tsp_seen.at[TSP_CSPLN] : 0;   /* (CONSTELLATION PLANET; none: OFF) */
         for (t = 0; t < TESSERA_TRACKS; t++) tessera.constel[t].planet = (uint8_t)(c && c[t]), tessera.constel[t].fly = 0;
-        c = tsp_seen.at[TSP_PCSEQ] ? raw + tsp_seen.at[TSP_PCSEQ] : 0;   /* (PC SEQ; none: OFF) */
-        memset(tessera.pcs, 0, sizeof tessera.pcs);
-        for (t = 0; c && t < TESSERA_TRACKS; t++, c += 2u + TESS_PCS_N) {
-            tess_pcs_t *q = &tessera.pcs[t];
-            q->steps = (uint8_t)(c[0] >= 2u && c[0] <= TESS_PCS_N ? c[0] : 0u);
-            q->every = (uint8_t)(c[1] < 64u ? c[1] : 63u);
-            for (uint32_t i = 0; i < TESS_PCS_N; i++) q->prog[i] = (uint8_t)(c[2u + i] <= 128u ? c[2u + i] : 0u);
-        }
+        tsp_pcs_get(tsp_seen.at[TSP_PCSEQ] ? raw + tsp_seen.at[TSP_PCSEQ] : 0);   /* (PC SEQ; none: OFF) */
         c = tsp_seen.at[TSP_SCENE] ? raw + tsp_seen.at[TSP_SCENE] : 0;   /* (the scenes; none: none stored, XFADE 0) */
         memset(tessera.sc, 0, sizeof tessera.sc);
         tessera.sc_a = tessera.sc_b = tessera.sc_x = tessera.sc_set = tessera.sc_seen = 0;
