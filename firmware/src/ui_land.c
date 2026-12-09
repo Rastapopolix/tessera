@@ -24,7 +24,7 @@
 #define LAND_RIP 12                                     /* rings at once (the oldest gives way) */
 #define LAND_LIFE 1600u                                 /* ms a ring opens and fades */
 #define LAND_STARS 28
-#if TESSERA_MIDI_ONLY                                   /* (room in its flash: the night alive while nothing plays) */
+#if TESSERA_MIDI_ONLY || MELODEE_EXT                   /* (room in its flash, Cosmati's: the night alive while nothing plays) */
 #define LAND_QUIET_FLICKER !(fm1_ms >> 8 & 15u)         /* the lantern flickers now and then */
 #define LAND_TWINKLE(s) ((s >> 23 ^ fm1_ms >> 9) & 7u)  /* a bright star dims now and then */
 #define LAND_NIGHT_T (ux.light ? 0u : fm1_ms >> 9)      /* so the night is drawn again twice a second */

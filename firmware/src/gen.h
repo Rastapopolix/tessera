@@ -158,7 +158,7 @@ typedef struct {
  * every 64..256 columns in the lower half of the sky; caught as a star is, it plays a figure of four notes in the
  * scale (gen_cs_figure), into the loop, the sky unheard meanwhile. No draw: a sky without one plays as before */
 #ifndef GEN_CS_PLANET
-#if defined(TESSERA_MIDI_ONLY) && TESSERA_MIDI_ONLY
+#if (defined(TESSERA_MIDI_ONLY) && TESSERA_MIDI_ONLY) || (defined(MELODEE_EXT) && MELODEE_EXT)   /* (Cosmati's, the Daisy's too) */
 #define GEN_CS_PLANET 1
 #else
 #define GEN_CS_PLANET 0

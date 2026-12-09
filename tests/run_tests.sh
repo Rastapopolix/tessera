@@ -813,6 +813,8 @@ if core && [ $TABLES = 1 ]; then
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Cosmati's CHORD START and RHYTHM (the plugin's build): the chords' lengths, saved" \
         tm_chordrhy_cosmati:tm_chordrhy_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's CONSTELLATION PLANET (the plugin's build): saved 8 tracks wide, back after a load; LANDSCAPE's night" \
+        cosmati_planet_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Tessera MIDI's timing: the send order, CC thinning, NUDGE, CLOCK NOTES, Song Position, the smoother clock in" \
         tm_timing_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
