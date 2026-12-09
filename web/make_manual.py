@@ -404,7 +404,7 @@ main .downloads p {{ color: var(--mid); }}
   <nav class="products" aria-label="Products">{tabs}</nav>
   <a class="wide" href="../webapp/installer/">INSTALL</a>
   <a class="wide" href="../webapp/sim/">SIMULATOR</a>
-  <a class="wide" href="../webapp/editor/">EDITOR</a>
+  <a class="wide" href="{editor}">EDITOR</a>
   <button class="theme" id="theme" type="button" aria-label="Light or dark page"></button>
 </div>
 <div class="row pages"><nav aria-label="{prodname} pages">{row}</nav>
@@ -536,6 +536,14 @@ NEXT = {
 }
 
 
+def editor_link(out, page):
+    """the header's EDITOR: Tessera MIDI's pages lead to its own editor (webapp/editor-midi/, publish_midi.py) while the
+    site has it, every other page to the release's"""
+    if PRODUCT[page] == "midi" and (Path(out) / "webapp" / "editor-midi" / "index.html").exists():
+        return "../webapp/editor-midi/"
+    return "../webapp/editor/"
+
+
 def make(out):
     out = Path(out)
     face, dark, light = font_and_colours()
@@ -543,10 +551,11 @@ def make(out):
         text = videos((ROOT / src).read_text(encoding="utf-8"), "web")
         body, heads = convert(downloads(text) if page == "plugin" else text, page)
         tabs, row, prodname = header_links(page)
+        editor = editor_link(out, page)
         dest = out / page / "index.html"
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(PAGE.format(src=src, title=TITLES[page], face=face, dark=dark, light=light, repo=REPO,
-                                    tabs=tabs, row=row, prodname=prodname, tag=TAGS[PRODUCT[page]],
+                                    tabs=tabs, row=row, prodname=prodname, editor=editor, tag=TAGS[PRODUCT[page]],
                                     short={"manual": "the manual", "midi": "the Tessera MIDI manual", "plugin": "the plugin's guide", "cosmati": "the Cosmati manual"}.get(page, "this guide"),
                                     toc=sidebar(heads, page), body=body, next=NEXT[page],
                                     intro=f'<p class="next" style="margin:16px 0 0;border:0;padding:0">{NEXT[page]}</p>' if page == "manual" else ""), encoding="utf-8")
