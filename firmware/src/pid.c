@@ -512,9 +512,11 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
 #if TESSERA_MIDI_ONLY
 #define MIDI_OUT_AT "MIDI SETUP > MIDI OUT"                 /* (in PIDS for tools/gen_help.py; the help's way to MIDI OUT: Tessera MIDI's is MIDI SETUP's) */
 #define NOTES_OUT_AT "MIDI SETUP > CLOCK's NOTES"           /* (NOTES OUT: the menu's in the Synth) */
+#define MIDI_CH_ALSO "; the selected track's also on FX > CHANNELS, KNOB 4"   /* (TX_MIDI_CH's other place) */
 #else
 #define MIDI_OUT_AT "GLO > MIDI OUT"
 #define NOTES_OUT_AT "the menu's NOTES OUT"
+#define MIDI_CH_ALSO ""
 #endif
     T_(P_LEVEL, "LEVEL", "The track's volume in the mix."),
     T_(P_ATK, "ENV ATTACK", "How long a note takes to reach full level."),
@@ -1006,7 +1008,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                        "its own instrument. AUTO follows MIDI IN's ROUT (CH1-4: tracks on 1 to 4), a drum "
                                        "track the DRUM channel; OFF sends none of its notes. Saved with the project. "
                                        "Which notes go out at all is " NOTES_OUT_AT ": KEYS, ALL or OFF. " MIDI_OUT_AT ", "
-                                       "a knob for each track."),
+                                       "a knob for each track" MIDI_CH_ALSO "."),
     XP_(TX_KEY_LINK, "KEY LINK", "LINKED: one key for the whole project. Changing ROOT on any melodic track sets it on "
                                 "the others too, as the scale always is; drum tracks keep theirs. OWN: each track its "
                                 "own ROOT. Turning it on gives every track the selected track's key. SCL's Key link row; "
@@ -1587,7 +1589,7 @@ _Static_assert(TXID_AR_OCTM == TX_AR_OCTM && TXID_AR_LEN == TX_AR_LEN && TXID_AR
                TXID_AR_ACC == TX_AR_ACC, "ARP+, ARP SEQ: their ids (params.c)");
 #endif
 #if TESSERA_MIDI_ONLY
-_Static_assert(TXID_CH_BASSCH == TX_CH_BASSCH, "FX > CHANNELS: its ids (params.c)");
+_Static_assert(TXID_CH_BASSCH == TX_CH_BASSCH && TXID_MIDI_CH == TX_MIDI_CH, "FX > CHANNELS: its ids (params.c)");
 _Static_assert(TXID_DL_NOTE == TX_DL_NOTE && TXID_DL_DIV == TX_DL_DIV && TXID_DL_EUCL == TX_DL_EUCL &&
                TXID_DL_RATCH == TX_DL_RATCH, "SEQ > LANE, LANE+: their ids (params.c)");
 static int dl_layer_on(void), ar_layer_on(void), rt_layer_on(void);   /* (ui_graph.c) */

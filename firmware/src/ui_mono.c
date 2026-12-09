@@ -2764,7 +2764,8 @@ static void mo_pic_tempo(void)
 }
 /* FX > CHANNELS (midi_out.c mo_route): a chord of four, the lowest at the foot, each to the channel it goes out on:
  * OFF all on the track's; CHORD up from it, a note a channel; ROUND the notes in turn (drawn one after another);
- * COUNT the cells from the track's channel; BASS not SAME: the lowest to a cell of its own. MONO and kits: one channel */
+ * COUNT the cells from the track's channel (MIDI CH, KNOB 4: the first cell, AUTO as it resolves); BASS not SAME: the
+ * lowest to a cell of its own. MONO and kits: one channel */
 static void mo_pic_channels(void)
 {
     uint32_t k = song.sel % TESSERA_TRACKS, poly = trk_vmode(TSEL) == V_POLY && !drum_track(TSEL), own = midi_out_channel(TSEL),
@@ -2773,10 +2774,10 @@ static void mo_pic_channels(void)
     int32_t cw = 76 / (int32_t)n, cx;
     char b[8];
     if (own == MIDI_OUT_NONE) {
-        mo_textc("MIDI OUT: CH OFF", 60, 74, MO_DIM);
+        mo_textc("MIDI OUT: CH OFF", 60, 74, mo_col[3].hot ? MO_HOT : MO_DIM);
         return;
     }
-    mo_text("CH", 4, 56, MO_DIM);
+    mo_text("CH", 4, 56, mo_col[3].hot ? MO_HOT : MO_DIM);
     mo_text("NOTES", 4, 84, MO_DIM);
     for (i = 0; i < n; i++) {                           /* (the cells: the channels SPREAD uses, from the track's) */
         cx = 40 + (int32_t)i * cw;

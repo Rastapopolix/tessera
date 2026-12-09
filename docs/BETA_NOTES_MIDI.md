@@ -241,6 +241,9 @@ the steps, what you expected and what happened).
 - Tessera MIDI's screen big on a computer or tablet, in pfkellogg's FM-1 Big Screen app (<https://github.com/pfkellogg/fm1-mirror>), over the USB cable. Nothing to turn on: open the app with the FM-1 plugged in. The app's title shows the project's name (TESSERA MIDI before it has one).
 - The notes come first: the screen goes out only between them, so a busy page may follow a moment late, never the other way round.
 
+## New: MIDI CH on FX > CHANNELS
+- FX > CHANNELS: KNOB 4 is the selected track's MIDI CH (AUTO, 1 to 16, OFF), the same setting as MIDI SETUP > MIDI OUT, so a track's channel can be set without leaving it. The picture's channel boxes start from it (AUTO as it works out).
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
