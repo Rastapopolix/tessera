@@ -10,7 +10,8 @@ Top: USB HOST on. A power supply into a powered (PD) hub's power input, the FM-1
 upstream port, the devices into its downstream ones; the hub powers and charges the FM-1 back up the USB-C cable
 that carries its MIDI out, and passes the MIDI on to crow (its ii bus on to Just Friends and W/, its outputs to the
 modular), a USB-to-MIDI cable into a synth with DIN MIDI or a
-MIDI-to-CV module, and a synth or drum machine with USB MIDI. Bottom left: USB
+MIDI-to-CV module, and a synth or drum machine with USB MIDI. Under the title: one device with its own power
+(batteries or a supply: an EP-40, another FM-1 as a USB MIDI device; both tried) straight in, no hub. Bottom left: USB
 HOST off, the FM-1 a device of a computer or iPad. Bottom right: two hosts (the FM-1 with USB HOST on, and norns or
 a computer) do not talk without a USB MIDI host box between them. Drawn at twice the size and halved, for smooth
 lines."""
@@ -292,6 +293,22 @@ def psu(d, x, y):
     d.polygon(bolt, fill=POWER)
 
 
+def battery_device(d, x, y, w, h):
+    """a small groovebox on its own power: a screen, a knob, two rows of pads, a battery mark"""
+    d.rounded_rectangle((x, y, x + w, y + h), 14, outline=LINE, width=5)
+    d.rounded_rectangle((x + 18, y + 16, x + w // 2, y + 52), 6, outline=LINE, width=3)
+    d.ellipse((x + w - 62, y + 16, x + w - 26, y + 52), outline=LINE, width=3)
+    pw = (w - 36 - 7 * 8) / 8
+    for r in range(2):
+        for i in range(8):
+            px0, py0 = x + 18 + i * (pw + 8), y + 68 + r * (pw + 8)
+            d.rounded_rectangle((px0, py0, px0 + pw, py0 + pw), 5, outline=LINE, width=3)
+    bx0, by0 = x + w // 2 + 20, y + 24                  # the battery, in power's colour
+    d.rectangle((bx0, by0, bx0 + 44, by0 + 20), outline=POWER, width=3)
+    d.rectangle((bx0 + 44, by0 + 6, bx0 + 50, by0 + 14), fill=POWER)
+    d.rectangle((bx0 + 5, by0 + 5, bx0 + 28, by0 + 15), fill=POWER)
+
+
 def din_cable(d, x, y):
     """a USB-to-MIDI cable's box with a DIN plug: returns where the USB end and the DIN end are"""
     d.rounded_rectangle((x, y, x + 170, y + 90), 14, outline=LINE, width=5)
@@ -334,6 +351,18 @@ def main():
     # ------------------------------------------------------------------ USB HOST on
     label(d, 90, 70, "USB HOST ON: THE FM-1 PLAYS YOUR GEAR", 6, HOT, centre=False)
     label(d, 90, 140, "MENU > USB HOST. UP TO 4 DEVICES ON A POWERED HUB.", 4, DIMTXT, centre=False)
+
+    # or one device with its own power (batteries or a supply) straight in, no hub (an EP-40, another FM-1)
+    ty = 240
+    label(d, 90, ty, "OR ONE DEVICE WITH ITS OWN POWER: NO HUB", 4, HOT, centre=False)
+    s0w, s0h = fm1(im, 90, ty + 70, 0.26)
+    label(d, 90 + s0w // 2, ty + 70 + s0h + 18, "USB HOST ON", 3, DIMTXT)
+    bx, bw, bh = 560, 300, 150
+    by0 = ty + 70 + s0h // 2 - bh // 2
+    battery_device(d, bx, by0, bw, bh)
+    label(d, bx + bw // 2, by0 + bh + 18, "BATTERY OR OWN SUPPLY", 3, DIMTXT)
+    arrow(d, (90 + s0w + GAP, by0 + bh // 2), (bx - GAP, by0 + bh // 2), HOT, 8)
+    label(d, (90 + s0w + bx) // 2, by0 + bh // 2 - 50, "USB-C", 3, DIMTXT)
 
     fx, fy = 90, 700
     fw, fh = fm1(im, fx, fy, 0.9)
