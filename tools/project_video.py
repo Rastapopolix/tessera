@@ -5,15 +5,16 @@
 untouched, as the firmware plays it (tests/tm_project_video.c, built here as Tessera MIDI), each page asked for a
 clip as long as the piece.
 
-  python3 tools/project_video.py PROJECT.tsp OUTDIR [--secs 220] [--clips landscape,home,...] [--ink FFFFFF]
-                                 [--fps 30] [--still 120] [--caption] [--stretch 1.0] [--offset 0]
+  python3 tools/project_video.py PROJECT.tsp OUTDIR [--secs 220] [--clips landscape,home,...] [--color MOSAIC]
+                                 [--ink FFFFFF] [--fps 30] [--still 120] [--caption] [--stretch 1.0] [--offset 0]
 
 OUTDIR gets landscape-uncut.mp4 (LANDSCAPE, no caption), a clip per page asked (clips: below), stills/<clip>.png (the
 frame at --still s) and timing.csv (the CHAIN's sections, the tracks ENTRIES takes out and lets in, the piece's peak
 and end, in seconds from PLAY) with log.csv (every note out, every line to crow, the form's changes).
 
 Each frame is the 240 x 240 screen drawn 4x, nearest, centred on 1920 x 1080 black (with --caption the page's name
-in a corner). The firmware draws a frame every 1472 samples (44100/1472 = 29.96 frames a second); the MP4 is
+in a corner), in --color: MENU > COLOR's ink or colour set (a device setting, not saved with the project: the
+host's grey when not given; --ink then tints that grey). The firmware draws a frame every 1472 samples (44100/1472 = 29.96 frames a second); the MP4 is
 --fps 30 constant (each output frame the screen at its time; 0: the exact 44100/1472). No audio: TM makes none.
 
 A recording of the device playing it may run at another speed than the render (a device's clock against the
@@ -178,6 +179,7 @@ def main():
     ap.add_argument("--secs", type=int, default=220)
     ap.add_argument("--clips", default=",".join(CLIPS), help="names from: " + " ".join(CLIPS))
     ap.add_argument("--ink", default="FFFFFF", help="the ink as RGB hex (the device's Settings > COLOR)")
+    ap.add_argument("--color", help="MENU > COLOR: YELLOW .. LILAC, MOSAIC, SUNSET, OCEAN, NEON (the device's)")
     ap.add_argument("--fps", default="30", help="the MP4's frame rate (0: the firmware's 44100/1472)")
     ap.add_argument("--still", type=float, default=120.0, help="the stills' time, s from PLAY")
     ap.add_argument("--caption", action="store_true", help="each clip's page name in a corner (not landscape-uncut)")
@@ -188,6 +190,8 @@ def main():
     fps = None if a.fps in ("0", "") else a.fps
     a.out.mkdir(parents=True, exist_ok=True)
     build()
+    if a.color:
+        os.environ["TM_PV_COLOR"] = a.color.upper()
     names = [c for c in a.clips.split(",") if c]
     bad = [c for c in names if c not in CLIPS]
     if bad:
