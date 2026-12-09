@@ -85,7 +85,7 @@ static const char *const TX_N_FRHY[] = {"OWN", "SOURCE", "BOTH"
                                        };   /* (TESS_FR_*) */
 _Static_assert(sizeof TX_N_FRHY / sizeof TX_N_FRHY[0] == TESS_FR_COUNT, "FOLLOW RHYTHM: a name a value");
 static const char *const TX_N_RATCH[] = {"x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8"};
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
 static const char *const TX_N_SHAPE[] = {"EVEN", "ACCEL", "DECEL", "SWELL", "FADE"};   /* (SUB_EVEN ..) */
 #else
 static const char *const TX_N_SHAPE[] = {"EVEN", "ACCEL", "DECEL"};   /* (SUB_EVEN ..) */
@@ -996,7 +996,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                     "without a key ends the phrase you play. The GEN sheet (OCT+ held), Space."),
     X_(TX_AN_LEN, "ANSWER LEN", "With FADE at 100, the lengths of the four loops the notes play on, in steps: SHORT "
                                 "5 7 11 13, MID 13 17 23 29, LONG 23 29 31 37. FADE turned past 16."),
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
     X_(TX_SUB_SHAPE, "TIMING SHAPE", "Where a ratchet's hits fall in their step: EVEN in equal parts, ACCEL closer and "
                                      "closer (a roll that speeds up), DECEL further and further apart (a bounce). SWELL "
                                      "and FADE: in equal parts, each hit louder (from 30 %) or softer (down to 30 %). The "
