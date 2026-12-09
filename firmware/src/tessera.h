@@ -527,9 +527,11 @@ typedef struct {
      * generator keeps its line: EVOLVE's and STEP EVOLVE's rounds skipped, TURING as PROB 0, a recorded MARKOV /
      * MORPH phrase and CONSTELLATION's loop as LOCK 100, ATLAS's bar kept. 0 as set */
     uint8_t          hold;
+#if TESSERA_MIDI_ONLY
     /* PC SEQ at the end so no earlier field's offset moves (flash: larger offsets cost wider loads) */
     tess_pcs_t       pcs[TESSERA_TRACKS];        /* PC SEQ (above); TSP_PCSEQ */
     uint8_t          pcs_sel[TESSERA_TRACKS];    /* the step PC SEQ's STEP / PROG edit, not saved */
+#endif
 } tessera_state_t;
 _Static_assert(__builtin_offsetof(tessera_state_t, ch_sdir) == __builtin_offsetof(tessera_state_t, ch_strum) + TESSERA_TRACKS,
                "STRUM's part: DIR right after STRUM (project_tsp.c copies them as one)");
