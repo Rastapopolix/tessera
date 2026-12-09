@@ -376,7 +376,8 @@ int main(int argc, char **argv)
         auto *ap = (const clap_plugin_audio_ports_t *)p->get_extension(p, CLAP_EXT_AUDIO_PORTS);
         CHECK(ap && ap->count(p, false) == 2 + NT, "10 audio outputs (main + 8 tracks + CLOCK)");
         clap_audio_port_info_t pi8 = {}, pic = {};
-        CHECK(ap && ap->get(p, NT, false, &pi8) && !std::strcmp(pi8.name, "Track 8"), "output 9 is Track 8");
+        CHECK(ap && ap->get(p, NT, false, &pi8) && !std::strncmp(pi8.name, "T8", 2), "output 9 is track 8 (T8 + its name)");
+        std::printf("output names: 9 \"%s\"\n", pi8.name);
         CHECK(ap && ap->get(p, NT + 1, false, &pic) && !std::strcmp(pic.name, "CLOCK") && pic.channel_count == 2,
               "the last output is CLOCK, stereo");
         static float tb[NT][2][480];
