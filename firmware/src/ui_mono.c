@@ -457,6 +457,16 @@ static void mo_head_line(int32_t y, int32_t hold)
     for (x = w + 1; x < 120; x += 2)
         mo_fill(x, y, 1, 1, MO_INK);
 }
+/* a header's track dots at its right end (8: the bank's four), i a uint32_t to count with: the selected one filled, all
+ * four a moment: overload (ui.c); REC: a bar under the track's dot. A macro, so the Synth's mo_head is the same code as
+ * before (Tessera MIDI's SCALES draws them too) */
+#define MO_HEAD_DOTS(i)                                                                                              \
+    for (i = 0; i < 4u; i++) {                                                                                       \
+        if (UI_BASE + i == song.sel || ovl_lit()) mo_disc(99 + (int32_t)i * 6, 4, 2, MO_TRK(i));                     \
+        else mo_circ(99 + (int32_t)i * 6, 4, 2, MO_TRK(i));                                                          \
+    }                                                                                                                \
+    if (song.rec & (1u << song.sel))                                                                                 \
+        mo_hl(97 + (int32_t)(song.sel - UI_BASE) * 6, 8, 5, MO_INK)
 static void mo_head(void)
 {
     const page_t *pg = cur_page();
@@ -474,7 +484,9 @@ static void mo_head(void)
                                                          * the dots, below, so the title and channel keep their room) */
 #endif
 #if TESSERA_MIDI_ONLY
-    sound_name(TSEL, sub);                              /* (no engine: the selected track's channel) */
+    sub[0] = 0;                                         /* (no engine, and no channel: the dots say which track, HOME
+                                                         * its channel; the position always at the right: Theo
+                                                         * 2026-12-09) */
 #else
     str_cpy(sub, eng_abbr(ENGINES[TSEL->eng_req % NENGINES]->name), sizeof sub);
 #endif
@@ -506,19 +518,9 @@ static void mo_head(void)
                 str_cpy(t, TX_N_MODE[tessera.mode[song.sel] % TESS_ENG_COUNT], 8);
         }
 #if TESSERA_MIDI_ONLY
-        if ((page_nf() == FAM_FX || page_nf() == FAM_TMSET || fam_grp(pg->fam) == FAM_GLO) && sub[0]) {   /* (FX's, MIDI SETUP's and
-                                                         * GLO's pages: no channel, so the position is always where it
-                                                         * is on the others: Theo 2026-12-02) */
-            room += mo_tw(sub) + 4;
-            sub[0] = 0;
-        }
-        if (bat >= 0 && str_len(t) > (uint32_t)room / 6u && sub[0]) {   /* (elsewhere the channel gives way first, the */
-            room += mo_tw(sub) + 4;                     /* position stays) */
-            sub[0] = 0;
-        }
-        if (bat >= 0 && str_len(t) > (uint32_t)room / 6u) {
-            room = right;
-            sub[0] = 0;
+        room += 4;                                      /* (no channel: its gap back) */
+        if (bat >= 0 && str_len(t) > (uint32_t)room / 6u) {   /* (beside the battery a title too long: the position */
+            room = right;                               /* gives way) */
             at[0] = 0;
         }
 #else
@@ -556,12 +558,7 @@ static void mo_head(void)
     if (UI_BASE && !(ui.msg_t && ui.msg[0]))
         mo_inv("5-8", right + 3, 1);
 #endif
-    for (i = 0; i < 4u; i++) {                          /* the tracks (8: the bank's four): the selected one filled; */
-        if (UI_BASE + i == song.sel || ovl_lit()) mo_disc(99 + (int32_t)i * 6, 4, 2, MO_TRK(i));   /* all four a moment: */
-        else mo_circ(99 + (int32_t)i * 6, 4, 2, MO_TRK(i));                                         /* overload (ui.c) */
-    }
-    if (song.rec & (1u << song.sel))                    /* REC: a bar under the track's dot */
-        mo_hl(97 + (int32_t)(song.sel - UI_BASE) * 6, 8, 5, MO_INK);
+    MO_HEAD_DOTS(i);
     mo_head_line(9, hold);
 }
 /* a value as its column shows it: five characters at most (MORPH, 0.25); longer, a number loses its last decimals
@@ -5391,6 +5388,13 @@ static void mo_browser(uint32_t cur, uint32_t total)
                    (uint32_t)back * 257u + (ui.msg_t ? str_hash(3u, ui.msg) : 0u);
     char a[24], b[24], tag[6], nm[16];
     sig ^= (uint32_t)(batt_head() + 1) * 2654435761u;   /* (the header's battery) */
+#if TESSERA_MIDI_ONLY
+    {                                                   /* (the header's place and dots: overload, REC) */
+        char at[8];
+        mo_place(at);
+        sig = str_hash(sig, at) + (uint32_t)ovl_lit() * 97u + ((song.rec >> song.sel) & 1u) * 193u;
+    }
+#endif
     if (!ui.force && sig == mo_br_sig)
         return;
     mo_br_sig = sig;
@@ -5914,6 +5918,30 @@ static void mo_scales(uint32_t scale, uint32_t total, uint32_t rank, uint32_t fa
         int32_t d;
         cv_begin(240, 120, MO_BG);
         cv_oy = -(int32_t)s * 120;
+#if TESSERA_MIDI_ONLY
+        if (ui.msg_t && ui.msg[0]) {                    /* a message: in the header's place, inverted (as mo_head) */
+            mo_cut(b, ui.msg, 15);
+            mo_inv(b, 2, 1);
+        } else {                                        /* a header as every page's (Theo 2026-12-09): SCALES, the */
+            int32_t bat = batt_head(), right = bat >= 0 ? 96 - MO_BATT_W - 2 : 94, x;   /* count dim after it, the */
+            char at[8];                                 /* place at the right before the battery, the track dots */
+            if (bat >= 0)
+                mo_battery(96 - MO_BATT_W, bat);
+            mo_place(at);
+            if (at[0]) {
+                mo_textr(at, right, 1, MO_DIM);
+                MO_HOOK_PLACE(at);
+                right -= mo_tw(at) + 2;
+            }
+            x = mo_text("SCALES", 1, 1, MO_INK) + 6;
+            fmt_int(b, (int32_t)total);
+            if (x + mo_tw(b) <= right)                  /* (no room: the title alone) */
+                mo_text(b, x, 1, MO_DIM);
+        }
+        if (UI_BASE)                                    /* tracks 5..8: a line over their four dots (as mo_head) */
+            mo_hl(97, 0, 23, MO_INK);
+        MO_HEAD_DOTS(f);
+#else
         b[0] = (char)('1' + song.sel % NTRK);
         str_cpy(b + 1, " SCALES", 8);
         if (ui.msg_t && ui.msg[0]) {                    /* a message: in the header's place, inverted (as mo_head) */
@@ -5930,7 +5958,12 @@ static void mo_scales(uint32_t scale, uint32_t total, uint32_t rank, uint32_t fa
             mo_textr(b, right, 1, MO_DIM);
         }
         }
+#endif
+#if TESSERA_MIDI_ONLY
+        mo_head_line(9, -1);                            /* (as mo_head's: a REC bar above it, a PIECE's progress) */
+#else
         mo_hl(0, 8, 120, MO_INK);
+#endif
         for (f = 0; f <= SCALE_FAM_USER; f++) {         /* the families (8 px rows: eleven above the foot) */
             int32_t y = 11 + (int32_t)f * 8;
             if (f == ui.scale_family)

@@ -5,6 +5,8 @@
  * and OCT- held + MASTER on HOME puts its value back to 0. The screen reader says them. Built as Tessera MIDI by
  * tests/run_tests.sh */
 #define UI_TEST_NO_MAIN 1
+static char head_place[8];                              /* the page's place the header drew last ("3/6"; head_test) */
+#define MO_HOOK_PLACE(s) strncpy(head_place, s, 7)
 #include "ui_test.c"
 #include <stdio.h>
 static int mfails;
@@ -670,6 +672,45 @@ static void bank_names_test(void)
     tessera_reset();
 }
 
+/* page headers (Theo 2026-12-09): no CH but on HOME, the place always at the right end before the battery; SCALES has
+ * its 1/3 there too. The right end: the last lit column of the header's rows left of the battery (mono x 86) */
+static int head_right(void)
+{
+    int x, y;
+    uint16_t bg = host_screen[20u * 240u + 120u] == host_screen[0] ? host_screen[0] : host_screen[2u * 240u + 168u];
+    for (x = 171; x >= 0; x--)
+        for (y = 2; y < 16; y++)
+            if (host_screen[(uint32_t)y * 240u + (uint32_t)x] != bg)
+                return x;
+    return -1;
+}
+static void head_test(void)
+{
+    static uint16_t head_px[240u * 16u];               /* (the header's rows) */
+    int lfo, cc, tempo, scl;
+    uint8_t ch;
+    ui.msg_t = 0;
+    track_select(0);
+    go_title("LFO"); ui.force = 1; frame(); frame();
+    lfo = head_right();
+    memcpy(head_px, host_screen, sizeof head_px);
+    ch = tessera.midi_ch[0], tessera.midi_ch[0] = 12;
+    ui.force = 1; frame(); frame();
+    mcheck("LFO's header: its place 3/6, no CH (T1 on 12: the header as on 1)",
+           !strcmp(head_place, "3/6") && !memcmp(head_px, host_screen, sizeof head_px));
+    tessera.midi_ch[0] = ch;
+    go_title("LFO CC"); ui.force = 1; frame(); frame();
+    cc = head_right();
+    mcheck("LFO CC's header: 6/6 where LFO's 3/6 ends (no CH giving way)", !strcmp(head_place, "6/6") && cc == lfo);
+    go_title("TEMPO"); ui.force = 1; frame(); frame();
+    tempo = head_right();
+    mcheck("TEMPO's header: the place at the same right end", tempo == lfo);
+    head_place[0] = 0;
+    go_title("SCALES"); ui.force = 1; frame(); frame();
+    scl = head_right();
+    mcheck("SCALES' header: its place 1/3 at the same right end", !strcmp(head_place, "1/3") && scl == lfo);
+    shot("head_scales");
+}
 int main(void)
 {
     home_tap_test();
@@ -683,6 +724,7 @@ int main(void)
     name_knob_test();
     menu_order_test();
     bank_names_test();
+    head_test();
     printf("%s\n", mfails ? "TM HOME TEST FAILED" : "tm home test passed");
     return mfails != 0;
 }
