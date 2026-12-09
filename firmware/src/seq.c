@@ -1080,6 +1080,8 @@ static void seq_start(void)
     seq_sub_clear();
 #if TESS_OXI
     seq_pre = 0;
+#endif
+#if TESSERA_MIDI_ONLY
     pcs_play();
 #endif
 #if TESS_DLANES
