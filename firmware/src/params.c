@@ -360,7 +360,7 @@ static const param_desc_t GP[G_COUNT] = {
 #else
     [G_RESERVED8] = PD("", F_INT, 0, 127, 0),
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
     [G_KTRNIN] = {"IN", F_ENUM, 0, 16, 0, (const char *const []){"OFF", "CH1", "CH2", "CH3", "CH4", "CH5", "CH6", "CH7",
                                                                  "CH8", "CH9", "CH10", "CH11", "CH12", "CH13", "CH14",
                                                                  "CH15", "CH16"}, 0},
@@ -369,7 +369,7 @@ static const param_desc_t GP[G_COUNT] = {
     [G_RESERVED9] = PD("", F_INT, 0, 127, 0),
     [G_RESERVED10] = PD("", F_INT, 0, 127, 0),
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
     [G_GROOVE] = {"GRV", F_ENUM, 0, 8, 0, (const char *const []){"OFF", "LAID", "DRAG", "SHUF8", "DILLA", "SAMBA",
                                                                  "SKANK", "HUMAN", "ACCNT"}, 0},
 #else
@@ -872,7 +872,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #define TXID_SC_A 0xEFu                                  /* (the scenes: TX_SC_A ..) */
 #define TXID_SC_B 0xF0u
 #define TXID_SC_X 0xF1u
-#define TXID_SC_F 0xF6u                                  /* (SCENES FOLLOW, Tessera MIDI's: KNOB 4) */
+#define TXID_SC_F 0xF6u                                  /* (SCENES FOLLOW, every 8-track build's: KNOB 4) */
 #endif
 #if TESSERA_MIDI_ONLY
 #define TXID_CH_BASSCH 0xBFu                             /* (tessera.h, after this: TX_CH_BASSCH ..; pid.c checks) */
@@ -1076,8 +1076,9 @@ static const page_t PAGES[] = {
     {"LANDSCAPE", FAM_GLO, SC_GLOBAL, GR_LAND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: rain on water, played by the
                                                                          * music (ui_land.c; the Mono look only) */
 #if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
-    {"SCENES", FAM_GLO, SC_TMTX, GR_NONE, {TXID_SC_A, TXID_SC_B, TXID_SC_X, 0xFF}},   /* A, B, XFADE: every track's mix
-                                                         * and the MACROs (scene.c), on every track */
+    {"SCENES", FAM_GLO, SC_TMTX, GR_NONE, {TXID_SC_A, TXID_SC_B, TXID_SC_X, TESS_LFORM ? TXID_SC_F : 0xFF}},   /* A, B,
+                                                         * XFADE: every track's mix and the MACROs (scene.c), on every
+                                                         * track; FOLLOW */
 #endif
     {"SYSTEM", FAM_GLO, SC_GLOBAL, GR_NONE, {MELODEE_VOICE_BUDGET ? G_BUDGET : 0xFF, G_INFO, G_A4, G_TUNE}},   /* the voices and the CPU they cost,
                                                                                * the tuning (ui_mono.c mo_pic_system) */
@@ -1085,6 +1086,10 @@ static const page_t PAGES[] = {
                                                                                    * channel, ROUT, the clock
                                                                                    * (ui_mono.c mo_pic_midiin) */
     {"MIDI OUT", FAM_GLO, SC_GLOBAL, GR_MIDICH, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: KNOB k track k's channel (midi_out.c) */
+#if TESS_OXI && !TESSERA_MIDI_ONLY
+    {"KEY TRNS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_KTRNIN, G_KTRN, 0xFF, 0xFF}},   /* Cosmati, the Daisy: a keyboard
+                                                         * transposes the tracks (midi_control.c, seq.c), the project's */
+#endif
 #if TESSERA_MIDI_ONLY
     {"THRU", FAM_GLO, SC_GLOBAL, GR_NONE, {G_THRU, G_THRUFROM, G_THRUPASS, G_THRUCH}},   /* MIDI IN out again (midi_control.c) */
     {"KEY TRNS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_KTRNIN, G_KTRN, 0xFF, 0xFF}},   /* a keyboard transposes the tracks
@@ -1163,9 +1168,9 @@ static const page_t PAGES[] = {
                                                          * OCT- held: LEN, the step's GATE (pid.c page_tx) */
 #endif
     {"PATTERN", FAM_SEQ, SC_TRACK, GR_STEPS, {P_SLEN, P_SDIV, P_SSWING, P_SGATE}},
-    /* TEMPO: the project's, saved with it; QNT: the selected track's (TIMING's, folded in); GROOVE (Tessera MIDI):
-     * midi_out.c mo_groove */
-#if TESSERA_MIDI_ONLY
+    /* TEMPO: the project's, saved with it; QNT: the selected track's (TIMING's, folded in); GROOVE: midi_out.c
+     * mo_groove (Tessera MIDI), seq_sub.c oxi_groove_* (Cosmati, the Daisy) */
+#if TESS_OXI
     {"TEMPO", FAM_SEQ, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_TRK_RECQ, G_GROOVE}},
 #else
     {"TEMPO", FAM_SEQ, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_TRK_RECQ, 0xFF}},

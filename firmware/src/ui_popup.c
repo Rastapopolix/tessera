@@ -138,8 +138,8 @@ static const sheet_row_t SHEET_SONG[] = {
     {"Insert section", 0, 0, ps_insert, 0}, {"Duplicate section", 0, 0, ps_dup, 0}, {"Delete section", 0, 0, 0, CF_DEL_ROW},
     {"Take jam", ps_jam_v, 0, ps_jam, 0}, {"Clear song", 0, 0, 0, CF_CLEAR_SONG}};
 
-#if TESS_DUB && TESSERA_MIDI_ONLY
-/* CHAIN (Tessera MIDI): a dub FORM onto the project (entries.c dub_form_apply: the CHAIN's FORM, PHRASE, REPEATs and
+#if TESS_DUB
+/* CHAIN (Tessera MIDI, Cosmati): a dub FORM onto the project (entries.c dub_form_apply: the CHAIN's FORM, PHRASE, REPEATs and
  * WANDER, ENTRIES' AMOUNT, DWELL, STYLE and the grid by each track's ROLE). KNOB 2 the FORM, OCT+ writes it; every
  * setting stays editable after (Cosmati: the grid's head menu) */
 static uint8_t ch_dub;
@@ -156,8 +156,8 @@ static void ch_dub_go(void)
 }
 static const sheet_row_t SHEET_CHAIN[] = {{"Dub form", ch_dub_v, ch_dub_t, ch_dub_go, SR_RED}};
 #endif
-#if TESSERA_MIDI_ONLY
-/* PIECE (Tessera MIDI): roll the form (planner.c tessera_form_roll: CHAIN, ENTRIES, PIECE, ENERGY from a seed, the
+#if TESS_LFORM
+/* PIECE (Tessera MIDI, Cosmati, the Daisy): roll the form (planner.c tessera_form_roll: CHAIN, ENTRIES, PIECE, ENERGY from a seed, the
  * tracks left alone), or put back what was there before the last roll */
 static void pf_roll(void)
 {
@@ -520,7 +520,7 @@ static void nt_chance(int32_t s)
     if (st_free())
         step_set_chance(st, (uint32_t)clamp((int32_t)step_chance(st) + s, 0, 100));
 }
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
 static void nt_cond_v(char *b)                          /* the step's condition: "Off", "1:4", "!FILL", "PRE" */
 {
     static const char *const SC_NAME[SC_XCOUNT] = {"Off", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "1:8",
@@ -703,13 +703,13 @@ static uint32_t page_sheet(void)
         return 9;                                       /* (the project's MOD DEPTH) */
     if (cur_page()->graph == GR_TRK)
         return 10;                                      /* (MIXER: MUTES, the device's) */
-#if TESS_DUB && TESSERA_MIDI_ONLY
+#if TESS_DUB
     if (cur_page()->graph == GR_CHAIN)
-        return 14;                                      /* (CHAIN: a dub FORM, Tessera MIDI's) */
+        return 14;                                      /* (CHAIN: a dub FORM, an 8-track build's) */
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_LFORM
     if (cur_page()->graph == GR_PIECE)
-        return 15;                                      /* (PIECE: roll the form, Tessera MIDI's) */
+        return 15;                                      /* (PIECE: roll the form, an 8-track build's) */
 #endif
 #if TESS_FLOURISH
     if (cur_page()->graph == GR_TIMING && song.sel < TESSERA_TRACKS)
@@ -814,12 +814,12 @@ static void page_sheet_open(void)
         sheet_open("Steps", "transposes", SHEET_CHSTEPS, NELEM(SHEET_CHSTEPS));
         break;
 #endif
-#if TESS_DUB && TESSERA_MIDI_ONLY
+#if TESS_DUB
     case 14:
         sheet_open("Chain", "dub form", SHEET_CHAIN, NELEM(SHEET_CHAIN));
         break;
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_LFORM
     case 15:
         sheet_open("Piece", "the form", SHEET_PIECE, NELEM(SHEET_PIECE));
         break;

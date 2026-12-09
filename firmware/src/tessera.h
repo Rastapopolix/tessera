@@ -443,8 +443,10 @@ typedef struct {
 #endif
 #if TESSERA_MIDI_ONLY
     uint8_t          cr_sel;                     /* the output FX > CROW shows (its KNOB 1), not saved */
-    uint8_t          lf[4];                      /* the long-form extras (LF_*): SCENES FOLLOW, ENTRIES FADE CC; the
-                                                  * project's, TSP_LFORM (with PIECE END NEXT) */
+#endif
+#if TESS_LFORM
+    uint8_t          lf[4];                      /* the long-form extras (LF_*): SCENES FOLLOW, ENTRIES FADE CC (Tessera
+                                                  * MIDI's); the project's, TSP_LFORM (with PIECE END NEXT, Tessera MIDI's) */
 #endif
 #if TESS_TNAMES
     char             tname[TESSERA_TRACKS][TESS_TNAME_LEN];   /* each track's name (core.h TESS_TNAMES): NUL padded, not
@@ -674,7 +676,7 @@ int entries_moves_undo(void);
 void tessera_entries_knob(uint32_t k, int32_t s, int layer);   /* the ENTRIES page: KNOB k turned s (layer: OCT+ held) */
 void planner_play(void);                            /* seq.c, PLAY: the planned piece from the top (planner.c) */
 int tessera_piece_get(uint32_t *x, uint32_t *left); /* the piece: where (Q16), seconds left; 1 while planned */
-#if TESSERA_MIDI_ONLY
+#if TESS_LFORM
 void tessera_form_roll(uint32_t seed);              /* PIECE's sheet: the long-form layers' settings drawn (planner.c) */
 int tessera_form_unroll(void);                      /* .. and put back; 0: nothing kept */
 #endif
@@ -870,9 +872,13 @@ enum {
     TX_MD_ACC = 0xF2, TX_MD_SLIDE, TX_MD_FINE,      /* (0x2F2..0x2F5: FX > MODULAR, the track's ACC CC, SLIDE CC, FINE, */
     TX_MD_GATE,                                     /* GATE: tessera.md_cc, md_fine, md_gate) */
 #endif
+#if TESS_MIDI_FX && TESS_LFORM
+    TX_SC_FOLLOW = 0xF6,                            /* (0x2F6: SCENES FOLLOW, the project's, every 8-track build's;
+                                                     * tessera.lf: scene.c) */
+#endif
 #if TESSERA_MIDI_ONLY
-    TX_SC_FOLLOW = 0xF6, TX_ET_FCC,                 /* (0x2F6, 0x2F7: SCENES FOLLOW, ENTRIES FADE CC, the project's;
-                                                     * tessera.lf: scene.c, cord.c) */
+    TX_ET_FCC = 0xF7,                               /* (0x2F7: ENTRIES FADE CC, the project's, Tessera MIDI's; tessera.lf:
+                                                     * cord.c) */
 #endif
 #if TESSERA_TRACKS > 4
     TX_ET_THROW = 0xF8,                             /* (0x2F8: ENTRIES THROW, the project's, an 8-track build's: a cut
@@ -880,9 +886,12 @@ enum {
     TX_MV_AMOUNT, TX_MV_STYLE,                      /* (TX_MV_STYLE: TESS_MV_STYLES of them, entries.c MV_RULES) */                      /* (0x2F9, 0x2FA: GLO > MOVES' generator, the project's: how many
                                                      * bars DRAW cuts, by which rules; tessera.mv_*, entries.c) */
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_CH_RHY
     TX_CH_START = 0xFB, TX_CH_RHY,                  /* (0x2FB, 0x2FC: CHORD START, the chord its progression begins on
-                                                     * (gen_chord_t.rot), and RHYTHM, the chords' lengths (TSP_CHRD)) */
+                                                     * (gen_chord_t.rot), and RHYTHM, the chords' lengths (TSP_CHRD);
+                                                     * Cosmati's and the Daisy's too) */
+#endif
+#if TESSERA_MIDI_ONLY
     TX_TPL = 0xFD,                                  /* (0x2FD: PROGRAM's TEMPLATE, the track's device template, 0 NONE or
                                                      * the device's slot 1..8: tessera.tpl by name, tpl.c) */
     TX_II = 0xFE, TX_II_NOTES,                      /* (0x2FE, 0x2FF: crow ii, tessera.ii: the track's TO, the project's
@@ -930,10 +939,6 @@ _Static_assert(TESS_CH_NOTES && TX_CH_SPREAD == 0xBD && TX_CH_BASSCH == 0xBF && 
                TX_MD_FINE == 0xF4 && TX_MD_GATE == 0xF5 && TX_SC_FOLLOW == 0xF6 && TX_ET_FCC == 0xF7 &&
                TX_CH_START == 0xFB && TX_CH_RHY == 0xFC && TX_II == 0xFE && TX_II_NOTES == 0xFF && TX_COUNT == 0x100,
                "parameter ids are stored: never renumbered");
-/* the long-form extras (tessera.lf; TSP_LFORM): SCENES FOLLOW (scene.c), ENTRIES FADE CC (cord.c cord_mix_tick) */
-enum { LF_SCF, LF_FCC, LF_N = 4 };
-enum { SCF_OFF, SCF_ARC, SCF_FORM, SCF_G1, SCF_G2, SCF_G4, SCF_G8, SCF_N };   /* TX_SC_FOLLOW (saved: append only) */
-enum { FCC_OFF, FCC_7, FCC_11, FCC_N };                                       /* TX_ET_FCC (saved: append only) */
 _Static_assert(sizeof(tess_crow_t) == 24u, "TSP_CROW: its bytes");
 _Static_assert(sizeof(tess_ii_t) == 12u && TESSERA_TRACKS <= 8u, "TSP_CROWII: its bytes");
 #endif
@@ -952,6 +957,16 @@ _Static_assert(TX_CH_SPREAD == 0xBD && TX_CH_RRN == 0xC1 && TX_RT_PORT == 0xD9 &
                TX_MD_ACC == 0xF2 && TX_MD_GATE == 0xF5 && TX_SC_A == 0xEF && TX_SC_X == 0xF1, "parameter ids are stored: never renumbered");
 enum { TESS_RR_OFF, TESS_RR_CHORD, TESS_RR_ROUND };   /* TX_CH_RR (saved: append only) */
 #define TESS_RR_DEF 6u                              /* TX_CH_RRN when 0: six channels (a six-voice synth, a voice a channel) */
+#endif
+#if TESS_LFORM
+/* the long-form extras (tessera.lf; TSP_LFORM): SCENES FOLLOW (scene.c), ENTRIES FADE CC (cord.c cord_mix_tick,
+ * Tessera MIDI's) */
+enum { LF_SCF, LF_FCC, LF_N = 4 };
+enum { SCF_OFF, SCF_ARC, SCF_FORM, SCF_G1, SCF_G2, SCF_G4, SCF_G8, SCF_N };   /* TX_SC_FOLLOW (saved: append only) */
+enum { FCC_OFF, FCC_7, FCC_11, FCC_N };                                       /* TX_ET_FCC (saved: append only) */
+#if TESS_MIDI_FX
+_Static_assert(TX_SC_FOLLOW == 0xF6, "parameter ids are stored: never renumbered");
+#endif
 #endif
 /* TX_SEQ_DIR: the order a STEP pattern plays its steps in (seq_dir.c) */
 enum { SEQ_FWD, SEQ_BACK, SEQ_PEND, SEQ_FOLD, SEQ_RAND, SEQ_DRUNK, SEQ_DIRS };

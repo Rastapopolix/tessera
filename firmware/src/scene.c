@@ -83,8 +83,8 @@ static void sc_play(uint32_t a, uint32_t b, uint32_t x) /* the knobs at x betwee
         tessera_param_set(0, TX_MACRO1 + k, (int32_t)sc_mix(tessera.sc_mc[a][k], tessera.sc_mc[b][k], x));
 #endif
 }
-#if TESSERA_MIDI_ONLY
-/* FOLLOW (tessera.lf[LF_SCF]): XFADE moved by the piece while it plays, each frame before it is played. ARC: the ENERGY
+#if TESS_LFORM
+/* FOLLOW (tessera.lf[LF_SCF]; Cosmati's and the Daisy's too): XFADE moved by the piece while it plays, each frame before it is played. ARC: the ENERGY
  * tide (with a PIECE LENGTH, its shape; energy.c), sparse at A (0), full at B (127). FORM: the CHAIN's section (its FORM
  * on), A at 0, B at 127, C halfway, from the section's line; 1..8 BAR: the same, gliding there over that many bars
  * (counted in 16ths from PLAY) from where XFADE was. Stopped, OFF, or the CHAIN's FORM OFF: XFADE as set */
@@ -112,6 +112,8 @@ static void scene_follow(void)
         to = (uint32_t)((int32_t)scf_from + ((int32_t)to - (int32_t)scf_from) * (int32_t)(now - scf_t0) / (int32_t)len);
     tessera.sc_x = (uint8_t)to;
 }
+#endif
+#if TESSERA_MIDI_ONLY
 /* PIECE END NEXT (planner.c pl_next_req): stopped, the next saved project (after SLOT's, round A..D) loaded and
  * played; none but this one: this one again */
 static void lf_next_tick(void)
@@ -137,6 +139,8 @@ static void scene_tick(void)
 #if TESSERA_MIDI_ONLY
     lf_next_tick();
     reload_tick();                                      /* (PROJECT's Reload: project.c) */
+#endif
+#if TESS_LFORM
     if (tessera.sc_set) scene_follow();                 /* (FOLLOW: only with a scene stored) */
 #endif
     a = tessera.sc_a % TESS_SC_N, b = (tessera.sc_b ^ 1u) % TESS_SC_N, x = tessera.sc_x;

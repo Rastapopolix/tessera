@@ -14,6 +14,13 @@ It's a beta: expect some rough edges. Found a problem? Open an issue:
 <https://github.com/Rastapopolix/tessera/issues> (the plugin's version, your DAW and its version, your system, the
 steps, what you expected and what happened).
 
+## New in beta 16
+- **More from Tessera MIDI:** SCENES FOLLOW (XFADE follows the PIECE shape or the FORM), the SECTION, PHRASE and PIECE
+  mod sources, Roll the form on PIECE, a step's PRE / !PRE and Random note, TIMING SHAPE SWELL and FADE, GROOVE (SEQ >
+  TEMPO), ROLL (GLO + F5 / G5 held), KEY TRNS (SETUP), CHORD START and RHYTHM, CONSTELLATION's PLANET, EUCL drum lanes
+  on ATLAS, and LANDSCAPE alive while stopped. [COSMATI.md](https://github.com/Rastapopolix/tessera/blob/main/COSMATI.md#from-tessera-midi)
+  has each one. Projects that use them open on older betas and the FM-1 without them.
+
 ## New in beta 15
 - **Dropdowns for word values:** click a value made of words (an FX's TYPE, GEN's MODE, an LFO's WAVE, FORM, FOLLOW,
   VOICING ...) and its whole list opens under it; click a word, or the arrows and Enter. Esc or a click away closes it.

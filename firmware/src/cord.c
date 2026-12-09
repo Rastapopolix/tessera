@@ -202,9 +202,11 @@ static const char *const CORD_SRC_NAME[CS_N] = {"--", "LFO", "ENV", "VEL", "KEY"
 #endif
 #if TESSERA_MIDI_ONLY
                                                 [CS_CROW1] = "CROW 1", [CS_CROW2] = "CROW 2", [CS_XFADE] = "XFADE",
-                                                [CS_SECTION] = "SECTION", [CS_PHRASE] = "PHRASE", [CS_PIECE] = "PIECE",
 #elif TESS_MIDI_FX
                                                 [CS_XFADE] = "XFADE",   /* (Cosmati, the Daisy: SCENES' XFADE) */
+#endif
+#if TESS_LF_SRC
+                                                [CS_SECTION] = "SECTION", [CS_PHRASE] = "PHRASE", [CS_PIECE] = "PIECE",
 #endif
                                                 };   /* (TIDE by speed: CS_TORPOR 1, CS_INERTIA 2, CS_APATHY 3) */
 const char *cord_src_name(uint32_t code) { return code < CS_N ? CORD_SRC_NAME[code] : 0; }
@@ -309,8 +311,8 @@ static int32_t cord_lfo_raw(const track_t *t)
 #if TESSERA_MIDI_ONLY
 static int32_t crow_src(uint32_t i);                    /* crow.c: crow's input i */
 #endif
-#if TESSERA_MIDI_ONLY
-/* SECTION, PHRASE, PIECE (Tessera MIDI): where the piece is now, Q15 0..32767 (form_chain.c, planner.c) */
+#if TESS_LF_SRC
+/* SECTION, PHRASE, PIECE (Tessera MIDI, Cosmati, the Daisy): where the piece is now, Q15 0..32767 (form_chain.c, planner.c) */
 static int32_t cord_where(uint32_t s)
 {
     uint32_t bars = fc_bars(), beat = seq_beat_samples(), x, left;
@@ -327,6 +329,8 @@ static int32_t cord_src(uint32_t s, uint32_t tr)
     const track_t *t = &trk[tr % NTRK];
 #if TESSERA_MIDI_ONLY
     if (s == CS_CROW1 || s == CS_CROW2) return crow_src(s - CS_CROW1);
+#endif
+#if TESS_LF_SRC
     if (s >= CS_SECTION && s <= CS_PIECE) return cord_where(s);
 #endif
 #if TESS_MIDI_FX

@@ -156,6 +156,11 @@ OUT=build/host
 LOG=$OUT/log
 CC="${CC:-cc} -O1 -ffp-contract=off -Wall -Wno-unused-function"
 FW="-w -Ibuild/gen -Ifirmware/src"
+# Cosmati's options (platform/plugin/core_defs.txt) for a host test with the FM-1 UI: MACRO (C++), the DAW clock and
+# the track outputs left out (the plugin's own tests have them)
+COSM="-Iplatform/core -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_LOOK=1 -DMELODEE_FM6=1 -DMELODEE_PHYS=1 \
+-DMELODEE_SID=1 -DMELODEE_SID_KIT=1 -DMELODEE_PHASE=1 -DMELODEE_EXT=1 -DMELODEE_ECHO_RING=32768 -DCORE_TRACKS=8 \
+-DMELODEE_VOICE_BUDGET=0 -DTESS_GENERATE=1 -DTESS_PC_IN=1 -DTESS_MPE=1 -DTESS_LFO_SLOPE=1"
 SOUND=${SOUND:-1}
 PARALLEL=${PARALLEL:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
 case $SOUND in 0 | 1 | only) ;; *) echo "SOUND=0, 1 or only"; exit 2 ;; esac
@@ -220,8 +225,8 @@ qmap() {
         firmware/src/gen*.[ch] | firmware/src/tessera.[ch] | firmware/src/pat_gen.c | firmware/src/answer.c | \
             firmware/src/organic.c | firmware/src/vary.c | firmware/src/page_random.c) QSEL="$QSEL $G_GEN" ;;
         firmware/src/form_chain.c) QSEL="$QSEL chain_test chain_test_pc entries_test planner_test" ;;
-        firmware/src/entries.c | firmware/src/energy.c | firmware/src/planner.c) QSEL="$QSEL entries_test planner_test generate_test tm_longform_test tm_formroll_test tm_eparts_test tm_ethrow_test tm_ebars_test" ;;
-        firmware/src/scene.c) QSEL="$QSEL tm_scenes_test tm_longform_test" ;;
+        firmware/src/entries.c | firmware/src/energy.c | firmware/src/planner.c) QSEL="$QSEL entries_test planner_test generate_test tm_longform_test tm_formroll_test tm_longform_cosmati tm_formroll_cosmati tm_eparts_test tm_ethrow_test tm_ebars_test" ;;
+        firmware/src/scene.c) QSEL="$QSEL tm_scenes_test tm_longform_test tm_longform_cosmati" ;;
         firmware/src/generate.c | tests/generate_test.c) QSEL="$QSEL generate_test" ;;
         firmware/src/storage*.c | firmware/src/project*.c | firmware/src/settings_persist.c | firmware/src/fm6_store.c | \
             firmware/src/upreset.c | firmware/src/favorites.c) QSEL="$QSEL $G_STORE" ;;
@@ -768,6 +773,8 @@ if core && [ $TABLES = 1 ]; then
         tm_formroll_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Cosmati's Roll the form and CHAIN's dub FORM sheet (Tessera MIDI's, in the plugin's build)" \
+        tm_formroll_cosmati:tm_formroll_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Tessera MIDI's HOME: a tap toggles 1-4 / 5-8; its knobs CCs or GEN; MASTER KNOB picks up" \
         tm_home_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
@@ -812,6 +819,12 @@ if core && [ $TABLES = 1 ]; then
         tm_chordrhy_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Cosmati's CHORD START and RHYTHM (the plugin's build): the chords' lengths, saved" \
+        tm_chordrhy_cosmati:tm_chordrhy_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's CONSTELLATION PLANET (the plugin's build): saved 8 tracks wide, back after a load; LANDSCAPE's night" \
+        cosmati_planet_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's EUCL lanes on ATLAS (the plugin's build): on top of the groove, LEN alone nothing" \
+        cosmati_atlas_eucl_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Tessera MIDI's timing: the send order, CC thinning, NUDGE, CLOCK NOTES, Song Position, the smoother clock in" \
         tm_timing_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
@@ -881,6 +894,18 @@ if core && [ $TABLES = 1 ]; then
         tm_longform_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Cosmati's long-form extras: SCENES FOLLOW, the SECTION, PHRASE, PIECE mods, saved (the plugin's build)" \
+        tm_longform_cosmati:tm_longform_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's ratchet ramp (the plugin's build): TIMING SHAPE SWELL and FADE" \
+        tm_ramp_cosmati:tm_ramp_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's step PRE, !PRE and RANDOM (the plugin's build), saved" \
+        tm_steppre_cosmati:tm_steppre_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's GROOVE (the plugin's build): the sequencer's notes late and accented" \
+        tm_groove_cosmati:tm_groove_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's KEY TRNS (the plugin's build): a channel moves the sequenced notes, the project's, a SETUP page" \
+        tm_keytrn_cosmati:tm_keytrn_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's ROLL (the plugin's build): GLO + F5 / G5 repeat the selected track's last step" \
+        tm_roll_cosmati:tm_roll_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Tessera MIDI's project video (tools/project_video.py): a .tsp loaded as SLOT A, played, its frames and form log" \
         tm_project_video -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \

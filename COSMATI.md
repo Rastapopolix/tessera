@@ -406,6 +406,38 @@ explains sources and destinations. In Cosmati:
   as it did before. The grid is saved in the project (in a part the FM-1 skips: it opens there with plain ENTRIES).
 - **PERF:** four MACROs; click a MACRO's row to open or make its mod ([above](#lists-sheets-and-pictures)).
 
+## From Tessera MIDI
+
+These came over from Tessera MIDI, the FM-1's sequencer-only firmware, and work the same in Cosmati and on the Daisy.
+[MIDI.md](MIDI.md) explains each one at length.
+
+- **SCENES FOLLOW** (SCENES, knob 4): XFADE moves itself. **ARC** follows the PIECE shape, **FORM** gives each FORM letter
+  its own place between A and B, **1 BAR** to **8 BAR** glide there over that many bars. OFF: XFADE stays where you put it.
+- **SECTION, PHRASE and PIECE** as mod sources (MODS, last in the list): where the FORM is (A, B, C), how far into the
+  phrase, and how far into the piece.
+- **Roll the form** (PIECE, OCT+ held or right-click): draws new CHAIN, ENTRIES, PIECE and ENERGY settings in their
+  ranges and leaves the tracks alone; **Undo** puts the last ones back. CHAIN's sheet has the dub FORMs too.
+- **TIMING SHAPE SWELL and FADE:** a ratchet's hits grow louder or softer.
+- **A step's PRE and !PRE** (a step's Condition): plays when the track's last step with a condition of its own played,
+  or when it did not. **Random note** (a step's sheet): one of the step's notes each time, or with one note one of the
+  scale's above it.
+- **GROOVE** (SEQ > TEMPO, knob 4): a 16-step feel over every track's sequenced notes, small delays and accents: LAID,
+  DRAG, SHUF8, DILLA, SAMBA, SKANK, HUMAN, ACCNT. Live keys stay as played. Saved with the project.
+- **ROLL:** hold **GLO + F5** (1/16) or **GLO + G5** (1/32) and the selected track's last step repeats until you let
+  go; the track plays on underneath and comes back in place.
+- **KEY TRNS** (SETUP > KEY TRNS): a keyboard on the IN channel transposes every track's sequenced notes but the drums
+  and ATLAS by its distance from C4, until the next; its notes play nothing. NOW turns it by hand. Saved with the
+  project.
+- **CHORD START and RHYTHM** (a CHORD track's GEN sheet): how many chords into the progression the loop begins, and the
+  chords' lengths (EVEN, 2-1-1, 1-1-2, 3-1, PUSH a beat early).
+- **CONSTELLATION PLANET** (its GEN sheet): one sky in four has a planet coming round; caught, it plays a four-note figure.
+- **EUCL lanes on ATLAS:** on an ATLAS track, a drum lane with EUCL (SEQ > LANE) plays its Euclidean hits on top of the
+  groove.
+- **LANDSCAPE** stays alive while stopped: the lantern flickers, stars twinkle, the reflections ripple.
+
+PRE, RANDOM, the planet, CHORD RHYTHM and SCENES FOLLOW are saved in parts older firmware and the FM-1 Synth skip:
+there such steps play every pass, chords play EVEN, and the rest is off.
+
 ## Mixing and performing
 
 **MIX** is MIXER and PERF.

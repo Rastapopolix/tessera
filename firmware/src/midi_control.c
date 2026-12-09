@@ -223,7 +223,7 @@ static void midi_note_event(uint32_t ch, uint32_t note, uint32_t vel)
 {
     midi_channel_t *c = midi_channel(ch);
     uint32_t id = mn_get(ch, note) & 0x7Fu;
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
     if (song.g[G_KTRNIN] && ch + 1u == (uint32_t)song.g[G_KTRNIN] && !id) {   /* KEY TRNS: the note transposes, plays
                                                          * nothing (a note held from before still ends below) */
         if (vel) song.g[G_KTRN] = (int16_t)clamp((int32_t)note - 60, -24, 24);

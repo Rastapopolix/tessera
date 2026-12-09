@@ -2094,7 +2094,7 @@ static void mo_pic_timing(const track_t *t)
             int32_t room = (int32_t)seq_sub_at((uint32_t)sw, k + 1u, n, sh) - (int32_t)seq_sub_at((uint32_t)sw, k, n, sh);
             int32_t l = len < room ? len : room;
             mo_fill(hx, 97, 1, 4, MO_INK);
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
             if (seq_sub_ramp(sh, k, n) < 100u) {         /* (SWELL, FADE: each hit as tall as its velocity) */
                 int32_t hh = 38 * (int32_t)seq_sub_ramp(sh, k, n) / 100;
                 mo_fill(hx, 94 - hh, l > 1 ? l : 1, hh, MO_INK);

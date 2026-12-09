@@ -169,6 +169,8 @@ const cord_dest_t *cord_dest(uint32_t code);        /* 0: no such destination (a
  * track and block, so a cord crosses tracks (on its own track's voice destinations, ENV VEL KEY RAND: each voice its
  * own, as MOD's routes). Values Q15: bipolar -32768..32767 (LFO, KEY, RAND, S&H, SLEW, NOTE, DRIFT, SLOTH, OCHD), else 0..32767
  * (CV too) */
+/* SECTION, PHRASE, PIECE (CS_SECTION ..): Tessera MIDI's, Cosmati's and the Daisy's (beside SCENES' XFADE) */
+#define TESS_LF_SRC (TESS_MIDI_FX && TESS_LFORM)
 enum {
     CS_OFF,
     CS_LFO, CS_ENV, CS_VEL, CS_KEY, CS_RAND, CS_MODW, CS_AT, CS_EXPR, CS_SH, CS_SLEW,   /* mod.c's MS_LFO .. MS_SLEW */
@@ -207,8 +209,8 @@ enum {
     CS_XFADE = 42,                /* (Tessera MIDI; Cosmati, the Daisy) SCENES' XFADE, 0 (A) .. 1 (B), the project's
                                    * (scene.c); 40-41 CROW 1, 2 (Tessera MIDI's) */
 #endif
-#if TESSERA_MIDI_ONLY
-    CS_SECTION = 43,              /* (Tessera MIDI) where the piece is, the project's, 0..1 (cord.c cord_src): the CHAIN's
+#if TESS_LF_SRC
+    CS_SECTION = 43,              /* (Tessera MIDI; Cosmati, the Daisy) where the piece is, the project's, 0..1 (cord.c cord_src): the CHAIN's
                                    * section (A 0, B 0.5, C 1; its FORM OFF or stopped: 0), */
     CS_PHRASE,                    /* .. a ramp over each phrase (the CHAIN's PHRASE, from PLAY), */
     CS_PIECE,                     /* .. the PIECE's time, start to LENGTH (FREE or stopped: 0) */

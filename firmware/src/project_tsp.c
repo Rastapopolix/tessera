@@ -77,10 +77,13 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
                                                        * LEVEL, PAN, SEND 1..3 (sc_ex); the MACROs (sc_mc); sc_xset */
 #endif
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
        TSP_STEPX = 72,                                /* .. and the steps' extras, PRE / !PRE and RANDOM (tsp_stepx_put) */
+#endif
+#if TESS_LFORM
        TSP_LFORM = 73,                                /* .. and the long-form extras: SCENES FOLLOW, ENTRIES FADE CC, PIECE
-                                                       * END NEXT, a spare (tessera.lf); only when one is set */
+                                                       * END NEXT (those two Tessera MIDI's), a spare (tessera.lf); only
+                                                       * when one is set */
 #endif
 #if TESS_TNAMES
        TSP_TNAME = 74,                                /* the tracks' names (tessera.tname): 8 tracks' of 8 bytes in every
@@ -114,8 +117,13 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
                                                        * one is set. Older firmware skips it: no notes on the ii bus */
        TSP_CRTUNE = 81,                               /* crow's outputs tuned (tessera.crt: TRIM, STRETCH); only when one
                                                        * is set. Older firmware skips it: the outputs untuned */
-       TSP_CSPLN = 82,                                /* CONSTELLATION PLANET, a byte a track (gen_constel_t.planet); only
-                                                       * when one is on. Older firmware skips it: no planet */
+#endif
+#if GEN_CS_PLANET
+       TSP_CSPLN = 82,                                /* CONSTELLATION PLANET, a byte a track (gen_constel_t.planet), 8
+                                                       * tracks' in every build (the Daisy's: its 4, then 0); only when
+                                                       * one is on. Older firmware skips it: no planet */
+#endif
+#if TESSERA_MIDI_ONLY
        TSP_PCSEQ = 83,                                /* PC SEQ (tessera.pcs): each track's STEPS, EVERY, 8 PROGs; only
                                                        * when one is on. Older firmware skips it: no sequence */
 #endif
@@ -222,6 +230,10 @@ _Static_assert(TSP_ORACLE == 21 && TSP_ENERGY == 22 && TSP_DEV == 23 && TSP_TRAN
                TSP_MVCA == 44 && TSP_MDEPTH == 45 && TSP_MHCLK == 46 && TSP_QLINK == 47 &&
                TSP_SECPC == 48 && TSP_CHMOVE == 49,
                "the parts' numbers are stored: never renumbered");
+#if GEN_CS_PLANET
+_Static_assert(TSP_CSPLN == 82 && TSP_PARTS == 83 + TESSERA_MIDI_ONLY && TESSERA_TRACKS <= 8u, "the parts' numbers are stored: never renumbered (the highest last)");
+#define TSP_CSPLN_LEN 8u                                /* (8 tracks' in every build: the plugin's and the Daisy's cross-load) */
+#endif
 #if TESS_CH_QUAL
 _Static_assert(TSP_CHQUAL == 50, "the parts' numbers are stored: never renumbered");
 #define TSP_CHQUAL_BYTES (TESSERA_TRACKS * GEN_CH_USER_N)
@@ -235,7 +247,7 @@ _Static_assert(TSP_EPART == 75 && sizeof tessera.et_parts == 3u * TESSERA_TRACKS
                "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_DUBX == 76, "the parts' numbers are stored: never renumbered");
 #if TESS_CH_RHY
-_Static_assert(TSP_CHRD == 79 && TSP_PARTS == 80 + 4 * TESSERA_MIDI_ONLY, "the parts' numbers are stored: never renumbered (the highest last)");
+_Static_assert(TSP_CHRD == 79 && TSP_PARTS == (GEN_CS_PLANET ? 83 + TESSERA_MIDI_ONLY : 80), "the parts' numbers are stored: never renumbered (the highest last)");
 #endif
 _Static_assert(TSP_EBARS == 77 && sizeof tessera.et_bars == 2u * 3u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 #endif
@@ -290,6 +302,14 @@ _Static_assert(TSP_CHSQI == 62 && TESS_CH_SLEN * TESSERA_TRACKS <= 255u && CH_QM
 #if TESSERA_MIDI_ONLY
 _Static_assert(TSP_DTPL == 78 && sizeof tessera.tpl == 8u * TESSERA_TRACKS && TESSERA_TRACKS == 8u,
                "the parts' numbers are stored: never renumbered");
+#endif
+#if TESS_LFORM
+_Static_assert(TSP_LFORM == 73, "the parts' numbers are stored: never renumbered");
+#if TESSERA_MIDI_ONLY
+#define TM_PL_NEXT (tessera.pl_end == PL_END_NEXT)      /* (PIECE END NEXT: Tessera MIDI's, in TSP_LFORM) */
+#else
+#define TM_PL_NEXT 0u
+#endif
 #endif
 #if TESS_TNAMES
 #define TSP_TNAME_LEN (8u * TESS_TNAME_LEN)               /* (8 tracks' in every build, as TSP_ARP_LEN) */
@@ -395,14 +415,14 @@ static int tsp_step_pack(uint8_t *b, const step_t *s)
     proj_bits_put(b, &pos, (s->sub >> 2) & 15u, 4u);
     proj_bits_put(b, &pos, s->climb, 4u);
     proj_bits_put(b, &pos, (s->sub >> 6) & 1u, 1u);
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
     proj_bits_put(b, &pos, s->flags & SF_PRE ? 0u : step_cond(s), 4u);   /* (PRE / !PRE: TSP_STEPX's; older firmware: every pass) */
 #else
     proj_bits_put(b, &pos, step_cond(s), 4u);
 #endif
     return 1;
 }
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
 /* TSP_STEPX (Tessera MIDI): the steps with PRE / !PRE or RANDOM (core.h SF_PRE, STEP_RND), every track's and pattern's,
  * each in 3 bytes: track * NPAT + pattern, the step, its bits (1 PRE, 2 !PRE, 4 RANDOM); at most TSP_STEPX_MAX of them,
  * the part only when one step has one. Older firmware skips it: the steps play plainly (step v2 holds PRE as OFF) */
@@ -796,12 +816,12 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
 #endif
         tsp_bytes(&w, tessera.pl_user, 8);
         tsp_end(&w);
-#if TESSERA_MIDI_ONLY
-        if (tessera.lf[LF_SCF] | tessera.lf[LF_FCC] | (tessera.pl_end == PL_END_NEXT)) {   /* (older firmware: skipped) */
+#if TESS_LFORM
+        if (tessera.lf[LF_SCF] | tessera.lf[LF_FCC] | TM_PL_NEXT) {   /* (older firmware: skipped) */
             tsp_begin(&w, TSP_LFORM, 1);
             tsp_byte(&w, tessera.lf[LF_SCF]);
             tsp_byte(&w, tessera.lf[LF_FCC]);
-            tsp_byte(&w, tessera.pl_end == PL_END_NEXT);
+            tsp_byte(&w, TM_PL_NEXT);
             tsp_byte(&w, 0);
             tsp_end(&w);
         }
@@ -1153,13 +1173,6 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
                 break;
             }
         tsp_pcs_put(&w);                               /* (PC SEQ: only when a track's is on) */
-        for (t = 0; t < TESSERA_TRACKS; t++)           /* (CONSTELLATION PLANET: only when a track's is on) */
-            if (tessera.constel[t].planet) {
-                tsp_begin(&w, TSP_CSPLN, 1);
-                for (t = 0; t < TESSERA_TRACKS; t++) tsp_byte(&w, tessera.constel[t].planet);
-                tsp_end(&w);
-                break;
-            }
         for (t = 0; t < sizeof tessera.md_cc + sizeof tessera.md_fine + sizeof tessera.md_gate; t++)   /* (FX > MODULAR: only
                                                          * when one is set) */
             if (t < sizeof tessera.md_cc ? (&tessera.md_cc[0][0])[t] : t < sizeof tessera.md_cc + sizeof tessera.md_fine ?
@@ -1190,7 +1203,18 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
                 tsp_end(&w);
                 break;
             }
+#endif
+#if TESS_OXI
         tsp_stepx_put(&w);                             /* (the steps' PRE and RANDOM: only when one has one) */
+#endif
+#if GEN_CS_PLANET
+        for (t = 0; t < TESSERA_TRACKS; t++)           /* (CONSTELLATION PLANET: only when a track's is on) */
+            if (tessera.constel[t].planet) {
+                tsp_begin(&w, TSP_CSPLN, 1);
+                for (t = 0; t < TSP_CSPLN_LEN; t++) tsp_byte(&w, t < TESSERA_TRACKS ? tessera.constel[t].planet : 0u);
+                tsp_end(&w);
+                break;
+            }
 #endif
 #if TESS_GEN_FIT
         for (t = 0; t < TESSERA_TRACKS; t++)           /* (LANE, RANGE: only when one track has one) */
@@ -1390,15 +1414,19 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
 #if TESS_CH_SQ
     {TSP_CHSQI, 127u, 0, TESS_CH_SLEN * TESSERA_TRACKS, TESS_CH_SLEN * TESSERA_TRACKS},   /* (a type past CH_N: AUTO) */
 #endif
+#if GEN_CS_PLANET
+    {TSP_CSPLN, 1u, 0, TSP_CSPLN_LEN, TSP_CSPLN_LEN},
+#endif
 #if TESSERA_MIDI_ONLY
     {TSP_CROW, 255u, 255u, 0, sizeof tessera.crow}, /* (any byte: each clamped as read) */
     {TSP_CROWII, 255u, 255u, 0, sizeof tessera.ii}, /* (any byte: each clamped as read) */
     {TSP_CRTUNE, 255u, 255u, 0, sizeof tessera.crt},   /* (any byte: each clamped as read) */
-    {TSP_CSPLN, 1u, 0, TESSERA_TRACKS, TESSERA_TRACKS},
     {TSP_PCSEQ, 255u, 255u, 0, sizeof tessera.pcs},   /* (any byte: each clamped as read) */
     {TSP_DXTRA, 255u, 255u, 0, sizeof tessera.dx},  /* (any byte: each clamped as read) */
     {TSP_SCENE, 255u, 255u, 0, sizeof tessera.sc + 4u},   /* (any byte: each clamped as read) */
     {TSP_SCENEX, 255u, 255u, 0, sizeof tessera.sc_ex + 1u},   /* (any byte: each clamped as read) */
+#endif
+#if TESS_LFORM
     {TSP_LFORM, 255u, 255u, 0, 4u},                 /* (any byte: each clamped as read) */
 #endif
 #if TESSERA_MIDI_ONLY
@@ -1635,7 +1663,7 @@ static const struct { uint8_t id, zero; uint16_t n; uint8_t *a, *b; } TSP_COPY[]
     {TSP_DMAP, 1, PROJ_NTRK, tessera.midi_dmap, 0},
     {TSP_SECPC, 1, 1, &tessera.sec_pc, 0},
 };
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
 /* TSP_STEPX back: after every step is in (tsp_restore, XTRK's too); a place or bits no step takes: left out */
 static void tsp_stepx_get(const uint8_t *raw)
 {
@@ -1751,13 +1779,15 @@ static void tsp_restore(const uint8_t *raw)
         tessera.pl_end = p[4];
         memcpy(tessera.pl_user, p + 5, 8);
     }
-#if TESSERA_MIDI_ONLY
+#if TESS_LFORM
     memset(tessera.lf, 0, sizeof tessera.lf);          /* (the long-form extras; none saved: OFF) */
     if (tsp_seen.at[TSP_LFORM]) {
         const uint8_t *p = raw + tsp_seen.at[TSP_LFORM];
         tessera.lf[LF_SCF] = (uint8_t)(p[0] < SCF_N ? p[0] : 0u);
-        tessera.lf[LF_FCC] = (uint8_t)(p[1] < FCC_N ? p[1] : 0u);
+#if TESSERA_MIDI_ONLY
+        tessera.lf[LF_FCC] = (uint8_t)(p[1] < FCC_N ? p[1] : 0u);   /* (Cosmati, the Daisy: kept 0, no FADE CC) */
         if (p[2] == 1u) tessera.pl_end = PL_END_NEXT;
+#endif
     }
 #endif
 #if TESSERA_MIDI_ONLY
@@ -1888,7 +1918,7 @@ static void tsp_restore(const uint8_t *raw)
     }
 #endif
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
     tsp_stepx_get(raw);                                /* (the steps' PRE and RANDOM: over every track's steps, so after XTRK) */
 #endif
 #if TESS_CHOPS
@@ -2054,8 +2084,6 @@ static void tsp_restore(const uint8_t *raw)
         c = tsp_seen.at[TSP_CRTUNE] ? raw + tsp_seen.at[TSP_CRTUNE] : 0;   /* (crow's outputs tuned; none: untuned) */
         for (t = 0; t < 2u * TESS_CR_OUTS; t++)
             (&tessera.crt.trim[0])[t] = (int16_t)(c ? clamp((int16_t)(c[2u * t] | c[2u * t + 1u] << 8), -TESS_CRT_MAX, TESS_CRT_MAX) : 0);
-        c = tsp_seen.at[TSP_CSPLN] ? raw + tsp_seen.at[TSP_CSPLN] : 0;   /* (CONSTELLATION PLANET; none: OFF) */
-        for (t = 0; t < TESSERA_TRACKS; t++) tessera.constel[t].planet = (uint8_t)(c && c[t]), tessera.constel[t].fly = 0;
         tsp_pcs_get(tsp_seen.at[TSP_PCSEQ] ? raw + tsp_seen.at[TSP_PCSEQ] : 0);   /* (PC SEQ; none: OFF) */
         c = tsp_seen.at[TSP_SCENE] ? raw + tsp_seen.at[TSP_SCENE] : 0;   /* (the scenes; none: none stored, XFADE 0) */
         memset(tessera.sc, 0, sizeof tessera.sc);
@@ -2073,6 +2101,12 @@ static void tsp_restore(const uint8_t *raw)
             for (t = 0; t < sizeof tessera.sc_ex; t++) (&tessera.sc_ex[0][0][0])[t] = (uint8_t)(c[t] <= 127u ? c[t] : 127u);
             tessera.sc_xset = c[sizeof tessera.sc_ex];
         }
+    }
+#endif
+#if GEN_CS_PLANET
+    {
+        const uint8_t *c = tsp_seen.at[TSP_CSPLN] ? raw + tsp_seen.at[TSP_CSPLN] : 0;   /* (CONSTELLATION PLANET; none: OFF) */
+        for (uint32_t t = 0; t < TESSERA_TRACKS; t++) tessera.constel[t].planet = (uint8_t)(c && c[t]), tessera.constel[t].fly = 0;
     }
 #endif
 #if TESS_FR_KICKS

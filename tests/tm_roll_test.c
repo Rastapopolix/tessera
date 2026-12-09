@@ -1,9 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Tessera MIDI's ROLL (GLO + D5 / E5 held, midi_out.c mo_roll_*): the selected track's last step again every 1/16 or
  * 1/32, half as long, its own notes held back meanwhile and back when let go. Built as Tessera MIDI by
- * tests/run_tests.sh */
+ * tests/run_tests.sh, and as Cosmati (GLO + F5 / G5, midi_out.c oxi_roll_*: through the track, so MIDI OUT too) */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
+#if !TESSERA_MIDI_ONLY
+#define mo_roll_set oxi_roll_set
+#endif
 #include <stdio.h>
 static int mfails;
 static void mcheck(const char *what, int ok) { printf("%-72s %s\n", what, ok ? "ok" : "FAIL"); mfails += !ok; }

@@ -1490,6 +1490,10 @@ static void key_legend(uint32_t k, char *sh, char *lg)
         else if (!blk && (p == 12u || p == 13u))
             key_put(sh, lg, p == 12u ? "THR" : "THF", p == 12u ? "THROW (HELD)" : "THROW+REPEAT", 0);
 #endif
+#if TESS_OXI && CORE_TRACKS > 4
+        else if (!blk && (p == 14u || p == 15u))
+            key_put(sh, lg, p == 14u ? "R16" : "R32", p == 14u ? "ROLL 1/16 (HELD)" : "ROLL 1/32 (HELD)", 0);
+#endif
         return;
     }
     if (l == LAYER_SCL) {

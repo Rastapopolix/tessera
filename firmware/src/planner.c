@@ -226,8 +226,8 @@ static void planner_tick(uint32_t n)
     }
 }
 
-#if TESSERA_MIDI_ONLY
-/* Roll the form (Tessera MIDI; PIECE, OCT+ held, its sheet): the long-form layers' settings drawn from a seed, the
+#if TESS_LFORM
+/* Roll the form (Tessera MIDI, Cosmati, the Daisy; PIECE, OCT+ held, its sheet): the long-form layers' settings drawn from a seed, the
  * tracks left alone. The CHAIN (FORM on, PHRASE, WANDER, REPEATs), ENTRIES (AMOUNT, DWELL, STYLE, FADE), the PIECE
  * (SHAPE but USER, PEAK, COUNT; a LENGTH of 8-20 minutes where it was FREE, else as set; END as set) and ENERGY (ARC,
  * RESTS), each in a range that plays well, through tessera_param_set as by hand. One level of undo: the values before */
