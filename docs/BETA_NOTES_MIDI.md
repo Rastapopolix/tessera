@@ -237,6 +237,9 @@ the steps, what you expected and what happened).
 - SOURCE (TURING, EUCLID, MARKOV, MORPH, ANSWER: hold OCT- on GEN) reaches T5 to T8. Before, it stopped at T4, and T5 showed as KEYS.
 - Euclidean lanes on ATLAS: on an ATLAS track, a lane with EUCL set (SEQ > LANE+) plays its Euclidean hits on top of the groove, with its own NOTE, channel, LEN, DIV, ROT, RATCH, CHANCE and COND; HUMAN varies its velocity, CHAOS, DROP and ENERGY leave it steady. Pick a lane ATLAS doesn't play (CLAP, OPEN HAT, TOM, RIM or BELL, whichever its fourth part isn't) for a 5-in-16 rim or a 7-in-12 shaker against the groove. Lanes without EUCL do nothing on ATLAS, as before.
 
+## New in tm23
+- FX > CHANNELS: KNOB 4 is the selected track's MIDI CH (AUTO, 1 to 16, OFF), the same setting as MIDI SETUP > MIDI OUT, so a track's channel can be set without leaving it. The picture's channel boxes start from it (AUTO as it works out).
+
 ## Good to know
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.

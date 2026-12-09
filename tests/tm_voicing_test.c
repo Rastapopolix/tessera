@@ -193,6 +193,24 @@ static void bass(void)
     help_find(2);
     CHECK(help.pid == PID_TESS(TX_CH_BASSCH), "its help: BASS CH's");
     tessera.ch_bassch[0] = 0;
+    {                                                   /* KNOB 4: MIDI CH, the selected track's only (MIDI OUT's) */
+        uint8_t was[TESSERA_TRACKS];
+        uint32_t same = 1;
+        memcpy(was, tessera.midi_ch, sizeof was);
+        turn(EN_K4, 3);
+        for (uint32_t k = 1; k < TESSERA_TRACKS; k++) same &= tessera.midi_ch[k] == was[k];
+        CHECK(tessera.midi_ch[0] == was[0] + 3u && same, "CHANNELS' KNOB 4: T1's MIDI CH %u to %u, the others kept",
+              was[0], tessera.midi_ch[0]);
+        CHECK(midi_out_channel(&trk[0]) == was[0] + 2u, "its notes go out on channel %u", midi_out_channel(&trk[0]) + 1u);
+        help_find(3);
+        CHECK(help.pid == PID_TESS(TX_MIDI_CH), "its help: MIDI OUT CHANNEL's");
+        song.sel = 1;
+        turn(EN_K4, 2);
+        CHECK(tessera.midi_ch[1] == was[1] + 2u && tessera.midi_ch[0] == was[0] + 3u,
+              "T2 selected: KNOB 4 sets T2's (%u), T1's kept (%u)", tessera.midi_ch[1], tessera.midi_ch[0]);
+        song.sel = 0;
+        memcpy(tessera.midi_ch, was, sizeof was);
+    }
 }
 
 /* the channel note's (last) on went out on, 16: none */

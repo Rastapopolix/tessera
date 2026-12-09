@@ -874,6 +874,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #endif
 #if TESSERA_MIDI_ONLY
 #define TXID_CH_BASSCH 0xBFu                             /* (tessera.h, after this: TX_CH_BASSCH ..; pid.c checks) */
+#define TXID_MIDI_CH 0x63u                               /* (FX > CHANNELS' KNOB 4: TX_MIDI_CH, MIDI OUT's channel) */
 #define TXID_TPL 0xFDu                                   /* (PROGRAM's DEVICE: TX_TPL) */
 #endif
 #if TESS_DLANES
@@ -1097,7 +1098,7 @@ static const page_t PAGES[] = {
     {"VELOCITY", FAM_GLO, SC_TRACK, GR_NONE, {P_MVMIN, P_MVMAX, P_MVCURVE, 0xFF}},
     {"PITCH", FAM_GLO, SC_TRACK, GR_NONE, {P_MDBL, P_MDVEL, P_MRLO, P_MRHI}},
     {"NUDGE", FAM_GLO, SC_TRACK, GR_NONE, {P_MNUDGE, P_MCLKN, P_MSCURVE, 0xFF}},   /* (not TIMING: ARP's has that name) */
-    {"CHANNELS", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CH_RR, TXID_CH_RRN, TXID_CH_BASSCH, 0xFF}},   /* (TX_* ids: midi_out.c mo_route) */
+    {"CHANNELS", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CH_RR, TXID_CH_RRN, TXID_CH_BASSCH, TXID_MIDI_CH}},   /* (TX_* ids: midi_out.c mo_route) */
     {"ROUTE", FAM_GLO, SC_TMTX, GR_NONE, {TXID_RT_PORT, TXID_RT_SPLO, TXID_RT_SPHI, TXID_RT_SPCH}},   /* PORT, SPLIT; OCT-
                                                          * held: VEL AT, VEL CH (pid.c page_tx; midi_out.c mo_route) */
     {"PROGRAM", FAM_GLO, SC_TMTX, GR_NONE, {TXID_RT_PROG, TXID_RT_BANKM, TXID_RT_BANKL, TXID_TPL}},   /* OCT- held: PROGRAM A,
