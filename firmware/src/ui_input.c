@@ -1496,7 +1496,6 @@ static void edit_param(uint32_t slot, int32_t steps)
                                                          * PLAY's, ARP SEQ's, ROUTE's, PROGRAM's
                                                          * layer: OCT- moves nothing) */
         if (page_tx(pg, slot) == PG_CRSET) crow_set(v); /* (CROW's SET: the outputs filled, crow.c) */
-        else if (page_tx(pg, slot) >= PG_PCSTEP) pcs_cell_set(page_tx(pg, slot), v);   /* (PC SEQ: STEP, PROG; pid.c) */
         else {
             uint32_t tr = song.sel % TESSERA_TRACKS, was = tessera.ii.to[tr], ch;
             tessera_param_set(tr, page_tx(pg, slot), v);

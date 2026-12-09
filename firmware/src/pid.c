@@ -1636,8 +1636,6 @@ static __attribute__((noinline)) uint32_t page_tx(const page_t *pg, uint32_t slo
         if (pg->id[0] == TX_RT_PORT) return (slot & 3u) > 1u ? PG_NOTX : (slot & 1u) ? TX_RT_VLCH : TX_RT_VLAT;
         return (slot & 3u) > 2u ? PG_NOTX : TX_RT_PROGA + (slot & 3u);
     }
-    if (pg->scope == SC_TMTX && pg->id[0] == TX_PC_STEPS && (slot & 3u) > 1u)   /* (PC SEQ: STEP, its PROG) */
-        return (slot & 1u) ? PG_PCPROG : PG_PCSTEP;
     if (pg->graph == GR_CHORD && (slot & 3u) >= 2u) return (slot & 1u) ? TX_CH_BASS : TX_CH_SPREAD;   /* (SCL > CHORD) */
     if (pg->scope == SC_TMTX && pg->id[slot & 3u] != 0xFFu) return pg->id[slot & 3u];   /* (FX > CHANNELS) */
     return PG_NOTX;
