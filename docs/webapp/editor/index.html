@@ -80,6 +80,7 @@
   .bar { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0 0 8px; }
   .dim { color: var(--dim); }
   #status { min-height: 1.4em; }
+  #other-editor { margin: 4px 0; } #other-editor a { color: var(--ink); font-weight: 600; }
   section { margin: 12px 0; }
   .groups { columns: 300px; column-gap: 28px; }
   .group { break-inside: avoid; margin: 0 0 12px; }
@@ -242,6 +243,7 @@
       <label id="edit-wrap" hidden><input type="checkbox" id="edit-on"> <span data-t="editOn"></span></label>
     </div>
     <div id="status"></div>
+    <p id="other-editor" hidden><a href="../editor/"></a></p>
     <nav class="tabs" id="tabs" role="tablist">
       <button role="tab" data-tab="sound" id="tab-sound" aria-controls="p-sound" data-t="sound" data-ic="symbol_audio"></button>
       <button role="tab" data-tab="fm6" id="tab-fm6" aria-controls="p-fm6" data-t="tabFm6" data-ic="ui_knob"></button>
@@ -416,12 +418,40 @@
         <button id="mr-stop" data-t="mrStop" data-ic="symbol_download" disabled></button>
         <span id="mr-status" class="dim" aria-live="polite"></span></p>
     </div>
+    <div id="midiimp-panel" style="margin-top:16px">
+      <h2 data-t="miTitle"></h2>
+      <p class="dim" data-t="miHelp"></p>
+      <p class="bar"><button id="mi-pick" data-t="miPick" data-ic="symbol_upload"></button><input id="mi-file" type="file" accept=".mid,.midi,audio/midi" hidden>
+        <select id="mi-src" hidden></select>
+        <select id="mi-trk" hidden></select>
+        <label id="mi-drum-l" hidden><input type="checkbox" id="mi-drum"> <span data-t="miDrums"></span></label>
+        <label id="mi-bpm-l" hidden><input type="checkbox" id="mi-bpm"> <span id="mi-bpm-t"></span></label>
+        <button id="mi-go" data-t="miGo" disabled></button></p>
+      <p id="mi-sum" class="dim" aria-live="polite"></p>
+    </div>
     <div class="group" id="tunings" hidden style="margin-top:16px">
       <h2 data-t="tuneTitle"></h2>
       <p class="dim" data-t="tuneHelp"></p>
       <div class="slots" id="tunerows" style="grid-template-columns:auto auto auto auto auto"></div>
       <p class="bar"><button id="tuneoff" data-t="tuneOff"></button><input id="tunefile" type="file" accept=".scl,.SCL,text/plain" hidden>
         <span id="tunestatus" class="dim" aria-live="polite"></span></p>
+    </div>
+    <div class="group" id="devtpl" hidden style="margin-top:16px">
+      <h2 data-t="dtTitle"></h2>
+      <p class="dim" data-t="dtHelp"></p>
+      <div class="slots" id="dtrows" style="grid-template-columns:auto auto auto auto"></div>
+      <p class="bar"><input id="dt-search" type="search" list="dt-devs" autocomplete="off" size="32"><datalist id="dt-devs"></datalist>
+        <button id="dt-import" data-t="dtImport" data-ic="symbol_upload"></button><input id="dt-file" type="file" accept=".oxiindef,.json,.csv,text/csv,application/json" hidden></p>
+      <div id="dt-edit" hidden>
+        <p class="bar"><label><span data-t="dtName"></span> <input id="dt-name" maxlength="8" size="9" spellcheck="false"></label>
+          <input id="dt-filter" type="search" size="16"> <span id="dt-count" class="dim" aria-live="polite"></span></p>
+        <div id="dt-params" style="max-height:320px;overflow:auto;display:grid;grid-template-columns:auto auto 1fr auto;gap:2px 8px;align-items:center"></div>
+        <h3 data-t="dtPads"></h3>
+        <div id="dt-pads" style="display:grid;grid-template-columns:repeat(4,auto auto auto);gap:2px 8px;align-items:center;justify-content:start"></div>
+        <p class="bar"><select id="dt-slot" aria-label="Slot"></select><button id="dt-send" data-t="dtSend" data-ic="symbol_download"></button>
+          <span id="dt-status" class="dim" aria-live="polite"></span></p>
+      </div>
+      <p class="dim"><a href="https://midi.guide" target="_blank" rel="noopener" data-t="dtCredit"></a></p>
     </div>
     <div class="group" id="songchain" hidden style="margin-top:16px">
       <h2 data-t="songTitle"></h2>
@@ -489,7 +519,7 @@ const CMD = { INFO: 1, GET: 2, SET: 3, DUMP: 4, DESC: 5, STEP_GET: 6, STEP_SET: 
   TRACK_PARAM: 31, TRACK_CHANGED: 32, SONG: 33, PATTERN: 73, BANK_SONG: 74,
   UI_STATE: 34, UI_SET: 35, UI_PALETTES: 36, FAV_GET: 37, FAV_SET: 38,
   MOTION: 64, BACKUP_LIST: 65, BACKUP_GET: 66, BACKUP_PUT: 67,
-  FM6_GET: 68, FM6_PUT: 69, FM6_LIST: 70, FM6_ERASE: 71, STATS: 72, NATIVE: 78, TUNE: 80 };   /* (75..77 CZ-1, 95 PROPHET: retired 2026-10-22) */
+  FM6_GET: 68, FM6_PUT: 69, FM6_LIST: 70, FM6_ERASE: 71, STATS: 72, TEMPLATE: 77, NATIVE: 78, TUNE: 80 };   /* (75..76 CZ-1, 95 PROPHET: retired 2026-10-22; 77: Tessera MIDI's device templates) */
 /* frames the device sends on its own (while WATCH is on); never replies */
 
 
@@ -503,6 +533,90 @@ const UP = { NAME_MAX: 12, PAT: 16, LIST_MAX: 16 };
    else a ratio n/d or n; the last pitch is the period. -> the device's table: every degree folded into the period,
    sorted, a repeat dropped, in hundredths of a cent rounded as tools/gen_scales.py does. A .kbm keyboard map is not
    read: the device's ROOT and TRN place degree 0 */
+const TPL = { SLOTS: 8, PARAMS: 40, PADS: 12, NAME: 8, PNAME: 6 };   /* device templates, command 77 (Tessera MIDI: tpl.c) */
+const TPL_CH = /[^A-Z0-9 \-._\/#+]/g;                 /* (a track name's characters, firmware tess_tname_ch) */
+function tplName(s, n) { return String(s ?? "").toUpperCase().replace(TPL_CH, "").replace(/^ +/, "").slice(0, n).replace(/ +$/, ""); }
+/* a control's 6 letters: the part after a section ("Filter: Cutoff" -> CUTOFF); too long, its vowels after the first
+   letter of each word go first ("RESONANCE" -> RSNNCE) */
+function tplShort(full, n = 6) {
+  let s = String(full).split(":").pop().toUpperCase().replace(/[^A-Z0-9 ]/g, " ").replace(/ +/g, " ").trim();
+  if (s.length > n) s = s.split(" ").map((w) => w[0] + w.slice(1).replace(/[AEIOU]/g, "")).join(" ");
+  if (s.length > n) s = s.replace(/ /g, "");
+  return tplName(s, n) || "CTRL";
+}
+/* a library control [name, cc, lsb, nrpn] -> { full, name, type, num }: a 14-bit CC where the device has one
+   (fine part = cc + 32), else a CC, else the NRPN; null when none fits the device */
+function tplFromGuide([full, cc, lsb, nrpn]) {
+  if (cc >= 1 && cc <= 31 && lsb === cc + 32) return { full, name: tplShort(full), type: 1, num: cc };
+  if (cc >= 0 && cc <= 119) return { full, name: tplShort(full), type: 0, num: cc };
+  if (nrpn >= 0) return { full, name: tplShort(full), type: 2, num: nrpn };
+  return null;
+}
+const TPL_TYPES = ["CC", "CC14", "NRPN"];
+const tplBad = () => Object.assign(new Error("no controls"), { key: "dtBadFile" });   /* (said as t(key)) */
+/* a library device -> a draft: its controls (none ticked), its drum sounds into the pads in order */
+function tplFromDevice(d) {
+  const pads = (d.t || []).slice(0, 12).map(([label, ch, note]) => ({ note: Math.min(127, note), ch, label }));
+  return { name: tplShort(d.d.replace(/\bMK ?(II|2|3|III)\b/i, ""), 8), pads, params: d.p.map(tplFromGuide).filter(Boolean).map((p) => ({ ...p, on: false })) };
+}
+/* a file -> a draft. A midi.guide CSV (controls) or .triggers.csv (drum sounds), or an OXI instrument definition
+   (.oxiindef, JSON; read loosely: any object with a name and a CC / CC14 / NRPN number, its type by a "type" word) */
+function tplFromFile(name, text, cur = null) {   /* cur: the draft a .triggers.csv adds its pads to */
+  const base = name.replace(/\.[^.]*$/, "");
+  if (/^\s*[{\[]/.test(text)) {
+    const params = [], walk = (o) => {
+      if (Array.isArray(o)) return o.forEach(walk);
+      if (!o || typeof o !== "object") return;
+      const nm = o.shortName ?? o.short_name ?? o.abbreviation ?? o.abbr ?? o.label ?? o.name;
+      const ty = String(o.type ?? o.msgType ?? o.kind ?? "").toUpperCase();
+      const n = (k) => (typeof o[k] === "number" || /^\d+$/.test(o[k] ?? "") ? +o[k] : null);
+      const cc = n("cc") ?? n("ccNumber") ?? n("cc_msb") ?? n("msb") ?? n("number") ?? n("num") ?? n("control");
+      const lsb = n("lsb") ?? n("cc_lsb"), nrpn = n("nrpn") ?? n("nrpnNumber") ?? n("param");
+      if (typeof nm === "string" && (cc != null || nrpn != null)) {
+        const full = String(o.name ?? nm);
+        if (ty.includes("NRPN") || (cc == null && nrpn != null)) {
+          const v = nrpn ?? (lsb != null ? cc * 128 + lsb : cc);
+          if (v >= 0 && v <= 16383) params.push({ full, name: tplName(nm, 6) || tplShort(full), type: 2, num: v });
+        } else if (ty.includes("14") && cc >= 1 && cc <= 31) params.push({ full, name: tplName(nm, 6) || tplShort(full), type: 1, num: cc });
+        else if (cc >= 0 && cc <= 119) params.push({ full, name: tplName(nm, 6) || tplShort(full), type: 0, num: cc });
+      }
+      Object.values(o).forEach(walk);
+    };
+    const j = JSON.parse(text);
+    walk(j);
+    if (!params.length) throw tplBad();
+    return { name: tplName(j.name ?? j.instrument ?? base, 8), pads: [], params: params.slice(0, 200).map((p, i) => ({ ...p, on: i < 40 })) };
+  }
+  const lines = text.split(/\r?\n/).filter((l) => l.trim()), cells = (l) => {
+    const out = []; let cur = "", q = false;
+    for (let i = 0; i < l.length; i++) {
+      const c = l[i];
+      if (q) { if (c === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+      else if (c === '"') q = true; else if (c === ",") { out.push(cur.trim()); cur = ""; } else cur += c;
+    }
+    out.push(cur.trim());
+    return out;
+  };
+  const head = cells(lines[0] || "").map((h) => h.toLowerCase()), col = (r, k) => r[head.indexOf(k)] ?? "";
+  const int = (s) => (/^\d+$/.test(s) ? +s : -1);
+  const rows = lines.slice(1).map(cells);
+  const dname = rows.length ? col(rows[0], "device") : "";
+  if (head.includes("sound_name")) {
+    const pads = rows.slice(0, 12).map((r) => ({ label: col(r, "sound_name"), ch: Math.max(0, Math.min(16, int(col(r, "midi_channel")))),
+      note: Math.max(0, Math.min(127, int(col(r, "note_number_default_value")) >= 0 ? int(col(r, "note_number_default_value")) : int(col(r, "note_number_min_value")))) }));
+    if (!pads.length) throw tplBad();
+    const dr = cur && !cur.pads.some((p) => p.note) ? cur : { name: tplName(dname || base, 8), pads: [], params: [] };
+    dr.pads = pads;
+    return dr;
+  }
+  if (!head.includes("parameter_name")) throw tplBad();
+  const params = rows.map((r) => {
+    const cc = int(col(r, "cc_msb")), lsb = int(col(r, "cc_lsb")), nm = int(col(r, "nrpn_msb")), nl = int(col(r, "nrpn_lsb"));
+    return tplFromGuide([col(r, "parameter_name"), cc, cc >= 0 ? lsb : -1, nm >= 0 && nl >= 0 ? nm * 128 + nl : -1]);
+  }).filter((p) => p && p.full);
+  if (!params.length) throw tplBad();
+  return { name: tplName(dname || base, 8), pads: [], params: params.map((p) => ({ ...p, on: false })) };
+}
 const TUNE = { SLOTS: 4, DEGREES: 64, NAME: 7, TITLE: 23, PERIOD_MAX: 480000 };
 const u32enc = (n) => [0, 7, 14, 21, 28].map((s) => (n >>> s) & 0x7F);
 const tuneText = (s, n) => String(s ?? "").replace(/[^\x20-\x7E]/g, "").trim().slice(0, n);
@@ -621,6 +735,23 @@ const parse = {
     }
     return o;
   },
+  [CMD.TEMPLATE](a) {                                 /* (Tessera MIDI's device templates) */
+    const r = new Reader(a), o = { op: r.b(), rc: r.b() };
+    if (o.rc) return o;
+    if (o.op === 0) {
+      o.slots = r.b(); o.params = r.b(); o.pads = r.b();
+      o.list = Array.from({ length: o.slots }, (_, slot) => ({ slot, used: r.b(), n: r.b(), name: r.s() }));
+    } else {
+      o.slot = r.b();
+      if (o.op === 1) {
+        const n = r.b();
+        o.name = r.s();
+        o.pads = Array.from({ length: TPL.PADS }, () => ({ note: r.b(), ch: r.b() }));
+        o.params = Array.from({ length: n }, () => { const name = r.s(), type = r.b(); return { name, type, num: r.b() << 7 | r.b() }; });
+      }
+    }
+    return o;
+  },
   [CMD.NATIVE](a) {
     const r=new Reader(a),o={engine:r.b(),op:r.b(),index:r.b(),rc:r.b()};
     if(o.rc)return o;
@@ -660,6 +791,8 @@ const parse = {
        the FM6 or native user pools its INFO still names */
     o.tx = tp >= 0 && trailer[tp + 4] === 0x58 && trailer[tp + 5] === 1 ? { count: trailer[tp + 6] << 7 | trailer[tp + 7] } : null;
     if (o.tx) { o.fm6 = null; o.native = null; }
+    o.tpl = o.tx && trailer[tp + 8] === 0x44 && trailer[tp + 9] === 1 ?   /* (right after it: the device templates, command 77) */
+      { slots: trailer[tp + 10], params: trailer[tp + 11], pads: trailer[tp + 12] } : null;
     return o;
   },
   [CMD.UI_STATE](a) {
@@ -826,6 +959,10 @@ function upName(s) { return String(s ?? "").replace(/[^\x20-\x7E]/g, "").trim().
 const req = {
   native: (engine,op,index,...args) => [CMD.NATIVE,[engine,op,index,...args]],
   tune: (op, ...args) => [CMD.TUNE, [op, ...args]],
+  tpl: (op, ...args) => [CMD.TEMPLATE, [op, ...args]],
+  /* t: { name, pads: 12 x { note, ch }, params: [{ name, type 0 CC / 1 CC14 / 2 NRPN, num }] } (names as the device takes them) */
+  tplPut: (slot, t) => [CMD.TEMPLATE, [2, slot, t.params.length, ...strEnc(t.name), ...t.pads.flatMap((p) => [p.note, p.ch]),
+    ...t.params.flatMap((p) => [...strEnc(p.name), p.type, p.num >> 7, p.num & 127])]],
   tunePut: (slot, t) => [CMD.TUNE, [2, slot, t.pitch.length, ...strEnc(t.name), ...strEnc(t.title), ...t.pitch.flatMap(u32enc)]],
   uiState: () => [CMD.UI_STATE, []],
   uiSet: (id, value) => [CMD.UI_SET, [id, value]],
@@ -848,7 +985,7 @@ const req = {
   preset: (e, p) => [CMD.PRESET, p > 127 ? [e & 0x7F, p & 0x7F, (p >> 7) & 0x7F] : [e & 0x7F, p & 0x7F]],
   project: (op, slot) => { if (![0, 1, 2].includes(op)) throw new Error("bad PROJECT op"); return [CMD.PROJECT, [op, slot & 3]]; },   /* 0 load, 1 save, 2 query */
   pattern: (track, op = 0, bank = 0, dest = 0) => {
-    if (!Number.isInteger(track) || track < 0 || track > 3 || ![0, 1, 2].includes(op) ||
+    if (!Number.isInteger(track) || track < 0 || track > 7 || ![0, 1, 2].includes(op) ||
         !Number.isInteger(bank) || bank < 0 || bank > 7 || !Number.isInteger(dest) || dest < 0 || dest > 7) throw new Error("Invalid pattern request");
     return [CMD.PATTERN, [track, op, ...(op ? [bank] : []), ...(op === 2 ? [dest] : [])]];
   },
@@ -945,6 +1082,7 @@ function replyMatches(cmd, args, a) {
     case CMD.PATTERN: return a[0] === args[0] && a[1] === args[1];
     case CMD.NATIVE: return a[0]===args[0] && a[1]===args[1] && a[2]===args[2];
     case CMD.TUNE: return a[0] === args[0];
+    case CMD.TEMPLATE: return a[0] === args[0];
     case CMD.FM6_GET: case CMD.FM6_PUT: return a[0] === args[0] && a[1] === args[1];
     case CMD.FM6_ERASE: return a[0] === args[0];
     case CMD.PROJECT: return a[0] === args[0] && a[1] === args[1];
@@ -2158,6 +2296,7 @@ function makeMockDevice(opt = {}) {
     tracks: [0, 1, 2, 3].map(newTrack), sel: 0, rec: 0,
     native:{12:Array(64).fill(null)},
     tunes: [null, null, null, null], tuneSel: 0,
+    tpls: Array(8).fill(null),                        /* ?mock=tm: the device templates (command 77; the device's, not a project's) */
     g: GP.map((d) => d.def),
     slots: [null, null, null, null], songRows: [], chainPlaying: false, chainRow: 0, chainRemaining: 0,
     smp: [0, 1, 2].map(() => ({ flash: new Uint8Array(SMP.SLOT_SIZE).fill(0xFF), zones: 0, name: "", len: 0, next: SMP.DATA_OFF })),
@@ -2424,6 +2563,47 @@ function makeMockDevice(opt = {}) {
         else { b(k); if (op === 1) { const t = st.tunes[k]; b(t.pitch.length); s(t.name); s(t.title); t.pitch.forEach((x) => u32enc(x).forEach(b)); } }
         break;
       }
+      case CMD.TEMPLATE: {                         /* (editor_tpl.c; Tessera MIDI only) */
+        if (!opt.tm) return null;
+        const [op, k] = a;
+        let rc = 0, t = null;
+        const nameOk = (x, max) => x.length >= 1 && x.length <= max && /^[A-Z0-9\-._\/#+][A-Z0-9 \-._\/#+]*$/.test(x);
+        const str = (at) => { const z = a.indexOf(0, at); return z < 0 ? null : [String.fromCharCode(...a.slice(at, z)).toUpperCase().replace(/ +$/, ""), z + 1]; };
+        if (op === 0) rc = a.length !== 1;
+        else if (op === 1) rc = a.length !== 2 || !st.tpls[k];
+        else if (op === 3) rc = a.length !== 2 || !(k < TPL.SLOTS);
+        else if (op === 2) {
+          const n = a[2] | 0;
+          let r = a.length > 3 ? str(3) : null, at;
+          rc = !(k < TPL.SLOTS) || n > TPL.PARAMS || !r || !nameOk(r[0], TPL.NAME);
+          if (!rc) {
+            t = { name: r[0], pads: [], params: [] };
+            at = r[1];
+            for (let i = 0; i < TPL.PADS; i++, at += 2) t.pads.push({ note: a[at], ch: a[at + 1] });
+            rc = at > a.length || t.pads.some((p) => !(p.note <= 127 && p.ch <= 16));
+            for (let i = 0; !rc && i < n; i++) {
+              r = str(at);
+              if (!r || !nameOk(r[0], TPL.PNAME) || r[1] + 3 > a.length) { rc = 1; break; }
+              const type = a[r[1]], num = a[r[1] + 1] << 7 | a[r[1] + 2];
+              if (type > 2 || (type === 0 && num > 127) || (type === 1 && num > 31)) { rc = 1; break; }
+              t.params.push({ name: r[0], type, num });
+              at = r[1] + 3;
+            }
+            if (!rc && at !== a.length) rc = 1;
+          }
+        } else rc = 1;
+        if (!rc && op === 2) st.tpls[k] = t;
+        if (!rc && op === 3) st.tpls[k] = null;
+        b(op); b(rc ? 1 : 0);
+        if (rc) break;
+        if (op === 0) { [TPL.SLOTS, TPL.PARAMS, TPL.PADS].forEach(b); st.tpls.forEach((x) => { b(x ? 1 : 0); b(x ? x.params.length : 0); s(x ? x.name : ""); }); }
+        else {
+          b(k);
+          if (op === 1) { const x = st.tpls[k]; b(x.params.length); s(x.name); x.pads.forEach((p) => { b(p.note); b(p.ch); });
+            x.params.forEach((p) => { s(p.name); b(p.type); b(p.num >> 7); b(p.num & 127); }); }
+        }
+        break;
+      }
       case CMD.NATIVE: {
         const [engine,op,index]=a,pool=st.native[engine];let rc=!pool||op>7||index>=(op===7?NTRK:pool.length)?1:0;
         if(!rc){
@@ -2450,7 +2630,7 @@ function makeMockDevice(opt = {}) {
         if (!opt.legacy && !opt.v3 && !opt.v5) {
           b(0);
           if (st.uiCaps) { [0x55,1,st.uiCaps,0x4d,2,64,1,0x42,1,3,0x50,1,8,16].forEach(b); if (!opt.noFm6) [0x46,1,FM6.FACTORY_PK.length,FM6_BANK,0x35,1,0,16,17,18,20,0,1,0x4e,1,64,0,0,1,0x54,1,TUNE.SLOTS,TUNE.DEGREES].forEach(b);
-            if (opt.tm && !opt.noFm6) [0x58, 1, TX_COUNT >> 7, TX_COUNT & 127].forEach(b); }
+            if (opt.tm && !opt.noFm6) [0x58, 1, TX_COUNT >> 7, TX_COUNT & 127, 0x44, 1, TPL.SLOTS, TPL.PARAMS, TPL.PADS].forEach(b); }
         }
         break;
       case CMD.GET: case CMD.SET: {
@@ -2899,6 +3079,16 @@ async function findDevicePorts(access, probe = probeFm1) {
 const READS = new Set([CMD.INFO, CMD.GET, CMD.DUMP, CMD.DESC, CMD.STEP_GET, CMD.NAMES, CMD.SMP_INFO, CMD.UP_LIST, CMD.UP_GET,
   CMD.WATCH, CMD.PING, CMD.TRACK, CMD.TRACK_DUMP, CMD.UI_STATE, CMD.UI_PALETTES, CMD.FAV_GET, CMD.BACKUP_LIST, CMD.BACKUP_GET,
   CMD.FM6_GET, CMD.FM6_LIST, CMD.STATS]);
+/* the site's other editor for the connected FM-1, or null: Tessera MIDI (INFO's tx) belongs in webapp/editor-midi/
+   (publish_midi.py), the Synth build in webapp/editor/ (make_site.py; the beta's at editor-beta/). path: this page's
+   location.pathname; an editor opened anywhere else (a local file) has no other */
+function otherEditor(path, info) {
+  const m = /\/(editor|editor-beta|editor-midi)\/(index\.html)?$/.exec(path || "");
+  if (!m || !info) return null;
+  if (info.tx && m[1] !== "editor-midi") return "../editor-midi/";
+  if (!info.tx && m[1] === "editor-midi") return "../editor/";
+  return null;
+}
 function writesDevice([cmd, a]) {
   if (READS.has(cmd)) return false;
   switch (cmd) {
@@ -2911,6 +3101,7 @@ function writesDevice([cmd, a]) {
     case CMD.MOTION: return a.length !== 1;
     case CMD.NATIVE: return ![0, 1, 7].includes(a[1]);        /* 0 lists, 1 reads a slot, 7 a track's user preset */
     case CMD.TUNE: return a[0] !== 0 && a[0] !== 1;           /* 0 the list, 1 a table */
+    case CMD.TEMPLATE: return a[0] !== 0 && a[0] !== 1;       /* 0 the list, 1 a template */
     default: return true;
   }
 }
@@ -3037,6 +3228,137 @@ function smfBytes(ev, bpm, name, endBeat) {
   }
   return Uint8Array.from(chunk("MThd", [0, 1, 0, tracks.length, SMF_PPQ >> 8, SMF_PPQ & 255]).concat(...tracks));
 }
+/* .mid import (Projects tab, IMPORT MIDI FILE): readSmf reads a Standard MIDI File (format 0 or 1, ticks a quarter;
+   an SMPTE-timed file throws), smfSources lists what can be imported (a track of the file and one channel in it),
+   smfToSteps quantises one onto a track's steps. Only what a step holds comes in: pitch, velocity, length (NOTE then
+   TIEs), chords up to 4 notes; on a drum source (channel 10, or asked) the notes go to the DRUM grid's lanes. */
+function readSmf(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : Uint8Array.from(bytes || []);
+  const tag = (i) => String.fromCharCode(...b.slice(i, i + 4)), u32 = (i) => (b[i] << 24 | b[i + 1] << 16 | b[i + 2] << 8 | b[i + 3]) >>> 0;
+  if (b.length < 14 || tag(0) !== "MThd") throw new Error("Not a MIDI file");
+  const hl = u32(4), format = b[8] << 8 | b[9], ntrk = b[10] << 8 | b[11], div = b[12] << 8 | b[13];
+  if (div & 0x8000) throw new Error("This MIDI file is timed in SMPTE frames, not beats: save it from the DAW with beats (PPQ)");
+  if (format > 2 || !div) throw new Error("Not a MIDI file Tessera can read");
+  const out = { format, ppq: div, tempos: [], sigs: [], tracks: [] };
+  let i = 8 + hl;
+  for (let k = 0; k < ntrk && i + 8 <= b.length; k++) {
+    if (tag(i) !== "MTrk") break;
+    const end = Math.min(b.length, i + 8 + u32(i + 4));
+    const tr = { name: "", notes: [], cc: 0, bend: 0, at: 0, prog: 0, end: 0 }, held = new Map();
+    let p = i + 8, at = 0, run = 0;
+    const vlq = () => { let n = 0, c; do { c = b[p++]; n = n * 128 + (c & 127); } while (c & 128 && p < end); return n; };
+    while (p < end) {
+      at += vlq();
+      let s = b[p];
+      if (s & 0x80) p++; else s = run;                 /* (running status) */
+      if (s === 0xFF) {
+        const ty = b[p++], len = vlq(), d = b.slice(p, p + len); p += len;
+        if (ty === 0x03 && !tr.name) { const raw = String.fromCharCode(...d); try { tr.name = decodeURIComponent(escape(raw)).trim(); } catch { tr.name = raw.trim(); } }
+        else if (ty === 0x51 && len >= 3) out.tempos.push([at, 60000000 / (d[0] << 16 | d[1] << 8 | d[2])]);
+        else if (ty === 0x58 && len >= 2) out.sigs.push([at, d[0], 1 << d[1]]);
+        else if (ty === 0x2F) break;
+        continue;
+      }
+      if (s === 0xF0 || s === 0xF7) { p += vlq(); continue; }
+      if (!(s & 0x80)) break;                          /* (a data byte with no status: the rest is unreadable) */
+      run = s;
+      const kind = s & 0xF0, ch = s & 15, d1 = b[p++] & 127, d2 = kind === 0xC0 || kind === 0xD0 ? 0 : b[p++] & 127;
+      const key = ch << 7 | d1;
+      if (kind === 0x90 && d2) {
+        const x = { tick: at, ch, note: d1, vel: d2, len: 0 };
+        tr.notes.push(x);
+        if (!held.has(key)) held.set(key, []);
+        held.get(key).push(x);
+      } else if (kind === 0x80 || kind === 0x90) {
+        const q = held.get(key);
+        if (q && q.length) { const x = q.shift(); x.len = at - x.tick; }
+      } else if (kind === 0xB0) tr.cc++;
+      else if (kind === 0xE0) tr.bend++;
+      else if (kind === 0xA0 || kind === 0xD0) tr.at++;
+      else if (kind === 0xC0) tr.prog++;
+    }
+    tr.end = at;
+    for (const q of held.values()) for (const x of q) x.len = Math.max(at - x.tick, 0);   /* (never let go: to the end) */
+    out.tracks.push(tr);
+    i = end > i + 8 ? i + 8 + u32(i + 4) : end;
+  }
+  out.tempos.sort((x, y) => x[0] - y[0]);
+  out.sigs.sort((x, y) => x[0] - y[0]);
+  return out;
+}
+/* what can be imported: {track, ch, name, notes, drum} for each channel with notes in each track of the file */
+function smfSources(smf) {
+  const out = [];
+  smf.tracks.forEach((tr, track) => {
+    const chs = [...new Set(tr.notes.map((n) => n.ch))].sort((a, b) => a - b);
+    for (const ch of chs) out.push({ track, ch, name: tr.name, notes: tr.notes.filter((n) => n.ch === ch).length, drum: ch === 9 });
+  });
+  return out;
+}
+/* step lengths of the DIV values, in quarters (NDIV's names) */
+const DIV_BEATS = { "1/4": 1, "1/8": 0.5, "1/16": 0.25, "1/32": 0.125, "8T": 1 / 3, "16T": 1 / 6, "1/2": 2, "1/1": 4, "2BAR": 8, "4BAR": 16 };
+/* src {track, ch}; opt: stepBeats (the track's DIV, quarters a step), nstep (a pattern's steps, 64), banks (patterns
+   it may fill, 1..8), drums (to lanes), maxNotes (4). -> {steps (banks x nstep, each as STEP_SET takes), lens (each
+   bank's LEN), bpm (the file's first tempo), lost {...}, written, onsets} */
+function smfToSteps(smf, src, opt = {}) {
+  const stepBeats = opt.stepBeats > 0 ? opt.stepBeats : 0.25, nstep = opt.nstep || 64, maxNotes = opt.maxNotes || 4;
+  const banks = Math.max(1, Math.min(8, opt.banks || 1)), cap = nstep * banks, drums = !!opt.drums;
+  const tr = smf.tracks[src.track] || { notes: [], cc: 0, bend: 0, at: 0, prog: 0 };
+  const notes = tr.notes.filter((n) => n.ch === src.ch).sort((a, b) => a.tick - b.tick || a.note - b.note);
+  const st = smf.ppq * stepBeats, sig = smf.sigs.find((s) => s[0] === 0) || smf.sigs[0];
+  const barBeats = sig ? sig[1] * 4 / sig[2] : 4, barTicks = smf.ppq * barBeats;
+  const barSteps = Math.max(1, Math.round(barBeats / stepBeats));
+  const lost = { chord: 0, offGrid: 0, past: 0, lanes: 0, cc: tr.cc, bend: tr.bend, at: tr.at, prog: tr.prog,
+    tempo: smf.tempos.filter((x) => x[0] > 0).length, sig: smf.sigs.filter((x) => x[0] > 0).length };
+  const top = notes.length ? Math.floor(notes[0].tick / barTicks) * barTicks : 0;   /* (empty bars before the first note: left out) */
+  const at = new Map();                                /* step -> its notes */
+  for (const n of notes) {
+    const pos = (n.tick - top) / st, i = Math.round(pos);
+    if (i >= cap) { lost.past++; continue; }
+    if (Math.abs(pos - i) > 0.1) lost.offGrid++;
+    if (!at.has(i)) at.set(i, []);
+    at.get(i).push(n);
+  }
+  const rest = () => ({ n: 0, notes: [0, 0, 0, 0], time: 2, flags: 0, vel: 0, hit: 0, acc: 0 });
+  const steps = Array.from({ length: cap }, rest);
+  const idx = [...at.keys()].sort((a, b) => a - b);
+  let last = 0, written = 0;
+  for (let k = 0; k < idx.length; k++) {
+    const i = idx[k], here = at.get(i), s = steps[i];
+    if (drums) {
+      let hit = 0, acc = 0, vel = 0;
+      for (const n of here) {
+        const bit = 1 << drumLane(n.note);
+        if (hit & bit) lost.lanes++;
+        hit |= bit;
+        if (n.vel >= 100) acc |= bit; else vel = Math.max(vel, n.vel);
+      }
+      Object.assign(s, { time: 0, hit, acc, vel: vel || 100 });
+      written += here.length;
+      last = Math.max(last, i + 1);
+      continue;
+    }
+    const byNote = new Map();                          /* (the same pitch twice in a step: one note, the longer) */
+    for (const n of here) { const o = byNote.get(n.note); if (!o || n.len > o.len) byNote.set(n.note, n); }
+    const kept = [...byNote.values()].sort((a, b) => a.note - b.note);
+    lost.chord += Math.max(kept.length - maxNotes, 0) + (here.length - byNote.size);
+    kept.length = Math.min(kept.length, maxNotes);
+    const len = Math.max(1, Math.round(Math.max(...kept.map((n) => n.len)) / st));
+    Object.assign(s, { n: kept.length, notes: [0, 1, 2, 3].map((j) => (kept[j] ? kept[j].note : 0)), time: 0,
+      vel: Math.max(...kept.map((n) => n.vel)) });
+    written += kept.length;
+    /* TIEs to its length: up to the next note, the end of its pattern (bank) or of the file's room */
+    const next = k + 1 < idx.length ? idx[k + 1] : cap, edge = (Math.floor(i / nstep) + 1) * nstep;
+    const stop = Math.min(i + len, next, edge);
+    for (let j = i + 1; j < stop; j++) steps[j].time = 1;
+    last = Math.max(last, stop);
+  }
+  const total = Math.min(cap, Math.max(barSteps, Math.ceil(last / barSteps) * barSteps));
+  const used = Math.max(1, Math.ceil(total / nstep));
+  const lens = Array.from({ length: used }, (_, k) => Math.max(1, Math.min(nstep, total - k * nstep)));
+  return { steps: steps.slice(0, used * nstep), lens, bpm: smf.tempos.length ? Math.round(smf.tempos[0][1] * 100) / 100 : 0,
+    lost, written, onsets: idx.length };
+}
 /*PROTO-END*/
 
 /* ===================================================================== UI === */
@@ -3111,6 +3433,7 @@ const TEXT = {
     backupTitle: "全体バックアップ", backupExport: "バックアップ保存", backupImport: "バックアップ復元", backupHelp: "現在の曲・A〜D・音色バンク・ユーザーサンプル・設定を、このパソコンへ保存。", backupOld: "全体バックアップには対応版への更新が必要です。", backupConfirm: "全体バックアップを復元しますか？ 現在の曲、保存データとサンプルを置き換えます。USBを抜かないでください。", backupWorking: "バックアップ処理中 ", backupDone: "バックアップを保存しました", backupRestored: "全体バックアップを復元しました",
     demosTitle: "デモ・プロジェクト", demosHelp: "Tessera のデモ曲を選んだスロットへ書き込みます。そのスロットのプロジェクトは置き換わり、ほかは変わりません。残したい場合は先にバックアップを保存してください。", demosPut: "FM-1 に書き込む", demosNone: "スロットを選んでください", demosTwice: "同じスロットは一度だけ選べます", demosSkip: "書き込まない",
     mrTitle: "MIDI 録音", mrHelp: "FM-1 の演奏を DAW 用の MIDI ファイルとして録音します。FM-1 の各トラックは別々のトラックに、ジェネレーターや確率ステップは聞こえたとおりに入ります。FM-1 で MENU > NOTES OUT を ALL に、クリップを小節頭から始めるには CLOCK OUT を ON にします。録音を押してから FM-1 の PLAY を押します。ミュートしたトラックは送られません。", mrLen: "長さ", mrUntil: "STOP まで", mrBars: "{n} 小節", mrRec: "録音", mrStop: "止めて保存", mrArmed: "待機中：FM-1 の PLAY を押してください", mrRecording: "録音中、ノート数: ", mrSaved: "保存しました: ", mrNone: "ノートが届きませんでした。NOTES OUT は ALL ですか？",
+    miTitle: "MIDI ファイルの読み込み", miHelp: "DAW のリフ、ベースライン、ドラムパートを 1 つのトラックに取り込みます。.mid ファイル、その中のトラックとチャンネル、Tessera のトラックを選びます。ノートはトラックの DIV でステップに入ります：音程、ベロシティ、長さ（1 ステップより長いノートはタイでつながる）、4 音までのコード。チャンネル 10 はドラムグリッドのレーンに入ります。1 パターンより長いファイルは次のバンクに続きます。失われるもの：4 音を超えるコードのノート（低い 4 音を残す）、CC、ピッチベンド、アフタータッチ、プログラムチェンジ、最初より後のテンポ変化、ステップの格子から外れたノートのタイミング（いちばん近いステップに移る）。トラックの今のパターンを置き換えます。残すには後でプロジェクトを保存してください。", miPick: ".mid を選ぶ", miGo: "読み込む", miFrom: "元（ファイルのトラックとチャンネル）", miTo: "先のトラック", miTrack: "トラック", miDrums: "ドラム", miBpm: "テンポを {bpm} BPM にする", miPlan: "ノート {notes} 個を T{t} の {steps} ステップに {div} で。", miBanks: "パターン {a}〜{b}。", miLost: "失われるもの：", miLostNone: "失われるものはありません。", miLostChord: "上限を超えるコードのノート {n} 個", miLostGrid: "格子から外れ、近いステップに移したノート {n} 個", miLostPast: "最後のパターンより後のノート {n} 個", miLostLanes: "すでに鳴るレーンへのドラムヒット {n} 個", miLostCc: "CC・ピッチベンド・アフタータッチ・プログラムのメッセージ {n} 個", miLostTempo: "テンポや拍子の変化", miLoaded: "ノートを {n} 個読みました。", miEmpty: "この MIDI ファイルにはノートがありません。", miConfirm: "T{t} のパターンを MIDI ファイルのノートで置き換えますか？", miStop: "先に FM-1 を止めてください：1 パターンより長いファイルはバンクを切り替えますが、再生中はループの終わりまで待ちます。", miDone: "T{t} に読み込みました。残すにはプロジェクトを保存してください。",
     pfTitle: "プロジェクト・ファイル", pfHelp: "スロットのプロジェクトを .tsp ファイルとして保存、または .tsp ファイルをスロットへ。Webシミュレーターと同じファイルです。書き込んだら SAVE > PROJECT から読み込みます。読み書きの間、再生は止まります。", pfSave: "ファイルに保存", pfLoad: "ファイルを読み込む", pfEmpty: "このスロットは空です", pfSaved: "保存しました: ", pfNotTsp: "Tessera のプロジェクト・ファイル（.tsp）ではありません: ", pfReplace: "スロット {s} の {old} を {new} に置き換えますか？", pfWorking: "プロジェクトを書き込み中 ", pfDone: "スロット {s} に書き込みました。SAVE > PROJECT から読み込めます: ",
     demosConfirm: "次のデモを書き込みますか？", demosWas: "現在", demosEmpty: "空き", demosOld: "読めない古い形式のプロジェクト", demosUnnamed: "名前なしのプロジェクト", demosKeep: "置き換えるプロジェクトを残したい場合は、キャンセルして先にバックアップを保存してください。", demosWorking: "デモを書き込み中 ", demosDone: "デモを書き込みました。SAVE > PROJECT から読み込めます: ", demosFetch: "デモ・ファイルを読み込めません: ",
     demoStill: "アンビエント: ORACLE のドローン、GRAVITY、FILTER を通る FALL、STEP を種にしたベース", demoKoto: "HIRA の FM 箏が QUAD で 2 列、FORM で育つ ORACLE の笛、条件付きステップの木魚", demoHarbour: "アンビエント・ダブ: ORACLE のコードがエコーへ、サブベース、909 のワンドロップ",
@@ -3198,12 +3521,14 @@ const TEXT = {
     loadedUser: "音色を読み込みました（シーケンスはそのまま。パターンは本体の SEQ > PHRASES から。SAVE 長押しで元に戻せます）: ", reloaded: "本体で音色が変わったので読み直しました", readingBank: "スロットを読み込み中",
     badEngine: "このファームウェアにないエンジンです: ", flashFail: "書き込みに失敗しました（rc {rc}）",
     installer: "Tessera インストーラー",
+    otherTM: "この FM-1 は Tessera MIDI です：Tessera MIDI のエディタを開く", otherSynth: "この FM-1 は Tessera（Tessera MIDI ではありません）です：Tessera のエディタを開く",
     tabSeq: "シーケンサー", tabTracks: "トラック", tabSettings: "設定",
     needDevice: "FM-1 を接続すると編集できます。", smpNone: "このファームウェアにはユーザーサンプルのスロットがありません。",
     bankConnect: "FM-1 を接続すると本体のユーザープリセットも扱えます。", bankNone: "このファームウェアにはユーザープリセットがありません。",
     mixer: "ミキサー", mixHelp: "本体の MIXER ページと同じ 4 トラック。フェーダーはレベル。パンはどのトラックも選択を変えずに書き込みます。REC は本体での録音待機の表示です。",
     level: "レベル", pan: "パン", mute: "ミュート", rec: "REC", selectTrack: "選択", selectedTrack: "選択中",
     projHelp: "プロジェクトは本体の状態をまとめて保存します: 4 トラックの音色とパターン、曲の並び順、選択中のトラック、グローバル設定。",
+    dtTitle: "機器テンプレート (Tessera MIDI)", dtHelp: "OXI One のインストゥルメント定義のように、FM-1 に機材を教えます: ライブラリから機器を選び (または OXI の .oxiindef か midi.guide の CSV を読み込み)、コントロールを最大 40 個チェックし、名前を 6 文字に縮め、ドラムパッドを設定して 8 スロットのどれかに送ります。本体では FX > PROGRAM、DEVICE。", dtSearch: "機器を検索", dtImport: "ファイルを読み込む", dtName: "名前", dtPick: "コントロール: 40 個中 {n} 個をチェック", dtFilter: "絞り込み", dtPads: "ドラムパッド (ノート、チャンネル。0 はレーンの値のまま)", dtSend: "スロットへ送る", dtEdit: "編集", dtCredit: "機器ライブラリ: Pencil Research と協力者による midi.guide、CC BY-SA 4.0。", dtRefused: "本体がテンプレートを拒否しました。", dtEraseConfirm: "機器テンプレート {n} を消去しますか?", dtBadFile: "ファイルにコントロールが見つかりません。",
     tuneTitle: "ユーザー調律 (Scala)", tuneHelp: "Scala の .scl ファイルを読み込み、4 つのスロットに送ります。調律はプロジェクトと一緒に保存されます。本体の SCL > SCALES の USER で選ぶか、ここで再生します。ROOT が 0 度の音です (.kbm は使いません)。",
     tuneLoad: ".scl を読み込む", tunePlay: "使う", tuneOff: "調律オフ (SCL の音階)", tuneNotes: "音", tuneFolded: "周期内に折り返し・重複を除去", tuneRefused: "本体がこの調律を受け付けませんでした",
     tuneReplace: "USR{n} の {old} を置き換えますか？", tuneClearConfirm: "USR{n} を消去しますか？",
@@ -3237,6 +3562,7 @@ const TEXT = {
     backupTitle: "Complete backup", backupExport: "Save backup", backupImport: "Restore backup", backupHelp: "Save the current music, A–D, sound banks and settings to this computer.", backupOld: "Complete backups need firmware with archive support.", backupConfirm: "Restore this complete backup? Current music, saved data and samples will be replaced. Keep USB connected.", backupWorking: "Backing up / restoring ", backupDone: "Backup saved", backupRestored: "Complete backup restored",
     demosTitle: "Demo projects", demosHelp: "Put Tessera's demo songs into the slots you choose. Each chosen slot's project is replaced; nothing else on the FM-1 changes. Save a backup first if you want to keep what is there.", demosPut: "Put on the FM-1", demosNone: "Choose a slot for at least one demo", demosTwice: "Choose each slot only once", demosSkip: "Leave out",
     mrTitle: "Record MIDI", mrHelp: "Record what the FM-1 plays as a MIDI file for a DAW: each FM-1 track on its own track, generators and chance steps as they were heard. On the FM-1 set MENU > NOTES OUT to ALL, and CLOCK OUT to ON so the clip starts on the bar. Press Record, then PLAY on the FM-1. Muted tracks are not sent.", mrLen: "Length", mrUntil: "Until STOP", mrBars: "{n} bars", mrRec: "Record", mrStop: "Stop and save", mrArmed: "Waiting: press PLAY on the FM-1", mrRecording: "Recording, notes: ", mrSaved: "Saved: ", mrNone: "No notes came in. Is NOTES OUT set to ALL?",
+    miTitle: "Import MIDI file", miHelp: "Bring a riff, bassline or drum part from a DAW into one track: pick a .mid, which of its tracks and channels, and the Tessera track. The notes go on the track's steps at its DIV: pitch, velocity, length (a note longer than a step ties on) and chords up to 4 notes; channel 10 goes to the drum grid's lanes. A file longer than one pattern goes on into the next banks. Lost: chord notes over 4 (the lowest 4 are kept), CC, pitch bend, aftertouch and program changes, tempo changes after the first, and the timing of notes off the step grid (they move to the nearest step). It replaces the track's current pattern; save the project afterwards to keep it.", miPick: "Choose .mid", miGo: "Import", miFrom: "From (a track and channel of the file)", miTo: "To track", miTrack: "Track", miDrums: "drums", miBpm: "Set the tempo to {bpm} BPM", miPlan: "{notes} notes on {steps} steps of T{t} at {div}.", miBanks: "Patterns {a} to {b}.", miLost: "Lost: ", miLostNone: "Nothing lost.", miLostChord: "{n} chord notes over the limit", miLostGrid: "{n} notes off the step grid moved to the nearest step", miLostPast: "{n} notes past the last pattern", miLostLanes: "{n} drum hits on a lane already struck", miLostCc: "{n} CC, pitch bend, aftertouch or program messages", miLostTempo: "tempo or time signature changes", miLoaded: "{n} notes read.", miEmpty: "No notes in this MIDI file.", miConfirm: "Replace T{t}'s pattern with the MIDI file's notes?", miStop: "Stop the FM-1 first: a file longer than one pattern switches banks, and while playing that waits for the loop end.", miDone: "Imported into T{t}. Save the project to keep it.",
     pfTitle: "Project files", pfHelp: "Save a slot's project as a .tsp file, or put a .tsp file into a slot: the same file the web simulator saves and loads. Load it on the FM-1 from SAVE > PROJECT. Playback stops while the slot is read or written.", pfSave: "Save as file", pfLoad: "Load a file", pfEmpty: "This slot is empty", pfSaved: "Saved: ", pfNotTsp: "Not a Tessera project file (.tsp): ", pfReplace: "Replace slot {s} ({old}) with {new}?", pfWorking: "Putting the project on the FM-1 ", pfDone: "Written to slot {s}. Load it from SAVE > PROJECT: ",
     demosConfirm: "Put these demos on the FM-1?", demosWas: "now", demosEmpty: "empty", demosOld: "a project in an older format", demosUnnamed: "a project with no name", demosKeep: "To keep a project that will be replaced, cancel and save a backup first.", demosWorking: "Putting the demos on the FM-1 ", demosDone: "Demos written. Load them from SAVE > PROJECT: ", demosFetch: "Could not read the demo file: ",
     demoStill: "Ambient: an ORACLE drone, GRAVITY, FALL through the FILTER effect, a bass from STEP as seed", demoKoto: "FM koto in HIRA on two QUAD rows, an ORACLE flute in a FORM that develops, a mokugyo with conditions", demoHarbour: "Ambient dub: ORACLE chord stabs into a drifting echo, a sub bass, a 909 one drop",
@@ -3324,12 +3650,14 @@ const TEXT = {
     loadedUser: "Sound loaded (the sequence stays; its pattern is on the device under SEQ > PHRASES; hold EDIT to undo): ", reloaded: "The sound changed on the device: read again", readingBank: "Reading the slots",
     badEngine: "This firmware has no such engine: ", flashFail: "Write failed (rc {rc})",
     installer: "Tessera installer",
+    otherTM: "This FM-1 runs Tessera MIDI: open Tessera MIDI's editor", otherSynth: "This FM-1 runs Tessera, not Tessera MIDI: open Tessera's editor",
     tabSeq: "Sequencer", tabTracks: "Tracks", tabSettings: "Settings",
     needDevice: "Connect the FM-1 to edit.", smpNone: "This firmware has no user sample slots.",
     bankConnect: "Connect the FM-1 to see its user presets too.", bankNone: "This firmware has no user presets.",
     mixer: "Mixer", mixHelp: "The four tracks of the device's MIXER page. The fader is the level. Pan is written to any track without changing the selection. REC shows a track armed for live recording on the device.",
     level: "Level", pan: "Pan", mute: "Mute", rec: "REC", selectTrack: "Select", selectedTrack: "Selected",
     projHelp: "A project keeps the sounds and patterns of all four tracks, the song chain, the selected track and the global settings.",
+    dtTitle: "Device templates (Tessera MIDI)", dtHelp: "Tell the FM-1 about your gear, as OXI One's instrument definitions do: pick a device from the library (or import an OXI .oxiindef or a midi.guide CSV file), tick up to 40 of its controls, shorten their names to 6 letters, set the drum pads, and send it to one of 8 slots. On the device: FX > PROGRAM, DEVICE.", dtSearch: "Search devices", dtImport: "Import file", dtName: "Name", dtPick: "Controls: {n} of 40 ticked", dtFilter: "Filter", dtPads: "Drum pads (note, channel; 0 keeps the lane's)", dtSend: "Send to slot", dtEdit: "Edit", dtCredit: "Device library: midi.guide by Pencil Research and contributors, CC BY-SA 4.0.", dtRefused: "The device refused the template.", dtEraseConfirm: "Erase device template {n}?", dtBadFile: "No controls found in that file.",
     tuneTitle: "Tunings (Scala)", tuneHelp: "Read a Scala .scl file and send it to one of four slots. The tunings are saved with the project. Pick one on the device (SCL > SCALES, USER) or play it from here. ROOT is degree 0; .kbm maps are not used.",
     tuneLoad: "Load .scl", tunePlay: "Play", tuneOff: "Tuning off (SCL's scale)", tuneNotes: "notes", tuneFolded: "folded into the period, repeats dropped", tuneRefused: "The FM-1 refused this tuning",
     tuneReplace: "Replace {old} in USR{n}?", tuneClearConfirm: "Erase USR{n}?",
@@ -3399,6 +3727,7 @@ const TEXT = {
     demosTwice: "Elige cada ranura solo una vez",
     demosSkip: "Omitir",
     mrTitle: "Grabar MIDI", mrHelp: "Graba lo que toca el FM-1 como archivo MIDI para un DAW: cada pista del FM-1 en su propia pista, generadores y pasos de probabilidad tal como sonaron. En el FM-1 pon MENU > NOTES OUT en ALL, y CLOCK OUT en ON para que el clip empiece en el compás. Pulsa Grabar y luego PLAY en el FM-1. Las pistas silenciadas no se envían.", mrLen: "Duración", mrUntil: "Hasta STOP", mrBars: "{n} compases", mrRec: "Grabar", mrStop: "Parar y guardar", mrArmed: "Esperando: pulsa PLAY en el FM-1", mrRecording: "Grabando, notas: ", mrSaved: "Guardado: ", mrNone: "No llegó ninguna nota. ¿Está NOTES OUT en ALL?",
+    miTitle: "Importar archivo MIDI", miHelp: "Trae un riff, una línea de bajo o una parte de batería de un DAW a una pista: elige un .mid, cuál de sus pistas y canales, y la pista de Tessera. Las notas van a los pasos de la pista según su DIV: altura, velocidad, duración (una nota más larga que un paso se liga) y acordes de hasta 4 notas; el canal 10 va a los carriles de la rejilla de batería. Un archivo más largo que un patrón sigue en los bancos siguientes. Se pierde: las notas de acorde por encima de 4 (se quedan las 4 más graves), CC, pitch bend, aftertouch y cambios de programa, los cambios de tempo tras el primero, y el tiempo de las notas fuera de la rejilla de pasos (pasan al paso más cercano). Reemplaza el patrón actual de la pista; guarda el proyecto después para conservarlo.", miPick: "Elegir .mid", miGo: "Importar", miFrom: "Desde (una pista y canal del archivo)", miTo: "A la pista", miTrack: "Pista", miDrums: "batería", miBpm: "Poner el tempo a {bpm} BPM", miPlan: "{notes} notas en {steps} pasos de T{t} a {div}.", miBanks: "Patrones {a} a {b}.", miLost: "Se pierde: ", miLostNone: "No se pierde nada.", miLostChord: "{n} notas de acorde por encima del límite", miLostGrid: "{n} notas fuera de la rejilla movidas al paso más cercano", miLostPast: "{n} notas después del último patrón", miLostLanes: "{n} golpes de batería en un carril ya tocado", miLostCc: "{n} mensajes de CC, pitch bend, aftertouch o programa", miLostTempo: "cambios de tempo o de compás", miLoaded: "{n} notas leídas.", miEmpty: "Este archivo MIDI no tiene notas.", miConfirm: "¿Reemplazar el patrón de T{t} con las notas del archivo MIDI?", miStop: "Para primero el FM-1: un archivo más largo que un patrón cambia de banco, y mientras suena eso espera al final del bucle.", miDone: "Importado en T{t}. Guarda el proyecto para conservarlo.",
     pfTitle: "Archivos de proyecto",
     pfHelp: "Guarda el proyecto de una ranura como archivo .tsp, o pon un archivo .tsp en una ranura: el mismo archivo que guarda y carga el simulador web. Cárgalo en el FM-1 desde SAVE > PROJECT. La reproducción se detiene mientras se lee o escribe la ranura.",
     pfSave: "Guardar como archivo",
@@ -3592,6 +3921,7 @@ const TEXT = {
     badEngine: "Este firmware no tiene ese motor: ",
     flashFail: "Falló la escritura (rc {rc})",
     installer: "Instalador de Tessera",
+    otherTM: "Este FM-1 tiene Tessera MIDI: abre el editor de Tessera MIDI", otherSynth: "Este FM-1 tiene Tessera, no Tessera MIDI: abre el editor de Tessera",
     tabSeq: "Secuenciador",
     tabTracks: "Pistas",
     tabSettings: "Ajustes",
@@ -3608,6 +3938,7 @@ const TEXT = {
     selectTrack: "Seleccionar",
     selectedTrack: "Seleccionada",
     projHelp: "Un proyecto guarda los sonidos y patrones de las cuatro pistas, la cadena de la canción, la pista seleccionada y los ajustes globales.",
+    dtTitle: "Plantillas de aparatos (Tessera MIDI)", dtHelp: "Describe tu equipo al FM-1, como las definiciones de instrumento de OXI One: elige un aparato de la biblioteca (o importa un .oxiindef de OXI o un CSV de midi.guide), marca hasta 40 de sus controles, acorta sus nombres a 6 letras, ajusta los pads de batería y envíalo a una de 8 ranuras. En el aparato: FX > PROGRAM, DEVICE.", dtSearch: "Buscar aparatos", dtImport: "Importar archivo", dtName: "Nombre", dtPick: "Controles: {n} de 40 marcados", dtFilter: "Filtrar", dtPads: "Pads de batería (nota, canal; 0 deja el del carril)", dtSend: "Enviar a la ranura", dtEdit: "Editar", dtCredit: "Biblioteca de aparatos: midi.guide de Pencil Research y colaboradores, CC BY-SA 4.0.", dtRefused: "El aparato rechazó la plantilla.", dtEraseConfirm: "¿Borrar la plantilla {n}?", dtBadFile: "No se encontraron controles en ese archivo.",
     tuneTitle: "Afinaciones (Scala)",
     tuneHelp: "Lee un archivo Scala .scl y envíalo a una de cuatro ranuras. Las afinaciones se guardan con el proyecto. Elige una en el aparato (SCL > SCALES, USER) o tócala desde aquí. ROOT es el grado 0; los mapas .kbm no se usan.",
     tuneLoad: "Cargar .scl",
@@ -3729,6 +4060,7 @@ const TEXT = {
     demosTwice: "Scegli ogni slot una sola volta",
     demosSkip: "Escludi",
     mrTitle: "Registra MIDI", mrHelp: "Registra ciò che suona l'FM-1 come file MIDI per una DAW: ogni traccia dell'FM-1 sulla sua traccia, generatori e step di probabilità come si sono sentiti. Sull'FM-1 imposta MENU > NOTES OUT su ALL, e CLOCK OUT su ON perché la clip inizi sulla battuta. Premi Registra, poi PLAY sull'FM-1. Le tracce in mute non vengono inviate.", mrLen: "Durata", mrUntil: "Fino a STOP", mrBars: "{n} battute", mrRec: "Registra", mrStop: "Ferma e salva", mrArmed: "In attesa: premi PLAY sull'FM-1", mrRecording: "Registrazione, note: ", mrSaved: "Salvato: ", mrNone: "Nessuna nota ricevuta. NOTES OUT è su ALL?",
+    miTitle: "Importa file MIDI", miHelp: "Porta un riff, una linea di basso o una parte di batteria da una DAW in una traccia: scegli un .mid, quale delle sue tracce e canali, e la traccia di Tessera. Le note vanno sugli step della traccia secondo il suo DIV: altezza, velocity, durata (una nota più lunga di uno step si lega) e accordi fino a 4 note; il canale 10 va alle corsie della griglia di batteria. Un file più lungo di un pattern continua nei banchi successivi. Si perde: le note d'accordo oltre 4 (restano le 4 più gravi), CC, pitch bend, aftertouch e cambi di programma, i cambi di tempo dopo il primo, e il timing delle note fuori dalla griglia (vanno allo step più vicino). Sostituisce il pattern attuale della traccia; poi salva il progetto per tenerlo.", miPick: "Scegli .mid", miGo: "Importa", miFrom: "Da (una traccia e un canale del file)", miTo: "Alla traccia", miTrack: "Traccia", miDrums: "batteria", miBpm: "Imposta il tempo a {bpm} BPM", miPlan: "{notes} note su {steps} step di T{t} a {div}.", miBanks: "Pattern da {a} a {b}.", miLost: "Si perde: ", miLostNone: "Non si perde nulla.", miLostChord: "{n} note d'accordo oltre il limite", miLostGrid: "{n} note fuori griglia spostate allo step più vicino", miLostPast: "{n} note oltre l'ultimo pattern", miLostLanes: "{n} colpi di batteria su una corsia già colpita", miLostCc: "{n} messaggi di CC, pitch bend, aftertouch o programma", miLostTempo: "cambi di tempo o di metro", miLoaded: "{n} note lette.", miEmpty: "Nessuna nota in questo file MIDI.", miConfirm: "Sostituire il pattern di T{t} con le note del file MIDI?", miStop: "Ferma prima l'FM-1: un file più lungo di un pattern cambia banco, e mentre suona questo aspetta la fine del loop.", miDone: "Importato in T{t}. Salva il progetto per tenerlo.",
     pfTitle: "File di progetto",
     pfHelp: "Salva il progetto di uno slot come file .tsp, oppure metti un file .tsp in uno slot: lo stesso file che il simulatore web salva e carica. Caricalo sull'FM-1 da SAVE > PROJECT. La riproduzione si ferma mentre lo slot viene letto o scritto.",
     pfSave: "Salva come file",
@@ -3922,6 +4254,7 @@ const TEXT = {
     badEngine: "Questo firmware non ha questo motore: ",
     flashFail: "Scrittura non riuscita (rc {rc})",
     installer: "Installer di Tessera",
+    otherTM: "Questo FM-1 ha Tessera MIDI: apri l'editor di Tessera MIDI", otherSynth: "Questo FM-1 ha Tessera, non Tessera MIDI: apri l'editor di Tessera",
     tabSeq: "Sequencer",
     tabTracks: "Tracce",
     tabSettings: "Impostazioni",
@@ -3938,6 +4271,7 @@ const TEXT = {
     selectTrack: "Seleziona",
     selectedTrack: "Selezionata",
     projHelp: "Un progetto conserva i suoni e i pattern di tutte e quattro le tracce, la catena del brano, la traccia selezionata e le impostazioni globali.",
+    dtTitle: "Modelli di dispositivo (Tessera MIDI)", dtHelp: "Descrivi la tua strumentazione all'FM-1, come le definizioni di strumento di OXI One: scegli un dispositivo dalla libreria (o importa un .oxiindef di OXI o un CSV di midi.guide), spunta fino a 40 controlli, accorcia i nomi a 6 lettere, imposta i pad di batteria e invialo a uno degli 8 slot. Sul dispositivo: FX > PROGRAM, DEVICE.", dtSearch: "Cerca dispositivi", dtImport: "Importa file", dtName: "Nome", dtPick: "Controlli: {n} di 40 spuntati", dtFilter: "Filtra", dtPads: "Pad di batteria (nota, canale; 0 lascia quello della corsia)", dtSend: "Invia allo slot", dtEdit: "Modifica", dtCredit: "Libreria dei dispositivi: midi.guide di Pencil Research e collaboratori, CC BY-SA 4.0.", dtRefused: "Il dispositivo ha rifiutato il modello.", dtEraseConfirm: "Cancellare il modello {n}?", dtBadFile: "Nessun controllo trovato nel file.",
     tuneTitle: "Accordature (Scala)",
     tuneHelp: "Leggi un file Scala .scl e invialo a uno dei quattro slot. Le accordature si salvano con il progetto. Scegline una sul dispositivo (SCL > SCALES, USER) o suonala da qui. ROOT è il grado 0; le mappe .kbm non vengono usate.",
     tuneLoad: "Carica .scl",
@@ -4059,6 +4393,7 @@ const TEXT = {
     demosTwice: "Wähle jeden Slot nur einmal",
     demosSkip: "Weglassen",
     mrTitle: "MIDI aufnehmen", mrHelp: "Nimm auf, was das FM-1 spielt, als MIDI-Datei für eine DAW: jede Spur des FM-1 auf einer eigenen Spur, Generatoren und Zufallsschritte so, wie sie zu hören waren. Stelle am FM-1 MENU > NOTES OUT auf ALL und CLOCK OUT auf ON, damit der Clip auf dem Takt beginnt. Drücke Aufnehmen, dann PLAY am FM-1. Stummgeschaltete Spuren werden nicht gesendet.", mrLen: "Länge", mrUntil: "Bis STOP", mrBars: "{n} Takte", mrRec: "Aufnehmen", mrStop: "Stoppen und speichern", mrArmed: "Wartet: drücke PLAY am FM-1", mrRecording: "Aufnahme, Noten: ", mrSaved: "Gespeichert: ", mrNone: "Keine Noten angekommen. Steht NOTES OUT auf ALL?",
+    miTitle: "MIDI-Datei importieren", miHelp: "Hol ein Riff, eine Bassline oder eine Drumspur aus einer DAW in eine Spur: Wähle eine .mid, welche ihrer Spuren und Kanäle, und die Tessera-Spur. Die Noten kommen auf die Schritte der Spur in ihrem DIV: Tonhöhe, Anschlag, Länge (eine Note länger als ein Schritt wird gebunden) und Akkorde bis 4 Noten; Kanal 10 geht auf die Bahnen des Drum-Rasters. Eine Datei länger als ein Pattern geht in den nächsten Bänken weiter. Verloren gehen: Akkordnoten über 4 (die tiefsten 4 bleiben), CC, Pitch Bend, Aftertouch und Programmwechsel, Tempowechsel nach dem ersten, und das Timing von Noten neben dem Schrittraster (sie rücken auf den nächsten Schritt). Es ersetzt das aktuelle Pattern der Spur; speichere danach das Projekt, um es zu behalten.", miPick: ".mid wählen", miGo: "Importieren", miFrom: "Von (eine Spur und ein Kanal der Datei)", miTo: "In Spur", miTrack: "Spur", miDrums: "Drums", miBpm: "Tempo auf {bpm} BPM setzen", miPlan: "{notes} Noten auf {steps} Schritten von T{t} in {div}.", miBanks: "Patterns {a} bis {b}.", miLost: "Verloren: ", miLostNone: "Nichts verloren.", miLostChord: "{n} Akkordnoten über der Grenze", miLostGrid: "{n} Noten neben dem Raster auf den nächsten Schritt gerückt", miLostPast: "{n} Noten nach dem letzten Pattern", miLostLanes: "{n} Drum-Schläge auf einer schon belegten Bahn", miLostCc: "{n} CC-, Pitch-Bend-, Aftertouch- oder Programm-Nachrichten", miLostTempo: "Tempo- oder Taktartwechsel", miLoaded: "{n} Noten gelesen.", miEmpty: "Diese MIDI-Datei enthält keine Noten.", miConfirm: "Das Pattern von T{t} durch die Noten der MIDI-Datei ersetzen?", miStop: "Stoppe zuerst den FM-1: Eine Datei länger als ein Pattern wechselt die Bank, und beim Spielen wartet das bis zum Loop-Ende.", miDone: "In T{t} importiert. Speichere das Projekt, um es zu behalten.",
     pfTitle: "Projektdateien",
     pfHelp: "Speichere das Projekt eines Slots als .tsp-Datei oder lege eine .tsp-Datei in einen Slot: dieselbe Datei, die der Web-Simulator speichert und lädt. Lade sie auf dem FM-1 unter SAVE > PROJECT. Die Wiedergabe stoppt, während der Slot gelesen oder geschrieben wird.",
     pfSave: "Als Datei speichern",
@@ -4252,6 +4587,7 @@ const TEXT = {
     badEngine: "Diese Firmware hat diese Engine nicht: ",
     flashFail: "Schreiben fehlgeschlagen (rc {rc})",
     installer: "Tessera-Installer",
+    otherTM: "Auf diesem FM-1 läuft Tessera MIDI: den Editor von Tessera MIDI öffnen", otherSynth: "Auf diesem FM-1 läuft Tessera, nicht Tessera MIDI: den Editor von Tessera öffnen",
     tabSeq: "Sequencer",
     tabTracks: "Spuren",
     tabSettings: "Einstellungen",
@@ -4268,6 +4604,7 @@ const TEXT = {
     selectTrack: "Auswählen",
     selectedTrack: "Ausgewählt",
     projHelp: "Ein Projekt behält die Sounds und Patterns aller vier Spuren, die Song-Kette, die ausgewählte Spur und die globalen Einstellungen.",
+    dtTitle: "Gerätevorlagen (Tessera MIDI)", dtHelp: "Beschreibe dem FM-1 deine Geräte, wie die Instrumentdefinitionen des OXI One: wähle ein Gerät aus der Bibliothek (oder importiere eine OXI-.oxiindef- oder midi.guide-CSV-Datei), hake bis zu 40 Regler an, kürze die Namen auf 6 Buchstaben, stelle die Drum-Pads ein und sende sie in einen von 8 Plätzen. Am Gerät: FX > PROGRAM, DEVICE.", dtSearch: "Geräte suchen", dtImport: "Datei importieren", dtName: "Name", dtPick: "Regler: {n} von 40 angehakt", dtFilter: "Filtern", dtPads: "Drum-Pads (Note, Kanal; 0 behält die der Spur)", dtSend: "In Platz senden", dtEdit: "Bearbeiten", dtCredit: "Gerätebibliothek: midi.guide von Pencil Research und Mitwirkenden, CC BY-SA 4.0.", dtRefused: "Das Gerät hat die Vorlage abgelehnt.", dtEraseConfirm: "Gerätevorlage {n} löschen?", dtBadFile: "In der Datei wurden keine Regler gefunden.",
     tuneTitle: "Stimmungen (Scala)",
     tuneHelp: "Lies eine Scala-.scl-Datei und sende sie an einen von vier Slots. Die Stimmungen werden mit dem Projekt gespeichert. Wähle eine am Gerät (SCL > SCALES, USER) oder spiele sie von hier. ROOT ist Stufe 0; .kbm-Zuordnungen werden nicht verwendet.",
     tuneLoad: ".scl laden",
@@ -4389,6 +4726,7 @@ const TEXT = {
     demosTwice: "Choisissez chaque emplacement une seule fois",
     demosSkip: "Ignorer",
     mrTitle: "Enregistrement MIDI", mrHelp: "Enregistrez ce que joue le FM-1 dans un fichier MIDI pour une STAN : chaque piste du FM-1 sur sa propre piste, générateurs et pas de probabilité tels qu'ils ont été entendus. Sur le FM-1, réglez MENU > NOTES OUT sur ALL, et CLOCK OUT sur ON pour que le clip commence sur la mesure. Appuyez sur Enregistrer, puis sur PLAY sur le FM-1. Les pistes muettes ne sont pas envoyées.", mrLen: "Durée", mrUntil: "Jusqu'à STOP", mrBars: "{n} mesures", mrRec: "Enregistrer", mrStop: "Arrêter et sauvegarder", mrArmed: "En attente : appuyez sur PLAY sur le FM-1", mrRecording: "Enregistrement, notes : ", mrSaved: "Sauvegardé : ", mrNone: "Aucune note reçue. NOTES OUT est-il sur ALL ?",
+    miTitle: "Importer un fichier MIDI", miHelp: "Amenez un riff, une ligne de basse ou une partie de batterie d'une STAN dans une piste : choisissez un .mid, laquelle de ses pistes et canaux, et la piste de Tessera. Les notes vont sur les pas de la piste selon son DIV : hauteur, vélocité, durée (une note plus longue qu'un pas est liée) et accords jusqu'à 4 notes ; le canal 10 va aux couloirs de la grille de batterie. Un fichier plus long qu'un motif continue dans les banques suivantes. Perdu : les notes d'accord au-delà de 4 (les 4 plus graves restent), CC, pitch bend, aftertouch et changements de programme, les changements de tempo après le premier, et le placement des notes hors de la grille (elles vont au pas le plus proche). Remplace le motif actuel de la piste ; enregistrez ensuite le projet pour le garder.", miPick: "Choisir un .mid", miGo: "Importer", miFrom: "Depuis (une piste et un canal du fichier)", miTo: "Vers la piste", miTrack: "Piste", miDrums: "batterie", miBpm: "Régler le tempo sur {bpm} BPM", miPlan: "{notes} notes sur {steps} pas de T{t} en {div}.", miBanks: "Motifs {a} à {b}.", miLost: "Perdu : ", miLostNone: "Rien de perdu.", miLostChord: "{n} notes d'accord au-delà de la limite", miLostGrid: "{n} notes hors grille déplacées au pas le plus proche", miLostPast: "{n} notes après le dernier motif", miLostLanes: "{n} coups de batterie sur un couloir déjà frappé", miLostCc: "{n} messages CC, pitch bend, aftertouch ou programme", miLostTempo: "changements de tempo ou de mesure", miLoaded: "{n} notes lues.", miEmpty: "Aucune note dans ce fichier MIDI.", miConfirm: "Remplacer le motif de T{t} par les notes du fichier MIDI ?", miStop: "Arrêtez d'abord le FM-1 : un fichier plus long qu'un motif change de banque, et pendant la lecture cela attend la fin de la boucle.", miDone: "Importé dans T{t}. Enregistrez le projet pour le garder.",
     pfTitle: "Fichiers de projet",
     pfHelp: "Enregistrez le projet d'un emplacement dans un fichier .tsp, ou placez un fichier .tsp dans un emplacement : le même fichier que le simulateur web enregistre et charge. Chargez-le sur le FM-1 depuis SAVE > PROJECT. La lecture s'arrête pendant la lecture ou l'écriture de l'emplacement.",
     pfSave: "Enregistrer dans un fichier",
@@ -4582,6 +4920,7 @@ const TEXT = {
     badEngine: "Ce firmware n'a pas ce moteur : ",
     flashFail: "Échec de l'écriture (rc {rc})",
     installer: "Installateur de Tessera",
+    otherTM: "Ce FM-1 fait tourner Tessera MIDI : ouvrir l'éditeur de Tessera MIDI", otherSynth: "Ce FM-1 fait tourner Tessera, pas Tessera MIDI : ouvrir l'éditeur de Tessera",
     tabSeq: "Séquenceur",
     tabTracks: "Pistes",
     tabSettings: "Réglages",
@@ -4598,6 +4937,7 @@ const TEXT = {
     selectTrack: "Sélectionner",
     selectedTrack: "Sélectionnée",
     projHelp: "Un projet garde les sons et motifs des quatre pistes, la chaîne du morceau, la piste sélectionnée et les réglages globaux.",
+    dtTitle: "Modèles d'appareils (Tessera MIDI)", dtHelp: "Décrivez votre matériel au FM-1, comme les définitions d'instrument de l'OXI One : choisissez un appareil dans la bibliothèque (ou importez un .oxiindef d'OXI ou un CSV de midi.guide), cochez jusqu'à 40 de ses contrôles, raccourcissez leurs noms à 6 lettres, réglez les pads de batterie et envoyez-le dans l'un des 8 emplacements. Sur l'appareil : FX > PROGRAM, DEVICE.", dtSearch: "Chercher un appareil", dtImport: "Importer un fichier", dtName: "Nom", dtPick: "Contrôles : {n} sur 40 cochés", dtFilter: "Filtrer", dtPads: "Pads de batterie (note, canal ; 0 garde ceux de la piste)", dtSend: "Envoyer dans l'emplacement", dtEdit: "Modifier", dtCredit: "Bibliothèque d'appareils : midi.guide de Pencil Research et contributeurs, CC BY-SA 4.0.", dtRefused: "L'appareil a refusé le modèle.", dtEraseConfirm: "Effacer le modèle {n} ?", dtBadFile: "Aucun contrôle trouvé dans ce fichier.",
     tuneTitle: "Accordages (Scala)",
     tuneHelp: "Lisez un fichier Scala .scl et envoyez-le dans l'un des quatre emplacements. Les accordages sont enregistrés avec le projet. Choisissez-en un sur l'appareil (SCL > SCALES, USER) ou jouez-le d'ici. ROOT est le degré 0 ; les tables .kbm ne sont pas utilisées.",
     tuneLoad: "Charger .scl",
@@ -4719,6 +5059,7 @@ const TEXT = {
     demosTwice: "Escolha cada slot só uma vez",
     demosSkip: "Deixar de fora",
     mrTitle: "Gravar MIDI", mrHelp: "Grave o que o FM-1 toca como arquivo MIDI para uma DAW: cada faixa do FM-1 na sua própria faixa, geradores e passos de probabilidade como foram ouvidos. No FM-1, coloque MENU > NOTES OUT em ALL, e CLOCK OUT em ON para o clipe começar no compasso. Aperte Gravar e depois PLAY no FM-1. Faixas mudas não são enviadas.", mrLen: "Duração", mrUntil: "Até STOP", mrBars: "{n} compassos", mrRec: "Gravar", mrStop: "Parar e salvar", mrArmed: "Aguardando: aperte PLAY no FM-1", mrRecording: "Gravando, notas: ", mrSaved: "Salvo: ", mrNone: "Nenhuma nota chegou. NOTES OUT está em ALL?",
+    miTitle: "Importar arquivo MIDI", miHelp: "Traga um riff, uma linha de baixo ou uma parte de bateria de uma DAW para uma faixa: escolha um .mid, qual das suas faixas e canais, e a faixa do Tessera. As notas vão para os passos da faixa no seu DIV: altura, velocidade, duração (uma nota mais longa que um passo é ligada) e acordes de até 4 notas; o canal 10 vai para as raias da grade de bateria. Um arquivo mais longo que um padrão continua nos bancos seguintes. Perde-se: notas de acorde acima de 4 (ficam as 4 mais graves), CC, pitch bend, aftertouch e mudanças de programa, mudanças de andamento depois da primeira, e o tempo das notas fora da grade de passos (vão para o passo mais próximo). Substitui o padrão atual da faixa; salve o projeto depois para mantê-lo.", miPick: "Escolher .mid", miGo: "Importar", miFrom: "De (uma faixa e canal do arquivo)", miTo: "Para a faixa", miTrack: "Faixa", miDrums: "bateria", miBpm: "Pôr o andamento em {bpm} BPM", miPlan: "{notes} notas em {steps} passos de T{t} em {div}.", miBanks: "Padrões {a} a {b}.", miLost: "Perde-se: ", miLostNone: "Nada se perde.", miLostChord: "{n} notas de acorde acima do limite", miLostGrid: "{n} notas fora da grade movidas para o passo mais próximo", miLostPast: "{n} notas depois do último padrão", miLostLanes: "{n} batidas de bateria numa raia já tocada", miLostCc: "{n} mensagens de CC, pitch bend, aftertouch ou programa", miLostTempo: "mudanças de andamento ou de compasso", miLoaded: "{n} notas lidas.", miEmpty: "Este arquivo MIDI não tem notas.", miConfirm: "Substituir o padrão de T{t} pelas notas do arquivo MIDI?", miStop: "Pare o FM-1 primeiro: um arquivo mais longo que um padrão troca de banco, e tocando isso espera o fim do loop.", miDone: "Importado em T{t}. Salve o projeto para mantê-lo.",
     pfTitle: "Arquivos de projeto",
     pfHelp: "Salve o projeto de um slot como arquivo .tsp, ou coloque um arquivo .tsp em um slot: o mesmo arquivo que o simulador web salva e carrega. Carregue-o no FM-1 em SAVE > PROJECT. A reprodução para enquanto o slot é lido ou gravado.",
     pfSave: "Salvar como arquivo",
@@ -4912,6 +5253,7 @@ const TEXT = {
     badEngine: "Este firmware não tem esse motor: ",
     flashFail: "Falha na gravação (rc {rc})",
     installer: "Instalador do Tessera",
+    otherTM: "Este FM-1 roda o Tessera MIDI: abra o editor do Tessera MIDI", otherSynth: "Este FM-1 roda o Tessera, não o Tessera MIDI: abra o editor do Tessera",
     tabSeq: "Sequenciador",
     tabTracks: "Faixas",
     tabSettings: "Ajustes",
@@ -4928,6 +5270,7 @@ const TEXT = {
     selectTrack: "Selecionar",
     selectedTrack: "Selecionada",
     projHelp: "Um projeto guarda os sons e padrões das quatro faixas, a cadeia da música, a faixa selecionada e os ajustes globais.",
+    dtTitle: "Modelos de aparelho (Tessera MIDI)", dtHelp: "Descreva seu equipamento ao FM-1, como as definições de instrumento do OXI One: escolha um aparelho na biblioteca (ou importe um .oxiindef do OXI ou um CSV do midi.guide), marque até 40 de seus controles, encurte os nomes para 6 letras, ajuste os pads de bateria e envie para um de 8 slots. No aparelho: FX > PROGRAM, DEVICE.", dtSearch: "Buscar aparelhos", dtImport: "Importar arquivo", dtName: "Nome", dtPick: "Controles: {n} de 40 marcados", dtFilter: "Filtrar", dtPads: "Pads de bateria (nota, canal; 0 mantém os da trilha)", dtSend: "Enviar para o slot", dtEdit: "Editar", dtCredit: "Biblioteca de aparelhos: midi.guide da Pencil Research e colaboradores, CC BY-SA 4.0.", dtRefused: "O aparelho recusou o modelo.", dtEraseConfirm: "Apagar o modelo {n}?", dtBadFile: "Nenhum controle encontrado nesse arquivo.",
     tuneTitle: "Afinações (Scala)",
     tuneHelp: "Leia um arquivo Scala .scl e envie-o para um de quatro slots. As afinações são salvas com o projeto. Escolha uma no aparelho (SCL > SCALES, USER) ou toque daqui. ROOT é o grau 0; mapas .kbm não são usados.",
     tuneLoad: "Carregar .scl",
@@ -5049,6 +5392,7 @@ const TEXT = {
     demosTwice: "각 슬롯은 한 번만 고르세요",
     demosSkip: "빼기",
     mrTitle: "MIDI 녹음", mrHelp: "FM-1이 연주하는 것을 DAW용 MIDI 파일로 녹음합니다. FM-1의 각 트랙은 따로, 제너레이터와 확률 스텝은 들린 그대로 담깁니다. FM-1에서 MENU > NOTES OUT을 ALL로, 클립이 마디에서 시작하도록 CLOCK OUT을 ON으로 두세요. 녹음을 누른 다음 FM-1의 PLAY를 누르세요. 뮤트한 트랙은 보내지 않습니다.", mrLen: "길이", mrUntil: "STOP까지", mrBars: "{n}마디", mrRec: "녹음", mrStop: "멈추고 저장", mrArmed: "대기 중: FM-1의 PLAY를 누르세요", mrRecording: "녹음 중, 노트: ", mrSaved: "저장했습니다: ", mrNone: "노트가 들어오지 않았습니다. NOTES OUT이 ALL인가요?",
+    miTitle: "MIDI 파일 가져오기", miHelp: "DAW의 리프, 베이스라인, 드럼 파트를 한 트랙으로 가져옵니다. .mid 파일과 그 안의 트랙·채널, 그리고 Tessera 트랙을 고르세요. 노트는 트랙의 DIV에 맞춰 스텝에 들어갑니다: 음높이, 벨로시티, 길이(한 스텝보다 긴 노트는 타이로 이어짐), 최대 4음 코드. 채널 10은 드럼 그리드의 레인으로 갑니다. 한 패턴보다 긴 파일은 다음 뱅크로 이어집니다. 잃는 것: 4음을 넘는 코드 노트(낮은 4음만 남음), CC, 피치 벤드, 애프터터치, 프로그램 체인지, 첫 템포 이후의 템포 변화, 스텝 그리드를 벗어난 노트의 타이밍(가장 가까운 스텝으로 옮겨짐). 트랙의 현재 패턴을 바꿉니다. 남기려면 나중에 프로젝트를 저장하세요.", miPick: ".mid 선택", miGo: "가져오기", miFrom: "원본(파일의 트랙과 채널)", miTo: "대상 트랙", miTrack: "트랙", miDrums: "드럼", miBpm: "템포를 {bpm} BPM으로", miPlan: "노트 {notes}개를 T{t}의 {steps}스텝에 {div}로.", miBanks: "패턴 {a}~{b}.", miLost: "잃는 것: ", miLostNone: "잃는 것 없음.", miLostChord: "한도를 넘는 코드 노트 {n}개", miLostGrid: "그리드를 벗어나 가장 가까운 스텝으로 옮긴 노트 {n}개", miLostPast: "마지막 패턴을 넘는 노트 {n}개", miLostLanes: "이미 친 레인의 드럼 히트 {n}개", miLostCc: "CC·피치 벤드·애프터터치·프로그램 메시지 {n}개", miLostTempo: "템포 또는 박자 변화", miLoaded: "노트 {n}개를 읽었습니다.", miEmpty: "이 MIDI 파일에는 노트가 없습니다.", miConfirm: "T{t}의 패턴을 MIDI 파일의 노트로 바꿀까요?", miStop: "먼저 FM-1을 멈추세요: 한 패턴보다 긴 파일은 뱅크를 바꾸는데, 재생 중에는 루프 끝까지 기다립니다.", miDone: "T{t}에 가져왔습니다. 남기려면 프로젝트를 저장하세요.",
     pfTitle: "프로젝트 파일",
     pfHelp: "슬롯의 프로젝트를 .tsp 파일로 저장하거나 .tsp 파일을 슬롯에 넣으세요. 웹 시뮬레이터가 저장하고 불러오는 것과 같은 파일입니다. FM-1에서는 SAVE > PROJECT에서 불러오세요. 슬롯을 읽거나 쓰는 동안 재생이 멈춥니다.",
     pfSave: "파일로 저장",
@@ -5242,6 +5586,7 @@ const TEXT = {
     badEngine: "이 펌웨어에는 그런 엔진이 없습니다: ",
     flashFail: "쓰기 실패(rc {rc})",
     installer: "Tessera 설치 프로그램",
+    otherTM: "이 FM-1은 Tessera MIDI입니다: Tessera MIDI 에디터 열기", otherSynth: "이 FM-1은 Tessera MIDI가 아닌 Tessera입니다: Tessera 에디터 열기",
     tabSeq: "시퀀서",
     tabTracks: "트랙",
     tabSettings: "설정",
@@ -5258,6 +5603,7 @@ const TEXT = {
     selectTrack: "선택",
     selectedTrack: "선택됨",
     projHelp: "프로젝트는 네 트랙의 사운드와 패턴, 송 체인, 선택한 트랙, 전역 설정을 담습니다.",
+    dtTitle: "장비 템플릿 (Tessera MIDI)", dtHelp: "OXI One의 악기 정의처럼 FM-1에 장비를 알려 줍니다: 라이브러리에서 장비를 고르고(또는 OXI .oxiindef나 midi.guide CSV 파일을 가져오고), 컨트롤을 최대 40개 체크하고, 이름을 6글자로 줄이고, 드럼 패드를 정한 뒤 8개 슬롯 중 하나로 보냅니다. 장비에서: FX > PROGRAM, DEVICE.", dtSearch: "장비 검색", dtImport: "파일 가져오기", dtName: "이름", dtPick: "컨트롤: 40개 중 {n}개 체크", dtFilter: "필터", dtPads: "드럼 패드(노트, 채널; 0이면 레인 값 유지)", dtSend: "슬롯으로 보내기", dtEdit: "편집", dtCredit: "장비 라이브러리: Pencil Research와 기여자들의 midi.guide, CC BY-SA 4.0.", dtRefused: "장비가 템플릿을 거부했습니다.", dtEraseConfirm: "장비 템플릿 {n}을(를) 지울까요?", dtBadFile: "파일에서 컨트롤을 찾지 못했습니다.",
     tuneTitle: "조율(Scala)",
     tuneHelp: "Scala .scl 파일을 읽어 네 슬롯 중 하나로 보내세요. 조율은 프로젝트와 함께 저장됩니다. 기기에서 고르거나(SCL > SCALES, USER) 여기서 연주하세요. ROOT는 0도이며 .kbm 매핑은 쓰지 않습니다.",
     tuneLoad: ".scl 불러오기",
@@ -5369,6 +5715,7 @@ function applyLang() {
   setLabel($("connect"), t(dev ? "disconnect" : "connect"));
   if (lastKey) $("status").textContent = t(lastKey) + lastArg;
   $("libq").placeholder = t("libSearch");
+  $("dt-search").placeholder = t("dtSearch"); $("dt-filter").placeholder = t("dtFilter");
   $("libq").setAttribute("aria-label", t("libSearch"));
   $("libeng").setAttribute("aria-label", t("engine"));
   $("libtag").setAttribute("aria-label", t("tags"));
@@ -5379,6 +5726,7 @@ function applyLang() {
   renderPreferences(true);
   renderPanels();
   renderMidiRec();
+  renderMidiImp();
 }
 $("lang").addEventListener("change", () => {
   lang = $("lang").value;
@@ -5424,6 +5772,9 @@ function renderPanels() {
   }
   $("browser").hidden = tm;
   $("health").hidden = tm;                                            /* (its audio counters: command 72, not in TM) */
+  $("demos-panel").hidden = tm;                                       /* (the demos are the synth's sounds) */
+  const st = $("tab-sound"), sk = tm ? "track" : "sound";             /* (TM: the track's MIDI pages, not a sound) */
+  if (st.dataset.t !== sk) { st.dataset.t = sk; setLabel(st, t(sk)); }
   const ready = !!dev && !!dev.dump;
   let hint = "";
   for (const p of document.querySelectorAll(".panel")) {
@@ -5521,6 +5872,18 @@ const LAYOUT = (pe0) => [
    (TX_*, scope 2..: editor.c ed_tx). The drum lanes are the lane picked on the device (tessera.dl_sel); DEVICES,
    MONITOR, LOOPBACK and MENU's clock and CC settings have no id: set on the FM-1 */
 function isTM() { return !!(dev && dev.info && dev.info.tx); }
+/* a Tessera MIDI unit in the Synth editor, or a Synth one in Tessera MIDI's: a link to the right one, when the site has
+   it (Tessera MIDI's editor goes with its channel: publish_midi.py) */
+async function showOtherEditor(info) {
+  const el = $("other-editor"), href = otherEditor(location.pathname, info);
+  el.hidden = true;
+  if (!href) return;
+  try { if (!(await fetch(href, { method: "HEAD", cache: "no-store" })).ok) return; } catch (e) { return; }
+  if (!dev || dev.info !== info) return;                              /* (disconnected meanwhile) */
+  const a = el.firstElementChild;
+  a.href = href; a.dataset.t = info.tx ? "otherTM" : "otherSynth"; a.textContent = t(a.dataset.t);
+  el.hidden = false;
+}
 const tx = (x) => [2 + (x >> 7), x & 127];
 const TM_TX_USED = () => LAYOUT_TM(true).flatMap((g) => (g.pages || []).flatMap((pg) => pg[2])).filter((id) => Array.isArray(id));
 const LAYOUT_TM = (all = false) => [
@@ -5612,6 +5975,7 @@ async function connect() {
     connectedDevice = dev;
     setLabel($("connect"), t("disconnect"));
     renderMidiRec();
+    renderMidiImp();
     await load(connectedDevice);
   } catch (e) {
     console.error(e);
@@ -5634,6 +5998,7 @@ function disconnect(reasonKey = "disconnected") {
   midiRecSave();                                     /* (what was recorded before the FM-1 went is kept) */
   dev = null;
   renderMidiRec();
+  renderMidiImp();
   resetBusy();
   needReload = false;
   renderPanels();
@@ -5645,6 +6010,7 @@ function disconnect(reasonKey = "disconnected") {
   renderPreferences(true);
   renderEdit();
   $("version").textContent = "";
+  $("other-editor").hidden = true;
   setLabel($("connect"), t("connect"));
   sayK(reasonKey);
 }
@@ -5688,6 +6054,7 @@ async function load(d) {
     /* the first frame after opening the port can be lost: a few tries */
     d.info = parse[CMD.INFO](await sessionRequest(d, req.info(), { timeout: 500, retries: 3 }));
     $("version").textContent = d.info.version;
+    showOtherEditor(d.info);
     const total = d.info.pcount + d.info.gcount;
     for (let i = 0; i < d.info.pcount; i++) { sayK("reading", `${i + 1}/${total}`); d.pdesc[i] = await getDescOrNull(0, i, d); }
     for (let i = 0; i < d.info.gcount; i++) { sayK("reading", `${d.info.pcount + i + 1}/${total}`); d.gdesc[i] = await getDescOrNull(1, i, d); }
@@ -5720,6 +6087,7 @@ async function load(d) {
     buildUI();
     renderPanels();
     await readTunings(d);
+    await readTemplates(d);
     await loadSteps(d);
     if (d.info.ntrk) await readMixer(d);
     await readTx(d);
@@ -5925,7 +6293,7 @@ function visible(d) { return d && d.max > d.min && !!d.label && d.label !== "-";
    firmware's words file (the screen reader's, firmware/words.tsv: web/make_site.py names the file here; without it,
    as when the page is opened from the repository, the labels stay as they are) and EDITOR_WORDS below. A slider
    also says its value as the page shows it (aria-valuetext: "-4.0 dB", not "80"). */
-const WORDS_FILE = "0fd08830ea.json";
+const WORDS_FILE = "44fc9f4f37.json";
 const EDITOR_WORDS = [["R#", "rate #"], ["L#", "level #"], ["PR#", "pitch rate #"], ["PL#", "pitch level #"],
   ["BP", "break point"], ["LD", "left depth"], ["RD", "right depth"], ["LC", "left curve"], ["RC", "right curve"],
   ["RS", "rate scaling"], ["AMS", "amp mod sensitivity"], ["KVS", "key velocity sensitivity"], ["OL", "output level"],
@@ -6429,6 +6797,102 @@ $("tunefile").addEventListener("change", () => {
     $("tunestatus").textContent = `USR${slot + 1}: ${tu.name}, ${tu.count} ${t("tuneNotes")}` + (tu.folded ? ` (${t("tuneFolded")})` : "");
   });
 });
+/* Tessera MIDI's device templates (firmware tpl.c, command 77): the device's 8, listed here; a new one built from the
+   device library (midi_guide.json: tools/gen_midi_guide.py from midi.guide, CC BY-SA 4.0) or a file (an OXI .oxiindef,
+   a midi.guide CSV or .triggers.csv), its controls ticked (up to 40) and named in 6 letters, its 12 drum pads set */
+let tplLib = null, tplDraft = null;
+async function tplLibrary() {
+  if (!tplLib) {
+    const r = await fetch("midi_guide.json");
+    if (!r.ok) throw new Error("midi_guide.json: " + r.status);
+    tplLib = await r.json();
+    $("dt-devs").replaceChildren(...tplLib.devices.map((d) => el("option", { value: `${d.m} ${d.d}` })));
+  }
+  return tplLib;
+}
+async function readTemplates(d = dev) {
+  assertSession(d);
+  d.tpls = null;
+  if (d.info.tpl) {
+    const r = parse[CMD.TEMPLATE](await sessionRequest(d, req.tpl(0)));
+    if (!r.rc) d.tpls = r;
+  }
+  renderTemplates();
+}
+function renderTemplates() {
+  const tp = dev?.tpls;
+  $("devtpl").hidden = !tp;
+  if (!tp) return;
+  $("dtrows").replaceChildren(...tp.list.flatMap((x) => [
+    el("span", { text: `D${x.slot + 1}` }),
+    el("span", { class: x.used ? "" : "dim", text: x.used ? `${x.name} · ${x.n}` : t("empty") }),
+    el("button", { disabled: !x.used, onclick: () => op(async () => {
+      const r = parse[CMD.TEMPLATE](await rq(req.tpl(1, x.slot)));
+      if (r.rc) throw new Error(t("dtRefused"));
+      tplEdit({ name: r.name, pads: r.pads, params: r.params.map((p) => ({ ...p, full: `${TPL_TYPES[p.type]} ${p.num}`, on: true })) }, x.slot);
+    }) }, t("dtEdit")),
+    el("button", { ic: "symbol_trash", disabled: !x.used, onclick: () => op(async () => {
+      if (!confirm(t("dtEraseConfirm").replace("{n}", x.slot + 1))) return;
+      if (parse[CMD.TEMPLATE](await rq(req.tpl(3, x.slot))).rc) throw new Error(t("dtRefused"));
+      await readTemplates();
+    }) }, t("erase"))]));
+  $("dt-slot").replaceChildren(...tp.list.map((x) => el("option", { value: x.slot, text: `D${x.slot + 1}${x.used ? " " + x.name : ""}` })));
+}
+/* a draft into the editor: { name, pads (12 x { note, ch, label? }), params [{ full, name, type, num, on }] } */
+function tplEdit(dr, slot) {
+  tplDraft = dr;
+  while (dr.pads.length < 12) dr.pads.push({ note: 0, ch: 0 });
+  $("dt-edit").hidden = false;
+  $("dt-name").value = dr.name;
+  if (slot != null) $("dt-slot").value = slot;
+  $("dt-filter").value = "";
+  tplRenderParams();
+  const pads = $("dt-pads"), num = (v, max, set) => el("input", { type: "number", min: 0, max, value: v, style: "width:4.5em",
+    onchange: (e) => set(Math.max(0, Math.min(max, e.target.value | 0))) });
+  pads.replaceChildren(...dr.pads.flatMap((p, i) => [
+    el("span", { title: p.label || "", text: (i < 8 ? `L${i + 1}` : `X${i - 7}`) + (p.label ? " " + (p.label.length > 12 ? p.label.slice(0, 8) + "…" + p.label.slice(-3) : p.label) : "") }),
+    num(p.note, 127, (v) => { p.note = v; }), num(p.ch, 16, (v) => { p.ch = v; })]));
+  $("dt-status").textContent = "";
+}
+function tplRenderParams() {
+  const dr = tplDraft, f = $("dt-filter").value.trim().toLowerCase(), box = $("dt-params"), n = dr.params.filter((p) => p.on).length;
+  $("dt-count").textContent = t("dtPick").replace("{n}", n);
+  box.replaceChildren(...dr.params.filter((p) => !f || p.full.toLowerCase().includes(f) || p.name.toLowerCase().includes(f)).flatMap((p) => [
+    el("input", { type: "checkbox", checked: p.on, disabled: !p.on && n >= 40, "aria-label": p.full,
+      onchange: (e) => { p.on = e.target.checked; tplRenderParams(); } }),
+    el("input", { value: p.name, maxlength: 6, size: 7, spellcheck: "false", "aria-label": p.full,
+      onchange: (e) => { p.name = tplName(e.target.value, 6) || p.name; e.target.value = p.name; } }),
+    el("span", { text: p.full }),
+    el("span", { class: "dim", text: `${TPL_TYPES[p.type]} ${p.num}` })]));
+}
+$("dt-search").addEventListener("focus", () => op(tplLibrary));
+$("dt-search").addEventListener("change", () => op(async () => {
+  const lib = await tplLibrary(), q = $("dt-search").value.trim().toLowerCase();
+  const d = lib.devices.find((x) => `${x.m} ${x.d}`.toLowerCase() === q) || lib.devices.find((x) => `${x.m} ${x.d}`.toLowerCase().includes(q));
+  if (d) tplEdit(tplFromDevice(d));
+}));
+$("dt-filter").addEventListener("input", () => tplDraft && tplRenderParams());
+$("dt-import").addEventListener("click", () => $("dt-file").click());
+$("dt-file").addEventListener("change", () => {
+  const file = $("dt-file").files[0]; $("dt-file").value = "";
+  if (!file) return;
+  op(async () => {
+    if (file.size > 1 << 20) throw new Error(t("dtBadFile"));
+    const text = await file.text();
+    try { tplEdit(tplFromFile(file.name, text, tplDraft)); } catch (e) { throw new Error(e.key ? t(e.key) : e.message); }
+  });
+});
+$("dt-send").addEventListener("click", () => op(async () => {
+  const dr = tplDraft, slot = +$("dt-slot").value;
+  if (!dr || !dev?.tpls) return;
+  const name = tplName($("dt-name").value, 8) || "DEVICE";
+  const tp = { name, pads: dr.pads.map((p) => ({ note: p.note | 0, ch: p.ch | 0 })), params: dr.params.filter((p) => p.on).slice(0, 40) };
+  const r = parse[CMD.TEMPLATE](await rq(req.tplPut(slot, tp)));
+  if (r.rc) throw new Error(t("dtRefused"));
+  await readTemplates();
+  $("dt-slot").value = slot;
+  $("dt-status").textContent = `D${slot + 1}: ${name}, ${tp.params.length}`;
+}));
 const backupModule = () => import("./fm1backup.js");
 const backupProgress = (done, total) => sayK("backupWorking", `${Math.round(done / Math.max(1, total) * 100)}%`);
 async function saveBackup(d) {
@@ -7905,6 +8369,110 @@ $("mr-rec").addEventListener("click", () => {
 });
 $("mr-stop").addEventListener("click", () => midiRecSave());
 renderMidiRec();
+/* IMPORT MIDI FILE (readSmf, smfToSteps): one track and channel of a .mid onto one track's steps, in the track's DIV;
+   a file longer than a pattern goes on into the next banks. Written with TRACK_STEP (STEP_SET on a one-track FM-1)
+   and the pattern's LEN, so the project saves it as it saves any steps. */
+var midiImp = null;   /* {file, smf, sources} (var: the language switch renders the panel before this line runs) */
+const miSay = (s) => { $("mi-sum").textContent = s; };
+const miTracks = () => (hasTracks() ? dev.info.ntrk : 1);
+function renderMidiImp() {
+  const m = midiImp;
+  $("mi-pick").disabled = false;
+  for (const id of ["mi-src", "mi-trk", "mi-drum-l", "mi-bpm-l"]) $(id).hidden = !m;
+  $("mi-go").disabled = !m || !dev;
+  if (!m) return;
+  const src = $("mi-src"), v = src.value;
+  src.replaceChildren(...m.sources.map((s, i) => el("option", { value: String(i),
+    text: `${s.name || t("miTrack") + " " + (s.track + 1)} · CH ${s.ch + 1}${s.drum ? " (" + t("miDrums") + ")" : ""} · ${s.notes}` })));
+  src.value = v && +v < m.sources.length ? v : "0";
+  src.setAttribute("aria-label", t("miFrom"));
+  const trk = $("mi-trk"), tv = trk.value, n = dev ? miTracks() : 1;
+  trk.replaceChildren(...Array.from({ length: n }, (_, i) => el("option", { value: String(i), text: "T" + (i + 1) })));
+  trk.value = tv && +tv < n ? tv : String(dev && hasTracks() ? dev.sel || 0 : 0);
+  trk.setAttribute("aria-label", t("miTo"));
+  $("mi-bpm-l").hidden = !m.smf.tempos.length;
+  if (m.smf.tempos.length) $("mi-bpm-t").textContent = t("miBpm").replace("{bpm}", String(Math.round(m.smf.tempos[0][1])));
+}
+/* what an import would write now: the track's DIV and current bank read from the device */
+async function midiImpPlan() {
+  const m = midiImp, s = m.sources[+$("mi-src").value || 0], tracks = hasTracks();
+  const tr = Math.min(+$("mi-trk").value || 0, miTracks() - 1), iDiv = pSlen() + 1, d = dev.pdesc[iDiv];
+  let div = "1/16";
+  if (d && d.label === "DIV" && d.names && d.names.length) {
+    const v = tracks ? parse[CMD.TRACK_PARAM](await rq(req.trackParam(tr, iDiv))).value : dev.dump.p[iDiv];
+    div = d.names[v - d.min] || div;
+  }
+  let bank = 0, banks = 1;
+  if (dev.info.patterns && tracks) { const p = parse[CMD.PATTERN](await rq(req.pattern(tr))); bank = p.active; banks = p.count - p.active; }
+  const r = smfToSteps(m.smf, s, { stepBeats: DIV_BEATS[div] || 0.25, nstep: dev.info.nstep, banks, drums: $("mi-drum").checked });
+  return { ...r, tr, bank, div };
+}
+function miSummary(p) {
+  const L = p.lost, lost = [], cc = L.cc + L.bend + L.at + L.prog;
+  if (L.chord) lost.push(t("miLostChord").replace("{n}", L.chord));
+  if (L.offGrid) lost.push(t("miLostGrid").replace("{n}", L.offGrid));
+  if (L.past) lost.push(t("miLostPast").replace("{n}", L.past));
+  if (L.lanes) lost.push(t("miLostLanes").replace("{n}", L.lanes));
+  if (cc) lost.push(t("miLostCc").replace("{n}", cc));
+  if (L.tempo || L.sig) lost.push(t("miLostTempo"));
+  const steps = p.lens.reduce((a, b) => a + b, 0);
+  const pats = p.lens.length > 1 ? " " + t("miBanks").replace("{a}", p.bank + 1).replace("{b}", p.bank + p.lens.length) : "";
+  return t("miPlan").replace("{notes}", p.written).replace("{steps}", steps).replace("{t}", p.tr + 1).replace("{div}", p.div) + pats + " "
+    + (lost.length ? t("miLost") + lost.join("; ") + "." : t("miLostNone"));
+}
+const midiImpPreview = () => {
+  if (!midiImp) return;
+  if (!dev) { miSay(t("miLoaded").replace("{n}", midiImp.sources.reduce((a, s) => a + s.notes, 0)) + " " + t("needDevice")); return; }
+  op(async () => miSay(miSummary(await midiImpPlan())));
+};
+$("mi-pick").addEventListener("click", () => $("mi-file").click());
+$("mi-file").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const smf = readSmf(new Uint8Array(await file.arrayBuffer())), sources = smfSources(smf);
+    if (!sources.length) throw new Error(t("miEmpty"));
+    midiImp = { file: file.name, smf, sources };
+    $("mi-src").value = "";
+    renderMidiImp();
+    $("mi-drum").checked = sources[0].drum;
+    midiImpPreview();
+  } catch (err) { midiImp = null; renderMidiImp(); miSay(err.message); }
+});
+$("mi-src").addEventListener("change", () => { $("mi-drum").checked = !!midiImp?.sources[+$("mi-src").value]?.drum; midiImpPreview(); });
+$("mi-trk").addEventListener("change", midiImpPreview);
+$("mi-drum").addEventListener("change", midiImpPreview);
+$("mi-go").addEventListener("click", () => op(async () => {
+  if (!midiImp) return;
+  if (!dev.editOn) { miSay(t("readOnly")); return; }
+  const p = await midiImpPlan(), n = dev.info.nstep, tracks = hasTracks();
+  if (!p.written) { miSay(t("miEmpty")); return; }
+  if (!confirm(t("miConfirm").replace("{t}", p.tr + 1) + "\n\n" + miSummary(p))) return;
+  const extra = dev.info.chance ? { chance: 100 } : {}, many = p.lens.length > 1;
+  for (let k = 0; k < p.lens.length; k++) {
+    if (many) {                                        /* (the next bank: stopped, it switches at once; playing, it would queue) */
+      const r = parse[CMD.PATTERN](await rq(req.pattern(p.tr, 1, p.bank + k)));
+      if (r.rc || r.active !== p.bank + k) { if (k) await rq(req.pattern(p.tr, 1, p.bank)); throw new Error(t("miStop")); }
+    }
+    for (let i = 0; i < n; i++) {
+      if (i % 8 === 0) sayK("applying", `T${p.tr + 1} ${k * n + i}/${p.lens.length * n}`);
+      const st = { ...p.steps[k * n + i], ...extra };
+      await rq(tracks ? req.trackStep(p.tr, i, st) : req.stepSet(i, st));
+    }
+    await rq(tracks ? req.trackParam(p.tr, pSlen(), p.lens[k]) : req.set(0, pSlen(), p.lens[k]));
+  }
+  if (many) await rq(req.pattern(p.tr, 1, p.bank));
+  if ($("mi-bpm").checked && p.bpm) {
+    const i = dev.gdesc.findIndex((g) => g && g.label === "BPM");
+    if (i >= 0) await rq(req.set(1, i, Math.round(p.bpm)));
+  }
+  if (!tracks || p.tr === (dev.sel || 0)) { await loadSteps(); dev.dump = await getDump(); $("steptables").dataset.len = ""; refreshAll(); }
+  else if (dev.info.patterns) { dev.pattern = parse[CMD.PATTERN](await rq(req.pattern(dev.sel || 0))); renderPattern(); }
+  sayK("ready");
+  miSay(t("miDone").replace("{t}", p.tr + 1) + " " + miSummary(p));
+}));
+renderMidiImp();
 $("fm6export").addEventListener("click", () => downloadBytes(`${fileSlug(FM6.name(fm6v))}.syx`, FM6.singleSysex(fm6v)));
 $("fm6bankexp").addEventListener("click", () => op(async () => {
   const out = [];
