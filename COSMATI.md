@@ -540,7 +540,8 @@ project saves them.
 
 - **Track outputs:** besides the stereo mix, eight more outputs, TRACK 1 to TRACK 8, after each track's level and before pan
   and the bus effects. **MENU > OUTPUTS** picks **STEREO** or **MONO** pairs. In CLAP, hosts that switch layouts themselves
-  see "Tracks stereo" and "Tracks mono"; VST3 and AU read the setting when loaded.
+  see "Tracks stereo" and "Tracks mono"; VST3 and AU read the setting when loaded. Each output is named after its
+  track, "T1 BASS" (the sound's kind) or the name you gave it; CLAP hosts that read port names follow the changes.
 - **MIDI out:** every track's notes, each on its own channel (GLO > MIDI OUT; by default 1 to 8), so Tessera's generators
   can play other instruments. NOTES OUT starts at ALL in the plugin; MENU can set it to KEYS or OFF. Only notes go out. When
   the DAW stops or bypasses Cosmati, every note it left on gets its note-off. Not every DAW takes MIDI from an instrument.

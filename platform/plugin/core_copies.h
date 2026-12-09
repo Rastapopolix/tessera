@@ -21,7 +21,7 @@ extern "C" {
     X(gen_last) X(note_expr) X(note_tune) X(project_new) X(key) X(tracks_view) X(tracks_do) X(key_words) X(away) X(hover)           \
     X(track_copy) X(track_paste) X(track_swap) X(zone_param) X(zone_type) X(locks) X(locks_load) X(page_knobs) X(dub_form) \
     X(param_word) X(pattern) X(pad) X(pad_get) X(pad_set) X(kit_user) X(lane_at) X(pad_ref_set) X(pad_ref) X(pads_loaded) \
-    X(track_name) X(track_name_set) X(track_rename)
+    X(track_name) X(track_name_set) X(track_rename) X(track_label)
 
 #define TESS_CORE_VT_MEMBER(n) __typeof__(tess_core_##n) *n;
 typedef struct tess_core_vt {
