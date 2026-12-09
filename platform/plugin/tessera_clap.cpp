@@ -482,6 +482,15 @@ struct Tessera : GuiLink
     samples::Data embedded[8][samples::LANES];   // (core_lock: samples 2b, the DAW state's audio, till relink_pads)
     std::atomic<bool> pads_relink{false};
     void relink_pads();
+    /* G15 (Cosmati audit): the track outputs named for what each plays ("T1 PAD", "T4 DRUM", a track's own name), as
+     * tess_core_track_label has them: looked at once a second with the view (the audio thread: label_seen), handed to
+     * the host's thread under label_lock (port_label, read by ap_get) and the host asked to read the names again */
+    char label_seen[8][CLAP_NAME_SIZE] = {};
+    char port_label[8][CLAP_NAME_SIZE] = {};
+    std::mutex label_lock;
+    std::atomic<bool> labels_renamed{false};
+    uint32_t label_views = 0;
+    void labels_check();
     static std::string sample_folder();   // (SETTINGS' sample folder: the setting, else Documents/Cosmati/Samples)
     std::string kit_from;   // (core_lock; samples 2d: the opened .tsp's kit folder, looked in after the sample folder)
     /* samples 2c: a pad is missing when the project names its file (tess_core_pad_ref) but no sample was found for it;
@@ -1080,6 +1089,11 @@ std::string Tessera::track_do(int what, int track)
         int n = (int)core->tracks();
         if (track < 0 || track >= n)
             return "";
+        if (what == Panel::TR_RENAME)   // RENAME...: the screen's NAME for it (the keys type; Enter writes it)
+        {
+            core->track_rename((uint32_t)track);
+            return "";
+        }
         if (what == Panel::TR_UNDO_SAMPLES)   // the track's sound and pads as before its last sample drop
         {
             PadsUndo &u = pads_undo;
@@ -2164,6 +2178,8 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
         {
             t->core->view(&t->shared_view);
             t->rc_take();   // (the controller knobs follow the page)
+            if (++t->label_views >= 30)   // (G15: the track outputs' names, once a second)
+                t->labels_check();
             if (t->tracks_on.load(std::memory_order_relaxed))   // (EXPANDED: TRACKS too)
                 t->core->tracks_view(t->shared_tracks.get(), TESS_TRACKS_W, TESS_TRACKS_H);
             t->view_due = (uint32_t)(t->rate / 30);
@@ -2196,7 +2212,14 @@ bool ap_get(const clap_plugin_t *p, uint32_t index, bool is_input, clap_audio_po
     else if (index == CLOCK_PORT)
         std::strncpy(info->name, "CLOCK", sizeof(info->name));
     else
-        std::snprintf(info->name, sizeof(info->name), "Track %u", index);
+    {   // (G15: "T1 PAD", as the track's sound or name has it; before the first look, "Track 1")
+        Tessera *t = self(p);
+        std::lock_guard<std::mutex> g(t->label_lock);
+        if (index <= 8 && t->port_label[index - 1][0])
+            std::snprintf(info->name, sizeof(info->name), "%s", t->port_label[index - 1]);
+        else
+            std::snprintf(info->name, sizeof(info->name), "Track %u", index);
+    }
     info->flags = index == 0 ? CLAP_AUDIO_PORT_IS_MAIN : 0;
     info->channel_count = mono ? 1 : 2;
     info->port_type = mono ? CLAP_PORT_MONO : CLAP_PORT_STEREO;
@@ -2761,9 +2784,42 @@ const void *p_get_extension(const clap_plugin_t *, const char *id)
 
 // a setting's values read differently now (a track's engine, an FX type, the scale): the host's lists and lanes
 // show the new names ("CUTOFF 2.1kHz", not "ENGINE 1 54")
+// G15: the tracks' labels now (the audio thread, with the view); any changed: handed on, the host's thread told
+void Tessera::labels_check()
+{
+    label_views = 0;
+    bool changed = false;
+    const uint32_t n = core->tracks() < 8 ? core->tracks() : 8;
+    for (uint32_t k = 0; k < n && k < NSTEMS; k++)
+    {
+        char b[CLAP_NAME_SIZE];
+        core->track_label(k, b, sizeof b);
+        if (std::strcmp(b, label_seen[k]))
+            std::memcpy(label_seen[k], b, sizeof b), changed = true;
+    }
+    if (!changed)
+        return;
+    std::unique_lock<std::mutex> g(label_lock, std::try_to_lock);
+    if (!g.owns_lock())
+    {
+        label_seen[0][0] = 0;   // (busy: tried again in a second)
+        return;
+    }
+    std::memcpy(port_label, label_seen, sizeof port_label);
+    if (!labels_renamed.exchange(true) && host->request_callback)
+        host->request_callback(host);   // (p_on_main_thread)
+}
+
 void p_on_main_thread(const clap_plugin_t *p)
 {
     auto *t = self(p);
+    if (t->labels_renamed.exchange(false))   // (G15: the track outputs' names changed: the host reads them again)
+    {
+        auto *hap = static_cast<const clap_host_audio_ports_t *>(t->host->get_extension(t->host, CLAP_EXT_AUDIO_PORTS));
+        if (hap && hap->rescan && (!hap->is_rescan_flag_supported ||
+                                   hap->is_rescan_flag_supported(t->host, CLAP_AUDIO_PORTS_RESCAN_NAMES)))
+            hap->rescan(t->host, CLAP_AUDIO_PORTS_RESCAN_NAMES);
+    }
     if (t->pads_relink.exchange(false))   // (samples 2a: a loaded project's pads, their files found again)
         t->relink_pads();
     if (uint64_t g = t->listen_gen.exchange(0))   // (a note under SPLIT on the LISTEN channel: GENERATE)

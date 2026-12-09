@@ -184,6 +184,18 @@ static void tracks(const char *ppm)
         run(20);
         CHECK(!v.typing && tess_core_track_name(1, nb, sizeof nb) == 6 && !std::strcmp(nb, "BASS 1"),
               "names: typed and OK: T2 BASS 1 (%s, typing %u)", nb, v.typing);
+        tess_core_track_rename(5);   // (Cosmati's RENAME...: T6 selected, NAME open for it, typed, OK)
+        run(10);
+        CHECK(v.typing && tess_core_track() == 5, "names: rename T6: NAME open for T6 (typing %u, T%u)", v.typing,
+              tess_core_track() + 1);
+        for (const char *c = "dub"; *c; c++) tess_core_text((uint32_t)(uint8_t)*c), run(1);
+        tess_core_text(TESS_TEXT_OK);
+        run(20);
+        CHECK(!v.typing && tess_core_track_name(5, nb, sizeof nb) == 3 && !std::strcmp(nb, "DUB"),
+              "names: rename T6, typed and OK: DUB (%s)", nb);
+        tess_core_track_name_set(5, "");
+        tess_core_track_select(1);
+        run(10);
         static uint8_t rec[1u << 16];
         uint32_t len = tess_core_save(rec, sizeof rec);
         tess_core_track_name_set(1, "");
