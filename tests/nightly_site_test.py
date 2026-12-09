@@ -212,5 +212,23 @@ class NightlySite(unittest.TestCase):
             self.assertFalse(med.exists())
             self.assertNotIn("editor-midi", json.dumps(json.loads((site / "firmware/release.json").read_text())))
 
+    def test_midi_manual_editor(self):
+        """the Tessera MIDI manual's EDITOR leads to Tessera MIDI's editor while the site has it; the Synth pages keep
+        the release's"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dual = package(root / "release.fwsc", "FM-1_83773022", 1)
+            single = package(root / "single.fwsc", "FM-1_83773022", 2)
+            tm = package(root / "tm.fwsc", "FM-1_833", 3)
+            tm1 = package(root / "tm-1core.fwsc", "FM-1_833", 4)
+            site = root / "site"
+            main(dual, single, "3.7.7", site)
+            midi, manual = site / "midi/index.html", site / "manual/index.html"
+            self.assertIn('href="../webapp/editor/">EDITOR', midi.read_text(encoding="utf-8"))
+            publish_midi(site, str(tm), str(tm1), "3.7.7-tm19", "abcdef1" * 5 + "abcde", "2026-12-07T19:00:00Z")
+            main(dual, single, "3.7.7", site)                         # (the next release's site keeps the channel)
+            self.assertIn('href="../webapp/editor-midi/">EDITOR', midi.read_text(encoding="utf-8"))
+            self.assertIn('href="../webapp/editor/">EDITOR', manual.read_text(encoding="utf-8"))
+
 if __name__ == "__main__":
     unittest.main()

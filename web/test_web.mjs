@@ -37,7 +37,7 @@ const E = vm.runInNewContext(proto + `
 ;({ frame, unframe, parse, req, Link, parseWav, resample, normalize, takeSample, autoTrim, zoomView, rootFromName, buildSlot, makeMockDevice, CMD, SMP,
    UP, bank, nativeBank, capturePatch, auditionPatch, startWatch, libraryFile, readLibraryFile, paramKeys, patternFromSteps, stepsFromPattern, upName,
    mixer, parseNotes, parseHits, hitsText, gridFromSteps, LANE_NOTE, LANE_OF, readDevicePreferences, devicePresetRows, engineOrder, ENGINE_ORDER, aliasOf, fmtValue, FM6,
-   FM4, fromDigital, nativeImportTargets, scaleRows, SCALE_INFO, parseScala, tuneName, tuneValid, TUNE, tplShort, tplName, tplFromGuide, tplFromFile, tplFromDevice, STATS, statsFields, findDevicePorts, probeFm1, writesDevice, MidiRec, smfBytes, readSmf, smfSources, smfToSteps })`,
+   FM4, fromDigital, nativeImportTargets, scaleRows, SCALE_INFO, parseScala, tuneName, tuneValid, TUNE, tplShort, tplName, tplFromGuide, tplFromFile, tplFromDevice, STATS, statsFields, findDevicePorts, probeFm1, writesDevice, otherEditor, MidiRec, smfBytes, readSmf, smfSources, smfToSteps })`,
 { setTimeout, clearTimeout, setInterval, clearInterval, console, Date: TestDate });
 
 {
@@ -132,6 +132,18 @@ await nativeTests();
 
 /* Tessera MIDI (?mock=tm): INFO's tag 0x58 and its TX settings by scope 2.. (editor.c ed_tx, tests/tm_editor_test.c);
    no FM6 or native pools; the synth mock answers no scope 2 */
+/* the site's other editor for the connected unit (otherEditor): Tessera MIDI in the Synth or beta editor, the Synth
+   build in Tessera MIDI's; nothing for the right one or an editor off the site */
+{
+  const tm = { tx: { count: 246 } }, syn = { version: "TESSERA 3.7.7" };
+  ok(E.otherEditor("/tessera/webapp/editor/", tm) === "../editor-midi/" && E.otherEditor("/tessera/webapp/editor/index.html", tm) === "../editor-midi/"
+     && E.otherEditor("/tessera/webapp/editor-beta/", tm) === "../editor-midi/", "other editor: Tessera MIDI in the Synth or beta editor -> editor-midi/");
+  ok(E.otherEditor("/tessera/webapp/editor-midi/", syn) === "../editor/", "other editor: a Synth unit in Tessera MIDI's -> editor/");
+  ok(E.otherEditor("/tessera/webapp/editor/", syn) === null && E.otherEditor("/tessera/webapp/editor-midi/", tm) === null
+     && E.otherEditor("/C:/src/tessera/web/editor.html", tm) === null && E.otherEditor("/tessera/webapp/synth-editor/", tm) === null
+     && E.otherEditor("/tessera/webapp/editor/", null) === null, "other editor: none in the right editor, a local file or the synth-only editor");
+  ok(/showOtherEditor\(d\.info\)/.test(html) && /id="other-editor"/.test(html), "other editor: offered after INFO on connect");
+}
 async function editorTessMidi() {
   const m = E.makeMockDevice({ auto: false, tm: true }), inp = [...m.access.inputs.values()][0], out = [...m.access.outputs.values()][0];
   const link = new E.Link((d) => out.send(d), { timeout: 500 }); inp.onmidimessage = (e) => link.receive(e.data);
@@ -2043,7 +2055,9 @@ async function installerBuilds() {
       nightly:{version:"next-abcdef0",product:"FM-1_900",commit:"abcdef0123456789abcdef0123456789abcdef0123",builtAt:"2026-10-11T02:00:00Z",
         pkg:{dual:"melodee-nightly.fwsc",single:"melodee-nightly-1core.fwsc"}},
       synth:{version:"synth-1234567",product:"FM-1_900",branch:"synth-only",commit:"1234567890abcdef1234567890abcdef12345678",
-        builtAt:"2026-10-12T08:00:00Z",pkg:{dual:"melodee-synth.fwsc",single:"melodee-synth-1core.fwsc"},editor:"../synth-editor/"}}));
+        builtAt:"2026-10-12T08:00:00Z",pkg:{dual:"melodee-synth.fwsc",single:"melodee-synth-1core.fwsc"},editor:"../synth-editor/"},
+      midi:{version:"1.0.2-tm3",product:"FM-1_91002",branch:"develop",commit:"0123456789abcdef0123456789abcdef01234567",
+        builtAt:"2026-12-09T04:00:00Z",pkg:{dual:"tessera-midi.fwsc",single:"tessera-midi-1core.fwsc"},editor:"../editor-midi/"}}));
   const ALL = ["dual", "single", "beta-dual", "beta-single", "nightly-dual", "nightly-single", "synth-dual", "synth-single"];
   const fetched = [], installed = [], elements = new Map();
   const element = (id) => {
@@ -2118,6 +2132,16 @@ async function installerBuilds() {
   await element("build-dual").listeners.change();
   await element("go").listeners.click();
   ok(installed.at(-1)[1] === "FM-1_91002" && fetched.length === 8, "installer: returning from synth only restores the release without refetching");
+  /* the editor link under the install follows the chosen build: Tessera MIDI's goes to its own editor */
+  const nextFor = async (kind) => {
+    for (const k of [...ALL, "midi-dual", "midi-single"]) element("build-" + k).checked = k === kind;
+    await element("build-" + kind).listeners.change();
+    return element("next-editor").href;
+  };
+  ok(await nextFor("midi-dual") === "../editor-midi/" && await nextFor("midi-single") === "../editor-midi/"
+    && await nextFor("synth-dual") === "../synth-editor/" && await nextFor("nightly-dual") === "../editor/"
+    && await nextFor("beta-dual") === "../editor/" && await nextFor("dual") === "../editor/",
+    "installer: the editor link is the chosen build's (Tessera MIDI: editor-midi/), else the release's");
 }
 async function localBuild() {
   const script = readFileSync(join(HERE, "index_pkg.html"), "utf8").match(/<script type="module">([\s\S]*?)<\/script>/)[1]
