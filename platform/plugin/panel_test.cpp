@@ -1281,15 +1281,15 @@ int main(int argc, char **argv)
                 const tess_zone_t &t3 = v.zones[tz];
                 int tx = 292 + 8 + t3.x + t3.w / 2, ty = 44 + 8 + t3.y + t3.h / 2;
                 z.take_track_request();
-                CHECK(z.latch(tx, ty) && z.ctx_rows().size() == 10 && z.ctx_rows()[0] == "T3" &&
+                CHECK(z.latch(tx, ty) && z.ctx_rows().size() == 11 && z.ctx_rows()[0] == "T3" &&
                           z.ctx_rows()[1] == "SOUNDS..." && z.ctx_rows()[5] == "MOVE UP",
                       "a right-click on T3: its menu (T3, SOUNDS..., COPY .. MOVE DOWN)");
                 z.draw(px.data(), v);
                 if (!out.empty()) ppm(out + "/09c_track_menu.ppm", px);
                 {   // J1: the track menu's keys, right-aligned in DIM, black on the lit row; the card as wide as they need
                     std::vector<std::string> k = z.ctx_keys();
-                    CHECK(k.size() == 10 && k[0].empty() && k[2] == "CTRL+C" && k[4] == "CTRL+SHIFT+V" && k[5] == "ALT+UP" &&
-                              k[7] == "CTRL+SHIFT+R" && k[8].empty() && k[9].empty(),
+                    CHECK(k.size() == 11 && k[0].empty() && k[2] == "CTRL+C" && k[4] == "CTRL+SHIFT+V" && k[5] == "ALT+UP" &&
+                              k[7] == "CTRL+SHIFT+R" && k[8].empty() && k[9].empty() && k[10].empty(),
                           "J1: the track menu's keys (COPY TRACK %s, MUTATE %s)", k.size() > 2 ? k[2].c_str() : "-",
                           k.size() > 7 ? k[7].c_str() : "-");
                     CHECK(z.ctx_width() > 230, "J1: the track menu wider than before, for PASTE SOUND's CTRL+SHIFT+V (%d)",
@@ -1331,14 +1331,23 @@ int main(int argc, char **argv)
                     }
                     const int32_t pan0 = tess_core_param_get(pan, 2);
                     z.latch(tx, ty);
-                    CHECK(z.ctx_rows().size() == 10 && z.ctx_rows()[9] == "PROPERTIES...", "J12: the track menu ends PROPERTIES...");
+                    CHECK(z.ctx_rows().size() == 11 && z.ctx_rows()[9] == "PROPERTIES..." && z.ctx_rows()[10] == "RENAME...",
+                          "J12: the track menu ends PROPERTIES..., RENAME...");
+                    z.take_track_request();
+                    z.down(tx + 20, ry(10)), z.up(tx + 20, ry(10));
+                    {
+                        Panel::TrackRequest nr = z.take_track_request();
+                        CHECK(nr.what == Panel::TR_RENAME && nr.track == 2, "RENAME...: T3's NAME asked (%d, T%d)", nr.what,
+                              nr.track + 1);
+                    }
+                    z.latch(tx, ty);
                     {   // UNDO SAMPLES: the menu of the track whose last drop can be undone ends with it; a click asks
                         z.key(0x01, true), z.key(0x01, false);
                         z.set_samples_undo(2);
                         z.latch(tx, ty);
-                        CHECK(z.ctx_rows().size() == 11 && z.ctx_rows()[10] == "UNDO SAMPLES", "samples: T3's menu ends UNDO SAMPLES");
+                        CHECK(z.ctx_rows().size() == 12 && z.ctx_rows()[11] == "UNDO SAMPLES", "samples: T3's menu ends UNDO SAMPLES");
                         z.take_track_request();
-                        z.down(tx + 20, ry(10)), z.up(tx + 20, ry(10));
+                        z.down(tx + 20, ry(11)), z.up(tx + 20, ry(11));
                         Panel::TrackRequest ur = z.take_track_request();
                         CHECK(ur.what == Panel::TR_UNDO_SAMPLES && ur.track == 2, "samples: ..clicked, asked (%d, T%d)", ur.what, ur.track + 1);
                         z.set_samples_undo(-1);
@@ -1347,15 +1356,15 @@ int main(int argc, char **argv)
                         z.key(0x01, true), z.key(0x01, false);
                         z.set_samples_missing(1u << 2);
                         z.latch(tx, ty);
-                        CHECK(z.ctx_rows().size() == 11 && z.ctx_rows()[10] == "FIND MISSING...", "samples: T3's menu ends FIND MISSING...");
+                        CHECK(z.ctx_rows().size() == 12 && z.ctx_rows()[11] == "FIND MISSING...", "samples: T3's menu ends FIND MISSING...");
                         z.take_file_request();
-                        z.down(tx + 20, ry(10)), z.up(tx + 20, ry(10));
+                        z.down(tx + 20, ry(11)), z.up(tx + 20, ry(11));
                         CHECK(z.take_file_request() == Panel::FILE_RELINK && z.take_track_request().what == Panel::TR_NONE,
                               "samples: FIND MISSING... asks FILE_RELINK");
                         z.key(0x01, true), z.key(0x01, false);
                         z.set_samples_undo(2);
                         z.latch(tx, ty);
-                        CHECK(z.ctx_rows().size() == 12 && z.ctx_rows()[10] == "UNDO SAMPLES" && z.ctx_rows()[11] == "FIND MISSING...",
+                        CHECK(z.ctx_rows().size() == 13 && z.ctx_rows()[11] == "UNDO SAMPLES" && z.ctx_rows()[12] == "FIND MISSING...",
                               "samples: both, UNDO SAMPLES first");
                         z.key(0x01, true), z.key(0x01, false);
                         z.set_samples_undo(-1), z.set_samples_missing(0);
@@ -1405,13 +1414,13 @@ int main(int argc, char **argv)
                     tess_core_param_set(pan, 2, pan0);
                     run(z, 0.1);
                 }
-                {   // J5: the keyboard in the menu (R: J12's PROPERTIES...): each row's letter underlined picks it; Up / Down and Enter
+                {   // J5: the keyboard in the menu (R: J12's PROPERTIES..., E: RENAME...): each row's letter underlined picks it; Up / Down and Enter
                     z.latch(tx, ty);
                     std::vector<int> hot = z.ctx_letters();
                     std::vector<std::string> rows = z.ctx_rows();
                     std::string letters;
                     for (size_t i = 0; i < hot.size(); i++) letters += hot[i] < 0 ? '-' : rows[i][(size_t)hot[i]];
-                    CHECK(letters == "-SCPAMOUTR", "J5: the track menu's letters (%s)", letters.c_str());
+                    CHECK(letters == "-SCPAMOUTRE", "J5: the track menu's letters (%s)", letters.c_str());
                     z.key(Panel::KEY_DOWN, true), z.key(Panel::KEY_DOWN, false);
                     z.key(Panel::KEY_DOWN, true), z.key(Panel::KEY_DOWN, false);
                     CHECK(z.ctx_lit() == 2, "J5: Down twice from none: COPY TRACK lit (%d; T3 has no job)", z.ctx_lit());

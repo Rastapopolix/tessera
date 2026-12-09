@@ -322,7 +322,7 @@ class Panel
      * alone), or the track moved a place up or down (swapped with its neighbour). Ctrl+C, Ctrl+V, Ctrl+Shift+V,
      * Alt+Up, Alt+Down (Cmd and Option on a Mac): shortcut 'C', 'V', 'v', '^', '_'. A pick asks (take_track_request);
      * the instance answers with a note under the keys. Ctrl+B (Cmd+B): the sound browser on the selected track ('B') */
-    enum { TR_NONE, TR_COPY, TR_PASTE, TR_PASTE_SOUND, TR_UP, TR_DOWN, TR_UNDO_SAMPLES };
+    enum { TR_NONE, TR_COPY, TR_PASTE, TR_PASTE_SOUND, TR_UP, TR_DOWN, TR_UNDO_SAMPLES, TR_RENAME };   // (RENAME...: the screen's NAME for it)
     /* UNDO SAMPLES (user samples): the track whose last sample drop can be undone (-1 none), from the instance each
      * tick; that track's menu then ends UNDO SAMPLES (TR_UNDO_SAMPLES: its sound and its pads as before the drop) */
     void set_samples_undo(int track) { samples_undo_ = track; }

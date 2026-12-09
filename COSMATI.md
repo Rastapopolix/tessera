@@ -269,6 +269,9 @@ Click the window first; keys reach Cosmati only while it has focus. Keys go by w
 - Arrow keys: see [Finding your way](#finding-your-way-sections-tabs-and-the-page-map).
 - **Naming** a project or preset: just type. Letters, digits, space and `- . _ / # +` go in; Backspace and Delete
   remove, Left / Right move the cursor, Enter is OK, Esc cancels. While NAME is open the keyboard types instead of playing.
+- **Naming a track:** **RENAME...** in its right-click menu (or RENAME in the Ctrl+K palette), or double-click its name
+  on TRACKS. NAME opens for it on the screen; type up to 8 characters and press Enter. The name is saved with the project
+  and shows on TRACKS, HOME and the track's output in the DAW.
 
 With **Ctrl** or **Alt** held, other keys go to the DAW, and to leave every key to the DAW, set **KEYS** to OFF in the menu.
 
@@ -542,7 +545,8 @@ project saves them.
 
 - **Track outputs:** besides the stereo mix, eight more outputs, TRACK 1 to TRACK 8, after each track's level and before pan
   and the bus effects. **MENU > OUTPUTS** picks **STEREO** or **MONO** pairs. In CLAP, hosts that switch layouts themselves
-  see "Tracks stereo" and "Tracks mono"; VST3 and AU read the setting when loaded.
+  see "Tracks stereo" and "Tracks mono"; VST3 and AU read the setting when loaded. Each output is named after its
+  track, "T1 BASS" (the sound's kind) or the name you gave it; CLAP hosts that read port names follow the changes.
 - **MIDI out:** every track's notes, each on its own channel (GLO > MIDI OUT; by default 1 to 8), so Tessera's generators
   can play other instruments. NOTES OUT starts at ALL in the plugin; MENU can set it to KEYS or OFF. Only notes go out. When
   the DAW stops or bypasses Cosmati, every note it left on gets its note-off. Not every DAW takes MIDI from an instrument.

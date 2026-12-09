@@ -3069,11 +3069,11 @@ void Panel::ctx_open(int kind, int x, int y)
     static const char *const VAL[] = {"HELP", "DEFAULT", "COPY VALUE", "PASTE VALUE", "RANDOM", "TYPE A VALUE", "LOCK",
                                       "DICE THE PAGE", "PUT BACK"};
     static const char *const TRK[] = {"SOUNDS...", "COPY TRACK", "PASTE TRACK", "PASTE SOUND", "MOVE UP", "MOVE DOWN",
-                                      "MUTATE", "PUT BACK", "PROPERTIES..."};
+                                      "MUTATE", "PUT BACK", "PROPERTIES...", "RENAME..."};
     // (J1) their keys, as the keyboard has them (shortcut(), key(), the mouse); "" none
     static const char *const VAL_KEY[] = {"", "DOUBLE-CLICK", "", "", "", "CTRL+CLICK", "", "CTRL+R", ""};
     static const char *const TRK_KEY[] = {"CTRL+B", "CTRL+C", "CTRL+V", "CTRL+SHIFT+V", "ALT+UP", "ALT+DOWN",
-                                          "CTRL+SHIFT+R", "", ""};
+                                          "CTRL+SHIFT+R", "", "", ""};
     static_assert(sizeof VAL_KEY == sizeof VAL && sizeof TRK_KEY == sizeof TRK, "a key a row");
     static const char *const GRID[] = {"AUTO", "DROP THIS SECTION", "PIECE: VERSION", "PIECE: SHOWCASE", "PIECE: ROCKERS",
                                        "PIECE: ROOTS", "PIECE: STEPPERS", "THROW ON EXITS"};   // (entries.c DUB_FORMS'
@@ -3143,7 +3143,7 @@ void Panel::ctx_open(int kind, int x, int y)
     ctx_sep = kind == CTX_VALUE ? std::vector<int>{1, 3, 6} : kind == CTX_GRID && !(ctx_zone.row & 0x100) ? std::vector<int>{0, 1}
             : kind == CTX_GRID ? std::vector<int>{0, 1, 2, 7}
                                                                                : std::vector<int>{0, 1, 4, 6, 8};   // (J12: PROPERTIES... a group of its own)
-    if (kind == CTX_TRACK && ctx_row.size() > 10) ctx_sep.push_back(9);   // (UNDO SAMPLES, FIND MISSING...: their own too)
+    if (kind == CTX_TRACK && ctx_row.size() > 11) ctx_sep.push_back(10);   // (UNDO SAMPLES, FIND MISSING...: their own too)
     drop_on = drop_req = false;   // (a word value's list: shut)
     ctx_w = CTX_W;   // (J1: wide enough for the longest row and the longest key, a gap between)
     {
@@ -3225,9 +3225,11 @@ void Panel::ctx_do(int r)
         track_req = {TR_COPY + (r - 2), ctx_track};
     else if (ctx_kind == CTX_TRACK && r == 9)   // PROPERTIES...: that track's card (J12)
         props_open_track(ctx_track);
-    else if (ctx_kind == CTX_TRACK && r >= 10 && ctx_row[(size_t)r] == "UNDO SAMPLES")   // its last sample drop undone
+    else if (ctx_kind == CTX_TRACK && r == 10)   // RENAME...: the FM-1 screen's NAME for that track (typed, Enter OK)
+        track_req = {TR_RENAME, ctx_track};
+    else if (ctx_kind == CTX_TRACK && r >= 11 && ctx_row[(size_t)r] == "UNDO SAMPLES")   // its last sample drop undone
         track_req = {TR_UNDO_SAMPLES, ctx_track};
-    else if (ctx_kind == CTX_TRACK && r >= 10)   // FIND MISSING...: a folder to look in (the window's picker)
+    else if (ctx_kind == CTX_TRACK && r >= 11)   // FIND MISSING...: a folder to look in (the window's picker)
         file_req = FILE_RELINK;
     else if (ctx_kind == CTX_TRACK && r >= 7)   // MUTATE that track, or PUT BACK
     {
@@ -3864,6 +3866,8 @@ void Panel::pal_build()
         std::snprintf(b, sizeof b, TRACK_DO[i], t);
         pal_all.push_back({b, TRACK_KEY[i], PAL_TRACKREQ, TR_COPY + i, 0});
     }
+    std::snprintf(b, sizeof b, "RENAME T%d", t);
+    pal_all.push_back({b, "ACTION", PAL_TRACKREQ, TR_RENAME, 0});
     if (map_has()) pal_all.push_back({"PAGE MAP", "CTRL+M", PAL_MAP, 0, 0});
     if (native()) pal_all.push_back({"SOUND BROWSER", "CTRL+B", PAL_BROWSER, 0, 0});
     pal_all.push_back({"OPEN PROJECT", "FILE", PAL_FILE, FILE_OPEN, 0});
