@@ -365,6 +365,9 @@ static const preset_t PHASE_PRESETS[] = {
     {"CLANG", {4, 0, 50, 70, 127, 1, 0, 0}, {0, 70, 0, 70}, 0, 0},
     {"GROWL", {0, 0, 30, 60, 93, 1, 0, 0}, {10, 90, 100, 40}, 0, 1},
     {"ORBIT", {7, 0, 40, 60, 50, 1, 0, 0}, {95, 110, 110, 85}, 0, 0},
+#if TESS_SPRING   /* a dub siren (8-track builds): its LFO on pitch, ECHO and SPRING from ui.c SIREN_X */
+    {"WAIL SIREN", {0, 0, 50, 30, 0, 0, 0, 0}, {6, 80, 120, 60}, 0, 1},
+#endif
 };
 
 static const engine_t ENG_PHASE = {

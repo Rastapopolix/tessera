@@ -567,6 +567,19 @@ under it) is the first note that sets the key (a C, 12 to 108, given as a note n
 FX's **SYNC ECHO** repeats on a note value (1/32 to 1/1, triplets and dotted) at the DAW's tempo. The plugin's echo holds
 about 3 s, so a 1/2 or a 1/1 rings as set; the FM-1's holds 371 ms.
 
+### Spring and the dub sirens
+
+FX's **SPRING** (after SYNC ECHO) is a dub spring tank: REVERB's eight lines made shorter and run through a chain of
+short allpasses first, so a hit comes back with a spring's metallic chirp and flutter. **SIZE** sets the springs'
+length, **DECAY** how long they ring (about 1 to 3.5 s). It is Cosmati's and Andamento's: the FM-1, and Cosmati before
+it, play a project's SPRING as SYNC ECHO.
+
+Three sounds are dub sirens, under FX in the browser: SID's **DUB SIREN** (a pulse wailing on a triangle LFO at 2 Hz)
+and **PULL UP** (a saw rising on a saw LFO, from the bottom at each press), and PHASE's **WAIL SIREN** (a slower wail).
+Each loads with the track's LFO on pitch, starting its sweep at each note, and puts SYNC ECHO in FX 1 and SPRING in
+FX 2 where those slots are OFF (FX already set on the track are kept). Hold a key for the siren; let go and the echo
+and spring carry it.
+
 ## Saving, and project files
 
 **The DAW saves Cosmati with your song.** The saved state is the Tessera project (the same bytes SAVE > PROJECT writes on

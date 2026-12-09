@@ -349,6 +349,11 @@ enum {                          /* per-track parameters */
 #ifndef MELODEE_ECHO_SYNC
 #define MELODEE_ECHO_SYNC 1       /* FX type SYNC ECHO: ECHO on note values at the tempo playing (fx.c) */
 #endif
+#ifndef TESS_SPRING               /* FX type SPRING (13, after SYNC ECHO): a dub spring tank (fx.c fx_reverb's spring
+                                   * branch), Cosmati's and Andamento's 8-track builds; the FM-1 and older firmware play
+                                   * SYNC ECHO's clamp (DRIVE without it) in its place */
+#define TESS_SPRING (CORE_TRACKS > 4 && !TESSERA_MIDI_ONLY && MELODEE_ECHO_SYNC)
+#endif
 #ifndef MELODEE_ECHO_RING
 #define MELODEE_ECHO_RING 4096u   /* SYNC ECHO's ring at FS/4, a power of two: 4096 (the FM-1's ECHO, 371 ms; longer note
                                    * values fold to the longest that fits), 32768 in the plugin (~3 s) */
