@@ -117,6 +117,13 @@ static int8_t fl_semi[NTRK];
 #define TESS_TNAMES (CORE_TRACKS > 4 || MELODEE_EXT)
 #endif
 #define TESS_TNAME_LEN 8u
+/* Tessera MIDI's long-form extras in every 8-track build (Cosmati's and the Daisy's too, Theo 2026-12-09): SCENES
+ * FOLLOW (scene.c), the SECTION / PHRASE / PIECE mod sources (cord.c), roll the form on PIECE (planner.c), a dub FORM
+ * on CHAIN (ui_popup.c). ENTRIES FADE CC and PIECE END NEXT stay Tessera MIDI's: Cosmati's own sound fades by its
+ * level, and a DAW owns the song */
+#ifndef TESS_LFORM
+#define TESS_LFORM (CORE_TRACKS > 4 || MELODEE_EXT)
+#endif
 #if TESS_DUB
 static uint8_t dub_throw;                /* the tracks thrown now (bit per track) */
 static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with them */

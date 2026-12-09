@@ -3718,8 +3718,10 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
     case TX_MV_AMOUNT: return tessera.mv_amount;
     case TX_MV_STYLE: return tessera.mv_style;
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_MIDI_FX && TESS_LFORM
     case TX_SC_FOLLOW: return tessera.lf[LF_SCF];
+#endif
+#if TESSERA_MIDI_ONLY
     case TX_ET_FCC: return tessera.lf[LF_FCC];
 #endif
 #if TESSERA_MIDI_ONLY
@@ -4041,8 +4043,10 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
     case TX_MV_AMOUNT: tessera.mv_amount = (uint8_t)tess_clampi(v, 0, 100); return;   /* (entries.c entries_moves_draw) */
     case TX_MV_STYLE: tessera.mv_style = (uint8_t)tess_clampi(v, 0, TESS_MV_STYLES - 1); return;
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_MIDI_FX && TESS_LFORM
     case TX_SC_FOLLOW: tessera.lf[LF_SCF] = (uint8_t)tess_clampi(v, 0, SCF_N - 1); return;   /* (scene.c follows) */
+#endif
+#if TESSERA_MIDI_ONLY
     case TX_ET_FCC: tessera.lf[LF_FCC] = (uint8_t)tess_clampi(v, 0, FCC_N - 1); return;     /* (cord.c sends) */
 #endif
 #if TESSERA_MIDI_ONLY

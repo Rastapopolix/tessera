@@ -468,8 +468,10 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_MV_AMOUNT] = PD("MOVES", F_PCT, 0, 100, 50),
     [TX_MV_STYLE] = PE("STYLE", TX_N_MVSTYLE, 0),
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_MIDI_FX && TESS_LFORM
     [TX_SC_FOLLOW] = PE("FOLLOW", TX_N_SCFOL, 0),
+#endif
+#if TESSERA_MIDI_ONLY
     [TX_ET_FCC] = PE("FADE CC", TX_N_ETFCC, 0),
 #endif
 #if TESSERA_MIDI_ONLY   /* (TESS_CH_RHY: gen.h) */
@@ -1472,12 +1474,14 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                 "track's next note, a gate always open between notes (LEGATO or UNISON: the next note "
                                 "first, so the gear glides). FX > MODULAR."),
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_MIDI_FX && TESS_LFORM
     XP_(TX_SC_FOLLOW, "SCENES FOLLOW", "Moves XFADE by itself while the piece plays. ARC: with the ENERGY tide (with a "
                                        "PIECE LENGTH, its shape), sparse at scene A, full at B. FORM: with the CHAIN's "
                                        "section, A at scene A, B at scene B, C halfway, on the section's line; 1 to 8 BAR: "
                                        "the same, gliding there over that many bars. OFF: XFADE as you set it. GLO > "
                                        "SCENES, KNOB 4."),
+#endif
+#if TESSERA_MIDI_ONLY
     XP_(TX_ET_FCC, "ENTRIES FADE CC", "How a track's ENTRIES FADE reaches the gear. OFF: by the notes' velocity. CC 7: "
                                       "its MIXER LEVEL sent lower and higher as it fades (a held pad or drone fades too). "
                                       "CC 11: an expression CC from 0 to 127, LEVEL left alone. GLO > ENTRIES, OCT+ held."),
@@ -1572,7 +1576,7 @@ const pid_entry_t *pid_find(uint32_t pid)
 #if TESS_MIDI_FX
 _Static_assert(TXID_CH_RR == TX_CH_RR && TXID_CH_RRN == TX_CH_RRN, "FX > CHANNELS: its ids (params.c)");
 _Static_assert(TXID_SC_A == TX_SC_A && TXID_SC_B == TX_SC_B && TXID_SC_X == TX_SC_X, "SCENES: their ids (params.c)");
-#if TESSERA_MIDI_ONLY
+#if TESS_LFORM
 _Static_assert(TXID_SC_F == TX_SC_FOLLOW && NELEM(TX_N_SCFOL) == SCF_N && NELEM(TX_N_ETFCC) == FCC_N, "SCENES FOLLOW (params.c)");
 #endif
 _Static_assert(TXID_RT_PORT == TX_RT_PORT && TXID_RT_SPCH == TX_RT_SPCH && TXID_RT_PROG == TX_RT_PROG &&

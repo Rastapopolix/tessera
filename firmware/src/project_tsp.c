@@ -79,8 +79,11 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
 #endif
 #if TESSERA_MIDI_ONLY
        TSP_STEPX = 72,                                /* .. and the steps' extras, PRE / !PRE and RANDOM (tsp_stepx_put) */
+#endif
+#if TESS_LFORM
        TSP_LFORM = 73,                                /* .. and the long-form extras: SCENES FOLLOW, ENTRIES FADE CC, PIECE
-                                                       * END NEXT, a spare (tessera.lf); only when one is set */
+                                                       * END NEXT (those two Tessera MIDI's), a spare (tessera.lf); only
+                                                       * when one is set */
 #endif
 #if TESS_TNAMES
        TSP_TNAME = 74,                                /* the tracks' names (tessera.tname): 8 tracks' of 8 bytes in every
@@ -287,6 +290,14 @@ _Static_assert(TSP_CHSQI == 62 && TESS_CH_SLEN * TESSERA_TRACKS <= 255u && CH_QM
 #if TESSERA_MIDI_ONLY
 _Static_assert(TSP_DTPL == 78 && sizeof tessera.tpl == 8u * TESSERA_TRACKS && TESSERA_TRACKS == 8u,
                "the parts' numbers are stored: never renumbered");
+#endif
+#if TESS_LFORM
+_Static_assert(TSP_LFORM == 73, "the parts' numbers are stored: never renumbered");
+#if TESSERA_MIDI_ONLY
+#define TM_PL_NEXT (tessera.pl_end == PL_END_NEXT)      /* (PIECE END NEXT: Tessera MIDI's, in TSP_LFORM) */
+#else
+#define TM_PL_NEXT 0u
+#endif
 #endif
 #if TESS_TNAMES
 #define TSP_TNAME_LEN (8u * TESS_TNAME_LEN)               /* (8 tracks' in every build, as TSP_ARP_LEN) */
@@ -767,12 +778,12 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
 #endif
         tsp_bytes(&w, tessera.pl_user, 8);
         tsp_end(&w);
-#if TESSERA_MIDI_ONLY
-        if (tessera.lf[LF_SCF] | tessera.lf[LF_FCC] | (tessera.pl_end == PL_END_NEXT)) {   /* (older firmware: skipped) */
+#if TESS_LFORM
+        if (tessera.lf[LF_SCF] | tessera.lf[LF_FCC] | TM_PL_NEXT) {   /* (older firmware: skipped) */
             tsp_begin(&w, TSP_LFORM, 1);
             tsp_byte(&w, tessera.lf[LF_SCF]);
             tsp_byte(&w, tessera.lf[LF_FCC]);
-            tsp_byte(&w, tessera.pl_end == PL_END_NEXT);
+            tsp_byte(&w, TM_PL_NEXT);
             tsp_byte(&w, 0);
             tsp_end(&w);
         }
@@ -1368,6 +1379,8 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_DXTRA, 255u, 255u, 0, sizeof tessera.dx},  /* (any byte: each clamped as read) */
     {TSP_SCENE, 255u, 255u, 0, sizeof tessera.sc + 4u},   /* (any byte: each clamped as read) */
     {TSP_SCENEX, 255u, 255u, 0, sizeof tessera.sc_ex + 1u},   /* (any byte: each clamped as read) */
+#endif
+#if TESS_LFORM
     {TSP_LFORM, 255u, 255u, 0, 4u},                 /* (any byte: each clamped as read) */
 #endif
 #if TESSERA_MIDI_ONLY
@@ -1720,13 +1733,15 @@ static void tsp_restore(const uint8_t *raw)
         tessera.pl_end = p[4];
         memcpy(tessera.pl_user, p + 5, 8);
     }
-#if TESSERA_MIDI_ONLY
+#if TESS_LFORM
     memset(tessera.lf, 0, sizeof tessera.lf);          /* (the long-form extras; none saved: OFF) */
     if (tsp_seen.at[TSP_LFORM]) {
         const uint8_t *p = raw + tsp_seen.at[TSP_LFORM];
         tessera.lf[LF_SCF] = (uint8_t)(p[0] < SCF_N ? p[0] : 0u);
-        tessera.lf[LF_FCC] = (uint8_t)(p[1] < FCC_N ? p[1] : 0u);
+#if TESSERA_MIDI_ONLY
+        tessera.lf[LF_FCC] = (uint8_t)(p[1] < FCC_N ? p[1] : 0u);   /* (Cosmati, the Daisy: kept 0, no FADE CC) */
         if (p[2] == 1u) tessera.pl_end = PL_END_NEXT;
+#endif
     }
 #endif
 #if TESSERA_MIDI_ONLY
