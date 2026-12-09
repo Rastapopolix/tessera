@@ -137,6 +137,12 @@ def timing(log, path, stretch=1.0, offset=0.0):
             t, letter, out, warn, pc, shape = float(r[1]), r[2], r[3], r[4], int(r[5]), int(r[6])
             if pc >= 0 and shape > peak[0]:
                 peak = (shape, t)
+            playing = len(r) < 9 or r[8] == "1"
+            if prev is not None and prev[4] and not playing:
+                rows.append((t, "stop", "the piece stopped (its end)", ""))
+            if not playing:
+                prev = None if prev is None else prev[:4] + (False,)
+                continue
             if prev is None:
                 rows.append((t, "start", f"section {letter}", "out: " + (" ".join(f"T{c}" for c in out if c != ".") or "none")))
             else:
@@ -152,7 +158,7 @@ def timing(log, path, stretch=1.0, offset=0.0):
                         rows.append((t, "warn", f"T{k + 1} about to change (ENTRIES' warning)", ""))
                 if prev[3] < 100 <= pc:
                     rows.append((t, "piece", "the piece's end", ""))
-            prev = (letter, out, warn, pc)
+            prev = (letter, out, warn, pc, True)
     if peak[0] >= 0:
         rows.append((peak[1], "piece", "the piece's peak (its shape's highest)", f"shape {peak[0]}"))
     rows.sort(key=lambda r: r[0])

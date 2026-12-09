@@ -11,7 +11,7 @@
  *       stdout: the frames, 240 x 240 RGB24 each, one after another (tools/project_video.py makes the MP4s)
  *       LOG (a path, optional): what played, as CSV lines: "note,secs,midi,channel,note,velocity" for every
  *       note-on out, "crow,secs,"line"" for every line to crow but the outputs' level streams (.volts=),
- *       "form,secs,letter,out,warn,piece%,shape,energy" when the CHAIN's section, the
+ *       "form,secs,letter,out,warn,piece%,shape,energy,playing" when the CHAIN's section, the
  *       tracks ENTRIES takes out or the piece's place (to 1%) changes, checked every 10 ms
  * Built as Tessera MIDI by tests/run_tests.sh (tm_project_video), and by tools/project_video.py */
 #define UI_TEST_NO_MAIN 1
@@ -51,7 +51,7 @@ static void pv_crow(uint32_t f)                         /* TIMER5's turns: crow'
 }
 static void pv_form(uint32_t f)
 {
-    static int last_pos = -1, last_pc = -2;
+    static int last_pos = -1, last_pc = -2, last_play = -1;
     static uint32_t last_out = ~0u, last_warn = ~0u;
     uint8_t seq[4], role[TESSERA_TRACKS];
     uint32_t pos = 0, left, warn = 0, out, x = 0, sl, k;
@@ -59,16 +59,16 @@ static void pv_form(uint32_t f)
     int planned = tessera_piece_get(&x, &sl), pc = planned ? (int)(x * 100u >> 16) : -1;
     char letter = n ? (char)('A' + seq[pos % 4u]) : '-', outs[TESSERA_TRACKS + 1u], warns[TESSERA_TRACKS + 1u];
     out = tessera_entries_get(&warn, role);
-    if ((int)pos == last_pos && out == last_out && warn == last_warn && pc == last_pc) return;
+    if ((int)pos == last_pos && out == last_out && warn == last_warn && pc == last_pc && song.playing == last_play) return;
     for (k = 0; k < TESSERA_TRACKS; k++) {
         outs[k] = out >> k & 1u ? (char)('1' + k) : '.';
         warns[k] = warn >> k & 1u ? (char)('1' + k) : '.';
     }
     outs[k] = warns[k] = 0;
     if (pv_log)
-        fprintf(pv_log, "form,%.4f,%c,%s,%s,%d,%d,%d\n", pv_secs(f), letter, outs, warns, pc,
-                planned ? (int)tessera_piece_shape(x) : 0, (int)energy.e);
-    last_pos = (int)pos, last_out = out, last_warn = warn, last_pc = pc;
+        fprintf(pv_log, "form,%.4f,%c,%s,%s,%d,%d,%d,%d\n", pv_secs(f), letter, outs, warns, pc,
+                planned ? (int)tessera_piece_shape(x) : 0, (int)energy.e, song.playing ? 1 : 0);
+    last_pos = (int)pos, last_out = out, last_warn = warn, last_pc = pc, last_play = song.playing;
 }
 
 static void pv_page(const char *page, int track)
