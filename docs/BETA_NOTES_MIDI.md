@@ -15,7 +15,7 @@ the steps, what you expected and what happened).
 - The 8-track features: the ATLAS genre banks, GEN LANE and RANGE, CHORD USER qualities, chord chops, FOLLOW KICK, ENTRIES across 8 tracks, DROP.
 - SLOPE (a rise and fall LFO) and Program Change in.
 - The buttons: FX opens ECHO, FEEL, VELOCITY, PITCH, NUDGE (the MIDI FX), CHANNELS, ROUTE, PROGRAM and MODULAR. MENU > MIDI SETUP opens DEVICES, MIDI OUT, MIDI IN, CLOCK, AUDIO CLK, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW, CROW IN, CROW II and TUNER. EDIT opens VOICE (POLY or MONO, PRIO, ALLOC, MUTE). SAVE opens PROJECT; hold SAVE to quick-save. The sound and effect pages are gone.
-- Where a sound's name was, a track shows its MIDI channel (CH 3, or OFF); HOME shows what plays each track (STEP, TURING ..).
+- HOME shows the selected track's MIDI channel (CH 3, or OFF) where a sound's name was, and what plays each track (STEP, TURING ..). Other pages show the page number at the right of the header.
 - NOTES OUT (MIDI SETUP > CLOCK) is ALL: the sequencer's notes go out, not only the keys.
 
 ## New in tm3
@@ -245,6 +245,10 @@ the steps, what you expected and what happened).
 
 ## New in tm22: MIDI CH on FX > CHANNELS
 - FX > CHANNELS: KNOB 4 is the selected track's MIDI CH (AUTO, 1 to 16, OFF), the same setting as MIDI SETUP > MIDI OUT, so a track's channel can be set without leaving it. The picture's channel boxes start from it (AUTO as it works out).
+
+## New in tm23: page headers
+- The page number (3/6) always sits at the right of the header, before the battery and the track dots. The selected track's channel (CH 1) is gone from the pages' headers: it moved the page number about, and the track dots already say which track you are on. HOME still shows the channel, as do MIDI SETUP > MIDI OUT and FX > CHANNELS.
+- SCALES (SCL's first page) has a header like the other pages: SCALES and the count of scales in the family, its page number 1/3, the battery and the track dots.
 
 ## Good to know
 - No hub needed for one device with its own power (batteries or its own supply): with USB HOST on, a USB-C to USB-C cable straight from the FM-1 works. Tried with an EP-40 and with a second FM-1 running another firmware as a USB MIDI device. A device powered by its USB port, or more than one device, still needs a powered hub.

@@ -12,6 +12,11 @@ static void fm6_send(void);
 static void fm6_init_voice(void);
 static void panel_setup(void);
 static void project_load(uint32_t slot);
+#if TESSERA_MIDI_ONLY
+static int project_cur_is(uint32_t slot);       /* RELOAD (PROJECT's sheet on the music's own slot): project.c */
+static void project_reload(void);
+static void reload_tick(void);
+#endif
 static int project_used(uint32_t slot);
 static int project_old(uint32_t slot);
 static int template_old(void);

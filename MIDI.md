@@ -67,7 +67,7 @@ Everything else (generators, FORM, ENTRIES, PIECE, ENERGY, harmony, MODS) works 
 
 | Where | In Tessera MIDI |
 |---|---|
-| A track's name | Its MIDI channel (CH 3, or OFF) where the sound's name was; HOME shows what plays it (STEP, TURING ..) and POLY or MONO |
+| A track's name | On HOME, its MIDI channel (CH 3, or OFF) where the sound's name was, and what plays it (STEP, TURING ..) and POLY or MONO. Other pages' headers show no channel: the page number sits at the right |
 | HOME's panel | Each shown track's latest note as a bar at its pitch (lit while it sounds), in place of the waveform |
 | **EDIT** | **VOICE**: POLY or MONO, BEND (your synth's bend range, for microtonal scales) and PRIO |
 | **ENV** | ENV (ATK DEC SUS REL, started by every note) and **ENV CC**: CC number, DEPTH, BASE, SMOOTH |
@@ -77,6 +77,7 @@ Everything else (generators, FORM, ENTRIES, PIECE, ENERGY, harmony, MODS) works 
 | **MIXER** | LEVEL goes out as CC 7 and PAN as CC 10 when you move them |
 | **GLO** | MIXER, PERF, **SCENES**, ENTRIES, MOVES, CHAIN, PIECE, LANDSCAPE |
 | **SAVE** | PROJECT; hold SAVE to quick-save |
+| PROJECT, OCT+ on the project's own slot | **Reload** in place of Load: the project back as you last saved it, after live changes (they are lost). Stopped: at once; playing: on the next bar line, and it plays on from the top. Reload again before the line calls it off |
 | **MODS** | Only the destinations that do something over MIDI; ENV and LFO work as sources |
 | **MENU** | NOTES OUT, CLOCK OUT, CLOCK TO and MIDI CC IN are on MIDI SETUP > CLOCK; no NOTE PREVIEW (it plays no MIDI) |
 | MIDI SETUP > CLOCK's NOTE | ALL by default: the sequencer's notes go out, not only the keys |

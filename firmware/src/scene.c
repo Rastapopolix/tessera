@@ -138,6 +138,7 @@ static void scene_tick(void)
     uint32_t a, b, x;
 #if TESSERA_MIDI_ONLY
     lf_next_tick();
+    reload_tick();                                      /* (PROJECT's Reload: project.c) */
 #endif
 #if TESS_LFORM
     if (tessera.sc_set) scene_follow();                 /* (FOLLOW: only with a scene stored) */
