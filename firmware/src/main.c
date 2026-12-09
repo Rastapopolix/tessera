@@ -396,6 +396,9 @@ static void fm1_main(void)
 #if MELODEE_OTA
         ed_service();                                   /* web editor SysEx */
         ota_service();                                  /* M-UPGRADE handshake */
+#if TESS_BIG_SCREEN
+        bs_service(fm1_ms);                             /* BIG SCREEN: rows waiting, the name, redraws */
+#endif
         if (usb.ota_req) {                              /* M-UPGRADE upgrade command */
             usb.ota_req = 0;
             panic_req = (1u << NTRK) - 1u;               /* every track (bit per track) */

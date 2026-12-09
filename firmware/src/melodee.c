@@ -44,6 +44,10 @@
 #ifndef MELODEE_VERSION
 #define MELODEE_VERSION "v1.3.6" /* Tessera's, shown in the menu, the console and the editor; build.py --release X.Y[.Z] */
 #endif
+#ifndef TESS_BIG_SCREEN
+#define TESS_BIG_SCREEN (TESSERA_MIDI_ONLY && MELODEE_OTA)   /* BIG SCREEN (screen_mirror.c): the screen to pfkellogg's
+                                  * FM-1 Big Screen app over USB SysEx. Tessera MIDI only: the Synth has no flash for it */
+#endif
 #if MELODEE_OTA && !MELODEE_FLASH
 #error "MELODEE_OTA needs MELODEE_FLASH"
 #endif
@@ -145,6 +149,7 @@ static int ann_wire_send(const uint8_t *p, uint32_t n)   /* never waits: no room
 #include "tpl.c"                 /* Tessera MIDI: the device templates (OBJ_TPL; else nothing) */
 #include "fm6_store.c"            /* FM6: DX7 SysEx, the STORE shortcut to user presets */
 #include "generate.c"             /* GENERATE (TESS_GENERATE: the plugin's; nothing on the FM-1) */
+#include "screen_mirror.c"        /* BIG SCREEN (TESS_BIG_SCREEN: Tessera MIDI; else nothing), MIT, pfkellogg's */
 #if MELODEE_OTA
 #define OTA_SCRATCH proj_wire_borrow()   /* the update entry stages in the project staging RAM */
 #include "ota.c"

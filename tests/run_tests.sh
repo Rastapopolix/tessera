@@ -211,7 +211,8 @@ qmap() {
             QSEL="$QSEL $G_UI pid_test pid_midi_test help_pack_test cord_test" ;;
         firmware/src/ui*.c | firmware/src/gfx.c | firmware/src/icons.c | firmware/src/screen.c | firmware/src/splash.c | \
             firmware/src/panel.c | firmware/src/browse.c) QSEL="$QSEL $G_UI" ;;
-        firmware/src/lcd.c) QSEL="$QSEL $G_UI lcd_overlap_test" ;;
+        firmware/src/lcd.c) QSEL="$QSEL $G_UI lcd_overlap_test tm_bigscreen_test" ;;
+        firmware/src/screen_mirror.c | tests/tm_bigscreen_test.c) QSEL="$QSEL tm_bigscreen_test" ;;
         firmware/src/chord.c) QSEL="$QSEL chord_test chord_test_8 chord_test_ext4" ;;
         firmware/src/seq*.c | firmware/src/step_*.[ch] | firmware/src/note_*.c | firmware/src/pattern.c | \
             firmware/src/recording*) QSEL="$QSEL $G_SEQ" ;;
@@ -405,6 +406,15 @@ web_tests() {                                     # the editor mock's tables mus
     fi
 }
 desc_json() { "$OUT/descdump" > "$OUT/desc.json"; }
+tm_pv_check() {                                   # tools/project_video.py's renderer: a new project saved, loaded, 4 s drawn
+    _pv=$OUT/tm_project_video
+    "$_pv" pages | grep -qx LANDSCAPE &&
+        "$_pv" new "$OUT/pv_new.tsp" &&
+        "$_pv" "$OUT/pv_new.tsp" 4 LANDSCAPE 0 "$OUT/pv_log.csv" > "$OUT/pv.rgb" &&
+        [ "$(wc -c < "$OUT/pv.rgb")" -eq $((120 * 240 * 240 * 3)) ] &&
+        grep -q '^form,0.0000,' "$OUT/pv_log.csv" &&
+        "$_pv" "$OUT/pv_new.tsp" 1 HOME58 > /dev/null && "$_pv" "$OUT/pv_new.tsp" 1 GEN 3 > /dev/null
+}
 demo_tests() {                                    # the demos made again, the shipped ones loaded, and put into a backup
     mkdir -p build/demos &&
         "$OUT/demo_projects" make build/demos 20 &&
@@ -818,6 +828,7 @@ if core && [ $TABLES = 1 ]; then
         tm_hostask_test -O1 $FW -DMELODEE_USB_HOST=1 -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's BIG SCREEN: hello, the screen and the name over SysEx, rows never ahead of a note, lost rows drawn again"         tm_bigscreen_test -O1 $FW -DTESS_BIG_SCREEN=1 -DMELODEE_OTA=1 -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0         -DMELODEE_USB_AUDIO=0 -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1         -DTESS_PC_IN=1 -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Tessera MIDI's AUDIO CLK: pulses on the headphone jack (1/4, PO, 1/16, 24), reset or clock on the right, WIDTH, INV" \
         tm_aclk_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
@@ -862,6 +873,10 @@ if core && [ $TABLES = 1 ]; then
         tm_longform_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's project video (tools/project_video.py): a .tsp loaded as SLOT A, played, its frames and form log" \
+        tm_project_video -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"' -- tm_pv_check
     t "ENTRIES' drum-part mutes: an ATLAS track's parts or a drum track's lanes out per FORM letter, keys, saved" \
         tm_eparts_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
