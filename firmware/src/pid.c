@@ -1614,7 +1614,8 @@ _Static_assert(TXID_CR_OUT == TX_CR_OUT && TXID_CR_MODE == TX_CR_MODE && TXID_CR
                NELEM(TX_N_II) == II_N, "CROW, CROW IN, CROW II: their ids (params.c)");
 static const param_desc_t *crow_set_desc(int16_t *pos);   /* (crow.c: CROW's SET) */
 static void crow_set_end(void);
-static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc) */
+static __attribute__((noinline)) uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc; noinline:
+                                                         * called from every drawing and knob path, flash) */
 {
     if (pg->scope == SC_TMTX && pg->id[0] == TX_CR_OUT && !rt_layer_on()) crow_set_end();   /* (CROW drawn without
                                                          * OCT-: SET's choice kept, the knob back at --) */
@@ -1656,7 +1657,7 @@ static __attribute__((noinline)) void pcs_cell_set(uint32_t x, int32_t v)
     if (x == PG_PCSTEP) tessera.pcs_sel[tr] = (uint8_t)(clamp(v, 1, TESS_PCS_N) - 1);
     else tessera.pcs[tr].prog[tessera.pcs_sel[tr] % TESS_PCS_N] = (uint8_t)clamp(v, 0, 128);
 }
-static const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **valp)
+static __attribute__((noinline)) const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **valp)
 {
     if (x == PG_CRSET) { *valp = &tmx_cell[slot & 3u]; return crow_set_desc(*valp); }   /* (ui_input.c edit_param) */
     if (x == PG_PCSTEP || x == PG_PCPROG) return pcs_cell_desc(x, slot, valp);   /* (PC SEQ's STEP and its PROG) */
