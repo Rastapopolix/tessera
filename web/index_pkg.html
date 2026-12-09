@@ -243,7 +243,7 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
     <p class="small choice"><label><input id="stock-skip-backup" type="checkbox"> <span data-t="stockSkipBackup"></span></label></p>
     <p class="small choice"><label><input id="stock-recovery" type="checkbox"> <span data-t="stockRecovery"></span></label></p>
   </details>
-  <a class="next" href="../editor/" data-t="editor"></a>
+  <a class="next" id="next-editor" href="../editor/" data-t="editor"></a>
   <footer>
   <p>Tessera is firmware for the FM-1 by Theo Dainis (Rastapopolix), a fork of Melodee: it adds the Tessera generators and a project format of its own. <a href="https://github.com/Rastapopolix/tessera" target="_blank" rel="noopener">github.com/Rastapopolix/tessera</a><br>
     Melodee by Ellic Studio, based on <a href="https://github.com/hugelton/Felucca" target="_blank" rel="noopener">Felucca</a>
@@ -1085,6 +1085,9 @@ const selection = () => {     /* the release, or a channel ("nightly-dual": meta
   const kind = build(), dash = kind.indexOf("-");
   return dash < 0 ? {kind, channel: meta, key: kind} : {kind, channel: meta[kind.slice(0, dash)], key: kind.slice(dash + 1)};
 };
+/* the editor link under the install: the chosen build's own editor (Tessera MIDI's at editor-midi/, the beta's, the
+   synth-only one), else the release's */
+const nextEditor = () => { const c = selection().channel; $("next-editor").href = c && c !== meta && c.editor || "../editor/"; };
 const ready = () => { lastKey = "ready"; $("status").textContent = `Tessera ${selection().channel.version} (${t(build() + "Tag")})`; };
 const log = (t) => { $("log").textContent += t + "\n"; };
 let image = null;
@@ -1174,7 +1177,7 @@ async function choose() {
   if (writing) return;
   if (!navigator.requestMIDIAccess) { sayK("nomidi"); return; }
   const {kind, channel, key} = selection(), epoch = ++buildEpoch;
-  image = null; $("go").disabled = true;
+  image = null; $("go").disabled = true; nextEditor();
   try {
     if (!images[kind]) {
       if (!channel) throw new Error(kind.startsWith("synth-") ? "Synth only is not available yet" : kind.startsWith("beta-") ? "No beta at the moment" : kind.startsWith("midi-") ? "No Tessera MIDI test build at the moment" : "Nightly is not available yet");
