@@ -563,7 +563,6 @@ static void mfx_on(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel)
 {
     const track_t *t = &trk[k];
 #if TESSERA_MIDI_ONLY
-    pcs_note(k);                                        /* (PC SEQ: its Program Change first, before the note) */
 #endif
     uint32_t h = (uint32_t)clamp(t->p[P_MHUMAN], 0, 100), late = mo_lead(k) + mo_grv, f = note & 127u, drum = (uint32_t)drum_track(t);
     int32_t v = t->p[P_MVEL] > 0 ? t->p[P_MVEL] : (int32_t)vel, d = drum ? 0 : t->p[P_MDBL];
