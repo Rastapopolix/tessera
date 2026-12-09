@@ -2,7 +2,8 @@
 /* Tessera MIDI's KEY TRNS (MIDI SETUP; midi_control.c, midi_out.c): notes on channel IN play nothing and transpose
  * every track but the drums by their distance from C4, until the next; OFF: those notes play as before; a note held
  * across a change still ends; IN saved with the settings, NOW not; a project load leaves both. Built as Tessera MIDI
- * by tests/run_tests.sh */
+ * by tests/run_tests.sh, and as Cosmati (midi_control.c, seq.c oxi_ktrn): there the sequenced notes move, live keys
+ * play as played, and IN is the project's */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 #include <stdio.h>
@@ -44,7 +45,11 @@ int main(void)
     clear();
     in_note(7, 65, 100);
     drain();
+#if TESSERA_MIDI_ONLY
     mcheck("IN OFF: a note on ch 8 plays T8 as before", ons == 1u && got_note == 65u && song.g[G_KTRN] == 0);
+#else
+    mcheck("IN OFF: a note on ch 8 moves nothing", song.g[G_KTRN] == 0);   /* (Cosmati: MIDI IN's notes not echoed out) */
+#endif
     in_note(7, 65, 0);
     song.g[G_KTRNIN] = 8;
     clear();
@@ -61,6 +66,41 @@ int main(void)
     mcheck("IN CH16: F4 on ch 16 plays nothing, NOW +5", ons == 0u && song.g[G_KTRN] == 5);
     in_note(15, 65, 0);
     mcheck("... its note-off: NOW stays +5 (latched)", song.g[G_KTRN] == 5);
+#if !TESSERA_MIDI_ONLY
+    {                                                   /* (Cosmati: a STEP track's step moved, the keys not) */
+        track_t *t = &trk[1];
+        int32_t blk[2u * CTL];
+        tessera.mode[1] = TESS_ENG_OFF;
+        memset(t->step, 0, sizeof t->step);
+        t->p[P_SLEN] = 4; t->p[P_SDIV] = 0;
+        t->step[0] = (step_t){{60}, 1, ST_NOTE, 0, 0, 100};
+        song.g[G_BPM] = 120;
+        clear();
+        transport_req = 1;
+        for (k = 0; k < 64u; k++) { mix_block(blk, CTL); drain(); }
+        transport_req = 2;
+        for (k = 0; k < 16u; k++) { mix_block(blk, CTL); drain(); }
+        stop_transport();
+        for (k = 0; k < 64u; k++) { mix_block(blk, CTL); drain(); }
+        snprintf(line, sizeof line, "T2's step C4 goes out as F4 (got %u: note %u)", (unsigned)ons, (unsigned)got_note);
+        mcheck(line, ons >= 1u && got_note == 65u);
+        memset(t->step, 0, sizeof t->step);
+    }
+    clear();
+    in_note(15, 57, 100);
+    in_note(15, 57, 0);
+    mcheck("A3 on ch 16: NOW -3", song.g[G_KTRN] == -3);
+    in_note(15, 108, 100);
+    in_note(15, 108, 0);
+    mcheck("C8: at most +24", song.g[G_KTRN] == 24);
+    in_note(15, 60, 100);
+    in_note(15, 60, 0);
+    mcheck("C4: back to 0", song.g[G_KTRN] == 0);
+    mcheck("the project's (not kept on a load)", !glo_kept(G_KTRNIN) && !glo_kept(G_KTRN));
+    for (k = 0; k < NPAGES && !str_eq(PAGES[k].title, "KEY TRNS"); k++)
+        ;
+    mcheck("KEY TRNS a page of SETUP", k < NPAGES && PAGES[k].id[0] == G_KTRNIN);
+#else
     clear();
     in_note(1, 60, 100);
     drain();
@@ -103,6 +143,7 @@ int main(void)
     }
     song.g[G_KTRNIN] = 3, song.g[G_KTRN] = 7;
     mcheck("both kept on a project load (the device's)", glo_kept(G_KTRNIN) && glo_kept(G_KTRN));
+#endif
     mcheck("found by id, named", pid_find(PID_GLOBAL(G_KTRNIN)) && pid_find(PID_GLOBAL(G_KTRN)));
     printf("%s\n", mfails ? "TM KEYTRN TEST FAILED" : "tm keytrn test passed");
     return mfails != 0;

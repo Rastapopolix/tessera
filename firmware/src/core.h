@@ -117,6 +117,21 @@ static int8_t fl_semi[NTRK];
 #define TESS_TNAMES (CORE_TRACKS > 4 || MELODEE_EXT)
 #endif
 #define TESS_TNAME_LEN 8u
+/* Tessera MIDI's long-form extras in every 8-track build (Cosmati's and the Daisy's too, Theo 2026-12-09): SCENES
+ * FOLLOW (scene.c), the SECTION / PHRASE / PIECE mod sources (cord.c), roll the form on PIECE (planner.c), a dub FORM
+ * on CHAIN (ui_popup.c). ENTRIES FADE CC and PIECE END NEXT stay Tessera MIDI's: Cosmati's own sound fades by its
+ * level, and a DAW owns the song */
+#ifndef TESS_LFORM
+#define TESS_LFORM (CORE_TRACKS > 4 || MELODEE_EXT)
+#endif
+/* Tessera MIDI's OXI One extras in Cosmati and the Daisy too (MELODEE_EXT, Theo 2026-12-09): TIMING SHAPE
+ * SWELL / FADE (seq_sub.c), a step's PRE / !PRE and RANDOM note (seq.c, TSP_STEPX), SEQ > TEMPO > GROOVE, KEY TRNS
+ * (midi_control.c) and ROLL. Tessera MIDI plays GROOVE, KEY TRNS and ROLL on its MIDI OUT (midi_out.c); Cosmati and the
+ * Daisy in the sequencer, so their own voices and an EXT track's MIDI both follow (seq_sub.c oxi_*). PATTERNS' CHANGE
+ * ON stays Tessera MIDI's (a device setting) */
+#ifndef TESS_OXI
+#define TESS_OXI (TESSERA_MIDI_ONLY || MELODEE_EXT)
+#endif
 #if TESS_DUB
 static uint8_t dub_throw;                /* the tracks thrown now (bit per track) */
 static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with them */
@@ -447,6 +462,8 @@ static int param_reserved(uint32_t id)
 #define G_THRUPASS G_RESERVED7             /* what: NOTES, +CC, +BEND (and pressure), ALL (and Program Change) */
 #define G_THRUCH G_RESERVED8               /* RAW: AS IN, or onto channel 1..16 */
 enum { THRU_OFF, THRU_TRACK, THRU_RAW };
+#endif
+#if TESS_OXI
 /* MIDI SETUP > KEY TRNS (midi_control.c, midi_out.c): a keyboard's notes on channel IN transpose the playing tracks
  * (OXI One style); NOW the transpose they set, semitones from C4. Two more retired slots, the device's: IN saved apart
  * (settings_ktrn), NOW not saved (0 at power-on); older firmware reads them from a project as nothing */
@@ -455,8 +472,13 @@ enum { THRU_OFF, THRU_TRACK, THRU_RAW };
 /* SEQ > TEMPO > GROOVE (midi_out.c mo_groove): a 16-step timing and accent template over every track's sequenced
  * notes. A retired slot, the project's: older firmware reads it from a project as nothing (no groove) */
 #define G_GROOVE G_RESERVED11
+#endif
+#if TESSERA_MIDI_ONLY
 static int global_reserved(uint32_t id)
 { return (id>=G_RESERVED24 && id<=G_RESERVED26); }
+#elif TESS_OXI                             /* (Cosmati, the Daisy: KEY TRNS and GROOVE the project's, saved with it) */
+static int global_reserved(uint32_t id)
+{ return (id>=G_RESERVED5 && id<=G_RESERVED8) || (id>=G_RESERVED24 && id<=G_RESERVED26); }
 #else
 static int global_reserved(uint32_t id)
 { return (id>=G_RESERVED5 && id<=G_RESERVED11) || (id>=G_RESERVED24 && id<=G_RESERVED26); }
@@ -710,8 +732,8 @@ static void step_set_cond(step_t *s, uint32_t c)
 {
     s->flags = (uint8_t)((s->flags & ~SF_COND) | ((c < SC_COUNT ? c : 0u) << SF_COND_SHIFT));
 }
-#if TESSERA_MIDI_ONLY
-/* Tessera MIDI's step extras (OXI style; saved apart, project_tsp.c TSP_STEPX: older firmware plays the step plainly):
+#if TESS_OXI
+/* Tessera MIDI's step extras (OXI style; Cosmati's and the Daisy's too; saved apart, project_tsp.c TSP_STEPX: older firmware plays the step plainly):
  * PRE / !PRE, the condition SF_PRE marks (its SC_ bits 0 / 1): the step plays when the track's last step with a
  * condition of its own played (PRE) or did not (!PRE), seq.c seq_cond_step; RANDOM (sub bit 7): one of the step's
  * notes, or with one note one of the scale's within the octave from it, picked each time it plays */

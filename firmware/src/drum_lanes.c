@@ -57,7 +57,7 @@ static int dl_free(const tess_dlane_t *d) { return d->len || d->div || d->eucl |
  * ATLAS's CHAOS, DROP or ENERGY: a Euclidean rhythm stays steady against the groove (Theo, 2026-12-09) */
 static int dl_gen(uint32_t k)
 {
-#if TESSERA_MIDI_ONLY
+#if TESSERA_MIDI_ONLY || MELODEE_EXT   /* (Cosmati's, the Daisy's too) */
     return k < TESSERA_TRACKS && tessera.mode[k] == TESS_ENG_GRIDS;
 #else
     (void)k;

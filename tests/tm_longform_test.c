@@ -3,13 +3,15 @@
  * tide, FORM with the CHAIN's section, 1..8 BAR gliding there), ENTRIES FADE CC (cord.c cord_mix_tick: CC 7 the LEVEL
  * times the Entries level, CC 11 that level; the velocity then as played), PIECE END NEXT (saved as LOOP in TSP_PLAN,
  * NEXT in TSP_LFORM; at the end the next saved project loaded and played). Each OFF: nothing changes, no part saved.
- * Built as Tessera MIDI by tests/run_tests.sh */
+ * The SECTION, PHRASE and PIECE mod sources (cord.c cord_where) and their place in MODS' list.
+ * Built as Tessera MIDI and as Cosmati (TESS_LFORM: SCENES FOLLOW and the sources; FADE CC and NEXT are Tessera MIDI's)
+ * by tests/run_tests.sh */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 #include <stdio.h>
 
-#if !TESSERA_MIDI_ONLY
-#error "tm_longform_test.c: build as Tessera MIDI (TESSERA_MIDI_ONLY=1)"
+#if !TESS_LFORM || !TESS_MIDI_FX
+#error "tm_longform_test.c: build as Tessera MIDI or Cosmati (TESS_LFORM, TESS_MIDI_FX)"
 #endif
 
 static int fails;
@@ -83,6 +85,35 @@ static void follow_test(void)
     tessera.sc_set = 0;
 }
 
+static void where_test(void)                           /* SECTION, PHRASE, PIECE (cord.c cord_where) */
+{
+    cord_t c = {0};
+    int32_t tr;
+    tessera_reset();
+    song.playing = 0;
+    CHECK(!cord_src(CS_SECTION, 0) && !cord_src(CS_PHRASE, 0) && !cord_src(CS_PIECE, 0), "SECTION, PHRASE, PIECE: 0 stopped");
+    song.playing = 1;
+    tessera.fc_form = 2; fchain.ok = 1;                 /* (ABAC) */
+    fchain.now.pos = 1;
+    CHECK(cord_src(CS_SECTION, 0) == 16383, "  SECTION: B halfway (%d)", (int)cord_src(CS_SECTION, 0));
+    fchain.now.pos = 3;
+    CHECK(cord_src(CS_SECTION, 0) == 32767, "  C: 1 (%d)", (int)cord_src(CS_SECTION, 0));
+    bar_n = fc_bars() + fc_bars() / 2u; beat_n = 0; beat_pos = 0;
+    CHECK(cord_src(CS_PHRASE, 0) >= 16300 && cord_src(CS_PHRASE, 0) <= 16400, "  PHRASE: halfway through the second (%d)",
+          (int)cord_src(CS_PHRASE, 0));
+    CHECK(!cord_src(CS_PIECE, 0), "  PIECE: 0 with LENGTH FREE");
+    CHECK(!strcmp(cord_src_name(CS_SECTION), "SECTION") && !strcmp(cord_src_name(CS_PIECE), "PIECE") && CS_PROJECT(CS_PHRASE),
+          "  named, the project's");
+    c.src = CS_XFADE;
+    CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_XFADE, "  MODS' list: XFADE");
+    c.src = CS_SECTION;
+    CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_SECTION && cu_src_of(&c) == CU_NSRC - 3u, "  SECTION after it");
+    c.src = CS_PIECE;
+    CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_PIECE && cu_src_of(&c) == CU_NSRC - 1u, "  PIECE its last");
+    song.playing = 0; tessera.fc_form = 0; fchain.ok = 0; bar_n = 0;
+}
+
+#if TESSERA_MIDI_ONLY
 static uint32_t cc_last(uint32_t cc, uint32_t ch)      /* the last value CC cc on channel ch went out with; 999 none */
 {
     uint32_t v = 999u;
@@ -136,6 +167,7 @@ static void fade_test(void)
     midi_out_seq = 0;
     tessera.lf[LF_FCC] = 0;
 }
+#endif
 
 static void save_test(void)
 {
@@ -146,19 +178,29 @@ static void save_test(void)
     len = pack();
     CHECK(len && !load(proj_wire_u.raw, len) && !tsp_seen.at[TSP_LFORM], "all OFF: no TSP_LFORM saved");
     tessera_param_set(0, TX_SC_FOLLOW, SCF_G4);
+#if TESSERA_MIDI_ONLY
     tessera_param_set(0, TX_ET_FCC, FCC_11);
     tessera_param_set(0, TX_PL_END, PL_END_NEXT);
     CHECK(tessera.pl_end == PL_END_NEXT, "PIECE END NEXT");
+#endif
     len = pack();
     memcpy(rec, proj_wire_u.raw, len);
     tessera_reset();
+#if TESSERA_MIDI_ONLY
     CHECK(!load(rec, len) && tsp_seen.at[TSP_LFORM] && rec[tsp_seen.at[TSP_PLAN] + 4u] == PL_END_LOOP,
           "saved: TSP_LFORM, and TSP_PLAN's END LOOP (what older firmware plays)");
     CHECK(tessera.lf[LF_SCF] == SCF_G4 && tessera.lf[LF_FCC] == FCC_11 && tessera.pl_end == PL_END_NEXT,
           "  read back: 4 BAR, CC 11, NEXT");
+#else
+    CHECK(!load(rec, len) && tsp_seen.at[TSP_LFORM], "saved: TSP_LFORM");
+    CHECK(tessera.lf[LF_SCF] == SCF_G4 && !tessera.lf[LF_FCC], "  read back: 4 BAR");
+    CHECK(TX_DESC[TX_SC_FOLLOW].label && !strcmp(TX_DESC[TX_SC_FOLLOW].label, "FOLLOW"),
+          "  FOLLOW a parameter (SCENES, KNOB 4)");
+#endif
     tessera_reset();
 }
 
+#if TESSERA_MIDI_ONLY
 static void next_test(void)
 {
     tessera_reset();
@@ -169,14 +211,18 @@ static void next_test(void)
     lf_next_tick();
     CHECK(!pl_next_req, "NEXT: the request taken");
 }
+#endif
 
 int main(void)
 {
     ui_power_on();
     follow_test();
-    fade_test();
+    where_test();
     save_test();
+#if TESSERA_MIDI_ONLY
+    fade_test();
     next_test();
+#endif
     printf("%s\n", fails ? "TM LONGFORM TEST FAILED" : "tm longform test: ok");
     return fails != 0;
 }

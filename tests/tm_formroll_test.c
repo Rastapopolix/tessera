@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Tessera MIDI's "Roll the form" (planner.c tessera_form_roll; GLO > PIECE, OCT+ held, its sheet): the CHAIN, ENTRIES,
  * PIECE and ENERGY settings drawn inside their ranges, the same seed the same draw, a LENGTH only where it was FREE, the
- * tracks untouched; Undo puts back what was there, once. Built as Tessera MIDI by tests/run_tests.sh */
+ * tracks untouched; Undo puts back what was there, once. CHAIN's sheet: a dub FORM (8-track builds). Built as Tessera MIDI and as Cosmati by tests/run_tests.sh */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 #include <stdio.h>
 
-#if !TESSERA_MIDI_ONLY
-#error "tm_formroll_test.c: build as Tessera MIDI (TESSERA_MIDI_ONLY=1)"
+#if !TESS_LFORM
+#error "tm_formroll_test.c: build as Tessera MIDI or an 8-track build (TESS_LFORM)"
 #endif
 
 static int fails;
@@ -46,6 +46,26 @@ int main(void)
     pf_rnd = 0; tessera_form_roll(7);
     CHECK(a[0] == tessera.fc_form && a[1] == tessera.et_amount && a[2] == tessera.pl_shape && a[3] == tessera.en_arc,
           "the same seed: the same roll");
+#if TESS_DUB
+    {                                                   /* CHAIN, OCT+ held: its sheet, Dub form (entries.c dub_form_apply) */
+        char b[16];
+        tessera_reset();
+        go_title("CHAIN");
+        tessera.fc_form = 0; tessera.et_amount = 0;
+        frame();
+        hold(B_OCTUP);
+        CHECK(pop.on == POP_SHEET && str_eq(pop.title, "Chain") && pop.n == 1u && str_eq(pop.rows[0].label, "Dub form"),
+              "CHAIN, OCT+ held: its sheet, Dub form");
+        turn(EN_K1 + 1, 1);
+        turn(EN_K1 + 1, 1);
+        pop.rows[0].value(b);
+        CHECK(str_eq(b, "ROCKERS"), "  KNOB 2 right twice: ROCKERS");
+        press(B_OCTUP);
+        frame();
+        CHECK(pop.on != POP_SHEET && tessera.fc_form && !tessera.fc_wander && tessera.et_amount,
+              "  OCT+: the FORM written (CHAIN FORM on, WANDER 0, ENTRIES on), the sheet gone");
+    }
+#endif
     printf("%s\n", fails ? "TM FORM ROLL TEST FAILED" : "tm form roll test: ok");
     return fails != 0;
 }

@@ -51,6 +51,14 @@ static uint32_t trk_index(const track_t *t) { return (uint32_t)(t - trk); }
 
 
 static int drum_track(const track_t *t) { return ENGINES[eng_idx(t->eng_req)] == &ENG_DRUM; }
+#if TESS_OXI && !TESSERA_MIDI_ONLY
+/* KEY TRNS (Cosmati, the Daisy: midi_control.c sets it): every track but the drums and ATLAS, a generator's notes in
+ * tessera.c tess_trn, a STEP track's in seq_advance (Tessera MIDI: midi_out.c, on its MIDI OUT) */
+static int32_t oxi_ktrn(const track_t *t, uint32_t tr)
+{
+    return tr < TESSERA_TRACKS && !drum_track(t) && tessera.mode[tr] != TESS_ENG_GRIDS ? song.g[G_KTRN] : 0;
+}
+#endif
 static void midi_out_key(const track_t *t, uint32_t note, uint32_t vel);   /* midi_out.c */
 static void midi_out_start(void);
 static void midi_out_stop(void);
@@ -319,7 +327,7 @@ static int seq_cond_met(const track_t *t, const step_t *s)
     default: return pass % AB[c][1] == AB[c][0] - 1u;
     }
 }
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
 /* PRE / !PRE (core.h SF_PRE): bit per track, its last step with a condition of its own played (cleared at PLAY) */
 static uint8_t seq_pre;
 static int seq_cond_step(const track_t *t, const step_t *s)
@@ -1067,7 +1075,7 @@ static void seq_start(void)
 {
     tessera_ensure_init();
     seq_sub_clear();
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
     seq_pre = 0;
 #endif
 #if TESS_DLANES
@@ -1280,7 +1288,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
     uint32_t next_tie = seq_dir_next_tie(t, len);   /* (backwards: a tied run's step before, seq_dir.c) */
     uint8_t nn[4 + NLANE], vv[4 + NLANE];           /* the notes it plays: its notes, then its hits */
     uint32_t m = 0, sk = 0;
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
     if (!seq_cond_step(t, s) || (step_chance(s) < 100u && rng() % 100u >= step_chance(s))) {
 #else
     if (!seq_cond_met(t, s) || (step_chance(s) < 100u && rng() % 100u >= step_chance(s))) {
@@ -1302,7 +1310,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
     uint32_t cut;
     int32_t hv = seq_human_vel(trk_index(t), &cut);  /* (TWEAK's HUMAN: the step's velocity and length, seq_sub.c) */
 #define HV(v) (uint8_t)((int32_t)(v) + hv < 1 ? 1 : (int32_t)(v) + hv > 127 ? 127 : (int32_t)(v) + hv)
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
     if ((s->sub & STEP_RND) && s->n) {             /* (RANDOM: one note) */
         nn[m] = seq_rnd_note(t, s);
         vv[m++] = HV(vel);
@@ -1480,6 +1488,9 @@ static void seq_grid_tick(track_t *t, uint32_t n)
                 int32_t key = tessera_key_now(tr_idx);    /* (the CHAIN's KEY B / C, form_chain.c: 0 mostly) */
 #if TESS_FLOURISH
                 if (tr_idx < NTRK) key += fl_semi[tr_idx];   /* (FLOURISH's OCTAVE: seq_sub.c fl_step) */
+#endif
+#if TESS_OXI && !TESSERA_MIDI_ONLY
+                key += oxi_ktrn(t, tr_idx);         /* (KEY TRNS: tessera.c) */
 #endif
                 if (key && s->n) {
                     if (s != &sv) sv = *s, s = &sv;

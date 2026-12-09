@@ -49,6 +49,9 @@ static struct {
 #if TESS_DUB
     uint32_t thr;                      /* GLO (8 tracks): D5 / E5 held, THROW / THROW + REPEAT (core.h dub_throw) */
 #endif
+#if TESS_OXI && CORE_TRACKS > 4 && !TESSERA_MIDI_ONLY
+    uint32_t roll;                     /* GLO (Cosmati): F5 / G5 held, ROLL 1/16 / 1/32 (midi_out.c oxi_roll_set) */
+#endif
     uint32_t tap[4];                   /* GLO TAP: the last taps (fm1_ms) */
     uint8_t ntap, rp_dirty;
     uint8_t snd;                       /* GLO + PRESETS turned: the sound view in the map's place (Mono) */
@@ -370,6 +373,10 @@ static void layer_key(uint32_t l, uint32_t k)
         } else if (!key_black(k) && (p == 12u || p == 13u)) {   /* D5 / E5: THROW while held (layer_keys) */
             lys.thr |= 1u << k;
 #endif
+#if TESS_OXI && CORE_TRACKS > 4 && !TESSERA_MIDI_ONLY
+        } else if (!key_black(k) && (p == 14u || p == 15u)) {   /* F5 / G5: ROLL while held (layer_keys) */
+            lys.roll |= 1u << k;
+#endif
         } else if (key_black(k)) {                     /* (the other black keys: nothing) */
         } else if (p == 4u) {
             mute_press(0, 1);
@@ -407,6 +414,10 @@ static void layer_keys(uint32_t keys)
     dub_throw = lys.thr ? (uint8_t)(1u << song.sel % NTRK) : 0u;
     dub_throw_fb = (uint8_t)(lys.thr >> 23 & 1u);       /* (E5 is key 23, D5 key 21) */
 #endif
+#endif
+#if TESS_OXI && CORE_TRACKS > 4 && !TESSERA_MIDI_ONLY
+    lys.roll &= kb_layer;                               /* (F5 ROLL 1/16, G5 1/32: the selected track, while held) */
+    oxi_roll_set(!lys.roll ? 0u : lys.roll >> 26 & 1u ? 2u : 1u);   /* (G5 is key 26, F5 key 24) */
 #endif
     glo_hold_pass();
     for (k = 0; k < 27u; k++)

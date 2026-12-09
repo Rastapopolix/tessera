@@ -1303,7 +1303,7 @@ static void draw_columns_(void)
     if (cur_page()->graph == GR_TIMING) {                /* SUB (seq_sub.c): RATCH, its CHANCE (dim at x1), SHAPE, HUMAN */
         uint32_t tr = song.sel % TESSERA_TRACKS, r = tessera.sub_ratch[tr], ch = tessera.sub_chance[tr];
         uint32_t sh = tessera.sub_shape[tr] % SUB_SHAPES, step_trk = tessera.mode[tr] == TESS_ENG_OFF, hu = tessera.sub_human[tr];
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
         static const char *const SHAPE[SUB_SHAPES] = {"EVEN", "ACCEL", "DECEL", "SWELL", "FADE"};
 #define SHAPE_DIAL 250
 #else
