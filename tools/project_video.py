@@ -21,6 +21,9 @@ A recording of the device playing it may run at another speed than the render (a
 recorder's): --stretch R plays the picture R times as long (R = the render's tempo / the take's, from the take's
 onsets), so it lines up with the take end to end; --offset S (where PLAY falls in the take) only adds timing.csv's
 column of times in the take. The video starts at PLAY either way.
+
+--card NAME:SECS:TITLE|LINE|.. adds a title card for the edit (the Tessera mark, yellow on black, the 5 x 7 font,
+fades in and out), NAME.mp4 and stills/NAME.png, in the clips' format.
 Needs ffmpeg (on the PATH, FFMPEG=path, or imageio-ffmpeg) and numpy, Pillow; a C compiler, run from the repo with
 build/gen made (./build.sh).
 """
@@ -185,6 +188,8 @@ def main():
     ap.add_argument("--caption", action="store_true", help="each clip's page name in a corner (not landscape-uncut)")
     ap.add_argument("--stretch", type=float, default=1.0, help="the picture this many times as long (a take's speed)")
     ap.add_argument("--offset", type=float, default=0.0, help="PLAY's place in the take, s (timing.csv only)")
+    ap.add_argument("--card", action="append", default=[], metavar="NAME:SECS:TITLE|LINE|..",
+                    help="a title card NAME.mp4 (the mark, TITLE large, the lines smaller); --clips '' for cards only")
     a = ap.parse_args()
     ink = [int(a.ink[i:i + 2], 16) for i in (0, 2, 4)]
     fps = None if a.fps in ("0", "") else a.fps
@@ -203,6 +208,36 @@ def main():
              log if i == 0 else None)
     if names:
         timing(log, a.out / "timing.csv", a.stretch, a.offset)
+    for c in a.card:
+        name, secs, lines = c.split(":", 2)
+        card(a.out, name, float(secs), lines.split("|"), fps or "30")
+
+
+def card(out, name, secs, lines, fps):
+    """a title card, NAME.mp4 and stills/NAME.png: the mark (tools/gen_brand.py) in the Mono look's yellow on black,
+    the first line large under it, the rest smaller, in the 5 x 7 font; 0.6 s fades in from black and out"""
+    sys.path.insert(0, str(ROOT / "tools"))
+    from gen_brand import BG, INK, centred, mark, text_w   # noqa: E402  (the brand pictures' ink, font and mark)
+    im = Image.new("RGB", (W, H), BG)
+    d = ImageDraw.Draw(im)
+    px = [12 if text_w(lines[0], 12) <= W - 240 else 9] + [5] * (len(lines) - 1)
+    tall = 270 + 90 + sum(7 * p + 3 * p for p in px)    # (the mark, a gap, the lines: the whole block centred)
+    y = (H - tall) // 2
+    mark(d, W // 2, y + 135, 80)
+    y += 270 + 90
+    for i, (s, p) in enumerate(zip(lines, px)):
+        centred(d, W, y, s, p, INK)
+        y += 7 * p + (6 * p if i == 0 else 3 * p)
+    (out / "stills").mkdir(exist_ok=True)
+    png = out / "stills" / f"{name}.png"
+    im.save(png)
+    exe = ffmpeg()
+    fade = 0.6
+    subprocess.run([exe, "-y", "-loglevel", "error", "-loop", "1", "-framerate", str(fps), "-i", host_path(exe, png),
+                    "-t", f"{secs}", "-vf", f"fade=in:st=0:d={fade},fade=out:st={secs - fade}:d={fade}",
+                    "-r", str(fps), "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-pix_fmt", "yuv420p",
+                    "-g", "30", "-movflags", "+faststart", "-an", host_path(exe, out / f"{name}.mp4")], check=True)
+    print(f"{out / name}.mp4: {secs:.1f} s")
 
 
 if __name__ == "__main__":
