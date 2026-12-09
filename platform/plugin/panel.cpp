@@ -1771,6 +1771,13 @@ bool Panel::latch(int x, int y)
         input.changed = true;
         return true;
     }
+    if (tracks_ > 4)   // SAVE right-clicked (8 tracks): SAVE FOR FM-1's card
+        for (const FileButton &f : files)
+            if (f.action == FILE_SAVE && x >= f.x && x < f.x + f.w && y >= f.y && y < f.y + f.h)
+            {
+                fm1_card_open();
+                return true;
+            }
     if (on_screen(x, y))   // a lane's name left of a DRUM track's GRID: that pad's card (samples 1c; KIT USER)
     {
         const int sx = x - (SCREEN_X + SCREEN_S / 32), sy = y - (SCREEN_Y + SCREEN_S / 32);
@@ -3705,8 +3712,24 @@ const int PROPS_W = 440, PROPS_LH = 26, PROPS_HEAD = 46, PROPS_FOOT = 52, PROPS_
 }
 void Panel::props_open_track(int track)
 {
-    props_track = track, props_req = PROPS_READ, props_pad_ = -1;
+    props_track = track, props_req = PROPS_READ, props_pad_ = -1, props_fm1_ = false;
     input.changed = true;
+}
+void Panel::fm1_card_open()
+{
+    std::vector<PropRow> rows;
+    const int n = tracks_ < 4 ? 4 : tracks_ > 8 ? 8 : tracks_;
+    for (int i = 0; i < 4; i++)
+    {
+        PropRow r;
+        r.name = "FM-1 TRACK " + std::to_string(i + 1), r.min = 0, r.max = n - 1;
+        r.now = r.v = fm1_pick_[i] < n ? fm1_pick_[i] : i;
+        for (int k = 0; k < n; k++) r.text.push_back("T" + std::to_string(k + 1));
+        rows.push_back(r);
+    }
+    props_pad_ = -1;
+    props_show(rows);
+    props_fm1_ = true;
 }
 void Panel::props_show(const std::vector<PropRow> &rows)
 {
@@ -3719,7 +3742,7 @@ void Panel::props_show(const std::vector<PropRow> &rows)
 }
 void Panel::props_show_pad(int track, int pad, const std::string &title, const std::vector<PropRow> &rows)
 {
-    props_track = track, props_pad_ = rows.empty() ? -1 : pad, props_title = title;
+    props_track = track, props_pad_ = rows.empty() ? -1 : pad, props_title = title, props_fm1_ = false;
     if (rows.empty() && !title.empty()) note(title);   // (why there is none: PADS: KIT USER ONLY)
     props_show(rows);
 }
@@ -3754,6 +3777,22 @@ void Panel::props_close(bool ok)
 {
     bool changed = false;
     for (const PropRow &r : props_row) changed = changed || r.v != r.now;
+    if (props_fm1_)   // (SAVE FOR FM-1: OK saves, changed or not; four different tracks)
+    {
+        props_on = props_fm1_ = false;
+        input.changed = true;
+        if (!ok) return;
+        for (int i = 0; i < 4 && i < (int)props_row.size(); i++) fm1_pick_[i] = props_row[(size_t)i].v;
+        for (int i = 0; i < 4; i++)
+            for (int j = 0; j < i; j++)
+                if (fm1_pick_[i] == fm1_pick_[j])
+                {
+                    note("PICK FOUR DIFFERENT TRACKS");
+                    return;
+                }
+        file_req = FILE_SAVE_FM1;
+        return;
+    }
     if (ok && changed) props_req = PROPS_APPLY;   // (set at the window's next tick: the rows as they are now)
     else if (!ok && changed) note("NOT CHANGED");
     props_on = false;
@@ -3770,7 +3809,8 @@ void Panel::draw_props(uint32_t *px)
     c.box(x, y, w, h, BLACK);
     c.box(x, y, w, 2, YEL), c.box(x, y + h - 2, w, 2, YEL);
     c.box(x, y, 2, h, YEL), c.box(x + w - 2, y, 2, h, YEL);
-    const std::string t = props_pad_ >= 0 ? props_title : "T" + std::to_string(props_track + 1) + " PROPERTIES";
+    const std::string t = props_fm1_ ? std::string("SAVE FOR FM-1") : props_pad_ >= 0 ? props_title
+                                                                    : "T" + std::to_string(props_track + 1) + " PROPERTIES";
     c.ptext(x + 14, y + 14, t.c_str(), 2, YEL);
     dotted(c, x + 8, x + w - 8, y + PROPS_HEAD - 8, DIM);
     props_hits.clear();
@@ -3842,6 +3882,7 @@ void Panel::pal_build()
     pal_all.push_back({"OPEN PROJECT", "FILE", PAL_FILE, FILE_OPEN, 0});
     pal_all.push_back({"SAVE PROJECT", "FILE", PAL_FILE, FILE_SAVE, 0});
     pal_all.push_back({"SAVE MIDI CLIP", "FILE", PAL_FILE, FILE_MIDI, 0});
+    if (tracks_ > 4) pal_all.push_back({"SAVE FOR FM-1", "FILE", PAL_FILE, FILE_SAVE_FM1, 0});
     if (native()) pal_all.push_back({"MANUAL", "HELP", PAL_FILE, FILE_MANUAL, 0});
     for (int k = 0; k < tracks_; k++)
     {
@@ -3900,7 +3941,10 @@ void Panel::pal_go(int row)
     case PAL_TRACKREQ: track_req = {it.a, track_now}; break;
     case PAL_MAP: map_toggle(); break;
     case PAL_BROWSER: open_browser(track_now); break;
-    case PAL_FILE: file_req = it.a; break;
+    case PAL_FILE:
+        if (it.a == FILE_SAVE_FM1) fm1_card_open();   // (its card first: which four)
+        else file_req = it.a;
+        break;
     case PAL_TRACK: input.track = it.a, track_now = it.a; break;
     case PAL_PAGE:
     {

@@ -301,6 +301,11 @@ class Panel
     }
     void props_show(const std::vector<PropRow> &rows);   // (the rows read: the card shown; none: not)
     void props_open_track(int track);                    // (asks for the rows: shown at the window's next tick)
+    /* SAVE FOR FM-1 (Cosmati audit F5; a right-click on SAVE, or the palette): a card of four rows, FM-1 TRACK 1..4, each
+     * a track of the project (T1..T4 first); OK asks for FILE_SAVE_FM1 with them (fm1_pick), the save dialog next */
+    void fm1_card_open();
+    bool fm1_card() const { return props_on && props_fm1_; }
+    const int *fm1_pick() const { return fm1_pick_; }
     bool props_shown() const { return props_on; }
     std::vector<PropRow> props_rows() const { return props_on ? props_row : std::vector<PropRow>{}; }
     int props_lit() const { return props_on ? props_sel : -1; }
@@ -366,7 +371,7 @@ class Panel
      * shell: a toast under the screen, Cosmati audit G9; the FM-1's: beside the swatches). MIDI asks
      * when let go (FILE_MIDI: the clip saved), or once dragged 8 px off its press (FILE_MIDI_DRAG: the window starts
      * the system's drag of the clip, a .mid file, into a DAW's track or a folder, then calls up()) */
-    enum { FILE_NONE, FILE_OPEN, FILE_SAVE, FILE_MIDI, FILE_MIDI_DRAG, FILE_MANUAL, FILE_FOLDER, FILE_RELINK };
+    enum { FILE_NONE, FILE_OPEN, FILE_SAVE, FILE_MIDI, FILE_MIDI_DRAG, FILE_MANUAL, FILE_FOLDER, FILE_RELINK, FILE_SAVE_FM1 };
     // (FILE_MANUAL: MANUAL in the menu; the window opens manual_url() in the browser. FILE_FOLDER: SAMPLES' FOLDER...,
     // FILE_RELINK: a track menu's FIND MISSING...: the window's folder picker, the folder to GuiLink::folder_picked)
     static const char *manual_url() { return "https://rastapopolix.github.io/tessera/cosmati/"; }
@@ -551,7 +556,8 @@ class Panel
     }
   private:
     // (J12) the properties card: its rows, the lit one (props_row.size(): ADVANCED's fold), ADVANCED open, what to ask
-    bool props_on = false, props_adv = false;
+    bool props_on = false, props_adv = false, props_fm1_ = false;
+    int fm1_pick_[4] = {0, 1, 2, 3};   // (SAVE FOR FM-1's tracks, as last picked)
     int samples_undo_ = -1;   // (UNDO SAMPLES' track, -1 none)
     uint32_t samples_missing_ = 0;   // (FIND MISSING...'s tracks)
     bool embed_on_ = true;

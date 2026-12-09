@@ -209,7 +209,8 @@ class GuiX11 : public Gui
                     panel.note(ask->err);
                 else if (!ask->path.empty())
                     panel.note(ask->req == Panel::FILE_OPEN   ? link->open_file(ask->path)
-                               : ask->req == Panel::FILE_SAVE ? link->save_file(ask->path)
+                               : ask->req == Panel::FILE_SAVE || ask->req == Panel::FILE_SAVE_FM1
+                                   ? gui_save(panel, link, ask->req, ask->path)
                                                               : link->folder_picked(ask->req, ask->path));
                 ask.reset();
             }
@@ -230,7 +231,7 @@ class GuiX11 : public Gui
             panel.note(link->export_midi());
             return;
         }
-        std::string cmd = dialog_command(req, req == Panel::FILE_SAVE ? link->file_name()
+        std::string cmd = dialog_command(req, req == Panel::FILE_SAVE || req == Panel::FILE_SAVE_FM1 ? gui_save_name(link, req)
                                               : req == Panel::FILE_FOLDER || req == Panel::FILE_RELINK ? link->sample_folder_now()
                                                                                                        : std::string());
         if (cmd.empty())

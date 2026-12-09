@@ -429,6 +429,22 @@ int main(int argc, char **argv)
               "HOME on 5-8: T5's column outlined at the left (T%u)", v.track + 1);
         CHECK(p.key(0x0F, true), "Tab back to 1-4");
         run(p, 0.3);
+        // SAVE FOR FM-1 (F5): SAVE right-clicked (8 tracks) shows the card, FM-1 TRACK 1..4 at T1..T4; T6 put in TRACK 1 and
+        // OK asks for FILE_SAVE_FM1 with 6 2 3 4; a track picked twice: no save asked
+        CHECK(p.latch(142 + 36, 588 + 5 + 12) && p.fm1_card(), "F5: SAVE right-clicked shows SAVE FOR FM-1's card");
+        std::vector<Panel::PropRow> fr = p.props_rows();
+        CHECK(fr.size() == 4 && fr[0].name == "FM-1 TRACK 1" && fr[3].v == 3 && fr[0].max == 7 && fr[0].text[5] == "T6",
+              "F5: four rows, T1..T4, each of T1..T8");
+        for (int i = 0; i < 5; i++) p.key(Panel::KEY_RIGHT, true), p.key(Panel::KEY_RIGHT, false);
+        p.draw(px.data(), v);
+        if (!out.empty()) ppm(out + "/16h_save_fm1.ppm", px);
+        CHECK(p.key(0x1C, true) && !p.props_shown() && p.take_file_request() == Panel::FILE_SAVE_FM1 &&
+                  p.fm1_pick()[0] == 5 && p.fm1_pick()[1] == 1,
+              "F5: Enter asks for SAVE FOR FM-1 with T6 first");
+        p.latch(142 + 36, 588 + 5 + 12);
+        CHECK(p.props_rows().size() == 4 && p.props_rows()[0].v == 5, "F5: the card opens on the last pick");
+        for (int i = 0; i < 4; i++) p.key(Panel::KEY_LEFT, true), p.key(Panel::KEY_LEFT, false);   // (T2, as TRACK 2)
+        CHECK(p.key(0x1C, true) && p.take_file_request() == Panel::FILE_NONE, "F5: a track picked twice: no save asked");
     }
 
     // TESSERA's shell: flat, its own layout (the button grid wider, the files centred), a menu under the mark

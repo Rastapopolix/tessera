@@ -583,6 +583,11 @@ the DAW loads a preset, a toast names it, and when the DAW puts the song back (u
   the folder once, when the DAW first loads Cosmati, so a new file shows after the DAW restarts).
 - **A `.tsp` from Cosmati opens on the FM-1.** Tracks 5 to 8, the ENTRIES grid and CHORD USER qualities are in parts the FM-1
   skips, so it plays the first four tracks with plain ENTRIES; tracks on the plugin-only sounds play a stand-in.
+- **SAVE FOR FM-1** (right-click **SAVE**, or Ctrl+K and type it): pick which four tracks the FM-1 gets, in the order
+  you want them as its tracks 1 to 4, then OK and a file name (it offers "NAME FM-1.tsp"). Every reference moves with
+  them, as a MOVE UP / DOWN does: mods, FOLLOW, BRANCH and the rest point at the same tracks as before. The project you
+  have open is not changed. Motion recorded on a track that comes from 5 to 8 stays behind (the FM-1 keeps motion for
+  tracks 1 to 4 only).
 - On Linux the file dialogs need `zenity` or `kdialog`.
 
 **MENU (HOME held)** is the FM-1's, less the rows for the device itself: KNOBS, LARGE VALUE, SCREEN OFF, PANEL GAMMA, CLOCK OUT,

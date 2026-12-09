@@ -9,10 +9,12 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <thread>
 #include <vector>
 
 #include "core_copies.h"
+#include "fm1save.h"
 #include "midifile.h"
 #include "sim_demos.h"   // (build/gen: SIM_DEMO_A, demos/still-tide.tsp; the plugin's slots start empty)
 
@@ -158,6 +160,36 @@ int main()
     t2.join();
     std::printf("two threads: energy %.3f and %.3f\n", e1, e2);
     CHECK(std::isfinite(e1) && std::isfinite(e2) && e1 > 0.1 && e2 > 0.1, "two copies render on two threads at once");
+
+    // SAVE FOR FM-1 (fm1save.h): T1..T4 as they are give the record back; a pick swapped twice gives it back too; T6
+    // picked as T1 is T6's track in place 1 (its engine); a pick twice or past the tracks refused
+    if (tess_copy_count() > 3)
+    {
+        const tess_core_vt *x = tess_copy(3);
+        x->boot();
+        std::vector<uint8_t> demo(SIM_DEMO_A, SIM_DEMO_A + sizeof SIM_DEMO_A), same, swapped, back, moved;
+        x->load(demo.data(), (uint32_t)demo.size());
+        std::vector<uint8_t> base(x->tsp_max());
+        base.resize(x->save(base.data(), (uint32_t)base.size()));
+        const int id[4] = {0, 1, 2, 3}, sw[4] = {1, 0, 3, 2}, six[4] = {5, 1, 2, 3}, two[4] = {0, 0, 2, 3},
+                  past[4] = {0, 1, 2, 8};
+        CHECK(fm1_record(x, base, id, same).empty() && same == base, "SAVE FOR FM-1 of T1..T4: the project as it is");
+        CHECK(fm1_record(x, base, sw, swapped).empty() && swapped != base, "T2 T1 T4 T3: a different record");
+        CHECK(fm1_record(x, swapped, sw, back).empty() && back == base, "the same swap again: the project back");
+        tess_param_t in{};
+        uint32_t eng = 0;
+        for (uint32_t n = 0; n < x->param_count(); n++)
+            if (x->param_at(n, 0, &in) && in.name && !std::strcmp(in.name, "ENGINE")) { eng = x->param_at(n, 0, &in); break; }
+        x->load(base.data(), (uint32_t)base.size());
+        int32_t e6 = eng ? x->param_get(eng, 5) : 0;
+        CHECK(fm1_record(x, base, six, moved).empty() && x->load(moved.data(), (uint32_t)moved.size()) == 0 &&
+                  (!eng || x->param_get(eng, 0) == e6),
+              "T6 picked as T1: T6's engine in place 1");
+        CHECK(fm1_record(x, base, two, moved) == "PICK FOUR DIFFERENT TRACKS", "a track picked twice: refused");
+        CHECK(fm1_record(x, base, past, moved) == "PICK FOUR TRACKS", "a track past the last: refused");
+        std::printf("SAVE FOR FM-1: %zu B as it is, %zu B swapped%s\n", same.size(), swapped.size(),
+                    eng ? "" : " (no ENGINE parameter found: its check skipped)");
+    }
 
     std::printf(fails ? "copies test: %d FAILED\n" : "copies test: ok\n", fails);
     return fails ? 1 : 0;

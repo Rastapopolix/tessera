@@ -217,8 +217,8 @@ class GuiMac : public Gui
         else
         {
             std::string p;
-            if (Gui::save_dialog(link->file_name(), p))
-                panel.note(link->save_file(p));
+            if (Gui::save_dialog(gui_save_name(link, req), p))
+                panel.note(gui_save(panel, link, req, p));
         }
 #pragma clang diagnostic pop
         [nsview.window makeFirstResponder:nsview];   // (the keys back to the panel)

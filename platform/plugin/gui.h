@@ -27,6 +27,10 @@ struct GuiLink
     virtual std::string open_file(const std::string &path_utf8) = 0;
     virtual std::string save_file(const std::string &path_utf8) = 0;
     virtual std::string file_name() = 0;
+    /* SAVE FOR FM-1: the project with the tracks pick[0..3] as 1..4 (renumbered as a move), the open one untouched; what
+     * to show. Its file's name to offer */
+    virtual std::string save_for_fm1(const std::string &, const int[4]) { return ""; }
+    virtual std::string file_name_fm1() { return file_name(); }
     /* MIDI: the notes played since PLAY as a .mid clip (Documents/Tessera/MIDI); what to show */
     virtual std::string export_midi() { return ""; }
     /* MIDI dragged off: the clip as a .mid in a temporary folder, for the system's drag (path); what to show instead
@@ -258,6 +262,16 @@ inline void gui_props_tick(Panel &panel, GuiLink *link)
         std::snprintf(said, sizeof said, "T%d CHANGED", track + 1);
         panel.note(said);
     }
+}
+
+/* a save dialog's name to offer, and the path picked saved: SAVE (the project) or SAVE FOR FM-1 (Panel::fm1_pick) */
+inline std::string gui_save_name(GuiLink *link, int req)
+{
+    return req == Panel::FILE_SAVE_FM1 ? link->file_name_fm1() : link->file_name();
+}
+inline std::string gui_save(Panel &panel, GuiLink *link, int req, const std::string &path)
+{
+    return req == Panel::FILE_SAVE_FM1 ? link->save_for_fm1(path, panel.fm1_pick()) : link->save_file(path);
 }
 
 inline void gui_gen_tick(Panel &panel, GuiLink *link)
