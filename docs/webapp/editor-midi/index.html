@@ -80,6 +80,7 @@
   .bar { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0 0 8px; }
   .dim { color: var(--dim); }
   #status { min-height: 1.4em; }
+  #other-editor { margin: 4px 0; } #other-editor a { color: var(--ink); font-weight: 600; }
   section { margin: 12px 0; }
   .groups { columns: 300px; column-gap: 28px; }
   .group { break-inside: avoid; margin: 0 0 12px; }
@@ -242,6 +243,7 @@
       <label id="edit-wrap" hidden><input type="checkbox" id="edit-on"> <span data-t="editOn"></span></label>
     </div>
     <div id="status"></div>
+    <p id="other-editor" hidden><a href="../editor/"></a></p>
     <nav class="tabs" id="tabs" role="tablist">
       <button role="tab" data-tab="sound" id="tab-sound" aria-controls="p-sound" data-t="sound" data-ic="symbol_audio"></button>
       <button role="tab" data-tab="fm6" id="tab-fm6" aria-controls="p-fm6" data-t="tabFm6" data-ic="ui_knob"></button>
@@ -3077,6 +3079,16 @@ async function findDevicePorts(access, probe = probeFm1) {
 const READS = new Set([CMD.INFO, CMD.GET, CMD.DUMP, CMD.DESC, CMD.STEP_GET, CMD.NAMES, CMD.SMP_INFO, CMD.UP_LIST, CMD.UP_GET,
   CMD.WATCH, CMD.PING, CMD.TRACK, CMD.TRACK_DUMP, CMD.UI_STATE, CMD.UI_PALETTES, CMD.FAV_GET, CMD.BACKUP_LIST, CMD.BACKUP_GET,
   CMD.FM6_GET, CMD.FM6_LIST, CMD.STATS]);
+/* the site's other editor for the connected FM-1, or null: Tessera MIDI (INFO's tx) belongs in webapp/editor-midi/
+   (publish_midi.py), the Synth build in webapp/editor/ (make_site.py; the beta's at editor-beta/). path: this page's
+   location.pathname; an editor opened anywhere else (a local file) has no other */
+function otherEditor(path, info) {
+  const m = /\/(editor|editor-beta|editor-midi)\/(index\.html)?$/.exec(path || "");
+  if (!m || !info) return null;
+  if (info.tx && m[1] !== "editor-midi") return "../editor-midi/";
+  if (!info.tx && m[1] === "editor-midi") return "../editor/";
+  return null;
+}
 function writesDevice([cmd, a]) {
   if (READS.has(cmd)) return false;
   switch (cmd) {
@@ -3509,6 +3521,7 @@ const TEXT = {
     loadedUser: "音色を読み込みました（シーケンスはそのまま。パターンは本体の SEQ > PHRASES から。SAVE 長押しで元に戻せます）: ", reloaded: "本体で音色が変わったので読み直しました", readingBank: "スロットを読み込み中",
     badEngine: "このファームウェアにないエンジンです: ", flashFail: "書き込みに失敗しました（rc {rc}）",
     installer: "Tessera インストーラー",
+    otherTM: "この FM-1 は Tessera MIDI です：Tessera MIDI のエディタを開く", otherSynth: "この FM-1 は Tessera（Tessera MIDI ではありません）です：Tessera のエディタを開く",
     tabSeq: "シーケンサー", tabTracks: "トラック", tabSettings: "設定",
     needDevice: "FM-1 を接続すると編集できます。", smpNone: "このファームウェアにはユーザーサンプルのスロットがありません。",
     bankConnect: "FM-1 を接続すると本体のユーザープリセットも扱えます。", bankNone: "このファームウェアにはユーザープリセットがありません。",
@@ -3637,6 +3650,7 @@ const TEXT = {
     loadedUser: "Sound loaded (the sequence stays; its pattern is on the device under SEQ > PHRASES; hold EDIT to undo): ", reloaded: "The sound changed on the device: read again", readingBank: "Reading the slots",
     badEngine: "This firmware has no such engine: ", flashFail: "Write failed (rc {rc})",
     installer: "Tessera installer",
+    otherTM: "This FM-1 runs Tessera MIDI: open Tessera MIDI's editor", otherSynth: "This FM-1 runs Tessera, not Tessera MIDI: open Tessera's editor",
     tabSeq: "Sequencer", tabTracks: "Tracks", tabSettings: "Settings",
     needDevice: "Connect the FM-1 to edit.", smpNone: "This firmware has no user sample slots.",
     bankConnect: "Connect the FM-1 to see its user presets too.", bankNone: "This firmware has no user presets.",
@@ -3907,6 +3921,7 @@ const TEXT = {
     badEngine: "Este firmware no tiene ese motor: ",
     flashFail: "Falló la escritura (rc {rc})",
     installer: "Instalador de Tessera",
+    otherTM: "Este FM-1 tiene Tessera MIDI: abre el editor de Tessera MIDI", otherSynth: "Este FM-1 tiene Tessera, no Tessera MIDI: abre el editor de Tessera",
     tabSeq: "Secuenciador",
     tabTracks: "Pistas",
     tabSettings: "Ajustes",
@@ -4239,6 +4254,7 @@ const TEXT = {
     badEngine: "Questo firmware non ha questo motore: ",
     flashFail: "Scrittura non riuscita (rc {rc})",
     installer: "Installer di Tessera",
+    otherTM: "Questo FM-1 ha Tessera MIDI: apri l'editor di Tessera MIDI", otherSynth: "Questo FM-1 ha Tessera, non Tessera MIDI: apri l'editor di Tessera",
     tabSeq: "Sequencer",
     tabTracks: "Tracce",
     tabSettings: "Impostazioni",
@@ -4571,6 +4587,7 @@ const TEXT = {
     badEngine: "Diese Firmware hat diese Engine nicht: ",
     flashFail: "Schreiben fehlgeschlagen (rc {rc})",
     installer: "Tessera-Installer",
+    otherTM: "Auf diesem FM-1 läuft Tessera MIDI: den Editor von Tessera MIDI öffnen", otherSynth: "Auf diesem FM-1 läuft Tessera, nicht Tessera MIDI: den Editor von Tessera öffnen",
     tabSeq: "Sequencer",
     tabTracks: "Spuren",
     tabSettings: "Einstellungen",
@@ -4903,6 +4920,7 @@ const TEXT = {
     badEngine: "Ce firmware n'a pas ce moteur : ",
     flashFail: "Échec de l'écriture (rc {rc})",
     installer: "Installateur de Tessera",
+    otherTM: "Ce FM-1 fait tourner Tessera MIDI : ouvrir l'éditeur de Tessera MIDI", otherSynth: "Ce FM-1 fait tourner Tessera, pas Tessera MIDI : ouvrir l'éditeur de Tessera",
     tabSeq: "Séquenceur",
     tabTracks: "Pistes",
     tabSettings: "Réglages",
@@ -5235,6 +5253,7 @@ const TEXT = {
     badEngine: "Este firmware não tem esse motor: ",
     flashFail: "Falha na gravação (rc {rc})",
     installer: "Instalador do Tessera",
+    otherTM: "Este FM-1 roda o Tessera MIDI: abra o editor do Tessera MIDI", otherSynth: "Este FM-1 roda o Tessera, não o Tessera MIDI: abra o editor do Tessera",
     tabSeq: "Sequenciador",
     tabTracks: "Faixas",
     tabSettings: "Ajustes",
@@ -5567,6 +5586,7 @@ const TEXT = {
     badEngine: "이 펌웨어에는 그런 엔진이 없습니다: ",
     flashFail: "쓰기 실패(rc {rc})",
     installer: "Tessera 설치 프로그램",
+    otherTM: "이 FM-1은 Tessera MIDI입니다: Tessera MIDI 에디터 열기", otherSynth: "이 FM-1은 Tessera MIDI가 아닌 Tessera입니다: Tessera 에디터 열기",
     tabSeq: "시퀀서",
     tabTracks: "트랙",
     tabSettings: "설정",
@@ -5852,6 +5872,18 @@ const LAYOUT = (pe0) => [
    (TX_*, scope 2..: editor.c ed_tx). The drum lanes are the lane picked on the device (tessera.dl_sel); DEVICES,
    MONITOR, LOOPBACK and MENU's clock and CC settings have no id: set on the FM-1 */
 function isTM() { return !!(dev && dev.info && dev.info.tx); }
+/* a Tessera MIDI unit in the Synth editor, or a Synth one in Tessera MIDI's: a link to the right one, when the site has
+   it (Tessera MIDI's editor goes with its channel: publish_midi.py) */
+async function showOtherEditor(info) {
+  const el = $("other-editor"), href = otherEditor(location.pathname, info);
+  el.hidden = true;
+  if (!href) return;
+  try { if (!(await fetch(href, { method: "HEAD", cache: "no-store" })).ok) return; } catch (e) { return; }
+  if (!dev || dev.info !== info) return;                              /* (disconnected meanwhile) */
+  const a = el.firstElementChild;
+  a.href = href; a.dataset.t = info.tx ? "otherTM" : "otherSynth"; a.textContent = t(a.dataset.t);
+  el.hidden = false;
+}
 const tx = (x) => [2 + (x >> 7), x & 127];
 const TM_TX_USED = () => LAYOUT_TM(true).flatMap((g) => (g.pages || []).flatMap((pg) => pg[2])).filter((id) => Array.isArray(id));
 const LAYOUT_TM = (all = false) => [
@@ -5978,6 +6010,7 @@ function disconnect(reasonKey = "disconnected") {
   renderPreferences(true);
   renderEdit();
   $("version").textContent = "";
+  $("other-editor").hidden = true;
   setLabel($("connect"), t("connect"));
   sayK(reasonKey);
 }
@@ -6021,6 +6054,7 @@ async function load(d) {
     /* the first frame after opening the port can be lost: a few tries */
     d.info = parse[CMD.INFO](await sessionRequest(d, req.info(), { timeout: 500, retries: 3 }));
     $("version").textContent = d.info.version;
+    showOtherEditor(d.info);
     const total = d.info.pcount + d.info.gcount;
     for (let i = 0; i < d.info.pcount; i++) { sayK("reading", `${i + 1}/${total}`); d.pdesc[i] = await getDescOrNull(0, i, d); }
     for (let i = 0; i < d.info.gcount; i++) { sayK("reading", `${d.info.pcount + i + 1}/${total}`); d.gdesc[i] = await getDescOrNull(1, i, d); }
