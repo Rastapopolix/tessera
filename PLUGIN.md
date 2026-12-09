@@ -182,8 +182,8 @@ click it, or press **Esc** to let go.
   starts in MOSAIC, a colour for each track (track 1 yellow, 2 blue, 3 pink, 4 green; 5-8 lighter).
 - **INK:** the screen's ink, the same 13 choices as MENU > COLOR (nine inks, then MOSAIC, SUNSET, OCEAN and NEON,
   which colour each track). Hover over a swatch to see its name.
-- **MODE:** FM-1 (the FM-1's panel) or EXPANDED (a wider window with every track on screen at once: see
-  [EXPANDED: all eight tracks at once](#expanded-all-eight-tracks-at-once)).
+- **MODE:** FM-1 (the FM-1's panel), WIDE or TALL (EXPANDED: every track on screen at once, in a wide window or a
+  squarer one: see [EXPANDED: all eight tracks at once](#expanded-all-eight-tracks-at-once)).
 - **SIZE:** the window at 100, 150 or 200%; in EXPANDED 100 or 125% (a larger EXPANDED window would not fit a
   1080p screen).
 - **FM-1 USB:** OFF or ON. With it on, an FM-1 on USB plays the plugin (see
@@ -302,11 +302,16 @@ FM-1 skips, so the FM-1 still opens the file as its four tracks).
 
 ## EXPANDED: all eight tracks at once
 
-A new Cosmati opens in EXPANDED when your screen has room for it (about 1600 pixels across, more on a scaled
-Windows screen), and in FM-1 mode on a smaller screen such as a 13" laptop's. Once you pick a MODE yourself, every
-new window opens in that one. In EXPANDED the window is wider (1500 x 624 at 100%) and a second screen,
-**TRACKS**, sits beside the FM-1's. The FM-1's screen and all its pages stay exactly as they are; the knobs and
-buttons move to the right of TRACKS and the 27 keys stretch across the window.
+A new Cosmati opens in EXPANDED when your screen has room for it: WIDE on a screen about 1600 pixels across, TALL on
+one about 1220 across (more on a scaled Windows screen), and FM-1 mode on a smaller screen such as a 13" laptop's.
+Once you pick a MODE yourself, every new window opens in that one. In EXPANDED a second screen, **TRACKS**, sits
+beside the FM-1's. The FM-1's screen and all its pages stay exactly as they are.
+
+- **WIDE** (1500 x 624 at 100%): KNOB 1-4 and the section buttons move to the right of TRACKS and the 27 keys
+  stretch across the window.
+- **TALL** (1120 x 760 at 100%), for a squarer monitor: the top is as WIDE's; under the two screens a band holds
+  KNOB 1-4 with A, MORPH and B under them at the left and the section buttons at the right; the keys, a little
+  shorter, run along the bottom.
 
 TRACKS shows every track on a row of its own: its number, what it plays (PLCK, BASS, DRUM ..), the engine, the
 pattern, the 16 steps of the bar the track is in (a hit is a block; the box is the step playing, each track at its

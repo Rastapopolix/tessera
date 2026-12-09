@@ -80,9 +80,10 @@ struct Canvas
 {
     uint32_t *px;
     int w;   // the panel's width (its rows' length)
+    int h = Panel::H;   // and its height (Panel::height())
     void blend(int x, int y, uint32_t c, double a)
     {
-        if (x < 0 || y < 0 || x >= w || y >= Panel::H || a <= 0)
+        if (x < 0 || y < 0 || x >= w || y >= h || a <= 0)
             return;
         uint32_t &d = px[y * w + x];
         if (a >= 1) { d = c; return; }
@@ -201,13 +202,15 @@ const int SCREEN_X = 292, SCREEN_Y = 44, SCREEN_S = 256;
 // the row under the screen (a hover card, a toast): between the screen's edge (its last row SCREEN_Y + SCREEN_S - 1) and
 // the dotted line over the keys (KEYBED's top, 332), 2 px clear of each
 const int UNDER_Y = SCREEN_Y + SCREEN_S + 2, UNDER_H = 332 - 2 - UNDER_Y;
-const int KEYBED[4] = {36, 332, 928, 256};   // (EXPANDED: as wide as the window less 72, Panel::kb_w)
 // EXPANDED: the TRACKS screen beside the FM-1's (its frame as the FM-1's: 8 px round 480 x 240), and KNOB 1..4 and the
 // twelve buttons right of it
 const int T2_X = 560, T2_Y = SCREEN_Y, T2_W = TESS_TRACKS_W + 16, T2_H = TESS_TRACKS_H + 16, T2_IN = 8;
 const int XK_X = 1124, XK_PITCH = 96, XB_X = 1080, XB_STEP = 64, XB_W = 60;   // (60: SCALE, SOUND, SHAPE at full size)
 const int XS_X = 1072, XS_STEP = 84, XS_W = 74;   // (EXPANDED's sections: five a row, room round the words)
 const int TR_Y = 292, TR_H = 32;   // (under the sections: SAVE, PLAY, REC)
+// TALL (Cosmati audit F6): the top as WIDE's left part (the left cluster, the page screen, TRACKS); under them a band:
+// KNOB 1..4 at the left with A / MORPH / B under them, the sections at the right; then the keys, shorter
+const int TB_Y = 336, TK_Y = TB_Y + 56, TS_Y = TB_Y + 4, TKB_Y = TB_Y + 164, TKB_H = 220, TSN_X = 52, TSN_Y = TB_Y + 120;
 // TESSERA's shell: OCT+ over OCT- at the keys' left (Theo 2026-11-24), the keys that much narrower
 const int OCT_W = 60, OCT_H = 46, OCT_COL = OCT_W + 16;
 // its own buttons past the FM-1's (tess_core.h TESS_BTN_*): bit numbers in PanelInput.buttons
@@ -237,9 +240,14 @@ Panel::Panel()
 // wider (room round the words), its files centred under the keys
 void Panel::layout()
 {
-    const bool n = native(), x = expanded();
-    for (int i = 4; i < 8; i++)   // KNOB 1..4: over the buttons (EXPANDED: right of TRACKS)
-        knobs[i].x = x ? XK_X + (i - 4) * XK_PITCH : 610 + (i - 4) * 104;
+    const bool n = native(), x = expanded(), t = tall();
+    for (int i = 4; i < 8; i++)   // KNOB 1..4: over the buttons (EXPANDED: right of TRACKS; TALL: in the band under it)
+    {
+        knobs[i].x = t ? TSN_X + 48 + (i - 4) * XK_PITCH : x ? XK_X + (i - 4) * XK_PITCH : 610 + (i - 4) * 104;
+        knobs[i].y = t ? TK_Y : 100;
+    }
+    KEYBED[1] = t ? TKB_Y : 332;
+    KEYBED[3] = t ? TKB_H : 256;
     // the keys: the FM-1's 27 across the keybed (EXPANDED: wider, the pitch with it)
     kb_w = x ? width() - 2 * KEYBED[0] : KEYBED[2];
     const int x0 = KEYBED[0] + (n ? OCT_COL : 0), y0 = KEYBED[1], h = KEYBED[3];   // (TESSERA's: OCT+ / OCT- at their left)
@@ -279,16 +287,17 @@ void Panel::layout()
              {SEC_BIT + TESS_SEC_FX, "FX", "FX 1-3, SENDS   KEY: 7   RIGHT-CLICK: FX HELD", B_FX},
              {SEC_BIT + TESS_SEC_MIX, "MIX", "MIXER, PERF   KEY: 8   RIGHT-CLICK: GLO HELD", B_GLO},
              {SEC_BIT + TESS_SEC_SETUP, "SETUP", "TEMPO, SYSTEM, MIDI IN, MIDI OUT   KEY: 9   RIGHT-CLICK: GLO HELD", B_GLO}}};
-        const int sx = x ? XS_X : 566, sstep = XS_STEP, sw = XS_W;
+        const int sstep = XS_STEP, sw = XS_W, sx = t ? width() - 36 - 4 * sstep - sw : x ? XS_X : 566,
+                  sy = t ? TS_Y : 174, ty = t ? TS_Y + TR_Y - 174 : TR_Y;
         for (int r = 0; r < 2; r++)
             for (int i = 0; i < 5; i++)
-                buttons.push_back({sx + i * sstep, 174 + r * 62, sw, 48, SEC[r][i].bit, SEC[r][i].face, nullptr,
+                buttons.push_back({sx + i * sstep, sy + r * 62, sw, 48, SEC[r][i].bit, SEC[r][i].face, nullptr,
                                    SEC[r][i].card, SEC[r][i].hold});
         // under them a slim row: SAVE, then PLAY and REC at the right (Theo 2026-11-26: the sections given room)
-        buttons.push_back({sx, TR_Y, sw, TR_H, B_SAVE, "SAVE", nullptr, "KEY: -"});
-        buttons.push_back({sx + 3 * sstep, TR_Y, sw, TR_H, B_PLAY, "PLAY", nullptr,
+        buttons.push_back({sx, ty, sw, TR_H, B_SAVE, "SAVE", nullptr, "KEY: -"});
+        buttons.push_back({sx + 3 * sstep, ty, sw, TR_H, B_PLAY, "PLAY", nullptr,
                            standalone_ ? "KEY: SPACE" : "THE DAW'S TRANSPORT RUNS IT TOO"});
-        buttons.push_back({sx + 4 * sstep, TR_Y, sw, TR_H, B_REC, "REC", nullptr, "KEY: ="});
+        buttons.push_back({sx + 4 * sstep, ty, sw, TR_H, B_REC, "REC", nullptr, "KEY: ="});
         const int oy = KEYBED[1] + KEYBED[3] / 2;   // (OCT+ over OCT-, at the keys' left, round the keybed's middle)
         buttons.push_back({KEYBED[0], oy - 5 - OCT_H, OCT_W, OCT_H, BIT_OCT_UP, "OCT+", nullptr, "THE KEYS AN OCTAVE UP   KEY: PAGE UP"});
         buttons.push_back({KEYBED[0], oy + 5, OCT_W, OCT_H, BIT_OCT_DOWN, "OCT-", nullptr, "THE KEYS AN OCTAVE DOWN   KEY: PAGE DOWN"});
@@ -414,7 +423,7 @@ void Panel::draw(uint32_t *px, const tess_view_t &v, const tess_tracks_t *t2)
                         if (LOCK[r][c] == '#')
                         {
                             int x = ox + zones[i].x + zones[i].w - 9 + c, y = oy + zones[i].y + 2 + r;
-                            if (x >= 0 && x < w && y >= 0 && y < H) px[y * w + x] = ink_edge;
+                            if (x >= 0 && x < w && y >= 0 && y < height()) px[y * w + x] = ink_edge;
                         }
     }
     if (!find_pending.empty())   // (J6's FIND: into the browser's FIND once its count is on the screen; a second at most)
@@ -478,7 +487,7 @@ void Panel::draw(uint32_t *px, const tess_view_t &v, const tess_tracks_t *t2)
         return;
     }
     // a value's box: under the screen, centred on the value, its name, the text typed and a cursor, what the keys do
-    Canvas c{px, width()};
+    Canvas c{px, width(), height()};
     const uint32_t YEL = ink_hot, WORD = ink_word, BLACK = ink_card, EDGE = ink_edge, DIM = ink_dim;
     const tess_zone_t &z = entry_zone;
     std::string name = z.name, typed = entry_text;
@@ -513,7 +522,7 @@ void Panel::draw(uint32_t *px, const tess_view_t &v, const tess_tracks_t *t2)
 // a browser's sound dragged: its name in a box under the mouse; the TRACKS row under it framed (let go there: loaded)
 void Panel::sound_draw(uint32_t *px)
 {
-    Canvas c{px, width()};
+    Canvas c{px, width(), height()};
     const uint32_t YEL = ink_hot, WORD = ink_word, BLACK = ink_card, EDGE = ink_edge;
     if (drag == CORD)   // a MATRIX cell: the target cell framed, "T1 > T3" by the mouse
     {
@@ -554,7 +563,7 @@ void Panel::sound_draw(uint32_t *px)
     int nw = Canvas::ptext_w(name.c_str(), 2), rw = row[0] ? Canvas::ptext_w(row, 2) : 0, w = nw + rw + 20, h = 26;
     int x = last_x + 14, y = last_y + 10;
     if (x + w > width() - 4) x = width() - 4 - w;
-    if (y + h > H - 4) y = last_y - 10 - h;
+    if (y + h > height() - 4) y = last_y - 10 - h;
     c.box(x, y, w, h, BLACK);
     c.box(x, y, w, 2, YEL), c.box(x, y + h - 2, w, 2, YEL);
     c.box(x, y, 2, h, YEL), c.box(x + w - 2, y, 2, h, YEL);
@@ -564,7 +573,7 @@ void Panel::sound_draw(uint32_t *px)
 
 void Panel::draw_body(uint32_t *px, const tess_view_t &v, const tess_tracks_t *t2)
 {
-    Canvas c{px, width()};
+    Canvas c{px, width(), height()};
     const Shell &sh = SHELLS[shell_];
     const uint32_t BODY = sh.body, TRAY = sh.tray, BTN = sh.btn, EDGE = sh.edge, BTN_INK = sh.btn_ink, SLIT = sh.slit,
                    LABEL = sh.label, LIT_INK = sh.lit_ink ? sh.lit_ink : sh.btn_ink, LIT = sh.lit ? sh.lit : 0xFFF6F6F6,
@@ -2073,10 +2082,10 @@ void dotted(Canvas &c, int x0, int x1, int y, uint32_t col)
 void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const tess_tracks_t *t2)
 {
     skin(day() ? DAY : NIGHT);
-    Canvas c{px, width()};
+    Canvas c{px, width(), height()};
     static const double kPi = 3.14159265358979;
     const int PW = width();
-    for (int i = 0; i < PW * H; i++)
+    for (int i = 0; i < PW * height(); i++)
         px[i] = T_BODY;
 
     // the mark, the name, the menu's arrow, the MIDI lamp; the version at the right
@@ -2370,10 +2379,11 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
                 c.box(right - 14, y + 18, 7, 7, 0xFF000000u | k[3]);
             }
         }
-        else if (r == ROW_MODE)   // FM-1: the FM-1's panel; EXPANDED: and TRACKS beside its screen
-        {
-            seg("EXPANDED", expanded_, true);
-            seg("FM-1", !expanded_, true);
+        else if (r == ROW_MODE)   // FM-1: the FM-1's panel; EXPANDED: and TRACKS beside its screen, WIDE (the knobs and
+        {                         // sections right of TRACKS) or TALL (under the screens: a squarer monitor, F6)
+            seg("TALL", mode_now() == MODE_TALL, true);
+            seg("WIDE", mode_now() == MODE_WIDE, true);
+            seg("FM-1", mode_now() == MODE_FM1, true);
         }
         else if (r == ROW_SIZE)   // the window's size: the mode's presets (and the size now, if none of them)
         {
@@ -2561,11 +2571,19 @@ void Panel::gen_var_step(int n)
 // its rail, B (B's right edge 12 px left of the switch, so a longer version text moves it)
 namespace
 {
-const int SN_Y = 10, SN_H = 28, SA_X = 842, SN_W = 34, SM_X = SA_X + SN_W + 92;   // (MORPH's word in the 92)
+const int SN_H = 28, SN_W = 34;   // (TALL: in the band, under KNOB 1..4: TSN_X, TSN_Y)
 }
-int Panel::snap_b_x() const { return (skin_x > 0 ? skin_x : width() - 180) - 12 - SN_W; }
+int Panel::snap_y() const { return tall() ? TSN_Y : 10; }
+int Panel::snap_a_x() const { return tall() ? TSN_X : 842; }
+int Panel::snap_m_x() const { return snap_a_x() + SN_W + 92; }   // (MORPH's word in the 92)
+int Panel::snap_b_x() const
+{
+    if (tall()) return TSN_X + 3 * XK_PITCH + 48 + 24 - SN_W;   // (under KNOB 4's right edge)
+    return (skin_x > 0 ? skin_x : width() - 180) - 12 - SN_W;
+}
 int Panel::snap_part_at(int x, int y) const
 {
+    const int SN_Y = snap_y(), SA_X = snap_a_x();
     if (!native() || !expanded() || y < SN_Y || y >= SN_Y + SN_H)
         return -1;
     int bx = snap_b_x();
@@ -2576,6 +2594,7 @@ int Panel::snap_part_at(int x, int y) const
 }
 int Panel::snap_value(int x) const
 {
+    const int SM_X = snap_m_x();
     int w = snap_b_x() - 10 - SM_X;
     int v = w > 0 ? (x - SM_X) * 100 / w : 0;
     return v < 0 ? 0 : v > 100 ? 100 : v;
@@ -2584,7 +2603,8 @@ void Panel::draw_snaps(uint32_t *px)
 {
     if (!native() || !expanded())
         return;
-    Canvas c{px, width()};
+    Canvas c{px, width(), height()};
+    const int SN_Y = snap_y(), SA_X = snap_a_x(), SM_X = snap_m_x();
     int bx = snap_b_x();
     for (int k = 0; k < 2; k++)   // A, B: stored in the word colour, the one shown filled yellow; empty, dim
     {
@@ -2609,7 +2629,7 @@ void Panel::draw_snaps(uint32_t *px)
 
 void Panel::draw_gen(uint32_t *px)
 {
-    Canvas c{px, width()};
+    Canvas c{px, width(), height()};
     if (!gen_on())
         return;
     // held half a second: BEFORE / AFTER, once a press
@@ -2834,12 +2854,13 @@ bool Panel::menu_click(int x, int y)
         menu_sub = 0;
         return false;
     }
-    if (r == ROW_MODE)   // FM-1 or EXPANDED (elsewhere on the row: nothing)
+    if (r == ROW_MODE)   // FM-1, WIDE or TALL (elsewhere on the row: nothing)
     {
         int m = mode_seg_at(x);
-        if (m >= 0 && m != (int)expanded_)
+        if (m >= 0 && m != mode_now())
         {
-            set_expanded(m == 1);   // (at once; the window follows)
+            set_tall(m == MODE_TALL);   // (at once; the window follows)
+            set_expanded(m != MODE_FM1);
             mode_req = m;
         }
         if (m >= 0)
@@ -2881,18 +2902,24 @@ int Panel::size_seg_at(int x) const
 
 int Panel::mode_seg_at(int x) const
 {
-    int ex_l = SEG_RIGHT - seg_w("EXPANDED"), fm_r = ex_l - 4, fm_l = fm_r - seg_w("FM-1");
-    if (x >= ex_l && x < SEG_RIGHT) return 1;
-    if (x >= fm_l && x < fm_r) return 0;
+    static const char *const SEG[3] = {"TALL", "WIDE", "FM-1"};   // (right to left, as drawn)
+    static const int MODE[3] = {MODE_TALL, MODE_WIDE, MODE_FM1};
+    int right = SEG_RIGHT;
+    for (int i = 0; i < 3; i++)
+    {
+        int l = right - seg_w(SEG[i]);
+        if (x >= l && x < right) return MODE[i];
+        right = l - 4;
+    }
     return -1;
 }
 
-void Panel::scale(const uint32_t *px, uint32_t *out, int w, int pct)
+void Panel::scale(const uint32_t *px, uint32_t *out, int w, int h, int pct)
 {
-    const int ow = w * pct / 100, oh = H * pct / 100;
+    const int ow = w * pct / 100, oh = h * pct / 100;
     if (pct == 100)
     {
-        std::memcpy(out, px, sizeof(uint32_t) * w * H);
+        std::memcpy(out, px, sizeof(uint32_t) * w * h);
         return;
     }
     // each window pixel: the 1:1 pixels under its two quarter points, across and down
@@ -2933,7 +2960,7 @@ int Panel::fm1_seg_at(int x) const
 // the keys' jobs on this page (tess_view_t.key_short): a tiny label in the Mono face just over each key that has one
 void Panel::draw_key_labels(uint32_t *px, uint32_t col)
 {
-    Canvas c{px, width()};
+    Canvas c{px, width(), height()};
     for (const Key &k : keys)
     {
         const char *t = key_short[k.k];
@@ -3130,7 +3157,7 @@ void Panel::ctx_open(int kind, int x, int y)
     }
     int h = (int)ctx_row.size() * CTX_RH + (int)ctx_sep.size() * CTX_SEP + 8;
     ctx_x = x + ctx_w > width() - 8 ? width() - 8 - ctx_w : x;
-    ctx_y = y + h > H - 8 ? H - 8 - h : y;
+    ctx_y = y + h > height() - 8 ? height() - 8 - h : y;
     ctx_kind = kind;
     ctx_hover = -1;
     drag = NONE;
@@ -3215,7 +3242,7 @@ void Panel::ctx_do(int r)
 }
 void Panel::ctx_draw(uint32_t *px)
 {
-    Canvas c{px, width()};
+    Canvas c{px, width(), height()};
     const uint32_t YEL = ink_hot, WORD = ink_word, DIM = ink_dim, BLACK = ink_card;
     int h = (int)ctx_row.size() * CTX_RH + (int)ctx_sep.size() * CTX_SEP + 8;
     c.box(ctx_x, ctx_y, ctx_w, h, BLACK);
@@ -3276,8 +3303,8 @@ void Panel::drop_show(const tess_zone_t &z, const std::vector<std::string> &word
     drop_h = 2 * DROP_PAD + rows * DROP_LH - (DROP_LH - DROP_BAR);
     const int ox = SCREEN_X + SCREEN_S / 32, oy = SCREEN_Y + SCREEN_S / 32;
     drop_x = ox + zn.x, drop_y = oy + zn.y + zn.h + 1;
-    if (drop_y + drop_h > H - 4) drop_y = oy + zn.y - 1 - drop_h;   // (no room under it: over it)
-    if (drop_y < 4) drop_y = H - 4 - drop_h < 4 ? 4 : H - 4 - drop_h;
+    if (drop_y + drop_h > height() - 4) drop_y = oy + zn.y - 1 - drop_h;   // (no room under it: over it)
+    if (drop_y < 4) drop_y = height() - 4 - drop_h < 4 ? 4 : height() - 4 - drop_h;
     if (drop_x + drop_w > width() - 4) drop_x = width() - 4 - drop_w;
     if (drop_x < 4) drop_x = 4;
     drop_on = true;
@@ -3314,7 +3341,7 @@ void Panel::drop_pick(int i)
 }
 void Panel::drop_draw(uint32_t *px)
 {
-    Canvas c{px, width()};
+    Canvas c{px, width(), height()};
     const uint32_t HOT = ink_hot, WORD = ink_word, BG = ink_card, EDGE = ink_edge;
     const tess_zone_t &z = drop_zone;
     {   // the value boxed, two pixels (as a value's typed box has it)
@@ -3361,7 +3388,7 @@ void Panel::open_browser(int track)
 void Panel::draw_map(uint32_t *px)
 {
     static const char *const SEC[TESS_SEC_N] = {"GEN", "SOUND", "MOD", "FX", "SHAPE", "PIECE", "MIX", "SCALE", "SETUP"};
-    Canvas c{px, width()};
+    Canvas c{px, width(), height()};
     const bool nat = native();
     const uint32_t BG = nat ? T_BLACK : 0xFF000000u, HOT = nat ? T_YEL : 0xFFFFD020u, WORD = nat ? T_WORD : 0xFFB9B2A0u,
                    DIM = nat ? T_DIM : 0xFF3B3007u;
@@ -3494,7 +3521,7 @@ void Panel::draw_hover(uint32_t *px)
     int bi = zi < 0 && z2 < 0 && hover_in && drag == NONE && !(native() && menu_open) ? button_at(hover_x, hover_y) : -1;
     if (bi >= 0 && buttons[bi].tip && hover_help_)   // a button of TESSERA's own: what it does, in a card over it
     {
-        Canvas c{px, width()};
+        Canvas c{px, width(), height()};
         const Button &b = buttons[bi];
         int w = Canvas::ptext_w(b.tip, 2) + 20, h = 30, x = b.x + b.w / 2 - w / 2, y = b.y - h - 6;
         if (x < 8) x = 8;
@@ -3509,7 +3536,7 @@ void Panel::draw_hover(uint32_t *px)
                                                                                                  : -1;
     if (ki >= 0 && key_long[keys[ki].k][0] && hover_help_)   // a key with a job on this page: its meaning, in a card over it
     {
-        Canvas c{px, width()};
+        Canvas c{px, width(), height()};
         const Key &k = keys[ki];
         const char *t = key_long[k.k];
         int w = Canvas::ptext_w(t, 2) + 20, h = 30, x = k.cx - w / 2, y = k.cy - kh / 2 - h - 14;
@@ -3523,7 +3550,7 @@ void Panel::draw_hover(uint32_t *px)
     }
     if (zi < 0 && z2 < 0) return;
     const tess_zone_t &z = z2 >= 0 ? zones2[z2] : zones[zi];
-    Canvas c{px, width()};
+    Canvas c{px, width(), height()};
     const uint32_t YEL = ink_hot, WORD = ink_word, BLACK = ink_card, EDGE = ink_edge;
     const int SX = z2 >= 0 ? T2_X : SCREEN_X, SW = z2 >= 0 ? T2_W : SCREEN_S;   // (the screen it is on)
     int ox = z2 >= 0 ? T2_X + T2_IN : SCREEN_X + SCREEN_S / 32, oy = z2 >= 0 ? T2_Y + T2_IN : SCREEN_Y + SCREEN_S / 32;
@@ -3637,7 +3664,7 @@ void Panel::draw_hover(uint32_t *px)
     int bh = 16 + (int)lines.size() * lh, bx = x + w / 2 - hw / 2, by = y + h + 4;
     if (bx < 8) bx = 8;
     if (bx + hw > width() - 8) bx = width() - 8 - hw;
-    if (by + bh > H - 4) by = H - 4 - bh;
+    if (by + bh > height() - 4) by = height() - 4 - bh;
     c.box(bx, by, hw, bh, CB);
     c.box(bx, by, hw, 2, CY), c.box(bx, by + bh - 2, hw, 2, CY);
     c.box(bx, by, 2, bh, CY), c.box(bx + hw - 2, by, 2, bh, CY);
@@ -3670,7 +3697,7 @@ int Panel::pat_at(int x, int y) const
 void Panel::pat_draw(uint32_t *px)
 {
     if (!native()) return;
-    Canvas c{px, width()};
+    Canvas c{px, width(), height()};
     for (int i = 0; i < 5; i++)
     {
         const PatRect &r = pat_btn[i];
@@ -3740,7 +3767,7 @@ void Panel::props_layout()
     if (props_sel >= (int)props_vis.size()) props_sel = (int)props_vis.size() - 1;
     props_w = PROPS_W, props_h = PROPS_HEAD + (int)props_vis.size() * PROPS_LH + PROPS_FOOT;
     props_x = (width() - props_w) / 2, props_y = 70;
-    if (props_y + props_h > H - 8) props_y = H - 8 - props_h;
+    if (props_y + props_h > height() - 8) props_y = height() - 8 - props_h;
 }
 void Panel::props_step(int d)
 {
@@ -3764,7 +3791,7 @@ void Panel::props_close(bool ok)
 // and CANCEL as 2 px boxes at the bottom right, the keys at the left
 void Panel::draw_props(uint32_t *px)
 {
-    Canvas c{px, width()};
+    Canvas c{px, width(), height()};
     const uint32_t YEL = ink_hot, WORD = ink_word, DIM = ink_dim, BLACK = ink_card;
     const int x = props_x, y = props_y, w = props_w, h = props_h;
     c.box(x, y, w, h, BLACK);
@@ -3920,7 +3947,7 @@ void Panel::pal_go(int row)
 // one an inverted bar, its kind or key right-aligned in DIM), the keys under them. In the shell's inks, as the menus
 void Panel::draw_pal(uint32_t *px)
 {
-    Canvas c{px, width()};
+    Canvas c{px, width(), height()};
     const uint32_t YEL = ink_hot, WORD = ink_word, DIM = ink_dim, BLACK = ink_card;
     const int n = (int)pal_hit.size(), shown = n < PAL_ROWS ? (n ? n : 1) : PAL_ROWS;
     if (pal_sel < pal_top) pal_top = pal_sel;

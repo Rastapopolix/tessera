@@ -126,12 +126,12 @@ static void click(Panel &p, int x, int y)
     p.up(x, y);
     run(p, 0.12);
 }
-static void ppm(const std::string &path, const std::vector<uint32_t> &px, int w = Panel::W)
+static void ppm(const std::string &path, const std::vector<uint32_t> &px, int w = Panel::W, int h = Panel::H)
 {
     FILE *f = std::fopen(path.c_str(), "wb");
     if (!f) return;
-    std::fprintf(f, "P6\n%d %d\n255\n", w, Panel::H);
-    for (size_t i = 0; i < (size_t)w * Panel::H && i < px.size(); i++)
+    std::fprintf(f, "P6\n%d %d\n255\n", w, h);
+    for (size_t i = 0; i < (size_t)w * h && i < px.size(); i++)
     {
         uint32_t c = px[i];
         unsigned char rgb[3] = {(unsigned char)(c >> 16), (unsigned char)(c >> 8), (unsigned char)c};
@@ -1616,10 +1616,11 @@ int main(int argc, char **argv)
         e.set_version("0.1-beta2");
         e.set_size_pct(150);
         CHECK(e.width() == Panel::W, "FM-1 mode first (%d)", e.width());
-        e.down(100, 25), e.up(100, 25);   // the menu; MODE's EXPANDED
-        e.down(300, 164), e.up(300, 164);
-        CHECK(e.take_mode_request() == 1 && e.expanded() && e.width() == Panel::W_EXPANDED,
-              "MODE EXPANDED picked: the panel 1500 wide (%d)", e.width());
+        e.down(100, 25), e.up(100, 25);   // the menu; MODE's WIDE (TALL at the right, then WIDE, FM-1)
+        e.down(250, 164), e.up(250, 164);
+        CHECK(e.take_mode_request() == Panel::MODE_WIDE && e.expanded() && !e.tall() && e.width() == Panel::W_EXPANDED &&
+                  e.height() == Panel::H,
+              "MODE WIDE picked: the panel 1500 wide (%d)", e.width());
         CHECK(!e.menu_shown(), "the menu shuts on a pick");
         e.set_size_pct(100);
         e.down(100, 25), e.up(100, 25);   // SIZE: 150 at most
@@ -1883,6 +1884,58 @@ int main(int argc, char **argv)
         CHECK(e.width() == Panel::W && !e.expanded(), "an FM-1 shell: FM-1 mode (%d)", e.width());
         e.set_shell(0);
         CHECK(e.width() == Panel::W_EXPANDED, "TESSERA's shell again: EXPANDED (%d)", e.width());
+
+        // F6: MODE TALL, EXPANDED for a squarer monitor: the top as WIDE's left part, KNOB 1..4 + A / MORPH / B and the
+        // sections in a band under the screens, the keys shorter under that
+        e.down(100, 25), e.up(100, 25);
+        e.down(300, 164), e.up(300, 164);
+        CHECK(e.take_mode_request() == Panel::MODE_TALL && e.expanded() && e.tall() && e.width() == Panel::W_TALL &&
+                  e.height() == Panel::H_TALL,
+              "MODE TALL picked: %d x %d", e.width(), e.height());
+        CHECK(Panel::width_of(true, true) == Panel::W_TALL && Panel::height_of(true, true) == Panel::H_TALL &&
+                  Panel::height_of(false, true) == Panel::H && Panel::W_TALL <= Panel::W_MAX && Panel::H_TALL <= Panel::H_MAX,
+              "TALL's size, FM-1 mode never tall");
+        tess_core_view(&v);
+        tess_core_tracks_view(&t2, TESS_TRACKS_W, TESS_TRACKS_H);
+        std::vector<uint32_t> tall((size_t)Panel::W_MAX * Panel::H_MAX, 0);
+        e.draw(tall.data(), v, &t2);
+        if (!out.empty()) ppm(out + "/16g_tall.ppm", tall, Panel::W_TALL, Panel::H_TALL);
+        const int TW = Panel::W_TALL;
+        int same2 = 0;
+        for (int y = 0; y < TESS_TRACKS_H; y += 3)
+            for (int x = 0; x < TESS_TRACKS_W; x += 3)
+            {
+                uint16_t q = t2.screen[y * TESS_TRACKS_W + x];
+                uint32_t c = 0xFF000000u | ((q >> 11 & 31) * 255 / 31) << 16 | ((q >> 5 & 63) * 255 / 63) << 8 | (q & 31) * 255 / 31;
+                same2 += tall[(52 + y) * TW + 568 + x] == c;
+            }
+        CHECK(same2 == 80 * 160, "TALL: TRACKS at 568,52 as in WIDE (%d)", same2);
+        int ring = 0;   // KNOB 4 in the band: x 388, y 392
+        for (int x = 388 - 24; x <= 388 + 24; x++) ring += tall[392 * TW + x] == 0xFFFFD020u;
+        CHECK(ring >= 2, "TALL: KNOB 4 in the band under the screens (%d)", ring);
+        int bottom = 0;   // the files' row drawn near the bottom, inside the panel
+        for (int x = 0; x < TW; x++) bottom += tall[(Panel::H_TALL - 20) * TW + x] == 0xFFFFD020u;
+        CHECK(bottom > 20, "TALL: OPEN / SAVE / MIDI under the keys (%d)", bottom);
+        e.down(TW - 36 - 30, 500 + 150);   // the top key, G5, at the right of the shorter keybed
+        CHECK(e.input.keys >> 26 & 1u, "TALL: G5 at the keybed's right (%08X)", e.input.keys);
+        e.up(TW - 36 - 30, 500 + 150);
+        {   // the sections at the band's right: PLAY under them
+            const int px0 = TW - 36 - 74 - 84 + 37, py0 = 336 + 4 + 118 + 16;
+            CHECK(e.down(px0, py0) && (e.input.buttons >> 10 & 1u), "TALL: PLAY in the band (%08X)", e.input.buttons);
+            e.up(px0, py0);
+            run(e, 0.2);
+            tess_core_transport(0);
+            run(e, 0.2);
+        }
+        CHECK(e.snap_part_at(52 + 17, 456 + 14) == 0 && e.snap_part_at(378 + 17, 456 + 14) == 1 &&
+                  e.snap_part_at(300, 456 + 14) == 2 && e.snap_part_at(842 + 17, 24) == -1,
+              "TALL: A, MORPH and B under KNOB 1..4, not in the header");
+        e.down(52 + 17, 456 + 14), e.up(52 + 17, 456 + 14);
+        Panel::SnapRequest tr = e.take_snap_request();
+        CHECK(tr.what == Panel::SNAP_CLICK && tr.slot == 0, "TALL: a click on A asks for A (%d %d)", tr.what, tr.slot);
+        e.down(100, 25), e.up(100, 25);   // back to WIDE
+        e.down(250, 164), e.up(250, 164);
+        CHECK(e.take_mode_request() == Panel::MODE_WIDE && !e.tall() && e.width() == Panel::W_EXPANDED, "WIDE again");
     }
 
     {   // G4: MATRIX, a cell dragged onto another: LINK on that one with the first's row; a still press: a click

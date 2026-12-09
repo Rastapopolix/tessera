@@ -741,7 +741,7 @@ int main(int argc, char **argv)
             CHECK(gui->is_api_supported(p, CLAP_WINDOW_API_X11, false), "X11 supported");
             CHECK(gui->create(p, CLAP_WINDOW_API_X11, false), "gui create");
             gui->get_size(p, &w, &h);
-            {   // no MODE picked (a new user): EXPANDED when the screen has room (1600 wide at 100 %), FM-1 if not
+            {   // no MODE picked (a new user): EXPANDED when the screen has room (WIDE 1600 wide at 100 %, TALL 1220), FM-1 if not
                 bool picked = false;
                 if (const char *xdg = std::getenv("XDG_CONFIG_HOME"))
                     picked = std::ifstream(std::string(xdg) + "/tessera/mode").good();
@@ -749,8 +749,9 @@ int main(int argc, char **argv)
                     picked = std::ifstream(std::string(home) + "/.config/tessera/mode").good();
                 int sw = DisplayWidth(d, DefaultScreen(d));
                 std::printf("window: opens %ux%u on a %d-wide screen%s\n", w, h, sw, picked ? " (MODE picked before)" : "");
-                CHECK(picked || w == (sw >= 1600 ? 1500u : 1000u), "no MODE picked: EXPANDED only if the screen has room (%u)", w);
-                CHECK(w == 1000, "this test wants FM-1 mode: run it on a screen under 1600 wide (xvfb-run's 1280)");
+                CHECK(picked || w == (sw >= 1600 ? 1500u : sw >= 1220 ? 1120u : 1000u),
+                      "no MODE picked: EXPANDED only if the screen has room, TALL if only for it (%u)", w);
+                CHECK(w == 1000, "this test wants FM-1 mode: run it on a screen under 1220 wide (xvfb-run's 1200)");
             }
             Window parent = XCreateSimpleWindow(d, DefaultRootWindow(d), 0, 0, w, h, 0, 0, 0);
             XMapWindow(d, parent);
@@ -970,7 +971,7 @@ int main(int argc, char **argv)
                             return cw;
                         };
                         click_at(100, 25);    // the menu
-                        click_at(300, 164);   // MODE: EXPANDED
+                        click_at(250, 164);   // MODE: WIDE (EXPANDED; TALL at the row's right)
                         ticks(8);
                         uint32_t gw = 0, gh = 0;
                         gui->get_size(p, &gw, &gh);
@@ -985,6 +986,21 @@ int main(int argc, char **argv)
                         std::printf("expanded: the window %ux%u (X %u wide), %d TRACKS pixels lit\n", gw, gh, child_w(), lit);
                         CHECK(gw == 1500 && gh == 624 && child_w() == 1500, "EXPANDED: the window 1500 x 624 (%ux%u)", gw, gh);
                         CHECK(lit > 2000, "EXPANDED: TRACKS drawn beside the screen (%d pixels)", lit);
+                        click_at(100, 25);
+                        click_at(300, 164);   // MODE: TALL (F6): 1120 x 760, TRACKS where it was
+                        ticks(8);
+                        gui->get_size(p, &gw, &gh);
+                        XResizeWindow(d, parent, gw, gh);
+                        ticks(8);
+                        XSync(d, False);
+                        t2 = XGetImage(d, parent, 568, 52, 480, 240, AllPlanes, ZPixmap);
+                        lit = 0;
+                        for (int y = 0; t2 && y < 240; y++)
+                            for (int x = 0; x < 480; x++) lit += (XGetPixel(t2, x, y) & 0xFFFFFF) != 0;
+                        if (t2) XDestroyImage(t2);
+                        std::printf("tall: the window %ux%u (X %u wide), %d TRACKS pixels lit\n", gw, gh, child_w(), lit);
+                        CHECK(gw == 1120 && gh == 760 && child_w() == 1120, "TALL: the window 1120 x 760 (%ux%u)", gw, gh);
+                        CHECK(lit > 2000, "TALL: TRACKS drawn beside the screen (%d pixels)", lit);
                         click_at(100, 25);
                         click_at(190, 164);   // MODE: FM-1
                         ticks(8);

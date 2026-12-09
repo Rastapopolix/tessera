@@ -351,19 +351,32 @@ struct Tessera : GuiLink
     int size_room = 0;                  // the screen's width less EXPANDED_ROOM (Gui::screen_width; 0 unknown)
     void size_pick(int pct) override;
     bool size_set(int pct);             // the window at that size (the host's set_size, a pick)
-    // MODE (gui.h): EXPANDED picked in any window (the setting `mode`); the window is EXPANDED in TESSERA's shell
-    std::atomic<bool> mode_expanded{false};
+    // MODE (gui.h): EXPANDED picked in any window, WIDE or TALL (the setting `mode`: fm1, expanded, tall); the window
+    // is EXPANDED in TESSERA's shell
+    std::atomic<bool> mode_expanded{false}, mode_tall{false};
     bool expanded() override { return mode_expanded.load(); }
+    bool tall() override { return mode_tall.load(); }
     bool win_expanded() const { return mode_expanded.load() && Panel::shell_native(shell_i); }
-    int win_w() const { return Panel::width_of(win_expanded()); }
-    void mode_pick(bool on) override;
+    bool win_tall() const { return win_expanded() && mode_tall.load(); }
+    int win_w() const { return Panel::width_of(win_expanded(), win_tall()); }
+    int win_h() const { return Panel::height_of(win_expanded(), win_tall()); }
+    void mode_pick(int mode) override;
+    void mode_load(const std::string &m)   // (the setting: "expanded" WIDE, "tall" TALL, else FM-1)
+    {
+        mode_expanded.store(m == "expanded" || m == "tall");
+        mode_tall.store(m == "tall");
+    }
     // no MODE picked yet: EXPANDED if a screen of width w (Gui::screen_width; 0 unknown: FM-1) has room for its window
-    // at the SIZE it would have, with EXPANDED_ROOM to spare for the DAW's frame; not remembered (a pick is)
+    // at the SIZE it would have, with EXPANDED_ROOM to spare for the DAW's frame: WIDE, else TALL (a squarer monitor,
+    // Cosmati audit F6), else FM-1; not remembered (a pick is)
     static constexpr int EXPANDED_ROOM = 100;
     void mode_default(int w)
     {
         int pct = Panel::size_fit(size_user ? size_user : size_host, true);
-        mode_expanded.store(w > 0 && w >= Panel::W_EXPANDED * pct / 100 + EXPANDED_ROOM);
+        bool wide = w > 0 && w >= Panel::W_EXPANDED * pct / 100 + EXPANDED_ROOM;
+        bool tall = !wide && w > 0 && w >= Panel::W_TALL * pct / 100 + EXPANDED_ROOM;
+        mode_expanded.store(wide || tall);
+        mode_tall.store(tall);
         tracks_on.store(win_expanded());
     }
     void resize_window();               // the window and the host to the mode's width at SIZE
@@ -1420,7 +1433,7 @@ void Tessera::resize_window()
         gui->set_scale(pct);
     auto *hg = static_cast<const clap_host_gui_t *>(host->get_extension(host, CLAP_EXT_GUI));
     if (hg && hg->request_resize)
-        hg->request_resize(host, (uint32_t)(win_w() * pct / 100), (uint32_t)(Panel::H * pct / 100));
+        hg->request_resize(host, (uint32_t)(win_w() * pct / 100), (uint32_t)(win_h() * pct / 100));
 }
 
 // SIZE picked in the menu: remembered for every window, the window that size
@@ -1431,13 +1444,15 @@ void Tessera::size_pick(int pct)
     resize_window();
 }
 
-// MODE picked in the menu: remembered for every window (EXPANDED: a SIZE over 150 shows at 150), the window that wide
-void Tessera::mode_pick(bool on)
+// MODE picked in the menu: remembered for every window (EXPANDED: a SIZE over 150 shows at 150), the window that size
+void Tessera::mode_pick(int mode)
 {
-    if (on == mode_expanded.load())
+    bool on = mode != Panel::MODE_FM1, tall = mode == Panel::MODE_TALL;
+    if (on == mode_expanded.load() && tall == mode_tall.load())
         return;
+    mode_tall.store(tall);
     mode_expanded.store(on);
-    projfile::setting_put("mode", on ? "expanded" : "fm1");
+    projfile::setting_put("mode", tall ? "tall" : on ? "expanded" : "fm1");
     resize_window();
 }
 
@@ -1927,7 +1942,7 @@ bool p_init(const clap_plugin_t *p)
         std::string sz = projfile::setting_get("size");
         if (!sz.empty()) t->size_user = Panel::size_fit(std::atoi(sz.c_str()), false);
     }
-    t->mode_expanded.store(projfile::setting_get("mode") == "expanded");   // MODE: the one last picked (none: gui_create)
+    t->mode_load(projfile::setting_get("mode"));   // MODE: the one last picked (none: gui_create)
     t->tracks_on.store(t->win_expanded());
     {   // GENERATE: the style (by name) and VARIATION last picked in any window
         std::string st = projfile::setting_get("gen_style"), var = projfile::setting_get("gen_variation");
@@ -2635,9 +2650,9 @@ bool gui_set_scale(const clap_plugin_t *p, double scale)
     t->size_host = pct;
     if (projfile::setting_get("mode").empty())   // (no MODE picked: EXPANDED only if it still fits at this scale)
     {
-        bool wide = t->win_expanded();
+        bool wide = t->win_expanded(), tall = t->win_tall();
         t->mode_default(Gui::screen_width());
-        if (wide != t->win_expanded() && t->gui)
+        if ((wide != t->win_expanded() || tall != t->win_tall()) && t->gui)
             t->resize_window();
     }
     if (!was && t->gui && !t->size_user)
@@ -2649,7 +2664,7 @@ bool gui_get_size(const clap_plugin_t *p, uint32_t *w, uint32_t *h)
     auto *t = self(p);
     int pct = t->size_pct();
     *w = (uint32_t)(t->win_w() * pct / 100);
-    *h = (uint32_t)(Panel::H * pct / 100);
+    *h = (uint32_t)(t->win_h() * pct / 100);
     return true;
 }
 bool gui_can_resize(const clap_plugin_t *) { return true; }
@@ -2658,7 +2673,7 @@ bool gui_get_resize_hints(const clap_plugin_t *p, clap_gui_resize_hints_t *h)
     h->can_resize_horizontally = h->can_resize_vertically = true;
     h->preserve_aspect_ratio = true;
     h->aspect_ratio_width = (uint32_t)self(p)->win_w();
-    h->aspect_ratio_height = Panel::H;
+    h->aspect_ratio_height = (uint32_t)self(p)->win_h();
     return true;
 }
 // the SIZE (whole %, in the mode's range) whose width is nearest w
@@ -2671,14 +2686,14 @@ bool gui_adjust_size(const clap_plugin_t *p, uint32_t *w, uint32_t *h)
     auto *t = self(p);
     int pct = size_nearest(t, *w);
     *w = (uint32_t)(t->win_w() * pct / 100);
-    *h = (uint32_t)(Panel::H * pct / 100);
+    *h = (uint32_t)(t->win_h() * pct / 100);
     return true;
 }
 bool gui_set_size(const clap_plugin_t *p, uint32_t w, uint32_t h)
 {
     auto *t = self(p);
     int pct = size_nearest(t, w);
-    if (w == (uint32_t)(t->win_w() * pct / 100) && h == (uint32_t)(Panel::H * pct / 100))
+    if (w == (uint32_t)(t->win_w() * pct / 100) && h == (uint32_t)(t->win_h() * pct / 100))
         return t->size_set(pct);
     return false;
 }

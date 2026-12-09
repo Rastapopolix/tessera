@@ -58,7 +58,8 @@ struct GuiLink
     /* MODE (TESSERA's menu): EXPANDED picked (remembered for every window; the window is EXPANDED in TESSERA's shell),
      * and a pick (the host asked for the new size); TRACKS as the core last drew it (EXPANDED: false if none yet) */
     virtual bool expanded() { return false; }
-    virtual void mode_pick(bool on) { (void)on; }
+    virtual bool tall() { return false; }   // EXPANDED's TALL layout (F6) picked, or chosen for a narrow screen
+    virtual void mode_pick(int mode) { (void)mode; }   // Panel::MODE_FM1, MODE_WIDE, MODE_TALL
     virtual bool tracks_view(tess_tracks_t &t) { t.w = t.h = 0; t.zone_count = 0; return false; }
     /* GENERATE (TESSERA's strip; on the host's main thread): the styles' names (none: a build without it); a new piece
      * in a style at a VARIATION, from a new seed; before / after; a piece made before made again (dir -1 an older one,
@@ -160,7 +161,8 @@ inline void gui_size_tick(Panel &panel, GuiLink *link)
 {
     int m = panel.take_mode_request();
     if (m >= 0)
-        link->mode_pick(m == 1);
+        link->mode_pick(m);
+    panel.set_tall(link->tall());
     panel.set_expanded(link->expanded());
     int pct = panel.take_size_request();
     if (pct > 0)

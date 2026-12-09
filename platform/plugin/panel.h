@@ -40,11 +40,14 @@ struct PanelInput
 class Panel
 {
   public:
-    /* the panel's size at 1:1: W x H (FM-1 mode), EXPANDED's W_EXPANDED x H; width() the one it is now (a buffer of
-     * W_MAX x H holds either, row by row at width()) */
-    static constexpr int W = 1000, H = 624, W_EXPANDED = 1500, W_MAX = 1500;
-    static int width_of(bool expanded) { return expanded ? W_EXPANDED : W; }
-    int width() const { return width_of(expanded()); }
+    /* the panel's size at 1:1: W x H (FM-1 mode), EXPANDED's W_EXPANDED x H (WIDE) or W_TALL x H_TALL (TALL, Cosmati
+     * audit F6: the same parts for a squarer monitor, the knobs and sections in a band under the screens); width() x
+     * height() the one it is now (a buffer of W_MAX x H_MAX holds any, row by row at width()) */
+    static constexpr int W = 1000, H = 624, W_EXPANDED = 1500, W_TALL = 1120, H_TALL = 760, W_MAX = 1500, H_MAX = 760;
+    static int width_of(bool expanded, bool tall = false) { return expanded ? (tall ? W_TALL : W_EXPANDED) : W; }
+    static int height_of(bool expanded, bool tall = false) { return expanded && tall ? H_TALL : H; }
+    int width() const { return width_of(expanded(), tall()); }
+    int height() const { return height_of(expanded(), tall()); }
     /* the window's size: SIZE in %, any whole number from PCT_MIN to PCT_MAX (EXPANDED: to PCT_MAX_EXPANDED, 2250 px
      * wide); TESSERA's menu has presets, a host's frame can be dragged to any size between; size_fit: pct held to the
      * mode's range. The panel draws at 1:1; a window shows it pct / 100 times as large and hands the mouse in at 1:1
@@ -55,13 +58,19 @@ class Panel
         const int hi = expanded ? PCT_MAX_EXPANDED : PCT_MAX;
         return pct < PCT_MIN ? PCT_MIN : pct > hi ? hi : pct;
     }
-    /* px (w x H) into out (w * pct / 100 x H * pct / 100): 100 % a copy, any other each window pixel the mean of the
+    /* px (w x h) into out (w * pct / 100 x h * pct / 100): 100 % a copy, any other each window pixel the mean of the
      * 1:1 pixels under its quarter points (200 %: each pixel doubled; the 1-bit lines stay even, a little soft) */
-    static void scale(const uint32_t *px, uint32_t *out, int w, int pct);
-    /* MODE (TESSERA's menu): FM-1 or EXPANDED, as the instance has it (set_expanded), and a pick asks
-     * (take_mode_request: 1 EXPANDED, 0 FM-1, -1 none). Only TESSERA's shell is EXPANDED: an FM-1 shell is FM-1 mode */
+    static void scale(const uint32_t *px, uint32_t *out, int w, int h, int pct);
+    static void scale(const uint32_t *px, uint32_t *out, int w, int pct) { scale(px, out, w, H, pct); }
+    /* MODE (TESSERA's menu): FM-1, WIDE or TALL (EXPANDED, the two layouts), as the instance has it (set_expanded,
+     * set_tall), and a pick asks (take_mode_request: MODE_FM1, MODE_WIDE, MODE_TALL, -1 none). Only TESSERA's shell is
+     * EXPANDED: an FM-1 shell is FM-1 mode */
+    enum { MODE_FM1, MODE_WIDE, MODE_TALL };
     void set_expanded(bool on) { if (on != expanded_) { expanded_ = on; layout(); } }
+    void set_tall(bool on) { if (on != tall_) { tall_ = on; layout(); } }
     bool expanded() const { return expanded_ && native(); }
+    bool tall() const { return tall_ && expanded(); }
+    int mode_now() const { return expanded_ ? (tall_ ? MODE_TALL : MODE_WIDE) : MODE_FM1; }
     int take_mode_request() { int r = mode_req; mode_req = -1; return r; }
     /* SIZE (TESSERA's menu): what the window is (set_size_pct), and a pick asks (take_size_request: one of the presets
      * 75, 100, 150, 200 or EXPANDED's 75, 100, 125, 150; -1 none) */
@@ -458,7 +467,7 @@ class Panel
     SnapState snaps;
     SnapRequest snap_req;
     int snap_value(int x) const;
-    int snap_b_x() const;
+    int snap_b_x() const, snap_a_x() const, snap_m_x() const, snap_y() const;
     // TESSERA's shell (shell 0): its own drawing, its layout of the buttons and files, and its menu
     void layout();
     void key_words();
@@ -590,9 +599,9 @@ class Panel
     tess_zone_t entry_zone = {};
     std::string entry_text;
     bool entry_find = false;   // the box is the browser's FIND: each key filters at once, Esc clears
-    bool expanded_ = false;
+    bool expanded_ = false, tall_ = false;
     int mode_req = -1;
-    int mode_seg_at(int x) const;   // MODE's row: 0 FM-1, 1 EXPANDED, -1 none
+    int mode_seg_at(int x) const;   // MODE's row: MODE_FM1, MODE_WIDE, MODE_TALL, -1 none
     int size_now = 100, size_req = -1;
     int menu_sub = 0, menu_hover = -1, sub_hover = -1;   // menu_sub: 0 none, 1 SHELL's list, 2 INK's swatches
     int menu_row_at(int x, int y) const;
@@ -646,6 +655,7 @@ class Panel
     char key_short[TESS_KEYS][4] = {}, key_long[TESS_KEYS][16] = {};   // the view's: each key's job on the page
     void draw_key_labels(uint32_t *px, uint32_t col);
     int pitch = 0, kw = 0, kh = 0, sw = 0, kb_w = 928;   // (kb_w: the keybed's width, as wide as the window less 72)
+    int KEYBED[4] = {36, 332, 928, 256};   // the keybed: x, y, w, h (TALL: under the knobs' band, shorter keys; layout)
     // held by the mouse and by the computer keyboard, apart (input.keys / input.buttons: the two together)
     uint32_t mouse_keys = 0, mouse_buttons = 0, kbd_keys = 0, kbd_buttons = 0, latch_keys = 0, latch_buttons = 0;
     bool keys_on_ = true;
