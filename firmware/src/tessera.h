@@ -528,9 +528,13 @@ typedef struct {
      * MORPH phrase and CONSTELLATION's loop as LOCK 100, ATLAS's bar kept. 0 as set */
     uint8_t          hold;
 #if TESSERA_MIDI_ONLY
-    /* PC SEQ at the end so no earlier field's offset moves (flash: larger offsets cost wider loads) */
-    tess_pcs_t       pcs[TESSERA_TRACKS];        /* PC SEQ (above); TSP_PCSEQ */
+    /* PC SEQ (above), at the end. Its playing place is here too, not in midi_out.c's own statics: three more arrays
+     * there moved the RAM after them and cost the drawing code 2.5 KB of flash (size probes, 2026-12-09) */
+    tess_pcs_t       pcs[TESSERA_TRACKS];        /* TSP_PCSEQ */
     uint8_t          pcs_sel[TESSERA_TRACKS];    /* the step PC SEQ's STEP / PROG edit, not saved */
+    uint8_t          pcs_at[TESSERA_TRACKS];     /* while playing (midi_out.c pcs_note, not saved): the step playing, */
+    uint8_t          pcs_n[TESSERA_TRACKS];      /* .. the notes it played, */
+    uint32_t         pcs_blk[TESSERA_TRACKS];    /* .. the block of the last note counted (mfx_now) */
 #endif
 } tessera_state_t;
 _Static_assert(__builtin_offsetof(tessera_state_t, ch_sdir) == __builtin_offsetof(tessera_state_t, ch_strum) + TESSERA_TRACKS,
