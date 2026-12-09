@@ -426,8 +426,6 @@ typedef struct {
     tess_crow_t      crow;                       /* crow's outputs and inputs (above); TSP_CROW */
     tess_ii_t        ii;                         /* crow ii's: each track's JF / W/ (above); TSP_CROWII */
     tess_crtune_t    crt;                        /* crow's outputs tuned (above); TSP_CRTUNE */
-    tess_pcs_t       pcs[TESSERA_TRACKS];        /* PC SEQ (above); TSP_PCSEQ */
-    uint8_t          pcs_sel[TESSERA_TRACKS];    /* the step PC SEQ's STEP / PROG edit, not saved */
 #endif
 #if TESS_MIDI_FX
     /* the scenes (scene.c; GLO > SCENES), the project's: each track's four HOME knob values (a CC's value or GATE), A and
@@ -525,10 +523,13 @@ typedef struct {
     uint8_t          sec_pc;                     /* MIDI OUT's SECTION PC: bit k, track k sends the CHAIN's section as a
                                                   * Program Change (form_chain.c fc_pc_tick); 0 none (as before). Not in
                                                   * the packed block: the record's SECPC part */
-    /* HOLD (GLO + D4, ui_layer.c; set each UI pass, not saved; the struct's last byte, padding before): 1 every
+    /* HOLD (GLO + D4, ui_layer.c; set each UI pass, not saved): 1 every
      * generator keeps its line: EVOLVE's and STEP EVOLVE's rounds skipped, TURING as PROB 0, a recorded MARKOV /
      * MORPH phrase and CONSTELLATION's loop as LOCK 100, ATLAS's bar kept. 0 as set */
     uint8_t          hold;
+    /* PC SEQ at the end so no earlier field's offset moves (flash: larger offsets cost wider loads) */
+    tess_pcs_t       pcs[TESSERA_TRACKS];        /* PC SEQ (above); TSP_PCSEQ */
+    uint8_t          pcs_sel[TESSERA_TRACKS];    /* the step PC SEQ's STEP / PROG edit, not saved */
 } tessera_state_t;
 _Static_assert(__builtin_offsetof(tessera_state_t, ch_sdir) == __builtin_offsetof(tessera_state_t, ch_strum) + TESSERA_TRACKS,
                "STRUM's part: DIR right after STRUM (project_tsp.c copies them as one)");
