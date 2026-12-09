@@ -735,8 +735,9 @@ static void mo_prog_tick(uint32_t k, uint32_t ch)
 /* PC SEQ (FX > PC SEQ, tessera.pcs; Spektro NGEN's ProgSeq): the track's first note from PLAY sends step 1's Program
  * Change (after the BANK, on the track's channel, before the note), every EVERY notes later the next step's, round its
  * STEPS. A chord (the notes of one block) counts once. A step's PROG AUTO: PROGRAM (else 1) + its place. OFF: nothing */
-static uint8_t pcs_at[TESSERA_TRACKS], pcs_n[TESSERA_TRACKS];   /* the step playing, the notes it played */
-static uint32_t pcs_blk[TESSERA_TRACKS];                /* the block of the last note counted (mfx_now) */
+#define pcs_at tessera.pcs_at
+#define pcs_n tessera.pcs_n
+#define pcs_blk tessera.pcs_blk
 static void pcs_play(void) { memset(pcs_at, 0, sizeof pcs_at); memset(pcs_n, 0, sizeof pcs_n); }   /* (seq.c seq_start) */
 static __attribute__((noinline)) void pcs_note(uint32_t k)   /* (noinline: mfx_on is inlined in many places) */
 {

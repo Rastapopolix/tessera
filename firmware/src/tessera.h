@@ -531,6 +531,7 @@ typedef struct {
     /* PC SEQ at the end so no earlier field's offset moves (flash: larger offsets cost wider loads) */
     tess_pcs_t       pcs[TESSERA_TRACKS];        /* PC SEQ (above); TSP_PCSEQ */
     uint8_t          pcs_sel[TESSERA_TRACKS];    /* the step PC SEQ's STEP / PROG edit, not saved */
+    uint8_t pcs_at[TESSERA_TRACKS], pcs_n[TESSERA_TRACKS]; uint32_t pcs_blk[TESSERA_TRACKS];
 #endif
 } tessera_state_t;
 _Static_assert(__builtin_offsetof(tessera_state_t, ch_sdir) == __builtin_offsetof(tessera_state_t, ch_strum) + TESSERA_TRACKS,
