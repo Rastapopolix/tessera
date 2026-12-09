@@ -406,6 +406,15 @@ web_tests() {                                     # the editor mock's tables mus
     fi
 }
 desc_json() { "$OUT/descdump" > "$OUT/desc.json"; }
+tm_pv_check() {                                   # tools/project_video.py's renderer: a new project saved, loaded, 4 s drawn
+    _pv=$OUT/tm_project_video
+    "$_pv" pages | grep -qx LANDSCAPE &&
+        "$_pv" new "$OUT/pv_new.tsp" &&
+        "$_pv" "$OUT/pv_new.tsp" 4 LANDSCAPE 0 "$OUT/pv_log.csv" > "$OUT/pv.rgb" &&
+        [ "$(wc -c < "$OUT/pv.rgb")" -eq $((120 * 240 * 240 * 3)) ] &&
+        grep -q '^form,0.0000,' "$OUT/pv_log.csv" &&
+        "$_pv" "$OUT/pv_new.tsp" 1 HOME58 > /dev/null && "$_pv" "$OUT/pv_new.tsp" 1 GEN 3 > /dev/null
+}
 demo_tests() {                                    # the demos made again, the shipped ones loaded, and put into a backup
     mkdir -p build/demos &&
         "$OUT/demo_projects" make build/demos 20 &&
@@ -864,6 +873,10 @@ if core && [ $TABLES = 1 ]; then
         tm_longform_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's project video (tools/project_video.py): a .tsp loaded as SLOT A, played, its frames and form log" \
+        tm_project_video -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"' -- tm_pv_check
     t "ENTRIES' drum-part mutes: an ATLAS track's parts or a drum track's lanes out per FORM letter, keys, saved" \
         tm_eparts_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
