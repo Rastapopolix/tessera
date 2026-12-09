@@ -749,7 +749,7 @@ static __attribute__((noinline)) void pcs_note(uint32_t k)   /* (noinline: mfx_o
     if (pcs_n[k]++) return;
     pcs_at[k] = (uint8_t)(pcs_at[k] % s->steps);
     p = s->prog[pcs_at[k]] ? s->prog[pcs_at[k]] : (tessera.rt[k].prog ? tessera.rt[k].prog : 1u) + pcs_at[k];
-    mo_prog_send(k, ch, p > 128u ? p - 128u : p);
+    *(volatile uint32_t *)&pcs_blk[0] = p;
 }
 #endif
 #endif
