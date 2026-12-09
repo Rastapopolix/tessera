@@ -1874,6 +1874,36 @@ void tess_core_track_select(uint32_t t)
         core_track_req = t;
 }
 _Static_assert(TESS_TRACK_NAME == TESS_TNAME_LEN, "tess_core.h's name length as core.h's");
+uint32_t tess_core_track_label(uint32_t tr, char *buf, uint32_t cap)
+{
+    char b[32], w[TESS_TRACK_NAME + 8u];
+    uint32_t n;
+    w[0] = 0;
+    if (tr < NPART) {
+#if TESS_TNAMES
+        tess_core_track_name(tr, w, sizeof w);
+#endif
+        if (!w[0]) {                                     /* (unnamed: its sound's category, browse.c, as TRACKS' role) */
+            uint32_t src, kk, cat;
+            stage_entry(tr, &src, &kk);
+            cat = entry_cat(src, kk) % CAT_N;
+            if (cat && cat != CAT_OTHER) str_cpy(w, CAT_NAME[cat], sizeof w);
+        }
+    }
+    b[0] = 'T';
+    fmt_int(b + 1, (int32_t)tr + 1);
+    if (w[0]) {
+        n = str_len(b);
+        b[n++] = ' ';
+        str_cpy(b + n, w, (unsigned)(sizeof b - n));
+    }
+    n = str_len(b);
+    if (!buf || !cap) return n;
+    if (n >= cap) n = cap - 1u;
+    memcpy(buf, b, n);
+    buf[n] = 0;
+    return n;
+}
 uint32_t tess_core_track_name(uint32_t tr, char *buf, uint32_t cap)
 {
 #if TESS_TNAMES

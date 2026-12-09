@@ -349,7 +349,8 @@ DAW project saves them: the cords in the Tessera project, and ROUT, DRUM's chann
 
 - **Track outputs:** besides the main stereo mix, Cosmati has eight more outputs, TRACK 1 to TRACK 8, each track on
   its own, as the FM-1's USB stems are: after the track's level, before pan and the bus effects. Route them to their
-  own mixer channels in the DAW to process each track apart.
+  own mixer channels in the DAW to process each track apart. Each output carries its track's name, "T1 BASS" or the
+  name you gave the track; hosts that read CLAP's port names (Bitwig, REAPER) update it as the sound or name changes.
 - **MIDI out:** every track's notes, each on its own channel (GLO > MIDI OUT; by default channels 1 to 8, whatever
   ROUT is set to, so the DAW's routing holds), so Tessera's generators can play other instruments. NOTES OUT starts
   at ALL in the plugin (the generators' notes too). MENU can set it to KEYS or OFF. In a DAW only notes go out (the

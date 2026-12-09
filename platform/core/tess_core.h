@@ -333,6 +333,9 @@ enum { TESS_TRACK_NAME = 8 };
 uint32_t tess_core_track_name(uint32_t tr, char *buf, uint32_t cap);
 uint32_t tess_core_track_name_set(uint32_t tr, const char *name);
 void tess_core_track_rename(uint32_t tr);
+/* track tr's label for a host (Cosmati audit G15: its audio output's name): "T1 " and its name if named, else its sound's
+ * category as the browser files it (PAD, BASS, DRUM ..), else "T1" alone; into buf (cap bytes, NUL ended), its length */
+uint32_t tess_core_track_label(uint32_t tr, char *buf, uint32_t cap);
 /* the selected track to pattern bank (0..7: P1..P8), as its pattern key asks (Cosmati audit J15, a front end's
  * transport row; TESS_HAS_POINTER, else nothing): stopped, at once; playing, at the bar (bank the one playing: the
  * change waiting undone); not while a CHAIN runs ("STOP TO SWITCH"). The screen says which */
