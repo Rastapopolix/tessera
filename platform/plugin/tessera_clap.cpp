@@ -1089,6 +1089,11 @@ std::string Tessera::track_do(int what, int track)
         int n = (int)core->tracks();
         if (track < 0 || track >= n)
             return "";
+        if (what == Panel::TR_RENAME)   // RENAME...: the screen's NAME for it (the keys type; Enter writes it)
+        {
+            core->track_rename((uint32_t)track);
+            return "";
+        }
         if (what == Panel::TR_UNDO_SAMPLES)   // the track's sound and pads as before its last sample drop
         {
             PadsUndo &u = pads_undo;

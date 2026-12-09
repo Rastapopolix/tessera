@@ -267,6 +267,9 @@ Click the window first; keys reach Cosmati only while it has focus. Keys go by w
 - Arrow keys: see [Finding your way](#finding-your-way-sections-tabs-and-the-page-map).
 - **Naming** a project or preset: just type. Letters, digits, space and `- . _ / # +` go in; Backspace and Delete
   remove, Left / Right move the cursor, Enter is OK, Esc cancels. While NAME is open the keyboard types instead of playing.
+- **Naming a track:** **RENAME...** in its right-click menu (or RENAME in the Ctrl+K palette), or double-click its name
+  on TRACKS. NAME opens for it on the screen; type up to 8 characters and press Enter. The name is saved with the project
+  and shows on TRACKS, HOME and the track's output in the DAW.
 
 With **Ctrl** or **Alt** held, other keys go to the DAW, and to leave every key to the DAW, set **KEYS** to OFF in the menu.
 
