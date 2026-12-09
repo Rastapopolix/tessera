@@ -140,7 +140,7 @@ HOME picks tracks 1-4 or 5-8, and HOME on HOME goes 1-4, 5-8, ALL (all 8 tracks 
 |---|---|
 | **SAVE** + REC | Saves the project to its slot (stops playback first) |
 | **SAVE** | USER, its Save sheet ready: OCT+ saves the sound |
-| **OCT+** on a PROJECT slot | Load, Save here, Rename, Boot, Erase |
+| **OCT+** on a PROJECT slot | Load, Save here, Rename, Boot, Erase (Tessera MIDI, the project's own slot: Reload as saved) |
 | GLO > MIDI OUT: **OCT-** held, **KNOB 1** to **4** | Each track's MIDI OUT TRANSPOSE, a semitone a click |
 | GLO > MIDI OUT: **OCT+** held | Its sheet: each track's SOUND (OFF: MIDI only) and DRUM MAP (GM, ROW) |
 | GLO > ENTRIES: **OCT-** held, **KNOB 1** to **4** | Each track's ROLE for ENTRIES: AUTO, BASS, RHYTHM, HARMONY, MELODY, ANCHOR |

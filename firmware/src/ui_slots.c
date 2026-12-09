@@ -110,6 +110,10 @@ static void sl_boot(void)
 }
 static const sheet_row_t SHEET_PROJECT[] = {{"Load", 0, 0, sl_load, 0}, {"Save here", 0, 0, sl_save, 0},
     {"Rename", 0, 0, name_rename, 0}, {"Boot", sl_boot_v, 0, sl_boot, 0}, {"Erase", 0, 0, sl_erase, CF_ERASE_PROJ}};
+#if TESSERA_MIDI_ONLY
+static const sheet_row_t SHEET_RELOAD[] = {{"Reload", 0, 0, project_reload, 0}, {"Save here", 0, 0, sl_save, 0},   /* (the */
+    {"Rename", 0, 0, name_rename, 0}, {"Boot", sl_boot_v, 0, sl_boot, 0}, {"Erase", 0, 0, sl_erase, CF_ERASE_PROJ}};   /* music's slot) */
+#endif
 static const sheet_row_t SHEET_TEMPLATE[] = {{"Load template", 0, 0, sl_load, 0}, {"Save as template", 0, 0, sl_save, 0}};
 static const sheet_row_t SHEET_IMPORT[] = {{"Import here",0,0,sysex_choose,0},{"Cancel import",0,0,sysex_cancel,0}};
 static const sheet_row_t SHEET_BULK[] = {{"Send selected",0,0,bulk_send,0},{"Erase selected",0,0,bulk_erase_ask,CF_BULK_ERASE},{"Clear selection",0,0,bulk_clear,0}};
@@ -144,6 +148,10 @@ static void slot_enter(void)
     str_cpy(t + str_len(t), used ? nm : "Empty", sizeof t - str_len(t));
     if (k == SK_PROJECT && r + 1u == (uint32_t)PROJ_TMPL)
         sheet_open(t, used ? "saved" : "empty", SHEET_TEMPLATE, NELEM(SHEET_TEMPLATE));
+#if TESSERA_MIDI_ONLY
+    else if (k == SK_PROJECT && used && project_cur_is(r))
+        sheet_open(t, "saved", SHEET_RELOAD, NELEM(SHEET_RELOAD));
+#endif
     else if (k == SK_PROJECT)
         sheet_open(t, used ? "saved" : "empty", SHEET_PROJECT, NELEM(SHEET_PROJECT));
     else if (!TESSERA_MIDI_ONLY && k == SK_USER)

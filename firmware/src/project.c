@@ -533,8 +533,14 @@ static int project_restore_runtime(const project_t *input)
     ui_message("LOADED");
     return 0;
 }
+#if TESSERA_MIDI_ONLY
+static uint8_t reload_pend;                         /* RELOAD waits for the bar line (project_reload) */
+#endif
 static void project_load(uint32_t slot)
 {
+#if TESSERA_MIDI_ONLY
+    reload_pend = 0;                                    /* (any load: a waiting RELOAD is called off) */
+#endif
     int n = proj_read_slot(slot);
     if (!n) { ui_message(project_old(slot) ? "OLD FORMAT" : "EMPTY SLOT"); return; }
     if (!project_restore_runtime(&proj_scratch)) {
@@ -550,6 +556,30 @@ static void project_load(uint32_t slot)
 #endif
     }
 }
+#if TESSERA_MIDI_ONLY
+/* RELOAD (Spektro NGEN's PATTERN + RETURN): PROJECT's sheet on the slot the music was loaded from or last saved to puts
+ * it back as that slot holds it, after live changes (they go; the slot is not written). Stopped: at once. Playing: on
+ * the next bar line, and it plays on from the top. Reload again before the line calls it off */
+static uint32_t reload_bar;                         /* the bar playing when RELOAD was asked */
+static int project_cur_is(uint32_t slot) { return proj_cur == slot; }
+static void project_reload(void)
+{
+    if (proj_cur >= 4u) return;
+    if (reload_pend) { reload_pend = 0; ui_message("RELOAD OFF"); return; }
+    reload_pend = 1;
+    reload_bar = bar_n;
+    if (song.playing) ui_message("RELOAD ON BAR");
+    else reload_tick();
+}
+static void reload_tick(void)                       /* the main loop (scene_tick): the bar line, or stopped meanwhile */
+{
+    uint32_t play = song.playing;
+    if (!reload_pend || (play && bar_n == reload_bar) || proj_cur >= 4u) return;
+    project_load(proj_cur);                             /* (stops the transport) */
+    if (play) transport_req = 1;
+    ui_message("RELOADED");
+}
+#endif
 
 /* settings + learned panel table: one flash object. The flash copy wins at
  * boot (the .noinit copies are garbage after a power-off). */
