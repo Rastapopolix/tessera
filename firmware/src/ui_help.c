@@ -70,9 +70,15 @@ static const help_t HELP_PAGE[HP_ALL] = {
                                         "note or takes it out (the root stays)."),
     H_(HP_SCALE_FAV, "SCALE FAVOURITE", "Right marks the track's scale a favourite, left unmarks it; SCALES lists the "
                                         "favourites together."),
+#if TESSERA_MIDI_ONLY
+    H_(HP_SLOT_PROJECT, "PROJECT SLOT", "Which project slot, A to D, then the template and New song. OCT+ opens its "
+                                        "sheet: Load (Reload on the project's own slot: back as saved, playing on the "
+                                        "next bar line), Save here, Rename, Boot, Erase; on New song it starts one."),
+#else
     H_(HP_SLOT_PROJECT, "PROJECT SLOT", "Which project slot, A to D, then the template and New song. OCT+ opens its "
                                         "sheet: Load, Save here, Rename, Boot (the project the FM-1 starts with), "
                                         "Erase; on New song it starts one."),
+#endif
     H_(HP_SLOT_USER, "USER SLOT", "Which user preset slot. OCT+ opens its sheet: Load, Save here, Rename, Send (over "
                                   "USB), Erase."),
     H_(HP_SLOT_STORE, "STORE SLOT", "Which user preset slot the FM6 sound goes to. OCT+ opens its sheet: Save here, "
