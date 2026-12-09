@@ -621,6 +621,8 @@ static void mo_prog_tick(uint32_t k, uint32_t ch), scene_tick(void);   /* (scene
 static uint16_t tm_blocks;                              /* the blocks played (mfx_tick, tm_mod_tick) */
 #if TESSERA_MIDI_ONLY
 static void mo_roll_tick(uint32_t n);                   /* (ROLL, below) */
+#elif TESS_OXI
+static void oxi_roll_tick(uint32_t n);                  /* (ROLL, below) */
 #endif
 static void mfx_tick(uint32_t n)
 {
@@ -634,6 +636,9 @@ static void mfx_tick(uint32_t n)
                                                          * in Tessera MIDI) */
         if (trk[k].eng_req == ENGI_EXT) mo_prog_tick(k, midi_out_channel(&trk[k]));
     scene_tick();                                       /* (SCENES: XFADE played; the FM-1's main loop in Tessera MIDI) */
+#if TESS_OXI
+    oxi_roll_tick(n);                                   /* (ROLL: GLO + F5 / G5 held) */
+#endif
 #endif
     for (k = 0; k < NTRK; k++) {
         uint32_t c = mfx_npend[k], gap = mfx_strum(trk[k].p[P_MSTRUM]), dir = (uint32_t)trk[k].p[P_MSDIR];
@@ -1316,6 +1321,76 @@ static void mo_roll_tick(uint32_t n)
     if (mo_roll.t >= per) {
         mo_roll.t %= per;
         mo_roll_send(1);
+    }
+}
+#endif
+
+#if TESS_OXI && !TESSERA_MIDI_ONLY
+/* Cosmati's and the Daisy's SWELL, GROOVE and ROLL (Tessera MIDI's, above, on its MIDI OUT): in voice.c trk_note_on,
+ * so the track's own voices and an EXT track's MIDI both follow. ROLL: GLO + F5 / G5 held (ui_layer.c), the selected
+ * track's last step again every 1/16 / 1/32, each half that long; the track's own notes held back meanwhile */
+static struct { uint8_t note[4], vel[4], n; uint32_t at; } oxi_last;   /* the selected track's last step */
+static struct { uint8_t trk, rate, n, sent, note[4], vel[4]; uint32_t t; } oxi_roll;
+static uint8_t oxi_rolling;                            /* 1: ROLL's own notes going out (oxi_note_on lets them by) */
+static void trk_note_off(track_t *t, uint32_t note);
+static int oxi_note_on(track_t *t, uint32_t note, uint32_t *vel)   /* 0: held back (ROLL) */
+{
+    uint32_t k = trk_index(t) % NTRK, v = *vel, b;
+    if (oxi_rolling || !v) return 1;
+    if (seq_sub_swell >> k & 1u)                       /* (SWELL: a ratchet's first hit, seq_sub.c) */
+        v = v * 30u / 100u ? v * 30u / 100u : 1u;
+    if (midi_out_seq && (b = oxi_groove_byte(t)) != 0u) {   /* (GROOVE: the sequencer's notes; keys as played) */
+        v = v * (40u + 5u * (b & 15u)) / 100u;
+        v = v < 1u ? 1u : v > 127u ? 127u : v;
+    }
+    if (k == song.sel % NTRK) {
+        if (oxi_roll.rate && oxi_roll.trk == k) return 0;
+        if (oxi_last.at != mfx_now) oxi_last.n = 0, oxi_last.at = mfx_now;
+        if (oxi_last.n < 4u) oxi_last.note[oxi_last.n] = (uint8_t)note, oxi_last.vel[oxi_last.n++] = (uint8_t)(v > 127u ? 127u : v);
+    }
+    *vel = v;
+    return 1;
+}
+static void oxi_roll_send(uint32_t on)
+{
+    track_t *t = &trk[oxi_roll.trk % NTRK];
+    uint8_t was = midi_out_seq;
+    oxi_rolling = 1;
+    midi_out_seq = 1;                                   /* (as the sequencer's: MIDI OUT ALL sends them too) */
+    for (uint32_t i = 0; i < oxi_roll.n; i++) {
+        if (on) trk_note_on(t, oxi_roll.note[i], oxi_roll.vel[i]);
+        else trk_note_off(t, oxi_roll.note[i]);
+    }
+    oxi_rolling = 0;
+    midi_out_seq = was;
+    oxi_roll.sent = (uint8_t)on;
+}
+static void oxi_roll_set(uint32_t rate)                 /* 0 let go, 1 1/16, 2 1/32 (ui_layer.c) */
+{
+    if (rate == oxi_roll.rate) return;
+    if (!rate) {
+        if (oxi_roll.sent) oxi_roll_send(0);
+        oxi_roll.rate = 0;
+        return;
+    }
+    if (!oxi_roll.rate) {                               /* (pressed: the last step, now) */
+        oxi_roll.trk = (uint8_t)(song.sel % NTRK);
+        oxi_roll.n = oxi_last.n;
+        memcpy(oxi_roll.note, oxi_last.note, sizeof oxi_roll.note);
+        memcpy(oxi_roll.vel, oxi_last.vel, sizeof oxi_roll.vel);
+        oxi_roll.t = 0xFFFFFFFFu;
+    }
+    oxi_roll.rate = (uint8_t)rate;
+}
+static void oxi_roll_tick(uint32_t n)                   /* mfx_tick, each block */
+{
+    uint32_t per = beat_samples() >> (oxi_roll.rate + 1u);
+    if (!oxi_roll.rate || !oxi_roll.n || !per) return;
+    oxi_roll.t = oxi_roll.t == 0xFFFFFFFFu ? per : oxi_roll.t + n;
+    if (oxi_roll.sent && oxi_roll.t >= per / 2u) oxi_roll_send(0);
+    if (oxi_roll.t >= per) {
+        oxi_roll.t %= per;
+        oxi_roll_send(1);
     }
 }
 #endif

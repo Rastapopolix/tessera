@@ -811,6 +811,8 @@ if core && [ $TABLES = 1 ]; then
         tm_chordrhy_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Cosmati's CHORD START and RHYTHM (the plugin's build): the chords' lengths, saved" \
+        tm_chordrhy_cosmati:tm_chordrhy_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Tessera MIDI's timing: the send order, CC thinning, NUDGE, CLOCK NOTES, Song Position, the smoother clock in" \
         tm_timing_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
@@ -882,6 +884,16 @@ if core && [ $TABLES = 1 ]; then
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Cosmati's long-form extras: SCENES FOLLOW, the SECTION, PHRASE, PIECE mods, saved (the plugin's build)" \
         tm_longform_cosmati:tm_longform_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's ratchet ramp (the plugin's build): TIMING SHAPE SWELL and FADE" \
+        tm_ramp_cosmati:tm_ramp_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's step PRE, !PRE and RANDOM (the plugin's build), saved" \
+        tm_steppre_cosmati:tm_steppre_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's GROOVE (the plugin's build): the sequencer's notes late and accented" \
+        tm_groove_cosmati:tm_groove_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's KEY TRNS (the plugin's build): a channel moves the sequenced notes, the project's, a SETUP page" \
+        tm_keytrn_cosmati:tm_keytrn_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's ROLL (the plugin's build): GLO + F5 / G5 repeat the selected track's last step" \
+        tm_roll_cosmati:tm_roll_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Tessera MIDI's project video (tools/project_video.py): a .tsp loaded as SLOT A, played, its frames and form log" \
         tm_project_video -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \

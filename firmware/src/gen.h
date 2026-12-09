@@ -248,11 +248,11 @@ enum { GEN_CH_HOLD, GEN_CH_BEAT, GEN_CH_STEP, GEN_CH_OFF, GEN_CH_DOUBLE, GEN_CH_
 #define TESS_CH_QUAL 0
 #endif
 #endif
-/* START and RHYTHM (Tessera MIDI's): START is rot, set by hand (TX_CH_START); RHYTHM the chords' lengths (TX_CH_RHY,
+/* START and RHYTHM (Tessera MIDI's, Cosmati's and the Daisy's: MELODEE_EXT, 2026-12-09): START is rot, set by hand (TX_CH_START); RHYTHM the chords' lengths (TX_CH_RHY,
  * saved in TSP_CHRD; older firmware plays EVEN): EVEN BARS each; LONG-SHORT-SHORT, SHORT-SHORT-LONG, LONG-SHORT halves
  * of BARS (2 1 1, 1 1 2, 3 1), each pattern two BARS long; PUSH each change a beat early (append only) */
 #ifndef TESS_CH_RHY
-#if defined(TESSERA_MIDI_ONLY) && TESSERA_MIDI_ONLY
+#if (defined(TESSERA_MIDI_ONLY) && TESSERA_MIDI_ONLY) || (defined(MELODEE_EXT) && MELODEE_EXT)
 #define TESS_CH_RHY 1
 #else
 #define TESS_CH_RHY 0

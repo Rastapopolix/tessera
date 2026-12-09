@@ -124,13 +124,13 @@ static int8_t fl_semi[NTRK];
 #ifndef TESS_LFORM
 #define TESS_LFORM (CORE_TRACKS > 4 || MELODEE_EXT)
 #endif
-/* Tessera MIDI's OXI One extras in every 8-track build (Cosmati's and the Daisy's too, Theo 2026-12-09): TIMING SHAPE
+/* Tessera MIDI's OXI One extras in Cosmati and the Daisy too (MELODEE_EXT, Theo 2026-12-09): TIMING SHAPE
  * SWELL / FADE (seq_sub.c), a step's PRE / !PRE and RANDOM note (seq.c, TSP_STEPX), SEQ > TEMPO > GROOVE, KEY TRNS
  * (midi_control.c) and ROLL. Tessera MIDI plays GROOVE, KEY TRNS and ROLL on its MIDI OUT (midi_out.c); Cosmati and the
  * Daisy in the sequencer, so their own voices and an EXT track's MIDI both follow (seq_sub.c oxi_*). PATTERNS' CHANGE
  * ON stays Tessera MIDI's (a device setting) */
 #ifndef TESS_OXI
-#define TESS_OXI (CORE_TRACKS > 4 || MELODEE_EXT)
+#define TESS_OXI (TESSERA_MIDI_ONLY || MELODEE_EXT)
 #endif
 #if TESS_DUB
 static uint8_t dub_throw;                /* the tracks thrown now (bit per track) */

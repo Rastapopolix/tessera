@@ -325,6 +325,9 @@ static void seq_nudge_step(track_t *t, const step_t *s, uint32_t period, uint32_
     at = (ng > 0 ? span * (uint32_t)ng / 16u : 0u) + (ng < 0 ? 0u : seq_human_late(tr, span));   /* (an early NUDGE:
                                                      * no HUMAN; it plays on its line here) */
     if (seq_split[tr] == SPLIT_PUSH) at += span / 2u;
+#if TESS_OXI && !TESSERA_MIDI_ONLY
+    if (ng >= 0) at += oxi_groove_late(t, span);        /* (GROOVE, on top: Cosmati, the Daisy) */
+#endif
     if (at > span * 15u / 16u) at = span * 15u / 16u;   /* (no later than NUDGE's latest) */
     if (!at) {
         seq_sub_play(t, s, period, span, skip, 0);
@@ -489,6 +492,10 @@ static void seq_gen_step(track_t *t, uint32_t tr, uint32_t span)
                                                          * only drawn after the notes, so the whole track) */
     late = seq_human_late(tr, span);
     if (seq_split[tr] == SPLIT_PUSH) late += span / 2u; /* (HUMAN's on top; at most 3/4 of the step) */
+#if TESS_OXI && !TESSERA_MIDI_ONLY
+    late += oxi_groove_late(t, span);                   /* (GROOVE, on top: Cosmati, the Daisy) */
+    if (late > span * 15u / 16u) late = span * 15u / 16u;
+#endif
     if (!late) { seq_gen_play(t, tr, span, 0u); return; }
     seq_hum_at[tr] = late;
     seq_hum_span[tr] = span;

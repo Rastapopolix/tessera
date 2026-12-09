@@ -77,7 +77,7 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
                                                        * LEVEL, PAN, SEND 1..3 (sc_ex); the MACROs (sc_mc); sc_xset */
 #endif
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
        TSP_STEPX = 72,                                /* .. and the steps' extras, PRE / !PRE and RANDOM (tsp_stepx_put) */
 #endif
 #if TESS_LFORM
@@ -377,14 +377,14 @@ static int tsp_step_pack(uint8_t *b, const step_t *s)
     proj_bits_put(b, &pos, (s->sub >> 2) & 15u, 4u);
     proj_bits_put(b, &pos, s->climb, 4u);
     proj_bits_put(b, &pos, (s->sub >> 6) & 1u, 1u);
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
     proj_bits_put(b, &pos, s->flags & SF_PRE ? 0u : step_cond(s), 4u);   /* (PRE / !PRE: TSP_STEPX's; older firmware: every pass) */
 #else
     proj_bits_put(b, &pos, step_cond(s), 4u);
 #endif
     return 1;
 }
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
 /* TSP_STEPX (Tessera MIDI): the steps with PRE / !PRE or RANDOM (core.h SF_PRE, STEP_RND), every track's and pattern's,
  * each in 3 bytes: track * NPAT + pattern, the step, its bits (1 PRE, 2 !PRE, 4 RANDOM); at most TSP_STEPX_MAX of them,
  * the part only when one step has one. Older firmware skips it: the steps play plainly (step v2 holds PRE as OFF) */
@@ -1171,6 +1171,8 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
                 tsp_end(&w);
                 break;
             }
+#endif
+#if TESS_OXI
         tsp_stepx_put(&w);                             /* (the steps' PRE and RANDOM: only when one has one) */
 #endif
 #if TESS_GEN_FIT
@@ -1617,7 +1619,7 @@ static const struct { uint8_t id, zero; uint16_t n; uint8_t *a, *b; } TSP_COPY[]
     {TSP_DMAP, 1, PROJ_NTRK, tessera.midi_dmap, 0},
     {TSP_SECPC, 1, 1, &tessera.sec_pc, 0},
 };
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
 /* TSP_STEPX back: after every step is in (tsp_restore, XTRK's too); a place or bits no step takes: left out */
 static void tsp_stepx_get(const uint8_t *raw)
 {
@@ -1872,7 +1874,7 @@ static void tsp_restore(const uint8_t *raw)
     }
 #endif
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
     tsp_stepx_get(raw);                                /* (the steps' PRE and RANDOM: over every track's steps, so after XTRK) */
 #endif
 #if TESS_CHOPS

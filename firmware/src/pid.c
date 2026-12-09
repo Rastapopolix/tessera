@@ -14,7 +14,7 @@ static const char *const TX_N_DIV[] = {"OFF", "/1", "/2", "/3", "/4", "/5", "/6"
 static const char *const TX_N_EVERY[] = {"OFF", "1", "2", "4", "8", "16"};
 static const char *const TX_N_SCFOL[] = {"OFF", "ARC", "FORM", "1 BAR", "2 BAR", "4 BAR", "8 BAR"};   /* (SCENES FOLLOW: scene.c) */
 static const char *const TX_N_ETFCC[] = {"OFF", "CC 7", "CC 11"};   /* (ENTRIES FADE CC: cord.c cord_mix_tick) */
-#if TESSERA_MIDI_ONLY   /* (TESS_CH_RHY: gen.h) */
+#if TESS_CH_RHY   /* (gen.h) */
 static const char *const TX_N_CHRHY[] = {"EVEN", "2-1-1", "1-1-2", "3-1", "PUSH"};   /* (CHORD RHYTHM: halves of BARS;
                                                      * gen.c gen_chord_slot) */
 #endif
@@ -474,7 +474,7 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
 #if TESSERA_MIDI_ONLY
     [TX_ET_FCC] = PE("FADE CC", TX_N_ETFCC, 0),
 #endif
-#if TESSERA_MIDI_ONLY   /* (TESS_CH_RHY: gen.h) */
+#if TESS_CH_RHY   /* (gen.h) */
     [TX_CH_START] = PD("START", F_INT, 0, 7, 0),
     [TX_CH_RHY] = PE("RHYTHM", TX_N_CHRHY, 0),
 #endif
@@ -736,7 +736,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     G_(G_PPQN, 0, "CLOCK PPQN",
         "MIDI clock pulses per beat, for the clock the FM-1 follows and CLOCK OUT. 24 is the MIDI standard; 48 for a "
         "clock that plays twice as fast; 4, 8 or 12 for gear that sends or expects fewer. MIDI IN, OCT- held: KNOB 4."),
-#if !TESSERA_MIDI_ONLY   /* (Tessera MIDI: after THRU, in id order) */
+#if !TESSERA_MIDI_ONLY && !TESS_OXI   /* (Tessera MIDI, Cosmati, the Daisy: after THRU, KEY TRNS, GROOVE, in id order) */
     G_(G_MIDI, 0, "MIDI INPUT", "Which MIDI input plays the tracks: USB or TRS."),
 #endif
 #if TESSERA_MIDI_ONLY
@@ -756,6 +756,14 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                                    "from C4, until the next. OFF: none. MIDI SETUP > KEY TRNS."),
     G_(G_KTRN, PID_F_DEVICE, "KEY TRANSPOSE", "The transpose the last note on KEY TRANSPOSE IN set, in semitones (C4: "
                                               "none); turn it by hand too. Not saved. MIDI SETUP > KEY TRNS."),
+#elif TESS_OXI
+    G_(G_KTRNIN, 0, "KEY TRANSPOSE IN", "A keyboard transposes the playing tracks: its notes on this channel play "
+                                        "nothing, each one moves every track but the drums by its distance from C4, "
+                                        "until the next. OFF: none. Saved with the project. SETUP > KEY TRNS."),
+    G_(G_KTRN, 0, "KEY TRANSPOSE", "The transpose the last note on KEY TRANSPOSE IN set, in semitones (C4: none); turn "
+                                   "it by hand too. SETUP > KEY TRNS."),
+#endif
+#if TESS_OXI
     G_(G_GROOVE, 0, "GROOVE", "A feel over every track's sequenced notes, a 16-step template of small delays and "
                               "accents from PLAY: LAID (2 and 4 behind), DRAG, SHUF8 (eighths swung), DILLA, SAMBA, "
                               "SKANK (the offbeat late), HUMAN, ACCNT (accents, velocity only). Live keys stay as played. "
@@ -1500,7 +1508,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                     "bass out together. HIP-HOP: the beat and bass drop together at the end. DNB: drums "
                                     "out at the start, the bass drop at the end. GLO > MOVES, KNOB 3."),
 #endif
-#if TESSERA_MIDI_ONLY   /* (TESS_CH_RHY: gen.h) */
+#if TESS_CH_RHY   /* (gen.h) */
     X_(TX_CH_START, "CHORD START", "How many chords into its progression the loop begins, 0 to 7 (past its last: round "
                                    "again): POP from 2 plays vi IV I V, the anthem order. EVOLVE turns it on. Older "
                                    "firmware plays it too. GEN sheet."),

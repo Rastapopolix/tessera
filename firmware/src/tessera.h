@@ -869,9 +869,12 @@ enum {
     TX_MV_AMOUNT, TX_MV_STYLE,                      /* (TX_MV_STYLE: TESS_MV_STYLES of them, entries.c MV_RULES) */                      /* (0x2F9, 0x2FA: GLO > MOVES' generator, the project's: how many
                                                      * bars DRAW cuts, by which rules; tessera.mv_*, entries.c) */
 #endif
-#if TESSERA_MIDI_ONLY
+#if TESS_CH_RHY
     TX_CH_START = 0xFB, TX_CH_RHY,                  /* (0x2FB, 0x2FC: CHORD START, the chord its progression begins on
-                                                     * (gen_chord_t.rot), and RHYTHM, the chords' lengths (TSP_CHRD)) */
+                                                     * (gen_chord_t.rot), and RHYTHM, the chords' lengths (TSP_CHRD);
+                                                     * Cosmati's and the Daisy's too) */
+#endif
+#if TESSERA_MIDI_ONLY
     TX_TPL = 0xFD,                                  /* (0x2FD: PROGRAM's TEMPLATE, the track's device template, 0 NONE or
                                                      * the device's slot 1..8: tessera.tpl by name, tpl.c) */
     TX_II = 0xFE, TX_II_NOTES,                      /* (0x2FE, 0x2FF: crow ii, tessera.ii: the track's TO, the project's

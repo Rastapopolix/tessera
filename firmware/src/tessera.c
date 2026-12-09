@@ -532,9 +532,17 @@ static int tess_has_form(uint32_t tr) { return tessera.evolve[tr].form || fc_fol
 static int32_t tess_trn(const track_t *t, uint32_t tr)   /* (P_TRANS, the CHAIN's KEY, FLOURISH's OCTAVE: seq_sub.c) */
 {
 #if TESS_FLOURISH
+#if TESS_OXI && !TESSERA_MIDI_ONLY
+    if (tr < NTRK && fl_semi[tr]) return (int32_t)t->p[P_TRANS] + fc_key(tr) + fl_semi[tr] + oxi_ktrn(t, tr);
+#else
     if (tr < NTRK && fl_semi[tr]) return (int32_t)t->p[P_TRANS] + fc_key(tr) + fl_semi[tr];
 #endif
+#endif
+#if TESS_OXI && !TESSERA_MIDI_ONLY
+    return (int32_t)t->p[P_TRANS] + fc_key(tr) + oxi_ktrn(t, tr);   /* (KEY TRNS: seq.c oxi_ktrn) */
+#else
     return (int32_t)t->p[P_TRANS] + fc_key(tr);
+#endif
 }
 #if TESS_GEN_FIT
 /* RANGE: a generator's note (as it gives it, before the key and the snap) folded by octaves into RANGE octaves from the

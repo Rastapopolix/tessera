@@ -520,7 +520,7 @@ static void nt_chance(int32_t s)
     if (st_free())
         step_set_chance(st, (uint32_t)clamp((int32_t)step_chance(st) + s, 0, 100));
 }
-#if TESSERA_MIDI_ONLY
+#if TESS_OXI
 static void nt_cond_v(char *b)                          /* the step's condition: "Off", "1:4", "!FILL", "PRE" */
 {
     static const char *const SC_NAME[SC_XCOUNT] = {"Off", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "1:8",
