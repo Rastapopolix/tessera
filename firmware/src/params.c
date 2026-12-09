@@ -1108,8 +1108,6 @@ static const page_t PAGES[] = {
     {"PROGRAM", FAM_GLO, SC_TMTX, GR_NONE, {TXID_RT_PROG, TXID_RT_BANKM, TXID_RT_BANKL, TXID_TPL}},   /* OCT- held: PROGRAM A,
                                                          * B, C (midi_out.c mo_prog_tick, form_chain.c fc_pc_tick);
                                                          * DEVICE: the track's device template (tpl.c) */
-    {"PC SEQ", FAM_GLO, SC_TMTX, GR_NONE, {TXID_PC_STEPS, TXID_PC_EVERY, 0xFF, 0xFF}},   /* STEPS, EVERY; STEP, PROG: the
-                                                         * step's program (pid.c page_tx PG_PCSTEP; midi_out.c pcs_note) */
     {"MODULAR", FAM_GLO, SC_TMTX, GR_NONE, {TXID_MD_ACC, TXID_MD_SLIDE, TXID_MD_FINE, TXID_MD_GATE}},   /* ACC CC, SLIDE CC,
                                                          * FINE (midi_out.c mo_mdcc, mo_centre) */
     {"CROW", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CR_OUT, TXID_CR_MODE, TXID_CR_SRC, TXID_CR_SLEW}},   /* crow's outputs (the
