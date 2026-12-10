@@ -1411,8 +1411,16 @@ bool Panel::down(int x, int y)
             zone_act(z, TESS_ZA_SET, place_at(z, x, y));
             return true;
         }
+        if (z.kind == TESS_ZONE_ROLL && dbl)   // NOTES' steps double-clicked: a chord in key on the note there (the
+        {                                      // first click put it there or picked it; the grid: the hit toggled)
+            drag = NONE;
+            roll_right = false;
+            zone_act(zone_here(zi, x, y), TESS_ZA_DOUBLE, 0);
+            return true;
+        }
         if (z.kind == TESS_ZONE_ROLL)   // NOTES' steps: the note there grabbed; dragged up or down, its pitch; let go
         {                               // unmoved, a click (a note there)
+            roll_right = false;
             drag = ZONE;
             drag_zone = zone_here(zi, x, y);
             zone_still = true;
@@ -1624,6 +1632,7 @@ bool Panel::move(int x, int y)
         hover_send(hz >= 0 ? &zones[hz] : nullptr);
         hover_moved = std::memcmp(&was, &hover_now, sizeof was) != 0;
     }
+    if (drag == NONE) roll_hover(x, y);   // (NOTES' steps: the place to the core, its rows held, its foot's words)
     int dx = x - last_x, dy = last_y - y;   // up or right: clockwise (the larger of the two)
     last_x = x;
     last_y = y;
@@ -1686,7 +1695,9 @@ bool Panel::move(int x, int y)
             int tx = x - roll_x0, ty = roll_y0 - y;
             if (std::abs(tx) < 5 && std::abs(ty) < 5)
                 return false;
-            roll_way = std::abs(tx) > std::abs(ty) ? (mod_alt ? RW_LENGTH : RW_PAINT) : (mod_alt ? RW_VEL : RW_PITCH);
+            roll_way = std::abs(tx) > std::abs(ty) ? (mod_alt && !roll_right ? RW_LENGTH : RW_PAINT) :
+                       (mod_alt || roll_right ? RW_VEL : RW_PITCH);   // (the right button: across erases, up or down
+                                                                      // the velocity)
             acc = roll_way == RW_LENGTH ? tx : roll_way == RW_PAINT ? 0 : ty;
             paint_x = roll_x0;
             zone_still = click_known = false;
@@ -1701,7 +1712,7 @@ bool Panel::move(int x, int y)
             tess_zone_t at = drag_zone;
             at.x = (uint16_t)std::clamp(x - (SCREEN_X + SCREEN_S / 32), 0, 65535);
             at.y = (uint16_t)std::clamp(y - (SCREEN_Y + SCREEN_S / 32), 0, 65535);
-            zone_act(at, TESS_ZA_PAINT, 0);
+            zone_act(at, TESS_ZA_PAINT, roll_right ? -1 : 0);
             return true;
         }
         // a row every 6 px up or down (with SHIFT, held, latched or the Shift key: the whole chord); a step every 14 px
@@ -1831,9 +1842,16 @@ bool Panel::latch(int x, int y)
     if (zi >= 0)   // the screen: a value's column or a list's row, its help card (tess_core_zone_do TESS_ZA_HELP)
     {
         const tess_zone_t &z = zones[zi];
-        if (z.kind == TESS_ZONE_ROLL)   // NOTES' steps: the note there removed
-        {
-            zone_act(zone_here(zi, x, y), TESS_ZA_HELP, 0);
+        if (z.kind == TESS_ZONE_ROLL)   // NOTES' steps: the note there grabbed for the right button (let go unmoved,
+        {                               // right_up: the note there removed, above the notes the step; dragged across,
+            drag = ZONE;                // a stroke that erases; up or down, its velocity)
+            drag_zone = zone_here(zi, x, y);
+            zone_still = true;
+            roll_right = true;
+            acc = 0;
+            last_x = x, last_y = y;
+            roll_way = RW_NONE, roll_x0 = paint_x = x, roll_y0 = y;
+            zone_act(drag_zone, TESS_ZA_GRAB, 0);
             return true;
         }
         if (z.kind != TESS_ZONE_KNOB && !(z.kind == TESS_ZONE_ROW && z.vrole >= 0) &&
@@ -1855,9 +1873,46 @@ bool Panel::latch(int x, int y)
     return true;
 }
 
+bool Panel::right_up(int x, int y)
+{
+    (void)x, (void)y;
+    if (!(drag == ZONE && roll_right && drag_zone.kind == TESS_ZONE_ROLL))
+        return false;
+    zone_act(drag_zone, zone_still ? (uint32_t)TESS_ZA_HELP : (uint32_t)TESS_ZA_DROP, 0);   // (still: the press's place)
+    roll_right = zone_still = false;
+    drag = NONE;
+    return true;
+}
+
+// the mouse at (x, y) with no button held: over NOTES' steps (not a DRUM track's grid), its place to the core when it
+// moves a pixel pair (TESS_ZA_HOVER 1); off them, once, gone (0)
+void Panel::roll_hover(int x, int y)
+{
+    int zi = zone_at(x, y);
+    if (zi >= 0 && zones[zi].kind == TESS_ZONE_ROLL && !(zones[zi].row & 0x4000))
+    {
+        if (roll_hov && x / 2 == roll_hx / 2 && y / 2 == roll_hy / 2) return;
+        roll_hov = true, roll_hx = x, roll_hy = y;
+        roll_hz = zone_here(zi, x, y);
+        zone_act(roll_hz, TESS_ZA_HOVER, 1);
+    }
+    else if (roll_hov)
+    {
+        roll_hov = false, roll_hx = roll_hy = -1;
+        zone_act(roll_hz, TESS_ZA_HOVER, 0);
+    }
+}
+
 bool Panel::up(int x, int y)
 {
     bool ch = false;
+    if (drag == ZONE && roll_right)   // (a right-drag on NOTES' steps cut short, the capture lost: its edits kept)
+    {
+        zone_act(drag_zone, TESS_ZA_DROP, 0);
+        roll_right = zone_still = false;
+        drag = NONE;
+        return true;
+    }
     if (pat_held >= 0) pat_held = -1, ch = true;   // (J15: the transport row's button let go)
     if (drag == GEN_BUTTON && !gen_swapped)   // GENERATE let go before half a second: a new piece
         gen_ask(GEN_MAKE);

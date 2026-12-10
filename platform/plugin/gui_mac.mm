@@ -348,6 +348,14 @@ void v_right_down(id self, SEL, NSEvent *e)   // a button or key latched
         g->input(g->panel.latch((int)p.x, (int)p.y));
     }
 }
+void v_right_up(id self, SEL, NSEvent *e)   // the right button let go (NOTES' steps: a right-drag's end)
+{
+    if (GuiMac *g = gui_of(self))
+    {
+        NSPoint p = g->where(e);
+        g->input(g->panel.right_up((int)p.x, (int)p.y));
+    }
+}
 void v_other(id self, NSEvent *e, bool down)   // the mouse's back (3) and forward (4) buttons: BACK, OK
 {
     GuiMac *g = gui_of(self);
@@ -550,6 +558,8 @@ Class view_class()
     add(cls, @selector(mouseDragged:), (IMP)v_drag, types_of(@selector(mouseDragged:)));
     add(cls, @selector(mouseMoved:), (IMP)v_drag, types_of(@selector(mouseMoved:)));
     add(cls, @selector(mouseUp:), (IMP)v_up, types_of(@selector(mouseUp:)));
+    add(cls, @selector(rightMouseDragged:), (IMP)v_drag, types_of(@selector(rightMouseDragged:)));
+    add(cls, @selector(rightMouseUp:), (IMP)v_right_up, types_of(@selector(rightMouseUp:)));
     add(cls, @selector(scrollWheel:), (IMP)v_wheel, types_of(@selector(scrollWheel:)));
     add(cls, @selector(otherMouseDown:), (IMP)v_other_down, types_of(@selector(otherMouseDown:)));
     add(cls, @selector(otherMouseUp:), (IMP)v_other_up, types_of(@selector(otherMouseUp:)));
