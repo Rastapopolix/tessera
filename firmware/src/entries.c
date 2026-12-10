@@ -217,34 +217,91 @@ typedef struct {
     const char *name;
     uint8_t form, phrase, rep[4], amount, dwell, style;
     uint8_t cell[ET_G_SECS][ET_ROLES];                /* [letter][role]: AUTO BASS RHYTHM HARMONY MELODY ANCHOR TURNS */
+#if TESS_GENRE
+    uint8_t bpm, groove, swing, bank, moves;          /* its feel (dub_feel_apply): TEMPO, GROOVE, SWING, ATLAS's BANK,
+                                                       * MOVES' STYLE */
+    uint8_t into, bars, cut;                          /* .. and its BUILD (0: OFF) */
+#endif
 } dub_form_t;
+#if TESS_GENRE
+/* (the feel's: GROOVE's values, midi_out.c GROOVES; MOVES' STYLEs, MV_RULES) */
+enum { DG_OFF, DG_LAID, DG_DRAG, DG_SHUF8, DG_DILLA, DG_SAMBA, DG_SKANK, DG_HUMAN, DG_ACCNT };
+enum { DM_DUB, DM_TECHNO, DM_HOUSE, DM_HIPHOP, DM_DNB };
+#define DF_FEEL(bpm, grv, swg, bank, mv, into, bars, cut) , bpm, grv, swg, bank, mv, into, bars, cut
+#else
+#define DF_FEEL(bpm, grv, swg, bank, mv, into, bars, cut)
+#endif
 static const dub_form_t DUB_FORMS[] = {
     /* VERSION: the riddim (A, twice), a DROP to bass and drums (B), back, a break with the bass out (C): ABAC, 8 bars */
     {"VERSION", 2, 1, {2, 1, 1, 1}, 40, 2, 0, {
         {DF_A, DF_I, DF_I, DF_A, DF_A, DF_I, DF_A},
         {DF_O, DF_I, DF_I, DF_O, DF_O, DF_I, DF_O},
-        {DF_O, DF_O, DF_I, DF_I, DF_O, DF_I, DF_O}}},
+        {DF_O, DF_O, DF_I, DF_I, DF_O, DF_I, DF_O}} DF_FEEL(75, DG_SKANK, 0, GEN_AB_REGGAE, DM_DUB, 0, 2, 0)},
     /* SHOWCASE: the vocal side with the melody leading (A, four phrases), then its dub, the melody out (B): AB */
     {"SHOWCASE", 1, 1, {4, 4, 1, 1}, 30, 2, 1, {
         {DF_A, DF_I, DF_I, DF_A, DF_I, DF_I, DF_A},
         {DF_A, DF_I, DF_I, DF_A, DF_O, DF_I, DF_A},
-        {DF_A, DF_A, DF_A, DF_A, DF_A, DF_A, DF_A}}},
+        {DF_A, DF_A, DF_A, DF_A, DF_A, DF_A, DF_A}} DF_FEEL(75, DG_SKANK, 0, GEN_AB_REGGAE, DM_DUB, 0, 2, 0)},
     /* ROCKERS: the full groove (A), stripped to kick and bass (B), the features over bass and drums by turns (C): ABAC */
     {"ROCKERS", 2, 1, {2, 1, 1, 2}, 50, 1, 0, {
         {DF_I, DF_I, DF_I, DF_I, DF_I, DF_I, DF_A},
         {DF_O, DF_I, DF_I, DF_O, DF_O, DF_I, DF_O},
-        {DF_A, DF_I, DF_I, DF_A, DF_A, DF_I, DF_A}}},
+        {DF_A, DF_I, DF_I, DF_A, DF_A, DF_I, DF_A}} DF_FEEL(80, DG_SKANK, 0, GEN_AB_REGGAE, DM_DUB, 0, 2, 0)},
     /* ROOTS: layers come in by role (A, ENTRIES), an echo breakdown with the drums out (B), back in: AABA, fading */
     {"ROOTS", 4, 1, {2, 1, 2, 2}, 30, 2, 1, {
         {DF_A, DF_A, DF_A, DF_A, DF_A, DF_I, DF_A},
         {DF_O, DF_I, DF_O, DF_I, DF_O, DF_I, DF_O},
-        {DF_A, DF_A, DF_A, DF_A, DF_A, DF_A, DF_A}}},
+        {DF_A, DF_A, DF_A, DF_A, DF_A, DF_A, DF_A}} DF_FEEL(72, DG_SKANK, 0, GEN_AB_DUB, DM_DUB, 0, 2, 0)},
     /* STEPPERS: 16-bar blocks: the build (A, ENTRIES), the drop, everything in (B), a breakdown with no drums or bass
      * (C), the drop again: ABCB */
     {"STEPPERS", 3, 2, {1, 1, 1, 1}, 50, 1, 0, {
         {DF_A, DF_A, DF_A, DF_A, DF_A, DF_I, DF_A},
         {DF_I, DF_I, DF_I, DF_I, DF_I, DF_I, DF_I},
-        {DF_A, DF_O, DF_O, DF_I, DF_A, DF_O, DF_A}}},
+        {DF_A, DF_O, DF_O, DF_I, DF_A, DF_O, DF_A}} DF_FEEL(80, DG_SKANK, 0, GEN_AB_DUB, DM_DUB, 0, 2, 0)},
+#if TESS_GENRE
+    /* the genre FORMs (the genre tools): A the groove, B the peak (the drop), C the break. Mostly 32-bar phrases as the
+     * dance genres count them; with a feel (TEMPO, GROOVE, SWING, ATLAS's BANK, MOVES' STYLE) and a BUILD into B */
+    /* TECHNO: the groove twice, the peak, a breakdown with the drums and bass out, the peak twice: ABCB, 32 bars */
+    {"TECHNO", 3, 3, {2, 1, 1, 2}, 40, 2, 1, {
+        {DF_A, DF_I, DF_I, DF_A, DF_A, DF_I, DF_A},
+        {DF_I, DF_I, DF_I, DF_I, DF_I, DF_I, DF_I},
+        {DF_A, DF_O, DF_O, DF_I, DF_I, DF_O, DF_A}} DF_FEEL(130, DG_OFF, 0, GEN_AB_TECHNO, DM_TECHNO, 2, 3, TESS_BD_CUT_KICK)},
+    /* HOUSE: as TECHNO's shape, swung 16ths, the bass with the kick */
+    {"HOUSE", 3, 3, {2, 1, 1, 2}, 35, 2, 1, {
+        {DF_A, DF_I, DF_I, DF_A, DF_A, DF_I, DF_A},
+        {DF_I, DF_I, DF_I, DF_I, DF_I, DF_I, DF_I},
+        {DF_A, DF_O, DF_O, DF_I, DF_I, DF_O, DF_A}} DF_FEEL(124, DG_OFF, 12, GEN_AB_HOUSE, DM_HOUSE, 2, 3, TESS_BD_CUT_KICK)},
+    /* DUB TECHNO: long and subtractive: the full groove (A), the drums thinned to the kick, the chords on (B): AABA */
+    {"DUB TECHNO", 4, 3, {2, 2, 1, 2}, 50, 3, 1, {
+        {DF_A, DF_I, DF_I, DF_A, DF_A, DF_I, DF_A},
+        {DF_A, DF_I, DF_O, DF_I, DF_O, DF_I, DF_A},
+        {DF_A, DF_A, DF_A, DF_A, DF_A, DF_A, DF_A}} DF_FEEL(120, DG_OFF, 0, GEN_AB_TECHNO, DM_DUB, 0, 2, 0)},
+    /* DNB: an intro with the bass out (A), the drop (B), a breakdown with no drums or bass (C), the drop: ABCB, 32 */
+    {"DNB", 3, 3, {1, 2, 1, 2}, 40, 2, 0, {
+        {DF_A, DF_O, DF_I, DF_A, DF_A, DF_I, DF_A},
+        {DF_I, DF_I, DF_I, DF_I, DF_I, DF_I, DF_I},
+        {DF_A, DF_O, DF_O, DF_I, DF_I, DF_O, DF_A}} DF_FEEL(174, DG_OFF, 0, GEN_AB_DNB, DM_DNB, 2, 3, TESS_BD_CUT_BOTH)},
+    /* BREAKS: the groove (A), the drop (B), back, a breakdown (C): ABAC, 16 bars, a little swing */
+    {"BREAKS", 2, 2, {2, 2, 1, 1}, 40, 2, 0, {
+        {DF_A, DF_I, DF_I, DF_A, DF_A, DF_I, DF_A},
+        {DF_I, DF_I, DF_I, DF_I, DF_I, DF_I, DF_I},
+        {DF_A, DF_O, DF_O, DF_I, DF_A, DF_O, DF_A}} DF_FEEL(130, DG_OFF, 10, GEN_AB_BREAKS, DM_DNB, 2, 2, TESS_BD_CUT_KICK)},
+    /* GARAGE: verse and drop by turns: AB, 16 bars, a heavy 16th shuffle */
+    {"GARAGE", 1, 2, {2, 2, 1, 1}, 35, 2, 0, {
+        {DF_A, DF_I, DF_I, DF_A, DF_A, DF_I, DF_A},
+        {DF_I, DF_I, DF_I, DF_I, DF_I, DF_I, DF_I},
+        {DF_A, DF_A, DF_A, DF_A, DF_A, DF_A, DF_A}} DF_FEEL(132, DG_OFF, 25, GEN_AB_GARAGE, DM_HOUSE, 2, 2, TESS_BD_CUT_BASS)},
+    /* ELECTRO: ABAC, 16 bars, straight; the break keeps the drums and drops the bass */
+    {"ELECTRO", 2, 2, {2, 1, 2, 1}, 40, 2, 0, {
+        {DF_A, DF_I, DF_I, DF_A, DF_A, DF_I, DF_A},
+        {DF_I, DF_I, DF_I, DF_I, DF_I, DF_I, DF_I},
+        {DF_A, DF_O, DF_I, DF_A, DF_I, DF_I, DF_A}} DF_FEEL(128, DG_OFF, 0, GEN_AB_ELECTRO, DM_TECHNO, 0, 2, 0)},
+    /* HIP-HOP: a 16-bar verse (A, two 8-bar phrases), an 8-bar hook with everything in (B): AB */
+    {"HIP-HOP", 1, 1, {2, 1, 1, 1}, 25, 1, 0, {
+        {DF_A, DF_I, DF_I, DF_A, DF_A, DF_I, DF_A},
+        {DF_I, DF_I, DF_I, DF_I, DF_I, DF_I, DF_I},
+        {DF_A, DF_A, DF_A, DF_A, DF_A, DF_A, DF_A}} DF_FEEL(90, DG_DILLA, 0, GEN_AB_HIPHOP, DM_HIPHOP, 0, 2, 0)},
+#endif
 };
 #define DUB_FORM_N (sizeof DUB_FORMS / sizeof DUB_FORMS[0])
 uint32_t dub_form_count(void) { return DUB_FORM_N; }
@@ -279,6 +336,82 @@ int dub_form_apply(uint32_t n)
     TESS_IRQ_ON();
     return 1;
 }
+#if TESS_GENRE
+uint32_t dub_form_genres(void) { return DUB_FORM_N - 5u; }   /* (the genre FORMs: after the five dub ones) */
+/* FORM n's feel onto the project: TEMPO, GROOVE, SWING, every ATLAS track's BANK, MOVES' STYLE and the BUILD (its
+ * INTO, BARS, CUT; ROLL left as set). Only settings anyone sets by hand; 0 if there is none such */
+int dub_feel_apply(uint32_t n)
+{
+    const dub_form_t *d;
+    uint32_t tr;
+    if (n >= DUB_FORM_N) return 0;
+    d = &DUB_FORMS[n];
+    TESS_IRQ_OFF();
+    song.g[G_BPM] = d->bpm;
+    song.g[G_SWING] = d->swing;
+#ifdef G_GROOVE
+    song.g[G_GROOVE] = d->groove;
+#endif
+    for (tr = 0; tr < TESSERA_TRACKS; tr++) tessera.grids[tr].bank = d->bank;
+    tessera.mv_style = d->moves;
+    tessera.bd_into = d->into;
+    tessera.bd_bars = d->bars;
+    tessera.bd_cut = d->cut;
+    TESS_IRQ_ON();
+    return 1;
+}
+uint32_t dub_feel_bpm(uint32_t n) { return n < DUB_FORM_N ? DUB_FORMS[n].bpm : 0u; }
+
+/* ---- BUILD (the genre tools; CHAIN's sheet): over the last BARS bars of a phrase whose next one brings in letter
+ * INTO (or any new letter: NEW), the ROLL track's hits roll x2, then x4, then x8 (seq_sub.c fl_step), the mod source
+ * BUILD rises from 0 to 1 (cord.c), and on the build's last bar CUT takes out the kicks, the bass or both
+ * (entries_note); all back on the one. The next phrase's letter is worked out once, on a copy (form_chain.c fc_step),
+ * so it is what the CHAIN then plays. FORM OFF, stopped, or INTO OFF: nothing */
+static const uint8_t TESS_BD_BAR_N[TESS_BD_NBARS] = {1, 2, 4, 8, 16};
+static int et_part_kind(uint32_t tr);
+static struct { uint32_t p; uint16_t prog; uint8_t yes, cut; } bd;   /* (the phrase decided + 1; 0..1024 into the build) */
+static void bd_tick(void)
+{
+    uint32_t bars = fc_bars(), b = bar_n, n, p, at, all;
+    bd.prog = 0, bd.cut = 0;
+    if (!tessera.bd_into || !tessera.fc_form || !song.playing) {
+        bd.p = 0;
+        return;
+    }
+    n = TESS_BD_BAR_N[tessera.bd_bars % TESS_BD_NBARS];
+    if (n > bars) n = bars;
+    if (b % bars < bars - n) return;
+    p = b / bars;
+    if (bd.p != p + 1u) {                             /* (once a phrase: the letter coming, on a copy) */
+        fc_st_t s = *fc_at(p);
+        uint32_t cur = fc_letter_at(s.pos), into;
+        fc_step(&s);
+        into = fc_letter_at(s.pos);
+        bd.yes = (uint8_t)((s.moved & 1u) && into != cur && (tessera.bd_into > 3u || into + 1u == tessera.bd_into));
+        bd.p = p + 1u;
+    }
+    if (!bd.yes) return;
+    at = (b % bars - (bars - n)) * 4u * MIDI_BEAT_UNITS + beat_n * MIDI_BEAT_UNITS + beat_pos % MIDI_BEAT_UNITS;
+    all = n * 4u * MIDI_BEAT_UNITS;
+    at = at / (all >> 10 ? all >> 10 : 1u);
+    bd.prog = (uint16_t)(at < 1u ? 1u : at > 1024u ? 1024u : at);
+    if (b % bars == bars - 1u) bd.cut = tessera.bd_cut;
+}
+/* the hits track tr's step plays while building (0: as it would): x2, x4, x8 by thirds */
+static uint32_t entries_build_hits(uint32_t tr)
+{
+    if (!bd.prog || tessera.bd_roll != tr + 1u) return 0;
+    return bd.prog < 342u ? 2u : bd.prog < 683u ? 4u : 8u;
+}
+int32_t entries_build_src(void) { return (int32_t)bd.prog * 32; }   /* (BUILD, the mod source: Q15) */
+/* the note is cut by the build's last bar (KICK: a drum or ATLAS track's kick; BASS: a BASS track's notes) */
+static int bd_cut_note(uint32_t tr, uint32_t note)
+{
+    if (!bd.cut) return 0;
+    if ((bd.cut & TESS_BD_CUT_BASS) && et_role(tr) == ET_BASS) return 1;
+    return (bd.cut & TESS_BD_CUT_KICK) && et_part_kind(tr) && note == DRUM_LANE_NOTE[0];
+}
+#endif
 /* the grid's DROP column: the spine in (ANCHOR, or BASS and RHYTHM where there is none), every other track out */
 uint32_t dub_drop_column(void)
 {
@@ -596,6 +729,9 @@ void entries_tick(uint32_t n)
 {
     uint32_t tr, b = bar_n, bars = fc_bars(), step, heard;
     mute_tick();                                      /* (MENU MUTES: before the downbeat's steps) */
+#if TESS_GENRE
+    bd_tick();                                        /* (BUILD: where the build is) */
+#endif
     planner_tick(n);
     fc_pc_tick();                                     /* (SECTION PC: form_chain.c, on the same phrase line) */
     if (et.final && song.playing) {
@@ -745,7 +881,9 @@ int entries_bar_toggle(uint32_t s, uint32_t tr, uint32_t k)
     TESS_IRQ_ON();
     return entries_bar_out(s, tr, k);
 }
-uint32_t entries_bar_now(void) { return song.playing ? bar_n % fc_bars() : 0u; }
+/* MOVES' bars: the phrase's, 16 at most (a 32- or 64-bar phrase plays its 16 bars' moves again every 16) */
+uint32_t entries_moves_bars(void) { uint32_t n = fc_bars(); return n > 16u ? 16u : n; }
+uint32_t entries_bar_now(void) { return song.playing ? bar_n % fc_bars() % 16u : 0u; }
 /* ---- MOVES' generator (GLO > MOVES, KNOB 2-4): the STYLE's rules a ROLE (AUTO's guess counted), drawn from the SEEDs
  * into the bar patterns, where they can be seen and edited. Per role: the share of a phrase's bars out at MOVES 100
  * (half in letter A, the home), a run's length in bars (for an 8-bar phrase; 4 and 16 scale it), where the first run
@@ -794,7 +932,7 @@ static uint32_t mv_role_bars(const mv_rule_t *u, uint32_t s, uint32_t r, uint32_
 void entries_moves_draw(void)
 {
     const mv_rule_t *rules = MV_RULES[tessera.mv_style % MV_STYLES];
-    uint32_t n = fc_bars(), s, r, tr, b, role[TESSERA_TRACKS], m[ET_ROLES], pr = et_present();
+    uint32_t n = entries_moves_bars(), s, r, tr, b, role[TESSERA_TRACKS], m[ET_ROLES], pr = et_present();
     uint16_t bars[ET_G_SECS][TESSERA_TRACKS];
     if (!song.playing) {                              /* (stopped: AUTO's guess from the settings as they are now) */
         memset(et.avg, 0, sizeof et.avg);
@@ -847,7 +985,7 @@ uint32_t entries_letter_now(void) { return song.playing ? et.let % ET_G_SECS : 0
 static int et_bar_cut(uint32_t tr)
 {
     uint32_t m = tessera.et_bars[et.let % ET_G_SECS][tr];
-    return m && (m >> (bar_n % fc_bars()) & 1u);
+    return m && (m >> (bar_n % fc_bars() % 16u) & 1u);
 }
 /* the next bar takes track tr out by a bar move (and this one has it in): the next bar's letter, the next phrase's
  * when the next bar begins one (FORM OFF: A) */
@@ -855,7 +993,7 @@ static int et_bar_exit(uint32_t tr)
 {
     uint32_t bars = fc_bars(), k = (bar_n + 1u) % bars, s = et.let % ET_G_SECS;
     if (!k) s = et.pend_p != 0xFFFFFFFFu ? et.pend_let % ET_G_SECS : s;
-    return !et_bar_cut(tr) && (tessera.et_bars[s][tr] >> k & 1u);
+    return !et_bar_cut(tr) && (tessera.et_bars[s][tr] >> (k % 16u) & 1u);
 }
 /* the note a drum or ATLAS track plays is a lane left out in the letter playing */
 static int et_part_cut(const track_t *t, uint32_t tr, uint32_t note)
@@ -883,6 +1021,9 @@ static int entries_note(const track_t *t, uint32_t note)
 #if TESSERA_TRACKS > 4
     if (song.playing && !(track_solo & b) && (et_part_cut(t, tr, note) || et_bar_cut(tr))) return 0;   /* (a drum part
                                                        * out in this letter, or this bar out: a bar move) */
+#if TESS_GENRE
+    if (song.playing && !(track_solo & b) && bd_cut_note(tr, note)) return 0;   /* (BUILD's last bar: CUT) */
+#endif
 #endif
     if (!(et_heard_out() & b) || (track_solo & b)) return 1;
     if ((et.pend_in & b) && tess_flourish(t, tr)) {   /* (its FLOURISH leads it in) */
