@@ -10,24 +10,33 @@
  *   - ROLL_GRAB, then ROLL_MOVE n: the note under the mouse n rows up (- down), in key when the track quantises, over
  *     the chord's other notes rather than onto them; ROLL_MOVE_ALL: the whole chord, keeping its shape, stopping
  *     whole at the range's edge.
- *   - ROLL_PAINT after ROLL_GRAB (a drag across the steps): each column the mouse crosses painted, a note at the mouse's
- *     pitch on an empty step if the drag began off a note, else erased (the note gone with its ties); ROLL_LEN n (Alt
- *     and a drag across): the grabbed note n steps longer (- shorter), over empty steps only; ROLL_VEL n (Alt and a drag
- *     up or down): its velocity 4 a row; ROLL_DROP (let go): the stroke one undo step.
+ *   - ROLL_PAINT after ROLL_GRAB (a drag across the steps): each empty step the mouse crosses painted, a note at the
+ *     mouse's pitch if the drag began off a note, else a copy of the note (or chord) it began on; n < 0 (a right-drag
+ *     across): each step crossed erased instead (the note gone with its ties); ROLL_LEN n (Alt and a drag across): the
+ *     grabbed note n steps longer (- shorter), over empty steps only; ROLL_VEL n (Alt or a right-drag up or down): its
+ *     velocity 4 a row; ROLL_DROP (let go): the stroke one undo step.
+ *   - ROLL_CHORD (a double-click): a chord in key on the note there (the scale's 3rd and 5th over it; again, its 7th;
+ *     a full chord: that note alone again); ROLL_DEL above a step's notes: the whole step cleared.
+ *   - ROLL_HOVER n (the mouse over the roll, n 1; gone, 0): uz_hov, the rows held steady and the foot's words saying
+ *     what a click there does (roll_hover_text).
  * A DRUM track's NOTES shows the grid (mo_grid_panel): lane_do does the same there, a hit for a note: a click toggles it,
- * a right-click clears it, a drag across a lane paints or erases its hits, a drag up or down on a hit (or the wheel)
- * accents it or not (a hit's only dynamics in the grid).
+ * a right-click clears it, a drag across a lane paints its hits (a right-drag erases them), a drag up or down on a hit
+ * (a right-drag, or the wheel) accents it or not (a hit's only dynamics in the grid).
  * The same rules as the keys: STOP TO EDIT while a chain plays or the track records, a recorded step's notes are the
  * knobs' (SELECT A NOTE). One step's note list changes, as the firmware stores it: no change to the pattern or the
  * save format. Every edit is one undo step (seq_undo.c). Included by core_ui_sources.h and melodee.c after
  * ui_input.c; without TESS_HAS_POINTER nothing: the FM-1's image is unchanged */
 #if TESS_HAS_POINTER
-enum { ROLL_ADD = 1, ROLL_DEL, ROLL_GRAB, ROLL_MOVE, ROLL_MOVE_ALL, ROLL_PAINT, ROLL_LEN, ROLL_VEL, ROLL_DROP };
+enum { ROLL_ADD = 1, ROLL_DEL, ROLL_GRAB, ROLL_MOVE, ROLL_MOVE_ALL, ROLL_PAINT, ROLL_LEN, ROLL_VEL, ROLL_DROP, ROLL_CHORD,
+       ROLL_HOVER };
 enum { ROLL_BASE = 92 };                                /* (mo_pic_notes' base: a bar's foot, in cells) */
 static struct { int16_t step; int8_t slot, col, on; } roll_grab = {-1, 0, -1, 0};   /* (col: where the press was, on: a
                                                          * note or hit there) */
-static struct { int8_t mode, col; } roll_paint;         /* a stroke: mode 0 none yet, 1 drawing, 2 erasing; the column
-                                                         * painted last */
+static struct { int16_t step; uint8_t note, more; } roll_added = {-1, 0, 0};   /* (the last click's step and note, more:
+                                                         * put into a chord; a double-click's second click builds on it,
+                                                         * the note more taken back) */
+static struct { int8_t mode, col, erase; } roll_paint;  /* a stroke: mode 0 none yet, 1 drawing, 2 erasing; the column
+                                                         * painted last; erase: a right-drag's */
 
 /* the column under x (cells): the page's step i (0..15), -1 none */
 static int32_t roll_col(int32_t cx)
@@ -47,7 +56,7 @@ static int32_t roll_pitch(const step_t *st, int32_t cy)
     int32_t h = ROLL_BASE - cy, x;
     if (step_on(st) && st->n && mo_note_h((int32_t)st->note[0] - uz_roll.c0, uz_roll.span) == h)
         return st->note[0];                             /* (the step's bar, clicked at its top: its note) */
-    if (uz_roll.span == 127 || uz_roll.lo > uz_roll.hi) {
+    if (uz_roll.span == 127 || (uz_roll.lo > uz_roll.hi && !uz_hov.held)) {   /* (rows held: as any page's) */
         int32_t p = uz_roll.lo <= uz_roll.hi ? uz_roll.lo : (int32_t)last_note;
         int32_t h0 = uz_roll.lo <= uz_roll.hi ? mo_note_h(p, 127) : 14;
         return clamp(p + (h - h0) / 2, 1, 127);
@@ -89,6 +98,67 @@ static int32_t roll_row(int32_t n, int32_t dir)
     return m < 1 || m > 127 ? 0 : m;
 }
 
+/* what a click at row cy on step st does: k >= 0 the chord's k-th note picked there (a chord's note on its line, the
+ * first note at its bar's top), else -1 and *p the pitch it adds (in key when the track quantises): a note lower in the
+ * bar, a chord's note under the root */
+static int32_t roll_aim(const track_t *t, const step_t *st, int32_t cy, int32_t *p)
+{
+    int32_t k = roll_slot(st, cy), q;
+    if (k == 0 && cy > ROLL_BASE - mo_note_h((int32_t)st->note[0] - uz_roll.c0, uz_roll.span) + 1)
+        k = -1;                                         /* (the bar under its top: a pitch of its own) */
+    if (k >= 0) {
+        *p = st->note[k];
+        return k;
+    }
+    *p = roll_pitch(st, cy), q = tessera_pitch_turn(t, *p - 1, 1, 0);   /* (in key: the scale's next) */
+    *p = q >= 1 && q <= 127 ? q : *p;
+    return -1;
+}
+/* the mouse over the roll: the foot's words, what a click there does ("STEP 3: E5" a note picked, "STEP 3 +G5" one
+ * added); 0 none (the mouse elsewhere: the cursor's step as ever) */
+static int roll_hover_text(char *b, uint32_t cap)
+{
+    const track_t *t = TSEL;
+    int32_t col, si, p, k;
+    if (!uz_hov.on || cap < 18u || (col = roll_col(uz_hov.x / 2)) < 0 || (si = uz_roll.first + col) >= uz_roll.len ||
+        si >= (int32_t)NSTEP || uz_hov.y / 2 < ROLL_BASE - 26 || uz_hov.y / 2 > ROLL_BASE + 7)
+        return 0;
+    k = roll_aim(t, &t->step[si], uz_hov.y / 2, &p);
+    if (!step_on(&t->step[si]) && t->step[si].time == ST_TIE)
+        return 0;
+    str_cpy(b, "STEP ", cap);
+    fmt_int(b + 5, si + 1);
+    str_cpy(b + str_len(b), k >= 0 ? ": " : " +", 3);
+    note_name(b + str_len(b), (uint8_t)p);
+    return 1;
+}
+/* a double-click's chord in key on pitch r (step st's notes in its place): round three shapes, the triad on r (its 3rd
+ * and 5th in the track's scale; no scale: a minor 7th chord's), then its 7th too, then r alone; any other notes: the
+ * triad. A MONO voice: r alone */
+static void roll_chord(track_t *t, step_t *st, int32_t r)
+{
+    static const int8_t m7[4] = {0, 3, 7, 10};
+    uint8_t ch[4];
+    int32_t i, n = 1, want = 3, mono = t->p[P_VOICE] && !ENGINES[t->engine]->oneshot;
+    int32_t chromatic = (scale_mask(t) & 0xFFFu) == 0xFFFu;
+    ch[0] = (uint8_t)r;
+    for (i = 1; i < 4; i++) {                           /* (the 7th chord on r, as far as the range goes) */
+        int32_t q = chromatic ? r + m7[i] : tess_scale_steps(t, r, 2 * i);
+        if (q < 1 || q > 127)
+            break;
+        ch[n++] = (uint8_t)q;
+    }
+    if (n >= 3 && st->n == 3u && !memcmp(st->note, ch, 3))
+        want = 4;                                       /* (the triad already: its 7th) */
+    else if (n >= 3 && st->n == (uint32_t)n && !memcmp(st->note, ch, (size_t)n))
+        want = 1;                                       /* (the 7th chord already: r alone) */
+    if (mono || want > n)
+        want = mono ? 1 : n;
+    memcpy(st->note, ch, (size_t)want);
+    st->n = (uint8_t)want;
+    last_note = (uint8_t)r;
+}
+
 /* one column of NOTES' roll painted (step uz_roll.first + c): drawing, a note at the pitch of row cy on an empty step,
  * in key when the track quantises; erasing, the note there gone with its ties. A recorded note is the knobs' */
 static void roll_cell(track_t *t, int32_t c, int32_t cy)
@@ -107,6 +177,12 @@ static void roll_cell(track_t *t, int32_t c, int32_t cy)
     }
     if (step_on(st) || st->time == ST_TIE)
         return;
+    if (roll_grab.on && roll_grab.step >= 0 && step_on(&t->step[roll_grab.step])) {   /* (begun on a note: a copy of
+                                                         * its step, notes, velocity, accent and slide, one step long) */
+        *st = t->step[roll_grab.step];
+        st->flags &= (uint8_t)~SF_RECORDED, st->time = ST_NOTE;
+        return;
+    }
     p = roll_pitch(st, cy), q = tessera_pitch_turn(t, p - 1, 1, 0);
     p = q >= 1 && q <= 127 ? q : p;
     step_clear(st);
@@ -121,7 +197,7 @@ static void roll_stroke_to(track_t *t, int32_t col, int32_t cy, void (*cell)(tra
     step_history_sync();
     fm1_irq_off();
     if (!roll_paint.mode) {
-        roll_paint.mode = (int8_t)(roll_grab.on ? 2 : 1), roll_paint.col = roll_grab.col;
+        roll_paint.mode = (int8_t)(roll_paint.erase ? 2 : 1), roll_paint.col = roll_grab.col;
         roll_stroke = 1;
         cell(t, roll_paint.col, cy);
     }
@@ -152,6 +228,17 @@ static void roll_do(uint32_t op, int32_t x, int32_t y, int32_t n)
     track_t *t = TSEL;
     int32_t col, si, cy = y / 2, j, k, heard = 0;
     step_t *st;
+    if (op != ROLL_HOVER && op != ROLL_CHORD)
+        roll_added.step = -1, roll_added.more = 0;                           /* (only a double-click's second click takes it back) */
+    if (op == ROLL_HOVER) {                             /* (the mouse over the roll, or gone: nothing changes) */
+        int on = n > 0 && !ui.home && cur_page()->graph == GR_ROLL && !grid_on();
+        if (on != uz_hov.on || x != uz_hov.x || y != uz_hov.y) ui.force = 1;
+        if (!on || uz_hov.pg != (uint8_t)(ui.cursor / 16u) || uz_hov.tr != (uint8_t)(song.sel % CORE_TRACKS))
+            uz_hov.held = 0;
+        uz_hov.on = (int8_t)on, uz_hov.x = (int16_t)x, uz_hov.y = (int16_t)y;
+        uz_hov.pg = (uint8_t)(ui.cursor / 16u), uz_hov.tr = (uint8_t)(song.sel % CORE_TRACKS);
+        return;
+    }
     if (ui.home || cur_page()->graph != GR_ROLL || grid_on() || ui.menu || ui.confirm || pop.on)
         return;
     col = roll_col(x / 2);
@@ -159,6 +246,7 @@ static void roll_do(uint32_t op, int32_t x, int32_t y, int32_t n)
     if (op == ROLL_GRAB)
         roll_grab.step = -1, roll_grab.col = (int8_t)col, roll_grab.on = 0, roll_paint.mode = 0;
     if (op == ROLL_PAINT) {                             /* (a stroke: on from the press's column) */
+        if (!roll_paint.mode) roll_paint.erase = (int8_t)(n < 0);
         if (col >= 0 && roll_grab.col >= 0 && !(chain_busy() || live_rec_sel()))
             roll_stroke_to(t, col, cy, roll_cell);
         return;
@@ -200,10 +288,8 @@ static void roll_do(uint32_t op, int32_t x, int32_t y, int32_t n)
             return;
         }
         {
-            int32_t p = roll_pitch(st, cy), q = tessera_pitch_turn(t, p - 1, 1, 0);   /* (in key: the scale's next) */
-            p = q >= 1 && q <= 127 ? q : p;
-            if (step_on(st) && st->n > 1u && (q = roll_slot(st, cy)) > 0)
-                p = st->note[q];                        /* (on a chord's note, as drawn: that one picked) */
+            int32_t p;
+            roll_aim(t, st, cy, &p);                    /* (on a note, as drawn: that one picked; else a pitch more) */
             if (!step_on(st) || !st->n || (t->p[P_VOICE] && !ENGINES[t->engine]->oneshot)) {
                 if (!step_on(st)) step_clear(st);
                 st->note[0] = (uint8_t)p, st->n = 1, st->time = ST_NOTE;
@@ -218,10 +304,12 @@ static void roll_do(uint32_t op, int32_t x, int32_t y, int32_t n)
                         return;
                     }
                     st->note[st->n++] = (uint8_t)p;
+                    roll_added.more = 1;
                 }
             }
             last_note = (uint8_t)p;
             heard = 1;
+            roll_added.step = (int16_t)si, roll_added.note = (uint8_t)p;
         }
         break;
     case ROLL_DEL:
@@ -230,9 +318,9 @@ static void roll_do(uint32_t op, int32_t x, int32_t y, int32_t n)
             j = -1;
             break;
         }
-        if ((j = roll_slot(st, cy)) < 0) {
-            fm1_irq_on();
-            return;
+        if ((j = roll_slot(st, cy)) < 0) {              /* (above its notes: the whole step) */
+            step_delete(t, (uint32_t)si);
+            break;
         }
         if (st->n > 1u) {
             for (k = j; k + 1 < (int32_t)st->n; k++) st->note[k] = st->note[k + 1];
@@ -241,6 +329,25 @@ static void roll_do(uint32_t op, int32_t x, int32_t y, int32_t n)
             step_delete(t, (uint32_t)si);
         }
         j = -1;
+        break;
+    case ROLL_CHORD:                                    /* (a double-click: a chord in key on the pitch there) */
+        if (!step_on(st) && st->time == ST_TIE && step_note_start(t, (uint32_t)si) < NSTEP) {
+            fm1_irq_on();                               /* (a tie: nothing) */
+            return;
+        }
+        if (roll_added.step == si && roll_added.more && step_on(st) && st->n > 1u && st->note[st->n - 1u] == roll_added.note)
+            st->n--;                                    /* (the first click's note more: back out, it is the root) */
+        {
+            int32_t p;
+            if (roll_added.step == si) p = roll_added.note;
+            else roll_aim(t, st, cy, &p);
+            if (!step_on(st) || !st->n) {
+                step_clear(st);
+                st->time = ST_NOTE;
+            }
+            roll_chord(t, st, p);
+        }
+        j = 0, heard = 1;
         break;
     case ROLL_LEN:                                      /* (Alt and a drag across: its length) */
         j = -1;
@@ -291,7 +398,7 @@ static void roll_do(uint32_t op, int32_t x, int32_t y, int32_t n)
     if (op == ROLL_LEN || op == ROLL_VEL) {
         cursor_set(si);
     } else if (op != ROLL_DEL) {
-        cursor_set(op == ROLL_ADD ? si : roll_grab.step);
+        cursor_set(op == ROLL_ADD || op == ROLL_CHORD ? si : roll_grab.step);
         ui.note_slot = (uint8_t)(j > 0 ? j : 0);
     }
     ui.force = 1;
@@ -352,7 +459,8 @@ static void lane_do(uint32_t op, int32_t x, int32_t y, int32_t n)
         ui_message("STOP TO EDIT");
         return;
     }
-    if (op == ROLL_PAINT) {
+    if (op == ROLL_PAINT) {                             /* (a drag: hits on; a right-drag: off) */
+        if (!roll_paint.mode) roll_paint.erase = (int8_t)(n < 0);
         if (col >= 0 && roll_grab.col >= 0)
             roll_stroke_to(t, col, cy, lane_cell);
         return;

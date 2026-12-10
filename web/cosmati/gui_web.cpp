@@ -357,7 +357,7 @@ EXPORT int gui_panel_h() { return panel->height(); }
 
 /* the mouse, in the canvas's pixels (the panel at gui_draw's pct): what 0 down, 1 move, 2 up, 3 wheel (n notches, + up),
  * 4 sideways (n + right), 5 right button down (a latch, a menu, a help card), 6 / 7 the back / forward button (n 1 down,
- * 0 up); mods bit 1 Ctrl / Cmd (type a value), 2 Shift (fine), 4 Alt */
+ * 0 up), 8 right button up (a right-drag on NOTES' steps ends); mods bit 1 Ctrl / Cmd (type a value), 2 Shift (fine), 4 Alt */
 EXPORT int gui_mouse(int what, int x, int y, int n, int mods)
 {
     panel->set_mods(mods & 1, mods & 2, mods & 4);
@@ -372,6 +372,7 @@ EXPORT int gui_mouse(int what, int x, int y, int n, int mods)
     case 3: c = panel->wheel(ax, ay, n); break;
     case 4: c = panel->hwheel(n); break;
     case 5: c = panel->latch(ax, ay); break;
+    case 8: c = panel->right_up(ax, ay); break;
     case 6:
     case 7: c = panel->side_button(what == 7, n != 0); break;
     default: break;

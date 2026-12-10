@@ -83,6 +83,7 @@ static void setup(void)
     memset(t->step, 0, sizeof t->step);
     t->p[P_AMODE] = 1; t->p[P_ARATE] = 2; t->p[P_AOCT] = 1; t->p[P_AGATE] = 64; t->p[P_ASWING] = 0;
     t->p[P_APROB] = 127; t->p[P_AHOLD] = 0; t->p[P_AORDER] = 0; t->p[P_VOICE] = V_POLY;
+    memset(tessera.ar_iv, 0, sizeof tessera.ar_iv);
     song.g[G_BPM] = 120; song.g[G_SWING] = 0; song.g[G_ROUTE] = 0;
     usb.config = 1; settings_midi_out = MIDI_OUT_ALL;
     memset(tessera.midi_ch, 0, sizeof tessera.midi_ch);
@@ -203,6 +204,10 @@ static void octaves(void)
     run(CE, 2, 4); seqn(s, 64);
     CHECK(s[0] == 60 && s[1] == 72 && s[2] == 84 && s[3] == 64 && s[4] == 76 && s[5] == 88 && s[6] == 60,
           "OCT MODE EACH: C4 C5 C6 E4 E5 E6");
+    setup(); trk[0].p[P_AOCT] = 3; tessera.ar_iv[0] = 7;
+    run(CE, 2, 4); seqn(s, 64);
+    CHECK(s[0] == 60 && s[1] == 64 && s[2] == 67 && s[3] == 71 && s[4] == 74 && s[5] == 78 && s[6] == 60,
+          "INTERVAL 7: C4 E4, a fifth up G4 B4, again D5 F#5 (%u %u %u %u %u %u)", s[0], s[1], s[2], s[3], s[4], s[5]);
 }
 
 /* the blocks between note ons (the first n) */
@@ -456,6 +461,12 @@ static void pages(void)
     shot("arp_seq_layer");
     octdn(0);
     CHECK(!ui.home && str_eq(cur_page()->title, "ARP SEQ"), "OCT- let go after the layer: still on ARP SEQ (no Back)");
+    octdn(1);
+    turn(EN_K3, 5);                                    /* INTERVAL OCT -> 5 */
+    help_find(2);
+    CHECK(tessera.ar_iv[0] == 5u && help.pid == PID_TESS(TX_AR_OCTM),
+          "OCT- held: KNOB 3 INTERVAL 5, its help OCT MODE's (%u)", tessera.ar_iv[0]);
+    octdn(0);
     help_find(0);
     CHECK(help.pid == PID_TESS(TX_AR_STEP), "  let go: KNOB 1 STEP again");
     setup();
@@ -471,20 +482,25 @@ static void saved(void)
     tessera.ar[0].fast = 8; tessera.ar[0].len = 5; tessera.ar[0].note[1] = TESS_AS_REST; tessera.ar[0].note[2] = -24;
     tessera.ar[0].fl[3] = 3u | TESS_AS_ACC | TESS_AG_TIE << TESS_AS_GSH;
     tessera.ar[7].src = 3; tessera.ar[7].octm = TESS_AO_EACH; tessera.ar[7].restart = TESS_AR_BAR;
+    tessera.ar_iv[6] = 11;
     trk[0].p[P_AMODE] = 13; trk[0].p[P_AOCT] = 8;
     len = rt_pack();
     memcpy(rec, proj_wire_u.raw, len);
     memset(tessera.ar, 0, sizeof tessera.ar); trk[0].p[P_AMODE] = 1; trk[0].p[P_AOCT] = 1;
+    memset(tessera.ar_iv, 0, sizeof tessera.ar_iv);
     CHECK(len && !rt_load(rec, len) && tessera.ar[0].fast == 8u && tessera.ar[0].len == 5u &&
           tessera.ar[0].note[1] == TESS_AS_REST && tessera.ar[0].note[2] == -24 &&
           tessera.ar[0].fl[3] == (3u | TESS_AS_ACC | TESS_AG_TIE << TESS_AS_GSH) && tessera.ar[7].src == 3u &&
           tessera.ar[7].octm == TESS_AO_EACH && tessera.ar[7].restart == TESS_AR_BAR && !tessera.ar[1].len &&
           trk[0].p[P_AMODE] == 13 && trk[0].p[P_AOCT] == 8, "saved and read back: T1's FAST and steps, T8's FROM, MODE PINKY, OCT 8");
+    CHECK(tessera.ar_iv[6] == 11u && tsp_seen.at[TSP_ARPIV], "  T7's INTERVAL 11 too (TSP_ARPIV)");
+    tessera.ar_iv[6] = 0;
     memset(tessera.ar, 0, sizeof tessera.ar);
     len = rt_pack();
     memcpy(rec, proj_wire_u.raw, len);
     tessera.ar[2].len = 9;
-    CHECK(len && !rt_load(rec, len) && !tsp_seen.at[TSP_ARP] && !tessera.ar[2].len,
+    tessera.ar_iv[3] = 4;
+    CHECK(len && !rt_load(rec, len) && !tsp_seen.at[TSP_ARP] && !tsp_seen.at[TSP_ARPIV] && !tessera.ar[2].len && !tessera.ar_iv[3],
           "all 0: no part saved, and a record without it reads as all 0");
     setup();
 }
