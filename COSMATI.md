@@ -500,6 +500,7 @@ opens such a project and plays it without them.
   DNB) and **DRAW** (turn right to draw them from the seeds, left to undo) write them for you by each track's role. An
   ANCHOR is never cut, and every bar keeps something playing.
 - **SPRING** and the dub sirens: see [Spring and the dub sirens](#spring-and-the-dub-sirens).
+- **PITCH ECHO** and **REVERSE**: see [Pitch echo and reverse echo](#pitch-echo-and-reverse-echo).
 
 ## From Tessera MIDI
 
@@ -713,6 +714,14 @@ and **PULL UP** (a saw rising on a saw LFO, from the bottom at each press), and 
 Each loads with the track's LFO on pitch, starting its sweep at each note, and puts SYNC ECHO in FX 1 and SPRING in
 FX 2 where those slots are OFF (FX already set on the track are kept). Hold a key for the siren; let go and the echo
 and spring carry it.
+
+### Pitch echo and reverse echo
+
+Two more echoes follow SPRING in FX's TYPE list. **PITCH ECHO** shifts each repeat by **PITCH**, -12 to +12 semitones
+from the last, so a stab climbs or falls away over some six repeats (+7: in fifths, +12: in octaves). At 0 it is a plain
+echo, a touch later. **REVERSE** plays the echo backwards, a **TIME** at a time, so a hit swells up into itself;
+**REPEAT** feeds it back as ECHO's does. Both take ECHO's **TIME** (to 2.9 s; REVERSE at most half of it). They are
+Cosmati's and Andamento's: the FM-1 and older Cosmati play them as SPRING or SYNC ECHO.
 
 ## Saving, and project files
 
