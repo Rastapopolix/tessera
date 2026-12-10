@@ -220,7 +220,7 @@ function fit() {
   const pw = gui.gui_panel_w(), ph = gui.gui_panel_h(), dpr = window.devicePixelRatio || 1;
   const bar = $("bar").offsetHeight, aw = window.innerWidth, ah = window.innerHeight - bar;
   const css = Math.min(aw / pw, ah / ph);
-  pct = Math.max(75, Math.min(200, Math.floor(css * dpr * 100)));
+  pct = Math.max(50, Math.min(200, Math.floor(css * dpr * 100)));   // (gui_draw: 50 % at least)
   const k = css * dpr > 2 ? css : pct / 100 / dpr;   // (CSS pixels a panel pixel: one canvas pixel a device pixel
   canvas.style.width = `${Math.floor(pw * pct / 100) / (pct / 100) * k}px`;   // up to 200 %; under 75 % the page
   canvas.style.height = `${Math.floor(ph * pct / 100) / (pct / 100) * k}px`;  // scrolls)
@@ -246,7 +246,7 @@ function frame(t) {
   lastDraw = t;
   const pw = gui.gui_panel_w();
   gui.gui_draw(pct);
-  if (gui.gui_panel_w() !== pw) { fit(); showMode(); }   // (MODE changed: FM-1, WIDE, TALL)
+  if (gui.gui_panel_w() !== pw) { fit(); showMode(); }   // (MODE changed: FM-1, WIDE, TALL; KEYBED: the output's size)
   const w = gui.gui_out_w(), h = gui.gui_out_h();
   if (w !== lastW || h !== lastH) { canvas.width = lastW = w; canvas.height = lastH = h; fit(); }
   const px = new Uint8ClampedArray(gui.memory.buffer, gui.gui_pixels(), w * h * 4);
