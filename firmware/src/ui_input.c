@@ -1545,6 +1545,7 @@ static void edit_param(uint32_t slot, int32_t steps)
     if (vp == &tmx_cell[slot & 3u]) {                   /* (a copy: an EXT track's routing, the arp's, pid.c page_tx) */
 #if TESS_ARP_X
         if (ar_layer_on()) oct_eat |= 2u, ui.oct_t0 |= 2u, oct_deferred = 0;   /* (ARP SEQ's layer: OCT- moves nothing) */
+        if (page_tx(pg, slot) == PG_ARIV) { tessera.ar_iv[song.sel % TESSERA_TRACKS] = (uint8_t)clamp(v, 0, 11); return; }
 #endif
         tessera_param_set(song.sel % TESSERA_TRACKS, page_tx(pg, slot), v);
         return;

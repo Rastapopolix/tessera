@@ -120,6 +120,7 @@ static uint32_t arp_list(const track_t *t, uint32_t tr, const uint8_t *h, uint32
 {
     uint32_t i, j, o, len = 0, oct = (uint32_t)clamp(t->p[P_AOCT], 1, 8), om = tr < TESSERA_TRACKS ? tessera.ar[tr].octm : 0u;
     uint32_t no = om == TESS_AO_BOUNCE && oct > 1u ? 2u * oct - 2u : oct;   /* (BOUNCE: up and back, the ends once) */
+    int32_t iv = tr < TESSERA_TRACKS && tessera.ar_iv[tr] ? (int32_t)tessera.ar_iv[tr] % 12 : 12;
     uint8_t base[16];
     for (i = 0; i < cnt; i++) base[i] = h[i];
     if (!t->p[P_AORDER] && t->p[P_AMODE] != 5)       /* (ORD: always as pressed) */
@@ -133,7 +134,7 @@ static uint32_t arp_list(const track_t *t, uint32_t tr, const uint8_t *h, uint32
             uint32_t note = micro_degree_map(t, (int32_t)base[n] - 60 + (int32_t)scale_note_period(t) * (int32_t)oc, 0, 1);
             if (note < 128u) list[len++] = (uint8_t)note;
         } else {
-            list[len++] = (uint8_t)clamp((int32_t)base[n] + 12 * (int32_t)oc, 0, 127);
+            list[len++] = (uint8_t)clamp((int32_t)base[n] + iv * (int32_t)oc, 0, 127);   /* (INTERVAL: OCT's 12 or less) */
         }
     }
     return len;

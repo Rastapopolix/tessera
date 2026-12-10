@@ -125,7 +125,9 @@ and value shown large in a box under the screen:
 - **NOTES** (a STEP track's steps): click a step to put a note there at the pitch under the mouse (in key when the
   track quantises); click the same step at another height for a chord (up to 4 notes). Drag a note up or down to
   change its pitch (it steps over its chord's other notes); hold SHIFT (or Shift) while dragging to move the whole
-  chord. Right-click a note to remove it (a chord's tick: that note). The wheel on a note moves it too.
+  chord. Double-click a note for a chord in key on it (again: its 7th; again: the note alone). Drag across from a
+  note to paint copies of it; right-drag across to erase. Right-click a note to remove it (a chord's tick: that note),
+  above a step's notes to clear the step. The wheel on a note moves it too.
 - **MODS:** the wheel scrolls the 32 mods; click a mod's row to pick it, drag up or down on it to change its amount,
   double-click it for its type (+-, +, GATE, HOLD, as OK). Click a mod's source or destination for its list: it stays
   open until you click one (the wheel scrolls it), or click away.

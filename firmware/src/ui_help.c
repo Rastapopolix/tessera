@@ -514,7 +514,8 @@ static void help_find(uint32_t k)
         return;
     }
     if (!ui.home && page_tx(pg, k) != PG_NOTX) {         /* (Tessera's own setting on a page: params.c page_tx) */
-        help.pid = (uint16_t)PID_TESS(page_tx(pg, k) >= PG_PCSTEP ? TX_PC_STEPS : page_tx(pg, k));   /* (PC SEQ's STEP,
+        help.pid = (uint16_t)PID_TESS(page_tx(pg, k) == PG_ARIV ? TX_AR_OCTM : page_tx(pg, k) >= PG_PCSTEP ? TX_PC_STEPS :
+                                      page_tx(pg, k));   /* (PC SEQ's STEP,
                                                          * PROG: STEPS' text, which tells of them) */
         return;
     }

@@ -1559,6 +1559,10 @@ int main(int argc, char **argv)
                   r.input.zones[1].z.x == 50 && r.input.zones[1].z.y == 170,
               "the roll: a press grabs, a still release clicks, at the place (%zu actions)", r.input.zones.size());
         r.input.zones.clear();
+        r.down(mx, my), r.up(mx, my);   // soon again, there: a double-click, a chord there (no GRAB, no second CLICK)
+        CHECK(r.input.zones.size() == 1 && r.input.zones[0].action == TESS_ZA_DOUBLE && r.input.zones[0].z.x == 50,
+              "a double-click on the roll: DOUBLE at the place (%zu actions)", r.input.zones.size());
+        r.input.zones.clear();
         r.down(mx, my);
         for (int i = 1; i <= 3; i++) r.move(mx + 1, my - 4 * i);
         r.up(mx + 1, my - 12);
@@ -1602,8 +1606,34 @@ int main(int argc, char **argv)
         r.down(mx, my), r.up(mx, my);
         CHECK(r.input.zones.size() == 2 && r.input.zones[1].action == TESS_ZA_CLICK, "a still click: GRAB, CLICK, no DROP");
         r.input.zones.clear();
-        CHECK(r.latch(mx, my) && r.input.zones.size() == 1 && r.input.zones[0].action == TESS_ZA_HELP &&
-                  r.input.zones[0].z.x == 50, "a right-click on the roll: HELP there (remove)");
+        CHECK(r.latch(mx, my) && r.input.zones.size() == 1 && r.input.zones[0].action == TESS_ZA_GRAB,
+              "a right press on the roll: GRAB there");
+        CHECK(r.right_up(mx, my) && r.input.zones.size() == 2 && r.input.zones[1].action == TESS_ZA_HELP &&
+                  r.input.zones[1].z.x == 50, "..let go unmoved: HELP there (remove)");
+        r.input.zones.clear();
+        r.latch(mx, my);   // a right-drag across: an erasing stroke (PAINT -1), then DROP
+        for (int i = 1; i <= 10; i++) r.move(mx + 3 * i, my);
+        r.right_up(mx + 30, my);
+        {
+            int er = 0, other = 0;
+            for (auto &a : r.input.zones) er += a.action == TESS_ZA_PAINT && a.n == -1, other += a.action == TESS_ZA_PAINT && a.n != -1;
+            CHECK(er >= 8 && !other && r.input.zones.back().action == TESS_ZA_DROP, "a right-drag across: erasing (%d), DROP", er);
+        }
+        r.input.zones.clear();
+        r.latch(mx, my), r.move(mx, my - 6), r.move(mx, my - 12), r.right_up(mx, my - 12);
+        {
+            int vel = 0;
+            for (auto &a : r.input.zones) vel += a.action == TESS_ZA_VELOCITY ? a.n : 0;
+            CHECK(vel == 2 && r.input.zones.back().action == TESS_ZA_DROP, "a right-drag up 12 px: velocity two detents (%d)", vel);
+        }
+        r.input.zones.clear();
+        r.move(mx, my), r.move(mx + 1, my), r.move(mx + 4, my);   // the mouse over the roll: HOVER, a pixel pair at a time
+        CHECK(r.input.zones.size() == 2 && r.input.zones[0].action == TESS_ZA_HOVER && r.input.zones[0].n == 1 &&
+                  r.input.zones[1].z.x == 54, "the mouse over the roll: HOVER at its place (%zu)", r.input.zones.size());
+        r.input.zones.clear();
+        r.move(ox - 40, oy - 40);
+        CHECK(r.input.zones.size() == 1 && r.input.zones[0].action == TESS_ZA_HOVER && r.input.zones[0].n == 0,
+              "..and off it: HOVER 0");
         r.input.zones.clear();
         CHECK(r.wheel(mx, my, 1) && r.input.zones.size() == 1 && r.input.zones[0].action == TESS_ZA_WHEEL &&
                   r.input.zones[0].z.y == 170, "the wheel on the roll: at the place");

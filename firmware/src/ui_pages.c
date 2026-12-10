@@ -787,6 +787,9 @@ static void pv_fx(void)
 #if TESS_SPRING
         "Dub spring tank",
 #endif
+#if TESS_PECHO
+        "Repeats climb or fall","Echoes backwards",
+#endif
     };
     int32_t mix=values[base+1u],cha=values[base+3u],py=50*16;
     cv_text_on(12,8,&AF_X,hint[type],T_MID,T_PANEL);

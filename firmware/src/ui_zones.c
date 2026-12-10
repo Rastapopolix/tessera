@@ -122,6 +122,10 @@ static void uz_list_rows(int32_t x, int32_t y, int32_t w, int32_t h, int32_t dy,
  * the bars' heights cover (mo_note_h), the page's lowest and highest note (lo > hi: none); ui_roll.c reads a click
  * back from them */
 static struct { int16_t first, len, c0, span, lo, hi; } uz_roll;
+/* the mouse over NOTES' roll (tess_core_zone_do TESS_ZA_HOVER): on, where (screen pixels), on which page of which track;
+ * held: the rows kept steady (c0, span) while it stays there, so a place is the same pitch click after click
+ * (mo_pic_notes widens them only when a note leaves them) */
+static struct { int8_t on, held; uint8_t pg, tr; int16_t x, y, c0, span; } uz_hov;
 #define UZ(...) (__VA_ARGS__)
 /* 1: a help card the mouse opened (tess_core_zone_do TESS_ZA_HELP, Smalti's ?): it stays without ARP held, its knobs
  * as ARP's (another knob's card, a turn scrolls), till a click closes it (ui_help.c help_knob, ui_input.c) */

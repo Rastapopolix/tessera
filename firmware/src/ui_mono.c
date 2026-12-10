@@ -1109,6 +1109,9 @@ static void mo_send_lane(const track_t *t, uint32_t pg, uint32_t len, int32_t ba
     mo_text("CLICK FULL, DRAG", 1, 101, MO_DIM);                /* (20 letters at most on the line) */
 }
 #endif
+#if TESS_HAS_POINTER
+static int roll_hover_text(char *b, uint32_t cap);      /* (ui_roll.c) */
+#endif
 static void mo_pic_notes(const track_t *t)
 {
     uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), pages = (len + 15u) / 16u, pg = ui.cursor / 16u, i;
@@ -1144,6 +1147,21 @@ static void mo_pic_notes(const track_t *t)
     span = hi - c0 <= 12 ? 12 : hi - c0 <= 24 ? 24 : 36;
     if (lo == hi) c0 = 0, span = 127;
 #if TESS_HAS_POINTER
+    if (uz_hov.on && uz_hov.pg == pg && uz_hov.tr == song.sel % CORE_TRACKS) {   /* (the mouse over the roll: steady
+                                                         * rows, an octave from the C under the notes at least; widened
+                                                         * only when a note leaves them) */
+        int32_t a = lo <= hi ? lo : (int32_t)last_note, z = lo <= hi ? hi : a;
+        if (!uz_hov.held)
+            uz_hov.held = 1, uz_hov.c0 = (int16_t)(a / 12 * 12), uz_hov.span = 12;
+        if (a < uz_hov.c0 || z > uz_hov.c0 + uz_hov.span) {
+            int32_t c = a < uz_hov.c0 ? a / 12 * 12 : uz_hov.c0, top = z > uz_hov.c0 + uz_hov.span ? z : uz_hov.c0 +
+                        uz_hov.span;
+            uz_hov.c0 = (int16_t)c, uz_hov.span = (int16_t)(top - c <= 12 ? 12 : top - c <= 24 ? 24 : 36);
+        }
+        c0 = uz_hov.c0, span = uz_hov.span;
+    } else {
+        uz_hov.held = 0;
+    }
     if (send_lane_on()) {                               /* (SHIFT held or latched: the SEND lane in the steps' place) */
         mo_send_lane(t, pg, len, base);
         return;
@@ -1197,6 +1215,12 @@ static void mo_pic_notes(const track_t *t)
         if (si == ui.cursor)
             mo_fill(x, base + 5, 5, 2, MO_INK);
     }
+#if TESS_HAS_POINTER
+    if (roll_hover_text(b, sizeof b)) {                 /* (the mouse over a step: what a click there does) */
+        mo_text(b, 1, 101, MO_DIM);
+        return;
+    }
+#endif
     {                                                   /* the cursor's step in words */
         const step_t *st = &seq_steps(t)[ui.cursor % NSTEP];
         static const char *const TM[3] = {"NOTE", "TIE", "REST"};
@@ -3254,6 +3278,9 @@ static void mo_pic_fx(void)
 #endif
 #if TESS_SPRING
         "DUB SPRING TANK",
+#endif
+#if TESS_PECHO
+        "REPEATS CLIMB OR FALL", "ECHOES BACKWARDS",
 #endif
     };
     uint32_t base = cur_page()->id[0], master, slot, type;

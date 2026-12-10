@@ -206,7 +206,7 @@ qmap() {
         firmware/src/eng_trio.c) eng TRIO dual_core_test ;;
         firmware/src/eng_wheel.c) eng WHEEL ;;
         firmware/src/eng_formant.c) eng VOICE ;;
-        firmware/src/fx.c) QREG=1; QSEL="$QSEL $G_AUDIO fx_test echo_sync_test echo_sync_test_plugin fx_performance no_effects_test cosmati_spring_test" ;;
+        firmware/src/fx.c) QREG=1; QSEL="$QSEL $G_AUDIO fx_test echo_sync_test echo_sync_test_plugin fx_performance no_effects_test cosmati_spring_test cosmati_pecho_test" ;;
         firmware/src/mod.c) QREG=1; QSEL="$QSEL $G_AUDIO mod_test mod_spread_test mpe_test" ;;
         firmware/src/voice.c | firmware/src/mix.c | firmware/src/dsp.c | firmware/src/audio*.[ch] | firmware/src/engines.c | \
             firmware/src/resources.c | firmware/src/native_presets.c) QREG=1; QSEL="$QSEL $G_AUDIO" ;;
@@ -827,6 +827,8 @@ if core && [ $TABLES = 1 ]; then
         cosmati_atlas_eucl_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Cosmati's SPRING FX and the dub sirens (the plugin's build): a bounded tail unlike REVERB's, a siren's LFO and FX" \
         cosmati_spring_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's PITCH ECHO and REVERSE FX (the plugin's build): repeats an octave up, at pitch, down; backwards" \
+        cosmati_pecho_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Tessera MIDI's timing: the send order, CC thinning, NUDGE, CLOCK NOTES, Song Position, the smoother clock in" \
         tm_timing_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
