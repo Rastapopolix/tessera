@@ -294,3 +294,8 @@ the steps, what you expected and what happened).
 - tm19: the TUNER with an oscillator into crow's input 1 (how fast the needle settles, and whether CROW BUSY shows); a device template on a track, its names on HOME and MODS; AUDIO CLK after a power cycle; PLANET ON in CONSTELLATION.
 - BIG SCREEN: open FM-1 Big Screen on a Mac or PC with the FM-1 on USB; play all 8 tracks while it shows the screen and listen for anything late or missing; change pages, open the menu, name a project.
 - Bar moves (tm17): GLO > MOVES, take a bass out for the last bar of a section; then try DRAW with each STYLE (DUB, TECHNO, HOUSE, HIP-HOP, DNB) and tell us which ones sound right and which don't.
+
+## New in tm24: FLORA
+- MODE **FLORA** (after jaseknighter's Flora for norns): a plant grown by L-system rules and played as it grows. F plays, G rests, + and - move the note, [ and ] branch off and come back. KNOB 1 PLANT (WEED, BUSH, FERN, TWIG, STAR, VINE, WILD, KOCH), 2 GEN (1 to 5 rewrites: each makes the phrase several times longer, the same shape inside itself), 3 ANGLE (scale degrees a turn). The picture draws the plant.
+- With ROUTE's VEL AT on **GEN**, FLORA's branch notes go out on VEL CH: the trunk on one sound, the branches on another.
+- Projects: older builds play a FLORA track as TURING.

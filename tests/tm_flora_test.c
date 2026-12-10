@@ -14,6 +14,25 @@
 #endif
 
 static int fails;
+/* the GEN page drawn to $TM_FLORA_PPM/<name>.ppm (only when it is set: a look at the picture) */
+static void shot(const char *name)
+{
+    const char *dir = getenv("TM_FLORA_PPM");
+    char path[256];
+    FILE *f;
+    uint32_t i;
+    if (!dir) return;
+    ui.force = 1;
+    for (i = 0; i < 80u; i++) frame();
+    snprintf(path, sizeof path, "%s/%s.ppm", dir, name);
+    if (!(f = fopen(path, "wb"))) return;
+    fprintf(f, "P6\n240 240\n255\n");
+    for (i = 0; i < 240u * 240u; i++) {
+        uint16_t c = swap16(host_screen[i]);
+        fputc((c >> 11) * 255 / 31, f), fputc(((c >> 5) & 63) * 255 / 63, f), fputc((c & 31) * 255 / 31, f);
+    }
+    fclose(f);
+}
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL "); } else printf("ok   "); printf(__VA_ARGS__); printf("\n"); } while (0)
 
 static uint32_t pack(void)
@@ -234,9 +253,31 @@ static void pattern_test(void)
           "  a FLORA pattern loaded: FLORA, its PLANT and ANGLE");
 }
 
+static void picture_test(void)                               /* the GEN page: its columns and the plant */
+{
+    static const uint8_t P[][3] = {{0, 3, 1}, {1, 3, 1}, {2, 4, 2}, {3, 4, 1}, {4, 2, 2}, {5, 4, 1}, {6, 3, 1}, {7, 3, 1}};
+    char name[32];
+    tessera_reset();
+    song.sel = 0;
+    tessera_param_set(0, TX_MODE, TESS_ENG_FLORA);
+    go_title("GEN");
+    CHECK(!ui.home && str_eq(cur_page()->title, "GEN"), "the GEN page in FLORA");
+    for (uint32_t i = 0; i < sizeof P / sizeof P[0]; i++) {
+        tessera.flora[0].plant = P[i][0], tessera.flora[0].gens = P[i][1], tessera.flora[0].ang = P[i][2];
+        gen_flora_start(&tessera.flora[0]);
+        for (uint32_t k = 0; k < 40u; k++) {
+            gen_out_t o;
+            gen_flora_tick(&tessera.flora[0], &o);
+        }
+        snprintf(name, sizeof name, "flora_%s", tessera_flora_name(P[i][0]));
+        shot(name);
+    }
+}
+
 int main(void)
 {
     ui_power_on();
+    picture_test();
     gen_alone_test();
     track_test();
     role_test();

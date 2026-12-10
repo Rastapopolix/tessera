@@ -1069,19 +1069,19 @@ static void gen_cells_load(gen_cells_t *g, const gen_sec_t *s)
 #endif
 
 #if GEN_FLORA
-/* Flora's plants: the axiom, up to two rules (the letter and what it becomes), the picture's turn (256 a circle).
+/* Flora's plants: the axiom, up to two rules (the letter and what it becomes), the picture's turn (4096 a circle).
  * WEED, BUSH, FERN and VINE after The Algorithmic Beauty of Plants (Prusinkiewicz, Lindenmayer) 1.24; TWIG Flora's
  * example (ABOP 1.24 d), STAR Flora's other; KOCH a quadratic Koch curve; WILD r and ! */
-typedef struct { char a, b; const char *ax, *sa, *sb; uint8_t turn; } gen_fl_plant_t;
-static const gen_fl_plant_t GEN_FL_PLANT[GEN_FL_PLANTS] = {
-    {'F', 0, "F", "F[+F]F[-F]F", "", 18},
-    {'F', 0, "F", "FF-[-F+F+F]+[+F-F-F]", "", 16},
-    {'X', 'F', "X", "F+[[X]-X]-F[-FX]+X", "FF", 18},
-    {'F', 'G', "F", "G[+F]G[-F]+F", "GG", 21},
-    {'F', 0, "F++F++F++F++F", "F++F++F|F-F++F", "", 26},
-    {'X', 'F', "X", "F[+X][-X]FX", "FF", 18},
-    {'F', 0, "F", "F[+rF]F[-!F]rF", "", 20},
-    {'F', 0, "F", "F+F-F-F+F", "", 64},
+typedef struct { char a, b; const char *ax, *sa, *sb; uint16_t turn; } gen_fl_plant_t;
+static const gen_fl_plant_t GEN_FL_PLANT[GEN_FL_PLANTS] = {   /* (turn: 4096 a circle) */
+    {'F', 0, "F", "F[+F]F[-F]F", "", 292},
+    {'F', 0, "F", "FF-[-F+F+F]+[+F-F-F]", "", 256},
+    {'X', 'F', "X", "F+[[X]-X]-F[-FX]+X", "FF", 284},
+    {'F', 'G', "F", "G[+F]G[-F]+F", "GG", 341},
+    {'F', 0, "F++F++F++F++F", "F++F++F|F-F++F", "", 410},
+    {'X', 'F', "X", "F[+X][-X]FX", "FF", 292},
+    {'F', 0, "F", "F[+rF]F[-!F]rF", "", 228},
+    {'F', 0, "F", "F+F-F-F+F", "", 1024},
 };
 static const char GEN_FL_NAME[GEN_FL_PLANTS][5] = {"WEED", "BUSH", "FERN", "TWIG", "STAR", "VINE", "WILD", "KOCH"};
 /* Flora from the start (PLAY, a new section, the plant read through): the axiom, the note home */
