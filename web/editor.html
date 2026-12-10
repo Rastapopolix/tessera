@@ -2269,7 +2269,7 @@ function makeMockDevice(opt = {}) {
       0xD3: D("LEN", F.INT, 0, 16, 0), 0xD4: D("STEP", F.INT, 1, 16, 1), 0xD5: D("NOTE", F.INT, -25, 24, 0), 0xD6: E("RATCH", ["x1", "x2", "x3", "x4"], 0),
       0xD7: E("ACC", NONOFF, 0), 0xD8: E("GATE", ["AUTO", "10%", "25%", "50%", "75%", "100%", "TIE"], 0),
       0xD9: E("PORT", ["ALL", "DEV 1", "DEV 2", "DEV 3", "DEV 4"], 0), 0xDA: D("LO", F.NOTE, 0, 127, 0), 0xDB: D("HI", F.NOTE, 0, 127, 127),
-      0xDC: E("SPLIT", NCH("OFF"), 0), 0xDD: D("VEL AT", F.INT, 0, 127, 0), 0xDE: E("VEL CH", NCH("OFF"), 0),
+      0xDC: E("SPLIT", NCH("OFF"), 0), 0xDD: E("VEL AT", ["OFF", ...Array.from({ length: 127 }, (_, i) => String(i + 1)), "GEN"], 0), 0xDE: E("VEL CH", NCH("OFF"), 0),
       0xDF: D("PROG", F.INT, 0, 128, 0), 0xE0: D("BANK", F.INT, 0, 128, 0), 0xE1: D("SUB", F.INT, 0, 128, 0),
       0xE2: D("PROG A", F.INT, 0, 128, 0), 0xE3: D("PROG B", F.INT, 0, 128, 0), 0xE4: D("PROG C", F.INT, 0, 128, 0),
       0xE5: D("OUT", F.INT, 1, 4, 1), 0xE6: E("MODE", ["OFF", "PITCH", "GATE", "TRIG", "ENV", "LFO", "MOD", "CLOCK", "RESET"], 0),

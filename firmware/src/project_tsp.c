@@ -2050,7 +2050,7 @@ static void tsp_restore(const uint8_t *raw)
 #if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
     {   /* (an EXT track's CH SPREAD, routing, MODULAR: as Tessera MIDI's below; its SPREAD, BASS, the CC map not used) */
         const uint8_t *c = tsp_seen.at[TSP_TMVOX] ? raw + tsp_seen.at[TSP_TMVOX] : 0;
-        static const uint8_t HI[12] = {TESS_RT_PORTS, 127, 127, 16, 127, 16, 128, 128, 128, 128, 128, 128};
+        static const uint8_t HI[12] = {TESS_RT_PORTS, 127, 127, 16, TESS_RT_GEN, 16, 128, 128, 128, 128, 128, 128};
         for (t = 0; t < TESSERA_TRACKS; t++) {
             tessera.ch_spread[t] = c ? (uint8_t)(c[t] > 3u ? 3u : c[t]) : 0u;
             tessera.ch_bass[t] = c ? (uint8_t)(c[TESSERA_TRACKS + t] > 2u ? 2u : c[TESSERA_TRACKS + t]) : 0u;
@@ -2139,7 +2139,7 @@ static void tsp_restore(const uint8_t *raw)
         }
         c = tsp_seen.at[TSP_ROUTE] ? raw + tsp_seen.at[TSP_ROUTE] : 0;   /* (the routing; none: all 0, as before) */
         for (t = 0; t < TESSERA_TRACKS; t++) {
-            static const uint8_t HI[12] = {TESS_RT_PORTS, 127, 127, 16, 127, 16, 128, 128, 128, 128, 128, 128};
+            static const uint8_t HI[12] = {TESS_RT_PORTS, 127, 127, 16, TESS_RT_GEN, 16, 128, 128, 128, 128, 128, 128};
             uint8_t *r = &tessera.rt[t].port;
             for (b = 0; b < sizeof tessera.rt[0]; b++)
                 r[b] = c && c[t * sizeof tessera.rt[0] + b] <= HI[b] ? c[t * sizeof tessera.rt[0] + b] : 0u;

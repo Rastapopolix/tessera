@@ -230,12 +230,14 @@ typedef struct {
 /* Tessera MIDI's routing, a track's (FX > ROUTE, PROGRAM; midi_out.c mo_port, mo_route, mo_prog_tick; Cosmati's and
  * the Daisy's on an EXT track, PORT left out). All 0: as before, the track's notes on its channel to every device */
 #define TESS_RT_PORTS 4u                            /* PORT: ALL, or one of the USB host's devices 1..4 */
+#define TESS_RT_GEN 128u                            /* VEL AT's last value: GEN (older firmware reads it as OFF) */
 typedef struct {
     uint8_t port;         /* 0 ALL (every device on the USB host; the computer as a device), else 1..4: DEV n only */
     uint8_t sp_lo;        /* SPLIT: the notes LO..HI (as played) go out on sp_ch, */
     uint8_t sp_hi;        /* 127 - HI (0: up to the top), */
     uint8_t sp_ch;        /* 0 OFF, 1..16 */
-    uint8_t vl_at;        /* VEL LAYER: the notes played this hard and up (1..127, 0 OFF) go out on vl_ch (0 OFF) */
+    uint8_t vl_at;        /* VEL LAYER: the notes played this hard and up (1..127, 0 OFF) go out on vl_ch (0 OFF); GEN
+                           * (TESS_RT_GEN): the generator's second part instead (TURING's changed notes, SERIES' slow line) */
     uint8_t vl_ch;
     uint8_t prog;         /* PROGRAM: 0 OFF, else the Program Change + 1, sent at load and when set */
     uint8_t bank_m;       /* BANK MSB / LSB (CC 0 / 32) before it: 0 OFF, else the value + 1 */
