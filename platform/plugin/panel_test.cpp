@@ -1346,11 +1346,15 @@ int main(int argc, char **argv)
                 CHECK(!(v.locked >> mix & 1u), "UNLOCK: the bit gone");
                 z.draw(px.data(), v);
             }
-            tess_core_buttons(1u << 6);   // HOME: a track's menu
-            run(z, 0.05);
-            tess_core_buttons(0);
-            run(z, 0.3);
-            tess_core_view(&v);
+            for (int k = 0; k < 2; k++)   // HOME: a track's menu (on HOME already, HOME flips the bank: again, to 1-4)
+            {
+                tess_core_buttons(1u << 6);
+                run(z, 0.05);
+                tess_core_buttons(0);
+                run(z, 0.3);
+                tess_core_view(&v);
+                if (!(v.track & 4u)) break;
+            }
             z.draw(px.data(), v);
             int tz = -1;
             for (uint32_t i = 0; i < v.zone_count; i++)

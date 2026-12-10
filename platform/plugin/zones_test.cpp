@@ -47,12 +47,19 @@ static void run(int blocks)   // 10 ms blocks
         tess_core_render(L, R, nullptr, tess_core_rate() / 100);
     tess_core_view(&v);
 }
-static void tap(int b)
+static void tap_once(int b)
 {
     tess_core_buttons(1u << b | TESS_BTN_POINTER);   // (the window's: a mouse's click)
     run(5);
     tess_core_buttons(0);
     run(20);
+}
+static void tap(int b)   // HOME: to HOME in the bank it was in (on HOME already, HOME flips 1-4 / 5-8: again, back)
+{
+    if (b == B_HOME) run(1);   // (a track_select just asked for: taken)
+    uint32_t bank = tess_core_track() & 4u;
+    tap_once(b);
+    if (b == B_HOME && (tess_core_track() & 4u) != bank) tap_once(b);
 }
 static int count(uint32_t kind)
 {
@@ -2809,6 +2816,17 @@ static void page_knobs()   // G14: the shown page's eight knobs for a DAW's cont
           "G14: MIXER as it was after asking (OCT- only pretended)");
     tap(B_HOME);
 }
+static void home_banks()   // HOME on HOME: tracks 1-4, 5-8 in turn (the selected track's twin), as Tessera MIDI, no ALL
+{
+    tap(B_HOME);
+    uint32_t t = v.track;
+    CHECK(t < 4u, "HOME: tracks 1-4 first (T%u)", t + 1u);
+    tap_once(B_HOME);
+    CHECK(v.track == (t ^ 4u) && find("T5", TESS_ZONE_TRACK) >= 0 && find("T1", TESS_ZONE_TRACK) < 0,
+          "HOME on HOME: 5-8, the selected track's twin (T%u, T5's zone %d)", v.track + 1u, find("T5", TESS_ZONE_TRACK));
+    tap_once(B_HOME);
+    CHECK(v.track == t && find("T1", TESS_ZONE_TRACK) >= 0, "HOME again: 1-4 (no third screen; T%u)", v.track + 1u);
+}
 int main(int argc, char **argv)
 {
     tess_core_boot();
@@ -2818,6 +2836,7 @@ int main(int argc, char **argv)
 
     // ---- HOME: the tracks
     CHECK(count(TESS_ZONE_TRACK) == 4, "HOME: a zone a track (%d)", count(TESS_ZONE_TRACK));
+    home_banks();
     sheet_track();
     tabs();
     glo_clicks();
