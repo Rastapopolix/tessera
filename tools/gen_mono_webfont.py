@@ -26,7 +26,8 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "firmware/src/mo_font.h"
-PAGES = ("web/home/index.html", "web/index_pkg.html", "web/editor.html", "web/sim/index.html")
+PAGES = ("web/home/index.html", "web/index_pkg.html", "web/editor.html", "web/sim/index.html", "web/cosmati/index.html",
+         "web/cosmati/bench.html")
 PX, ADV, ASC, DESC = 100, 6, 7, 1
 EXTRA = {                                               # code point: 7 rows, bit 4 the left column (as MO_FONT)
     0x60: (8, 4, 0, 0, 0, 0, 0), 0x7B: (2, 4, 4, 8, 4, 4, 2), 0x7C: (4, 4, 4, 4, 4, 4, 4),
