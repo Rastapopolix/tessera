@@ -2063,6 +2063,17 @@ static void macro_mods()   // PERF: a MACRO's row clicked opens its mod in MODS 
         act(nx, TESS_ZA_CLICK);
     }
     CHECK(page_now() == "PERF", "MIX: PERF reached (%s)", page_now().c_str());
+    int xy = find("MCR1 / MCR2", TESS_ZONE_POINT);   // the XY pad: MACRO 1 across, MACRO 2 up, a click puts the point there
+    CHECK(xy >= 0 && (v.zones[xy].row & 0x1000) && v.zones[xy].w >= 36 && v.zones[xy].h >= 36, "PERF: an XY pad");
+    if (xy >= 0)
+    {
+        act(xy, TESS_ZA_SET, 1000 << 11 | 0);   // (MACRO 1, 2: 0x28D, 0x28E, the project's)
+        CHECK(tess_core_param_get(0x28D, 0) == 100 && tess_core_param_get(0x28E, 0) == 100, "XY: the top right, both 100 (%d %d)",
+              (int)tess_core_param_get(0x28D, 0), (int)tess_core_param_get(0x28E, 0));
+        act(find("MCR1 / MCR2", TESS_ZONE_POINT), TESS_ZA_SET, 250 << 11 | 1000);
+        CHECK(tess_core_param_get(0x28D, 0) == 25 && tess_core_param_get(0x28E, 0) == 0, "XY: a quarter across at the bottom: 25, 0 (%d %d)",
+              (int)tess_core_param_get(0x28D, 0), (int)tess_core_param_get(0x28E, 0));
+    }
     int row = -1;
     for (uint32_t i = 0; i < v.zone_count; i++)
         if (v.zones[i].kind == TESS_ZONE_CELL && !std::strcmp(v.zones[i].name, "MCR2")) row = (int)i;
