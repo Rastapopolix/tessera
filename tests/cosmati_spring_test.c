@@ -59,7 +59,7 @@ int main(int argc, char **argv)
     uint64_t mid, late, mid2, late2, rmid, rlate;
     uint32_t bytes, bytes2;
     ui_power_on();
-    scheck("SPRING built: type 13 after SYNC ECHO, its name", TESS_SPRING && FX_SPRING == 13 && FX_COUNT == 14 + 2 * TESS_PECHO &&
+    scheck("SPRING built: type 13 after SYNC ECHO, its name", TESS_SPRING && FX_SPRING == 13 && FX_COUNT == 14 + 2 * TESS_PECHO + 2 * TESS_RCRUSH &&
                                                               NELEM(N_FX) == FX_COUNT && !strcmp(N_FX[13], "SPRING"));
     trk[0].p[P_FXTYPE] = 13;
     scheck("SPRING's knobs: SIZE and DECAY", !strcmp(track_desc(&trk[0], P_FXRATE)->label, "SIZE") &&

@@ -88,7 +88,7 @@ int main(int argc, char **argv)
     const char *unit = "";
     ui_power_on();
     pcheck("built: PITCH ECHO 14, REVERSE 15 after SPRING, named",
-           TESS_PECHO && FX_PITCH == 14 && FX_REVERSE == 15 && FX_COUNT == 16 && NELEM(N_FX) == FX_COUNT &&
+           TESS_PECHO && FX_PITCH == 14 && FX_REVERSE == 15 && FX_COUNT == 16 + 2 * TESS_RCRUSH && NELEM(N_FX) == FX_COUNT &&
                !strcmp(N_FX[14], "PITCH ECHO") && !strcmp(N_FX[15], "REVERSE"));
     trk[0].p[P_FXTYPE] = 14;
     pcheck("PITCH ECHO's knobs: TIME (to 2.9 s as ECHO's), PITCH",

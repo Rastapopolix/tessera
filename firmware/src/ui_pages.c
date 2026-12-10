@@ -790,6 +790,9 @@ static void pv_fx(void)
 #if TESS_PECHO
         "Repeats climb or fall","Echoes backwards",
 #endif
+#if TESS_RCRUSH
+        "Metallic ring","Fewer bits, lower rate",
+#endif
     };
     int32_t mix=values[base+1u],cha=values[base+3u],py=50*16;
     cv_text_on(12,8,&AF_X,hint[type],T_MID,T_PANEL);
