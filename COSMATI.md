@@ -735,6 +735,12 @@ USB** (menu). When it answers, the menu says **FM-1 CONNECTED**.
 The Daisy build (Andamento) has them too. On the FM-1 a SID, MACRO or PHASE track plays FM6's INIT sound instead and a SID kit
 plays the 909, so a project still opens and plays there.
 
+**Effects at a higher rate.** The FM-1 runs its effects at a quarter of the sample rate and the reverb's tank at an
+eighth, to fit its processor. Cosmati runs PHASER, WIDTH, FORMANT, SPIT and TAPE at the full rate, ECHO, SYNC ECHO and
+ROOM at half, and REVERB and SPRING's tank at half: the same settings, with the highs kept and no grit folded in. The
+times are the same; the tails come out brighter, and a long DECAY rings closer to its length. A project sounds a little
+duller, as before, on the FM-1.
+
 ## CPU, and when something goes wrong
 
 On average one Cosmati takes about 2% of one core of a 2.1 GHz desktop processor at 48 kHz; eight take about 20%, less where

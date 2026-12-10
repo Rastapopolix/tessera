@@ -159,7 +159,7 @@ FW="-w -Ibuild/gen -Ifirmware/src"
 # Cosmati's options (platform/plugin/core_defs.txt) for a host test with the FM-1 UI: MACRO (C++), the DAW clock and
 # the track outputs left out (the plugin's own tests have them)
 COSM="-Iplatform/core -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_LOOK=1 -DMELODEE_FM6=1 -DMELODEE_PHYS=1 \
--DMELODEE_SID=1 -DMELODEE_SID_KIT=1 -DMELODEE_PHASE=1 -DMELODEE_EXT=1 -DMELODEE_ECHO_RING=32768 -DCORE_TRACKS=8 \
+-DMELODEE_SID=1 -DMELODEE_SID_KIT=1 -DMELODEE_PHASE=1 -DMELODEE_EXT=1 -DMELODEE_ECHO_RING=65536 -DCORE_TRACKS=8 \
 -DMELODEE_VOICE_BUDGET=0 -DTESS_GENERATE=1 -DTESS_PC_IN=1 -DTESS_MPE=1 -DTESS_LFO_SLOPE=1"
 SOUND=${SOUND:-1}
 PARALLEL=${PARALLEL:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
@@ -565,7 +565,7 @@ phys_ref() {
 sound && t "FX performance: all effects, four-track mixer, shared send bus and ordered three-effect chains" fx_performance -O2 $FW -- "$OUT/fx_performance" full
 sound && t "FX: three-slot chains, reverb decay/density/rate conversion, smooth Tape, track ownership, dry bypass and frozen legacy storage" fx_test -O1 $FW
 sound && t "SYNC ECHO: note values at the tempo, folded into the FM-1's 371 ms ring" echo_sync_test -O2 $FW
-sound && t "SYNC ECHO: note values at the tempo, the plugin's ~3 s ring" echo_sync_test_plugin:echo_sync_test -O2 $FW -DMELODEE_ECHO_RING=32768u -DCORE_TRACKS=8
+sound && t "SYNC ECHO: note values at the tempo, the plugin's ~3 s ring" echo_sync_test_plugin:echo_sync_test -O2 $FW -DMELODEE_ECHO_RING=65536u -DCORE_TRACKS=8
 core && t "LFO SYNC + FREE after a Song Position: on the bar, as from the top (a DAW's start, loop, locate)" lfo_seek_test -O1 $FW
 core && t "LFO SYNC + FREE after a Song Position, at the plugin's 8 tracks" lfo_seek_test_8:lfo_seek_test -O1 $FW -DCORE_TRACKS=8
 core && t "LFO SLOPE (the plugin's TESS_LFO_SLOPE): SLOPE EXP LOG and SKEW, TRIG ONCE, LFO 90 / X2, LFO RST" lfo_slope_test_plugin:lfo_slope_test -O1 $FW -DTESS_LFO_SLOPE=1 -DCORE_TRACKS=8

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* SYNC ECHO (fx.c FX_SYNC): TIME steps through note values at the tempo playing; a value longer than the ring halves
- * until it fits (the FM-1's 4096-sample ring: 371 ms; the plugin's MELODEE_ECHO_RING=32768: ~3 s); TIME's names; the
+ * until it fits (the FM-1's 4096-sample ring: 371 ms; the plugin's MELODEE_ECHO_RING=65536 at FS/2: ~3 s); TIME's names; the
  * ring's allocation. Built twice by run_tests.sh: at the FM-1's ring and at the plugin's */
 #define main hostsim_main
 #include "hostsim.c"
@@ -46,9 +46,9 @@ static void expect(int bpm, uint32_t div, const char *name)
     d = track_desc(&trk[0], P_FXRATE);
     param_format(d, rate_of(div), v, &u);
     assert(str_eq(d->label, "TIME") && str_eq(v, name));
-    uint32_t want = (uint32_t)FS * 60u / (uint32_t)bpm * FX_SYNC_DIV[div] / 96u;   /* quarter-rate samples */
+    uint32_t want = (uint32_t)FS * 60u / (uint32_t)bpm * FX_SYNC_DIV[div] / (24u * FX_TDEC);   /* samples at the echo's rate */
     while (want > MELODEE_ECHO_RING - 2u) want >>= 1;
-    uint32_t at = echo_at(bpm, div), w = want * 4u;
+    uint32_t at = echo_at(bpm, div), w = want * FX_TDEC;
     printf("echo_sync: %3d BPM %-4s -> %6u samples (%4u ms), the note value's %6u%s\n", bpm, name, at,
            at * 1000u / (uint32_t)FS, (uint32_t)FS * 60u / (uint32_t)bpm * FX_SYNC_DIV[div] / 24u,
            w < (uint32_t)FS * 60u / (uint32_t)bpm * FX_SYNC_DIV[div] / 24u - 8u ? " (folded to fit the ring)" : "");
@@ -81,6 +81,6 @@ int main(void)
                (unsigned)(FX_STATE_COUNT * MELODEE_ECHO_RING * 2u / 1024u));
     }
     printf("echo_sync: ring %u (%u ms): OK\n", (unsigned)MELODEE_ECHO_RING,
-           (unsigned)(MELODEE_ECHO_RING * 4000u / (uint32_t)FS));
+           (unsigned)(MELODEE_ECHO_RING * (1000u * FX_TDEC) / (uint32_t)FS));
     return 0;
 }
