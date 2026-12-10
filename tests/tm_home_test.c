@@ -697,11 +697,11 @@ static void head_test(void)
     ch = tessera.midi_ch[0], tessera.midi_ch[0] = 12;
     ui.force = 1; frame(); frame();
     mcheck("LFO's header: its place 3/6, no CH (T1 on 12: the header as on 1)",
-           !strcmp(head_place, "3/6") && !memcmp(head_px, host_screen, sizeof head_px));
+           !strcmp(head_place, TESS_STAGES ? "3/7" : "3/6") && !memcmp(head_px, host_screen, sizeof head_px));
     tessera.midi_ch[0] = ch;
     go_title("LFO CC"); ui.force = 1; frame(); frame();
     cc = head_right();
-    mcheck("LFO CC's header: 6/6 where LFO's 3/6 ends (no CH giving way)", !strcmp(head_place, "6/6") && cc == lfo);
+    mcheck("LFO CC's header: 6/6 where LFO's 3/6 ends (no CH giving way)", !strcmp(head_place, TESS_STAGES ? "7/7" : "6/6") && cc == lfo);
     go_title("TEMPO"); ui.force = 1; frame(); frame();
     tempo = head_right();
     mcheck("TEMPO's header: the place at the same right end", tempo == lfo);
