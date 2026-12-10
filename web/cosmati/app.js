@@ -8,9 +8,9 @@
 import { imports } from "./wasi.js";
 
 const W = {   // wire.h
-  INPUT: 1, OPEN: 12, DEMO: 16, NEW: 17, SESSION_LOAD: 18, SLOTS_LOAD: 19,
+  INPUT: 1, OPEN: 12, DEMO: 16, NEW: 17, SESSION_LOAD: 18, SLOTS_LOAD: 19, MIDI_CLIP: 20,
   R_VIEW: 100, TO_PAGE: 200, P_FILE: 200, P_STORE: 201, P_MIDI: 202, P_PICK_OPEN: 203, P_URL: 204, P_SETTING: 205,
-  P_DEMOS: 206,
+  P_DEMOS: 206, P_MIDI_CLIP: 207,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -114,6 +114,11 @@ async function page(m) {
       try { localStorage.setItem(SETTING + name, v); } catch (e) { /* (private mode: not kept) */ }
       break;
     }
+    case W.P_MIDI_CLIP: {   // (the clip's name: the project's and the time here)
+      const d = new Date(), z = (n) => String(n).padStart(2, "0");
+      toCore(msg(W.MIDI_CLIP, `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`));
+      break;
+    }
     case W.P_DEMOS: {
       const sel = $("demo"), n = r.u32();
       sel.length = 1;
@@ -128,10 +133,12 @@ async function page(m) {
 }
 
 async function saveFile(name, bytes) {
-  const blob = new Blob([bytes], { type: "application/octet-stream" });
+  const mid = name.toLowerCase().endsWith(".mid");
+  const blob = new Blob([bytes], { type: mid ? "audio/midi" : "application/octet-stream" });
   if (window.showSaveFilePicker) {
     try {
-      const h = await showSaveFilePicker({ suggestedName: name, types: [{ description: "Tessera project", accept: { "application/octet-stream": [".tsp"] } }] });
+      const h = await showSaveFilePicker({ suggestedName: name, types: [mid ? { description: "MIDI clip", accept: { "audio/midi": [".mid"] } }
+        : { description: "Tessera project", accept: { "application/octet-stream": [".tsp"] } }] });
       const w = await h.createWritable();
       await w.write(blob);
       await w.close();
@@ -205,17 +212,18 @@ $("midiout").addEventListener("change", (e) => {
   try { localStorage.setItem(SETTING + "midi_out", e.target.value); } catch (err) { /* */ }
 });
 
-// ---- the canvas: the panel fitted to the window, at the plugin's own sizes (75..200 %), then stretched the rest
-let pct = 100, cssScale = 1;
+// ---- the canvas: the panel fitted to the window, drawn at the plugin's own sizes (75..200 %: Panel::scale, the screens
+// at whole dots) as near the device's pixels as it goes; past 200 % the browser stretches the rest
+let pct = 100;
 function fit() {
   if (!gui) return;
-  const pw = gui.gui_panel_w(), ph = gui.gui_panel_h();
+  const pw = gui.gui_panel_w(), ph = gui.gui_panel_h(), dpr = window.devicePixelRatio || 1;
   const bar = $("bar").offsetHeight, aw = window.innerWidth, ah = window.innerHeight - bar;
-  cssScale = Math.min(aw / pw, ah / ph);
-  const dpr = window.devicePixelRatio || 1;
-  pct = Math.max(75, Math.min(200, Math.floor(cssScale * dpr * 100 / 25) * 25 || 75));
-  canvas.style.width = `${Math.floor(pw * cssScale)}px`;
-  canvas.style.height = `${Math.floor(ph * cssScale)}px`;
+  const css = Math.min(aw / pw, ah / ph);
+  pct = Math.max(75, Math.min(200, Math.floor(css * dpr * 100)));
+  const k = css * dpr > 2 ? css : pct / 100 / dpr;   // (CSS pixels a panel pixel: one canvas pixel a device pixel
+  canvas.style.width = `${Math.floor(pw * pct / 100) / (pct / 100) * k}px`;   // up to 200 %; under 75 % the page
+  canvas.style.height = `${Math.floor(ph * pct / 100) / (pct / 100) * k}px`;  // scrolls)
 }
 window.addEventListener("resize", fit);
 

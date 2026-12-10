@@ -98,7 +98,7 @@ void asks()
     }
     case Panel::FILE_MANUAL: send(Out(P_URL).str(Panel::manual_url())); break;
     case Panel::FILE_MIDI:
-    case Panel::FILE_MIDI_DRAG: panel->note("MIDI CLIPS: NOT IN THE WEB VERSION YET"); break;
+    case Panel::FILE_MIDI_DRAG: send(Out(P_MIDI_CLIP)); break;   // (the page adds the time: MIDI_CLIP)
     default: panel->note("SAMPLES: NOT IN THE WEB VERSION YET"); (void)req; break;
     }
     if (panel->take_fm1_request() >= 0) panel->note("FM-1 USB: USE THE APP OR THE PLUGIN");
@@ -280,6 +280,7 @@ EXPORT void gui_init()
     panel->set_hover_help(setting_get("hover_help") == "1");
     panel->set_version("web");
     panel->set_standalone(true);
+    panel->set_web(true);
     panel->set_tracks((int)ntracks);
     std::string m = setting_get("mode");
     panel->set_tall(m == "tall");

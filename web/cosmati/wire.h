@@ -35,6 +35,7 @@ enum : uint8_t
     NEW,             // a new project
     SESSION_LOAD,    // bytes: the page's last project (browser storage)
     SLOTS_LOAD,      // 4 x bytes: slots A..D (browser storage)
+    MIDI_CLIP,       // stamp: MIDI's clip, as a .mid -> P_FILE
     // the core -> the panel
     R_VIEW = 100,    // tess_view_t
     R_TRACKS,        // tess_tracks_t
@@ -54,6 +55,7 @@ enum : uint8_t
     P_URL,           // url: opened in a new tab
     P_SETTING,       // name, value: a setting kept in the browser
     P_DEMOS,         // names: the demos (the page's DEMOS list)
+    P_MIDI_CLIP,     // MIDI clicked: the page sends MIDI_CLIP with its local time
 };
 
 struct Out

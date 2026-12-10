@@ -41,20 +41,23 @@ $("go").addEventListener("click", async () => {
     for (let i = 0; i < keys.length; i++) {
       ex.srv_bench_demo(i);
       for (let k = 0; k < RATE / BLOCK; k++) ex.srv_bench_render(BLOCK);   // (a second first: the piece under way)
-      let busy = 0, worst = 0;
-      const blocks = Math.round(SECONDS * RATE / BLOCK);
+      let busy = 0;
+      const blocks = Math.round(SECONDS * RATE / BLOCK), t = new Float64Array(blocks);
       for (let k = 0; k < blocks; k++) {
         const t0 = performance.now();
         ex.srv_bench_render(BLOCK);
-        const dt = performance.now() - t0;
-        busy += dt;
-        if (dt > worst) worst = dt;
+        t[k] = performance.now() - t0;
+        busy += t[k];
         if (k % 256 === 255) await pause();   // (the page stays alive)
       }
+      t.sort();
+      // the slowest block but the odd one (the slowest in a thousand: a one-off stall of the browser or the system is
+      // no measure of the core)
+      const worst = t[Math.floor(blocks * 0.999)];
       const share = busy / (SECONDS * 1000);
       sum += share, n++, peak = Math.max(peak, share), worstAll = Math.max(worstAll, worst);
       row([keys[i], `${Math.round(share * 100)} %`, `${worst.toFixed(2)} ms`]);
-      lines.push(`${keys[i]}: ${Math.round(share * 100)} %, slowest ${worst.toFixed(2)} ms`);
+      lines.push(`${keys[i]}: ${Math.round(share * 100)} %, slowest ${worst.toFixed(2)} ms (max ${t[blocks - 1].toFixed(2)})`);
       $("verdict").textContent = `Running... ${i + 1} of ${keys.length}`;
       await pause();
     }

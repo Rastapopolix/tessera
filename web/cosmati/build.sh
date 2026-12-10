@@ -52,9 +52,11 @@ emcc -O2 -I$P -Iplatform/core -DTESS_PLUGIN_COPIES=2 -c $P/core_copies.c -o $OBJ
 wait
 # the audio half
 em++ $COMMON -std=c++17 -w -I$P -Iplatform/core -Ibuild/gen -Iweb/cosmati -c web/cosmati/srv_web.cpp -o $OBJ/srv_web.o
-em++ $COMMON -std=c++17 -w -I$P -c $P/projfile.cpp -o $OBJ/projfile.o
+for f in projfile midifile midirender; do
+    em++ $COMMON -std=c++17 -w -I$P -Iplatform/core -c $P/$f.cpp -o $OBJ/$f.o
+done
 em++ -O2 --no-entry -sSTANDALONE_WASM -sSTACK_SIZE=1048576 -sINITIAL_MEMORY=67108864 -sALLOW_MEMORY_GROWTH=1 \
-    -sFILESYSTEM=0 -o "$OUT/srv.wasm" $OBJ/srv_web.o $OBJ/projfile.o $OBJ/core0.o $OBJ/core1.o $OBJ/copies.o $OBJ/mi_*.o
+    -sFILESYSTEM=0 -o "$OUT/srv.wasm" $OBJ/srv_web.o $OBJ/projfile.o $OBJ/midifile.o $OBJ/midirender.o $OBJ/core0.o $OBJ/core1.o $OBJ/copies.o $OBJ/mi_*.o
 # the panel half
 em++ $COMMON -std=c++17 -w -I$P -Iplatform/core -Ifirmware/src -Iweb/cosmati -c $P/panel.cpp -o $OBJ/panel.o
 em++ $COMMON -std=c++17 -w -I$P -Iplatform/core -Ifirmware/src -Iweb/cosmati -c web/cosmati/gui_web.cpp -o $OBJ/gui_web.o

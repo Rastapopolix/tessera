@@ -14,6 +14,7 @@
 
 #include "core_copies.h"
 #include "fm1save.h"
+#include "midifile.h"
 #include "panel.h"
 #include "projfile.h"
 #include "wire_panel.h"
@@ -267,6 +268,58 @@ void save(const int *pick)
     send(wire::Out(wire::P_FILE).str(file).bytes(b));
 }
 
+// MIDI (the button under the keys): a .mid clip. Playing: the notes played since PLAY (as the plugin's clip, from MIDI
+// OUT's stream); stopped: the project rendered from the top for 16 bars on the spare copy
+midifile::Recorder clip;
+bool clip_playing = false;
+double clip_beat = 0;
+void clip_take(uint32_t pkt, uint32_t frame)
+{
+    const uint8_t st = pkt >> 8 & 0xFFu;
+    if ((st & 0xF0u) == 0xF0u || !core->playing()) return;
+    const double pos = core->position(), bpm = core->bpm(), now = core->frames();
+    clip.add(pos - (now - frame) / rate * bpm / 60.0, st, (uint8_t)(pkt >> 16 & 127), (uint8_t)(pkt >> 24 & 127));
+}
+void clip_block()
+{
+    const bool playing = core->playing() != 0;
+    const double pos = core->position();
+    if (playing && (!clip_playing || pos < clip_beat - 0.5)) clip.clear();
+    clip_playing = playing, clip_beat = pos;
+}
+void export_midi(const std::string &stamp)
+{
+    std::string name;
+    std::vector<uint8_t> tsp = record();
+    projfile::tsp_name(tsp, name);
+    std::vector<midifile::Ev> ev;
+    double bpm = core->bpm();
+    const bool playing = core->playing() != 0;
+    uint32_t bars = 0;
+    if (playing)
+        ev = clip.take();
+    else
+    {
+        bars = 16;
+        const tess_core_vt *c = tess_copy(1);
+        c->boot();
+        c->project_new();
+        std::string err = midifile::render(c, tsp, bars, ev, bpm);
+        if (!err.empty())
+        {
+            toast(err);
+            return;
+        }
+    }
+    std::vector<uint8_t> f = midifile::smf(ev, bpm, name, bars);
+    if (f.empty())
+    {
+        toast(playing ? "NO NOTES YET: PLAY, THEN MIDI" : "NO NOTES IN THE FIRST BARS");
+        return;
+    }
+    send(wire::Out(wire::P_FILE).str(midifile::file_name(name, stamp)).bytes(f));
+}
+
 // what the page keeps in the browser: slots A..D when they change (a SAVE > PROJECT), the project now and then
 uint32_t hash(const uint8_t *p, size_t n)
 {
@@ -462,6 +515,9 @@ void handle(wire::In &in)
         }
         break;
     }
+    case MIDI_CLIP:
+        export_midi(in.str());
+        break;
     case NEW:
         core->project_new();
         toast("A NEW PROJECT");
@@ -548,7 +604,8 @@ EXPORT void srv_render(uint32_t n)
     uint32_t pkt, frame;
     wire::Out mo(wire::P_MIDI);
     bool any = false;
-    while (core->midi_out(&pkt, &frame)) mo.u32(pkt), any = true;
+    clip_block();
+    while (core->midi_out(&pkt, &frame)) mo.u32(pkt), any = true, clip_take(pkt, frame);
     if (any) send(mo);
     if (frames_to_view > n)
     {
