@@ -2301,6 +2301,8 @@ static void track_toggles()   // J14: TRACKS rows' M S L toggles; the header's s
         tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
         CHECK(tval(TESS_ZONE_TLOCK, 2) == "ON", "J14: and loaded back, on");
         z.row = 1;
+        tess_core_param_set(atk, 1, 64);   // (mid-range: at 0, half of MUTATE's moves clamp back to 0, and six such
+                                           // in a row happened with some builds' timings)
         int moved = 0;
         for (int i = 0; i < 6; i++) { int32_t b = tess_core_param_get(atk, 1); tess_core_zone_do(&z, TESS_ZA_DICE, 30); run(5);
                                       moved += tess_core_param_get(atk, 1) != b; }
