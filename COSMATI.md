@@ -735,6 +735,16 @@ from the last, so a stab climbs or falls away over some six repeats (+7: in fift
 echo, a touch later. **REVERSE** plays the echo backwards, a **TIME** at a time, so a hit swells up into itself;
 **REPEAT** feeds it back as ECHO's does. Both take ECHO's **TIME** (to 2.9 s; REVERSE at most half of it). They are
 Cosmati's and Andamento's: the FM-1 and older Cosmati play them as SPRING or SYNC ECHO.
+### Input: play your audio through a track
+
+**FX > INPUT** (after FX SENDS) puts Cosmati's audio input into the selected track, ahead of its FX: you hear it
+through the track's three inserts, its LEVEL and PAN, its sends to the FX bus, and it mutes with the track (ENTRIES
+and MOVES included). **LEVEL** (KNOB 1) sets how loud (OFF: not at all); **FROM** (KNOB 2) takes both sides as one,
+the left or the right. A guitar through SPRING and PITCH ECHO, a drum machine cut in and out by ENTRIES. The input
+is the plugin's **sidechain** (CLAP and VST3: route a track's audio to it in your DAW; not in the standalone app or
+AU yet); on Andamento it is the line in. The page shows the input's level, or NO INPUT when none has come.
+
+New in the save: older firmware skips a project's INPUT (TSP_INPUT) and hears no input.
 
 ## Saving, and project files
 

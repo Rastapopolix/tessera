@@ -93,6 +93,11 @@ static int8_t fl_semi[NTRK];
 #ifndef TESS_SIDE
 #define TESS_SIDE ((CORE_TRACKS > 4 || TESS_TARGET == TESS_T_DAISY) && !TESSERA_MIDI_ONLY && TESS_MIDI_FX && TESS_LFORM)   /* (with PIECE: ui_cords.c) */
 #endif
+/* INPUT (the same builds as SIDE): FX > INPUT puts the audio input into a track, before its FX: heard through the
+ * track's inserts, LEVEL, PAN, sends and mutes (cord.c cord_in_*, mix.c mix_part). Saved in TSP_INPUT (88) */
+#ifndef TESS_INPUT
+#define TESS_INPUT TESS_SIDE
+#endif
 /* CHORD MOVE BY NOTES (an 8-track build's): each of the chord's four notes moved by its own offset on the strikes MOVE
  * WHEN picks (tessera.c tess_chord_move), in semitones or scale degrees; saved in the record's TSP_CHOFS */
 #ifndef TESS_CH_CARDS
