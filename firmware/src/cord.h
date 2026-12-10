@@ -215,6 +215,10 @@ enum {
     CS_PHRASE,                    /* .. a ramp over each phrase (the CHAIN's PHRASE, from PLAY), */
     CS_PIECE,                     /* .. the PIECE's time, start to LENGTH (FREE or stopped: 0) */
 #endif
+#if TESS_SIDE
+    CS_SIDE = 46,                 /* (TESS_SIDE: Cosmati, the Daisy) the audio input's level, the project's, 0..1: an envelope
+                                   * follower (cord.c cord_side_feed: quick up, ~150 ms down) on the plugin's sidechain */
+#endif
     CS_N
 };
 #if TESS_MPE && TESS_LFO_SLOPE

@@ -83,6 +83,9 @@ uint32_t tess_core_note_expr(uint32_t kind, int32_t ch, int32_t key, uint32_t v)
 /* a note's own tuning (TESS_MPE: a CLAP note's TUNING; else nothing, 0): cents (-12000..12000) added to the bend of
  * the notes from channel ch (-1: every channel) and key (-1: every key), until their next note-on. 0 = queue full */
 uint32_t tess_core_note_tune(int32_t ch, int32_t key, int32_t cents);
+/* the audio input (Cosmati's sidechain, the Daisy's line in), n frames at its own rate, -1..1 (r 0: mono, l and r 0:
+ * silence): the MODS source SIDE follows its level (a build with TESS_SIDE; else nothing). Feed it before each render */
+void tess_core_side(const float *l, const float *r, uint32_t n, uint32_t rate);
 /* the transport: 1 play (from where the song is), 0 stop. Does nothing if it is already so */
 void tess_core_transport(int play);
 uint32_t tess_core_playing(void);

@@ -208,6 +208,9 @@ static const char *const CORD_SRC_NAME[CS_N] = {"--", "LFO", "ENV", "VEL", "KEY"
 #if TESS_LF_SRC
                                                 [CS_SECTION] = "SECTION", [CS_PHRASE] = "PHRASE", [CS_PIECE] = "PIECE",
 #endif
+#if TESS_SIDE
+                                                [CS_SIDE] = "SIDE",
+#endif
                                                 };   /* (TIDE by speed: CS_TORPOR 1, CS_INERTIA 2, CS_APATHY 3) */
 const char *cord_src_name(uint32_t code) { return code < CS_N ? CORD_SRC_NAME[code] : 0; }
 
@@ -324,6 +327,30 @@ static int32_t cord_where(uint32_t s)
     return tessera_piece_get(&x, &left) && x < 65536u ? (int32_t)(x >> 1) : 0;
 }
 #endif
+#if TESS_SIDE
+/* SIDE: the audio input's level, an envelope follower: the louder of its two sides, up within ~2 ms, down by ~150 ms
+ * (to a third), Q15 0..32767. Fed by tess_core_side before each render, at the input's own rate */
+static float side_env, side_up, side_down;
+static uint32_t side_rate;
+static int32_t cord_side;
+static void cord_side_feed(const float *l, const float *r, uint32_t n, uint32_t rate)
+{
+    float e = side_env;
+    if (rate != side_rate) {
+        side_rate = rate;
+        side_up = 1.0f - expf(-1.0f / (0.002f * (float)rate));
+        side_down = expf(-1.0f / (0.15f * (float)rate));
+    }
+    for (uint32_t k = 0; k < n; k++) {
+        float a = l ? fabsf(l[k]) : 0.0f, b = r ? fabsf(r[k]) : 0.0f;
+        if (b > a) a = b;
+        if (a > 1.0f) a = 1.0f;                         /* (a hot input: no longer a fall) */
+        e = a > e ? e + (a - e) * side_up : e * side_down;
+    }
+    side_env = e < 1e-9f ? 0.0f : e;                    /* (no denormals left in silence) */
+    cord_side = (int32_t)(side_env >= 1.0f ? 32767.0f : side_env * 32767.0f);
+}
+#endif
 static int32_t cord_src(uint32_t s, uint32_t tr)
 {
     const track_t *t = &trk[tr % NTRK];
@@ -332,6 +359,9 @@ static int32_t cord_src(uint32_t s, uint32_t tr)
 #endif
 #if TESS_LF_SRC
     if (s >= CS_SECTION && s <= CS_PIECE) return cord_where(s);
+#endif
+#if TESS_SIDE
+    if (s == CS_SIDE) return cord_side;
 #endif
 #if TESS_MIDI_FX
     if (s == CS_XFADE) return tessera.sc_x * 32767 / 127;
@@ -430,6 +460,9 @@ _Static_assert(CS_SLIDE == 35, "cord codes are saved: never renumbered");
 #endif
 #if TESS_BUS_CD
 _Static_assert(CS_BUSC == 36 && CS_BUSD == 37 && CD_BUS_C == 132 && CD_BUS_D == 133, "cord codes are saved: never renumbered");
+#endif
+#if TESS_SIDE
+_Static_assert(CS_SIDE == 46 && TESS_LF_SRC && CS_PIECE == 45, "cord codes are saved: never renumbered (SIDE follows PIECE: ui_cords.c)");
 #endif
 #if TESS_LFO_SLOPE || TESS_BUS_CD
 #if TESS_LFO_SLOPE

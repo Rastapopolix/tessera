@@ -1391,6 +1391,15 @@ uint32_t tess_core_note_tune(int32_t ch, int32_t key, int32_t cents)
     return 0;
 #endif
 }
+void tess_core_side(const float *l, const float *r, uint32_t n, uint32_t rate)
+{
+#if TESS_SIDE
+    if (rate)
+        cord_side_feed(l, r ? r : l, n, rate);
+#else
+    (void)l; (void)r; (void)n; (void)rate;
+#endif
+}
 void tess_core_transport(int play)
 {
     if (play && !song.playing)
