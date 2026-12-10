@@ -530,7 +530,8 @@ These came over from Tessera MIDI, the FM-1's sequencer-only firmware, and work 
   own chord type and inversion.
 - **The arp:** more MODEs (SHUF, CONV, DIVG, THUMB, PINKY), OCT up to 8, **FAST** past 1/32 (10 to 60 notes a second),
   **ARP+** (OCT MODE, RESTART, FROM another track, LEN) and **ARP SEQ** (up to 16 steps of offsets, rests, ratchets,
-  accents and gates).
+  accents and gates). ARP SEQ with OCT- held, KNOB 3, is **INTERVAL**: OCT's repeats climb 1 to 11 semitones each in
+  place of an octave (7: in fifths).
 - **Drum lanes** (SEQ > LANE and LANE+, a DRUM track): each lane its own **LEN**, **DIV**, **EUCL** and **ROT**, **CHANCE**,
   **RATCH** and **COND**. All 0 plays the grid as before.
 - **EXT, a track that only sends MIDI:** the last engine in the list. It makes no sound; its notes go out on the track's

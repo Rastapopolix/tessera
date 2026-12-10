@@ -190,7 +190,9 @@ Chords go up to six notes, with 9TH, 11TH, 13TH, MIN9, DIM, AUG, M7B5 and 6/9; V
 CHORD adds SPREAD and BASS. The CHORD generator's STEPS page takes a chord type and an inversion per step, and
 **CHORDS** (PROG USER) writes a progression a chord at a time. The arp has a **FAST** rate past 1/32 (10 to 60 notes a
 second), the modes SHUF, CONV, DIVG, THUMB and PINKY, octaves up to 8, **ARP+** (OCT MODE, RESTART, FROM another
-track's notes, LEN) and **ARP SEQ** (16 steps of offsets, rests, ratchets and accents).
+track's notes, LEN) and **ARP SEQ** (16 steps of offsets, rests, ratchets and accents). ARP SEQ with OCT- held,
+KNOB 3, is **INTERVAL**: OCT, or OCT's repeats climb 1 to 11 semitones each in place of an octave (7: in fifths).
+Older firmware plays a project with an INTERVAL in octaves.
 
 ## SCENES: a crossfader
 
