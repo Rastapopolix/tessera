@@ -2213,12 +2213,16 @@ _Static_assert(sizeof XT_BMAX == XT_NB, "XT_B and XT_BMAX side by side");
 static uint32_t xt_ref(uint32_t v) { return v > PROJ_NTRK ? 0u : v; }
 static uint32_t xt_src(uint32_t v) { return v == TESS_SD_KEYS ? PROJ_NTRK + 1u : xt_ref(v); }
 /* the cords' block as the FM-1 reads it: a cord that touches a track past 4 left out (XTRK keeps it) */
-/* a cord kept in XTRK, not TSP_CORDS: one touching a track past 4, or (TESS_BUS_CD) one into or out of BUS C, D, whose
- * codes the FM-1 doesn't know (it would refuse the record): the FM-1 keeps XTRK unread and plays without them */
+/* a cord kept in XTRK, not TSP_CORDS: one touching a track past 4, or (TESS_BUS_CD) one into or out of BUS C, D, or
+ * (TESS_SIDE) one from SIDE, whose codes the FM-1 doesn't know (it would refuse the record): the FM-1 keeps XTRK unread
+ * and plays without them */
 static uint32_t xt_cord_out(const uint8_t *c)
 {
 #if TESS_BUS_CD
     if (c[0] == CS_BUSC || c[0] == CS_BUSD || c[2] == CD_BUS_C || c[2] == CD_BUS_D) return 1;
+#endif
+#if TESS_SIDE
+    if (c[0] == CS_SIDE) return 1;                      /* (SIDE: the FM-1 has no audio input) */
 #endif
     return (c[1] & 0x3Fu) >= PROJ_NTRK || c[3] >= PROJ_NTRK;
 }

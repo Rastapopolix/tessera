@@ -107,9 +107,34 @@ static void where_test(void)                           /* SECTION, PHRASE, PIECE
     c.src = CS_XFADE;
     CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_XFADE, "  MODS' list: XFADE");
     c.src = CS_SECTION;
-    CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_SECTION && cu_src_of(&c) == CU_NSRC - 3u, "  SECTION after it");
+    CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_SECTION && cu_src_of(&c) == CU_NSRC - 3u - TESS_SIDE, "  SECTION after it");
     c.src = CS_PIECE;
-    CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_PIECE && cu_src_of(&c) == CU_NSRC - 1u, "  PIECE its last");
+    CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_PIECE && cu_src_of(&c) == CU_NSRC - 1u - TESS_SIDE, "  PIECE its last");
+#if TESS_SIDE
+    {   /* SIDE (cord.c cord_side_feed): the input's level, quick up, ~150 ms down */
+        static float buf[441];
+        uint8_t raw[6] = {CS_SIDE, 0, CD_CUTOFF, 0, 50, 0};
+        c.src = CS_SIDE;
+        CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_SIDE && cu_src_of(&c) == CU_NSRC - 1u, "  SIDE the list's last");
+        CHECK(!strcmp(cord_src_name(CS_SIDE), "SIDE") && CS_PROJECT(CS_SIDE), "  SIDE named, the project's");
+        CHECK(xt_cord_out(raw), "  SIDE's cords kept from the FM-1's block");
+        cord_side_feed(0, 0, 4410u, 44100u);
+        CHECK(!cord_src(CS_SIDE, 0), "  SIDE: 0 in silence");
+        for (uint32_t k = 0; k < 441u; k++) buf[k] = k & 1u ? -0.5f : 0.5f;
+        for (uint32_t b = 0; b < 2u; b++) cord_side_feed(buf, buf, 441u, 44100u);   /* (20 ms) */
+        CHECK(cord_src(CS_SIDE, 0) > 16000 && cord_src(CS_SIDE, 0) <= 16384, "  SIDE: a half-level input half (%d)",
+              (int)cord_src(CS_SIDE, 0));
+        for (uint32_t k = 0; k < 441u; k++) buf[k] = 2.0f;
+        cord_side_feed(buf, 0, 441u, 44100u);
+        CHECK(cord_src(CS_SIDE, 0) == 32767, "  SIDE: 1 at most (r 0: silence on the right)");
+        for (uint32_t k = 0; k < 441u; k++) buf[k] = 0.0f;
+        for (uint32_t b = 0; b < 15u; b++) cord_side_feed(buf, buf, 441u, 44100u);  /* (150 ms) */
+        CHECK(cord_src(CS_SIDE, 0) > 11000 && cord_src(CS_SIDE, 0) < 13000, "  SIDE: a third left after 150 ms (%d)",
+              (int)cord_src(CS_SIDE, 0));
+        for (uint32_t b = 0; b < 109u; b++) cord_side_feed(buf, 0, 441u, 48000u);   /* (a second at 48 kHz) */
+        CHECK(cord_src(CS_SIDE, 0) < 50, "  SIDE: gone after a second's silence, at another rate (%d)", (int)cord_src(CS_SIDE, 0));
+    }
+#endif
     song.playing = 0; tessera.fc_form = 0; fchain.ok = 0; bar_n = 0;
 }
 

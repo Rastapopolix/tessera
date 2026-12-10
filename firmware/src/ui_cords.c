@@ -39,8 +39,8 @@ static void cu_adopt(void)
 #define CU_NPRJ0 (CS_EOC - CS_ENERGY)                  /* the project's sources: ENERGY .. BUS B, */
 #define CU_NPRJ1 (CU_NPRJ0 + (TESS_BUS_CD ? 2u : 0u))   /* .. then BUS C, BUS D, */
 #if TESS_LF_SRC
-#define CU_NPRJ (CU_NPRJ1 + (TESSERA_MIDI_ONLY ? 6u : 4u))   /* .. then CROW 1, CROW 2 (Tessera MIDI's), XFADE, SECTION,
-                                                         * PHRASE, PIECE */
+#define CU_NPRJ (CU_NPRJ1 + (TESSERA_MIDI_ONLY ? 6u : 4u) + (TESS_SIDE ? 1u : 0u))   /* .. then CROW 1, CROW 2 (Tessera
+                                                         * MIDI's), XFADE, SECTION, PHRASE, PIECE, SIDE (Cosmati's) */
 #else
 #define CU_NPRJ (CU_NPRJ1 + (TESSERA_MIDI_ONLY ? 6u : TESS_MIDI_FX ? 1u : 0u))   /* .. then XFADE */
 #endif
@@ -49,8 +49,10 @@ static void cu_adopt(void)
 #else
 #define CU_XF0 CS_XFADE
 #endif
-#if TESS_LF_SRC
-#define CU_XF1 CS_PIECE                                 /* (the last) */
+#if TESS_SIDE
+#define CU_XF1 CS_SIDE                                  /* (the last) */
+#elif TESS_LF_SRC
+#define CU_XF1 CS_PIECE
 #else
 #define CU_XF1 CS_XFADE
 #endif

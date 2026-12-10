@@ -94,6 +94,7 @@ struct Param
 
 constexpr uint32_t NSTEMS = NTRACKS;
 constexpr uint32_t NCH = 2 + NSTEMS;   // main L, R, then tracks 1..8 (the core's stems)
+constexpr clap_id SIDE_PORT_ID = 100;   // the input port's id: SIDECHAIN (its level: the MODS source SIDE)
 constexpr uint32_t CLOCK_PORT = 1 + NSTEMS;   // the port after TRACK 8: CLOCK (L the clock, R the reset)
 // CLOCK OUT (TESSERA's menu; setting "clock_out", the bits): MIDI clock in the standalone app, pulses on CLOCK
 enum : int { CLOCK_MIDI = 1, CLOCK_PULSE = 2 };
@@ -217,6 +218,9 @@ struct Tessera : GuiLink
     // OUTPUTS (MENU): the eight track ports mono (one channel each: the track before its pan) or stereo pairs (the same,
     // twice); fixed while the instance lives, from the setting when it was made, or the host's pick (audio-ports-config)
     bool mono_outs = projfile::setting_get("outputs") == "mono";
+    // SIDECHAIN: an audio input (not the main one) whose level the MODS source SIDE follows (tess_core_side). In a DAW's
+    // CLAP or VST3 only: not in the standalone app (it would open an audio input, and feeds only a main one) or an AU
+    bool side_in = true;
     // CLOCK OUT (MENU): CLOCK_MIDI | CLOCK_PULSE, this instance's (the setting: a new instance's)
     std::atomic<int> clock_bits{std::atoi(projfile::setting_get("clock_out").c_str()) & 3};
     int clock_out() override { return clock_bits.load(); }
@@ -1953,6 +1957,12 @@ bool p_init(const clap_plugin_t *p)
     auto *t = self(p);
     if (t->core->tracks() != NTRACKS)   // (core_defs.txt and NTRACKS disagree: the ports and ids would be wrong)
         return false;
+    {   // what clap-wrapper wraps us in, if anything (its clapwrapper/wrapper_host.h, by its name)
+        struct wrap_info { const char *(*flavor)(const clap_host_t *); const char *(*name)(const clap_host_t *); };
+        auto *w = static_cast<const wrap_info *>(t->host->get_extension(t->host, "clap-wrapper.host-information/0"));
+        const char *f = w && w->flavor ? w->flavor(t->host) : nullptr;
+        t->side_in = !f || !std::strcmp(f, "vst3");
+    }
     std::lock_guard<std::mutex> g(t->core_lock);
     bool again;
     {
@@ -2196,6 +2206,12 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
         }
     }
 
+    {   // SIDECHAIN: its level for SIDE, the block's ahead of it (none connected: silence)
+        const clap_audio_buffer_t *b = proc->audio_inputs_count ? &proc->audio_inputs[0] : nullptr;
+        const float *sl = b && b->data32 && b->channel_count ? b->data32[0] : nullptr;
+        const float *sr = sl && b->channel_count > 1 ? b->data32[1] : sl;
+        t->core->side(sl, sr, n, (uint32_t)t->rate);
+    }
     // events at their sample: render up to each, then hand it in
     uint32_t done = 0;
     bool set = false;
@@ -2264,9 +2280,23 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
 // CLOCK (stereo however OUTPUTS is: the clock, the reset). The standalone app (clap_wrapper_standalone.patch) puts
 // CLOCK on the interface's outputs 3 and 4, by its name
 
-uint32_t ap_count(const clap_plugin_t *, bool is_input) { return is_input ? 0 : 2 + NSTEMS; }
+// The one input: SIDECHAIN (stereo, not main), when side_in
+
+uint32_t ap_count(const clap_plugin_t *p, bool is_input) { return is_input ? (self(p)->side_in ? 1 : 0) : 2 + NSTEMS; }
 bool ap_get(const clap_plugin_t *p, uint32_t index, bool is_input, clap_audio_port_info_t *info)
 {
+    if (is_input)
+    {
+        if (index || !self(p)->side_in)
+            return false;
+        info->id = SIDE_PORT_ID;
+        std::strncpy(info->name, "Sidechain", sizeof(info->name));
+        info->flags = 0;
+        info->channel_count = 2;
+        info->port_type = CLAP_PORT_STEREO;
+        info->in_place_pair = CLAP_INVALID_ID;
+        return true;
+    }
     const bool mono = index > 0 && index < CLOCK_PORT && self(p)->mono_outs;   // (OUTPUTS MONO: a track's port one
     if (is_input || index > CLOCK_PORT)                                          // channel)
         return false;
@@ -2294,13 +2324,13 @@ const clap_plugin_audio_ports_t audio_ports = {ap_count, ap_get};
 
 // ---- audio ports configs (a host that offers them: the track ports as stereo pairs, 0, or mono, 1; Main stereo)
 uint32_t apc_count(const clap_plugin_t *) { return 2; }
-bool apc_get(const clap_plugin_t *, uint32_t index, clap_audio_ports_config_t *config)
+bool apc_get(const clap_plugin_t *p, uint32_t index, clap_audio_ports_config_t *config)
 {
     if (index > 1)
         return false;
     config->id = index;
     std::strncpy(config->name, index ? "Tracks mono" : "Tracks stereo", sizeof(config->name));
-    config->input_port_count = 0;
+    config->input_port_count = self(p)->side_in ? 1 : 0;
     config->output_port_count = 2 + NSTEMS;
     config->has_main_input = false;
     config->has_main_output = true;
