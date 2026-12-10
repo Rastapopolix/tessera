@@ -5076,7 +5076,7 @@ static int test_large_hold(void)
     LARGE_SAVED = 0;
     return bad;
 }
-/* LANDSCAPE (ui_land.c): notes are drops only while the page shows; the still scene is not drawn again, a ring is */
+/* LANDSCAPE (ui_land.c): notes are drops only while the page shows; stopped and quiet, only the slow ripple draws it again, a ring does */
 static uint32_t land_rings(void) { uint32_t n = 0; for (uint32_t i = 0; i < LAND_RIP; i++) n += land.used[i]; return n; }
 static int test_landscape(void)
 {
@@ -5092,6 +5092,8 @@ static int test_landscape(void)
     bad += check("  the page in GLO (Mono look), its scene shown", str_eq(cur_page()->title, "LANDSCAPE") && page_visible(ui.page));
     for (i = 0; i < 300u; i++) frame();                 /* (quiet a while: all the stars) */
     stars = land_stars();
+    fm1_ms += 400u - (fm1_ms + 16u) % 400u;             /* (stopped, the reflections ripple a step each 0.4 s) */
+    frame();
     sig = mo_signature();
     frame();
     bad += check("  quiet: all the stars, the scene unchanged a frame on", stars == LAND_STARS && mo_signature() == sig);
@@ -5224,9 +5226,12 @@ static int test_land_places(void)
     land.from = land.sec = (uint8_t)sec, land.tt0 = fm1_ms - LAND_TRAV_MS;
     for (i = 0; i < 300u; i++) frame();
     sig = mo_signature();
-    for (i = 0; i < 100u; i++) frame();
-    bad += check("  a cherry's shore, stopped and quiet: the petals still, the scene not drawn again",
-                 ok && mo_signature() == sig);
+    for (n = 0, i = 0; i < 100u; i++) {                 /* (1.6 s: only the slow stopped ripple, a step each 0.4 s) */
+        frame();
+        n += mo_signature() != sig, sig = mo_signature();
+    }
+    bad += check("  a cherry's shore, stopped and quiet: the petals still, drawn again only as the reflections ripple",
+                 ok && n >= 1u && n <= 5u);
     proj_name[0] = 0;
     frame();
     bad += check("  unnamed: nothing on any shore, no bridge", !land.kind && land.el[0] == LE_NONE && land.el[1] == LE_NONE);

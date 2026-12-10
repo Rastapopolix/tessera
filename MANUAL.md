@@ -1635,8 +1635,8 @@ Each of these shows only when its layer is on. Nothing new moves on the water bu
 - While playing, the clouds drift with the wind: to the right while the tide builds, to the left while it thins,
   faster the steeper it is, and still at its turns. Without ENERGY they drift right, as the wind always blew.
 - At night a few stars are always out, however busy the music, and the next ones come and go dimly.
-- While playing, the moon's reflection shimmers, between notes too. Stopped, the water is still and the reflection lies
-  quiet.
+- While playing, the moon's reflection shimmers, between notes too. Stopped, the reflections still ripple, more
+  slowly.
 - On **GROUND LIGHT** it is day: a sun (a ring with short rays) takes the moon's place on the same arc, and no stars
   come out. Rain, clouds, hills and the water are the same.
 
