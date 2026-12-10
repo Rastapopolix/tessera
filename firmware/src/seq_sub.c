@@ -52,7 +52,12 @@ static void seq_sub_first(uint32_t tr, uint32_t hits)  /* (before a step's notes
 /* SEQ > TEMPO > GROOVE's templates (core.h G_GROOVE: midi_out.c mo_groove in Tessera MIDI, oxi_groove_* below in
  * Cosmati and the Daisy): 16 steps from PLAY, each a byte: how late, in 5 % of the step (high nibble), and its
  * velocity, 40 + 5 x the low nibble % (12: as played) */
-static const uint8_t GROOVES[8][16] = {
+#if TESS_GENRE
+#define GRV_N 11u                                       /* (+ SHUF16, 2STEP, JUNGLE: the genre tools) */
+#else
+#define GRV_N 8u
+#endif
+static const uint8_t GROOVES[GRV_N][16] = {
     {0x0C, 0x2A, 0x1B, 0x2A, 0x3C, 0x2A, 0x1B, 0x2A, 0x0C, 0x2A, 0x1B, 0x2A, 0x3C, 0x2A, 0x1B, 0x2A},   /* LAID: 2, 4 behind */
     {0x0C, 0x5A, 0x3B, 0x6A, 0x0C, 0x5A, 0x3B, 0x6A, 0x0C, 0x5A, 0x3B, 0x6A, 0x0C, 0x5A, 0x3B, 0x6A},   /* DRAG */
     {0x0C, 0x79, 0xDB, 0x99, 0x0C, 0x79, 0xDB, 0x99, 0x0C, 0x79, 0xDB, 0x99, 0x0C, 0x79, 0xDB, 0x99},   /* SHUF8: triplet 8ths */
@@ -61,7 +66,27 @@ static const uint8_t GROOVES[8][16] = {
     {0x0A, 0x08, 0x3D, 0x08, 0x0A, 0x08, 0x3D, 0x08, 0x0C, 0x08, 0x3D, 0x08, 0x0A, 0x08, 0x3D, 0x08},   /* SKANK: one drop */
     {0x0C, 0x1A, 0x0B, 0x2B, 0x1C, 0x0A, 0x2B, 0x1A, 0x0B, 0x2C, 0x1A, 0x0B, 0x1C, 0x2B, 0x0A, 0x1B},   /* HUMAN */
     {0x0D, 0x09, 0x0B, 0x09, 0x0C, 0x09, 0x0B, 0x09, 0x0C, 0x09, 0x0B, 0x09, 0x0C, 0x09, 0x0B, 0x0A},   /* ACCENT */
+#if TESS_GENRE
+    {0x0C, 0x6A, 0x0B, 0x6A, 0x0C, 0x6A, 0x0B, 0x6A, 0x0C, 0x6A, 0x0B, 0x6A, 0x0C, 0x6A, 0x0B, 0x6A},   /* SHUF16: 16ths swung */
+    {0x0C, 0x89, 0x0A, 0x8B, 0x0C, 0x89, 0x0A, 0x8B, 0x0C, 0x89, 0x0A, 0x8B, 0x0C, 0x89, 0x0B, 0x8C},   /* 2STEP: garage's
+                                                         * heavy 16th swing, the late ones pushing */
+    {0x0D, 0x28, 0x1A, 0x28, 0x0D, 0x28, 0x1B, 0x38, 0x0C, 0x28, 0x1A, 0x28, 0x0D, 0x38, 0x1B, 0x28},   /* JUNGLE: a break's
+                                                         * ghosts soft and a touch late */
+#endif
 };
+/* step k's byte of GROOVE g (1..), its AMOUNT applied (the genre tools: % of the late and of the accent; 100 as it is) */
+static uint32_t grv_byte(uint32_t g, uint32_t k)
+{
+    uint32_t b = GROOVES[(g - 1u) % GRV_N][k & 15u];
+#if TESS_GENRE
+    uint32_t a = tessera.grv_amt;
+    if (a < 100u) {
+        int32_t v = 12 + ((int32_t)(b & 15u) - 12) * (int32_t)a / 100;   /* (12: as played) */
+        b = ((b >> 4) * a + 50u) / 100u << 4 | (uint32_t)(v < 0 ? 0 : v > 15 ? 15 : v);
+    }
+#endif
+    return b;
+}
 #if !TESSERA_MIDI_ONLY
 /* GROOVE in Cosmati and the Daisy: the sequencer's, so the voices and an EXT track's MIDI both follow. A step's notes
  * held back by its late (seq_nudge_step, seq_gen_step, as HUMAN TIME) and its velocity scaled (voice.c trk_note_on,
@@ -70,8 +95,8 @@ static int seq_clocked(const track_t *t);
 static uint32_t oxi_groove_byte(const track_t *t)      /* this step's byte; 0: no GROOVE */
 {
     uint32_t g = (uint32_t)song.g[G_GROOVE], k = trk_index(t) % NTRK;
-    if (!g || g > 8u || !song.playing || seq_clocked(t) || seq_run_step[k] == 0xFFFFFFFFu) return 0;
-    return GROOVES[g - 1u][seq_run_step[k] & 15u];
+    if (!g || g > GRV_N || !song.playing || seq_clocked(t) || seq_run_step[k] == 0xFFFFFFFFu) return 0;
+    return grv_byte(g, seq_run_step[k]);
 }
 static uint32_t oxi_groove_late(const track_t *t, uint32_t span)   /* the step this much late, in span's units */
 {

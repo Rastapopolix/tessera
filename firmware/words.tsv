@@ -420,6 +420,8 @@ VOL	volume
 TRIG	trigger
 GRV	groove
 SHUF8	shuffle eighths
+SHUF16	shuffle sixteenths
+2STEP	two step
 # .. CROW's SET (OCT- held, KNOB 1: the outputs filled at once)
 2 VOICE	2 voices, pitch and gate
 2V ENV	2 voices, pitch and envelope
