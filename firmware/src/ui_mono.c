@@ -2030,6 +2030,35 @@ static void mo_pic_organic(const track_t *t)
         else if (h < 0) mo_fill(x, 80, 5, -h, MO_INK);
     }
 }
+#if TESS_INPUT
+/* INPUT: the input's level now (SIDE's follower) as a bar, and the track's LEVEL marked on it; NO INPUT before any
+ * comes (a DAW's sidechain not routed) */
+static void mo_pic_input(void)
+{
+    uint32_t tr = song.sel < TESSERA_TRACKS ? song.sel : 0u;
+    int32_t now = cord_side * 112 / 32767, at = (int32_t)tessera.in_lvl[tr] * 112 / 127;
+    mo_box(4, 86, 114, 12, MO_DIM);
+    if (now > 0) mo_fill(5, 87, now, 10, MO_INK);
+    if (tessera.in_lvl[tr]) mo_vl(5 + at, 82, 20, MO_INK);
+    if (!side_rate) mo_text("NO INPUT", 36, 70, MO_DIM);
+}
+#endif
+#if TESS_STAGES
+/* STAGES: a bar per stage as high as its value (a SKIP one a dot), the stage playing filled, the one shown underlined */
+static void mo_pic_stages(void)
+{
+    uint32_t n = tessera.stg_n ? tessera.stg_n : TESS_STG_N, at = stg_at(), i;
+    int32_t w = 112 / (int32_t)n;
+    mo_hl(2, 100, 116, MO_DIM);
+    for (i = 0; i < n; i++) {
+        int32_t x = 4 + (int32_t)i * w, v = tessera.stg_val[i], h = v == TESS_STG_SKIP ? 0 : 1 + v * 40 / 127;
+        if (!h) mo_fill(x + w / 2 - 2, 97, 2, 2, MO_DIM);
+        else if (i == at && tessera.stg_n) mo_fill(x, 100 - h, w - 3, h, MO_INK);
+        else mo_box(x, 100 - h, w - 3, h, tessera.stg_n ? MO_INK : MO_DIM);
+        if (i == tessera.stg_sel % TESS_STG_N) mo_hl(x, 103, w - 3, MO_INK);
+    }
+}
+#endif
 /* LENGTH: a bar of the track's steps at its DIV (the grid along the foot), an example rhythm's hits on it, and over them
  * the notes those hits play, as long as the mode makes them (note_len.c; as the detailed picture) */
 static void mo_pic_notelen(const track_t *t)
@@ -2773,9 +2802,9 @@ static void mo_pic_tempo(void)
     str_cpy(m + str_len(m), " MS A BEAT", 12);
     mo_text(m, 4, 54, mo_col[0].hot ? MO_HOT : MO_INK);
     for (i = 0; i < 8u; i++) {
-        b = g && g <= 8u ? GROOVES[g - 1u][i] : (i & 3u) ? 0x08u : 0x0Fu;   /* (no groove: the beats a little taller) */
+        b = g && g <= GRV_N ? grv_byte(g, i) : (i & 3u) ? 0x08u : 0x0Fu;   /* (no groove: the beats a little taller) */
         h = (40u + 5u * (b & 15u)) * 24u / 115u;
-        x = 6 + (int32_t)i * 14 + ((i & 1u) ? sw * 56 / 1000 : 0) + (g && g <= 8u ? (int32_t)(b >> 4) * 14 / 20 : 0);
+        x = 6 + (int32_t)i * 14 + ((i & 1u) ? sw * 56 / 1000 : 0) + (g && g <= GRV_N ? (int32_t)(b >> 4) * 14 / 20 : 0);
         mo_fill(x, 92 - (int32_t)h, 4, (int32_t)h, mo_col[3].hot || (mo_col[1].hot && (i & 1u)) ? MO_HOT : MO_INK);
     }
     mo_hl(4, 93, 112, MO_DIM);
@@ -3668,6 +3697,12 @@ static void mo_picture(void)
     case GR_CHSTEPS: mo_pic_steps(); return;
 #endif
     case GR_ORGANIC: mo_pic_organic(t); return;
+#if TESS_INPUT
+    case GR_INPUT: mo_pic_input(); return;
+#endif
+#if TESS_STAGES
+    case GR_STAGES: mo_pic_stages(); return;
+#endif
     case GR_NOTELEN: mo_pic_notelen(t); return;
     case GR_TIMING: mo_pic_timing(t); return;
     case GR_ENERGY: mo_pic_energy(); return;

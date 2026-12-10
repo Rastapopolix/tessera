@@ -829,6 +829,10 @@ if core && [ $TABLES = 1 ]; then
         cosmati_spring_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Cosmati's PITCH ECHO and REVERSE FX (the plugin's build): repeats an octave up, at pitch, down; backwards" \
         cosmati_pecho_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's MODS source HIT (the plugin's build): an edge for each hit in the audio input, none for hiss or a held note" \
+        cosmati_hit_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's FX > INPUT (the plugin's build): the audio input through a track, FROM, resampled, muted, saved" \
+        cosmati_input_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Tessera MIDI's timing: the send order, CC thinning, NUDGE, CLOCK NOTES, Song Position, the smoother clock in" \
         tm_timing_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
@@ -864,6 +868,10 @@ if core && [ $TABLES = 1 ]; then
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Tessera MIDI's KEY TRNS: a keyboard channel transposes every track but the drums, latched; IN saved, NOW not" \
         tm_keytrn_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "STAGES (Tessera MIDI): a mod source of 3 to 8 values, a stage EVERY 1/16 to 4 bars, SKIP; its page; saved" \
+        tm_stages_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Tessera MIDI's CHANGE ON: a pattern waiting starts at the loop's end, on the bar or on the phrase; saved" \
@@ -908,6 +916,8 @@ if core && [ $TABLES = 1 ]; then
         tm_groove_cosmati:tm_groove_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Cosmati's KEY TRNS (the plugin's build): a channel moves the sequenced notes, the project's, a SETUP page" \
         tm_keytrn_cosmati:tm_keytrn_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's STAGES (the plugin's build): the same source, page and save" \
+        tm_stages_cosmati:tm_stages_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Cosmati's ROLL (the plugin's build): GLO + F5 / G5 repeat the selected track's last step" \
         tm_roll_cosmati:tm_roll_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Tessera MIDI's project video (tools/project_video.py): a .tsp loaded as SLOT A, played, its frames and form log" \

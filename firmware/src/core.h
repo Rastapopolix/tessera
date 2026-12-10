@@ -93,6 +93,16 @@ static int8_t fl_semi[NTRK];
 #ifndef TESS_SIDE
 #define TESS_SIDE ((CORE_TRACKS > 4 || TESS_TARGET == TESS_T_DAISY) && !TESSERA_MIDI_ONLY && TESS_MIDI_FX && TESS_LFORM)   /* (with PIECE: ui_cords.c) */
 #endif
+/* HIT (the same builds): a MODS source, a short gate on each hit in the audio input (cord.c cord_side_feed's onset
+ * detector): onto a track's CLOCK, a contact mic or a drum loop steps the track. Its cord code (CS_HIT 49) is new */
+#ifndef TESS_HIT
+#define TESS_HIT TESS_SIDE
+#endif
+/* INPUT (the same builds as SIDE): FX > INPUT puts the audio input into a track, before its FX: heard through the
+ * track's inserts, LEVEL, PAN, sends and mutes (cord.c cord_in_*, mix.c mix_part). Saved in TSP_INPUT (88) */
+#ifndef TESS_INPUT
+#define TESS_INPUT TESS_SIDE
+#endif
 /* CHORD MOVE BY NOTES (an 8-track build's): each of the chord's four notes moved by its own offset on the strikes MOVE
  * WHEN picks (tessera.c tess_chord_move), in semitones or scale degrees; saved in the record's TSP_CHOFS */
 #ifndef TESS_CH_CARDS
@@ -486,6 +496,10 @@ static int param_master_fx(uint32_t id){return id>=G_MFXTYPE && id<=G_MFX3CHAR;}
  * firmware reads it as nothing (inert), so a project using it plays there without it */
 #define P_MCLKN P_FM4_REL        /* CLOCK: the clock, run and reset as notes on the track's channel (TMC_*) */
 enum { TMC_OFF, TMC_4, TMC_8, TMC_16, TMC_32, TMC_PPQN, TMC_N };
+#endif
+#ifndef TESS_STAGES
+#define TESS_STAGES (TESS_MIDI_FX && TESS_LFORM)   /* MODS > STAGES (cord.c stg_src): a stepped mod source on its own clock
+                                         * (Elta Solar's 5-step sequencer); Tessera MIDI, Cosmati, the Daisy */
 #endif
 #if TESS_MIDI_FX
 static int param_reserved(uint32_t id) { (void)id; return 0; }

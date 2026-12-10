@@ -163,6 +163,19 @@ static void tess_chord_user_pop(tessera_chord_t *c)
     c->ulen = sizeof POP;
 }
 
+#if TESS_GENRE
+/* genre tools 6 and 8 as a new project has them (and one without TSP_GENRE2): GROOVE AMOUNT 100 %, no HAT ROLLS, ECHO CC
+ * OFF (its value 100, -16 a repeat), every note echoes */
+static void tess_g2_default(void)
+{
+    tessera.grv_amt = 100;
+    memset(tessera.hat_roll, 0, sizeof tessera.hat_roll);
+    memset(tessera.ecc, 0, sizeof tessera.ecc);
+    memset(tessera.ecc_open, TESS_ECC_OPEN0, sizeof tessera.ecc_open);
+    memset(tessera.ecc_step, TESS_ECC_STEP0, sizeof tessera.ecc_step);
+    memset(tessera.e_loud, 0, sizeof tessera.e_loud);
+}
+#endif
 void tessera_init(void)
 {
     uint8_t *p = (uint8_t *)&tessera;
@@ -177,6 +190,11 @@ void tessera_init(void)
 #if TESS_GENRE
     tessera.bd_bars = TESS_BD_BARS0;                    /* (BUILD: OFF, over 4 bars) */
     tessera.kick_at = 0xFFFFFFFFu;
+    tess_g2_default();
+#endif
+#if TESS_STAGES
+    tessera.stg_every = 2;                              /* (STAGES: OFF, a stage a beat, rising 0..127) */
+    for (uint32_t i = 0; i < TESS_STG_N; i++) tessera.stg_val[i] = (uint8_t)(i * 127u / (TESS_STG_N - 1u));
 #endif
     memset(tessera.fc_rep, 1, sizeof tessera.fc_rep);
     tessera.et_dwell = 2;                               /* (Entries: off, 2 phrases, FADE over 2 bars, roles AUTO) */
@@ -1577,10 +1595,34 @@ static uint32_t tess_beat_units(void)
     return (bar_n * 4u + beat_n) * MIDI_BEAT_UNITS + beat_pos % MIDI_BEAT_UNITS;
 }
 #endif
+#if TESS_GENRE && TESS_FLOURISH
+/* HAT ROLLS (an ATLAS track's GEN sheet: SOME, MORE, LOTS): now and then a hat rolls within its step, 2 hits (MORE: 2 or
+ * 3; LOTS on a bar's last beat up to 4), as trap and DnB hats do; twice as often on the bar's last beat. Drawn from the
+ * SEED and the steps since PLAY, its own hash (the generator's stream untouched), so a piece replays the same. The other
+ * parts on that step play once (seq_sub.c: only the hat recorded, fl_hits its roll; a FLOURISH or BUILD roll first) */
+static uint32_t tess_hat_roll(const track_t *t, uint32_t tr)
+{
+    static const uint8_t CHANCE[TESS_HR_LEVELS] = {0, 8, 18, 32};
+    uint32_t lv = tessera.hat_roll[tr], spb = tess_steps_per_bar(t), k = seq_run_step[tr % NTRK], h, c, last;
+    if (!lv || lv >= TESS_HR_LEVELS || k == 0xFFFFFFFFu || fl_hits[tr % NTRK]) return 0;
+    h = (uint32_t)tessera.seed[tr] * 0x9E3779B1u ^ k * 0x85EBCA6Bu;
+    h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 12;
+    last = spb >= 4u && k % spb >= spb - spb / 4u;
+    c = CHANCE[lv] << last;
+    if (h % 100u >= c) return 0;
+    h >>= 8;
+    return 2u + (lv >= 2u ? (h & 1u) : 0u) + (lv == 3u && last ? (h >> 1) & 1u : 0u);
+}
+#endif
 static void tess_grids_play(track_t *t, uint32_t tr, const gen_out_t *out)
 {
     const tessera_evolve_t *tw = &tessera.evolve[tr];
     uint32_t p, n = 0, off = seq_div_samples((uint32_t)t->p[P_SDIV]) * (uint32_t)(t->p[P_SGATE] ? t->p[P_SGATE] : 64) / 128u;
+#if TESS_GENRE && TESS_FLOURISH
+    uint32_t roll = (out->parts >> 2) & 1u ? tess_hat_roll(t, tr) : 0u, hat = 0;   /* (part 2: the hat) */
+#else
+    const uint32_t roll = 0;
+#endif
     for (p = 0; p < GEN_GRIDS_PARTS; p++) {
         uint32_t vel = (out->accent >> p) & 1u ? 127u : p == GEN_GRIDS_TOM ? 80u : 96u;
         if (!((out->parts >> p) & 1u)) continue;
@@ -1595,7 +1637,11 @@ static void tess_grids_play(track_t *t, uint32_t tr, const gen_out_t *out)
             vel = v8;
         }
         trk_note_on(t, gen_grids_note(&tessera.grids[tr], p), vel);
-        seq_sub_note(t, gen_grids_note(&tessera.grids[tr], p), vel);   /* (SUB: RATCH repeats it) */
+        if (!roll || p == 2u)
+            seq_sub_note(t, gen_grids_note(&tessera.grids[tr], p), vel);   /* (SUB: RATCH repeats it; HAT ROLLS the hat) */
+#if TESS_GENRE && TESS_FLOURISH
+        hat |= p == 2u;
+#endif
 #if TESS_FR_KICKS
         if (p == 0u) tessera.k_cnt[tr]++;               /* (the kick, part 0: a FOLLOW RHYTHM KICK hears it) */
 #endif
@@ -1606,6 +1652,9 @@ static void tess_grids_play(track_t *t, uint32_t tr, const gen_out_t *out)
         t->seq_notes[n++] = (uint8_t)gen_grids_note(&tessera.grids[tr], p);
     }
     if (!n) return;
+#if TESS_GENRE && TESS_FLOURISH
+    if (roll && hat) fl_hits[tr % NTRK] = (uint8_t)roll;
+#endif
     tessera.hit[tr] = 1;
     tessera.last_note[tr] = t->seq_notes[0];
     tessera.active_gate[tr] = 1;

@@ -381,8 +381,13 @@ static const param_desc_t GP[G_COUNT] = {
     [G_RESERVED10] = PD("", F_INT, 0, 127, 0),
 #endif
 #if TESS_OXI
+#if defined(CORE_TRACKS) && CORE_TRACKS > 4       /* (tessera.h TESS_GENRE: SHUF16, 2STEP, JUNGLE) */
+    [G_GROOVE] = {"GRV", F_ENUM, 0, 11, 0, (const char *const []){"OFF", "LAID", "DRAG", "SHUF8", "DILLA", "SAMBA",
+                                                                  "SKANK", "HUMAN", "ACCNT", "SHUF16", "2STEP", "JUNGLE"}, 0},
+#else
     [G_GROOVE] = {"GRV", F_ENUM, 0, 8, 0, (const char *const []){"OFF", "LAID", "DRAG", "SHUF8", "DILLA", "SAMBA",
                                                                  "SKANK", "HUMAN", "ACCNT"}, 0},
+#endif
 #else
     [G_RESERVED11] = PD("", F_INT, 0, 127, 0),
 #endif
@@ -965,7 +970,7 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_ROLL, GR_BROWSE,
        GR_CORDS, GR_TWEAK2, GR_ORGANIC, GR_MATRIX, GR_NOTELEN, GR_TIMING, GR_ENERGY, GR_MIDICH, GR_KEYLINK, GR_CHAIN, GR_ENTRIES, GR_PIECE, GR_LAND, GR_PERF,
        GR_SETTINGS,
        GR_CHCARDS, GR_CHSTEPS,
-       GR_MOVES }; /* NOTES shares GR_ROLL for steps and recorded events; GR_MOVES: an 8-track build's bar moves */
+       GR_MOVES, GR_INPUT, GR_STAGES }; /* NOTES shares GR_ROLL for steps and recorded events; GR_MOVES: an 8-track build's bar moves */
 
 typedef struct {
     const char *title;
@@ -982,6 +987,10 @@ static const page_t PAGES[] = {
     {"FX 3", FAM_FX, SC_TRACK, GR_NONE, {P_FX3TYPE, P_FX3MIX, P_FX3RATE, P_FX3CHAR}},
     {"FX SEND", FAM_FX, SC_GLOBAL, GR_NONE, {G_TRK_SEND, G_FXRETURN, G_FXMODE, 0xFF}},
     {"FX SENDS", FAM_FX, SC_TRACK, GR_NONE, {P_FXSEND, P_FXSEND2, P_FXSEND3, 0xFF}},
+#if TESS_INPUT
+    {"INPUT", FAM_FX, SC_TRACK, GR_INPUT, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: the audio input into the track, LEVEL
+                                                                     * FROM (cord.c cord_in_add) */
+#endif
     {"SEND FX 1", FAM_FX, SC_GLOBAL, GR_NONE, {G_MFXTYPE, G_MFXMIX, G_MFXRATE, G_MFXCHAR}},
     {"SEND FX 2", FAM_FX, SC_GLOBAL, GR_NONE, {G_MFX2TYPE, G_MFX2MIX, G_MFX2RATE, G_MFX2CHAR}},
     {"SEND FX 3", FAM_FX, SC_GLOBAL, GR_NONE, {G_MFX3TYPE, G_MFX3MIX, G_MFX3RATE, G_MFX3CHAR}},
@@ -1001,6 +1010,10 @@ static const page_t PAGES[] = {
     {"MOD", FAM_LFO, SC_TRACK, GR_MOD, {P_M1SRC, 0xFF, P_M1DST, P_M1AMT}},   /* KNOB 2: the route (mod_ui_slot); hidden (ui.c), its code
                                                                       * only in the detailed look */
     {"ORGANIC", FAM_LFO, SC_TRACK, GR_ORGANIC, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: SLOTH SPEED, OCHD RATE (organic.c) */
+#if TESS_STAGES
+    {"STAGES", FAM_LFO, SC_GLOBAL, GR_STAGES, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: MODS > STAGES' 3..8 values, a stage
+                                                                         * EVERY so long (cord.c stg_at) */
+#endif
 #if TESSERA_MIDI_ONLY
     {"LFO CC", FAM_LFO, SC_TRACK, GR_NONE, {P_LCC, P_LDEPTH, P_LBASE, P_MSMOOTH}},
 #else

@@ -2301,6 +2301,7 @@ static void track_toggles()   // J14: TRACKS rows' M S L toggles; the header's s
         tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
         CHECK(tval(TESS_ZONE_TLOCK, 2) == "ON", "J14: and loaded back, on");
         z.row = 1;   // (any of the track's own values: MUTATE draws which; ATK alone missed it after #1329)
+        tess_core_param_set(atk, 1, 64);   // (mid-range: at 0, half of MUTATE's moves clamp back to 0)
         auto snap = [](uint32_t tr) {
             std::vector<int32_t> s;
             tess_param_t in{};

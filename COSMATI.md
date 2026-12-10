@@ -158,7 +158,7 @@ piece). The bottom row is **the sound**, how it sounds, in signal-flow order: SO
 | 3 | **SHAPE** | EVOLVE, FORM, TWEAK, LENGTH, TIMING, ENERGY |
 | 4 | **PIECE** | ENTRIES, CHAIN, PIECE, LANDSCAPE, PATTERNS, SONG |
 | 5 | **SOUND** | PRESETS (the sound browser), the engine's own pages, then ENV |
-| 6 | **MOD** | MODS, MATRIX, the LFOs, ORGANIC |
+| 6 | **MOD** | MODS, MATRIX, the LFOs, ORGANIC, STAGES |
 | 7 | **FX** | the effects |
 | 8 | **MIX** | MIXER, PERF |
 | 9 | **SETUP** | SETTINGS (the MENU's list), TEMPO, SYSTEM, MIDI IN, MIDI OUT |
@@ -435,6 +435,10 @@ explains sources and destinations. In Cosmati:
   at once and falls over about 150 ms, so a kick into the sidechain and SIDE onto a pad's LEVEL at a negative amount
   ducks the pad on every kick; onto CUTOFF, a vocal opens a filter. Nothing on the input: SIDE stays at 0. The FM-1
   opens such a project and leaves the SIDE mods out ([below](#sidechain)).
+- **HIT** (after BUILD, before STAGES): a short gate on each hit in the sidechain input, a drum, a contact mic, a clap.
+  Onto a track's **CLOCK**, each hit steps the track's generator: tap a table and a TURING or ATLAS track plays along.
+  It ignores a steady hiss and a held note (one hit at its start), and hits closer than 40 ms count once. Older
+  Cosmati and the FM-1 open such a project without the HIT mods.
 - **MATRIX:** click a cell to open its mod, or **drag one cell onto another** to make a mod ([above](#drag-and-drop)).
 - **Live motion:** knob rings show the modulated value moving ([above](#values)); MATRIX cells move with their mods.
 - **MPE:** each note keeps its own pressure and slide. On MODS, **AT** is each note's pressure and **SLIDE** (the
@@ -497,6 +501,10 @@ opens such a project and plays it without them.
   menu and CHAIN's sheet have the genre FORMs (TECHNO, HOUSE, DUB TECHNO, DNB, BREAKS, GARAGE, ELECTRO, HIP-HOP) and the
   sheet their feel (tempo, GROOVE, SWING, ATLAS bank, MOVES style); BUILD into a section (a roll, the BUILD mod source, the
   kick or bass cut on its last bar); FOLLOW RHYTHM NOKICK and AFTER; and the KICK mod source, a pump from the ATLAS kicks.
+  Also: an ATLAS track's Hat rolls (its GEN sheet), GROOVE SHUF16, 2STEP and JUNGLE with a Groove amount (TEMPO's
+  sheet), and CHORD HIT STAB, dub techno's stabs. The MIDI ECHO's CC a repeat and LOUD are Tessera MIDI's.
+- **STAGES** (MOD > STAGES, as in [Tessera MIDI](MIDI.md#stages-a-stepped-mod-source)): a stepped mod source of 3 to 8
+  values, one stage EVERY 1/16 to 4 bars from PLAY, a stage turned below 0 SKIPped. Pick STAGES as a mod's source.
 - **Part mutes per FORM letter:** right-click an ATLAS or drum track's cell in the ENTRIES grid for AUTO and each part
   (KICK, SNARE, HAT, PART 4, or a drum track's eight lanes), "(OUT)" when out there. A click takes a part out of that
   letter or back in: kick and snare out in B leaves the hat alone.
@@ -731,6 +739,16 @@ from the last, so a stab climbs or falls away over some six repeats (+7: in fift
 echo, a touch later. **REVERSE** plays the echo backwards, a **TIME** at a time, so a hit swells up into itself;
 **REPEAT** feeds it back as ECHO's does. Both take ECHO's **TIME** (to 2.9 s; REVERSE at most half of it). They are
 Cosmati's and Andamento's: the FM-1 and older Cosmati play them as SPRING or SYNC ECHO.
+### Input: play your audio through a track
+
+**FX > INPUT** (after FX SENDS) puts Cosmati's audio input into the selected track, ahead of its FX: you hear it
+through the track's three inserts, its LEVEL and PAN, its sends to the FX bus, and it mutes with the track (ENTRIES
+and MOVES included). **LEVEL** (KNOB 1) sets how loud (OFF: not at all); **FROM** (KNOB 2) takes both sides as one,
+the left or the right. A guitar through SPRING and PITCH ECHO, a drum machine cut in and out by ENTRIES. The input
+is the plugin's **sidechain** (CLAP and VST3: route a track's audio to it in your DAW; not in the standalone app or
+AU yet); on Andamento it is the line in. The page shows the input's level, or NO INPUT when none has come.
+
+New in the save: older firmware skips a project's INPUT (TSP_INPUT) and hears no input.
 
 ## Saving, and project files
 
