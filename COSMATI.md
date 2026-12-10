@@ -57,6 +57,11 @@ and it points to the [FM-1 manual](MANUAL.md) for what each page and generator d
 
 ## Getting started
 
+**Try it in your browser.** [Cosmati online](https://rastapopolix.github.io/tessera/webapp/cosmati/) is the same
+Cosmati, window and sound, in a current browser (best in Chrome or Edge) on a computer or a tablet: nothing to install.
+It opens and saves project files, keeps slots A..D and your project in the browser, and plays from MIDI keyboards (Web
+MIDI). It has no DAW, track outputs or user samples; its BENCH page says how well a phone or tablet would run it.
+
 **Install.** Copy the plugin where your DAW looks for plugins and rescan. The steps for each system, the macOS
 quarantine command and the downloads are on the [plugin's page](PLUGIN.md#install). In the DAW's list Cosmati is an
 instrument from **Rastapopolix**. The standalone app needs no DAW: start it, pick an audio output, and it plays at once.

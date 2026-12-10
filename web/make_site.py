@@ -30,6 +30,8 @@
   words/                            the screen reader's words files (web/words: tools/gen_words.py), every one ever
                                     made: a device points the reader at its own, so none is changed or dropped
   webapp/sim/                       the web simulator (web/sim/build.sh: build/sim/), when given; else kept as published
+  webapp/cosmati/                   online Cosmati (web/cosmati/build.sh: build/cosmati/), kept as published (a site PR
+                                    updates it)
   src/                              not touched
 
   web/make_site.py build/tessera-X.Y.fwsc build/tessera-X.Y-1core.fwsc X.Y OUT_DIR [build/sim]
