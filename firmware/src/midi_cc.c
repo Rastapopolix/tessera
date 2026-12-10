@@ -26,6 +26,9 @@ static const uint8_t GEN_KNOB_TX[TESS_ENG_COUNT][3] = {{0xFF, 0xFF, 0xFF}, {TX_T
 #if TESS_CELLS
     {0xFF, 0xFF, 0xFF},   /* (CELLS' RULE, DENS, SPAN: no ids left; the knobs alone, tessera.c tess_knob_body) */
 #endif
+#if TESS_FLORA
+    {0xFF, 0xFF, 0xFF},   /* (FLORA's PLANT, GEN, ANGLE: likewise) */
+#endif
 };
 
 /* a channel's NRPN: its id's two halves + 1 (0: not chosen), its data entry MSB */

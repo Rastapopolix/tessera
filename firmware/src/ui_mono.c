@@ -1703,6 +1703,71 @@ static void mo_pic_cells(const gen_cells_t *g)
     }
 }
 #endif
+#if TESS_FLORA
+/* FLORA: the plant drawn as Flora draws it, a turtle walking the same rewriting (gen.c gen_fl_sym) from the ground up,
+ * a line a step (F or G), turning by the plant's own angle on + and - (FLIP's turned round), r and ! from the same
+ * stream as the notes; scaled to fit. Played so far in ink, the step now lit, the rest still to grow dim. At most
+ * 600 steps drawn (a big plant's first) */
+static void mo_pic_flora(const gen_flora_t *g)
+{
+    const gen_fl_plant_t *p = &GEN_FL_PLANT[g->plant % GEN_FL_PLANTS];
+    const int32_t L = 16, x0 = 6, W = 108, yb = 104, H = 58;
+    int32_t minx = 0, maxx = 0, miny = 0, maxy = 0, sc = 1, ox = 0, bx[GEN_FL_BR], by[GEN_FL_BR], ba[GEN_FL_BR];
+    for (int pass = 0; pass < 2; pass++) {
+        gen_flora_t w = *g;
+        int32_t x = 0, y = 0, a = 192, t = p->turn, sp = 0, d;
+        uint32_t c, seg = 0;
+        gen_flora_start(&w);
+        while (seg < 600u && (c = gen_fl_sym(&w)) != 0u) {
+            switch (c) {
+            case 'F': case 'G': {
+                int32_t nx = x + mo_cos(a) * L, ny = y + mo_sin(a) * L;
+                if (!pass) {
+                    minx = nx < minx ? nx : minx, maxx = nx > maxx ? nx : maxx;
+                    miny = ny < miny ? ny : miny, maxy = ny > maxy ? ny : maxy;
+                } else {
+                    uint16_t ink = seg + 1u == g->n && song.playing ? MO_HOT : seg < g->n ? MO_INK : MO_DIM;
+                    int32_t X0 = x0 + ox + ((x - minx) * sc >> 16), Y0 = yb - ((maxy - y) * sc >> 16);
+                    int32_t X1 = x0 + ox + ((nx - minx) * sc >> 16), Y1 = yb - ((maxy - ny) * sc >> 16);
+                    mo_line(X0, Y0, X1, Y1, ink);
+                    if (ink == MO_HOT) mo_fill(X1 - 1, Y1 - 1, 3, 3, MO_HOT);
+                }
+                x = nx, y = ny, seg++;
+                break;
+            }
+            case '+': case '-':
+                d = (c == '-') ^ w.dir ^ (w.flip >> (w.pm & 7u) & 1u) ? t : -t;
+                w.pm++;
+                a = (a + d) & 255;
+                break;
+            case '[':
+                if (sp < (int32_t)GEN_FL_BR) bx[sp] = x, by[sp] = y, ba[sp] = (a & 255) | (int32_t)w.dir << 8;
+                sp++;
+                break;
+            case ']':
+                if (!sp) break;
+                sp--;
+                d = sp < (int32_t)GEN_FL_BR ? sp : (int32_t)GEN_FL_BR - 1;
+                x = bx[d], y = by[d], a = ba[d] & 255, w.dir = (uint8_t)(ba[d] >> 8 & 1);
+                break;
+            case '|': a = (a + 128) & 255; w.dir ^= 1u; break;
+            case 'r': a = (a + ((int32_t)gen_rnd(&w.rs, 3u) - 1) * t) & 255; break;
+            case '!': a = (a + ((int32_t)gen_rnd(&w.rs, 5u) - 2) * t) & 255; break;
+            default: break;
+            }
+        }
+        if (!pass) {                                    /* (fit both ways, a step 12 pixels at most; centred. In 32 bits:
+                                                         * 600 steps of 16 x 127 times the cap, 387, stay under 2^31) */
+            int32_t bw = maxx - minx, bh = maxy - miny, sw = bw ? W * 65536 / bw : 1 << 30,
+                    sh = bh ? H * 65536 / bh : 1 << 30, cap = 12 * 65536 / (127 * L);
+            sc = sw < sh ? sw : sh;
+            sc = sc < cap ? sc : cap;
+            ox = (W - (bw * sc >> 16)) / 2;
+        }
+    }
+    mo_hl(x0, yb + 1, W, MO_DIM);                        /* (the ground) */
+}
+#endif
 /* a chord's name in a card x .. x + w - 1 from row y: on one line when it fits, else the root over its quality, "maj"
  * as "M" and "m7b5" as o slashed when the card is narrow; the small letters kept (Am7) */
 static void mo_chord_card(char *b, int32_t x, int32_t w, int32_t y, uint16_t c)
@@ -3709,6 +3774,9 @@ static void mo_picture(void)
         case TESS_ENG_SERIES: mo_pic_series(tessera_series(tr)); return;
 #if TESS_CELLS
         case TESS_ENG_CELLS: mo_pic_cells(tessera_cells(tr)); return;
+#endif
+#if TESS_FLORA
+        case TESS_ENG_FLORA: mo_pic_flora(tessera_flora(tr)); return;
 #endif
         case TESS_ENG_CHORD: mo_pic_chord(tr); return;
         case TESS_ENG_ANSWER: mo_pic_answer(tr); return;
