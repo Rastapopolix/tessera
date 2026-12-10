@@ -57,6 +57,10 @@ ROW = {  # (label, link, the page it is, or "dl" for a download, title)
                 ("PDF", "../cosmati/cosmati-manual.pdf", "dl", "The Cosmati manual as a PDF"),
                 ("SHEET", "../cosmati/cosmati-cheatsheet.pdf", "dl", "Cosmati's mouse, keys and sections on two printable pages")],
 }
+# the header's try-it link: Cosmati's pages lead to online Cosmati (web/cosmati, webapp/cosmati/), the others to the
+# FM-1's simulator
+TRY = {False: dict(try_href="../webapp/sim/", try_title="Tessera on an on-screen FM-1, in your browser", try_label="SIMULATOR"),
+       True: dict(try_href="../webapp/cosmati/", try_title="Cosmati in your browser, no install", try_label="TRY IT")}
 BETA = {"midi"}   # (a product's tab marked BETA until it is released: take it out of this set then)
 TAGS = {"synth": "TESSERA SYNTH · FIRMWARE FOR THE FM-1, WITH ITS OWN SOUNDS",
         "midi": "TESSERA MIDI · FM-1 FIRMWARE FOR YOUR OTHER GEAR · BETA",
@@ -403,7 +407,7 @@ main .downloads p {{ color: var(--mid); }}
   <a class="home" href="../" aria-label="Tessera"><svg viewBox="0 0 78 78" aria-hidden="true"><rect x="4" y="5" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="31" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="53" y="2" width="22" height="22" fill="currentColor"/><rect x="5" y="30" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="30" y="30" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="55" y="31" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="4" y="55" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="31" y="57" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="55" y="55" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/></svg><span class="word">TESSERA</span></a>
   <nav class="products" aria-label="Products">{tabs}</nav>
   <a class="wide" href="../webapp/installer/">INSTALL</a>
-  <a class="wide" href="../webapp/sim/">SIMULATOR</a>
+  <a class="wide" href="{try_href}" title="{try_title}">{try_label}</a>
   <a class="wide" href="{editor}">EDITOR</a>
   <button class="theme" id="theme" type="button" aria-label="Light or dark page"></button>
 </div>
@@ -556,6 +560,7 @@ def make(out):
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(PAGE.format(src=src, title=TITLES[page], face=face, dark=dark, light=light, repo=REPO,
                                     tabs=tabs, row=row, prodname=prodname, editor=editor, tag=TAGS[PRODUCT[page]],
+                                    **TRY[PRODUCT[page] == "cosmati"],
                                     short={"manual": "the manual", "midi": "the Tessera MIDI manual", "plugin": "the plugin's guide", "cosmati": "the Cosmati manual"}.get(page, "this guide"),
                                     toc=sidebar(heads, page), body=body, next=NEXT[page],
                                     intro=f'<p class="next" style="margin:16px 0 0;border:0;padding:0">{NEXT[page]}</p>' if page == "manual" else ""), encoding="utf-8")

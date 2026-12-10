@@ -13,6 +13,9 @@ app when you install it, so your DAW doesn't list it twice).
 
 *EXPANDED: the FM-1's screen and, beside it, TRACKS with all eight tracks (the latest beta, playing STILL TIDE).*
 
+No DAW to hand? [Try Cosmati in your browser](https://rastapopolix.github.io/tessera/webapp/cosmati/): the same window
+and sound, nothing to install.
+
 <!-- downloads: the site's plugin page shows its download block here (web/make_manual.py) -->
 
 **The plugin is in public beta.** Download it from the
