@@ -355,7 +355,13 @@ notes all play them. A pad with no sample (EMPTY) plays the 808's lane, so a hal
 - **SAMPLES** in the menu: **EMBED** (keep the audio in the DAW project, on by default) and **FOLDER...** (the sample folder).
 - **FIND MISSING...** at the end of a track's right-click menu, when its pads' files weren't found: pick a folder to look in.
 
-The FM-1 has no KIT USER: a project with one opens there and plays the 909.
+- **KIT FROM** (a DRUM track's SOUND sheet: hold OK on a SOUND page): **OWN**, or **T1 to T8**, another DRUM
+  track whose kit plays this track's hits: its sounds or samples, chokes, level and FX. Give one kit several tracks,
+  each with its own generator (a EUCLID on the kick, another on the hats, ATLAS on the rest): a polyrhythm drum
+  machine on one kit, with the hats still choking across tracks. Each track's own MUTE, SOLO and ENTRIES still act on its
+  hits; the kit's track mutes only its own. Copying, pasting and moving tracks keep the link pointing at the same kit.
+
+The FM-1 has no KIT USER or KIT FROM: a project with them opens there and plays the 909, each track its own kit.
 
 ## Notes, steps and chords
 

@@ -80,6 +80,26 @@ static const sheet_row_t SHEET_SOUND[] = {
     {"Init sound", 0, 0, 0, CF_INIT_SOUND}, {"Save as user\x85", 0, 0, ps_save, 0}, {"Favourite", ps_fav_v, 0, ps_fav, 0},
     {"Undo last load", 0, 0, ps_undo, 0}, {"Page map", 0, 0, smap_open, 0}};   /* (the map: an EDIT page's only,
                                                          * page_sheet_open; EDIT itself turns the pages, Theo 2026-11-26) */
+#if TESS_KIT_FROM
+/* a DRUM track's: KIT FROM, another DRUM track's kit for its hits (voice.c kit_track) */
+static void kf_v(char *b)
+{
+    int32_t k = pid_get(PID_TESS(TX_KIT_FROM), song.sel);
+    if (!k) { str_cpy(b, "Own", 8); return; }
+    b[0] = 'T', b[1] = (char)('0' + k), b[2] = 0;
+    if (!drum_track(&trk[(uint32_t)(k - 1) % NTRK])) str_cpy(b + 2, " (own)", 8);   /* (not a DRUM track: its own kit) */
+}
+static void kf_t(int32_t s)
+{
+    int32_t k = pid_get(PID_TESS(TX_KIT_FROM), song.sel), n = TESSERA_TRACKS + 1;
+    k = (k + (s > 0 ? 1 : n - 1)) % n;
+    if (k == (int32_t)song.sel + 1) k = (k + (s > 0 ? 1 : n - 1)) % n;   /* (never itself) */
+    pid_set(PID_TESS(TX_KIT_FROM), song.sel, k);
+}
+static const sheet_row_t SHEET_SOUND_KF[] = {
+    {"Init sound", 0, 0, 0, CF_INIT_SOUND}, {"Save as user\x85", 0, 0, ps_save, 0}, {"Favourite", ps_fav_v, 0, ps_fav, 0},
+    {"Undo last load", 0, 0, ps_undo, 0}, {"Kit from", kf_v, kf_t, 0, 0}, {"Page map", 0, 0, smap_open, 0}};
+#endif
 #if TESSERA_MIDI_ONLY
 /* Tessera MIDI: no sounds, no presets to save or mark: the track's settings (ENV, LFO, VOICE ..) back to their
  * defaults, and the undo */
@@ -735,6 +755,13 @@ static void page_sheet_open(void)
         sheet_open(nm, "settings", SHEET_TM_TRACK, NELEM(SHEET_TM_TRACK));
 #else
         sound_name(TSEL, nm);
+#if TESS_KIT_FROM
+        if (drum_track(TSEL)) {                         /* (a DRUM track's: KIT FROM before the map) */
+            sheet_open(nm[0] ? nm : "Sound", ENGINES[eng_idx(TSEL->eng_req)]->name, SHEET_SOUND_KF,
+                       NELEM(SHEET_SOUND_KF) - !sec_on());
+            break;
+        }
+#endif
         sheet_open(nm[0] ? nm : "Sound", ENGINES[eng_idx(TSEL->eng_req)]->name, SHEET_SOUND,
                    NELEM(SHEET_SOUND) - !sec_on());     /* (Page map: on an EDIT page of an engine in sections) */
 #endif

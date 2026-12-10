@@ -506,6 +506,10 @@ typedef struct {
     uint8_t          fl_what[TESSERA_TRACKS];    /* FL_DOUBLE, FL_DROP, FL_ECHO, FL_OCTAVE */
     uint8_t          fl_heat[TESSERA_TRACKS];    /* 0..2 (HEAT 1..3): the last step, the last two, the last two harder */
 #endif
+#if TESS_KIT_FROM
+    uint8_t          kit_from[TESSERA_TRACKS];   /* KIT FROM: 0 its own kit, 1..8 track T1..T8's (a DRUM track's, not
+                                                  * itself; else its own). The record's TSP_KFROM */
+#endif
 #if TESS_GEN_FIT
     /* LANE and RANGE (an 8-track build's; tessera.c tess_fit; the record's TSP_GFIT). 0: as the generator plays */
     uint8_t          gn_lane[TESSERA_TRACKS];    /* 0 ALL, 1..8 a DRUM lane (eng_drum.c DRUM_LANE_NOTE's order) */
@@ -816,7 +820,8 @@ enum {
     TX_GRD_BANK,                                    /* (0x2AF: ATLAS's BANK, an 8-track build's: gen.h GEN_AB_*) */
 #endif
 #if TESS_FLOURISH
-    TX_RSV_2B0, TX_RSV_2B1,                         /* (0x2B0, 0x2B1: claimed in ROADMAP for user samples; no parameter yet) */
+    TX_RSV_2B0,                                     /* (0x2B0: claimed for user samples' PAD; GEN LANE does it) */
+    TX_KIT_FROM,                                    /* (0x2B1: KIT FROM, a DRUM track's: another track's kit, voice.c) */
     TX_FL_WHERE, TX_FL_WHAT, TX_FL_HEAT,            /* (0x2B2..0x2B4: FLOURISH, an 8-track build's: seq_sub.c fl_step) */
 #endif
 #if TESS_GEN_FIT
@@ -922,6 +927,9 @@ _Static_assert(!TESS_BUS_CD || TESS_ATLAS_BANKS, "BUS C, D: their ids in the 8-t
 #if TESS_FLOURISH
 _Static_assert(TESS_ATLAS_BANKS && TX_FL_WHERE == 0xB2 && TX_FL_HEAT == 0xB4, "parameter ids are stored: never renumbered");
 enum { FL_DOUBLE, FL_DROP, FL_ECHO, FL_OCTAVE, FL_WHATS };   /* TX_FL_WHAT (saved: append only) */
+#endif
+#if TESS_KIT_FROM
+_Static_assert(TX_KIT_FROM == 0xB1, "parameter ids are stored: never renumbered");
 #endif
 #if TESS_GEN_FIT
 _Static_assert(TESS_FLOURISH && TX_GN_LANE == 0xB5 && TX_GN_RANGE == 0xB6, "parameter ids are stored: never renumbered");

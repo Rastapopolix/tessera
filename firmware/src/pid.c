@@ -71,6 +71,10 @@ static const char *const TX_N_FLWHERE[] = {"OFF", "BAR 2", "BAR 4", "BAR 8"};
 static const char *const TX_N_FLWHAT[] = {"DOUBLE", "DROP", "ECHO", "OCTAVE"};   /* (FL_*) */
 static const char *const TX_N_FLHEAT[] = {"1", "2", "3"};
 #endif
+#if TESS_KIT_FROM
+static const char *const TX_N_KFROM[] = {"OWN", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"};
+_Static_assert(sizeof TX_N_KFROM / sizeof TX_N_KFROM[0] == TESSERA_TRACKS + 1u, "KIT FROM: a name a track");
+#endif
 #if TESS_GEN_FIT
 static const char *const TX_N_GNLANE[] = {"ALL", "BD", "SD", "CP", "CH", "OH", "TM", "RS", "CB"};   /* (DV_* lanes) */
 static const char *const TX_N_GNRANGE[] = {"OFF", "1 OCT", "2 OCT", "3 OCT"};
@@ -389,6 +393,9 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_FL_WHERE] = PE("WHERE", TX_N_FLWHERE, 0),
     [TX_FL_WHAT] = PE("WHAT", TX_N_FLWHAT, 0),
     [TX_FL_HEAT] = PE("HEAT", TX_N_FLHEAT, 0),
+#endif
+#if TESS_KIT_FROM
+    [TX_KIT_FROM] = PE("FROM", TX_N_KFROM, 0),
 #endif
 #if TESS_GEN_FIT
     [TX_GN_LANE] = PE("LANE", TX_N_GNLANE, 0),
@@ -1291,6 +1298,12 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                   "each, Y picks one of five feels of the genre and X goes from its bare skeleton to "
                                   "its fullest, so the grid never leaves the genre. DUB, REGGAE and AFRO play the "
                                   "snare part on the rim, TECHNO, HOUSE and ELECTRO on the clap. GEN sheet."),
+#endif
+#if TESS_KIT_FROM                                   /* (an 8-track build's: tools/gen_help.py leaves it out) */
+    X_(TX_KIT_FROM, "KIT FROM", "On a DRUM track, another DRUM track's kit plays its hits: that track's sounds, samples, "
+                                "chokes, level and FX, so several generators can share one kit (a EUCLID on the "
+                                "kick, another on the hats). OWN: its own kit. A track that is not DRUM: its own. "
+                                "The track's mute, ENTRIES and velocity still act on its hits. SOUND sheet."),
 #endif
 #if TESS_FLOURISH                                   /* (an 8-track build's: tools/gen_help.py leaves them out) */
     X_(TX_FL_WHERE, "FLOURISH WHERE", "When the track plays its FLOURISH: on the last bar of every 2, 4 or 8 bars since "
