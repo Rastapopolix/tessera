@@ -373,16 +373,24 @@ The FM-1 has no KIT USER or KIT FROM: a project with them opens there and plays 
 **NOTES** (a STEP track) is a piano roll. All of it is mouse-first:
 
 - **Click a step** to put a note there, at the pitch under the mouse (in key when the track quantises). Click the same
-  step at another height for a **chord** (up to 4 notes); chord notes are drawn at their own pitch, so each can be picked.
+  step at another height, above its notes or lower down in its bar, for a **chord** (up to 4 notes); chord notes are
+  drawn at their own pitch, so each can be picked. A MONO voice keeps one note: a click replaces it.
+- **Double-click** a note for a **chord in key** on it: its 3rd and 5th in the track's scale. Double-click again to add
+  the 7th, and once more to go back to the one note. Double-click an empty step for a note and its triad at once.
 - **Drag up or down** on a note to re-pitch it (it steps over the chord's other notes); **Shift-drag** moves the whole chord.
-- **Paint:** drag across empty steps to draw a run of notes at the mouse's pitch. Start the drag on a note and it
-  **erases** the notes it crosses, ties included. One stroke is one undo step.
+- **Paint:** drag across empty steps to draw a run of notes at the mouse's pitch. Start the drag on a note or chord and
+  it paints **copies** of it onto the empty steps it crosses. One stroke is one undo step.
+- **Right-drag** across steps **erases** the notes it crosses, ties included; **right-drag** up or down on a note sets
+  its **velocity**, four to a detent (as Alt-drag).
 - **Alt-drag** across a note sets its **length** (it grows over empty steps only); **Alt-drag** up or down sets its
   **velocity**, four to a detent.
-- **Right-click** a note removes it (a chord's tick: that note). The wheel on a note moves it too.
-- **The drum grid** (a DRUM track's NOTES): click toggles a hit, right-click clears it, a drag across a lane paints or
-  erases hits (by where the drag starts), and dragging up or down on a hit, or the wheel, accents it. An accent is a
-  hit's only dynamics in the grid.
+- **Right-click** a note removes it (a chord's tick: that note); right-click **above** a step's notes clears the whole
+  step. The wheel on a note moves it too.
+- **While the mouse is over the steps** the rows stay put (a place is the same pitch click after click), and the line
+  under them says what a click there does: `STEP 3 +G5` adds G5, `STEP 3: E5` picks that note.
+- **The drum grid** (a DRUM track's NOTES): click toggles a hit, right-click clears it, a drag across a lane paints
+  hits, a right-drag erases them, and dragging up or down on a hit, or the wheel, accents it. An accent is a hit's only
+  dynamics in the grid.
 
 **CHORD tracks.** With PROG set to USER, each chord card on GEN is yours to edit with the mouse: drag a card, or use the
 wheel, to move that chord's root a scale degree; click the **+** card after the last to add one (up to 8); right-click a

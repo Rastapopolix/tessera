@@ -125,9 +125,14 @@ class GuiWin32 : public Gui
             g->panel.set_mods((wp & MK_CONTROL) != 0, (wp & MK_SHIFT) != 0, GetKeyState(VK_MENU) < 0);   // (Ctrl: type a value, Shift: fine)
             g->input(g->panel.down(x, y));
             return 0;
-        case WM_RBUTTONDOWN:   // a button or key latched
+        case WM_RBUTTONDOWN:   // a button or key latched (NOTES' steps: a right-drag, till the button is let go)
+            SetCapture(h);
             SetFocus(h);
             g->input(g->panel.latch(x, y));
+            return 0;
+        case WM_RBUTTONUP:
+            g->input(g->panel.right_up(x, y));
+            if (!(wp & MK_LBUTTON)) ReleaseCapture();
             return 0;
         case WM_MOUSEMOVE:
             g->panel.set_mods((wp & MK_CONTROL) != 0, (wp & MK_SHIFT) != 0, GetKeyState(VK_MENU) < 0);
