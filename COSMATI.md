@@ -427,6 +427,10 @@ explains sources and destinations. In Cosmati:
   at once and falls over about 150 ms, so a kick into the sidechain and SIDE onto a pad's LEVEL at a negative amount
   ducks the pad on every kick; onto CUTOFF, a vocal opens a filter. Nothing on the input: SIDE stays at 0. The FM-1
   opens such a project and leaves the SIDE mods out ([below](#sidechain)).
+- **HIT** (the very last source): a short gate on each hit in the sidechain input, a drum, a contact mic, a clap.
+  Onto a track's **CLOCK**, each hit steps the track's generator: tap a table and a TURING or ATLAS track plays along.
+  It ignores a steady hiss and a held note (one hit at its start), and hits closer than 40 ms count once. Older
+  Cosmati and the FM-1 open such a project without the HIT mods.
 - **MATRIX:** click a cell to open its mod, or **drag one cell onto another** to make a mod ([above](#drag-and-drop)).
 - **Live motion:** knob rings show the modulated value moving ([above](#values)); MATRIX cells move with their mods.
 - **MPE:** each note keeps its own pressure and slide. On MODS, **AT** is each note's pressure and **SLIDE** (the

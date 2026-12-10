@@ -2273,6 +2273,9 @@ static uint32_t xt_cord_out(const uint8_t *c)
 #if TESS_KICK_SRC
     if (c[0] == CS_KICK || c[0] == CS_BUILD) return 1;  /* (KICK, BUILD: codes the FM-1 doesn't know) */
 #endif
+#if TESS_HIT
+    if (c[0] == CS_HIT) return 1;                       /* (HIT: the FM-1 has no audio input) */
+#endif
     return (c[1] & 0x3Fu) >= PROJ_NTRK || c[3] >= PROJ_NTRK;
 }
 

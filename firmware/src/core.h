@@ -93,6 +93,11 @@ static int8_t fl_semi[NTRK];
 #ifndef TESS_SIDE
 #define TESS_SIDE ((CORE_TRACKS > 4 || TESS_TARGET == TESS_T_DAISY) && !TESSERA_MIDI_ONLY && TESS_MIDI_FX && TESS_LFORM)   /* (with PIECE: ui_cords.c) */
 #endif
+/* HIT (the same builds): a MODS source, a short gate on each hit in the audio input (cord.c cord_side_feed's onset
+ * detector): onto a track's CLOCK, a contact mic or a drum loop steps the track. Its cord code (CS_HIT 49) is new */
+#ifndef TESS_HIT
+#define TESS_HIT TESS_SIDE
+#endif
 /* CHORD MOVE BY NOTES (an 8-track build's): each of the chord's four notes moved by its own offset on the strikes MOVE
  * WHEN picks (tessera.c tess_chord_move), in semitones or scale degrees; saved in the record's TSP_CHOFS */
 #ifndef TESS_CH_CARDS

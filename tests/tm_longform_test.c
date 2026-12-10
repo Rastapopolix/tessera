@@ -107,15 +107,15 @@ static void where_test(void)                           /* SECTION, PHRASE, PIECE
     c.src = CS_XFADE;
     CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_XFADE, "  MODS' list: XFADE");
     c.src = CS_SECTION;
-    CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_SECTION && cu_src_of(&c) == CU_NSRC - 3u - TESS_SIDE - 2u * TESS_KICK_SRC, "  SECTION after it");
+    CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_SECTION && cu_src_of(&c) == CU_NSRC - 3u - TESS_SIDE - 2u * TESS_KICK_SRC - TESS_HIT, "  SECTION after it");
     c.src = CS_PIECE;
-    CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_PIECE && cu_src_of(&c) == CU_NSRC - 1u - TESS_SIDE - 2u * TESS_KICK_SRC, "  PIECE its last (before SIDE, KICK, BUILD)");
+    CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_PIECE && cu_src_of(&c) == CU_NSRC - 1u - TESS_SIDE - 2u * TESS_KICK_SRC - TESS_HIT, "  PIECE its last (before SIDE, KICK, BUILD, HIT)");
 #if TESS_SIDE
     {   /* SIDE (cord.c cord_side_feed): the input's level, quick up, ~150 ms down */
         static float buf[441];
         uint8_t raw[6] = {CS_SIDE, 0, CD_CUTOFF, 0, 50, 0};
         c.src = CS_SIDE;
-        CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_SIDE && cu_src_of(&c) == CU_NSRC - 1u - 2u * TESS_KICK_SRC, "  SIDE the list's last (before KICK, BUILD)");
+        CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_SIDE && cu_src_of(&c) == CU_NSRC - 1u - 2u * TESS_KICK_SRC - TESS_HIT, "  SIDE the list's last (before KICK, BUILD, HIT)");
         CHECK(!strcmp(cord_src_name(CS_SIDE), "SIDE") && CS_PROJECT(CS_SIDE), "  SIDE named, the project's");
         CHECK(xt_cord_out(raw), "  SIDE's cords kept from the FM-1's block");
         cord_side_feed(0, 0, 4410u, 44100u);

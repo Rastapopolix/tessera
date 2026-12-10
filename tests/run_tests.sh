@@ -827,6 +827,8 @@ if core && [ $TABLES = 1 ]; then
         cosmati_atlas_eucl_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Cosmati's SPRING FX and the dub sirens (the plugin's build): a bounded tail unlike REVERB's, a siren's LFO and FX" \
         cosmati_spring_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's MODS source HIT (the plugin's build): an edge for each hit in the audio input, none for hiss or a held note" \
+        cosmati_hit_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Tessera MIDI's timing: the send order, CC thinning, NUDGE, CLOCK NOTES, Song Position, the smoother clock in" \
         tm_timing_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
