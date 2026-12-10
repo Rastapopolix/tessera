@@ -2956,6 +2956,14 @@ static void ui_input(void)
             }
             ui.force = 1;
         } else
+#elif CORE_TRACKS > 4
+        if (ui.home) {                                  /* the other 8-track builds (Cosmati, the Daisy), on HOME
+                                                         * already: 1-4, 5-8 in turn (the selected track's twin), as
+                                                         * Tessera MIDI without its ALL (TRACKS shows the eight:
+                                                         * Theo 2026-12-10) */
+            track_select(song.sel ^ 4u);
+            ui.force = 1;
+        } else
 #endif
             go_home();
     }

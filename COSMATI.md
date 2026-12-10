@@ -152,7 +152,7 @@ piece). The bottom row is **the sound**, how it sounds, in signal-flow order: SO
 
 | Key | Section | Pages |
 |---|---|---|
-| 0 | **HOME** | the tracks |
+| 0 | **HOME** | the tracks (again on HOME: 1-4, 5-8 in turn) |
 | 1 | **SCALE** | SCALES, SCL, KEY, CHORD |
 | 2 | **GEN** | the generator, NOTES, ARP, PATTERN, MOTION |
 | 3 | **SHAPE** | EVOLVE, FORM, TWEAK, LENGTH, TIMING, ENERGY |
@@ -601,7 +601,7 @@ there such steps play every pass, chords play EVEN, and the rest is off.
 
 ## Working with tracks
 
-Cosmati has **eight tracks**; the FM-1-size window works on four at a time (the 1-4 / 5-8 switch, or Tab), EXPANDED shows all.
+Cosmati has **eight tracks**; the FM-1-size window works on four at a time (the 1-4 / 5-8 switch, Tab, or HOME pressed again on HOME, as in Tessera MIDI), EXPANDED shows all. The header shows which four: 1-4 or 5-8.
 TWEAK's FOLLOW and HOLD and TWEAK 2's TO and WITH can name any of the eight.
 
 **Copy, paste and move.** From MENU > TRACK, a track's right-click menu (on HOME's column or a TRACKS row), or the keys:
