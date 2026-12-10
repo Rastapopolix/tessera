@@ -39,7 +39,16 @@ enum { FX_OFF, FX_PHASER, FX_WIDTH, FX_FORMANT, FX_TAPE, FX_SPIT, FX_ECHO, FX_RO
 #if TESS_SPRING
        FX_SPRING,                 /* SPRING (8-track builds): REVERB's tank as a dub spring, its own dispersion chain */
 #endif
+#if TESS_PECHO
+       FX_PITCH, FX_REVERSE,      /* PITCH ECHO, REVERSE (8-track builds): ECHO's ring, each repeat shifted or backwards */
+#endif
        FX_COUNT };
+#if TESS_PECHO
+_Static_assert(FX_PITCH == 14 && FX_REVERSE == 15, "PITCH ECHO, REVERSE: types 14 and 15, saved in projects");
+#define FX_IS_PECHO(type) ((type)==FX_PITCH || (type)==FX_REVERSE)
+#else
+#define FX_IS_PECHO(type) 0
+#endif
 #if TESS_SPRING
 _Static_assert(FX_SPRING == 13, "FX_SPRING: type 13, saved in projects");
 #define FX_IS_TANK(type) ((type)==FX_REVERB || (type)==FX_SPRING)
@@ -51,7 +60,7 @@ _Static_assert(FX_SPRING == 13, "FX_SPRING: type 13, saved in projects");
 #else
 #define FX_IS_ECHO(type) ((type)==FX_ECHO)
 #endif
-#define FX_MEMORY(type) (((type)>=FX_ECHO && (type)<=FX_CHORUS) || FX_IS_ECHO(type) || FX_IS_TANK(type))   /* (the effects with a delay line,
+#define FX_MEMORY(type) (((type)>=FX_ECHO && (type)<=FX_CHORUS) || FX_IS_ECHO(type) || FX_IS_TANK(type) || FX_IS_PECHO(type))   /* (the effects with a delay line,
                                                                                        * resource RES_FX0..) */
 typedef struct { float b0,b1,b2,a1,a2,z1,z2; } fx_bq_t;
 typedef struct {
@@ -424,6 +433,78 @@ static __attribute__((noinline,section(".dsp_text"))) void fx_time(fx_state_t *r
     f->rev_input2=half;
 #endif
 }
+#if TESS_PECHO
+/* PITCH ECHO, REVERSE (Elta Solar's MAGIC cartridge's ideas): ECHO's ring at its TIME, as fx_time's ECHO.
+ * PITCH ECHO: each repeat through a two-tap pitch shifter (a line after the ring, PE_N; two taps half a window PE_W
+ * apart, each faded in and out by a triangle so the pair sums to 1) CHARACTER's -12..+12 semitones (25 zones) from
+ * the last, fed back at PE_FB: a chord climbs or falls away. 0 st: a plain echo, half a window later.
+ * REVERSE: the ring read backwards a TIME at a time (two readers half a TIME apart, triangle windows), TIME at most
+ * half the ring; CHARACTER the repeats, as ECHO's */
+#define PE_N 4096u                                      /* the shifter's line, after the ring */
+#define PE_W 2048                                       /* its window: 93 ms at FS/2 */
+#define PE_FB 19661                                     /* PITCH ECHO's feedback, Q15 0.6: some six repeats */
+static const uint32_t PE_RATIO[25] = {32768, 34716, 36781, 38968, 41285, 43740, 46341, 49097, 52016, 55109, 58386,
+                                      61858, 65536, 69433, 73562, 77936, 82570, 87480, 92682, 98193, 104032, 110218,
+                                      116772, 123715, 131072};   /* 2^(st/12), Q16 */
+static inline __attribute__((always_inline)) int32_t pe_tap(const int16_t *line,uint32_t w,int32_t d)
+{
+    uint32_t i=(uint32_t)d>>16,fr=((uint32_t)d>>8)&255u;
+    int32_t a=line[(w-i)&(PE_N-1u)],b=line[(w-i-1u)&(PE_N-1u)];
+    int32_t g=(int32_t)(i<(uint32_t)PE_W-i?i:(uint32_t)PE_W-i)*32;   /* (Q15: 1 at half the window) */
+    return ((a+(((b-a)*(int32_t)fr)>>8))*g)>>15;
+}
+static __attribute__((noinline,section(".dsp_text"))) void fx_pecho(fx_state_t *restrict f,int16_t *restrict mem,uint32_t n,int32_t target)
+{
+    int32_t mix=f->mix,want=f->rev_input,at=f->glide?f->glide:want;
+    uint32_t m=fx_ring(f)-1u,pitch=f->type==FX_PITCH;
+    int16_t *line=mem+m+1u;
+    int32_t feedback=pitch?PE_FB:f->character*220;
+    int32_t step=65536-(int32_t)PE_RATIO[(uint32_t)f->character*25u>>7];   /* (the shifter's delay, per sample, Q16) */
+#if TESS_FX_FULL
+    int32_t half=f->rev_input2;
+#endif
+    for(uint32_t i=0;i<n;i++){
+        int32_t mono=fx_div_pow2(fx_left[i]+fx_right[i],1);
+#if TESS_FX_FULL
+        if(f->decim){half=mono;}else{int32_t mm=mono;mono=fx_div_pow2(mono+half,1);half=mm;}
+#endif
+        if(!f->decim){
+            if(at!=want)at+=fx_limit(want-at,-64,64);
+            uint32_t back=(uint32_t)at>>8;
+            int32_t out;
+            if(pitch){
+                int32_t a=mem[(f->pos+m+1u-back)&m],b=mem[(f->pos+m-back)&m],d=(int32_t)f->age;
+                uint32_t w=f->comb[0];
+                line[w]=(int16_t)(a+(((b-a)*(at&255))>>8));
+                d+=step;
+                if(d<0)d+=PE_W<<16;else if(d>=PE_W<<16)d-=PE_W<<16;
+                f->age=(uint32_t)d;
+                out=pe_tap(line,w,d)+pe_tap(line,w,d<(PE_W<<15)?d+(PE_W<<15):d-(PE_W<<15));
+                f->comb[0]=(uint16_t)((w+1u)&(PE_N-1u));
+            }else{
+                uint32_t len=back<4u?4u:back,k,k2;
+                if(len>(m+1u)/2u-2u)len=(m+1u)/2u-2u;
+                k=f->phase%len;k2=(k+len/2u)%len;
+                int32_t ga=(int32_t)((k<len-k?k:len-k)*32768u/(len/2u)),gb=(int32_t)((k2<len-k2?k2:len-k2)*32768u/(len/2u));
+                out=(mem[(f->pos+m-2u*k)&m]*ga+mem[(f->pos+m-2u*k2)&m]*gb)>>15;
+                f->phase=k+1u;
+            }
+            f->echo=out;
+            mem[f->pos]=(int16_t)fx_limit(mono+fx_div_pow2(out*feedback,15),-32767,32767);
+            f->pos=(f->pos+1u)&m;
+            f->rev_prev_l=f->rev_l;f->rev_prev_r=f->rev_r;
+            f->rev_l=f->rev_r=f->echo;
+        }
+        int32_t l=f->rev_prev_l+fx_div_pow2((f->rev_l-f->rev_prev_l)*(f->decim+1),FX_TSH);
+        f->decim=(f->decim+1u)&(FX_TDEC-1u);
+        fx_return(target,0,f->mono,i,l,l,&mix);
+    }
+    f->mix=mix;f->glide=at;
+#if TESS_FX_FULL
+    f->rev_input2=half;
+#endif
+}
+#endif
 /* Full-band stereo chorus: two fractional taps, no feedback or filters.
  * 512 stereo int16 frames cost 2 KiB. The 5.8 ms centre and +/-2.9 ms
  * modulation fit comfortably in the ring. Sines/divides run once per block;
@@ -830,14 +911,18 @@ static void fx_slot_prepare(fx_plan_t *plan,uint32_t si,const int16_t *p)
         resource[RES_FX0+si].size=0;fx_zero(f);
         f->epoch=fx_epoch;f->type=(uint8_t)type;f->rng=(int32_t)(0x73a9825du+si*997u);
     }
-    f->rate=(int16_t)fx_limit(p[2],0,type==FX_ECHO?ECHO_TIME_MAX:127);f->character=(int16_t)fx_limit(p[3],0,127);
+    f->rate=(int16_t)fx_limit(p[2],0,type==FX_ECHO || FX_IS_PECHO(type)?ECHO_TIME_MAX:127);f->character=(int16_t)fx_limit(p[3],0,127);
 #if defined(MELODEE_FX_PROFILE) && MELODEE_FX_PROFILE && defined(FM1_IRQ_TARGET)
     if(profiling){f->rate=(fx_profile_control>>12u)&127u;f->character=(fx_profile_control>>19u)&127u;}
 #endif
-    if(FX_IS_ECHO(f->type))f->rev_input=fx_echo_want(f);   /* (the delay to glide to: fx_time runs from SRAM) */
+    if(FX_IS_ECHO(f->type) || FX_IS_PECHO(f->type))f->rev_input=fx_echo_want(f);   /* (the delay to glide to: fx_time runs from SRAM) */
     int16_t *mem=0;
     if(FX_MEMORY(f->type)){
-        uint32_t bytes=f->type==FX_CHORUS?FX_CHORUS_BYTES:f->type==FX_ROOM?2048u*FX_TS:FX_IS_TANK(f->type)?FX_REVERB_BYTES:fx_ring(f)*2u;
+        uint32_t bytes=f->type==FX_CHORUS?FX_CHORUS_BYTES:f->type==FX_ROOM?2048u*FX_TS:FX_IS_TANK(f->type)?FX_REVERB_BYTES:
+#if TESS_PECHO
+                     f->type==FX_PITCH?(fx_ring(f)+PE_N)*2u:
+#endif
+                     fx_ring(f)*2u;
         if(!f->failed && !resource[RES_FX0+si].size){
             void *(*volatile allocate)(uint32_t,uint32_t)=fx_memory;mem=allocate(RES_FX0+si,bytes);if(!mem)f->failed=1;
         }else if(resource[RES_FX0+si].size)mem=resource[RES_FX0+si].ptr;
@@ -871,7 +956,11 @@ static __attribute__((noinline,section(".audio_text"),aligned(16))) int fx_slot_
         int32_t drift[8];for(uint32_t k=0;k<8u;k++)drift[k]=fx_sine(f->phase*(k+1u)+k*0x23456789u)*f->character/1024*(int32_t)FX_KS;
         f->phase+=n*11380u;void (*volatile setup)(fx_state_t *)=fx_reverb_setup;setup(f);
         void (*volatile run)(fx_state_t *,int16_t *,uint32_t,const int32_t *,int32_t)=fx_reverb;run(f,mem,n,drift,target);
-    }else if(f->type>=FX_ECHO){void (*volatile run)(fx_state_t *,int16_t *,uint32_t,int32_t)=fx_time;run(f,mem,n,target);}
+    }
+#if TESS_PECHO
+    else if(FX_IS_PECHO(f->type)){void (*volatile run)(fx_state_t *,int16_t *,uint32_t,int32_t)=fx_pecho;run(f,mem,n,target);}
+#endif
+    else if(f->type>=FX_ECHO){void (*volatile run)(fx_state_t *,int16_t *,uint32_t,int32_t)=fx_time;run(f,mem,n,target);}
     else {
         if(f->type==FX_TAPE){void (*volatile design)(fx_state_t *,uint32_t)=fx_tape_design;design(f,n);}
         else {if(!fx_hw_status){void (*volatile probe)(void)=fx_probe;probe();}void (*volatile design)(fx_state_t *,uint32_t)=fx_design;design(f,n);}
