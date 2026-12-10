@@ -227,6 +227,18 @@ function fit() {
 }
 window.addEventListener("resize", fit);
 
+// MODE in the bar, as in TESSERA's menu (the mark, top left): FM-1, WIDE or TALL
+function showMode() { if (gui) $("mode").value = String(gui.gui_mode(-1)); }
+$("mode").addEventListener("change", (e) => {
+  if (!gui) return;
+  gui.gui_mode(Number(e.target.value));
+  guiFlush();
+  fit();
+  showMode();
+  e.target.blur();
+  canvas.focus();
+});
+
 let lastDraw = 0, lastW = 0, lastH = 0;
 function frame(t) {
   requestAnimationFrame(frame);
@@ -234,7 +246,7 @@ function frame(t) {
   lastDraw = t;
   const pw = gui.gui_panel_w();
   gui.gui_draw(pct);
-  if (gui.gui_panel_w() !== pw) fit();   // (MODE changed: FM-1, WIDE, TALL)
+  if (gui.gui_panel_w() !== pw) { fit(); showMode(); }   // (MODE changed: FM-1, WIDE, TALL)
   const w = gui.gui_out_w(), h = gui.gui_out_h();
   if (w !== lastW || h !== lastH) { canvas.width = lastW = w; canvas.height = lastH = h; fit(); }
   const px = new Uint8ClampedArray(gui.memory.buffer, gui.gui_pixels(), w * h * 4);
@@ -341,7 +353,9 @@ async function loadGui() {
     ex.gui_setting(n.length, v.length);
   }
   ex.gui_init();
+  guiFlush();
   fit();
+  showMode();
   requestAnimationFrame(frame);
 }
 

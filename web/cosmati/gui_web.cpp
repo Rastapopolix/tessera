@@ -53,6 +53,28 @@ std::string setting_get(const char *name)
     return it == settings.end() ? std::string() : it->second;
 }
 
+void tracks_want();
+
+/* a shell picked (TESSERA's menu): its ink, kept */
+void set_shell(int sh)
+{
+    panel->set_shell(sh);
+    send(wire::Out(wire::INK_NAME).str(Panel::shell_ink(sh)));
+    setting("shell", Panel::shell_id(sh));
+    setting("ink", "");
+    tracks_want();
+}
+
+/* MODE (TESSERA's menu or the page's MODE): FM-1, WIDE or TALL, kept. Only TESSERA's own shells are EXPANDED, so WIDE
+ * or TALL from an FM-1 shell goes back to TESSERA's NIGHT */
+void set_mode(int m)
+{
+    if (m != Panel::MODE_FM1 && !Panel::shell_native(panel->shell())) set_shell(0);
+    panel->set_tall(m == Panel::MODE_TALL);
+    panel->set_expanded(m != Panel::MODE_FM1);
+    setting("mode", m == Panel::MODE_TALL ? "tall" : m == Panel::MODE_WIDE ? "wide" : "fm1");
+}
+
 void tracks_want()
 {
     bool want = panel->expanded();
@@ -75,14 +97,7 @@ void asks()
     }
     if (int k = panel->take_keys_request(); k >= 0) panel->set_keys(k == 1), setting("keys", k == 1 ? "1" : "0");
     if (int h = panel->take_hover_request(); h >= 0) panel->set_hover_help(h == 1), setting("hover_help", h == 1 ? "1" : "0");
-    if (int sh = panel->take_shell_request(); sh >= 0)
-    {
-        panel->set_shell(sh);
-        send(Out(INK_NAME).str(Panel::shell_ink(sh)));
-        setting("shell", Panel::shell_id(sh));
-        setting("ink", "");
-        tracks_want();
-    }
+    if (int sh = panel->take_shell_request(); sh >= 0) set_shell(sh);
     if (int ik = panel->take_ink_request(); ik >= 0) send(Out(INK).i32(ik));
     switch (int req = panel->take_file_request())
     {
@@ -148,12 +163,7 @@ void asks()
     Panel::TrackRequest t = panel->take_track_request();
     if (t.what != Panel::TR_NONE) send(Out(TRACK).i32(t.what).i32(t.track));
     // MODE and SIZE: the mode kept; the size is the page's (it fits the browser's window)
-    if (int m = panel->take_mode_request(); m >= 0)
-    {
-        panel->set_tall(m == Panel::MODE_TALL);
-        panel->set_expanded(m != Panel::MODE_FM1);
-        setting("mode", m == Panel::MODE_TALL ? "tall" : m == Panel::MODE_WIDE ? "wide" : "fm1");
-    }
+    if (int m = panel->take_mode_request(); m >= 0) set_mode(m);
     if (panel->take_size_request() > 0) panel->note("THE SIZE FOLLOWS THE BROWSER'S WINDOW");
     panel->set_size_pct(pct);
     tracks_want();
@@ -283,6 +293,7 @@ EXPORT void gui_init()
     panel->set_web(true);
     panel->set_tracks((int)ntracks);
     std::string m = setting_get("mode");
+    if (m.empty()) m = "wide";   // (a first visit: WIDE, the FM-1 screen and the 8 tracks)
     panel->set_tall(m == "tall");
     panel->set_expanded(m == "tall" || m == "wide");
     // the shell's ink, then the ink last shown
@@ -291,6 +302,13 @@ EXPORT void gui_init()
     send(o);
     if (!setting_get("ink").empty()) send(wire::Out(wire::INK_NAME).str(setting_get("ink")));
     tracks_want();
+}
+
+/* MODE from the page's bar: m Panel::MODE_FM1, MODE_WIDE or MODE_TALL (-1: none); the mode shown now */
+EXPORT int gui_mode(int m)
+{
+    if (m >= Panel::MODE_FM1 && m <= Panel::MODE_TALL) set_mode(m);
+    return panel->expanded() ? panel->mode_now() : (int)Panel::MODE_FM1;
 }
 
 /* the panel's size at 1:1 (FM-1, WIDE or TALL), for the page to fit the canvas */
