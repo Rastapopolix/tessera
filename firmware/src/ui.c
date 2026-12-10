@@ -475,7 +475,11 @@ static uint32_t seqm_get(uint32_t tr)
 static const uint8_t SEQM_ORDER[] = {0, 1, 1 + TESS_ENG_CHORD, 1 + TESS_ENG_TURING, 1 + TESS_ENG_EUCLID,
                                      1 + TESS_ENG_MARKOV, 1 + TESS_ENG_MORPH, 1 + TESS_ENG_GRIDS, 1 + TESS_ENG_BOUNCE,
                                      1 + TESS_ENG_AWAKE, 1 + TESS_ENG_POLY, 1 + TESS_ENG_QUAD, 1 + TESS_ENG_CONSTEL,
-                                     1 + TESS_ENG_SERIES, 1 + TESS_ENG_ANSWER};
+                                     1 + TESS_ENG_SERIES,
+#if TESS_CELLS
+                                     1 + TESS_ENG_CELLS,
+#endif
+                                     1 + TESS_ENG_ANSWER};
 _Static_assert(sizeof SEQM_ORDER == TESS_ENG_COUNT + 1u, "SEQM_ORDER: every MODE once");
 static uint32_t seqm_pos(uint32_t m)                    /* a MODE value's place on the knob */
 {

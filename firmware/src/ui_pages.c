@@ -836,6 +836,10 @@ static void pv_picture(void)
             }
             else if (m == TESS_ENG_CONSTEL) pp = tessera_constel(tr)->col ^ (int32_t)tessera_constel(tr)->ship << 16;
             else if (m == TESS_ENG_SERIES) pp = tessera_series(tr)->n;
+#if TESS_CELLS
+            else if (m == TESS_ENG_CELLS) pp = tessera_cells(tr)->pos ^ (int32_t)tessera_cells(tr)->row << 8 ^
+                                               (int32_t)tessera_cells(tr)->gen << 24;
+#endif
             else if (m == TESS_ENG_CHORD) pp = tessera_chord(tr)->n ^ (int32_t)tessera_chord_pcs() << 16;
             else if (m == TESS_ENG_ANSWER) pp = (int32_t)tessera_sig(tr);
             else if (m == TESS_ENG_POLY) pp = tessera_poly(tr)->pos ^ (int32_t)(tessera_poly(tr)->tick % 720u) << 4;

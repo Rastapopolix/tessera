@@ -1571,6 +1571,15 @@ static void draw_columns_(void)
                 if (g->loop) fmt_int(v3, g->loop);
                 else str_cpy(v3, "OFF", sizeof v3);
                 draw_column(3, "LOOP", v3, "", VAL(3u), (int32_t)g->loop * 1000 / GEN_SR_LOOP, ICON_AUTO);
+#if TESS_CELLS
+            } else if (m == TESS_ENG_CELLS) {                   /* RULE (Wolfram's number), DENS, SPAN */
+                const gen_cells_t *g = tessera_cells(tr);
+                col_mode(TESS_ENG_CELLS);
+                col_int(1, PID_NONE, "RULE", (int32_t)GEN_CL_RULE[g->rule % GEN_CL_RULES], "",
+                        (int32_t)(g->rule % GEN_CL_RULES) * 1000 / (GEN_CL_RULES - 1));
+                col_pct(2, PID_NONE, "DENS", g->dens, 1);
+                col_int(3, PID_NONE, "SPAN", (int32_t)g->span, "OCT", ((int32_t)g->span - 1) * 500);
+#endif
             } else if (m == TESS_ENG_CHORD) {
                 const gen_chord_t *g = tessera_chord(tr);
                 col_mode(TESS_ENG_CHORD);

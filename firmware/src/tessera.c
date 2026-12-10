@@ -58,6 +58,9 @@ static void tess_seed_apply(uint32_t tr)
     gen_quad_fill(&tessera.quad[tr], sd);
     gen_constel_fill(&tessera.constel[tr], sd);
     gen_series_fill(&tessera.series[tr], sd);
+#if TESS_CELLS
+    gen_cells_fill(&tessera.cells[tr], sd);
+#endif
     gen_chord_fill(&tessera.chord[tr], sd);
     gen_bounce_serve(&tessera.bounce[tr], sd);
 }
@@ -250,6 +253,13 @@ void tessera_init(void)
         tessera.constel[i].len = 16;                    /* (the whole loop; FILL OFF) */
         gen_constel_start(&tessera.constel[i]);
         tessera.series[i].intv = 1;                     /* 11. Series: from its start, a degree a unit, on and on */
+#if TESS_CELLS
+        tessera.cells[i].rule = TESS_CL_RULE0;          /* 14. Cells: RULE 110, 30 % sown, two octaves (Anemoia's) */
+        tessera.cells[i].dens = GEN_CL_DENS;
+        tessera.cells[i].span = TESS_CL_SPAN0;
+        gen_cells_fill(&tessera.cells[i], 0u);
+        gen_cells_start(&tessera.cells[i]);
+#endif
         tessera.chord[i].bars = 1;                      /* 12. Chord: POP, a chord a bar, held; USER POP's chords */
         tess_chord_user_pop(&tessera.chord[i]);
         gen_bounce_serve(&tessera.bounce[i], 0u);
@@ -417,6 +427,11 @@ static void tess_realign(uint32_t tr)
     tessera.qcol_cnt[tr] = 0;                                /* (column tr's: PLAY on all tracks restarts them all) */
     gen_constel_start(&tessera.constel[tr]);
     gen_series_start(&tessera.series[tr]);
+#if TESS_CELLS
+    if (!song.playing) gen_cells_start(&tessera.cells[tr]);   /* (stopped: from the first row; playing, the row lives
+                                                         * on, from its first cell: EVOLVE's flips heard) */
+    else tessera.cells[tr].pos = 0, tessera.cells[tr].run = 0;
+#endif
     tessera.morph[tr].step_idx = (uint8_t)((tessera.morph[tr].step_idx & 0xF0u) | 0x0Fu);  /* engine pre-increments */
 }
 
@@ -510,6 +525,9 @@ void tessera_mutate(uint32_t tr)
     case TESS_ENG_QUAD:   tess_quad_mutate(tr, amt); break;
     case TESS_ENG_CONSTEL: gen_constel_mutate(&tessera.constel[tr], amt, &tessera.rnd[tr]); break;
     case TESS_ENG_SERIES: gen_series_mutate(&tessera.series[tr], amt, &tessera.rnd[tr]); break;
+#if TESS_CELLS
+    case TESS_ENG_CELLS:  gen_cells_mutate(&tessera.cells[tr], amt, &tessera.rnd[tr]); break;
+#endif
     case TESS_ENG_CHORD:  gen_chord_mutate(&tessera.chord[tr], amt, &tessera.rnd[tr]); break;
     }
     tessera.evolve[tr].flash = 4;
@@ -634,6 +652,9 @@ static void tess_gen_save(uint32_t tr, gen_sec_t *gs, uint8_t *aw)
     case TESS_ENG_QUAD:   gen_quad_save(&tessera.quad[tr], &g); break;
     case TESS_ENG_CONSTEL: gen_constel_save(&tessera.constel[tr], &g); break;
     case TESS_ENG_SERIES: gen_series_save(&tessera.series[tr], &g); break;
+#if TESS_CELLS
+    case TESS_ENG_CELLS:  gen_cells_save(&tessera.cells[tr], &g); break;
+#endif
     case TESS_ENG_CHORD:  gen_chord_save(&tessera.chord[tr], &g); break;
     }
     *gs = g;
@@ -667,6 +688,9 @@ static void tess_gv_pull(uint32_t tr, uint32_t amt)
     TESS_GV_PULL(TESS_ENG_BOUNCE, bounce)
     TESS_GV_PULL(TESS_ENG_POLY, poly)
     TESS_GV_PULL(TESS_ENG_SERIES, series)
+#if TESS_CELLS
+    TESS_GV_PULL(TESS_ENG_CELLS, cells)
+#endif
     TESS_GV_PULL(TESS_ENG_CHORD, chord)
     case TESS_ENG_AWAKE: {
         gen_awake_t h = tessera.awake[tr];
@@ -737,6 +761,12 @@ static void tess_load_sec(uint32_t tr)
     case TESS_ENG_QUAD:   gen_quad_load(&tessera.quad[tr], &g); break;
     case TESS_ENG_CONSTEL: gen_constel_load(&tessera.constel[tr], &g); break;
     case TESS_ENG_SERIES: gen_series_load(&tessera.series[tr], &g); break;
+#if TESS_CELLS
+    case TESS_ENG_CELLS:                                     /* (a section begins from its first row) */
+        gen_cells_load(&tessera.cells[tr], &g);
+        gen_cells_start(&tessera.cells[tr]);
+        break;
+#endif
     case TESS_ENG_CHORD:                                     /* (a section begins its progression from the top) */
         gen_chord_load(&tessera.chord[tr], &g);
         gen_chord_start(&tessera.chord[tr]);
@@ -1901,6 +1931,11 @@ static void tess_clock_step_body(track_t *t, uint32_t tr)
     case TESS_ENG_SERIES:
         gen_series_tick(&tessera.series[tr], &out);
         break;
+#if TESS_CELLS
+    case TESS_ENG_CELLS:
+        gen_cells_tick(&tessera.cells[tr], &out, &tessera.rnd[tr]);
+        break;
+#endif
     case TESS_ENG_ANSWER:
         answer_tick(t, tr, &clk, &out);
         break;
@@ -2266,6 +2301,25 @@ static void tess_knob_body(uint32_t k, int32_t s)
             v = (int32_t)g->loop + d;
             g->loop = (uint8_t)(v < 0 ? 0 : v > (int32_t)GEN_SR_LOOP ? (int32_t)GEN_SR_LOOP : v);
         }
+#if TESS_CELLS
+    } else if (mode == TESS_ENG_CELLS) {                     /* RULE, DENS, SPAN; RULE or DENS: sown anew from the seed */
+        tessera_cells_t *g = &tessera.cells[tr];
+        int32_t d = s > 0 ? 1 : -1, v;
+        if (k == 1u) {
+            v = (int32_t)g->rule + d;
+            g->rule = (uint8_t)(v < 0 ? 0 : v > (int32_t)GEN_CL_RULES - 1 ? (int32_t)GEN_CL_RULES - 1 : v);
+        } else if (k == 2u) {
+            v = (int32_t)g->dens + s;
+            g->dens = (uint8_t)(v < 1 ? 1 : v > 100 ? 100 : v);
+        } else if (k == 3u) {
+            v = (int32_t)g->span + d;
+            g->span = (uint8_t)(v < 1 ? 1 : v > 3 ? 3 : v);
+        }
+        if (k == 1u || k == 2u) {
+            gen_cells_fill(g, tessera.seed[tr]);
+            gen_cells_start(g);
+        }
+#endif
     } else if (mode == TESS_ENG_CHORD) {                     /* PROG, BARS, HIT: a setting a click */
         const tessera_chord_t *c = &tessera.chord[tr];
         int32_t d = s > 0 ? 1 : -1;
@@ -2595,6 +2649,12 @@ uint32_t tessera_sig(uint32_t tr)
     case TESS_ENG_SERIES: { const tessera_series_t *a = &tessera.series[tr];
         h = (h ^ (a->start | a->intv << 8 | a->loop << 16) ^ (uint32_t)a->n << 7) * 16777619u;
         break; }
+#if TESS_CELLS
+    case TESS_ENG_CELLS: { const tessera_cells_t *a = &tessera.cells[tr];
+        h = (h ^ (a->rule | a->dens << 4 | a->span << 12 | (uint32_t)a->pos << 16 | (uint32_t)a->lit << 24)) * 16777619u;
+        h = (h ^ (a->row | (uint32_t)a->row0 << 16) ^ (uint32_t)a->gen << 3) * 16777619u;
+        break; }
+#endif
     case TESS_ENG_CHORD: { const tessera_chord_t *a = &tessera.chord[tr];
         h = (h ^ (a->prog | a->bars << 4 | a->hit << 8 | a->rot << 12 | (uint32_t)a->deg << 16 | (uint32_t)a->idx << 20 |
                   (uint32_t)(a->oct + 2) << 24)) *
@@ -2883,6 +2943,34 @@ static uint8_t *tess_put_v9(uint8_t *o, const tessera_series_t *s)
     *o++ = 0; *o++ = 0; *o++ = 0; *o++ = 0;
     return o;
 }
+#if TESS_CELLS
+/* CELLS (Tessera MIDI's) in the 4 bytes the old CELLS had (version 9's part, written 0 by other builds): bit 7 the
+ * mark (the track plays CELLS: its MODE byte says TURING, so older firmware plays TURING), RULE + 1 (0: the default)
+ * | SPAN << 4 (0: the default); DENS (0: the default); the first row, 16 bits (0: the seed's) */
+#define TESS_CL_MARK 0x80u
+static void tess_put_cells(uint8_t *o, uint32_t tr)
+{
+    const tessera_cells_t *c = &tessera.cells[tr];
+    o[0] = (uint8_t)((tessera.mode[tr] == TESS_ENG_CELLS ? TESS_CL_MARK : 0u) | (c->rule + 1u) | (c->span & 3u) << 4);
+    o[1] = c->dens;
+    tess_put16(o + 2, c->row0);
+}
+static int tess_cells_ok(const uint8_t *b) { return (b[0] & 15u) <= GEN_CL_RULES && !(b[0] & 0x40u) && b[1] <= 100u; }
+static void tess_get_cells(const uint8_t *b, uint32_t tr)
+{
+    tessera_cells_t *c = &tessera.cells[tr];
+    c->rule = (uint8_t)((b[0] & 15u) ? (b[0] & 15u) - 1u : TESS_CL_RULE0);
+    c->span = (uint8_t)((b[0] >> 4 & 3u) ? b[0] >> 4 & 3u : TESS_CL_SPAN0);
+    c->dens = (uint8_t)(b[1] ? b[1] : GEN_CL_DENS);
+    c->row0 = (uint16_t)tess_get16(b + 2);
+    if (!c->row0) gen_cells_fill(c, tessera.seed[tr]);
+    if (b[0] & TESS_CL_MARK && tessera.mode[tr] == TESS_ENG_TURING) tessera.mode[tr] = TESS_ENG_CELLS;
+    gen_cells_start(c);
+}
+#define TESS_PK_MODE(m) ((m) == TESS_ENG_CELLS ? TESS_ENG_TURING : (m))
+#else
+#define TESS_PK_MODE(m) (m)
+#endif
 /* version 10's part (after version 9's 127 bytes): Quad's RANGE, and the grid's column of the track's number (MOVE,
  * EVERY << 2). From version 10 Quad's LINK (version 6's part) is a mask of tracks, not one track */
 static uint8_t *tess_put_v10(uint8_t *o, const tessera_quad_t *q, uint8_t col)
@@ -2986,7 +3074,7 @@ static uint8_t *tess_pack_track(uint8_t *o, uint32_t tr)
     const tessera_markov_t *mk = &tessera.markov[tr];
     const tessera_morph_t *mo = &tessera.morph[tr];
     const tessera_evolve_t *ev = &tessera.evolve[tr];
-    *o++ = tessera.mode[tr];
+    *o++ = (uint8_t)TESS_PK_MODE(tessera.mode[tr]);
     o = tess_put16(o, tu->reg); *o++ = tu->len; *o++ = tu->prob; *o++ = tu->oct_span;
     *o++ = eu->steps; *o++ = eu->pulses; *o++ = eu->rot; *o++ = eu->pitch_seed;
     *o++ = mk->tension; *o++ = mk->density; *o++ = mk->oct_span;
@@ -3009,6 +3097,9 @@ static uint8_t *tess_pack_track(uint8_t *o, uint32_t tr)
     *o++ = tessera.nl_mode[tr]; *o++ = tessera.nl_len[tr]; *o++ = tessera.nl_keys[tr];
     o = tess_put_v8(o, &tessera.constel[tr]);
     o = tess_put_v9(o, &tessera.series[tr]);
+#if TESS_CELLS
+    tess_put_cells(o - 4, tr);
+#endif
 #if CORE_TRACKS > 4
     o = tess_put_v10(o, &tessera.quad[tr], tr < 4u ? tessera.qcol[tr] : 3u << 2);   /* (column tr: 4 of them) */
 #else
@@ -3124,6 +3215,9 @@ static int tess_pk_track(const uint8_t *in, uint32_t tr, int apply)
     for (i = 0; i < 8u; i++)
         if (an2[1 + i] > 127u || an2[9 + i] > 127u || an2[17 + i] > TESS_AN_AT_MAX || an2[25 + i] > 15u) return 0;
     if (an3[0] >= TESS_AN_MODES || an3[1] < 1u || an3[1] > TESS_AN_TIME_MAX || an3[2] > 100u) return 0;
+#if TESS_CELLS
+    if (!tess_cells_ok(sc + 3)) return 0;
+#endif
     if (!apply) return 1;
 
     tessera.mode[tr] = (uint8_t)mode;
@@ -3180,6 +3274,9 @@ static int tess_pk_track(const uint8_t *in, uint32_t tr, int apply)
     gen_constel_start(&tessera.constel[tr]);
     tessera.series[tr].start = sc[0]; tessera.series[tr].intv = sc[1]; tessera.series[tr].loop = sc[2];
     gen_series_start(&tessera.series[tr]);
+#if TESS_CELLS
+    tess_get_cells(sc + 3, tr);                          /* (after the seed: a row of 0 is the seed's) */
+#endif
     tessera.chord[tr].prog = ch[0]; tessera.chord[tr].bars = ch[1] & 3u; tessera.chord[tr].hit = (uint8_t)((ch[1] >> 2) & 3u);
     tessera.chord[tr].oct = (int8_t)((ch[1] >> 4) >= 6u ? (int32_t)(ch[1] >> 4) - 8 : (int32_t)(ch[1] >> 4));
     tessera.chord[tr].rot = ch[2];
@@ -3302,6 +3399,7 @@ static void tess_v11_track(const uint8_t *in, uint8_t *out)
     gen_chord_fill(&c, tess_get16(in + TESS_PK_TRACK_V1));
     memcpy(out, in, TESS_PK_TRACK_V11);
     if (out[0] == TESS_ENG_RETIRED_CELLS) out[0] = TESS_ENG_TURING;
+    memset(out + TESS_PK_TRACK_V8 + 3u, 0, 4);           /* (the old CELLS' bytes: never read since; 0 for the new) */
     tess_put_v12(out + TESS_PK_TRACK_V11, &c);
 }
 
@@ -4367,6 +4465,9 @@ const gen_poly_t *tessera_poly(uint32_t tr) { return &tessera.poly[tr % TESSERA_
 const gen_quad_t *tessera_quad(uint32_t tr) { return &tessera.quad[tr % TESSERA_TRACKS]; }
 const gen_constel_t *tessera_constel(uint32_t tr) { return &tessera.constel[tr % TESSERA_TRACKS]; }
 const gen_series_t *tessera_series(uint32_t tr) { return &tessera.series[tr % TESSERA_TRACKS]; }
+#if TESS_CELLS
+const gen_cells_t *tessera_cells(uint32_t tr) { return &tessera.cells[tr % TESSERA_TRACKS]; }
+#endif
 const gen_chord_t *tessera_chord(uint32_t tr) { return &tessera.chord[tr % TESSERA_TRACKS]; }
 const tessera_answer_t *tessera_answer(uint32_t tr) { return &tessera.answer[tr % TESSERA_TRACKS]; }
 void tessera_awake_select(uint32_t tr, uint32_t step)

@@ -115,7 +115,11 @@ static void t2_level(uint32_t k, char *a)               /* dB, or OFF */
 
 /* the GEN mode, four letters (pid.c TX_N_MODE's order, tessera.h TESS_ENG_*): what plays the track, at a glance */
 static const char T2_MODE[TESS_ENG_COUNT][5] = {"STEP", "TURN", "EUCL", "MRKV", "MRPH", "ATLS", "BNCE", "AWKE",
-                                                "POLY", "QUAD", "CNST", "SERS", "CHRD", "ANSR"};
+                                                "POLY", "QUAD", "CNST", "SERS", "CHRD", "ANSR",
+#if TESS_CELLS
+                                                "CELL",
+#endif
+};
 static uint32_t t2_meter(uint32_t k);
 static uint8_t t2_hot[NTRK];                            /* a note's flash: draws left (voice.c t2_note) */
 

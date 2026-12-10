@@ -33,8 +33,15 @@ enum {
     TESS_ENG_SERIES,      /* Nørgård's infinity series (norns' nørgård) */
     TESS_ENG_CHORD,       /* the chord pad: a progression's chords in the track's scale (QNT CHRD: the others follow) */
     TESS_ENG_ANSWER,      /* the keys' phrase answered with fading variations and echoes (after Zen-1; answer.c) */
+#if GEN_CELLS
+    TESS_ENG_CELLS,       /* Tessera MIDI's: a row of cells living by a rule, a generation each time round (after
+                           * Anemoia's TREE). Never saved as itself: TURING and a mark (tessera.c tess_put_v9) */
+#endif
     TESS_ENG_COUNT
 };
+#define TESS_CELLS GEN_CELLS
+#define TESS_CL_RULE0 6u                                 /* CELLS' RULE by default: 110 (Anemoia's) */
+#define TESS_CL_SPAN0 2u                                 /* .. its SPAN: two octaves */
 /* CELLS (an elementary automaton, cut 2026-10-20 as too like the others) had 12 in blocks up to version 11: such a
  * track loads as TURING (tess_v11_track); CHORD has 12 from version 12 */
 #define TESS_ENG_RETIRED_CELLS 12u
@@ -51,6 +58,9 @@ typedef gen_poly_t   tessera_poly_t;
 typedef gen_quad_t   tessera_quad_t;
 typedef gen_constel_t tessera_constel_t;
 typedef gen_series_t tessera_series_t;
+#if TESS_CELLS
+typedef gen_cells_t tessera_cells_t;
+#endif
 typedef gen_chord_t  tessera_chord_t;
 
 /* ANSWER (answer.c): the notes played on the track's keys (up to 16) are its phrase; it answers it, after a gap, with
@@ -309,6 +319,9 @@ typedef struct {
     uint8_t          qcol_sel;                /* the column OCT- held on GEN edits, 0..3 (the page's, not saved) */
     tessera_constel_t constel[TESSERA_TRACKS];
     tessera_series_t series[TESSERA_TRACKS];
+#if TESS_CELLS
+    tessera_cells_t  cells[TESSERA_TRACKS];
+#endif
     tessera_chord_t  chord[TESSERA_TRACKS];
     tessera_answer_t answer[TESSERA_TRACKS];
     uint16_t         chord_pc[TESSERA_TRACKS]; /* CHORD: the pitch classes of the chord it plays (bit 0 C), 0 none yet
@@ -1132,6 +1145,9 @@ uint32_t tess_strum_detent(uint32_t ms);                   /* the detent at or b
 void tessera_strum_knob(int32_t s);                        /* OCT- held on GEN in CHORD, KNOB 2: STRUM a detent */
 void tessera_chord_oct_knob(int32_t s);                    /* OCT- held on GEN in CHORD, KNOB 4: OCT */
 const gen_series_t *tessera_series(uint32_t tr);
+#if TESS_CELLS
+const gen_cells_t *tessera_cells(uint32_t tr);
+#endif
 const tessera_answer_t *tessera_answer(uint32_t tr);
 void tessera_answer_hear(track_t *t, uint32_t note, uint32_t vel);   /* a key / MIDI note on the track, on its step */
 void tessera_answer_hear_at(track_t *t, uint32_t note, uint32_t vel, uint32_t late);   /* seq.c: late, played past
