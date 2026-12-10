@@ -528,9 +528,9 @@ int main(int argc, char **argv)
         // INK: the swatches; one picked asks once and shuts the menu
         q.down(100, 25);
         q.up(100, 25);
-        q.down(80, 46 + 10 + 34 + 17);   // INK
-        q.up(80, 46 + 10 + 34 + 17);
-        const int ix = 344 + 18 + 3 * 44 + 16, iy = 46 + 10 + 34 - 10 + 18 + 44 + 16;   // (ink 8: LILAC)
+        q.down(80, 46 + 10 + 30 + 15);   // INK
+        q.up(80, 46 + 10 + 30 + 15);
+        const int ix = 344 + 18 + 3 * 44 + 16, iy = 46 + 10 + 30 - 10 + 18 + 44 + 16;   // (ink 8: LILAC)
         q.move(ix, iy);
         q.draw(px.data(), v);
         if (!out.empty()) ppm(out + "/12_tessera_inks.ppm", px);
@@ -556,8 +556,8 @@ int main(int argc, char **argv)
             if (mos >= 0)
             {
                 q.down(100, 25), q.up(100, 25);
-                q.down(80, 46 + 10 + 34 + 17), q.up(80, 46 + 10 + 34 + 17);   // INK
-                const int mx2 = 344 + 18 + mos % 5 * 44 + 16, my2 = 46 + 10 + 34 - 10 + 18 + mos / 5 * 44 + 16;
+                q.down(80, 46 + 10 + 30 + 15), q.up(80, 46 + 10 + 30 + 15);   // INK
+                const int mx2 = 344 + 18 + mos % 5 * 44 + 16, my2 = 46 + 10 + 30 - 10 + 18 + mos / 5 * 44 + 16;
                 q.down(mx2, my2), q.up(mx2, my2);
                 q.take_ink_request();
                 q.down(100, 25), q.up(100, 25);   // (the menu again: INK's row)
@@ -589,16 +589,16 @@ int main(int argc, char **argv)
         CHECK(q.take_size_request() == -1, "no size asked for yet");
         q.down(100, 25), q.up(100, 25);
         CHECK(q.menu_shown(), "the menu again");
-        q.down(300, 200), q.up(300, 200);   // (SIZE's row, its right end: 200)
+        q.down(300, 180), q.up(300, 180);   // (SIZE's row, its right end: 200)
         CHECK(q.take_size_request() == 200 && !q.menu_shown(), "SIZE 200 picked from the menu");
         q.set_size_pct(200);
         q.down(100, 25), q.up(100, 25);
         q.draw(px.data(), v);
         if (!out.empty()) ppm(out + "/14_tessera_size.ppm", px);   // (the menu: SIZE 200 lit)
-        q.down(247, 200), q.up(247, 200);
+        q.down(247, 180), q.up(247, 180);
         CHECK(q.take_size_request() == 150, "SIZE 150 picked from the menu");
         q.down(100, 25), q.up(100, 25);
-        q.down(300, 200), q.up(300, 200);
+        q.down(300, 180), q.up(300, 180);
         CHECK(q.take_size_request() == -1, "SIZE 200 again: nothing to ask (it is 200 already)");
         {   // a frame dragged to 117 %: the row shows 117 lit, left of the presets; 75 picked from it
             q.set_size_pct(117);
@@ -611,10 +611,10 @@ int main(int argc, char **argv)
                 if (pct == 117 && x117 < 0) x117 = x;
             }
             CHECK(x75 > 0 && x117 > 0 && x117 < x75, "SIZE's row: 75 and, left of it, 117 (%d, %d)", x75, x117);
-            q.down(x117, 200), q.up(x117, 200);
+            q.down(x117, 180), q.up(x117, 180);
             CHECK(q.take_size_request() == -1 && !q.menu_shown(), "117 (the size now): nothing to ask");
             q.down(100, 25), q.up(100, 25);
-            q.down(x75, 200), q.up(x75, 200);
+            q.down(x75, 180), q.up(x75, 180);
             CHECK(q.take_size_request() == 75, "SIZE 75 picked from the menu");
             q.set_size_pct(200);
         }
@@ -715,7 +715,7 @@ int main(int argc, char **argv)
         CHECK(q.take_fm1_request() == -1, "FM-1 USB: nothing asked yet");
         q.down(100, 20);   // (the mark: the menu)
         q.up(100, 20);
-        int y = 46 + 10 + 4 * 32 + 2 * 18 + 17;   // (panel.cpp row_y(ROW_FM1): the row's middle)
+        int y = 46 + 10 + 4 * 30 + 2 * 18 + 15;   // (panel.cpp row_y(ROW_FM1): the row's middle)
         q.down(310, y);   // ON (the right one)
         q.up(310, y);
         CHECK(q.take_fm1_request() == 1 && q.take_fm1_request() == -1, "the menu's ON asks once");
@@ -732,7 +732,7 @@ int main(int argc, char **argv)
         CHECK(q.take_fm1_request() == 1, "another Tessera has it: a click asks to take it");
         CHECK(q.menu_shown(), "the menu stays open");
         // KEYS: the computer keyboard Tessera's (ON, the default) or the DAW's (OFF)
-        int ky = 46 + 10 + 5 * 32 + 2 * 18 + 22 + 17;   // (panel.cpp row_y(ROW_KEYS): the row's middle)
+        int ky = 46 + 10 + 5 * 30 + 2 * 18 + 22 + 15;   // (panel.cpp row_y(ROW_KEYS): the row's middle)
         CHECK(q.keys_on() && q.take_keys_request() == -1, "KEYS on to start, nothing asked");
         q.down(254, ky);   // OFF
         q.up(254, ky);
@@ -743,7 +743,7 @@ int main(int argc, char **argv)
         CHECK(q.keys_on() && q.take_keys_request() == 1, "KEYS ON asks for on");
         CHECK(q.key(0x2C, true) && (q.input.keys & 1u) && q.key(0x2C, false), "KEYS ON: Z plays again");
         // HOVER HELP: OFF to start; ON asks once
-        int hy = ky + 32;   // (row_y(ROW_HOVER)'s middle)
+        int hy = ky + 30;   // (row_y(ROW_HOVER)'s middle)
         CHECK(!q.hover_help() && q.take_hover_request() == -1, "HOVER HELP off to start, nothing asked");
         q.down(310, hy);   // ON
         q.up(310, hy);
@@ -751,13 +751,39 @@ int main(int argc, char **argv)
         q.down(254, hy);   // OFF
         q.up(254, hy);
         CHECK(!q.hover_help() && q.take_hover_request() == 0, "HOVER HELP OFF asks for off");
+        // KNOBS: MID to start (a detent every 4 px); FAST and SLOW asked once each
+        int ny = hy + 30;   // (row_y(ROW_KNOBS)'s middle; KEYBED, under it, is online Cosmati's only)
+        CHECK(q.knob_speed() == Panel::KNOB_MID && q.take_knob_request() == -1, "KNOBS MID to start, nothing asked");
+        q.down(310, ny), q.up(310, ny);
+        CHECK(q.knob_speed() == Panel::KNOB_FAST && q.take_knob_request() == Panel::KNOB_FAST, "KNOBS FAST picked");
+        q.down(170, ny), q.up(170, ny);
+        CHECK(q.knob_speed() == Panel::KNOB_SLOW && q.take_knob_request() == Panel::KNOB_SLOW, "KNOBS SLOW picked");
+        q.set_knob_speed(Panel::KNOB_MID);
+        {   // KEYBED in online Cosmati's menu: SHORT asked; the panel 96 px shorter, OCT- inside the keybed
+            Panel w;
+            w.set_inks(inks);
+            w.set_web(true);
+            w.down(100, 25), w.up(100, 25);
+            const int by = 46 + 10 + 2 * 18 + 6 * 30 + 15;   // (row_y(ROW_KEYBED)'s middle, web: six rows over it)
+            w.down(300, by), w.up(300, by);
+            CHECK(w.take_keybed_request() == 1, "KEYBED SHORT asked (web)");
+            Panel::keys_short = true;
+            w.relayout();
+            CHECK(w.height() == Panel::H - Panel::KEYS_CUT, "KEYBED SHORT: the panel %d high", w.height());
+            std::vector<uint32_t> sp(Panel::W_MAX * Panel::H_MAX);
+            w.draw(sp.data(), v);
+            Panel::keys_short = false;
+            w.relayout();
+            CHECK(w.height() == Panel::H, "KEYBED FULL again");
+            w.set_web(false);   // (the menu's layout is one for every panel)
+        }
         // OUTPUTS: STEREO to start; MONO asks once (the ports change from the DAW's next load)
         // TRACK: its list (copy, paste, paste the sound, move up, down), each a request for the selected track; the
         // keys (Ctrl+C ..) the same; T1 can't move up
-        int ty = 46 + 10 + 9 * 32 + 2 * 18 + 22 + 17;   // (row_y(ROW_TRACK)'s middle)
+        int ty = 46 + 10 + 10 * 30 + 2 * 18 + 22 + 15;   // (row_y(ROW_TRACK)'s middle)
         CHECK(q.take_track_request().what == Panel::TR_NONE, "TRACK: nothing asked to start");
         q.down(100, ty), q.up(100, ty);   // (the row: its list)
-        int ly0 = ty - 18 - 10 + 10;      // (the list's first row's top)
+        int ly0 = ty - 16 - 10 + 10;      // (the list's first row's top)
         q.down(400, ly0 + 15), q.up(400, ly0 + 15);
         Panel::TrackRequest tr = q.take_track_request();
         CHECK(tr.what == Panel::TR_COPY && !q.menu_shown(), "TRACK > COPY asked (%d), the menu shut", tr.what);
@@ -775,7 +801,7 @@ int main(int argc, char **argv)
               "Ctrl+V, Alt+Down, Ctrl+C: their requests");
         CHECK(!q.shortcut('X'), "Ctrl+X: not Cosmati's");
         q.down(100, 25), q.up(100, 25);
-        int oy = 46 + 10 + 10 * 32 + 2 * 18 + 22 + 17;   // (row_y(ROW_OUTS)'s middle)
+        int oy = 46 + 10 + 11 * 30 + 2 * 18 + 22 + 15;   // (row_y(ROW_OUTS)'s middle)
         CHECK(q.take_outs_request() == -1, "OUTPUTS: nothing asked to start");
         q.down(200, oy);   // MONO
         q.up(200, oy);
@@ -784,7 +810,7 @@ int main(int argc, char **argv)
         q.up(300, oy);
         CHECK(q.take_outs_request() == 0, "OUTPUTS STEREO asks for stereo");
         // CLOCK: OFF to start; PULSE and MIDI each on and off, OFF both off (MIDI greyed, still picked, in a DAW)
-        int cy = oy + 32;   // (row_y(ROW_CLOCK)'s middle)
+        int cy = oy + 30;   // (row_y(ROW_CLOCK)'s middle)
         CHECK(q.take_clock_request() == -1 && q.clock_bits() == 0, "CLOCK: OFF, nothing asked to start");
         q.down(300, cy);   // PULSE
         q.up(300, cy);
@@ -802,7 +828,7 @@ int main(int argc, char **argv)
         q.up(170, cy);
         CHECK(q.take_clock_request() == 0 && q.clock_bits() == 0, "CLOCK OFF: both off");
         // SAMPLES (samples 2c): EMBED on and off (asked each time, the menu open), FOLDER... the folder picker
-        int smy = cy + 32;   // (row_y(ROW_SAMPLES)'s middle)
+        int smy = cy + 30;   // (row_y(ROW_SAMPLES)'s middle)
         CHECK(q.embed_on() && q.take_embed_request() == -1, "SAMPLES: EMBED on, nothing asked to start");
         q.down(185, smy), q.up(185, smy);
         CHECK(!q.embed_on() && q.take_embed_request() == 0 && q.take_embed_request() == -1 && q.menu_shown(),
@@ -813,13 +839,13 @@ int main(int argc, char **argv)
         CHECK(q.take_file_request() == Panel::FILE_FOLDER && !q.menu_shown(), "FOLDER... asks FILE_FOLDER, the menu shut");
         q.down(100, 25), q.up(100, 25);   // (the menu again, for MANUAL)
         // MANUAL: a click asks the window to open the Cosmati manual's page, and shuts the menu
-        int my = 46 + 10 + 13 * 32 + 3 * 18 + 22 + 17;   // (row_y(ROW_MANUAL)'s middle)
+        int my = 46 + 10 + 14 * 30 + 3 * 18 + 22 + 15;   // (row_y(ROW_MANUAL)'s middle)
         q.down(100, my), q.up(100, my);
         CHECK(q.take_file_request() == Panel::FILE_MANUAL && !q.menu_shown(), "MANUAL asks FILE_MANUAL, the menu shut");
         CHECK(std::string(Panel::manual_url()).find("/cosmati/") != std::string::npos, "the manual's page is /cosmati/");
         q.down(100, 25), q.up(100, 25);   // (the menu again, for LISTEN)
         // LISTEN: < OFF >, the channel whose notes steer (listen.h)
-        int ly = 46 + 10 + 7 * 32 + 2 * 18 + 22 + 17;   // (row_y(ROW_LISTEN)'s middle)
+        int ly = 46 + 10 + 8 * 30 + 2 * 18 + 22 + 15;   // (row_y(ROW_LISTEN)'s middle)
         auto lclick = [&](int x) { q.down(x, ly), q.up(x, ly); return q.take_listen_request(); };
         CHECK(q.listen() == 0 && q.take_listen_request() == -1, "LISTEN OFF to start, nothing asked");
         CHECK(lclick(198) == -1, "< at OFF: nothing");
@@ -830,7 +856,7 @@ int main(int argc, char **argv)
         q.set_listen(16);
         CHECK(lclick(306) == -1 && q.listen() == 16, "> at 16: nothing");
         // SPLIT, the row under: 48 to start, < and > an octave, 12..108
-        int sy = ly + 32;   // (row_y(ROW_SPLIT)'s middle)
+        int sy = ly + 30;   // (row_y(ROW_SPLIT)'s middle)
         auto sclick = [&](int x) { q.down(x, sy), q.up(x, sy); return q.take_split_request(); };
         CHECK(q.split() == 48 && q.take_split_request() == -1, "SPLIT 48 to start, nothing asked");
         CHECK(sclick(198) == 36 && sclick(306) == 48 && sclick(306) == 60, "< 36, > 48, > 60");
@@ -1204,7 +1230,7 @@ int main(int argc, char **argv)
             z.up(mx, my - 24);
             int turned = 0;
             for (auto &a : z.input.zones) turned += a.action == TESS_ZA_TURN ? a.n : 0;
-            CHECK(turned == 3, "a drag up 24 px on %s: three detents (%d)", m.name, turned);
+            CHECK(turned == 6, "a drag up 24 px on %s: six detents, KNOBS MID (%d)", m.name, turned);
             run(z, 0.3);
             tess_core_view(&v);
             z.draw(px.data(), v);
@@ -1692,14 +1718,14 @@ int main(int argc, char **argv)
         e.set_size_pct(150);
         CHECK(e.width() == Panel::W, "FM-1 mode first (%d)", e.width());
         e.down(100, 25), e.up(100, 25);   // the menu; MODE's WIDE (TALL at the right, then WIDE, FM-1)
-        e.down(250, 164), e.up(250, 164);
+        e.down(250, 150), e.up(250, 150);
         CHECK(e.take_mode_request() == Panel::MODE_WIDE && e.expanded() && !e.tall() && e.width() == Panel::W_EXPANDED &&
                   e.height() == Panel::H,
               "MODE WIDE picked: the panel 1500 wide (%d)", e.width());
         CHECK(!e.menu_shown(), "the menu shuts on a pick");
         e.set_size_pct(100);
         e.down(100, 25), e.up(100, 25);   // SIZE: 150 at most
-        e.down(300, 200), e.up(300, 200);
+        e.down(300, 180), e.up(300, 180);
         CHECK(e.take_size_request() == 150, "EXPANDED's SIZE: 150 at the right");
         CHECK(Panel::size_fit(200, true) == 150 && Panel::size_fit(125, true) == 125 && Panel::size_fit(117, false) == 117 &&
                   Panel::size_fit(40, false) == Panel::PCT_MIN && Panel::size_fit(250, false) == 200,
@@ -1963,7 +1989,7 @@ int main(int argc, char **argv)
         // F6: MODE TALL, EXPANDED for a squarer monitor: the top as WIDE's left part, KNOB 1..4 + A / MORPH / B and the
         // sections in a band under the screens, the keys shorter under that
         e.down(100, 25), e.up(100, 25);
-        e.down(300, 164), e.up(300, 164);
+        e.down(300, 150), e.up(300, 150);
         CHECK(e.take_mode_request() == Panel::MODE_TALL && e.expanded() && e.tall() && e.width() == Panel::W_TALL &&
                   e.height() == Panel::H_TALL,
               "MODE TALL picked: %d x %d", e.width(), e.height());
@@ -2009,7 +2035,7 @@ int main(int argc, char **argv)
         Panel::SnapRequest tr = e.take_snap_request();
         CHECK(tr.what == Panel::SNAP_CLICK && tr.slot == 0, "TALL: a click on A asks for A (%d %d)", tr.what, tr.slot);
         e.down(100, 25), e.up(100, 25);   // back to WIDE
-        e.down(250, 164), e.up(250, 164);
+        e.down(250, 150), e.up(250, 150);
         CHECK(e.take_mode_request() == Panel::MODE_WIDE && !e.tall() && e.width() == Panel::W_EXPANDED, "WIDE again");
     }
 

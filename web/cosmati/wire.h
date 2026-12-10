@@ -36,6 +36,7 @@ enum : uint8_t
     SESSION_LOAD,    // bytes: the page's last project (browser storage)
     SLOTS_LOAD,      // 4 x bytes: slots A..D (browser storage)
     MIDI_CLIP,       // stamp: MIDI's clip, as a .mid -> P_FILE
+    GROUND,          // i: the screen's ground, 1 LIGHT (TESSERA's DAY skin), 0 DARK
     // the core -> the panel
     R_VIEW = 100,    // tess_view_t
     R_TRACKS,        // tess_tracks_t

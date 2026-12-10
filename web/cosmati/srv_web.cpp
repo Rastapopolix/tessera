@@ -518,6 +518,9 @@ void handle(wire::In &in)
     case MIDI_CLIP:
         export_midi(in.str());
         break;
+    case GROUND:
+        core->ground(in.i32() ? 1 : 0);
+        break;
     case NEW:
         core->project_new();
         toast("A NEW PROJECT");
