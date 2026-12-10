@@ -142,7 +142,9 @@ enum { TESS_ZONE_KNOB = 1, TESS_ZONE_ROW, TESS_ZONE_KEY, TESS_ZONE_TRACK, TESS_Z
  * pitch, in key when the track quantises, over its chord's other notes; TURN_CHORD n: the whole chord, its shape kept;
  * WHEEL n: the note under the mouse n rows. As the keys: STOP TO EDIT while a chain plays or the track records. A DRUM
  * track's NOTES (row bit 14): the grid's lanes, a hit for a note: CLICK toggles it, HELP clears it, TURN or WHEEL n on a
- * hit accents it (+) or not (-). Its drags: TESS_ZA_PAINT .. TESS_ZA_DROP, below */
+ * hit accents it (+) or not (-). Its drags: TESS_ZA_PAINT .. TESS_ZA_DROP, below. DOUBLE (a double-click): a chord in key
+ * on the note there (its 3rd and 5th in the scale; again, its 7th; a full chord: that note alone again; the grid: the
+ * hit toggled). HELP above a step's notes: the whole step cleared. HOVER n (TESS_ZA_HOVER, below) */
 enum { TESS_ZONE_ROLL = 15 };
 /* OP: FM6's algorithm chart, an operator's box (row: the operator, 0..5 for OP 1..6). CLICK: that operator picked (as
  * SELECT on its pages); DOUBLE: its pages opened, the one last used there */
@@ -190,11 +192,12 @@ enum { TESS_ZA_TURN, TESS_ZA_CLICK, TESS_ZA_DOUBLE, TESS_ZA_WHEEL, TESS_ZA_HELP,
 enum { TESS_ZA_GRAB = 6, TESS_ZA_TURN_CHORD };   /* (ROLL's: above) */
 enum { TESS_ZA_TURN_FINE = 8 };   /* TURN n a detent at a time, never sped up (Shift held: fine steps) */
 enum { TESS_ZA_RANDOM = 9 };      /* the zone's parameter (tess_core_zone_param) set to a value at random in its range */
-/* ROLL's drags (x, y the mouse's place now): PAINT, a drag across the steps from where it was pressed: each step crossed
- * gets a note at the mouse's pitch if the press was off a note, else loses its note (a DRUM track's grid: the pressed
- * lane's hits, on or off); LENGTH n (Alt and a drag across): the pressed note n steps longer, - shorter; VELOCITY n (Alt
- * and a drag up or down): its velocity 4 a detent (the grid: TURN on a hit, + accented, - not); DROP: the mouse let go
- * after a drag, the drag's edits one undo step (any zone, or none) */
+/* ROLL's drags (x, y the mouse's place now): PAINT n, a drag across the steps from where it was pressed: each empty step
+ * crossed gets a note at the mouse's pitch if the press was off a note, else a copy of the pressed step's note or chord;
+ * n < 0 (a right-drag across) each step crossed loses its note instead (a DRUM track's grid: the pressed lane's hits, on,
+ * or off with n < 0); LENGTH n (Alt and a drag across): the pressed note n steps longer, - shorter; VELOCITY n (Alt
+ * or a right-drag up or down): its velocity 4 a detent (the grid: TURN on a hit, + accented, - not); DROP: the mouse let
+ * go after a drag, the drag's edits one undo step (any zone, or none) */
 enum { TESS_ZA_PAINT = 10, TESS_ZA_LENGTH, TESS_ZA_VELOCITY, TESS_ZA_DROP };
 /* SOUND (tess_core_tracks_do, on a TRACKS row's TRACK zone): a sound of the browser (SAVE > PRESETS) dragged there and
  * let go, n its SOUND cell's place (the cell's row, low byte: rows from the sound shown); that track loads it, as a pick
@@ -221,6 +224,10 @@ const char *tess_core_dub_form(uint32_t n);   /* dub FORM n's name (TESS_ZA_DUB'
  * out in that letter, or back in (entries.c; an ATLAS track's KICK SNARE HAT PART 4, a drum track's 8 lanes). The
  * cell's zone has vrole its parts' count (0 none) and role those out, a bit each (as a uint8_t) */
 enum { TESS_ZA_PART = 20 };
+/* HOVER (NOTES' roll, TESS_HAS_POINTER): n 1 the mouse rests at x, y (screen pixels) over the steps, 0 it left them (a
+ * front end sends 0 when the mouse leaves the zone, or the zone goes). While over them the roll's rows stay put (a place
+ * the same pitch click after click) and the foot says what a click there does ("STEP 3 +G5") */
+enum { TESS_ZA_HOVER = 21 };
 /* that cell's drum parts (row: a TESS_ZONE_EGRID zone's): how many (0: not a drum or ATLAS track, a head, 4 tracks),
  * the first max ones' names into names[] and whether each is out there into out[] (1 out); either may be NULL */
 uint32_t tess_core_egrid_parts(int32_t row, const char **names, uint8_t *out, uint32_t max);

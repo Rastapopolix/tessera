@@ -715,6 +715,11 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
             zq_put(ZQ_MAP, (uint32_t)z->role * 16u + (uint32_t)z->row, 1);
         return;
     }
+    if (z && z->kind == TESS_ZONE_ROLL && action == TESS_ZA_HOVER) {   /* (the mouse over NOTES' roll, or gone: let go
+                                                       * even when the roll is no longer on the screen) */
+        if (!(z->row & 0x4000) || n <= 0) roll_do(ROLL_HOVER, z->x, z->y, (z->row & 0x4000) ? 0 : n);
+        return;
+    }
     if (!z || !zone_live(z))
         return;
     if (z->kind == TESS_ZONE_ROLL) {                  /* NOTES' steps: the note at the mouse's place (ui_roll.c); a
@@ -724,6 +729,8 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
                       TESS_ZA_TURN_CHORD ? ROLL_MOVE_ALL : action == TESS_ZA_PAINT ? ROLL_PAINT : action ==
                       TESS_ZA_LENGTH ? ROLL_LEN : action == TESS_ZA_VELOCITY ? ROLL_VEL : 0u;
         int lanes = (z->row & 0x4000) != 0;
+        if (action == TESS_ZA_DOUBLE)                 /* (a double-click: a chord in key; the grid's hit toggled) */
+            op = lanes ? ROLL_ADD : ROLL_CHORD;
         if (action == TESS_ZA_WHEEL) {
             if (lanes) lane_do(ROLL_GRAB, z->x, z->y, 0);
             else roll_do(ROLL_GRAB, z->x, z->y, 0);
