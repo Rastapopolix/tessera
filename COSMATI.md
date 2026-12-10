@@ -29,12 +29,15 @@ and it points to the [FM-1 manual](MANUAL.md) for what each page and generator d
 
 - [Making a piece](#making-a-piece)
 - [The sounds](#the-sounds)
+- [Your own drum samples](#your-own-drum-samples)
 - [Notes, steps and chords](#notes-steps-and-chords)
 - [Modulation](#modulation)
 
 **The whole song:** the long form, the mix, tracks, and trying things out.
 
 - [The long form: PIECE, ENTRIES and the song](#the-long-form-piece-entries-and-the-song)
+- [Dub tools](#dub-tools)
+- [From Tessera MIDI](#from-tessera-midi)
 - [Mixing and performing](#mixing-and-performing)
 - [Working with tracks](#working-with-tracks)
 - [Trying things: dice, locks, A / B and MORPH](#trying-things-dice-locks-a--b-and-morph)
@@ -100,6 +103,7 @@ reaching everything the mouse can touch. It comes in two layouts:
 | **LISTEN** and **SPLIT** | A MIDI channel whose notes steer Cosmati ([below](#a-midi-keyboard-that-steers-the-piece-listen)). |
 | **TRACK** | The selected track's COPY, PASTE ONTO, PASTE SOUND ONTO, MOVE UP and MOVE DOWN. |
 | **OUTPUTS** | Track outputs as STEREO or MONO pairs ([below](#track-outputs-and-midi-out)). |
+| **SAMPLES** | **EMBED** the drum samples' audio in the DAW project, and the sample **FOLDER...** ([Your own drum samples](#your-own-drum-samples)). |
 | **ABOUT** | The plugin's version. |
 
 Esc or a click outside closes it. These are your settings, not the project's: Cosmati remembers the skin, ink, mode and
@@ -115,6 +119,11 @@ and **B** (TALL: under KNOB 1-4), then the DAY / NIGHT switch. The **MIDI** lamp
 **The line under the screen** shows the page you are on and, for a few seconds, **toasts**: short notes about things
 that happened, such as `LOADED STILL TIDE`, `PASTED T2 ONTO T6`, `CLIP SAVED: <name>`, `DICE: 3 VALUES`,
 `SONG PUT BACK BY THE DAW`, `LISTEN: <style>` or `COPIED <value>`.
+
+**The pattern row** (TESSERA's shell, the same line when no toast is showing): the selected track (**T1**), its pattern
+(**P3**, or **P3>4** while P4 waits for the bar), then **|<** (P1), **<**, **>**, **>|** (P8) and **PLAY** (a square while
+playing). The arrows change the track's pattern as its pattern keys do: at once when stopped, at the next bar when
+playing; the playing pattern again undoes a waiting change. While a CHAIN runs they say STOP TO SWITCH.
 
 **Under the keys:** **OPEN**, **SAVE**, **MIDI** (the clip button), PLAY, REC and the 1-4 / 5-8 switch (FM-1 mode only;
 EXPANDED shows all eight tracks). **OCT+** over **OCT-** at the left of the keys moves them up or down by an octave, up to
@@ -235,6 +244,8 @@ Hover over something you can use and it gets a thin outline, with its name and v
   goes as a `.mid` file onto a DAW track or a folder (Windows and macOS; on Linux a drag saves it as a click does). A
   plain click saves it in Documents/Tessera/MIDI. The clip is the notes played since PLAY while playing, or the first bars
   rendered when stopped.
+- **Samples onto a drum track:** drop WAV or AIFF files, or a folder, on the window
+  ([Your own drum samples](#your-own-drum-samples)).
 
 ### The sound browser
 
@@ -310,6 +321,36 @@ the subtractive and sampled ones, drums and ORACLE, are the manual's [Sounds](MA
 - **Right-click a track** for MUTATE, which nudges its sound a little ([Trying things](#trying-things-dice-locks-a--b-and-morph)).
 - **FM6's** STORE page is the last of its EDIT pages, after VOICE.
 - The **ENV** and filter pages are drawn so the picture is the control ([Pictures are handles](#lists-sheets-and-pictures)).
+
+## Your own drum samples
+
+A DRUM track's **KIT** has a fourth choice after 808, 909 and SID: **USER**, eight pads, one on each lane (KICK, SNARE,
+CLAP, HAT C, HAT O, TOM, RIM, BELL). The grid, accents, ATLAS and its genre banks, FLOURISH, mutes and the MIDI drum
+notes all play them. A pad with no sample (EMPTY) plays the 808's lane, so a half-filled kit still grooves.
+
+- **Load samples by dropping them** on the window (WAV or AIFF):
+  - **one file on a lane** of the GRID page: that lane's pad;
+  - **one file anywhere else** (the screen, or a TRACKS row in EXPANDED): that track, on the lane its file name names
+    (kick, snare, hat ..), else KICK;
+  - **several files or a folder:** a kit, each file to the lane its name names (kick/bd, snare/sd, clap/cp, closed/chh,
+    open/ohh, tom, rim/rs/stick, bell/cb/perc). A track that wasn't DRUM becomes DRUM with KIT USER.
+- **A pad's card:** right-click a lane's name (left of the cells) on the GRID: TUNE (-24 to +24), LEVEL, DECAY (END at
+  127), START (into the sample), VELOCITY (how much the hit's velocity sets the level), CHOKE (OFF, A or B: a hit cuts its
+  group's other pads; the hats start in A) and REVERSE. OK sets them, CANCEL drops them. The title names the sample,
+  EMPTY, or MISSING with the file it wants.
+- **UNDO SAMPLES** at the end of the track's right-click menu puts its sound and pads back as before the last drop (one
+  step; a track paste or move clears it).
+- **Saved with the project:** each pad's settings and where its file is. Opening a project finds the files again: the
+  path itself, then the **sample folder** (Documents/Cosmati/Samples unless you pick another), then a file of the same
+  name and size anywhere in it. A toast says how many loaded or which are missing.
+- **In the DAW project** the pads' audio is kept too (up to 32 MB; over that, the paths only), so a song opens complete
+  on another computer.
+- **SAVE** also copies the samples into a folder beside the project, `MYSONG.samples`, so the two can be zipped and sent;
+  OPEN looks there as well.
+- **SAMPLES** in the menu: **EMBED** (keep the audio in the DAW project, on by default) and **FOLDER...** (the sample folder).
+- **FIND MISSING...** at the end of a track's right-click menu, when its pads' files weren't found: pick a folder to look in.
+
+The FM-1 has no KIT USER: a project with one opens there and plays the 909.
 
 ## Notes, steps and chords
 
@@ -411,6 +452,31 @@ explains sources and destinations. In Cosmati:
   as it did before. The grid is saved in the project (in a part the FM-1 skips: it opens there with plain ENTRIES).
 - **PERF:** four MACROs; click a MACRO's row to open or make its mod ([above](#lists-sheets-and-pictures)).
 
+## Dub tools
+
+Moves from dub, for any style. They are Cosmati's and the Daisy's (and Tessera MIDI's for the ENTRIES ones); the FM-1
+opens such a project and plays it without them.
+
+- **FLOURISH** (hold OK on TIMING for its sheet): a move at the end of every 2, 4 or 8 bars (**WHERE**). **WHAT**:
+  **DOUBLE** (each note twice; drums roll), **DROP** (silent), **ECHO** (the notes thrown into the echo) or **OCTAVE** (an
+  octave down for a bass, up for the rest; drums roll). **HEAT** 1 is the bar's last step, 2 its last two, 3 harder. It
+  fires every time, so the piece replays the same from PLAY.
+- **The skank chops:** a CHORD track's **HIT** has two more values: **DOUBLE**, a stab on each "and" and the 16th after
+  it, and **BUBBLE**, an organ bubble on every 16th but the beat's. At 8 steps a bar both play OFFBEAT.
+- **FOLLOW RHYTHM KICK** (TWEAK): the track plays only on the steps where an ATLAS source's kick played, so a bass locks
+  to the kick drum.
+- **Part mutes per FORM letter:** right-click an ATLAS or drum track's cell in the ENTRIES grid for AUTO and each part
+  (KICK, SNARE, HAT, PART 4, or a drum track's eight lanes), "(OUT)" when out there. A click takes a part out of that
+  letter or back in: kick and snare out in B leaves the hat alone.
+- **THROW ON EXITS** (right-click a letter's head in the ENTRIES grid, or ENTRIES' sheet): when ENTRIES cuts a track out
+  on a phrase line, its last hit goes into the echo and rings on after the cut.
+- **MOVES** (GLO, after ENTRIES): takes tracks out for single bars inside a phrase, per FORM letter: a 2-bar fake-out,
+  the bass out the bar before the return. Each track is a row with the phrase's bars across; click a row to pick the
+  track and a bar to take it out or back in. **MOVES** (how many bars, 0-100), **STYLE** (DUB, TECHNO, HOUSE, HIP-HOP,
+  DNB) and **DRAW** (turn right to draw them from the seeds, left to undo) write them for you by each track's role. An
+  ANCHOR is never cut, and every bar keeps something playing.
+- **SPRING** and the dub sirens: see [Spring and the dub sirens](#spring-and-the-dub-sirens).
+
 ## From Tessera MIDI
 
 These came over from Tessera MIDI, the FM-1's sequencer-only firmware, and work the same in Cosmati and on the Daisy.
@@ -439,6 +505,22 @@ These came over from Tessera MIDI, the FM-1's sequencer-only firmware, and work 
 - **EUCL lanes on ATLAS:** on an ATLAS track, a drum lane with EUCL (SEQ > LANE) plays its Euclidean hits on top of the
   groove.
 - **LANDSCAPE** stays alive while stopped: the lantern flickers, stars twinkle, the reflections ripple.
+- **Chords:** up to six notes, with 9TH, 11TH, 13TH, MIN9, DIM, AUG, M7B5 and 6/9; VOIC adds DROP2 and DROP3; **CHRD
+  USER** plays the track's CHORD USER chords from the keys, one per scale degree. On STEPS, OCT- held sets each step's
+  own chord type and inversion.
+- **The arp:** more MODEs (SHUF, CONV, DIVG, THUMB, PINKY), OCT up to 8, **FAST** past 1/32 (10 to 60 notes a second),
+  **ARP+** (OCT MODE, RESTART, FROM another track, LEN) and **ARP SEQ** (up to 16 steps of offsets, rests, ratchets,
+  accents and gates).
+- **Drum lanes** (SEQ > LANE and LANE+, a DRUM track): each lane its own **LEN**, **DIV**, **EUCL** and **ROT**, **CHANCE**,
+  **RATCH** and **COND**. All 0 plays the grid as before.
+- **EXT, a track that only sends MIDI:** the last engine in the list. It makes no sound; its notes go out on the track's
+  MIDI OUT channel for a DAW instrument or a hardware synth. GENERATE keeps an EXT track EXT. Its EDIT pages are Tessera
+  MIDI's note FX and routing: **ECHO**, **FEEL** (strum, fixed velocity, humanise), **VELOCITY**, **PITCH** (double, fold
+  into a range), **TIMING** (nudge later, strum curve), **CHANNELS** (spread over channels), **SPLIT**, **VEL LAYER**,
+  **PROGRAM**, **PROG ABC** (a program per FORM letter) and **MODULAR** (accent and slide CCs, gate shape). Older Cosmati
+  betas and the FM-1 can't open a project with an EXT track.
+- **SCENES** (a page on every track): a crossfader between two mixes, A and B. A scene holds every track's LEVEL, PAN
+  and sends, and the four MACROs; **XFADE** moves them all, and is a mod source too.
 
 PRE, RANDOM, the planet, CHORD RHYTHM and SCENES FOLLOW are saved in parts older firmware and the FM-1 Synth skip:
 there such steps play every pass, chords play EVEN, and the rest is off.
@@ -467,6 +549,9 @@ there such steps play every pass, chords play EVEN, and the rest is off.
 - **TRACKS rows** (EXPANDED): each has a level meter at its left edge, and its role name flashes when a note starts.
   Click a row to select; double-click to open its EDIT page. **M** mutes (with MENU > MUTES on BAR or PHRASE it blinks
   until the mute happens); **S** solos and stays soloed until clicked again; the wheel on a level turns it. A solo isn't saved.
+  Each row also shows its **GEN mode** (STEP dim, or TURN, EUCL, MRKV, ATLS, CHRD ..) and an **L**: LOCK, which keeps
+  DICE and MUTATE away from the whole track (saved with the locks). **M**, **S** and **L** over the rows turn that one on
+  for all eight tracks, or off when all are on already.
 - **Track names** (EXPANDED): double-click a row's name (the role and engine's place, left of the MODE) to name the
   track: the FM-1's screen opens NAME, type up to 8 characters (letters, digits, space, - . _ / # +) and press Enter.
   An empty name means unnamed. The name shows on the row in place of the role and engine, and on HOME. Names are
@@ -490,6 +575,12 @@ TWEAK's FOLLOW and HOLD and TWEAK 2's TO and WITH can name any of the eight.
 
 The copy is shared by every Cosmati in the DAW, so a track copied in one pastes into another. Each paste or move is one
 DAW undo step ("PASTE TRACK", "PASTE SOUND", "MOVE TRACK"), and a toast says what happened.
+
+**A track's right-click menu** (HOME's column or a TRACKS row) has SOUNDS..., the copy, paste and move rows, MUTATE
+and PUT BACK, **PROPERTIES...** and **RENAME...**. PROPERTIES... opens a card with LEVEL, PAN, MIDI OUT CHANNEL, VOICE
+MODE and GENERATOR MODE, and under ADVANCED TRANSPOSE, PATTERN SWING, PATTERN LENGTH, PATTERN DIVISION and GLIDE. Up and
+Down pick a row, Left and Right or the wheel change it, a change shows in amber, and OK (Enter) sets them all at once;
+CANCEL (Esc) drops them.
 
 ## Trying things: dice, locks, A / B and MORPH
 
@@ -608,6 +699,9 @@ the DAW loads a preset, a toast names it, and when the DAW puts the song back (u
   have open is not changed. Motion recorded on a track that comes from 5 to 8 stays behind (the FM-1 keeps motion for
   tracks 1 to 4 only).
 - On Linux the file dialogs need `zenity` or `kdialog`.
+- **The standalone app asks before quitting** with unsaved changes (Save, Don't Save, Cancel). Playing alone isn't a
+  change, but EVOLVE and other layers that rewrite the music as it plays are. In a DAW the DAW keeps the song, so it
+  never asks.
 
 **MENU (HOME held)** is the FM-1's, less the rows for the device itself: KNOBS, LARGE VALUE, SCREEN OFF, PANEL GAMMA, CLOCK OUT,
 the USB rows, SIM CONTROL and CALIBRATION.
