@@ -46,8 +46,10 @@ AUDIO CLICK.
 2. **Connect your gear.** A computer or a USB MIDI synth plugged straight in works at once. For hardware with a USB
    port of its own (a drum machine, a polysynth, crow), turn on **USB HOST** (Tessera MIDI asks at start when no
    computer is there) and plug them into a powered hub on the FM-1: up to four devices. A hub with its own power
-   supply (PD) also powers and charges the FM-1 through the same cable; the picture under
-   [MIDI SETUP](#midi-setup-devices-clock-and-thru) shows how it all connects.
+   supply (PD) also powers and charges the FM-1 through the same cable. One device with its own power (batteries or
+   its own supply) can also plug straight into the FM-1 with a USB-C to USB-C cable, USB HOST on, no hub: tried with
+   an EP-40 and with a second FM-1 running another firmware as a USB MIDI device. A device powered by its USB port
+   needs the powered hub. The picture under [MIDI SETUP](#midi-setup-devices-clock-and-thru) shows how it all connects.
 3. **Give each track a channel.** Hold **HOME** for the menu, open **MIDI SETUP** and turn SELECT to **MIDI OUT**:
    it lists all 8 tracks with their channel and device, a knob for each track. AUTO puts tracks 1 to 4 on channels 1
    to 4; set each track to its synth's channel (a drum machine is often on 10), or OFF.
@@ -113,10 +115,10 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
 
 ## MIDI SETUP: devices, clock and thru
 
-<p align="center"><img src="assets/brand/midi_setup.png" alt="How to connect Tessera MIDI. Top, USB HOST on: a power supply feeds a powered USB hub's PD input; the FM-1 goes into the hub's upstream port, the devices into its other ports; one USB-C cable carries the FM-1's MIDI out to the hub and brings power back to charge the FM-1. From the hub: crow, whose ii bus goes on to Just Friends and W/ and whose outputs send CV and gates to the modular; a USB-to-MIDI cable into a synth or drum machine with DIN MIDI, or into a MIDI-to-CV Eurorack module; and a synth or drum machine with USB MIDI. Bottom left, USB HOST off: the FM-1 plugged straight into a computer or iPad. Bottom right: the FM-1 with USB HOST on and norns or a computer cannot be connected directly, since both are USB hosts; a USB MIDI host box goes between them." width="720"></p>
+<p align="center"><img src="assets/brand/midi_setup.png" alt="How to connect Tessera MIDI. Top, USB HOST on: a power supply feeds a powered USB hub's PD input; the FM-1 goes into the hub's upstream port, the devices into its other ports; one USB-C cable carries the FM-1's MIDI out to the hub and brings power back to charge the FM-1. Under the title: or one device with its own power (batteries or a supply) straight into the FM-1 with USB HOST on, no hub. From the hub: crow, whose ii bus goes on to Just Friends and W/ and whose outputs send CV and gates to the modular; a USB-to-MIDI cable into a synth or drum machine with DIN MIDI, or into a MIDI-to-CV Eurorack module; and a synth or drum machine with USB MIDI. Bottom left, USB HOST off: the FM-1 plugged straight into a computer or iPad. Bottom right: the FM-1 with USB HOST on and norns or a computer cannot be connected directly, since both are USB hosts; a USB MIDI host box goes between them." width="720"></p>
 
 - **USB HOST** (MENU) on: up to four MIDI devices on a powered hub (DEV 1 to 4), plugged in or out while the others
-  play. Each keeps its number by its ID, over power-off and whichever hub port it is in. **DEVICES**: KNOB k picks
+  play; or one device with its own power straight in with a USB-C to USB-C cable, no hub. Each keeps its number by its ID, over power-off and whichever hub port it is in. **DEVICES**: KNOB k picks
   DEV k's device; hold OCT- to forget one that is away. PORT, THRU FROM and CLOCK TO show the device's name, and
   MENU > ABOUT shows each one's name and ID.
 - **DIN or TRS.** The FM-1 has no MIDI sockets of its own: gear with DIN or 3.5 mm TRS MIDI connects through a

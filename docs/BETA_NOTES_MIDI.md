@@ -193,6 +193,7 @@ the steps, what you expected and what happened).
 - Please tell us: does TUNER read the same as a hardware tuner, low notes (around 55 Hz) and high (around 880 Hz)? How close is AFTER, and does it stay in tune over a few octaves? This is the first time it meets a real crow.
 
 ## Good to know
+- No hub needed for one device with its own power (batteries or its own supply): with USB HOST on, a USB-C to USB-C cable straight from the FM-1 works. Tried with an EP-40 and with a second FM-1 running another firmware as a USB MIDI device. A device powered by its USB port, or more than one device, still needs a powered hub.
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
 - A project of more than about 38 KB opens only in Tessera MIDI. A very full one may say PROJECT TOO BIG.
 - Back to the synths: choose the standard build in the installer.
@@ -202,6 +203,7 @@ the steps, what you expected and what happened).
 - Tracks 5 to 8: select them, record into them, and check their notes go out on their channels.
 - Save and load an 8-track project, and a 3.7.6 project.
 - Drive your gear for a while: notes, clock, CCs from the mods.
+- One device straight into the FM-1 with USB HOST on, no hub: tell us which devices work (battery-powered or on their own supply), and whether any device powered by its USB port does.
 - MIDI FX: echoes and strums on a synth, and that every note still ends when you stop.
 - ENV CC and LFO CC on a filter cutoff (CC 74 is common).
 - Stop with chords, ECHO, STRUM and DOUBLE playing: nothing should hang.
