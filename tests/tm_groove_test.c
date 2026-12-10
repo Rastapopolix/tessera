@@ -67,7 +67,7 @@ int main(void)
     for (ok = non == 4u, i = 1; i < 4u && ok; i++) ok = near((int32_t)(on_t[i] - on_t[0]), (int32_t)(i * 22050u));
     snprintf(line, sizeof line, "ACCENT: on time, 105 85 95 85 (%u %u %u %u)", on_v[0], on_v[1], on_v[2], on_v[3]);
     mcheck(line, ok && on_v[0] == 105u && on_v[1] == 85u && on_v[2] == 95u && on_v[3] == 85u);
-    mcheck("GROOVE on SEQ > TEMPO, named", str_eq(GP[G_GROOVE].label, "GRV") && GP[G_GROOVE].max == 8 &&
+    mcheck("GROOVE on SEQ > TEMPO, named", str_eq(GP[G_GROOVE].label, "GRV") && GP[G_GROOVE].max == (TESS_GENRE ? 11 : 8) &&
                                            !global_reserved(G_GROOVE));
     printf("%s\n", mfails ? "TM GROOVE TEST FAILED" : "tm groove test passed");
     return mfails != 0;

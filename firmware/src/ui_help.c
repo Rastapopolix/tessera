@@ -42,12 +42,14 @@ enum {
 };
 /* the texts past the FM-1's (its pack, tools/gen_help.py, is HP_COUNT long; these are the 8-track builds' own, plain) */
 enum {
+    HP_X0 = HP_COUNT - 1,
 #if TESS_FLOURISH
-    HP_MV_LETTER = HP_COUNT, HP_MV_DRAW,                /* GLO > MOVES' KNOB 1 and 4 (entries.c) */
-    HP_ALL
-#else
-    HP_ALL = HP_COUNT
+    HP_MV_LETTER, HP_MV_DRAW,                           /* GLO > MOVES' KNOB 1 and 4 (entries.c) */
 #endif
+#if TESS_STAGES
+    HP_STAGES,                                          /* MOD > STAGES' knobs (cord.c stg_at) */
+#endif
+    HP_ALL
 };
 #if MELODEE_HELP_PACKED
 typedef struct { const char *name; } help_t;
@@ -191,6 +193,12 @@ static const help_t HELP_PAGE[HP_ALL] = {
                                  "from the project's SEEDs (the same seeds, the same moves). They replace what was "
                                  "there; edit them with the keys after. Turn left: the moves from before the last DRAW "
                                  "back."),
+#endif
+#if TESS_STAGES
+    H_(HP_STAGES, "STAGES", "A stepped mod source: 3 to 8 values played in turn, one stage EVERY 1/16 to 4 bars "
+                            "counted from PLAY, then round again. KNOB 1 how many stages (OFF: none), 2 EVERY, 3 the "
+                            "stage shown, 4 its VALUE, 0 to 127; turned below 0, SKIP: the stage is passed over. Route "
+                            "it in MODS from the source STAGES."),
 #endif
 #if TESSERA_MIDI_ONLY
     H_(HP_TM_KNOB, "HOME KNOB", "What this knob plays on HOME, for the selected track (saved with the project): CC 1 "
@@ -753,6 +761,12 @@ static void help_find(uint32_t k)
                                                                                                     * track k's) */
     else if (pg->graph == GR_KEYLINK) x = k == 3u ? TX_QNT_LINK : k ? TX_FC_KEYB + k - 1u : TX_KEY_LINK;
     else if (pg->graph == GR_ORGANIC && k < 2u) x = k ? TX_ORG_RATE : TX_ORG_SPEED;
+#if TESS_STAGES
+    else if (pg->graph == GR_STAGES) {
+        help_hp(HP_STAGES);
+        return;
+    }
+#endif
     else if (pg->graph == GR_FORM) {
         x = FM[k];
         if (x == 0xFFu) {

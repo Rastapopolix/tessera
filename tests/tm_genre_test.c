@@ -3,7 +3,9 @@
 /* The genre tools (TESS_GENRE, an 8-track build's; Tessera MIDI here): CHAIN PHRASE 32 and 64 bars (MOVES' 16 bars
  * again every 16), the genre FORMs and their feel (entries.c dub_form_apply, dub_feel_apply), BUILD into a letter (its
  * roll, its cut, the BUILD mod source, only before the letter asked for), FOLLOW RHYTHM NOKICK and AFTER, the KICK mod
- * source, CHAIN's sheet and the MODS list, and TSP_GENRE saved and read back. Built as Tessera MIDI */
+ * source, CHAIN's sheet and the MODS list, and TSP_GENRE saved and read back. Genre tools 6 and 8: GROOVE SHUF16 / 2STEP /
+ * JUNGLE and its AMOUNT, HAT ROLLS, CHORD HIT STAB, the MIDI ECHO's CC a repeat and LOUD, their sheets, TSP_GENRE2. Built
+ * as Tessera MIDI */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 #include <stdio.h>
@@ -203,11 +205,11 @@ static void kick_test(void)
     CHECK(!strcmp(cord_src_name(CS_KICK), "KICK") && !strcmp(cord_src_name(CS_BUILD), "BUILD") && CS_PROJECT(CS_KICK) &&
           CS_PROJECT(CS_BUILD), "KICK and BUILD: named, the project's");
     c.src = CS_KICK;
-    CHECK(cu_src_of(&c) == CU_NSRC - 2u && cu_src_at(CU_NSRC - 2u, &tr) == CS_KICK, "  MODS' list: KICK next to last");
+    CHECK(cu_src_of(&c) == CU_NSRC - 2u - TESS_STAGES && cu_src_at(CU_NSRC - 2u - TESS_STAGES, &tr) == CS_KICK, "  MODS' list: KICK before BUILD");
     c.src = CS_BUILD;
-    CHECK(cu_src_of(&c) == CU_NSRC - 1u && cu_src_at(CU_NSRC - 1u, &tr) == CS_BUILD, "  BUILD its last");
+    CHECK(cu_src_of(&c) == CU_NSRC - 1u - TESS_STAGES && cu_src_at(CU_NSRC - 1u - TESS_STAGES, &tr) == CS_BUILD, "  BUILD after it (then STAGES)");
     c.src = CS_PIECE;
-    CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_PIECE && cu_src_of(&c) == CU_NSRC - 3u, "  PIECE before them");
+    CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_PIECE && cu_src_of(&c) == CU_NSRC - 3u - TESS_STAGES, "  PIECE before them");
     {
         uint8_t raw[6] = {CS_KICK, 0, CD_CUTOFF, 0, 50, 0};
         CHECK(xt_cord_out(raw), "  a cord from KICK kept from the FM-1 (XTRK)");
@@ -234,6 +236,169 @@ static void save_test(void)
     CHECK(tessera.bd_bars == TESS_BD_BARS0 && !tessera.bd_into, "a new project: BUILD OFF, 4 bars");
 }
 
+static void groove_test(void)
+{
+    const param_desc_t *d = global_desc(G_GROOVE);
+    tessera_reset();
+    CHECK(d->max == 11 && !strcmp(d->names[9], "SHUF16") && !strcmp(d->names[10], "2STEP") && !strcmp(d->names[11], "JUNGLE"),
+          "GROOVE: SHUF16, 2STEP, JUNGLE after ACCNT");
+    CHECK(tessera.grv_amt == 100u && grv_byte(9, 1) == 0x6Au && grv_byte(9, 2) == 0x0Bu, "SHUF16 at 100 %%: the template");
+    tessera.grv_amt = 50;
+    CHECK(grv_byte(9, 1) == 0x3Bu, "  50 %%: half as late, half the accent (%02X)", (unsigned)grv_byte(9, 1));
+    tessera.grv_amt = 0;
+    CHECK(grv_byte(11, 0) == 0x0Cu && grv_byte(4, 1) == 0x0Cu, "  0 %%: none (as played, on time)");
+}
+static void hat_test(void)
+{
+    uint32_t k, lv, n[TESS_HR_LEVELS] = {0}, four = 0, fourlast = 1, two = 1, again = 1;
+    tessera_reset();
+    tessera.mode[0] = TESS_ENG_GRIDS;
+    for (lv = 0; lv < TESS_HR_LEVELS; lv++) {
+        tessera.hat_roll[0] = (uint8_t)lv;
+        for (k = 0; k < 1600u; k++) {
+            uint32_t r;
+            seq_run_step[0] = k, fl_hits[0] = 0;
+            r = tess_hat_roll(&trk[0], 0);
+            n[lv] += r != 0u;
+            if (lv == 1u && r && r != 2u) two = 0;
+            if (r == 4u) four++, fourlast &= k % 16u >= 12u;
+            if (r != tess_hat_roll(&trk[0], 0)) again = 0;
+        }
+    }
+    CHECK(!n[0], "HAT ROLLS OFF: none");
+    CHECK(n[1] > 100u && n[1] < 260u && two, "  SOME: about 1 hat in 10, 2 hits (%u of 1600)", n[1]);
+    CHECK(n[2] > n[1] && n[3] > n[2] && n[3] < 900u, "  MORE, LOTS: more (%u, %u)", n[2], n[3]);
+    CHECK(four && fourlast, "  LOTS: 4 hits only on a bar's last beat (%u)", four);
+    CHECK(again, "  the same step, the same roll (SEED and step: replays the same)");
+    fl_hits[0] = 3, seq_run_step[0] = 15;
+    CHECK(!tess_hat_roll(&trk[0], 0), "  a FLOURISH or BUILD roll on the step: none of its own");
+    {                                                   /* (the step: only the hat recorded, fl_hits its roll) */
+        gen_out_t o;
+        memset(&o, 0, sizeof o);
+        o.parts = 7u;                                   /* (kick, snare, hat) */
+        tessera.hat_roll[0] = 3;
+        song.playing = 1;
+        for (k = 0; k < 64u; k++) {
+            seq_run_step[0] = k, fl_hits[0] = 0;
+            if (tess_hat_roll(&trk[0], 0)) break;
+        }
+        fl_hits[0] = 0;
+        seq_sub_begin(&trk[0]);
+        tess_grids_play(&trk[0], 0, &o);
+        CHECK(k < 64u && fl_hits[0] >= 2u && seq_sub[0].n == 1u && seq_sub[0].note[0] == gen_grids_note(&tessera.grids[0], 2),
+              "  a rolled step: the hat alone repeats, x%u", fl_hits[0]);
+        song.playing = 0;
+    }
+}
+static void stab_test(void)
+{
+    gen_chord_t g = tessera.chord[0];
+    gen_clock_t clk;
+    gen_out_t o;
+    gen_sec_t sec;
+    uint32_t i, m = 0, v = 0;
+    memset(&clk, 0, sizeof clk);
+    clk.steps_per_bar = 16;
+    g.hit = GEN_CH_STAB;
+    g.bars = 3;                                         /* (a chord 4 bars long: no chord change within) */
+    gen_chord_start(&g);
+    for (i = 0; i < 32u; i++) {
+        memset(&o, 0, sizeof o);
+        gen_chord_tick(&g, &clk, &o);
+        m |= (uint32_t)(o.gate != 0) << i;
+        if (i == 2u) v = o.vel;
+    }
+    CHECK(m == 0x42444844u, "CHORD HIT STAB: the two-bar figure (%08X)", (unsigned)m);
+    CHECK(v == 104u, "  the bar's first stab leads");
+    CHECK(!strcmp(TX_N_CHHIT[GEN_CH_STAB], "STAB") && TX_DESC[TX_CH_HIT].max == (int32_t)GEN_CH_STAB, "  named STAB, the last");
+    gen_chord_save(&g, &sec);
+    g.hit = GEN_CH_HOLD;
+    gen_chord_load(&g, &sec);
+    CHECK(g.hit == GEN_CH_STAB && ((sec.p0 >> 5) & 3u) == GEN_CH_BEAT && (sec.p0 >> 7),
+          "  a section's snapshot: a chop's BEAT, read back as STAB");
+}
+static void echo_test(void)
+{
+    track_t *t = &trk[0];
+    uint32_t i, cc = 0, notes = 0, v[4] = {0};
+    tessera_reset();
+    t->p[P_MECHO] = 2, t->p[P_METIME] = 5, t->p[P_MEFADE] = 20, t->p[P_MEPIT] = 0;
+    tessera.ecc[0] = 74;
+    mfx_n = 0;
+    mfx_on_at(0, 0, 60, 100, 100);
+    mfx_on_at(0, 0, 64, 100, 100);                      /* (a chord's second note: no second set of CCs) */
+    for (i = 0; i < mfx_n; i++) {
+        if (mfx_q[i].ch & MO_KCC) { if (cc < 4u) v[cc] = mfx_q[i].vel; cc++; CHECK(mfx_q[i].note == 74u, "  CC 74"); }
+        else if (mfx_q[i].vel) notes++;
+    }
+    CHECK(cc == 3u && v[0] == 100u && v[1] == 84u && v[2] == 68u, "ECHO CC: 100 with the note, -16 each echo (%u: %u %u %u)",
+          cc, v[0], v[1], v[2]);
+    CHECK(notes == 6u, "  the notes and 2 echoes each (%u)", notes);
+    mfx_n = 0;
+    tessera.ecc[0] = 0;
+    tessera.e_loud[0] = 1;
+    mfx_on_at(0, 0, 60, 100, 100);
+    CHECK(mfx_n == 1u, "ECHO on LOUD: a soft note alone (%u)", mfx_n);
+    mfx_n = 0;
+    mfx_on_at(0, 0, 60, 120, 100);
+    CHECK(mfx_n == 5u, "  an accented one thrown: 2 echoes (%u)", mfx_n);
+    mfx_n = 0;
+}
+static void sheets2_test(void)
+{
+    char b[16];
+    tessera_reset();
+    go_title("TEMPO");
+    frame();
+    hold(B_OCTUP);
+    CHECK(pop.on == POP_SHEET && pop.n == 1u && !strcmp(pop.rows[0].label, "Groove amount"), "TEMPO's sheet: Groove amount");
+    pop.rows[0].value(b);
+    CHECK(!strcmp(b, "100%"), "  100%% (%s)", b);
+    pop.rows[0].turn(-30);
+    CHECK(tessera.grv_amt == 70u, "  turned: 70");
+    pop_close();
+    go_title("ECHO");
+    frame();
+    hold(B_OCTUP);
+    CHECK(pop.on == POP_SHEET && pop.n == 4u && !strcmp(pop.rows[0].label, "Echo CC") && !strcmp(pop.rows[3].label, "Echo on"),
+          "ECHO's sheet: Echo CC .. Echo on");
+    pop.rows[0].turn(1);
+    pop.rows[0].value(b);
+    CHECK(!strcmp(b, "CC 1") && tessera.ecc[song.sel % 8u] == 1u, "  Echo CC turned: CC 1 (%s)", b);
+    pop.rows[2].value(b);
+    CHECK(!strcmp(b, "-16"), "  CC an echo: -16 (%s)", b);
+    pop.rows[3].turn(1);
+    pop.rows[3].value(b);
+    CHECK(!strcmp(b, "LOUD"), "  Echo on: LOUD (%s)", b);
+    pop_close();
+}
+static void save2_test(void)
+{
+    uint32_t n;
+    tessera_reset();
+    n = pack();
+    CHECK(!load(proj_wire_u.raw, n) && !tsp_seen.at[TSP_GENRE2], "nothing set: no TSP_GENRE2");
+    song.g[G_GROOVE] = 10;
+    tessera.grv_amt = 70;
+    tessera.hat_roll[2] = 2;
+    tessera.chord[3].hit = GEN_CH_STAB;
+    tessera.ecc[1] = 74, tessera.ecc_open[1] = 90, tessera.ecc_step[1] = -20, tessera.e_loud[1] = 1;
+    n = pack();
+    tessera_reset();
+    song.g[G_GROOVE] = 0;
+    CHECK(!load(proj_wire_u.raw, n) && tsp_seen.len[TSP_GENRE2] == 50u && !tsp_seen.at[TSP_CHOP], "saved (50 bytes, no TSP_CHOP), read back");
+    CHECK(song.g[G_GROOVE] == 10 && tessera.grv_amt == 70u && tessera.hat_roll[2] == 2u && tessera.chord[3].hit == GEN_CH_STAB,
+          "  GROOVE 2STEP 70 %%, T3 HAT ROLLS MORE, T4 STAB");
+    CHECK(tessera.ecc[1] == 74u && tessera.ecc_open[1] == 90u && tessera.ecc_step[1] == -20 && tessera.e_loud[1] == 1u,
+          "  T2 ECHO CC 74 from 90, -20 an echo, LOUD");
+    {                                                   /* (what older firmware reads: GROOVE OFF, the chord OFFBEAT) */
+        const uint8_t *m = proj_wire_u.raw + tsp_seen.at[TSP_META];
+        CHECK(tsp_u16_at(m + 4u + 2u * G_GROOVE) == 0u, "  the global part: GROOVE OFF for older firmware");
+    }
+    tessera_reset();
+    CHECK(tessera.grv_amt == 100u && !tessera.ecc[1] && tessera.ecc_open[1] == TESS_ECC_OPEN0, "a new project: 100 %%, no ECHO CC");
+}
+
 int main(void)
 {
     ui_power_on();
@@ -244,6 +409,12 @@ int main(void)
     follow_test();
     kick_test();
     save_test();
+    groove_test();
+    hat_test();
+    stab_test();
+    echo_test();
+    sheets2_test();
+    save2_test();
     printf("%s\n", fails ? "TM GENRE TEST FAILED" : "tm genre test: ok");
     return fails != 0;
 }

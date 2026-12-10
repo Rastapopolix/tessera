@@ -1069,6 +1069,23 @@ static void draw_columns_(void)
         draw_column(3, "", "", "", T_DIM, -1, ICON_NONE);
         return;
     }
+#if TESS_STAGES
+    if (cur_page()->graph == GR_STAGES) {                /* STAGES (cord.c): how many, EVERY, the stage shown, its value */
+        static const char *const EV[TESS_STG_EVN] = {"1/16", "1/8", "1/4", "1/2", "1 BAR", "2 BAR", "4 BAR"};
+        uint32_t n = tessera.stg_n, s = tessera.stg_sel % TESS_STG_N, v = tessera.stg_val[s];
+        char w0[8], w2[8], w3[8];
+        fmt_int(w0, n);
+        fmt_int(w2, s + 1u);
+        fmt_int(w3, v);
+        draw_column(0, "STAGES", n ? w0 : "OFF", "", VAL(0u), n ? (int32_t)n * 1000 / TESS_STG_N : 0, ICON_AUTO);
+        draw_column(1, "EVERY", EV[tessera.stg_every % TESS_STG_EVN], "", n ? VAL(1u) : T_DIM,
+                    (int32_t)(tessera.stg_every % TESS_STG_EVN) * 1000 / (TESS_STG_EVN - 1u), ICON_AUTO);
+        draw_column(2, "STAGE", w2, "", n ? VAL(2u) : T_DIM, (int32_t)s * 1000 / (TESS_STG_N - 1u), ICON_AUTO);
+        draw_column(3, "VALUE", v == TESS_STG_SKIP ? "SKIP" : w3, "", n ? VAL(3u) : T_DIM,
+                    v == TESS_STG_SKIP ? 0 : (int32_t)v * 1000 / 127, ICON_AUTO);
+        return;
+    }
+#endif
     if (cur_page()->graph == GR_KEYLINK) {               /* KEY (SCL's row): KEY LINK, the project's */
         draw_column(0, "KEY", tessera.key_link ? "LINKED" : "OWN", "", VAL(0u), tessera.key_link ? 1000 : 0, ICON_AUTO);
         for (uint32_t k = 0; k < 2u; k++) {             /* (KEY B / C: the CHAIN's sections, form_chain.c; FORM OFF dim) */

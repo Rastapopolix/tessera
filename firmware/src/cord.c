@@ -214,6 +214,9 @@ static const char *const CORD_SRC_NAME[CS_N] = {"--", "LFO", "ENV", "VEL", "KEY"
 #if TESS_KICK_SRC
                                                 [CS_KICK] = "KICK", [CS_BUILD] = "BUILD",
 #endif
+#if TESS_STAGES
+                                                [CS_STAGES] = "STAGES",
+#endif
                                                 };   /* (TIDE by speed: CS_TORPOR 1, CS_INERTIA 2, CS_APATHY 3) */
 const char *cord_src_name(uint32_t code) { return code < CS_N ? CORD_SRC_NAME[code] : 0; }
 
@@ -354,9 +357,32 @@ static void cord_side_feed(const float *l, const float *r, uint32_t n, uint32_t 
     cord_side = (int32_t)(side_env >= 1.0f ? 32767.0f : side_env * 32767.0f);
 }
 #endif
+#if TESS_STAGES
+/* STAGES (Elta Solar's 5-step, MODS > STAGES): the stage playing, from PLAY, one each EVERY; the stages left out
+ * (TESS_STG_SKIP) close up, so 5 stages with one out is a loop of 4. Stopped: the first stage's. All out or OFF: 0 */
+static uint32_t stg_at(void)                            /* (the stage playing; TESS_STG_N none: the picture's too) */
+{
+    uint32_t n = tessera.stg_n, on[TESS_STG_N], m = 0, i, pos, beat = seq_beat_samples();
+    if (n < 3u || n > TESS_STG_N) return TESS_STG_N;
+    for (i = 0; i < n; i++)
+        if (tessera.stg_val[i] != TESS_STG_SKIP) on[m++] = i;
+    if (!m) return TESS_STG_N;
+    if (!song.playing) return on[0];
+    pos = (bar_n * 4u + beat_n) * 4u + (beat ? beat_pos % beat * 4u / beat : 0u);   /* (sixteenths since PLAY) */
+    return on[(pos >> (tessera.stg_every % TESS_STG_EVN)) % m];
+}
+static int32_t stg_src(void)
+{
+    uint32_t i = stg_at();
+    return i < TESS_STG_N ? (int32_t)tessera.stg_val[i] * 32767 / 127 : 0;
+}
+#endif
 static int32_t cord_src(uint32_t s, uint32_t tr)
 {
     const track_t *t = &trk[tr % NTRK];
+#if TESS_STAGES
+    if (s == CS_STAGES) return stg_src();
+#endif
 #if TESSERA_MIDI_ONLY
     if (s == CS_CROW1 || s == CS_CROW2) return crow_src(s - CS_CROW1);
 #endif
@@ -475,6 +501,9 @@ _Static_assert(CS_BUSC == 36 && CS_BUSD == 37 && CD_BUS_C == 132 && CD_BUS_D == 
 #endif
 #if TESS_KICK_SRC
 _Static_assert(CS_KICK == 47 && CS_BUILD == 48, "cord codes are saved: never renumbered (KICK, BUILD the list's last: ui_cords.c)");
+#endif
+#if TESS_STAGES
+_Static_assert(CS_STAGES == 50 && CS_N == 51, "cord codes are saved: never renumbered (STAGES the list's very last: ui_cords.c)");
 #endif
 #if TESS_SIDE
 _Static_assert(CS_SIDE == 46 && TESS_LF_SRC && CS_PIECE == 45, "cord codes are saved: never renumbered (SIDE follows PIECE: ui_cords.c)");

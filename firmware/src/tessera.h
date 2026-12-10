@@ -95,6 +95,21 @@ enum { TESS_AN_REPLY, TESS_AN_BEND, TESS_AN_MODES };   /* TX_AN_MODE: REPLY wait
 #endif
 /* BUILD (CHAIN's sheet): INTO OFF, A, B, C or NEW (any new letter); BARS 1, 2, 4 (the default), 8, 16; CUT on the
  * build's last bar: OFF, KICK (the kicks of the drum and ATLAS tracks), BASS (the BASS role's tracks), BOTH */
+/* genre tools 6 and 8 (TESS_GENRE): HAT ROLLS on an ATLAS track (tessera.c tess_hat_roll: OFF, SOME, MORE, LOTS), GROOVE's
+ * AMOUNT and its 16th templates past ACCNT (seq_sub.c GROOVES), CHORD HIT STAB (gen.c) and the MIDI ECHO's CC per repeat
+ * and LOUD (midi_out.c mfx_on_at: only notes of velocity TESS_LOUD and up echo, a step's throw); saved in TSP_GENRE2 */
+#define TESS_HR_LEVELS 4u
+#ifdef G_GROOVE                                     /* (GROOVE: core.h, the OXI-style builds'; another 8-track build saves OFF) */
+#define TESS_GRV_NOW() ((uint32_t)song.g[G_GROOVE])
+#define TESS_GRV_SET(v) (song.g[G_GROOVE] = (int16_t)(v))
+#else
+#define TESS_GRV_NOW() 0u
+#define TESS_GRV_SET(v) ((void)(v))
+#endif
+#define TESS_GRV_OLD 8u                             /* GROOVE's values older firmware knows (ACCNT the last) */
+#define TESS_LOUD 110u
+#define TESS_ECC_OPEN0 100u                         /* ECHO CC: the dry note's value, then STEP a repeat */
+#define TESS_ECC_STEP0 (-16)
 #define TESS_BD_INTOS 4u
 #define TESS_BD_NBARS 5u
 #define TESS_BD_BARS0 2u
@@ -221,6 +236,11 @@ enum { TESS_AR_OFF, TESS_AR_CHORD, TESS_AR_BAR };   /* RESTART (saved: append on
 #define TESS_AS_ACC 4u                              /* bit 2 its accent, */
 #define TESS_AS_GSH 3u                              /* bits 3-5 its gate: 0 GATE's, 1..5 10 25 50 75 100 %, 6 TIE */
 #define TESS_AG_TIE 6u
+#if TESS_STAGES
+#define TESS_STG_N 8u                               /* STAGES at most (3..8, 0 OFF) */
+#define TESS_STG_SKIP 0xFFu                         /* a stage left out (VALUE all the way left) */
+#define TESS_STG_EVN 7u                             /* EVERY: 1/16 1/8 1/4 1/2 1 BAR 2 BAR 4 BAR (sixteenths: 1 << i) */
+#endif
 typedef struct {
     uint8_t fast;         /* 0 RATE's, else 1..TESS_AF_N: a rate in Hz, whatever the tempo */
     uint8_t octm;         /* OCT's order, TESS_AO_*: octave after octave, up and back, each note through its octaves */
@@ -588,6 +608,22 @@ typedef struct {
     uint8_t          k_aft;                      /* FOLLOW RHYTHM AFTER: a bit a track, its source kicked last step */
     uint32_t         kick_at;                    /* KICK (the mod source): when an ATLAS kick last played (cord.c
                                                  * kick_pos), 0xFFFFFFFF none since PLAY */
+    uint8_t          grv_amt;                    /* GROOVE's AMOUNT, % of the template (100: as it is) */
+    uint8_t          hat_roll[TESSERA_TRACKS];   /* HAT ROLLS (TESS_HR_LEVELS) */
+    uint8_t          ecc[TESSERA_TRACKS];        /* MIDI ECHO's CC (0 OFF), the dry note's value, the change a repeat */
+    uint8_t          ecc_open[TESSERA_TRACKS];
+    int8_t           ecc_step[TESSERA_TRACKS];
+    uint8_t          e_loud[TESSERA_TRACKS];     /* 1: only notes of TESS_LOUD and up echo */
+    uint32_t         ecc_at[TESSERA_TRACKS];     /* ECHO CC, not saved: the dry note's place it last went out for, + 1
+                                                 * (a chord's notes share one; a field here, not a static of
+                                                 * midi_out.c: new .bss there moved the RAM and cost the UI's code KBs) */
+#endif
+#if TESS_STAGES
+    /* STAGES (MODS > STAGES; cord.c stg_src, the mod source CS_STAGES; TSP_STAGES), the project's: stg_n stages (0 OFF,
+     * else 3..8), the next one every stg_every (TESS_STG_EVERY's index) from PLAY, each a value 0..127 or TESS_STG_SKIP
+     * (left out: the stages close up); stg_sel the one KNOB 3 shows (not saved) */
+    uint8_t          stg_n, stg_every, stg_sel;
+    uint8_t          stg_val[TESS_STG_N];
 #endif
 } tessera_state_t;
 _Static_assert(__builtin_offsetof(tessera_state_t, ch_sdir) == __builtin_offsetof(tessera_state_t, ch_strum) + TESSERA_TRACKS,

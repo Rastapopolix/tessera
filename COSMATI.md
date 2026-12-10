@@ -158,7 +158,7 @@ piece). The bottom row is **the sound**, how it sounds, in signal-flow order: SO
 | 3 | **SHAPE** | EVOLVE, FORM, TWEAK, LENGTH, TIMING, ENERGY |
 | 4 | **PIECE** | ENTRIES, CHAIN, PIECE, LANDSCAPE, PATTERNS, SONG |
 | 5 | **SOUND** | PRESETS (the sound browser), the engine's own pages, then ENV |
-| 6 | **MOD** | MODS, MATRIX, the LFOs, ORGANIC |
+| 6 | **MOD** | MODS, MATRIX, the LFOs, ORGANIC, STAGES |
 | 7 | **FX** | the effects |
 | 8 | **MIX** | MIXER, PERF |
 | 9 | **SETUP** | SETTINGS (the MENU's list), TEMPO, SYSTEM, MIDI IN, MIDI OUT |
@@ -497,6 +497,10 @@ opens such a project and plays it without them.
   menu and CHAIN's sheet have the genre FORMs (TECHNO, HOUSE, DUB TECHNO, DNB, BREAKS, GARAGE, ELECTRO, HIP-HOP) and the
   sheet their feel (tempo, GROOVE, SWING, ATLAS bank, MOVES style); BUILD into a section (a roll, the BUILD mod source, the
   kick or bass cut on its last bar); FOLLOW RHYTHM NOKICK and AFTER; and the KICK mod source, a pump from the ATLAS kicks.
+  Also: an ATLAS track's Hat rolls (its GEN sheet), GROOVE SHUF16, 2STEP and JUNGLE with a Groove amount (TEMPO's
+  sheet), and CHORD HIT STAB, dub techno's stabs. The MIDI ECHO's CC a repeat and LOUD are Tessera MIDI's.
+- **STAGES** (MOD > STAGES, as in [Tessera MIDI](MIDI.md#stages-a-stepped-mod-source)): a stepped mod source of 3 to 8
+  values, one stage EVERY 1/16 to 4 bars from PLAY, a stage turned below 0 SKIPped. Pick STAGES as a mod's source.
 - **Part mutes per FORM letter:** right-click an ATLAS or drum track's cell in the ENTRIES grid for AUTO and each part
   (KICK, SNARE, HAT, PART 4, or a drum track's eight lanes), "(OUT)" when out there. A click takes a part out of that
   letter or back in: kick and snare out in B leaves the hat alone.
