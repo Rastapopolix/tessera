@@ -250,11 +250,32 @@ the steps, what you expected and what happened).
 - The page number (3/6) always sits at the right of the header, before the battery and the track dots. The selected track's channel (CH 1) is gone from the pages' headers: it moved the page number about, and the track dots already say which track you are on. HOME still shows the channel, as do MIDI SETUP > MIDI OUT and FX > CHANNELS.
 - SCALES (SCL's first page) has a header like the other pages: SCALES and the count of scales in the family, its page number 1/3, the battery and the track dots.
 
-## New in tm24: VEL AT GEN
+## New in tm23: RELOAD and PC SEQ
+- SAVE > PROJECT, OCT+ on the project's own slot: **RELOAD** in place of LOAD puts the project back as you last saved it, after live changes (they are lost). Stopped: at once; playing: on the next bar line, and it plays on from the top. RELOAD again before the line calls it off.
+- FX > **PC SEQ**: a Program Change sequence, 2 to 8 programs in turn, the next one every EVERY notes the track plays (a chord counts once), from PLAY. STEP picks a step, PROG its program (AUTO: PROGRAM plus the step's place). One synth that switches patches fast sounds like several instruments taking turns. OFF by default; older firmware opens the project without it.
+
+## New in tm23: genre tools
+- GLO > CHAIN, KNOB 2: **PHRASE 32** and **64**, as techno, house and DnB count them.
+- GLO > CHAIN, OCT+ held: genre FORMs **TECHNO**, **HOUSE**, **DUB TECHNO**, **DNB**, **BREAKS**, **GARAGE**, **ELECTRO**, **HIP-HOP**, each writing the CHAIN and ENTRIES; **Its feel** sets the tempo, GROOVE, SWING, the ATLAS banks and MOVES to match.
+- **BUILD** into a section: the last 1 to 16 bars before the CHAIN moves on, the ROLL track's hits roll faster, the mod source BUILD rises from 0 to 1, and CUT can drop the kicks or the bass on the last bar. Everything comes back on the one.
+- FOLLOW RHYTHM **NOKICK** (the track's hits, never on a kick) and **AFTER** (only the step after each kick), and the mod source **KICK** for a sidechain pump on gear without a sidechain input.
+- **Hat rolls** (GEN on an ATLAS track, OCT+ held: SOME, MORE, LOTS), GROOVE **SHUF16**, **2STEP** and **JUNGLE** with a **Groove amount**, a CHORD HIT **STAB** for dub techno, and the MIDI ECHO's **Echo CC** (each repeat moves a CC, so the echoes get darker) and Echo on **LOUD** (only accents echo).
+- Projects: older firmware plays without these; older test builds may not open a project with a KICK or BUILD mod.
+
+## New in tm23: KEY RUN, arp INTERVAL, STAGES
+- MIDI SETUP > KEY TRNS, KNOB 3 **RUN HELD**: the tracks play only while you hold a key on IN, as a keyboard-run sequencer. They keep their place in time while silent, so they come back on the beat. The drums play on. Older firmware plays the project as FREE.
+- ARP SEQ, OCT- held, KNOB 3 **INTERVAL**: OCT's repeats climb 1 to 11 semitones each in place of an octave (7: in fifths). Older firmware plays them in octaves.
+- MOD > **STAGES**: one stepped voltage for the project, 3 to 8 stages of 0 to 127, each EVERY 1/16 to 4 bars; a stage set to SKIP is passed over. Pick the source STAGES in MODS and send it anywhere. Older test builds may not open a project with a STAGES mod.
+
+## New in tm23: CELLS
+- MODE **CELLS** (after Anemoia's TREE by HijolGit): a row of 16 cells, one a step, growing a new generation each time round by a cellular rule. A live cell plays, higher and louder the more live cells around it. KNOB 1 RULE (nine rules, 110 by default), 2 DENS (how full a new row is sown), 3 SPAN (1 to 3 octaves). The picture is a tree that grows a branch each generation.
+- Projects: older builds play a CELLS track as TURING.
+
+## New in tm23: VEL AT GEN
 - FX > ROUTE, OCT- held: turn VEL AT past 127 to **GEN** and the generator's second part goes out on VEL CH instead of the velocity's loud notes, so one generator can play two sounds. On **TURING** that is the notes a flipped bit has just changed (for the steps the new bit is in the note, LENGTH steps at most 8): the loop on one synth, its mutations on another. On **SERIES** it is every second step, the same melody inside it at half speed, now heard on a sound of its own. Other generators send nothing there yet.
 - Projects: older Tessera MIDI builds read VEL AT GEN as OFF (the track's notes all on its channel).
 
-## New in tm24: GROW
+## New in tm23: GROW
 - MODE **GROW** (after jaseknighter's Flora for norns): a plant grown by L-system rules and played as it grows. F plays, G rests, + and - move the note, [ and ] branch off and come back. KNOB 1 PLANT (WEED, BUSH, FERN, TWIG, STAR, VINE, WILD, KOCH), 2 GEN (1 to 5 rewrites: each makes the phrase several times longer, the same shape inside itself), 3 ANGLE (scale degrees a turn). The picture draws the plant.
 - With ROUTE's VEL AT on **GEN**, GROW's branch notes go out on VEL CH: the trunk on one sound, the branches on another.
 - Projects: older builds play a GROW track as TURING.
