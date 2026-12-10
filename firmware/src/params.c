@@ -381,8 +381,13 @@ static const param_desc_t GP[G_COUNT] = {
     [G_RESERVED10] = PD("", F_INT, 0, 127, 0),
 #endif
 #if TESS_OXI
+#if defined(CORE_TRACKS) && CORE_TRACKS > 4       /* (tessera.h TESS_GENRE: SHUF16, 2STEP, JUNGLE) */
+    [G_GROOVE] = {"GRV", F_ENUM, 0, 11, 0, (const char *const []){"OFF", "LAID", "DRAG", "SHUF8", "DILLA", "SAMBA",
+                                                                  "SKANK", "HUMAN", "ACCNT", "SHUF16", "2STEP", "JUNGLE"}, 0},
+#else
     [G_GROOVE] = {"GRV", F_ENUM, 0, 8, 0, (const char *const []){"OFF", "LAID", "DRAG", "SHUF8", "DILLA", "SAMBA",
                                                                  "SKANK", "HUMAN", "ACCNT"}, 0},
+#endif
 #else
     [G_RESERVED11] = PD("", F_INT, 0, 127, 0),
 #endif

@@ -429,13 +429,59 @@ static void sr_tracks(const char *lb, uint32_t x)        /* "Sound T1" .. "Sound
         sr.lb[sr.n - 1u][str_len(lb) - 1u] = (char)('1' + k);
     }
 }
+#if TESS_GENRE
+/* the genre tools' sheet rows that are no parameter (no ids left): GROOVE's AMOUNT (TEMPO), HAT ROLLS (an ATLAS track's
+ * GEN), the MIDI ECHO's CC, its value, its change a repeat and LOUD (ECHO); saved in TSP_GENRE2 */
+enum { SR_GAMT = 0xFF00u, SR_HROLL, SR_ECC, SR_EOPEN, SR_ESTEP, SR_ELOUD };
+static const char *const SR_HR_N[TESS_HR_LEVELS] = {"OFF", "SOME", "MORE", "LOTS"};
+static int sr_x_v(char *b, uint32_t k)                  /* 1: row k is one of them, b its value */
+{
+    uint32_t tr = sr.tr[k] % TESSERA_TRACKS;
+    int32_t v;
+    switch (sr.pid[k]) {
+    case SR_GAMT: v = tessera.grv_amt; break;
+    case SR_HROLL: str_cpy(b, SR_HR_N[tessera.hat_roll[tr] % TESS_HR_LEVELS], 12); return 1;
+    case SR_ECC:
+        if (!tessera.ecc[tr]) { str_cpy(b, "OFF", 12); return 1; }
+        str_cpy(b, "CC ", 12);
+        fmt_int(b + 3, tessera.ecc[tr]);
+        return 1;
+    case SR_EOPEN: v = tessera.ecc_open[tr]; break;
+    case SR_ESTEP: v = tessera.ecc_step[tr]; break;
+    case SR_ELOUD: str_cpy(b, tessera.e_loud[tr] ? "LOUD" : "ALL", 12); return 1;
+    default: return 0;
+    }
+    if (sr.pid[k] == SR_ESTEP && v > 0) b++[0] = '+';
+    fmt_int(b, v);
+    if (sr.pid[k] == SR_GAMT) str_cpy(b + str_len(b), "%", 2);
+    return 1;
+}
+static int sr_x_turn(uint32_t k, int32_t s)            /* 1: row k is one of them, turned */
+{
+    uint32_t tr = sr.tr[k] % TESSERA_TRACKS;
+    int32_t d = s > 0 ? 1 : -1;
+    switch (sr.pid[k]) {
+    case SR_GAMT: tessera.grv_amt = (uint8_t)clamp((int32_t)tessera.grv_amt + s, 0, 100); return 1;
+    case SR_HROLL: tessera.hat_roll[tr] = (uint8_t)clamp((int32_t)tessera.hat_roll[tr] + d, 0, TESS_HR_LEVELS - 1); return 1;
+    case SR_ECC: tessera.ecc[tr] = (uint8_t)clamp((int32_t)tessera.ecc[tr] + d, 0, 119); return 1;   /* (not the
+                                                         * channel mode messages, 120..127) */
+    case SR_EOPEN: tessera.ecc_open[tr] = (uint8_t)clamp((int32_t)tessera.ecc_open[tr] + s, 0, 127); return 1;
+    case SR_ESTEP: tessera.ecc_step[tr] = (int8_t)clamp((int32_t)tessera.ecc_step[tr] + d, -32, 32); return 1;
+    case SR_ELOUD: tessera.e_loud[tr] ^= 1u; return 1;
+    default: return 0;
+    }
+}
+#else
+#define sr_x_v(b, k) 0
+#define sr_x_turn(k, s) 0
+#endif
 static void sr_v(char *b, uint32_t k)
 {
     const param_desc_t *d = pid_desc(sr.pid[k], sr.tr[k]);
     const char *u = "";
     uint32_t n;
     b[0] = 0;
-    if (!d) return;
+    if (sr_x_v(b, k) || !d) return;
     param_format(d, pid_get(sr.pid[k], sr.tr[k]), b, &u);
 #if CORE_TRACKS > 4                                     /* (a sheet row has room for a whole name: ATLAS BANK's HIP-HOP,
                                                          * DOWNTEMPO, not a knob card's five letters; the FM-1 Synth's
@@ -462,7 +508,11 @@ static void sr_turn(uint32_t k, int32_t s)
 {
     const param_desc_t *d = pid_desc(sr.pid[k], sr.tr[k]);
     int32_t v;
+#if TESS_GENRE
+    if (!s || sr_x_turn(k, s) || !d) return;
+#else
     if (!d || !s) return;
+#endif
     v = pid_get(sr.pid[k], sr.tr[k]) + (d->fmt == F_PCT ? s : s > 0 ? 1 : -1);
     if (d->max - d->min == 1) v = v > d->max ? d->min : v < d->min ? d->max : v;
     pid_set(sr.pid[k], sr.tr[k], v);
@@ -493,6 +543,9 @@ static uint32_t gen_sheet_rows(void)
         sr_add("Fourth part", PID_TESS(TX_GRD_TOMS), tr);
 #if TESS_ATLAS_BANKS
         sr_add("Bank", PID_TESS(TX_GRD_BANK), tr);    /* (the map X and Y scan: ALL or a genre's) */
+#endif
+#if TESS_GENRE
+        sr_add("Hat rolls", SR_HROLL, tr);              /* (tessera.c tess_hat_roll) */
 #endif
     }
     else if (m == TESS_ENG_ANSWER) {                    /* (REPLY: SPACE and CHORD; BEND: TIME and BREAK in their */
@@ -784,6 +837,16 @@ static uint32_t page_sheet(void)
         return 3;                                       /* (GEN: only STEP and ARP's pattern page; a generator's is PATTERN) */
     if (cur_page()->graph == GR_STEPS)
         return gen_sheet_rows() ? 6u : 0u;              /* (a generator's GEN: its layer's fourth setting, CHORD's three, ANSWER's three) */
+#if TESS_GENRE
+#ifdef G_GROOVE
+    if (cur_page()->scope == SC_GLOBAL && cur_page()->id[3] == G_GROOVE)
+        return 16;                                      /* (TEMPO: GROOVE's AMOUNT) */
+#endif
+#if TESSERA_MIDI_ONLY
+    if (cur_page()->fam == FAM_GLO && cur_page()->id[0] == P_MECHO && song.sel < TESSERA_TRACKS)
+        return 17;                                      /* (ECHO: its CC a repeat, LOUD) */
+#endif
+#endif
     fam = cur_page()->fam;
     return fam == FAM_EDIT || fam == FAM_ENV || fam == FAM_LFO || fam == FAM_FX ? 1u : 0u;
 }
@@ -907,6 +970,23 @@ static void page_sheet_open(void)
         str_cpy(nm, "T1", sizeof nm);
         nm[1] = (char)('1' + song.sel % NTRK);
         sheet_open("Flourish", nm, SHEET_SR, sr.n);
+        break;
+#endif
+#if TESS_GENRE
+    case 16:
+        sr.n = 0;
+        sr_add("Groove amount", SR_GAMT, 0);
+        sheet_open("Tempo", "groove", SHEET_SR, sr.n);
+        break;
+    case 17:
+        sr.n = 0;
+        sr_add("Echo CC", SR_ECC, song.sel);
+        sr_add("CC at the note", SR_EOPEN, song.sel);
+        sr_add("CC an echo", SR_ESTEP, song.sel);
+        sr_add("Echo on", SR_ELOUD, song.sel);
+        str_cpy(nm, "T1", sizeof nm);
+        nm[1] = (char)('1' + song.sel % NTRK);
+        sheet_open("Echo", nm, SHEET_SR, sr.n);
         break;
 #endif
     default:

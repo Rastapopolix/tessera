@@ -451,6 +451,21 @@ static void mfx_on_at(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel, uint
 #endif
     step = ti < 8u ? beat_samples() * TIME24[ti] / 24u : mfx_ms(MFX_MS[ti - 8u]);
     mfx_late[k][note & 127u] = mfx_late_ms(late);
+#if TESS_GENRE
+    if (k < TESSERA_TRACKS && tessera.e_loud[k] && vel < TESS_LOUD && !(DUB_FL_THROW >> k & 1u))
+        r = 0;                                          /* (ECHO on LOUD: a soft note goes out alone; an accented step is
+                                                         * thrown) */
+    if (k < TESSERA_TRACKS && tessera.ecc[k] && r && step && tessera.ecc_at[k] != mfx_now + late + 1u) {
+        int32_t c = tessera.ecc_open[k];               /* ECHO CC: the dry note at its value, each repeat STEP on (a
+                                                         * filter closing on the tail); once for a chord's notes */
+        tessera.ecc_at[k] = mfx_now + late + 1u;
+        mfx_put(k, MO_KCC | ch, tessera.ecc[k], (uint32_t)c, late);
+        for (i = 1; i <= r; i++) {
+            c = clamp(c + tessera.ecc_step[k], 0, 127);
+            mfx_put(k, MO_KCC | ch, tessera.ecc[k], (uint32_t)c, late + i * step - 1u);
+        }
+    }
+#endif
     mfx_put(k, ch, note, vel, late);
     for (i = 1; i <= r && step; i++) {
         v = v * (100 - fade) / 100;
@@ -1305,8 +1320,8 @@ static uint32_t mo_groove(const track_t *t, uint32_t vel)   /* the velocity; mo_
 {
     uint32_t g = (uint32_t)song.g[G_GROOVE], k = trk_index(t) % NTRK, b;
     mo_grv = 0;
-    if (!g || g > 8u || !song.playing || seq_clocked(t)) return vel;
-    b = GROOVES[g - 1u][seq_run_step[k] & 15u];
+    if (!g || g > GRV_N || !song.playing || seq_clocked(t)) return vel;
+    b = grv_byte(g, seq_run_step[k]);
     mo_grv = beat_samples() * (b >> 4) / 20u * (seq_div_samples((uint32_t)t->p[P_SDIV]) * 256u / seq_beat_samples()) >> 8;
                                                         /* (5 % of a step: a beat's, x the step's beats, Q8) */
     vel = vel * (40u + 5u * (b & 15u)) / 100u;
