@@ -597,7 +597,7 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
     tsp_begin(&w, TSP_META, 1);                        /* the selected track, the format bytes, the globals */
     tsp_byte(&w, q->sel); tsp_byte(&w, q->parts); tsp_byte(&w, q->phys); tsp_byte(&w, G_COUNT);
     for (i = 0; i < G_COUNT; i++)
-#if TESS_GENRE
+#if TESS_GENRE && defined(G_GROOVE)
         tsp_u16(&w, (uint16_t)(i == G_GROOVE && q->g[i] > (int16_t)TESS_GRV_OLD ? 0 : q->g[i]));   /* (a GROOVE older
                                                          * firmware lacks: none there; TSP_GENRE2 keeps it) */
 #else
@@ -1279,13 +1279,13 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
             }
         }
         {                                               /* (genre tools 6 and 8: only when one is set) */
-            uint32_t any = (uint32_t)song.g[G_GROOVE] > TESS_GRV_OLD || tessera.grv_amt != 100u;
+            uint32_t any = TESS_GRV_NOW() > TESS_GRV_OLD || tessera.grv_amt != 100u;
             for (t = 0; t < TESSERA_TRACKS; t++)
                 any |= tessera.hat_roll[t] | tessera.ecc[t] | tessera.e_loud[t] | (tessera.chord[t].hit == GEN_CH_STAB) |
                        (tessera.ecc_open[t] != TESS_ECC_OPEN0) | (tessera.ecc_step[t] != TESS_ECC_STEP0);
             if (any) {
                 tsp_begin(&w, TSP_GENRE2, 1);
-                tsp_byte(&w, (uint32_t)song.g[G_GROOVE]), tsp_byte(&w, tessera.grv_amt);
+                tsp_byte(&w, TESS_GRV_NOW()), tsp_byte(&w, tessera.grv_amt);
                 for (t = 0; t < 8u; t++) tsp_byte(&w, t < TESSERA_TRACKS ? tessera.hat_roll[t] : 0u);
                 for (t = 0; t < 8u; t++) tsp_byte(&w, t < TESSERA_TRACKS && tessera.chord[t].hit == GEN_CH_STAB);
                 for (t = 0; t < 8u; t++) tsp_byte(&w, t < TESSERA_TRACKS ? tessera.ecc[t] : 0u);
@@ -2224,7 +2224,7 @@ static void tsp_restore(const uint8_t *raw)
         const uint8_t *g = tsp_seen.at[TSP_GENRE2] ? raw + tsp_seen.at[TSP_GENRE2] : 0;
         tess_g2_default();
         if (g) {
-            if (g[0] > TESS_GRV_OLD && g[0] <= 11u) song.g[G_GROOVE] = g[0];
+            if (g[0] > TESS_GRV_OLD && g[0] <= 11u) TESS_GRV_SET(g[0]);
             tessera.grv_amt = (uint8_t)(g[1] > 100u ? 100u : g[1]);
             for (t = 0; t < TESSERA_TRACKS && t < 8u; t++) {
                 tessera.hat_roll[t] = (uint8_t)(g[2u + t] < TESS_HR_LEVELS ? g[2u + t] : 0u);

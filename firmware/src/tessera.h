@@ -89,6 +89,13 @@ enum { TESS_AN_REPLY, TESS_AN_BEND, TESS_AN_MODES };   /* TX_AN_MODE: REPLY wait
  * AMOUNT and its 16th templates past ACCNT (seq_sub.c GROOVES), CHORD HIT STAB (gen.c) and the MIDI ECHO's CC per repeat
  * and LOUD (midi_out.c mfx_on_at: only notes of velocity TESS_LOUD and up echo, a step's throw); saved in TSP_GENRE2 */
 #define TESS_HR_LEVELS 4u
+#ifdef G_GROOVE                                     /* (GROOVE: core.h, the OXI-style builds'; another 8-track build saves OFF) */
+#define TESS_GRV_NOW() ((uint32_t)song.g[G_GROOVE])
+#define TESS_GRV_SET(v) (song.g[G_GROOVE] = (int16_t)(v))
+#else
+#define TESS_GRV_NOW() 0u
+#define TESS_GRV_SET(v) ((void)(v))
+#endif
 #define TESS_GRV_OLD 8u                             /* GROOVE's values older firmware knows (ACCNT the last) */
 #define TESS_LOUD 110u
 #define TESS_ECC_OPEN0 100u                         /* ECHO CC: the dry note's value, then STEP a repeat */

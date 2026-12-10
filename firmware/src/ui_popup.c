@@ -838,8 +838,10 @@ static uint32_t page_sheet(void)
     if (cur_page()->graph == GR_STEPS)
         return gen_sheet_rows() ? 6u : 0u;              /* (a generator's GEN: its layer's fourth setting, CHORD's three, ANSWER's three) */
 #if TESS_GENRE
+#ifdef G_GROOVE
     if (cur_page()->scope == SC_GLOBAL && cur_page()->id[3] == G_GROOVE)
         return 16;                                      /* (TEMPO: GROOVE's AMOUNT) */
+#endif
 #if TESSERA_MIDI_ONLY
     if (cur_page()->fam == FAM_GLO && cur_page()->id[0] == P_MECHO && song.sel < TESSERA_TRACKS)
         return 17;                                      /* (ECHO: its CC a repeat, LOUD) */
