@@ -115,7 +115,6 @@ CUT #	cutoff #
 DENS	density
 PLNT	plant
 ANGL	angle
-FLRA	flora
 LENGTH LEN	length
 SOURCE INT	source internal
 1 STEP	1 step

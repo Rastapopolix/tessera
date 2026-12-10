@@ -113,7 +113,7 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
 | **PITCH** | DOUBLE, VEL, LOW, HIGH | DOUBLE adds a note that many semitones away at VEL % velocity; LOW and HIGH fold notes into a range |
 | **NUDGE** | NUDGE, CLOCK, STRUM CURVE | NUDGE moves the track -20 to +20 ms against your other gear; CLOCK sends clock notes on its channel (C2 a clock, C#2 run, D2 reset) for MIDI-to-CV modules |
 | **CHANNELS** | SPREAD, its channels, BASS | SPREAD sends a POLY track's notes over 2 to 8 channels (by chord, or one after another), for a polysynth with a voice per channel; BASS gives the bass note its own channel |
-| **ROUTE** | PORT, SPLIT LOW, HIGH, CH | PORT sends the track to ALL devices or one; SPLIT sends a note range on its own channel. Hold OCT- for a velocity layer: notes that hard or harder on their own channel; VEL AT past 127 is GEN, the generator's second part there instead (TURING's changed notes, SERIES' half-speed line, FLORA's branches) |
+| **ROUTE** | PORT, SPLIT LOW, HIGH, CH | PORT sends the track to ALL devices or one; SPLIT sends a note range on its own channel. Hold OCT- for a velocity layer: notes that hard or harder on their own channel; VEL AT past 127 is GEN, the generator's second part there instead (TURING's changed notes, SERIES' half-speed line, GROW's branches) |
 | **PROGRAM** | PROGRAM, BANK, SUB, DEVICE | A Program Change, sent when the project loads and when you set it. Hold OCT- for one per FORM section (A, B, C). DEVICE: the gear on the track, one of your device templates (below) |
 | **PC SEQ** | STEPS, EVERY, STEP, PROG | A Program Change sequence: 2 to 8 programs in turn, the next one every EVERY notes the track plays (a chord counts once), from PLAY; each sent just before its note, after the BANK. STEP picks a step, PROG sets its program (AUTO: PROGRAM plus the step's place, so 10, 11, 12 ..). One synth that switches patches fast (Digitone, Rytm) sounds like several instruments taking turns. OFF by default. Older firmware opens the project without it |
 | **MODULAR** | ACC, SLIDE, FINE, GATE | A step's accent and slide as CCs (127 or 0, just before the note); FINE detunes the track -50 to +50 cents with pitch bend; GATE: PLAY (as played), TRIG (a 10 ms trigger) or HELD (on until the next note) |
@@ -210,9 +210,9 @@ that dies out or stops changing is sown again. KNOB 1 **RULE** picks the rule (3
 sows a new first row from the seed; PLAY starts from it again; MUTATE turns some cells over. The picture is a tree
 that grows a branch each generation.
 
-## FLORA: a plant that grows
+## GROW: a plant that grows
 
-MODE **FLORA** (after jaseknighter's Flora for norns, an L-system sequencer) grows a plant by rewriting: each letter
+MODE **GROW** (after jaseknighter's Flora for norns, an L-system sequencer) grows a plant by rewriting: each letter
 of its rules is replaced by the whole rule again, GEN times, and the result is read a step at a time. **F** plays the
 note, **G** rests; **+** and **-** move the note up and down; **[** keeps the note and **]** goes back to it, so a
 branch wanders off and the melody returns to where the branch left the trunk; **|** turns the plant round, so the
@@ -462,6 +462,6 @@ again. Opening TUNER takes crow over, as setting an output does (crow's own scri
   drum lanes, MIDI SETUP); its sound pages are hidden.
 - A project with a mod onto Just Friends or W/ loses all its mods on a build without them: see
   [crow and older firmware](#crow-and-older-firmware).
-- Older firmware plays a CELLS or FLORA track as TURING; saved there, it stays TURING.
+- Older firmware plays a CELLS or GROW track as TURING; saved there, it stays TURING.
 - Older firmware opens a project that uses the long-form settings above and plays without them: END NEXT plays as
   LOOP, and a mod from SECTION, PHRASE or PIECE shows its source as off.

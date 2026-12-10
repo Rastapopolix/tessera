@@ -840,8 +840,8 @@ static void pv_picture(void)
             else if (m == TESS_ENG_CELLS) pp = tessera_cells(tr)->pos ^ (int32_t)tessera_cells(tr)->row << 8 ^
                                                (int32_t)tessera_cells(tr)->gen << 24;
 #endif
-#if TESS_FLORA
-            else if (m == TESS_ENG_FLORA) pp = (int32_t)tessera_sig(tr);
+#if TESS_GROW
+            else if (m == TESS_ENG_GROW) pp = (int32_t)tessera_sig(tr);
 #endif
             else if (m == TESS_ENG_CHORD) pp = tessera_chord(tr)->n ^ (int32_t)tessera_chord_pcs() << 16;
             else if (m == TESS_ENG_ANSWER) pp = (int32_t)tessera_sig(tr);

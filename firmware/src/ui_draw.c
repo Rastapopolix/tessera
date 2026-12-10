@@ -1611,16 +1611,16 @@ static void draw_columns_(void)
                 col_pct(2, PID_NONE, "DENS", g->dens, 1);
                 col_int(3, PID_NONE, "SPAN", (int32_t)g->span, "OCT", ((int32_t)g->span - 1) * 500);
 #endif
-#if TESS_FLORA
-            } else if (m == TESS_ENG_FLORA) {                   /* PLANT (its name), GEN, ANGLE */
-                const gen_flora_t *g = tessera_flora(tr);
+#if TESS_GROW
+            } else if (m == TESS_ENG_GROW) {                   /* PLANT (its name), GEN, ANGLE */
+                const gen_grow_t *g = tessera_grow(tr);
                 char v1[6];
-                col_mode(TESS_ENG_FLORA);
-                str_cpy(v1, tessera_flora_name(g->plant), sizeof v1);
-                draw_column(1, "PLANT", v1, "", VAL(1u), (int32_t)(g->plant % GEN_FL_PLANTS) * 1000 / (GEN_FL_PLANTS - 1),
+                col_mode(TESS_ENG_GROW);
+                str_cpy(v1, tessera_grow_name(g->plant), sizeof v1);
+                draw_column(1, "PLANT", v1, "", VAL(1u), (int32_t)(g->plant % GEN_GW_PLANTS) * 1000 / (GEN_GW_PLANTS - 1),
                             ICON_AUTO);
-                col_int(2, PID_NONE, "GEN", (int32_t)g->gens, "", ((int32_t)g->gens - 1) * 1000 / (GEN_FL_GMAX - 1));
-                col_int(3, PID_NONE, "ANGLE", (int32_t)g->ang, "", ((int32_t)g->ang - 1) * 1000 / (GEN_FL_AMAX - 1));
+                col_int(2, PID_NONE, "GEN", (int32_t)g->gens, "", ((int32_t)g->gens - 1) * 1000 / (GEN_GW_GMAX - 1));
+                col_int(3, PID_NONE, "ANGLE", (int32_t)g->ang, "", ((int32_t)g->ang - 1) * 1000 / (GEN_GW_AMAX - 1));
 #endif
             } else if (m == TESS_ENG_CHORD) {
                 const gen_chord_t *g = tessera_chord(tr);

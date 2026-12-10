@@ -479,8 +479,8 @@ static const uint8_t SEQM_ORDER[] = {0, 1, 1 + TESS_ENG_CHORD, 1 + TESS_ENG_TURI
 #if TESS_CELLS
                                      1 + TESS_ENG_CELLS,
 #endif
-#if TESS_FLORA
-                                     1 + TESS_ENG_FLORA,
+#if TESS_GROW
+                                     1 + TESS_ENG_GROW,
 #endif
                                      1 + TESS_ENG_ANSWER};
 _Static_assert(sizeof SEQM_ORDER == TESS_ENG_COUNT + 1u, "SEQM_ORDER: every MODE once");

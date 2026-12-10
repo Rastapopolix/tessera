@@ -1703,31 +1703,31 @@ static void mo_pic_cells(const gen_cells_t *g)
     }
 }
 #endif
-#if TESS_FLORA
-/* FLORA: the plant drawn as Flora draws it, a turtle walking the same rewriting (gen.c gen_fl_sym) from the ground up,
- * a line a step (F or G), turning by the plant's own angle on + and - (FLIP's turned round), round on | (as Flora
+#if TESS_GROW
+/* GROW: the plant drawn as Flora draws it, a turtle walking the same rewriting (gen.c gen_gw_sym) from the ground up,
+ * a line a step (F or G), turning by the plant's own angle on + and - (FLIP's turned round), round on | (as Grow
  * draws it: the notes' + and - swap there, the picture's do not), r and ! from the same stream as the notes; scaled
  * to fit. Played so far in ink, the step now lit, the rest still to grow dim. At most
  * 600 steps drawn (a big plant's first) */
-static int32_t mo_fl_sin(int32_t a)                     /* sine of a (4096 a circle), x 127 */
+static int32_t mo_gw_sin(int32_t a)                     /* sine of a (4096 a circle), x 127 */
 {
     int32_t f = a & 15;
     return (mo_sin(a >> 4) * (16 - f) + mo_sin((a >> 4) + 1) * f) / 16;
 }
-static void mo_pic_flora(const gen_flora_t *g)
+static void mo_pic_grow(const gen_grow_t *g)
 {
-    const gen_fl_plant_t *p = &GEN_FL_PLANT[g->plant % GEN_FL_PLANTS];
+    const gen_gw_plant_t *p = &GEN_GW_PLANT[g->plant % GEN_GW_PLANTS];
     const int32_t L = 16, x0 = 6, W = 108, yb = 104, H = 54;   /* (under the dotted line at 46) */
-    int32_t minx = 0, maxx = 0, miny = 0, maxy = 0, sc = 1, ox = 0, bx[GEN_FL_BR], by[GEN_FL_BR], ba[GEN_FL_BR];
+    int32_t minx = 0, maxx = 0, miny = 0, maxy = 0, sc = 1, ox = 0, bx[GEN_GW_BR], by[GEN_GW_BR], ba[GEN_GW_BR];
     for (int pass = 0; pass < 2; pass++) {
-        gen_flora_t w = *g;
+        gen_grow_t w = *g;
         int32_t x = 0, y = 0, a = 3072, t = p->turn, sp = 0, d;
         uint32_t c, seg = 0;
-        gen_flora_start(&w);
-        while (seg < 600u && (c = gen_fl_sym(&w)) != 0u) {
+        gen_grow_start(&w);
+        while (seg < 600u && (c = gen_gw_sym(&w)) != 0u) {
             switch (c) {
             case 'F': case 'G': {
-                int32_t nx = x + mo_fl_sin(a + 1024) * L, ny = y + mo_fl_sin(a) * L;
+                int32_t nx = x + mo_gw_sin(a + 1024) * L, ny = y + mo_gw_sin(a) * L;
                 if (!pass) {
                     minx = nx < minx ? nx : minx, maxx = nx > maxx ? nx : maxx;
                     miny = ny < miny ? ny : miny, maxy = ny > maxy ? ny : maxy;
@@ -1747,13 +1747,13 @@ static void mo_pic_flora(const gen_flora_t *g)
                 a = (a + d) & 4095;
                 break;
             case '[':
-                if (sp < (int32_t)GEN_FL_BR) bx[sp] = x, by[sp] = y, ba[sp] = a;
+                if (sp < (int32_t)GEN_GW_BR) bx[sp] = x, by[sp] = y, ba[sp] = a;
                 sp++;
                 break;
             case ']':
                 if (!sp) break;
                 sp--;
-                d = sp < (int32_t)GEN_FL_BR ? sp : (int32_t)GEN_FL_BR - 1;
+                d = sp < (int32_t)GEN_GW_BR ? sp : (int32_t)GEN_GW_BR - 1;
                 x = bx[d], y = by[d], a = ba[d];
                 break;
             case '|': a = (a + 2048) & 4095; break;
@@ -3781,8 +3781,8 @@ static void mo_picture(void)
 #if TESS_CELLS
         case TESS_ENG_CELLS: mo_pic_cells(tessera_cells(tr)); return;
 #endif
-#if TESS_FLORA
-        case TESS_ENG_FLORA: mo_pic_flora(tessera_flora(tr)); return;
+#if TESS_GROW
+        case TESS_ENG_GROW: mo_pic_grow(tessera_grow(tr)); return;
 #endif
         case TESS_ENG_CHORD: mo_pic_chord(tr); return;
         case TESS_ENG_ANSWER: mo_pic_answer(tr); return;
