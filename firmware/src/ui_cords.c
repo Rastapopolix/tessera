@@ -40,7 +40,7 @@ static void cu_adopt(void)
 #define CU_NPRJ1 (CU_NPRJ0 + (TESS_BUS_CD ? 2u : 0u))   /* .. then BUS C, BUS D, */
 #if TESS_LF_SRC
 #define CU_NPRJ (CU_NPRJ1 + (TESSERA_MIDI_ONLY ? 6u : 4u) + (TESS_SIDE ? 1u : 0u) + (TESS_KICK_SRC ? 2u : 0u) + \
-                 (TESS_STAGES ? 1u : 0u))   /* .. then CROW 1, CROW 2 (Tessera
+                 (TESS_HIT ? 1u : 0u) + (TESS_STAGES ? 1u : 0u))   /* .. then CROW 1, CROW 2 (Tessera
                                                          * MIDI's), XFADE, SECTION, PHRASE, PIECE, SIDE (Cosmati's) */
 #else
 #define CU_NPRJ (CU_NPRJ1 + (TESSERA_MIDI_ONLY ? 6u : TESS_MIDI_FX ? 1u : 0u))   /* .. then XFADE */
@@ -178,8 +178,11 @@ static uint32_t cu_src_of(const cord_t *c)
 #if TESS_STAGES
                               : c->src == CS_STAGES ? CU_NSRC - 1u   /* (STAGES: the very last) */
 #endif
+#if TESS_HIT
+                              : c->src == CS_HIT ? CU_NSRC - 1u - TESS_STAGES   /* (HIT: before STAGES) */
+#endif
 #if TESS_KICK_SRC
-                              : c->src == CS_KICK || c->src == CS_BUILD ? CU_NSRC - 1u - TESS_STAGES - (uint32_t)(CS_BUILD - c->src)   /* (KICK,
+                              : c->src == CS_KICK || c->src == CS_BUILD ? CU_NSRC - 1u - TESS_HIT - TESS_STAGES - (uint32_t)(CS_BUILD - c->src)   /* (KICK,
                                                           * BUILD: the list's last, after a gap in Tessera MIDI) */
 #endif
 #if TESS_MIDI_FX
@@ -195,8 +198,11 @@ static uint32_t cu_src_at(uint32_t v, uint8_t *tr)     /* entry v of KNOB 1's li
 #if TESS_STAGES
     if (v == CU_NSRC - 2u) return CS_STAGES;           /* (STAGES: the very last) */
 #endif
+#if TESS_HIT
+    if (v == CU_NSRC - 2u - TESS_STAGES) return CS_HIT;   /* (HIT: before STAGES) */
+#endif
 #if TESS_KICK_SRC
-    if (v >= CU_NSRC - 3u - TESS_STAGES) return CS_BUILD - (CU_NSRC - 2u - TESS_STAGES - v);   /* (KICK, BUILD) */
+    if (v >= CU_NSRC - 3u - TESS_HIT - TESS_STAGES) return CS_BUILD - (CU_NSRC - 2u - TESS_HIT - TESS_STAGES - v);   /* (KICK, BUILD) */
 #endif
 #if TESS_MIDI_FX
     if (v >= NTRK * CU_SPT + CU_NPRJ1) return CU_XF0 + v - NTRK * CU_SPT - CU_NPRJ1;

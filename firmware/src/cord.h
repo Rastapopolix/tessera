@@ -229,6 +229,10 @@ enum {
                                    * kick (any track's, not muted), falling to 0 over an eighth note (cord.c): a pump; */
     CS_BUILD,                     /* .. BUILD's rise, 0 to 1 over the build (entries.c), 0 elsewhere */
 #endif
+#if TESS_HIT
+    CS_HIT = 49,                  /* (TESS_HIT: Cosmati, the Daisy) a gate, 1 for a few ms on each hit in the audio input
+                                   * (cord.c cord_side_feed: a fast follower jumping over a slow one), else 0 */
+#endif
 #if TESS_STAGES
     CS_STAGES = 50,               /* (Tessera MIDI, Cosmati, the Daisy) MODS > STAGES, the project's, 0..1: the stage playing
                                    * (cord.c stg_src); 49 claimed (SIDE TRIG) */

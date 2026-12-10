@@ -435,6 +435,10 @@ explains sources and destinations. In Cosmati:
   at once and falls over about 150 ms, so a kick into the sidechain and SIDE onto a pad's LEVEL at a negative amount
   ducks the pad on every kick; onto CUTOFF, a vocal opens a filter. Nothing on the input: SIDE stays at 0. The FM-1
   opens such a project and leaves the SIDE mods out ([below](#sidechain)).
+- **HIT** (after BUILD, before STAGES): a short gate on each hit in the sidechain input, a drum, a contact mic, a clap.
+  Onto a track's **CLOCK**, each hit steps the track's generator: tap a table and a TURING or ATLAS track plays along.
+  It ignores a steady hiss and a held note (one hit at its start), and hits closer than 40 ms count once. Older
+  Cosmati and the FM-1 open such a project without the HIT mods.
 - **MATRIX:** click a cell to open its mod, or **drag one cell onto another** to make a mod ([above](#drag-and-drop)).
 - **Live motion:** knob rings show the modulated value moving ([above](#values)); MATRIX cells move with their mods.
 - **MPE:** each note keeps its own pressure and slide. On MODS, **AT** is each note's pressure and **SLIDE** (the
@@ -735,6 +739,16 @@ from the last, so a stab climbs or falls away over some six repeats (+7: in fift
 echo, a touch later. **REVERSE** plays the echo backwards, a **TIME** at a time, so a hit swells up into itself;
 **REPEAT** feeds it back as ECHO's does. Both take ECHO's **TIME** (to 2.9 s; REVERSE at most half of it). They are
 Cosmati's and Andamento's: the FM-1 and older Cosmati play them as SPRING or SYNC ECHO.
+### Input: play your audio through a track
+
+**FX > INPUT** (after FX SENDS) puts Cosmati's audio input into the selected track, ahead of its FX: you hear it
+through the track's three inserts, its LEVEL and PAN, its sends to the FX bus, and it mutes with the track (ENTRIES
+and MOVES included). **LEVEL** (KNOB 1) sets how loud (OFF: not at all); **FROM** (KNOB 2) takes both sides as one,
+the left or the right. A guitar through SPRING and PITCH ECHO, a drum machine cut in and out by ENTRIES. The input
+is the plugin's **sidechain** (CLAP and VST3: route a track's audio to it in your DAW; not in the standalone app or
+AU yet); on Andamento it is the line in. The page shows the input's level, or NO INPUT when none has come.
+
+New in the save: older firmware skips a project's INPUT (TSP_INPUT) and hears no input.
 
 ## Saving, and project files
 

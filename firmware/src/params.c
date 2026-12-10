@@ -970,7 +970,7 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_ROLL, GR_BROWSE,
        GR_CORDS, GR_TWEAK2, GR_ORGANIC, GR_MATRIX, GR_NOTELEN, GR_TIMING, GR_ENERGY, GR_MIDICH, GR_KEYLINK, GR_CHAIN, GR_ENTRIES, GR_PIECE, GR_LAND, GR_PERF,
        GR_SETTINGS,
        GR_CHCARDS, GR_CHSTEPS,
-       GR_MOVES, GR_STAGES }; /* NOTES shares GR_ROLL for steps and recorded events; GR_MOVES: an 8-track build's bar moves */
+       GR_MOVES, GR_INPUT, GR_STAGES }; /* NOTES shares GR_ROLL for steps and recorded events; GR_MOVES: an 8-track build's bar moves */
 
 typedef struct {
     const char *title;
@@ -987,6 +987,10 @@ static const page_t PAGES[] = {
     {"FX 3", FAM_FX, SC_TRACK, GR_NONE, {P_FX3TYPE, P_FX3MIX, P_FX3RATE, P_FX3CHAR}},
     {"FX SEND", FAM_FX, SC_GLOBAL, GR_NONE, {G_TRK_SEND, G_FXRETURN, G_FXMODE, 0xFF}},
     {"FX SENDS", FAM_FX, SC_TRACK, GR_NONE, {P_FXSEND, P_FXSEND2, P_FXSEND3, 0xFF}},
+#if TESS_INPUT
+    {"INPUT", FAM_FX, SC_TRACK, GR_INPUT, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: the audio input into the track, LEVEL
+                                                                     * FROM (cord.c cord_in_add) */
+#endif
     {"SEND FX 1", FAM_FX, SC_GLOBAL, GR_NONE, {G_MFXTYPE, G_MFXMIX, G_MFXRATE, G_MFXCHAR}},
     {"SEND FX 2", FAM_FX, SC_GLOBAL, GR_NONE, {G_MFX2TYPE, G_MFX2MIX, G_MFX2RATE, G_MFX2CHAR}},
     {"SEND FX 3", FAM_FX, SC_GLOBAL, GR_NONE, {G_MFX3TYPE, G_MFX3MIX, G_MFX3RATE, G_MFX3CHAR}},

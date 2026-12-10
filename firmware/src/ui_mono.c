@@ -2075,6 +2075,19 @@ static void mo_pic_organic(const track_t *t)
         else if (h < 0) mo_fill(x, 80, 5, -h, MO_INK);
     }
 }
+#if TESS_INPUT
+/* INPUT: the input's level now (SIDE's follower) as a bar, and the track's LEVEL marked on it; NO INPUT before any
+ * comes (a DAW's sidechain not routed) */
+static void mo_pic_input(void)
+{
+    uint32_t tr = song.sel < TESSERA_TRACKS ? song.sel : 0u;
+    int32_t now = cord_side * 112 / 32767, at = (int32_t)tessera.in_lvl[tr] * 112 / 127;
+    mo_box(4, 86, 114, 12, MO_DIM);
+    if (now > 0) mo_fill(5, 87, now, 10, MO_INK);
+    if (tessera.in_lvl[tr]) mo_vl(5 + at, 82, 20, MO_INK);
+    if (!side_rate) mo_text("NO INPUT", 36, 70, MO_DIM);
+}
+#endif
 #if TESS_STAGES
 /* STAGES: a bar per stage as high as its value (a SKIP one a dot), the stage playing filled, the one shown underlined */
 static void mo_pic_stages(void)
@@ -3732,6 +3745,9 @@ static void mo_picture(void)
     case GR_CHSTEPS: mo_pic_steps(); return;
 #endif
     case GR_ORGANIC: mo_pic_organic(t); return;
+#if TESS_INPUT
+    case GR_INPUT: mo_pic_input(); return;
+#endif
 #if TESS_STAGES
     case GR_STAGES: mo_pic_stages(); return;
 #endif

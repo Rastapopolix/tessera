@@ -46,6 +46,9 @@ enum {
 #if TESS_FLOURISH
     HP_MV_LETTER, HP_MV_DRAW,                           /* GLO > MOVES' KNOB 1 and 4 (entries.c) */
 #endif
+#if TESS_INPUT
+    HP_INPUT,                                           /* FX > INPUT's knobs (cord.c cord_in_add) */
+#endif
 #if TESS_STAGES
     HP_STAGES,                                          /* MOD > STAGES' knobs (cord.c stg_at) */
 #endif
@@ -193,6 +196,12 @@ static const help_t HELP_PAGE[HP_ALL] = {
                                  "from the project's SEEDs (the same seeds, the same moves). They replace what was "
                                  "there; edit them with the keys after. Turn left: the moves from before the last DRAW "
                                  "back."),
+#endif
+#if TESS_INPUT
+    H_(HP_INPUT, "INPUT", "The audio input into the selected track, before its FX: heard through its inserts, LEVEL, "
+                          "PAN and sends, muted with it. KNOB 1 how loud (OFF: none), KNOB 2 FROM: both sides, the left "
+                          "or the right. In a DAW, route audio to the plugin's sidechain input; on Andamento, the line "
+                          "in."),
 #endif
 #if TESS_STAGES
     H_(HP_STAGES, "STAGES", "A stepped mod source: 3 to 8 values played in turn, one stage EVERY 1/16 to 4 bars "
@@ -761,6 +770,12 @@ static void help_find(uint32_t k)
                                                                                                     * track k's) */
     else if (pg->graph == GR_KEYLINK) x = k == 3u ? TX_QNT_LINK : k ? TX_FC_KEYB + k - 1u : TX_KEY_LINK;
     else if (pg->graph == GR_ORGANIC && k < 2u) x = k ? TX_ORG_RATE : TX_ORG_SPEED;
+#if TESS_INPUT
+    else if (pg->graph == GR_INPUT) {
+        help_hp(HP_INPUT);
+        return;
+    }
+#endif
 #if TESS_STAGES
     else if (pg->graph == GR_STAGES) {
         help_hp(HP_STAGES);
