@@ -220,7 +220,10 @@ enum { GEN_CH_POP, GEN_CH_50S, GEN_CH_251, GEN_CH_CIRCLE, GEN_CH_TWO, GEN_CH_DRO
 /* CHORD HIT (saved: append only). DOUBLE and BUBBLE, the skank chops (Tessadub in Cosmati, step 6), an 8-track build's
  * (TESS_CHOPS): the record's 2 bits keep what an older or 4-track firmware plays for them (GEN_CH_SAVED: OFFBEAT, STEP),
  * the record's TSP_CHOP their own value; a section's snapshot (gen_chord_save) the same 2 bits and bit 7 set */
-enum { GEN_CH_HOLD, GEN_CH_BEAT, GEN_CH_STEP, GEN_CH_OFF, GEN_CH_DOUBLE, GEN_CH_BUBBLE };
+enum { GEN_CH_HOLD, GEN_CH_BEAT, GEN_CH_STEP, GEN_CH_OFF, GEN_CH_DOUBLE, GEN_CH_BUBBLE, GEN_CH_STAB };   /* STAB (the
+                                                     * genre tools): dub techno's chord stabs, a two-bar figure of 16ths
+                                                     * off the beat; saved as OFFBEAT, a section's as a chop's BEAT,
+                                                     * TSP_GENRE2 its own */
 #ifndef TESS_CHOPS
 #if defined(CORE_TRACKS) && CORE_TRACKS > 4
 #define TESS_CHOPS 1
@@ -228,9 +231,9 @@ enum { GEN_CH_HOLD, GEN_CH_BEAT, GEN_CH_STEP, GEN_CH_OFF, GEN_CH_DOUBLE, GEN_CH_
 #define TESS_CHOPS 0
 #endif
 #endif
-#define GEN_CH_HITS (TESS_CHOPS ? 6u : 4u)
+#define GEN_CH_HITS (TESS_CHOPS ? 7u : 4u)
 #if TESS_CHOPS
-#define GEN_CH_SAVED(h) ((h) == GEN_CH_DOUBLE ? GEN_CH_OFF : (h) == GEN_CH_BUBBLE ? GEN_CH_STEP : (h))   /* (the 2 bits) */
+#define GEN_CH_SAVED(h) ((h) == GEN_CH_DOUBLE || (h) == GEN_CH_STAB ? GEN_CH_OFF : (h) == GEN_CH_BUBBLE ? GEN_CH_STEP : (h))   /* (the 2 bits) */
 #define GEN_CH_CHOP(h) ((uint32_t)((h) >= GEN_CH_DOUBLE))   /* (a chop: a section's bit 7) */
 #else
 #define GEN_CH_SAVED(h) (h)                                 /* (no chops: the FM-1's image as it was) */
