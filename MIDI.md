@@ -200,6 +200,16 @@ track's notes, LEN) and **ARP SEQ** (16 steps of offsets, rests, ratchets and ac
 KNOB 3, is **INTERVAL**: OCT, or OCT's repeats climb 1 to 11 semitones each in place of an octave (7: in fifths).
 Older firmware plays a project with an INTERVAL in octaves.
 
+## CELLS: a growing row
+
+MODE **CELLS** (after Anemoia's TREE, by HijolGit) is a row of 16 cells, one a step. Each time round the row grows
+a new generation by a cellular rule: each cell lives or dies by itself and its two neighbours. A live cell plays; the
+more live cells around it (two either side), the higher and louder the note, over SPAN octaves of the scale. A row
+that dies out or stops changing is sown again. KNOB 1 **RULE** picks the rule (30, 45, 54, 60, 90, 105, 110, 150,
+184; 110 by default), KNOB 2 **DENS** how full a new row is sown (1 to 100 %), KNOB 3 **SPAN** 1 to 3 octaves. ROLL
+sows a new first row from the seed; PLAY starts from it again; MUTATE turns some cells over. The picture is a tree
+that grows a branch each generation.
+
 ## SCENES: a crossfader
 
 **GLO > SCENES**: KNOB 1 picks scene **A**, KNOB 2 scene **B** (1 to 8), KNOB 3 is **XFADE**. A scene holds every
@@ -237,14 +247,21 @@ For the dance genres and hip-hop, on top of the long form above. Each is off unt
 | .. **Build into**, **Build bars**, **Build roll**, **Build cut** | **BUILD** into a section: over the last 1, 2, 4, 8 or 16 bars before the CHAIN moves into A, B or C (or NEW: any new letter), the ROLL track's hits roll x2, then x4, then x8; the mod source **BUILD** rises from 0 to 1 (onto a filter CC, a LEVEL, ENERGY ..); on the build's last bar CUT takes out the kicks (the drum and ATLAS tracks'), the BASS tracks, or both. Everything comes back on the one. Needs the CHAIN's FORM on |
 | TWEAK, OCT- held, KNOB 3: FOLLOW RHYTHM **NOKICK**, **AFTER** | Following an ATLAS track: NOKICK plays the track's own hits but never on a kick (a house bass between the kicks); AFTER plays only the step after each kick (a rolling techno bass). Older firmware plays them as OWN |
 | MODS source **KICK** | 1 on each ATLAS kick (any track's, unmuted), falling to 0 over an eighth note. Onto CC 7 or a filter CC with a negative AMOUNT: the sidechain pump, on gear with no sidechain input. Comes last in the list, with BUILD |
+| GEN on an ATLAS track, OCT+ held: **Hat rolls** | **SOME**, **MORE**, **LOTS**: now and then a hat rolls within its step, 2 hits (MORE up to 3, LOTS up to 4 on a bar's last beat), twice as often on the bar's last beat, as trap and DnB hats do. The same SEED plays the same rolls |
+| SEQ > TEMPO, KNOB 4: GROOVE **SHUF16**, **2STEP**, **JUNGLE** | Three more feels: 16ths swung, garage's heavy 16th swing, and a break's ghost notes soft and a touch late. OCT+ held: **Groove amount**, 0 to 100 % of any GROOVE's delays and accents. Older firmware plays these three as GROOVE OFF |
+| GEN on a CHORD track: HIT **STAB** | Dub techno's chord stabs: a two-bar figure of 16ths off the beat (the "and" of 1, 2 and 4, and one more on beat 3), the bar's first stab louder. At 1/8 steps it plays as OFFBEAT. Older firmware plays it as OFFBEAT |
+| FX > ECHO, OCT+ held: **Echo CC**, **CC at the note**, **CC an echo**, **Echo on** | The MIDI ECHO's tail closes like a dub delay: with Echo CC set (say your synth's filter cutoff), each note sends the CC at its value (100 to start) and every echo moves it by CC an echo (-16 to start), so the repeats get darker. Echo on **LOUD**: only notes of velocity 110 and up echo, so an accented step is thrown into the echo and the rest stay dry |
 
-New in the save: a project with any of these keeps them in a part older firmware skips (TSP_GENRE), and a mod from KICK or
+New in the save: a project with any of these keeps them in parts older firmware skips (TSP_GENRE, TSP_GENRE2), and a mod from KICK or
 BUILD is kept apart from Tessera Synth, which plays without it. Older Tessera MIDI and Cosmati betas that don't know KICK
 or BUILD may not open a project with such a mod.
 
 > **Try this:** four tracks: ATLAS drums, a TURING bass FOLLOWing T1 with RHYTHM NOKICK, a CHORD stab, a lead. On
 > CHAIN's sheet pick TECHNO, OCT+, then Its feel, OCT+. Set Build roll to the drums' track and give the lead's filter
 > CC a mod from BUILD. Press PLAY.
+>
+> **Dub techno:** a CHORD track on HIT STAB, its MIDI ECHO at 4 repeats of a dotted 1/8 with FADE 25, Echo CC on the
+> synth's cutoff, CC an echo -12. An ATLAS track on the TECHNO bank with Hat rolls SOME. Pick DUB TECHNO on CHAIN's sheet.
 
 ### STAGES: a stepped mod source
 
@@ -428,5 +445,6 @@ again. Opening TUNER takes crow over, as setting an output does (crow's own scri
   drum lanes, MIDI SETUP); its sound pages are hidden.
 - A project with a mod onto Just Friends or W/ loses all its mods on a build without them: see
   [crow and older firmware](#crow-and-older-firmware).
+- Older firmware plays a CELLS track as TURING; saved there, it stays TURING.
 - Older firmware opens a project that uses the long-form settings above and plays without them: END NEXT plays as
   LOOP, and a mod from SECTION, PHRASE or PIECE shows its source as off.

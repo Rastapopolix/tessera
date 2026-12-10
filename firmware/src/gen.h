@@ -211,6 +211,38 @@ typedef struct {
     uint16_t n;           /* the steps played since PLAY */
 } gen_series_t;
 
+/* 14. Cells (Tessera MIDI's; after Anemoia's TREE, HijolGit/Anemoia, GPL-3.0: ported): a row of 16 cells, one a step,
+ * living by an elementary automaton's RULE (one of nine of Wolfram's numbers), a new generation each time round; a
+ * row that dies or stops changing is sown anew, DENS full. A live cell plays, its pitch from how crowded it is (the
+ * live cells two either side of it and itself, 1..5) spread over SPAN octaves, louder the more crowded. ROLL: the
+ * first row. An 8-cell CELLS was cut on 2026-10-20 (its engine number is CHORD's now): this one is new, never saved
+ * under its own number (tessera.c: saved as TURING and a mark, so older firmware plays TURING) */
+#ifndef GEN_CELLS
+#if defined(TESSERA_MIDI_ONLY) && TESSERA_MIDI_ONLY
+#define GEN_CELLS 1
+#else
+#define GEN_CELLS 0
+#endif
+#endif
+#if GEN_CELLS
+#define GEN_CL_W 16u          /* the cells: a step each */
+#define GEN_CL_HIST 8u        /* the generations before this one the picture shows */
+#define GEN_CL_RULES 9u       /* RULE: 30 45 54 60 90 105 110 150 184 (gen.c GEN_CL_RULE) */
+#define GEN_CL_DENS 30u       /* DENS's default (Anemoia's 40 of 128) */
+typedef struct {
+    uint8_t  rule;        /* 0..8: GEN_CL_RULE's */
+    uint8_t  dens;        /* 1..100: how full a row is sown (%) */
+    uint8_t  span;        /* 1..3: the octaves the notes spread over */
+    uint8_t  pos;         /* the cell the next step plays (0..15) */
+    uint16_t row0;        /* the first row (ROLL), a bit a cell */
+    uint16_t row;         /* this generation */
+    uint16_t hist[GEN_CL_HIST];   /* the generations before it, newest first (the picture's; not saved) */
+    uint16_t gen;         /* the generations since it was sown (the picture's) */
+    uint8_t  lit;         /* the last step played a cell: its crowd 1..5, else 0 (the picture's) */
+    uint8_t  run;         /* 1: a step played since the first row (the next time round lives on) */
+} gen_cells_t;
+#endif
+
 /* 12. Chord pad: one chord at a time on a degree of the track's scale, from a progression, BARS long (tessera.c builds
  * its tones with the track's SCL CHORD: CHRD, VOIC). HIT: held for the chord, struck every beat, every step, or
  * short on the off-beats (OFF BEAT). WALK is
@@ -220,7 +252,10 @@ enum { GEN_CH_POP, GEN_CH_50S, GEN_CH_251, GEN_CH_CIRCLE, GEN_CH_TWO, GEN_CH_DRO
 /* CHORD HIT (saved: append only). DOUBLE and BUBBLE, the skank chops (Tessadub in Cosmati, step 6), an 8-track build's
  * (TESS_CHOPS): the record's 2 bits keep what an older or 4-track firmware plays for them (GEN_CH_SAVED: OFFBEAT, STEP),
  * the record's TSP_CHOP their own value; a section's snapshot (gen_chord_save) the same 2 bits and bit 7 set */
-enum { GEN_CH_HOLD, GEN_CH_BEAT, GEN_CH_STEP, GEN_CH_OFF, GEN_CH_DOUBLE, GEN_CH_BUBBLE };
+enum { GEN_CH_HOLD, GEN_CH_BEAT, GEN_CH_STEP, GEN_CH_OFF, GEN_CH_DOUBLE, GEN_CH_BUBBLE, GEN_CH_STAB };   /* STAB (the
+                                                     * genre tools): dub techno's chord stabs, a two-bar figure of 16ths
+                                                     * off the beat; saved as OFFBEAT, a section's as a chop's BEAT,
+                                                     * TSP_GENRE2 its own */
 #ifndef TESS_CHOPS
 #if defined(CORE_TRACKS) && CORE_TRACKS > 4
 #define TESS_CHOPS 1
@@ -228,9 +263,9 @@ enum { GEN_CH_HOLD, GEN_CH_BEAT, GEN_CH_STEP, GEN_CH_OFF, GEN_CH_DOUBLE, GEN_CH_
 #define TESS_CHOPS 0
 #endif
 #endif
-#define GEN_CH_HITS (TESS_CHOPS ? 6u : 4u)
+#define GEN_CH_HITS (TESS_CHOPS ? 7u : 4u)
 #if TESS_CHOPS
-#define GEN_CH_SAVED(h) ((h) == GEN_CH_DOUBLE ? GEN_CH_OFF : (h) == GEN_CH_BUBBLE ? GEN_CH_STEP : (h))   /* (the 2 bits) */
+#define GEN_CH_SAVED(h) ((h) == GEN_CH_DOUBLE || (h) == GEN_CH_STAB ? GEN_CH_OFF : (h) == GEN_CH_BUBBLE ? GEN_CH_STEP : (h))   /* (the 2 bits) */
 #define GEN_CH_CHOP(h) ((uint32_t)((h) >= GEN_CH_DOUBLE))   /* (a chop: a section's bit 7) */
 #else
 #define GEN_CH_SAVED(h) (h)                                 /* (no chops: the FM-1's image as it was) */

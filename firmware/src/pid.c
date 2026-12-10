@@ -7,7 +7,11 @@
 #include "pid.h"
 
 static const char *const TX_N_MODE[] = {"STEP", "TURING", "EUCLID", "MARKOV", "MORPH", "ATLAS", "BOUNCE", "AWAKE", "POLY", "QUAD", "CONSTL", "SERIES",
-                                        "CHORD", "ANSWER"};
+                                        "CHORD", "ANSWER",
+#if TESS_CELLS
+                                        "CELLS",   /* (Tessera MIDI's: tessera.h TESS_ENG_CELLS) */
+#endif
+};
 static const char *const TX_N_QDIR[] = {"FWD", "BACK", "PEND", "RAND", "HOLD"};
 static const char *const TX_N_DIV[] = {"OFF", "/1", "/2", "/3", "/4", "/5", "/6", "/7", "/8", "/9", "/10", "/11", "/12",
                                          "/13", "/14", "/15", "/16"};   /* (every n steps: no unit, "st" read as semitones) */
@@ -56,7 +60,7 @@ static const char *const TX_N_CHPROG[] = {"POP", "50S", "2-5-1", "CIRCLE", "TWO"
 static const char *const TX_N_CHBARS[] = {"1/2", "1", "2", "4"};
 static const char *const TX_N_CHHIT[] = {"HOLD", "BEAT", "STEP", "OFFBEAT"
 #if TESS_CHOPS
-                                         , "DOUBLE", "BUBBLE"   /* (the chops: an 8-track build's) */
+                                         , "DOUBLE", "BUBBLE", "STAB"   /* (the chops and STAB: an 8-track build's) */
 #endif
                                         };   /* (GEN_CH_*) */
 _Static_assert(sizeof TX_N_CHHIT / sizeof TX_N_CHHIT[0] == GEN_CH_HITS, "CHORD HIT: a name a value");
@@ -785,10 +789,19 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                    "it by hand too. SETUP > KEY TRNS."),
 #endif
 #if TESS_OXI
+#if TESS_GENRE
+    G_(G_GROOVE, 0, "GROOVE", "A feel over every track's sequenced notes, a 16-step template of small delays and "
+                              "accents from PLAY: LAID (2 and 4 behind), DRAG, SHUF8 (eighths swung), DILLA, SAMBA, "
+                              "SKANK (the offbeat late), HUMAN, ACCNT (accents, velocity only), SHUF16 (16ths swung), "
+                              "2STEP (garage's heavy 16th swing), JUNGLE (a break's ghost notes soft and late). Live keys "
+                              "stay as played. Its AMOUNT (OCT+ held: the sheet) scales the delays and accents. Saved with "
+                              "the project; older firmware plays SHUF16, 2STEP and JUNGLE as OFF. SEQ > TEMPO."),
+#else
     G_(G_GROOVE, 0, "GROOVE", "A feel over every track's sequenced notes, a 16-step template of small delays and "
                               "accents from PLAY: LAID (2 and 4 behind), DRAG, SHUF8 (eighths swung), DILLA, SAMBA, "
                               "SKANK (the offbeat late), HUMAN, ACCNT (accents, velocity only). Live keys stay as played. "
                               "Saved with the project. SEQ > TEMPO."),
+#endif
     G_(G_MIDI, 0, "MIDI INPUT", "Which MIDI input plays the tracks: USB or TRS."),
 #endif
     G_(G_DRUMCH, PID_F_DEVICE, "DRUM MIDI CHANNEL", "The MIDI channel the first drum track listens to and sends on (MIDI OUT). "
@@ -834,6 +847,17 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
         "CHAIN: one send through all three effects in a row; SPLIT: a send to each effect of its own."),
     G_(G_BUDGET, PID_F_DEVICE, "VOICE BUDGET",
        "How much sound work the FM-1 shares out between the tracks; lower leaves more headroom, higher allows more voices."),
+#if TESS_CELLS
+    X_(TX_MODE, "GENERATOR MODE", "SEQ and ARP show the pages of the MODE only. STEP plays the track's own steps; ARP the "
+                                  "keys held, as an arpeggio; CHORD plays a progression's chords in the track's scale "
+                                  "(QNT CHRD: the other tracks follow them); TURING, EUCLID, MARKOV and MORPH make its notes; "
+                                  "ATLAS plays kick, snare, hat and toms (best on a DRUM track); BOUNCE plays where a ball "
+                                  "hits the walls of its box; AWAKE adds two loops of its own lengths; POLY steps four notes on four rhythms; "
+                                  "QUAD plays the track's row of a four by four grid the tracks share; CONSTL (CONSTELLATION) "
+                                  "plays the stars of a passing sky as they cross a ship's crosshair; SERIES plays Per Norgard's infinity "
+                                  "series; CELLS plays a row of cells that lives by a rule, a new generation each time "
+                                  "round; ANSWER answers what you play on its keys."),
+#else
     X_(TX_MODE, "GENERATOR MODE", "SEQ and ARP show the pages of the MODE only. STEP plays the track's own steps; ARP the "
                                   "keys held, as an arpeggio; CHORD plays a progression's chords in the track's scale "
                                   "(QNT CHRD: the other tracks follow them); TURING, EUCLID, MARKOV and MORPH make its notes; "
@@ -842,6 +866,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                   "QUAD plays the track's row of a four by four grid the tracks share; CONSTL (CONSTELLATION) "
                                   "plays the stars of a passing sky as they cross a ship's crosshair; SERIES plays Per Norgard's infinity "
                                   "series; ANSWER answers what you play on its keys."),
+#endif
     X_(TX_TUR_LEN, "TURING LENGTH", "How many steps the register loops over before it comes round again."),
     X_(TX_TUR_PROB, "TURING PROB",
        "The chance a step changes as it comes round: 0 locks the loop, 100 is new every pass."),
@@ -979,10 +1004,20 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                  "down to the scale; letting OCT- go ends it). SCL CHORD's CHRD and VOIC shape the "
                                  "chords (CHRD OFF: triads); they are on the GEN sheet, OCT on OCT- held, KNOB 4."),
     X_(TX_CH_BARS, "CHORD BARS", "How long each chord lasts: half a bar, 1, 2 or 4 bars."),
+#if TESS_GENRE
+    X_(TX_CH_HIT, "CHORD HIT", "How the chord plays: HOLD once, held to the next chord; BEAT struck again every beat; "
+                               "STEP every step, for the step's GATE; OFFBEAT a short stab on the off-beats, the \"and\" halfway between "
+                               "the beats (reggae's skank), for the step's GATE: at 1/8 an eighth at most, at 1/16 a "
+                               "sixteenth, and SWING moves it with the step (at 1/8 the \"and\" is the swung step). "
+                               "DOUBLE and BUBBLE chop the skank; STAB plays dub techno's stabs, a two-bar figure of "
+                               "16ths off the beat (at 1/16; at 1/8 OFFBEAT's), for MIDI ECHO to carry. Older firmware "
+                               "plays STAB as OFFBEAT."),
+#else
     X_(TX_CH_HIT, "CHORD HIT", "How the chord plays: HOLD once, held to the next chord; BEAT struck again every beat; "
                                "STEP every step, for the step's GATE; OFFBEAT a short stab on the off-beats, the \"and\" halfway between "
                                "the beats (reggae's skank), for the step's GATE: at 1/8 an eighth at most, at 1/16 a "
                                "sixteenth, and SWING moves it with the step (at 1/8 the \"and\" is the swung step)."),
+#endif
     X_(TX_CH_OCT, "CHORD OCT", "The chords' register, -2 to +2 octaves from their home around C3. OCT- held on GEN, "
                                "KNOB 4; SCL CHORD's CHRD and VOIC are on the GEN sheet."),
     X_(TX_GRD_KICK, "ATLAS KICK", "How much of DENSITY the kick gets: 100 all of it, 50 half, 0 none (the kick "

@@ -1069,6 +1069,20 @@ static void draw_columns_(void)
         draw_column(3, "", "", "", T_DIM, -1, ICON_NONE);
         return;
     }
+#if TESS_INPUT
+    if (cur_page()->graph == GR_INPUT) {                 /* INPUT (cord.c): the selected track's LEVEL and FROM */
+        static const char *const FROM[TESS_IN_SRCS] = {"L+R", "L", "R"};
+        uint32_t tr = song.sel < TESSERA_TRACKS ? song.sel : 0u, v = tessera.in_lvl[tr];
+        char w0[8];
+        fmt_int(w0, v);
+        draw_column(0, "LEVEL", v ? w0 : "OFF", "", VAL(0u), (int32_t)v * 1000 / 127, ICON_AUTO);
+        draw_column(1, "FROM", FROM[tessera.in_src[tr] % TESS_IN_SRCS], "", v ? VAL(1u) : T_DIM,
+                    (int32_t)(tessera.in_src[tr] % TESS_IN_SRCS) * 500, ICON_AUTO);
+        draw_column(2, "", "", "", T_DIM, -1, ICON_NONE);
+        draw_column(3, "", "", "", T_DIM, -1, ICON_NONE);
+        return;
+    }
+#endif
 #if TESS_STAGES
     if (cur_page()->graph == GR_STAGES) {                /* STAGES (cord.c): how many, EVERY, the stage shown, its value */
         static const char *const EV[TESS_STG_EVN] = {"1/16", "1/8", "1/4", "1/2", "1 BAR", "2 BAR", "4 BAR"};
@@ -1588,6 +1602,15 @@ static void draw_columns_(void)
                 if (g->loop) fmt_int(v3, g->loop);
                 else str_cpy(v3, "OFF", sizeof v3);
                 draw_column(3, "LOOP", v3, "", VAL(3u), (int32_t)g->loop * 1000 / GEN_SR_LOOP, ICON_AUTO);
+#if TESS_CELLS
+            } else if (m == TESS_ENG_CELLS) {                   /* RULE (Wolfram's number), DENS, SPAN */
+                const gen_cells_t *g = tessera_cells(tr);
+                col_mode(TESS_ENG_CELLS);
+                col_int(1, PID_NONE, "RULE", (int32_t)GEN_CL_RULE[g->rule % GEN_CL_RULES], "",
+                        (int32_t)(g->rule % GEN_CL_RULES) * 1000 / (GEN_CL_RULES - 1));
+                col_pct(2, PID_NONE, "DENS", g->dens, 1);
+                col_int(3, PID_NONE, "SPAN", (int32_t)g->span, "OCT", ((int32_t)g->span - 1) * 500);
+#endif
             } else if (m == TESS_ENG_CHORD) {
                 const gen_chord_t *g = tessera_chord(tr);
                 col_mode(TESS_ENG_CHORD);

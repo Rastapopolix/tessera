@@ -28,6 +28,9 @@ enum {
     HP_AC_RATE, HP_AC_RIGHT, HP_AC_WIDTH, HP_AC_INV,    /* MIDI SETUP > AUDIO CLK's (midi_out.c ac_knob) */
     HP_CR_SET,                                          /* MIDI SETUP > CROW, OCT- held: SET (crow.c crow_set) */
     HP_TN_OUT, HP_TN_AUTO, HP_TN_TRIM, HP_TN_STR,       /* MIDI SETUP > TUNER's (ui_input.c tm_tuner_knob) */
+#if TESS_CELLS
+    HP_CL_RULE, HP_CL_DENS, HP_CL_SPAN,                 /* GEN in CELLS: KNOB 2..4 (no ids: tessera.c tess_knob_body) */
+#endif
 #endif
     HP_FMOP,                                            /* FM6's operator pages: FP_R1 .. FP_OP from here */
     HP_FMVOICE = HP_FMOP + FP_OP + 1,                   /* .. the voice's: FP_PR1 .. FP_TRNSP */
@@ -42,6 +45,9 @@ enum {
     HP_X0 = HP_COUNT - 1,
 #if TESS_FLOURISH
     HP_MV_LETTER, HP_MV_DRAW,                           /* GLO > MOVES' KNOB 1 and 4 (entries.c) */
+#endif
+#if TESS_INPUT
+    HP_INPUT,                                           /* FX > INPUT's knobs (cord.c cord_in_add) */
 #endif
 #if TESS_STAGES
     HP_STAGES,                                          /* MOD > STAGES' knobs (cord.c stg_at) */
@@ -191,6 +197,12 @@ static const help_t HELP_PAGE[HP_ALL] = {
                                  "there; edit them with the keys after. Turn left: the moves from before the last DRAW "
                                  "back."),
 #endif
+#if TESS_INPUT
+    H_(HP_INPUT, "INPUT", "The audio input into the selected track, before its FX: heard through its inserts, LEVEL, "
+                          "PAN and sends, muted with it. KNOB 1 how loud (OFF: none), KNOB 2 FROM: both sides, the left "
+                          "or the right. In a DAW, route audio to the plugin's sidechain input; on Andamento, the line "
+                          "in."),
+#endif
 #if TESS_STAGES
     H_(HP_STAGES, "STAGES", "A stepped mod source: 3 to 8 values played in turn, one stage EVERY 1/16 to 4 bars "
                             "counted from PLAY, then round again. KNOB 1 how many stages (OFF: none), 2 EVERY, 3 the "
@@ -239,6 +251,16 @@ static const help_t HELP_PAGE[HP_ALL] = {
     H_(HP_TN_STR, "TUNER STRETCH", "Widens or narrows the output's octaves, in cents an octave from the REF note, for "
                                    "an oscillator that does not track 1 V an octave exactly. AUTO sets it. Saved "
                                    "with the project."),
+#if TESS_CELLS
+    H_(HP_CL_RULE, "CELLS RULE", "The rule the cells live by, one of nine elementary automata by Wolfram's number: "
+                                 "each time round, each cell's next life comes from it and its two neighbours. "
+                                 "30 and 45 churn, 90 and 150 make patterns that fold, 110 grows, 184 flows. "
+                                 "A new rule sows a new row from the seed."),
+    H_(HP_CL_DENS, "CELLS DENS", "How full a new row is sown: each cell's chance to start alive. A row that dies "
+                                 "out or stops changing is sown again."),
+    H_(HP_CL_SPAN, "CELLS SPAN", "How many octaves of the scale the notes spread over. A cell crowded by live "
+                                 "neighbours plays higher and louder than one alone."),
+#endif
     H_(HP_CLK_CCIN, "MIDI CC IN", "ON: CCs and NRPNs coming in set the tracks' parameters. OFF: they move nothing, for a "
                                   "sequencer that sends CCs to other gear on the same channels. Bend, mod wheel, "
                                   "sustain and aftertouch always play. Saved with the FM-1's settings."),
@@ -748,6 +770,12 @@ static void help_find(uint32_t k)
                                                                                                     * track k's) */
     else if (pg->graph == GR_KEYLINK) x = k == 3u ? TX_QNT_LINK : k ? TX_FC_KEYB + k - 1u : TX_KEY_LINK;
     else if (pg->graph == GR_ORGANIC && k < 2u) x = k ? TX_ORG_RATE : TX_ORG_SPEED;
+#if TESS_INPUT
+    else if (pg->graph == GR_INPUT) {
+        help_hp(HP_INPUT);
+        return;
+    }
+#endif
 #if TESS_STAGES
     else if (pg->graph == GR_STAGES) {
         help_hp(HP_STAGES);
@@ -775,6 +803,12 @@ static void help_find(uint32_t k)
             help_hp(HP_POLY_RHY);
             return;
         }
+#if TESS_CELLS
+        if (tessera.mode[tr] == TESS_ENG_CELLS && k) {  /* (RULE, DENS, SPAN: no ids of their own) */
+            help_hp(HP_CL_RULE + k - 1u);
+            return;
+        }
+#endif
         if (k && quad_cols_on()) {                      /* (QUAD, OCT- held: the columns') */
             uint32_t c = tessera.qcol_sel & 3u;
             help.pid = (uint16_t)PID_TESS(k == 1u ? TX_QD_MOVE1 + c : k == 2u ? TX_QD_EVERY1 + c : TX_QD_RANGE);

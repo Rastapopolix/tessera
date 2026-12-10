@@ -1658,6 +1658,51 @@ static void mo_pic_series(const gen_series_t *g)
     } else
         mo_dash(4, 103, 110, MO_DIM);
 }
+#if TESS_CELLS
+/* CELLS (after Anemoia's TREE, HijolGit/Anemoia, GPL-3.0): the generations as a tree that grows, the trunk the oldest,
+ * each generation a level of branches up from the one under it, a live cell a branch from where its cell was a level
+ * down (a dead one there: from the nearest live one, or the trunk); the newest on top grows out over the first steps
+ * round, the cell playing lit, a bud at each tip. Sown anew (dead, or stuck): a sapling again */
+static void mo_pic_cells(const gen_cells_t *g)
+{
+    const int32_t cx = 60, ground = 104, trunk = 8, step = 4;
+    uint32_t nh = g->gen < GEN_CL_HIST ? g->gen : GEN_CL_HIST, nlev = nh + 1u, lv, i;
+    uint32_t now = (g->pos + GEN_CL_W - 1u) % GEN_CL_W, grow = song.playing && g->run ? (now + 1u) * 256u / 4u : 256u;
+    int32_t px[GEN_CL_W], ppx[GEN_CL_W], has_prev = 0, top_y = ground - trunk;
+    if (grow > 256u) grow = 256u;
+    mo_hl(cx - 50, ground, 100, MO_DIM);                /* the ground */
+    mo_fill(cx - 1, top_y, 3, trunk, MO_INK);           /* the trunk */
+    for (lv = 0; lv < nlev; lv++) {                     /* from the oldest kept (the lowest) up to the row now */
+        uint32_t row = lv == nlev - 1u ? g->row : g->hist[nlev - 2u - lv], top = lv == nlev - 1u;
+        int32_t y = top_y - (int32_t)(lv + 1u) * step, wide = 16 + (int32_t)(lv + 1u) * 100 / (int32_t)(GEN_CL_HIST + 1u);
+        uint16_t c = lv + 3u < nlev ? MO_DIM : MO_INK;
+        for (i = 0; i < GEN_CL_W; i++) {
+            int32_t x = cx + ((int32_t)(i * 2u + 1u) - (int32_t)GEN_CL_W) * wide / (int32_t)(2u * GEN_CL_W), fx = cx,
+                    fy = top_y, d, best = -1;
+            px[i] = (row >> i & 1u) ? x : -1;
+            if (px[i] < 0) continue;
+            if (has_prev) {                             /* from its cell a level down, or the nearest live one */
+                for (d = 0; d < (int32_t)GEN_CL_W && best < 0; d++) {
+                    if ((int32_t)i - d >= 0 && ppx[i - (uint32_t)d] >= 0) best = (int32_t)i - d;
+                    else if (i + (uint32_t)d < GEN_CL_W && ppx[i + (uint32_t)d] >= 0) best = (int32_t)i + d;
+                }
+                if (best >= 0) fx = ppx[best], fy = y + step;
+            }
+            if (top) {                                  /* the newest: growing out, the cell playing lit */
+                int hot = song.playing && g->run && i == now;
+                int32_t ex = fx + (x - fx) * (int32_t)grow / 256, ey = fy + (y - fy) * (int32_t)grow / 256;
+                mo_line(fx, fy, ex, ey, hot ? MO_HOT : MO_INK);
+                if (hot) mo_fill(ex - 2, ey - 2, 5, 5, MO_HOT);
+                else if (grow >= 256u) mo_fill(x - 1, y - 1, 3, 3, MO_INK);   /* (a bud) */
+            } else {
+                mo_line(fx, fy, x, y, c);
+                if (lv + 3u < nlev) mo_line(fx + 1, fy, x + 1, y, c);   /* (the old wood: thicker) */
+            }
+        }
+        for (i = 0, has_prev = 0; i < GEN_CL_W; i++) ppx[i] = px[i], has_prev |= px[i] >= 0;
+    }
+}
+#endif
 /* a chord's name in a card x .. x + w - 1 from row y: on one line when it fits, else the root over its quality, "maj"
  * as "M" and "m7b5" as o slashed when the card is narrow; the small letters kept (Am7) */
 static void mo_chord_card(char *b, int32_t x, int32_t w, int32_t y, uint16_t c)
@@ -2030,6 +2075,19 @@ static void mo_pic_organic(const track_t *t)
         else if (h < 0) mo_fill(x, 80, 5, -h, MO_INK);
     }
 }
+#if TESS_INPUT
+/* INPUT: the input's level now (SIDE's follower) as a bar, and the track's LEVEL marked on it; NO INPUT before any
+ * comes (a DAW's sidechain not routed) */
+static void mo_pic_input(void)
+{
+    uint32_t tr = song.sel < TESSERA_TRACKS ? song.sel : 0u;
+    int32_t now = cord_side * 112 / 32767, at = (int32_t)tessera.in_lvl[tr] * 112 / 127;
+    mo_box(4, 86, 114, 12, MO_DIM);
+    if (now > 0) mo_fill(5, 87, now, 10, MO_INK);
+    if (tessera.in_lvl[tr]) mo_vl(5 + at, 82, 20, MO_INK);
+    if (!side_rate) mo_text("NO INPUT", 36, 70, MO_DIM);
+}
+#endif
 #if TESS_STAGES
 /* STAGES: a bar per stage as high as its value (a SKIP one a dot), the stage playing filled, the one shown underlined */
 static void mo_pic_stages(void)
@@ -2789,9 +2847,9 @@ static void mo_pic_tempo(void)
     str_cpy(m + str_len(m), " MS A BEAT", 12);
     mo_text(m, 4, 54, mo_col[0].hot ? MO_HOT : MO_INK);
     for (i = 0; i < 8u; i++) {
-        b = g && g <= 8u ? GROOVES[g - 1u][i] : (i & 3u) ? 0x08u : 0x0Fu;   /* (no groove: the beats a little taller) */
+        b = g && g <= GRV_N ? grv_byte(g, i) : (i & 3u) ? 0x08u : 0x0Fu;   /* (no groove: the beats a little taller) */
         h = (40u + 5u * (b & 15u)) * 24u / 115u;
-        x = 6 + (int32_t)i * 14 + ((i & 1u) ? sw * 56 / 1000 : 0) + (g && g <= 8u ? (int32_t)(b >> 4) * 14 / 20 : 0);
+        x = 6 + (int32_t)i * 14 + ((i & 1u) ? sw * 56 / 1000 : 0) + (g && g <= GRV_N ? (int32_t)(b >> 4) * 14 / 20 : 0);
         mo_fill(x, 92 - (int32_t)h, 4, (int32_t)h, mo_col[3].hot || (mo_col[1].hot && (i & 1u)) ? MO_HOT : MO_INK);
     }
     mo_hl(4, 93, 112, MO_DIM);
@@ -3282,6 +3340,9 @@ static void mo_pic_fx(void)
 #if TESS_PECHO
         "REPEATS CLIMB OR FALL", "ECHOES BACKWARDS",
 #endif
+#if TESS_RCRUSH
+        "METALLIC RING", "FEWER BITS, LOWER RATE",
+#endif
     };
     uint32_t base = cur_page()->id[0], master, slot, type;
     const int16_t *values;
@@ -3324,6 +3385,14 @@ static void mo_pic_fx(void)
         } else if (type == FX_PHASER || type == FX_WIDTH || type == FX_CHORUS) y += ph * mix / 9;
         else if (type == FX_FORMANT) y -= ((ph + 32) * mix) / 15;
         else if (type == FX_TAPE || type == FX_SPIT) y += (ph * ((x * 2 * (cha + 1) / 32) % 32)) / 4;
+#if TESS_RCRUSH
+        else if (type == FX_RING)                       /* (the wave times a faster carrier, SHAPE to a square) */
+            y += ph * mix / 9 * (int32_t)(sine_i((uint32_t)x * 0x30000000u) >> 10) / 32;
+        else if (type == FX_CRUSH) {                    /* (the wave in steps, BITS coarser) */
+            int32_t v = ph * mix / 9, st = 32 * (1 + cha / 16);
+            y += v / st * st;
+        }
+#endif
         else if (type >= FX_ECHO) y += (ph * mix * (116 - x)) / 1060;
         y = clamp(y / 32, 68, 94);
         if (x) mo_line(1 + x, py, 2 + x, y, type && mix ? MO_INK : MO_DIM);
@@ -3649,6 +3718,9 @@ static void mo_picture(void)
         case TESS_ENG_QUAD: mo_pic_quad(tr); return;
         case TESS_ENG_CONSTEL: mo_pic_constel(tr); return;
         case TESS_ENG_SERIES: mo_pic_series(tessera_series(tr)); return;
+#if TESS_CELLS
+        case TESS_ENG_CELLS: mo_pic_cells(tessera_cells(tr)); return;
+#endif
         case TESS_ENG_CHORD: mo_pic_chord(tr); return;
         case TESS_ENG_ANSWER: mo_pic_answer(tr); return;
         default: mo_pic_pattern(t); return;
@@ -3684,6 +3756,9 @@ static void mo_picture(void)
     case GR_CHSTEPS: mo_pic_steps(); return;
 #endif
     case GR_ORGANIC: mo_pic_organic(t); return;
+#if TESS_INPUT
+    case GR_INPUT: mo_pic_input(); return;
+#endif
 #if TESS_STAGES
     case GR_STAGES: mo_pic_stages(); return;
 #endif

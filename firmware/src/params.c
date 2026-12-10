@@ -40,6 +40,9 @@ static const char *const N_FX[] = {"OFF", "PHASER", "WIDTH", "FORMANT", "TAPE", 
 #if TESS_PECHO
                                     "PITCH ECHO", "REVERSE",
 #endif
+#if TESS_RCRUSH
+                                    "RING", "CRUSH",
+#endif
 };
 #if TESS_PECHO
 /* PITCH ECHO's CHARACTER (fx.c PE_RATIO): its 0..127 in 25 zones, -12 .. +12 semitones a repeat */
@@ -381,8 +384,13 @@ static const param_desc_t GP[G_COUNT] = {
     [G_RESERVED10] = PD("", F_INT, 0, 127, 0),
 #endif
 #if TESS_OXI
+#if defined(CORE_TRACKS) && CORE_TRACKS > 4       /* (tessera.h TESS_GENRE: SHUF16, 2STEP, JUNGLE) */
+    [G_GROOVE] = {"GRV", F_ENUM, 0, 11, 0, (const char *const []){"OFF", "LAID", "DRAG", "SHUF8", "DILLA", "SAMBA",
+                                                                  "SKANK", "HUMAN", "ACCNT", "SHUF16", "2STEP", "JUNGLE"}, 0},
+#else
     [G_GROOVE] = {"GRV", F_ENUM, 0, 8, 0, (const char *const []){"OFF", "LAID", "DRAG", "SHUF8", "DILLA", "SAMBA",
                                                                  "SKANK", "HUMAN", "ACCNT"}, 0},
+#endif
 #else
     [G_RESERVED11] = PD("", F_INT, 0, 127, 0),
 #endif
@@ -449,14 +457,18 @@ static const param_desc_t *global_desc(uint32_t id)
 #if TESS_PECHO
                                                   "PITCH", "REPEAT",
 #endif
+#if TESS_RCRUSH
+                                                  "SHAPE", "BITS",
+#endif
         };
         uint32_t base=G_MFXTYPE+(id-G_MFXTYPE)/FX_PARAMS*FX_PARAMS,type=(uint32_t)clamp(song.g[base],0,NELEM(N_FX)-1);d=GP[id];
         if(id-base==3u){d.label=character[type];
 #if TESS_PECHO
             if(type==14u){d.fmt=F_INT;d.names=N_PESEMI;d.unit="st";}
 #endif
-        }else if((type>=6u && type<=8u) || (TESS_SPRING && type==13u) || (TESS_PECHO && type>=14u)){d.label=type==6u || (TESS_PECHO && type>=14u)?"TIME":"SIZE";d.fmt=type==6u || (TESS_PECHO && type>=14u)?F_ECHOMS:F_PCT;ECHO_LONG_MAX(d,type);}
+        }else if((type>=6u && type<=8u) || (TESS_SPRING && type==13u) || (TESS_PECHO && type>=14u && type<=15u)){d.label=type==6u || (TESS_PECHO && type>=14u && type<=15u)?"TIME":"SIZE";d.fmt=type==6u || (TESS_PECHO && type>=14u && type<=15u)?F_ECHOMS:F_PCT;ECHO_LONG_MAX(d,type);}
         else if(MELODEE_ECHO_SYNC && type==12u){d.label="TIME";d.fmt=F_INT;d.names=N_ECHODIV;}
+        else if(TESS_RCRUSH && type>=16u){d.label=type==16u?"FREQ":"HOLD";}
         else if(type==10u){d.label="CUT";d.fmt=F_CUTOFF;}else if(type==11u){d.label="DRIVE";d.fmt=F_PCT;}return &d;
     }
     return &GP[id];
@@ -473,6 +485,9 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 #if TESS_PECHO
                                                 "PITCH", "REPEAT",   /* (PITCH ECHO: -12..+12 st, REVERSE) */
 #endif
+#if TESS_RCRUSH
+                                                "SHAPE", "BITS",     /* (RING: sine to square; CRUSH: 16 bits to 2) */
+#endif
         };
         uint32_t base=P_FXTYPE+(id-P_FXTYPE)/FX_PARAMS*FX_PARAMS;
         fx_desc=TP[id];uint32_t type=(uint32_t)clamp(t->p[base],0,NELEM(N_FX)-1);
@@ -481,9 +496,11 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
             if(type==14u){fx_desc.fmt=F_INT;fx_desc.names=N_PESEMI;fx_desc.unit="st";}
 #endif
         }
-        else if((type>=6u && type<=8u) || (TESS_SPRING && type==13u) || (TESS_PECHO && type>=14u)){fx_desc.label=type==6u || (TESS_PECHO && type>=14u)?"TIME":"SIZE";fx_desc.fmt=type==6u || (TESS_PECHO && type>=14u)?F_ECHOMS:F_PCT;ECHO_LONG_MAX(fx_desc,type);}
+        else if((type>=6u && type<=8u) || (TESS_SPRING && type==13u) || (TESS_PECHO && type>=14u && type<=15u)){fx_desc.label=type==6u || (TESS_PECHO && type>=14u && type<=15u)?"TIME":"SIZE";fx_desc.fmt=type==6u || (TESS_PECHO && type>=14u && type<=15u)?F_ECHOMS:F_PCT;ECHO_LONG_MAX(fx_desc,type);}
         else if(MELODEE_ECHO_SYNC && type==12u){fx_desc.label="TIME";fx_desc.fmt=F_INT;fx_desc.names=N_ECHODIV;}   /* (SYNC
                                                                     * ECHO: a note value, fx.c fx_echo_want) */
+        else if(TESS_RCRUSH && type>=16u){fx_desc.label=type==16u?"FREQ":"HOLD";}   /* (RING's pitch, CRUSH's sample
+                                                                    * hold: fx.c fx_rcrush) */
         else if(type==10u){fx_desc.label="CUT";fx_desc.fmt=F_CUTOFF;}   /* (FILTER: fx.c fx_svf) */
         else if(type==11u){fx_desc.label="DRIVE";fx_desc.fmt=F_PCT;}   /* (DRIVE: fx.c fx_drive) */
         return &fx_desc;
@@ -970,7 +987,7 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_ROLL, GR_BROWSE,
        GR_CORDS, GR_TWEAK2, GR_ORGANIC, GR_MATRIX, GR_NOTELEN, GR_TIMING, GR_ENERGY, GR_MIDICH, GR_KEYLINK, GR_CHAIN, GR_ENTRIES, GR_PIECE, GR_LAND, GR_PERF,
        GR_SETTINGS,
        GR_CHCARDS, GR_CHSTEPS,
-       GR_MOVES, GR_STAGES }; /* NOTES shares GR_ROLL for steps and recorded events; GR_MOVES: an 8-track build's bar moves */
+       GR_MOVES, GR_INPUT, GR_STAGES }; /* NOTES shares GR_ROLL for steps and recorded events; GR_MOVES: an 8-track build's bar moves */
 
 typedef struct {
     const char *title;
@@ -987,6 +1004,10 @@ static const page_t PAGES[] = {
     {"FX 3", FAM_FX, SC_TRACK, GR_NONE, {P_FX3TYPE, P_FX3MIX, P_FX3RATE, P_FX3CHAR}},
     {"FX SEND", FAM_FX, SC_GLOBAL, GR_NONE, {G_TRK_SEND, G_FXRETURN, G_FXMODE, 0xFF}},
     {"FX SENDS", FAM_FX, SC_TRACK, GR_NONE, {P_FXSEND, P_FXSEND2, P_FXSEND3, 0xFF}},
+#if TESS_INPUT
+    {"INPUT", FAM_FX, SC_TRACK, GR_INPUT, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: the audio input into the track, LEVEL
+                                                                     * FROM (cord.c cord_in_add) */
+#endif
     {"SEND FX 1", FAM_FX, SC_GLOBAL, GR_NONE, {G_MFXTYPE, G_MFXMIX, G_MFXRATE, G_MFXCHAR}},
     {"SEND FX 2", FAM_FX, SC_GLOBAL, GR_NONE, {G_MFX2TYPE, G_MFX2MIX, G_MFX2RATE, G_MFX2CHAR}},
     {"SEND FX 3", FAM_FX, SC_GLOBAL, GR_NONE, {G_MFX3TYPE, G_MFX3MIX, G_MFX3RATE, G_MFX3CHAR}},

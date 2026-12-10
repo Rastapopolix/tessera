@@ -33,8 +33,15 @@ enum {
     TESS_ENG_SERIES,      /* Nørgård's infinity series (norns' nørgård) */
     TESS_ENG_CHORD,       /* the chord pad: a progression's chords in the track's scale (QNT CHRD: the others follow) */
     TESS_ENG_ANSWER,      /* the keys' phrase answered with fading variations and echoes (after Zen-1; answer.c) */
+#if GEN_CELLS
+    TESS_ENG_CELLS,       /* Tessera MIDI's: a row of cells living by a rule, a generation each time round (after
+                           * Anemoia's TREE). Never saved as itself: TURING and a mark (tessera.c tess_put_v9) */
+#endif
     TESS_ENG_COUNT
 };
+#define TESS_CELLS GEN_CELLS
+#define TESS_CL_RULE0 6u                                 /* CELLS' RULE by default: 110 (Anemoia's) */
+#define TESS_CL_SPAN0 2u                                 /* .. its SPAN: two octaves */
 /* CELLS (an elementary automaton, cut 2026-10-20 as too like the others) had 12 in blocks up to version 11: such a
  * track loads as TURING (tess_v11_track); CHORD has 12 from version 12 */
 #define TESS_ENG_RETIRED_CELLS 12u
@@ -51,6 +58,9 @@ typedef gen_poly_t   tessera_poly_t;
 typedef gen_quad_t   tessera_quad_t;
 typedef gen_constel_t tessera_constel_t;
 typedef gen_series_t tessera_series_t;
+#if TESS_CELLS
+typedef gen_cells_t tessera_cells_t;
+#endif
 typedef gen_chord_t  tessera_chord_t;
 
 /* ANSWER (answer.c): the notes played on the track's keys (up to 16) are its phrase; it answers it, after a gap, with
@@ -85,6 +95,21 @@ enum { TESS_AN_REPLY, TESS_AN_BEND, TESS_AN_MODES };   /* TX_AN_MODE: REPLY wait
 #endif
 /* BUILD (CHAIN's sheet): INTO OFF, A, B, C or NEW (any new letter); BARS 1, 2, 4 (the default), 8, 16; CUT on the
  * build's last bar: OFF, KICK (the kicks of the drum and ATLAS tracks), BASS (the BASS role's tracks), BOTH */
+/* genre tools 6 and 8 (TESS_GENRE): HAT ROLLS on an ATLAS track (tessera.c tess_hat_roll: OFF, SOME, MORE, LOTS), GROOVE's
+ * AMOUNT and its 16th templates past ACCNT (seq_sub.c GROOVES), CHORD HIT STAB (gen.c) and the MIDI ECHO's CC per repeat
+ * and LOUD (midi_out.c mfx_on_at: only notes of velocity TESS_LOUD and up echo, a step's throw); saved in TSP_GENRE2 */
+#define TESS_HR_LEVELS 4u
+#ifdef G_GROOVE                                     /* (GROOVE: core.h, the OXI-style builds'; another 8-track build saves OFF) */
+#define TESS_GRV_NOW() ((uint32_t)song.g[G_GROOVE])
+#define TESS_GRV_SET(v) (song.g[G_GROOVE] = (int16_t)(v))
+#else
+#define TESS_GRV_NOW() 0u
+#define TESS_GRV_SET(v) ((void)(v))
+#endif
+#define TESS_GRV_OLD 8u                             /* GROOVE's values older firmware knows (ACCNT the last) */
+#define TESS_LOUD 110u
+#define TESS_ECC_OPEN0 100u                         /* ECHO CC: the dry note's value, then STEP a repeat */
+#define TESS_ECC_STEP0 (-16)
 #define TESS_BD_INTOS 4u
 #define TESS_BD_NBARS 5u
 #define TESS_BD_BARS0 2u
@@ -316,6 +341,9 @@ typedef struct {
     uint8_t          qcol_sel;                /* the column OCT- held on GEN edits, 0..3 (the page's, not saved) */
     tessera_constel_t constel[TESSERA_TRACKS];
     tessera_series_t series[TESSERA_TRACKS];
+#if TESS_CELLS
+    tessera_cells_t  cells[TESSERA_TRACKS];
+#endif
     tessera_chord_t  chord[TESSERA_TRACKS];
     tessera_answer_t answer[TESSERA_TRACKS];
     uint16_t         chord_pc[TESSERA_TRACKS]; /* CHORD: the pitch classes of the chord it plays (bit 0 C), 0 none yet
@@ -582,6 +610,19 @@ typedef struct {
     uint8_t          k_aft;                      /* FOLLOW RHYTHM AFTER: a bit a track, its source kicked last step */
     uint32_t         kick_at;                    /* KICK (the mod source): when an ATLAS kick last played (cord.c
                                                  * kick_pos), 0xFFFFFFFF none since PLAY */
+    uint8_t          grv_amt;                    /* GROOVE's AMOUNT, % of the template (100: as it is) */
+    uint8_t          hat_roll[TESSERA_TRACKS];   /* HAT ROLLS (TESS_HR_LEVELS) */
+    uint8_t          ecc[TESSERA_TRACKS];        /* MIDI ECHO's CC (0 OFF), the dry note's value, the change a repeat */
+    uint8_t          ecc_open[TESSERA_TRACKS];
+    int8_t           ecc_step[TESSERA_TRACKS];
+    uint8_t          e_loud[TESSERA_TRACKS];     /* 1: only notes of TESS_LOUD and up echo */
+    uint32_t         ecc_at[TESSERA_TRACKS];     /* ECHO CC, not saved: the dry note's place it last went out for, + 1
+                                                 * (a chord's notes share one; a field here, not a static of
+                                                 * midi_out.c: new .bss there moved the RAM and cost the UI's code KBs) */
+#endif
+#if TESS_INPUT
+    uint8_t          in_lvl[TESSERA_TRACKS];     /* FX > INPUT: the audio input into the track at this level (0 OFF) */
+    uint8_t          in_src[TESSERA_TRACKS];     /* .. from TESS_IN_LR, _L or _R */
 #endif
 #if TESS_STAGES
     /* STAGES (MODS > STAGES; cord.c stg_src, the mod source CS_STAGES; TSP_STAGES), the project's: stg_n stages (0 OFF,
@@ -591,6 +632,7 @@ typedef struct {
     uint8_t          stg_val[TESS_STG_N];
 #endif
 } tessera_state_t;
+enum { TESS_IN_LR, TESS_IN_L, TESS_IN_R, TESS_IN_SRCS };
 _Static_assert(__builtin_offsetof(tessera_state_t, ch_sdir) == __builtin_offsetof(tessera_state_t, ch_strum) + TESSERA_TRACKS,
                "STRUM's part: DIR right after STRUM (project_tsp.c copies them as one)");
 _Static_assert(__builtin_offsetof(tessera_state_t, ch_by) == __builtin_offsetof(tessera_state_t, ch_when) + TESSERA_TRACKS,
@@ -1146,6 +1188,9 @@ uint32_t tess_strum_detent(uint32_t ms);                   /* the detent at or b
 void tessera_strum_knob(int32_t s);                        /* OCT- held on GEN in CHORD, KNOB 2: STRUM a detent */
 void tessera_chord_oct_knob(int32_t s);                    /* OCT- held on GEN in CHORD, KNOB 4: OCT */
 const gen_series_t *tessera_series(uint32_t tr);
+#if TESS_CELLS
+const gen_cells_t *tessera_cells(uint32_t tr);
+#endif
 const tessera_answer_t *tessera_answer(uint32_t tr);
 void tessera_answer_hear(track_t *t, uint32_t note, uint32_t vel);   /* a key / MIDI note on the track, on its step */
 void tessera_answer_hear_at(track_t *t, uint32_t note, uint32_t vel, uint32_t late);   /* seq.c: late, played past
