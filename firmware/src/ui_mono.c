@@ -2749,9 +2749,9 @@ static void mo_pic_tempo(void)
     str_cpy(m + str_len(m), " MS A BEAT", 12);
     mo_text(m, 4, 54, mo_col[0].hot ? MO_HOT : MO_INK);
     for (i = 0; i < 8u; i++) {
-        b = g && g <= 8u ? GROOVES[g - 1u][i] : (i & 3u) ? 0x08u : 0x0Fu;   /* (no groove: the beats a little taller) */
+        b = g && g <= GRV_N ? grv_byte(g, i) : (i & 3u) ? 0x08u : 0x0Fu;   /* (no groove: the beats a little taller) */
         h = (40u + 5u * (b & 15u)) * 24u / 115u;
-        x = 6 + (int32_t)i * 14 + ((i & 1u) ? sw * 56 / 1000 : 0) + (g && g <= 8u ? (int32_t)(b >> 4) * 14 / 20 : 0);
+        x = 6 + (int32_t)i * 14 + ((i & 1u) ? sw * 56 / 1000 : 0) + (g && g <= GRV_N ? (int32_t)(b >> 4) * 14 / 20 : 0);
         mo_fill(x, 92 - (int32_t)h, 4, (int32_t)h, mo_col[3].hot || (mo_col[1].hot && (i & 1u)) ? MO_HOT : MO_INK);
     }
     mo_hl(4, 93, 112, MO_DIM);
