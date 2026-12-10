@@ -366,6 +366,21 @@ enum {                          /* per-track parameters */
                                    * fold to the longest that fits), 65536 in the plugin (~3 s at FS/2) */
 #endif
 _Static_assert((MELODEE_ECHO_RING & (MELODEE_ECHO_RING - 1u)) == 0 && MELODEE_ECHO_RING >= 4096u, "MELODEE_ECHO_RING");
+/* ECHO's TIME past the FM-1's 367 ms (an 8-track build with the long ring, at FS/2: the plugin): 0..127 as on the FM-1
+ * (110 + 31 v quarter-rate samples, 10..367 ms), 128..255 on in 20 ms steps to 2.9 s (fx.c ECHO in SYNC ECHO's ring).
+ * The FM-1 clamps a longer TIME to 127 */
+#ifndef TESS_ECHO_LONG
+#define TESS_ECHO_LONG (CORE_TRACKS > 4 && MELODEE_ECHO_RING >= 65536u)
+#endif
+#if TESS_ECHO_LONG
+#define ECHO_TIME_MAX 255
+#define ECHO_LONG_MAX(d, type) do { if ((type) == 6u) (d).max = ECHO_TIME_MAX; } while (0)   /* (params.c: TIME's range) */
+static inline uint32_t echo_q(uint32_t v) { return v <= 127u ? 110u + 31u * v : 4047u + (v - 127u) * 218u; }   /* (FS/4) */
+#else
+#define ECHO_TIME_MAX 127
+#define ECHO_LONG_MAX(d, type) ((void)0)
+#define echo_q(v) (110u + 31u * (uint32_t)(v))
+#endif
 #define FX_CHAIN_COUNT (NPART+1u)
 #define FX_STATE_COUNT (FX_CHAIN_COUNT*FX_SLOTS)
 static int param_fx(uint32_t id) { return id>=P_FXTYPE && id<=P_FX3CHAR; }
