@@ -2803,6 +2803,32 @@ int main(int argc, char **argv)
               "a double-click on Scale opens SCALES (its OK, the scales' knob)");
         act(find("OK", TESS_ZONE_KEY), TESS_ZA_CLICK, 0, 40);
         CHECK(find("Scale", TESS_ZONE_ROW) >= 0, "SCALES' OK goes back to SCL's list");
+        // SCALES' families and scales: a click picks one, a scale's double-click is OK (Theo 2026-12-10)
+        act(find("Scale", TESS_ZONE_ROW), TESS_ZA_DOUBLE, 0, 40);
+        auto cell = [](int role, int d, const char *value) {   // (the cell d rows from the one picked, or by its value)
+            for (uint32_t i = 0; i < v.zone_count; i++)
+                if (v.zones[i].kind == TESS_ZONE_CELL && v.zones[i].role == role &&
+                    (value ? !std::strcmp(v.zones[i].value, value) : (int8_t)(v.zones[i].row & 0xFF) == d))
+                    return (int)i;
+            return -1;
+        };
+        int edo = cell(3, 0, "EDO");
+        CHECK(edo >= 0 && cell(3, 0, nullptr) >= 0, "SCALES: a cell a family");
+        act(edo, TESS_ZA_CLICK, 0, 40);
+        edo = cell(3, 0, "EDO");
+        CHECK(edo >= 0 && (v.zones[edo].row & 0xFF) == 0, "SCALES: EDO clicked, EDO picked");
+        int below = cell(4, 1, nullptr);
+        std::string next = below >= 0 ? v.zones[below].value : "";
+        CHECK(below >= 0 && !next.empty(), "SCALES: a scale cell below the one picked");
+        act(below, TESS_ZA_CLICK, 0, 40);
+        int picked = cell(4, 0, nullptr);
+        CHECK(picked >= 0 && next == v.zones[picked].value, "SCALES: a scale clicked, it is picked (%s, %s)", next.c_str(),
+              picked >= 0 ? v.zones[picked].value : "");
+        below = cell(4, 1, nullptr);
+        act(below, TESS_ZA_CLICK, 0, 2);   // (a double-click: its first click, then the second before a redraw)
+        act(below, TESS_ZA_DOUBLE, 0, 40);
+        CHECK(find("Scale", TESS_ZONE_ROW) >= 0 && find("OK", TESS_ZONE_KEY) < 0,
+              "SCALES: a scale double-clicked is OK, SCL's list back");
     }
 
     // ---- a whole list: Quantize's

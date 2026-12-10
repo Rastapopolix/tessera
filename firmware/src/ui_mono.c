@@ -6022,6 +6022,22 @@ static void mo_scales(uint32_t scale, uint32_t total, uint32_t rank, uint32_t fa
         if (!s) {                                       /* (zones: the families' knob, the scales', BACK and OK) */
             UZ(uz_begin(UZ_G_SIDES));
             UZ(uz_begin(UZ_G_KEYS));
+#if TESS_HAS_POINTER
+            uz_begin(UZ_G_PIC);                         /* (a family or a scale: a click turns its knob to it, as the
+                                                         * browser's; a scale's double-click also OK, tess_core.c) */
+            for (f = 0; f <= SCALE_FAM_USER; f++)
+                uz_cell(UZ_G_PIC, 0, 10 + (int32_t)f * 8, 46, 8, EN_K1, (int32_t)f - (int32_t)ui.scale_family, -1, 0,
+                        "FAMILY", FAM[f]);
+            for (d = -2; d <= 2 && total && rank < total; d++) {   /* (rows end to end: 13..77, the card 33..66) */
+                static const int8_t Y0[5] = {13, 24, 33, 67, 78}, H[5] = {11, 9, 34, 11, 11};
+                int32_t at = (int32_t)rank + d;
+                if (at < 0 || at >= (int32_t)total)
+                    continue;
+                scales_name(a, scale_picker_at((uint32_t)at), sizeof a);
+                mo_ascii(b, a, sizeof b);
+                uz_cell(UZ_G_PIC, 47, Y0[d + 2], 71, H[d + 2], EN_K2, d, -1, 0, "SCALE", b);
+            }
+#endif
             UZ(uz_add(UZ_G_SIDES, UZ_KNOB, 0, 10, 46, 88, EN_K1, -1, 0, "FAMILY", ""));   /* (left of the line at 46: the
                                                          * detailed look's SC_SIDE_W was narrower, through WESTERN) */
             UZ(uz_add(UZ_G_SIDES, UZ_KNOB, 47, 10, 73, 88, EN_K2, -1, 0, "SCALE", ""));
