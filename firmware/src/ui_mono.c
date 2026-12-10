@@ -3263,6 +3263,9 @@ static void mo_pic_fx(void)
 #if TESS_SPRING
         "DUB SPRING TANK",
 #endif
+#if TESS_PECHO
+        "REPEATS CLIMB OR FALL", "ECHOES BACKWARDS",
+#endif
     };
     uint32_t base = cur_page()->id[0], master, slot, type;
     const int16_t *values;
