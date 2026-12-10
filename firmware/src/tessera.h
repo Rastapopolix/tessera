@@ -586,6 +586,9 @@ typedef struct {
     uint8_t          ecc_open[TESSERA_TRACKS];
     int8_t           ecc_step[TESSERA_TRACKS];
     uint8_t          e_loud[TESSERA_TRACKS];     /* 1: only notes of TESS_LOUD and up echo */
+    uint32_t         ecc_at[TESSERA_TRACKS];     /* ECHO CC, not saved: the dry note's place it last went out for, + 1
+                                                 * (a chord's notes share one; a field here, not a static of
+                                                 * midi_out.c: new .bss there moved the RAM and cost the UI's code KBs) */
 #endif
 } tessera_state_t;
 _Static_assert(__builtin_offsetof(tessera_state_t, ch_sdir) == __builtin_offsetof(tessera_state_t, ch_strum) + TESSERA_TRACKS,

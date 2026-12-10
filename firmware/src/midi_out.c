@@ -312,10 +312,6 @@ static int8_t mfx_fold[NTRK][128] TM_POOL,
               mfx_dbl[NTRK][128] TM_POOL;               /* each note played went out this far moved (LOW, HIGH), its
                                                          * DOUBLE this far from that (0: none): its off follows */
 static uint32_t mfx_last[NTRK];                         /* the latest note on went out this late, samples (HUMAN's) */
-#if TESS_GENRE
-static uint32_t mfx_cc_at[NTRK];                        /* ECHO CC: the dry note's place it was last sent for, + 1 (a
-                                                         * chord's notes share one) */
-#endif
 static uint32_t mo_bend_want;                           /* the pitch bend the next mfx_on sends just before its note + 1
                                                          * (0: none; midi_out_note1, microtonal) */
 static uint8_t mo_md_want[2][2];                        /* FX > MODULAR's CCs the next mfx_on1 sends just before its
@@ -459,10 +455,10 @@ static void mfx_on_at(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel, uint
     if (k < TESSERA_TRACKS && tessera.e_loud[k] && vel < TESS_LOUD && !(DUB_FL_THROW >> k & 1u))
         r = 0;                                          /* (ECHO on LOUD: a soft note goes out alone; an accented step is
                                                          * thrown) */
-    if (k < TESSERA_TRACKS && tessera.ecc[k] && r && step && mfx_cc_at[k] != mfx_now + late + 1u) {
+    if (k < TESSERA_TRACKS && tessera.ecc[k] && r && step && tessera.ecc_at[k] != mfx_now + late + 1u) {
         int32_t c = tessera.ecc_open[k];               /* ECHO CC: the dry note at its value, each repeat STEP on (a
                                                          * filter closing on the tail); once for a chord's notes */
-        mfx_cc_at[k] = mfx_now + late + 1u;
+        tessera.ecc_at[k] = mfx_now + late + 1u;
         mfx_put(k, MO_KCC | ch, tessera.ecc[k], (uint32_t)c, late);
         for (i = 1; i <= r; i++) {
             c = clamp(c + tessera.ecc_step[k], 0, 127);
