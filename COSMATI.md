@@ -489,6 +489,8 @@ opens such a project and plays it without them.
   menu and CHAIN's sheet have the genre FORMs (TECHNO, HOUSE, DUB TECHNO, DNB, BREAKS, GARAGE, ELECTRO, HIP-HOP) and the
   sheet their feel (tempo, GROOVE, SWING, ATLAS bank, MOVES style); BUILD into a section (a roll, the BUILD mod source, the
   kick or bass cut on its last bar); FOLLOW RHYTHM NOKICK and AFTER; and the KICK mod source, a pump from the ATLAS kicks.
+  Also: an ATLAS track's Hat rolls (its GEN sheet), GROOVE SHUF16, 2STEP and JUNGLE with a Groove amount (TEMPO's
+  sheet), and CHORD HIT STAB, dub techno's stabs. The MIDI ECHO's CC a repeat and LOUD are Tessera MIDI's.
 - **Part mutes per FORM letter:** right-click an ATLAS or drum track's cell in the ENTRIES grid for AUTO and each part
   (KICK, SNARE, HAT, PART 4, or a drum track's eight lanes), "(OUT)" when out there. A click takes a part out of that
   letter or back in: kick and snare out in B leaves the hat alone.
