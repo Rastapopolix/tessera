@@ -53,8 +53,9 @@ AUDIO CLICK.
    an EP-40 and with a second FM-1 running another firmware as a USB MIDI device. A device powered by its USB port
    needs the powered hub. The picture under [MIDI SETUP](#midi-setup-devices-clock-and-thru) shows how it all connects.
 3. **Give each track a channel.** Hold **HOME** for the menu, open **MIDI SETUP** and turn SELECT to **MIDI OUT**:
-   it lists all 8 tracks with their channel and device, a knob for each track. AUTO puts tracks 1 to 4 on channels 1
-   to 4; set each track to its synth's channel (a drum machine is often on 10), or OFF.
+   it lists all 8 tracks with their channel and device, with a knob setting each track's channel. AUTO puts tracks
+   1 to 8 on channels 1 to 8; set each track to its synth's channel, or OFF. A drum machine is often on 10, which
+   AUTO doesn't reach, so set its track by hand.
 4. **Play.** Pick a track with ALGORITHM, press PLAY, and give it a generator as on the standard build (SEQ > GEN,
    MODE TURING). Its notes go out on its channel; MIDI SETUP > **MONITOR** shows them going.
 5. **Clock.** MIDI SETUP > **CLOCK**, CLK on: your gear follows Tessera's tempo, START and STOP included.
