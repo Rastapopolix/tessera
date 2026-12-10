@@ -103,6 +103,7 @@ class Panel
     bool down(int x, int y);
     bool move(int x, int y);
     bool up(int x, int y);
+    bool right_up(int x, int y);   // the right button let go (a right-drag on NOTES' steps ends: a click there, or a stroke)
     bool wheel(int x, int y, int notches);
     bool on_screen(int x, int y) const;
     // where files dropped on the window at (x, y) go (user samples, step 1b): track a TRACKS row's (EXPANDED), else -1
@@ -565,6 +566,11 @@ class Panel
     bool typing_ = false;   // the view's: NAME open
     bool mod_type = false, mod_fine = false, mod_alt = false;   // (set_mods)
     int roll_way = 0, roll_x0 = 0, roll_y0 = 0, paint_x = 0;   // (a drag on NOTES' steps: which way, from where)
+    bool roll_right = false;   // (that drag is the right button's: across erases, up or down its velocity)
+    bool roll_hov = false;     // (the mouse over NOTES' steps, sent to the core as TESS_ZA_HOVER; where, and the zone)
+    int roll_hx = -1, roll_hy = -1;
+    tess_zone_t roll_hz = {};
+    void roll_hover(int x, int y);
     enum { CTX_VALUE = 1, CTX_TRACK, CTX_GRID };   // (GRID: ENTRIES grid's letter head: AUTO, DROP, the dub FORMs;
                                                    // a drum track's cell: AUTO, its parts)
     bool ctx_locked = false;          // (the value right-clicked is LOCKed: UNLOCK in its menu)

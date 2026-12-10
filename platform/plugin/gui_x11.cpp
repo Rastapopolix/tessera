@@ -302,6 +302,8 @@ class GuiX11 : public Gui
             case ButtonRelease:
                 if (e.xbutton.button == Button1)
                     changed |= panel.up(ax(e.xbutton.x, e.xbutton.y), ay(e.xbutton.x, e.xbutton.y));
+                else if (e.xbutton.button == Button3)   // (NOTES' steps: a right-drag's end)
+                    changed |= panel.right_up(ax(e.xbutton.x, e.xbutton.y), ay(e.xbutton.x, e.xbutton.y));
                 else if (e.xbutton.button == 8 || e.xbutton.button == 9)
                     changed |= panel.side_button(e.xbutton.button == 9, false);
                 break;
