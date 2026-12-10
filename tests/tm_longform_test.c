@@ -107,7 +107,7 @@ static void where_test(void)                           /* SECTION, PHRASE, PIECE
     c.src = CS_XFADE;
     CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_XFADE, "  MODS' list: XFADE");
     c.src = CS_SECTION;
-    CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_SECTION && cu_src_of(&c) == CU_NSRC - 3u - TESS_SIDE, "  SECTION after it");
+    CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_SECTION && cu_src_of(&c) == CU_NSRC - 3u - TESS_SIDE - 2u * TESS_KICK_SRC, "  SECTION after it");
     c.src = CS_PIECE;
     CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_PIECE && cu_src_of(&c) == CU_NSRC - 1u - TESS_SIDE - 2u * TESS_KICK_SRC, "  PIECE its last (before SIDE, KICK, BUILD)");
 #if TESS_SIDE
