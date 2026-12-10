@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Cosmati's MODS source HIT (cord.c: an onset detector on the audio input, TESS_HIT: the plugin's and the Daisy's
  * builds): one edge for each hit of a drum loop fed a host block at a time (48 kHz, 1024 frames), none in silence or a
- * quiet hiss, one for a held tone, one for two hits 20 ms apart; the list's last; kept out of TSP_CORDS. Built as the
+ * quiet hiss, one for a held tone, one for two hits 20 ms apart; the list's last but STAGES; kept out of TSP_CORDS. Built as the
  * plugin by tests/run_tests.sh */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
@@ -81,7 +81,7 @@ int main(void)
         cord_t c = {0};
         uint32_t tr = 0;
         c.src = CS_HIT;
-        hcheck("MODS' list: HIT its last, named", cu_src_of(&c) == CU_NSRC - 1u && cu_src_at(CU_NSRC - 1u, &tr) == CS_HIT &&
+        hcheck("MODS' list: HIT its last but STAGES, named", cu_src_of(&c) == CU_NSRC - 1u - TESS_STAGES && cu_src_at(CU_NSRC - 1u - TESS_STAGES, &tr) == CS_HIT &&
                                                      !strcmp(cord_src_name(CS_HIT), "HIT"));
         uint8_t p[6] = {CS_HIT, 0, 0, 0, 0, 0};
         hcheck("a HIT cord: kept out of TSP_CORDS (the FM-1 doesn't know it)", xt_cord_out(p) == 1u);
