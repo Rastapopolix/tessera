@@ -214,6 +214,9 @@ static const char *const CORD_SRC_NAME[CS_N] = {"--", "LFO", "ENV", "VEL", "KEY"
 #if TESS_KICK_SRC
                                                 [CS_KICK] = "KICK", [CS_BUILD] = "BUILD",
 #endif
+#if TESS_HIT
+                                                [CS_HIT] = "HIT",
+#endif
 #if TESS_STAGES
                                                 [CS_STAGES] = "STAGES",
 #endif
@@ -268,10 +271,16 @@ static uint32_t cord_iim;                               /* (crow ii: bit i, cord
 #endif
 static int32_t cord_md = 32768;
 static void cord_mdepth_tick(void);
+#if TESS_HIT
+static void cord_hit_tick(void);
+#endif
 void cord_tick(void)
 {
     uint32_t was = cord_gates;
     cord_blocks++;
+#if TESS_HIT
+    cord_hit_tick();
+#endif
     if (cord_mdmask || cord_mdset < 100u) cord_mdepth_tick();   /* (first: every move below scaled by it) */
     else cord_md = 32768;
     if (cord_tmask) cord_gates_tick();
@@ -339,6 +348,29 @@ static int32_t cord_where(uint32_t s)
 static float side_env, side_up, side_down;
 static uint32_t side_rate;
 static int32_t cord_side;
+#if TESS_HIT
+/* HIT: an onset detector beside SIDE's follower: a fast follower (up ~1 ms, down ~20 ms) over 1.5 times a slow one
+ * (up ~10 ms, down ~60 ms) and over a floor (-34 dBFS) is a hit, then none for HIT_GAP ms. Hits are counted as they come
+ * in (a host's block at a time) and played out a block at a time (cord_hit_tick): 1 for HIT_ON blocks, then 0 for at
+ * least HIT_OFF, so each is an edge for a CLOCK cord, at most HIT_MAX waiting */
+#define HIT_GAP 40u
+#define HIT_ON 4u
+#define HIT_OFF 4u
+#define HIT_MAX 4u
+static float hit_fast, hit_slow, hit_kf[2], hit_ks[2];
+static uint32_t hit_gap, hit_wait, hit_left;
+static int32_t cord_hit;
+static void cord_hit_tick(void)                         /* (each audio block: cord_tick) */
+{
+    if (hit_left) {
+        if (--hit_left == HIT_OFF) cord_hit = 0;
+    } else if (hit_wait) {
+        hit_wait--;
+        hit_left = HIT_ON + HIT_OFF;
+        cord_hit = 32767;
+    }
+}
+#endif
 #if TESS_INPUT
 static void cord_in_feed(const float *l, const float *r, uint32_t n, uint32_t rate);
 #endif
@@ -349,12 +381,25 @@ static void cord_side_feed(const float *l, const float *r, uint32_t n, uint32_t 
         side_rate = rate;
         side_up = 1.0f - expf(-1.0f / (0.002f * (float)rate));
         side_down = expf(-1.0f / (0.15f * (float)rate));
+#if TESS_HIT
+        hit_kf[0] = 1.0f - expf(-1.0f / (0.001f * (float)rate)), hit_kf[1] = 1.0f - expf(-1.0f / (0.02f * (float)rate));
+        hit_ks[0] = 1.0f - expf(-1.0f / (0.01f * (float)rate)), hit_ks[1] = 1.0f - expf(-1.0f / (0.06f * (float)rate));
+#endif
     }
     for (uint32_t k = 0; k < n; k++) {
         float a = l ? fabsf(l[k]) : 0.0f, b = r ? fabsf(r[k]) : 0.0f;
         if (b > a) a = b;
         if (a > 1.0f) a = 1.0f;                         /* (a hot input: no longer a fall) */
         e = a > e ? e + (a - e) * side_up : e * side_down;
+#if TESS_HIT
+        hit_fast += (a - hit_fast) * hit_kf[a < hit_fast];
+        hit_slow += (a - hit_slow) * hit_ks[a < hit_slow];
+        if (hit_gap) hit_gap--;
+        else if (hit_fast > 0.02f && hit_fast > 1.5f * hit_slow + 0.01f) {
+            hit_gap = HIT_GAP * rate / 1000u;
+            if (hit_wait < HIT_MAX) hit_wait++;
+        }
+#endif
     }
     side_env = e < 1e-9f ? 0.0f : e;                    /* (no denormals left in silence) */
     cord_side = (int32_t)(side_env >= 1.0f ? 32767.0f : side_env * 32767.0f);
@@ -457,6 +502,9 @@ static int32_t cord_src(uint32_t s, uint32_t tr)
 #endif
 #if TESS_SIDE
     if (s == CS_SIDE) return cord_side;
+#if TESS_HIT
+    if (s == CS_HIT) return cord_hit;
+#endif
 #endif
 #if TESS_KICK_SRC
     if (s == CS_KICK) {                                 /* (1 on the kick, down to 0 over an eighth, as (1 - x)^2) */
@@ -567,6 +615,9 @@ _Static_assert(CS_BUSC == 36 && CS_BUSD == 37 && CD_BUS_C == 132 && CD_BUS_D == 
 #endif
 #if TESS_KICK_SRC
 _Static_assert(CS_KICK == 47 && CS_BUILD == 48, "cord codes are saved: never renumbered (KICK, BUILD the list's last: ui_cords.c)");
+#endif
+#if TESS_HIT
+_Static_assert(CS_HIT == 49 && CS_N == 50 + TESS_STAGES, "cord codes are saved: never renumbered (HIT before STAGES, the list's last: ui_cords.c)");
 #endif
 #if TESS_STAGES
 _Static_assert(CS_STAGES == 50 && CS_N == 51, "cord codes are saved: never renumbered (STAGES the list's very last: ui_cords.c)");

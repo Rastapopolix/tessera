@@ -829,6 +829,8 @@ if core && [ $TABLES = 1 ]; then
         cosmati_spring_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Cosmati's PITCH ECHO and REVERSE FX (the plugin's build): repeats an octave up, at pitch, down; backwards" \
         cosmati_pecho_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's MODS source HIT (the plugin's build): an edge for each hit in the audio input, none for hiss or a held note" \
+        cosmati_hit_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Cosmati's FX > INPUT (the plugin's build): the audio input through a track, FROM, resampled, muted, saved" \
         cosmati_input_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Tessera MIDI's timing: the send order, CC thinning, NUDGE, CLOCK NOTES, Song Position, the smoother clock in" \
