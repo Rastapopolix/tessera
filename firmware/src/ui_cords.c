@@ -473,7 +473,7 @@ static void cu_rows(void)
             int32_t y = (CU_Y + (int32_t)k * CU_H) / 2;
             char nb[4];
             uz_add(UZ_G_LIST, UZ_PICK, 12, y, 34, 10, EN_K1, EN_K2, (int32_t)i, "SOURCE", cu_src_name(c));
-            uz_add(UZ_G_LIST, UZ_PICK, 53, y, 42, 10, EN_K1 + 2, EN_K2, (int32_t)i, "DEST", cu_dst_mono(c));
+            uz_add(UZ_G_LIST, UZ_PICK, 53, y, 35, 10, EN_K1 + 2, EN_K2, (int32_t)i, "DEST", cu_dst_mono(c));   /* (to x 88: clear of the amount, "+24%" from 92) */
             fmt_int(nb, (int32_t)(i + 1u));
             uz_add(UZ_G_LIST, UZ_ROW, 1, y, 118, CU_H / 2 - 1, EN_K2, EN_K4, (int32_t)i, nb, "MOD");
         }

@@ -247,7 +247,7 @@ void Panel::layout()
         knobs[i].y = t ? TK_Y : 100;
     }
     KEYBED[1] = t ? TKB_Y : 332;
-    KEYBED[3] = t ? TKB_H : 256;
+    KEYBED[3] = (t ? TKB_H : 256) - (keys_short ? KEYS_CUT : 0);   // (KEYBED SHORT: the panel shorter by as much)
     // the keys: the FM-1's 27 across the keybed (EXPANDED: wider, the pitch with it)
     kb_w = x ? width() - 2 * KEYBED[0] : KEYBED[2];
     const int x0 = KEYBED[0] + (n ? OCT_COL : 0), y0 = KEYBED[1], h = KEYBED[3];   // (TESSERA's: OCT+ / OCT- at their left)
@@ -298,9 +298,10 @@ void Panel::layout()
         buttons.push_back({sx + 3 * sstep, ty, sw, TR_H, B_PLAY, "PLAY", nullptr,
                            standalone_ ? "KEY: SPACE" : "THE DAW'S TRANSPORT RUNS IT TOO"});
         buttons.push_back({sx + 4 * sstep, ty, sw, TR_H, B_REC, "REC", nullptr, "KEY: ="});
-        const int oy = KEYBED[1] + KEYBED[3] / 2;   // (OCT+ over OCT-, at the keys' left, round the keybed's middle)
-        buttons.push_back({KEYBED[0], oy - 5 - OCT_H, OCT_W, OCT_H, BIT_OCT_UP, "OCT+", nullptr, "THE KEYS AN OCTAVE UP   KEY: PAGE UP"});
-        buttons.push_back({KEYBED[0], oy + 5, OCT_W, OCT_H, BIT_OCT_DOWN, "OCT-", nullptr, "THE KEYS AN OCTAVE DOWN   KEY: PAGE DOWN"});
+        // (OCT+ over OCT-, at the keys' left, round the keybed's middle; SHORT: slimmer, at its foot, CHORD over them)
+        const int oh = keys_short ? 34 : OCT_H, oy = keys_short ? KEYBED[1] + KEYBED[3] - oh - 5 : KEYBED[1] + KEYBED[3] / 2;
+        buttons.push_back({KEYBED[0], oy - 5 - oh, OCT_W, oh, BIT_OCT_UP, "OCT+", nullptr, "THE KEYS AN OCTAVE UP   KEY: PAGE UP"});
+        buttons.push_back({KEYBED[0], oy + 5, OCT_W, oh, BIT_OCT_DOWN, "OCT-", nullptr, "THE KEYS AN OCTAVE DOWN   KEY: PAGE DOWN"});
     }
     else
     {
@@ -1718,7 +1719,7 @@ bool Panel::move(int x, int y)
     }
     else if (drag == ZONE)   // a value's column: as a knob, a detent every 8 px (Shift: fine, every 32, never sped up)
     {
-        const int step = mod_fine ? 32 : 8;
+        const int step = mod_fine ? 32 : 8 >> knob_speed_;   // (KNOBS: SLOW 8, MID 4, FAST 2)
         acc += std::abs(dx) > std::abs(dy) ? dx : dy;
         int n = acc / step;
         if (n) { acc -= n * step; zone_still = click_known = false; zone_act(drag_zone, mod_fine ? (uint32_t)TESS_ZA_TURN_FINE : (uint32_t)TESS_ZA_TURN, n); return true; }   // (turned: no click, nor half a double-click)
@@ -1733,7 +1734,7 @@ bool Panel::move(int x, int y)
     else if (drag == KNOB)
     {
         acc += std::abs(dx) > std::abs(dy) ? dx : dy;
-        int step = knobs[drag_i].role < 0 ? 3 : 8, n = acc / step;
+        int step = knobs[drag_i].role < 0 ? 3 : 8 >> knob_speed_, n = acc / step;   // (KNOBS: SLOW 8, MID 4, FAST 2)
         if (n) { acc -= n * step; turn(drag_i, n); return true; }
     }
     else if (drag == KEY)   // a glide across the keys
@@ -2016,35 +2017,44 @@ void skin(const Skin &k)
 {
     T_YEL = k.yel, T_DIM = k.dim, T_HELD = k.held, T_WORD = k.word, T_OFF = k.off, T_BLACK = k.black, T_BODY = k.body;
 }
-const int MENU_X = 36, MENU_Y = 46, MENU_W = 300, MENU_ROWS = 15, ROW_H = 32, SUB_X = MENU_X + MENU_W + 8, SUB_ROW = 30,
+const int MENU_X = 36, MENU_Y = 46, MENU_W = 300, MENU_ROWS = 17, ROW_H = 30, SUB_X = MENU_X + MENU_W + 8, SUB_ROW = 30,
           INK_COLS = 5, INK_S = 32, INK_GAP = 12, FM1_LINE = 22;
-// SHELL, INK; MODE, SIZE; FM-1 USB and its state, KEYS, LISTEN, SPLIT, TRACK, OUTPUTS, CLOCK, SAMPLES; MANUAL, ABOUT (a
-// dotted line between each group). ROW_H 32 (34 until SAMPLES, 36 until CLOCK): fifteen rows end at 622, inside the
-// window's 624
-enum { ROW_SHELL, ROW_INK, ROW_MODE, ROW_SIZE, ROW_FM1, ROW_KEYS, ROW_HOVER, ROW_LISTEN, ROW_SPLIT, ROW_TRACK, ROW_OUTS,
+// SHELL, INK; MODE, SIZE; FM-1 USB and its state, KEYS, HOVER HELP, KNOBS, (KEYBED,) LISTEN, SPLIT, TRACK, OUTPUTS,
+// CLOCK, SAMPLES; MANUAL, ABOUT (a dotted line between each group). ROW_H 30 (32 until KNOBS, 34 until SAMPLES, 36 until
+// CLOCK): the plugin's sixteen rows end at 622, inside the window's 624
+enum { ROW_SHELL, ROW_INK, ROW_MODE, ROW_SIZE, ROW_FM1, ROW_KEYS, ROW_HOVER, ROW_KNOBS, ROW_KEYBED, ROW_LISTEN, ROW_SPLIT, ROW_TRACK, ROW_OUTS,
        ROW_CLOCK, ROW_SAMPLES, ROW_MANUAL, ROW_ABOUT };
-// online Cosmati (web/cosmati, Panel::set_web): no SIZE (the page fits the browser's window), FM-1 USB, LISTEN, SPLIT,
-// OUTPUTS, CLOCK or SAMPLES rows (a browser has none of them); the rows under them move up. One panel a page, so the layout's own flag
+// online Cosmati (web/cosmati, Panel::set_web): no SIZE (the page fits the browser's window), LISTEN, SPLIT,
+// OUTPUTS, CLOCK or SAMPLES rows (FM-1 USB: the page's Web MIDI, as the web simulator's) (a browser has none of them); the rows under them move up. One panel a page, so the layout's own flag
 bool menu_web = false;
 bool row_shown(int i)
 {
-    return !menu_web || !(i == ROW_SIZE || i == ROW_FM1 || i == ROW_LISTEN || i == ROW_SPLIT || i == ROW_OUTS || i == ROW_CLOCK || i == ROW_SAMPLES);
+    if (i == ROW_KEYBED)   // (KEYBED: online Cosmati's for now; the plugin's menu has no room left for it at SHORT's height)
+        return menu_web;
+    return !menu_web || !(i == ROW_SIZE || i == ROW_LISTEN || i == ROW_SPLIT || i == ROW_OUTS || i == ROW_CLOCK || i == ROW_SAMPLES);
 }
 int row_y(int i)
 {
-    if (menu_web)
-    {
-        int y = MENU_Y + 10 + (i >= ROW_MODE ? 18 : 0) + (i >= ROW_KEYS ? 18 : 0) + (i >= ROW_MANUAL ? 18 : 0);
-        for (int k = 0; k < i; k++) y += row_shown(k) ? ROW_H : 0;
-        return y;
-    }
-    return MENU_Y + 10 + i * ROW_H + (i >= ROW_MODE ? 18 : 0) + (i >= ROW_FM1 ? 18 : 0) + (i >= ROW_KEYS ? FM1_LINE : 0) +
-           (i >= ROW_MANUAL ? 18 : 0);
+    int y = MENU_Y + 10 + (i >= ROW_MODE ? 18 : 0) + (i >= ROW_FM1 ? 18 : 0) + (i >= ROW_KEYS ? FM1_LINE : 0) +
+            (i >= ROW_MANUAL ? 18 : 0);
+    for (int k = 0; k < i; k++) y += row_shown(k) ? ROW_H : 0;
+    return y;
 }
-int menu_h() { return menu_web ? row_y(ROW_ABOUT) + ROW_H + 10 - MENU_Y : 2 + 8 + MENU_ROWS * ROW_H + 3 * 18 + FM1_LINE + 8 + 2; }
+int menu_h() { return row_y(ROW_ABOUT) + ROW_H + 10 - MENU_Y; }
 // FM-1 USB's two words, right to left from the row's right edge: ON, then OFF
 const int SEG_RIGHT = MENU_X + MENU_W - 16;
 int seg_w(const char *t) { return Canvas::ptext_w(t, 2) + 12; }
+// which of a row's words x is on (the words right to left from SEG_RIGHT, as drawn): its index, -1 none
+int words_at(int x, const char *const *w, int n)
+{
+    for (int i = 0, r = SEG_RIGHT; i < n; i++)
+    {
+        int l = r - seg_w(w[i]);
+        if (x >= l && x < r) return i;
+        r = l - 4;
+    }
+    return -1;
+}
 // CLOCK's words, right to left: PULSE, MIDI, OFF; which one x is on (0 OFF, 1 MIDI, 2 PULSE, -1 none)
 int clock_seg_at(int x)
 {
@@ -2342,14 +2352,15 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
     if (note_frames > 0)   // the toast: a lit tag under the screen (EXPANDED: it may run on under TRACKS), its last
     {                      // third an outline
         note_frames--;
-        int room = (expanded() ? T2_X + T2_W : SCREEN_X + SCREEN_S) - SCREEN_X;
+        // (longer than the screen is wide, FM-1 mode: it starts further left, to end at the screen's right edge)
+        const int right = expanded() ? T2_X + T2_W : SCREEN_X + SCREEN_S, left = KEYBED[0];
         std::string t = note_text;
-        while (!t.empty() && Canvas::ptext_w(t.c_str(), 2) + 12 > room)
+        while (!t.empty() && Canvas::ptext_w(t.c_str(), 2) + 12 > right - left)
             t.pop_back();
-        int w = Canvas::ptext_w(t.c_str(), 2) + 12, y = UNDER_Y;
+        int w = Canvas::ptext_w(t.c_str(), 2) + 12, y = UNDER_Y, x = std::min(SCREEN_X, right - w);
         bool lit = note_frames > NOTE_FRAMES / 3;
-        nbox(c, SCREEN_X, y, w, UNDER_H, T_YEL, lit ? T_YEL : T_BODY);
-        c.ptext(SCREEN_X + 6, y + 7, t.c_str(), 2, lit ? T_BLACK : T_YEL);
+        nbox(c, x, y, w, UNDER_H, T_YEL, lit ? T_YEL : T_BODY);
+        c.ptext(x + 6, y + 7, t.c_str(), 2, lit ? T_BLACK : T_YEL);
     }
 
     draw_gen(px);
@@ -2359,8 +2370,8 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
 
     // the menu: SHELL, INK; MODE, SIZE; ABOUT
     nbox(c, MENU_X, MENU_Y, MENU_W, menu_h(), T_DIM, T_BLACK);
-    static const char *NAMES[MENU_ROWS] = {"SKIN", "INK", "MODE", "SIZE", "FM-1 USB", "KEYS", "HOVER HELP",
-                                                "LISTEN", "SPLIT", "TRACK", "OUTPUTS", "CLOCK", "SAMPLES", "MANUAL",
+    static const char *NAMES[MENU_ROWS] = {"SKIN", "INK", "MODE", "SIZE", "FM-1 USB", "KEYS", "HOVER HELP", "KNOBS",
+                                                "KEYBED", "LISTEN", "SPLIT", "TRACK", "OUTPUTS", "CLOCK", "SAMPLES", "MANUAL",
                                                 "ABOUT"};
     for (int r = 0; r < MENU_ROWS; r++)
     {
@@ -2371,35 +2382,35 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
                   (r == ROW_TRACK && menu_sub == 3);
         bool active = r == ROW_SHELL || r == ROW_INK || r == ROW_TRACK;
         if (on && active) c.box(MENU_X + 2, y, MENU_W - 4, ROW_H, T_DIM);
-        c.ptext(MENU_X + 16, y + 11, NAMES[r], 2, on && active ? T_YEL : T_WORD);
+        c.ptext(MENU_X + 16, y + 8, NAMES[r], 2, on && active ? T_YEL : T_WORD);
         int right = MENU_X + MENU_W - 16;
         // a choice of words, right to left: the chosen one solid yellow, the ones not there yet greyed
         auto seg = [&](const char *t, bool chosen, bool there) {
             int w = Canvas::ptext_w(t, 2) + 12;
             right -= w;
-            if (chosen) c.box(right, y + 7, w, 22, T_YEL);
-            c.ptext(right + 6, y + 11, t, 2, chosen ? T_BLACK : there ? T_WORD : T_OFF);
+            if (chosen) c.box(right, y + 4, w, 22, T_YEL);
+            c.ptext(right + 6, y + 8, t, 2, chosen ? T_BLACK : there ? T_WORD : T_OFF);
             right -= 4;
         };
         if (r == ROW_SHELL || r == ROW_INK || r == ROW_TRACK)
         {
-            c.ptext(right - Canvas::ptext_w(">", 2), y + 11, ">", 2, T_YEL);
+            c.ptext(right - Canvas::ptext_w(">", 2), y + 8, ">", 2, T_YEL);
             right -= Canvas::ptext_w(">", 2) + 10;
             if (r == ROW_SHELL)
-                c.ptext(right - Canvas::ptext_w(day() ? "DAY" : "NIGHT", 2), y + 11, day() ? "DAY" : "NIGHT", 2, T_YEL);
+                c.ptext(right - Canvas::ptext_w(day() ? "DAY" : "NIGHT", 2), y + 8, day() ? "DAY" : "NIGHT", 2, T_YEL);
             else if (r == ROW_TRACK)   // (the selected track: its list copies, pastes, moves it)
             {
                 char t[8];
                 std::snprintf(t, sizeof t, "T%d", track_now + 1);
-                c.ptext(right - Canvas::ptext_w(t, 2), y + 11, t, 2, T_YEL);
+                c.ptext(right - Canvas::ptext_w(t, 2), y + 8, t, 2, T_YEL);
             }
             else if (ink_now >= 0 && ink_now < (int)inks.size())   // (as its swatch: a four-ink palette in quarters)
             {
                 const uint32_t *k = inks[ink_now].rgb;
-                c.box(right - 14, y + 11, 7, 7, 0xFF000000u | k[0]);
-                c.box(right - 7, y + 11, 7, 7, 0xFF000000u | k[1]);
-                c.box(right - 7, y + 18, 7, 7, 0xFF000000u | k[2]);
-                c.box(right - 14, y + 18, 7, 7, 0xFF000000u | k[3]);
+                c.box(right - 14, y + 8, 7, 7, 0xFF000000u | k[0]);
+                c.box(right - 7, y + 8, 7, 7, 0xFF000000u | k[1]);
+                c.box(right - 7, y + 15, 7, 7, 0xFF000000u | k[2]);
+                c.box(right - 14, y + 15, 7, 7, 0xFF000000u | k[3]);
             }
         }
         else if (r == ROW_MODE)   // FM-1: the FM-1's panel; EXPANDED: and TRACKS beside its screen, WIDE (the knobs and
@@ -2436,6 +2447,17 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
             seg("ON", hover_help_, true);
             seg("OFF", !hover_help_, true);
         }
+        else if (r == ROW_KNOBS)   // how far a drag turns a knob or a value: SLOW (as it was), MID, FAST
+        {
+            seg("FAST", knob_speed_ == KNOB_FAST, true);
+            seg("MID", knob_speed_ == KNOB_MID, true);
+            seg("SLOW", knob_speed_ == KNOB_SLOW, true);
+        }
+        else if (r == ROW_KEYBED)   // the keys FULL height or SHORT (the panel shorter with them)
+        {
+            seg("SHORT", keys_short, true);
+            seg("FULL", !keys_short, true);
+        }
         else if (r == ROW_OUTS)   // the track ports: STEREO pairs or MONO (from the DAW's next load; this one's dim)
         {
             seg("STEREO", !outs_mono_, true);
@@ -2453,7 +2475,7 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
             seg("EMBED", embed_on_, true);
         }
         else if (r == ROW_MANUAL)   // a click opens the Cosmati manual's web page
-            c.ptext(right - Canvas::ptext_w("OPENS A WEB PAGE", 2), y + 11, "OPENS A WEB PAGE", 2, T_DIM);
+            c.ptext(right - Canvas::ptext_w("OPENS A WEB PAGE", 2), y + 8, "OPENS A WEB PAGE", 2, T_DIM);
         else if (r == ROW_LISTEN || r == ROW_SPLIT)   // < OFF > / < CH 16 >, < 48 >: fixed widths (LISTEN_SEG)
         {
             char t[8];
@@ -2467,15 +2489,15 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
                 bool chosen = i == 1 && !sp && listen_ch > 0,
                      there = sp ? (i == 1 && listen_ch > 0) || (i == 0 && split_note > 12) || (i == 2 && split_note < 108)
                                 : i == 1 || (i == 0 ? listen_ch > 0 : listen_ch < 16);
-                if (chosen) c.box(l, y + 7, w, 22, T_YEL);
-                c.ptext_c(l + w / 2, y + 11, words[i], 2, chosen ? T_BLACK : there ? T_WORD : T_OFF);
+                if (chosen) c.box(l, y + 4, w, 22, T_YEL);
+                c.ptext_c(l + w / 2, y + 8, words[i], 2, chosen ? T_BLACK : there ? T_WORD : T_OFF);
             }
         }
         else
         {
             std::string ver = version.empty() ? "COSMATI" : version;
             for (auto &ch : ver) ch = ch >= 'a' && ch <= 'z' ? (char)(ch - 32) : ch;
-            c.ptext(right - Canvas::ptext_w(ver.c_str(), 2), y + 11, ver.c_str(), 2, T_WORD);
+            c.ptext(right - Canvas::ptext_w(ver.c_str(), 2), y + 8, ver.c_str(), 2, T_WORD);
         }
     }
     dotted(c, MENU_X + 16, MENU_X + MENU_W - 16, row_y(ROW_INK) + ROW_H + 8, T_DIM);
@@ -2786,6 +2808,28 @@ bool Panel::menu_click(int x, int y)
         menu_sub = 0;
         return false;
     }
+    if (r == ROW_KNOBS)   // SLOW, MID or FAST (elsewhere on the row: the next one, round)
+    {
+        static const char *const W3[3] = {"FAST", "MID", "SLOW"};
+        int sg = words_at(x, W3, 3), sp = sg >= 0 ? KNOB_FAST - sg : (knob_speed_ + 1) % 3;
+        if (sp != knob_speed_)
+        {
+            set_knob_speed(sp);
+            knob_req = sp;
+        }
+        menu_sub = 0;
+        return false;
+    }
+    if (r == ROW_KEYBED)   // FULL or SHORT (elsewhere on the row: the other one); the page relays it out
+    {
+        static const char *const W2[2] = {"SHORT", "FULL"};
+        int sg = words_at(x, W2, 2);
+        bool sh = sg >= 0 ? sg == 0 : !keys_short;
+        if (sh != keys_short)
+            keybed_req = sh;
+        menu_sub = 0;
+        return false;
+    }
     if (r == ROW_HOVER)   // OFF or ON (elsewhere on the row: the other one)
     {
         int sg = fm1_seg_at(x);
@@ -2993,14 +3037,12 @@ void Panel::crisp_paint(const uint32_t *px, uint32_t *out, int ow, int pct) cons
     for (int i = 0; i < n; i++)
     {
         const Crisp &c = r[i];
-        const int dw = c.sw * c.k / 2, dh = c.sh * c.k / 2;
-        for (int y = c.by; y < c.by + c.bh; y++)
+        for (int y = c.by; y < c.by + c.bh; y++)   // (each window pixel the screen pixel under it: no blur, no gap)
         {
             uint32_t *o = out + (size_t)y * ow;
-            const bool in_y = y >= c.dy && y < c.dy + dh;
-            const uint32_t *row = in_y ? px + (size_t)(c.sy + 2 * (y - c.dy) / c.k) * w + c.sx : nullptr;
+            const uint32_t *row = px + (size_t)(c.sy + (y - c.by) * c.sh / c.bh) * w + c.sx;
             for (int x = c.bx; x < c.bx + c.bw; x++)
-                o[x] = in_y && x >= c.dx && x < c.dx + dw ? row[2 * (x - c.dx) / c.k] : 0xFF000000u;
+                o[x] = row[(x - c.bx) * c.sw / c.bw];
         }
     }
 }
@@ -3013,9 +3055,8 @@ void Panel::to_panel(int wx, int wy, int pct, int &x, int &y) const
     {
         const Crisp &c = r[i];
         if (wx < c.bx || wx >= c.bx + c.bw || wy < c.by || wy >= c.by + c.bh) continue;
-        const int ax = 2 * (wx - c.dx) / c.k, ay = 2 * (wy - c.dy) / c.k;   // (the black round it: the nearest edge's)
-        x = c.sx + (wx < c.dx ? 0 : ax >= c.sw ? c.sw - 1 : ax);
-        y = c.sy + (wy < c.dy ? 0 : ay >= c.sh ? c.sh - 1 : ay);
+        x = c.sx + (wx - c.bx) * c.sw / c.bw;   // (crisp_paint's pixel there)
+        y = c.sy + (wy - c.by) * c.sh / c.bh;
         return;
     }
     x = wx * 100 / pct, y = wy * 100 / pct;

@@ -45,7 +45,11 @@ class Panel
      * height() the one it is now (a buffer of W_MAX x H_MAX holds any, row by row at width()) */
     static constexpr int W = 1000, H = 624, W_EXPANDED = 1500, W_TALL = 1120, H_TALL = 760, W_MAX = 1500, H_MAX = 760;
     static int width_of(bool expanded, bool tall = false) { return expanded ? (tall ? W_TALL : W_EXPANDED) : W; }
-    static int height_of(bool expanded, bool tall = false) { return expanded && tall ? H_TALL : H; }
+    /* KEYBED (TESSERA's menu, online Cosmati's for now): SHORT takes KEYS_CUT px off the keybed's height, and off the
+     * panel's (one panel a page: a flag for the class) */
+    static constexpr int KEYS_CUT = 96;
+    static inline bool keys_short = false;
+    static int height_of(bool expanded, bool tall = false) { return (expanded && tall ? H_TALL : H) - (keys_short ? KEYS_CUT : 0); }
     int width() const { return width_of(expanded(), tall()); }
     int height() const { return height_of(expanded(), tall()); }
     /* the window's size: SIZE in %, any whole number from PCT_MIN to PCT_MAX (EXPANDED: to PCT_MAX_EXPANDED, 2250 px
@@ -63,9 +67,9 @@ class Panel
     static void scale(const uint32_t *px, uint32_t *out, int w, int h, int pct);
     static void scale(const uint32_t *px, uint32_t *out, int w, int pct) { scale(px, out, w, H, pct); }
     /* J8 crisp pixels: at a SIZE that is no whole multiple (125 %, 150 %, 175 % ..) the screens, the FM-1's and (EXPANDED)
-     * TRACKS, are shown at the largest half step that fits their place (k / 2 window pixels a screen pixel: the 5 x 7
-     * face's 2 x 2 dots k x k each, all alike), nearest pixel, centred, black round them; the rest of the panel scales as
-     * before. Not under 100 %, at 100 / 200 %, or while a menu or card is open over them (it would be cut).
+     * TRACKS, fill their place, each window pixel the screen pixel under it (nearest, no blur; Theo 2026-12-10: the
+     * half steps, all dots alike, jumped in size with black round them as the window grew, so a dot may be one pixel
+     * wider than the next instead); the rest of the panel scales as before. Not under 100 %, at 100 / 200 %, or while a menu or card is open over them (it would be cut).
      * crisp_rects: each screen's place in px (sx, sy, sw x sh, 1:1), its box in the window (bx, by, bw x bh) and the
      * picture in it (dx, dy; k); how many (0..2). crisp_paint: them over out, a picture ow wide already scaled (scale);
      * to_panel: a window pixel as the panel's (1:1), the screens' as the pixel shown there */
@@ -364,6 +368,16 @@ class Panel
     bool hover_help() const { return hover_help_; }
     int take_hover_request() { int r = hover_req; hover_req = -1; return r; }
     bool keys_on() const { return keys_on_; }
+    /* KNOBS (TESSERA's menu): how far a drag turns a knob or a value, SLOW (a detent every 8 px, as before), MID (4) or
+     * FAST (2); Shift stays fine. A click asks (take_knob_request: KNOB_SLOW .. KNOB_FAST, -1 none); remembered */
+    enum { KNOB_SLOW, KNOB_MID, KNOB_FAST };
+    void set_knob_speed(int s) { knob_speed_ = s < KNOB_SLOW ? KNOB_SLOW : s > KNOB_FAST ? KNOB_FAST : s; }
+    int knob_speed() const { return knob_speed_; }
+    int take_knob_request() { int r = knob_req; knob_req = -1; return r; }
+    /* KEYBED (the menu's row in online Cosmati, Panel::set_web): FULL or SHORT (keys_short). A click asks
+     * (take_keybed_request: 1 SHORT, 0 FULL, -1 none); the page sets keys_short and calls relayout */
+    int take_keybed_request() { int r = keybed_req; keybed_req = -1; return r; }
+    void relayout() { layout(); }
     int take_keys_request() { int r = keys_req; keys_req = -1; return r; }
     /* LISTEN (TESSERA's menu): the MIDI channel whose notes set the key and GENERATE (listen.h), 0 OFF, 1..16. < and >
      * step it, its value turns it OFF or back on (16 if never on); a click asks (take_listen_request: the channel, -1
@@ -698,6 +712,7 @@ class Panel
     bool sheet_ = false;     // the view's: the page has a sheet (OK held)
     bool standalone_ = false;
     bool hover_help_ = false;
+    int knob_speed_ = KNOB_MID, knob_req = -1, keybed_req = -1;
     int hover_req = -1;
     tess_zone_t hover_now = {};   // (the zone sent to the core, and since when; the view's help text for it)
     double hover_t = 0;
