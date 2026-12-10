@@ -22,7 +22,7 @@ let fail = 0;
 const check = (what, ok) => { console.log(`cosmati: ${what.padEnd(66)} ${ok ? "ok" : "FAIL"}`); if (!ok) fail = 1; };
 
 // wire.h's kinds used here
-const W = { OPEN: 12, DEMO: 16, MIDI_CLIP: 20, R_VIEW: 100, R_TOAST: 106, R_STYLES: 107, R_INKS: 108,
+const W = { OPEN: 12, P_SETTING: 205, DEMO: 16, MIDI_CLIP: 20, R_VIEW: 100, R_TOAST: 106, R_STYLES: 107, R_INKS: 108,
   P_FILE: 200, P_STORE: 201, P_DEMOS: 206, P_MIDI_CLIP: 207 };
 const split = (b) => {
   const out = [], dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
@@ -77,6 +77,10 @@ srv.srv_boot(1);
 gui.gui_init();
 pumpSrv();
 pumpGui();
+const wide = gui.gui_mode(-1) === 1 && gui.gui_panel_w() === 1500;
+const fm1 = gui.gui_mode(0) === 0 && gui.gui_panel_w() === 1000;
+pumpGui();
+check("a first visit opens WIDE (1500 x 624), MODE gives FM-1", wide && fm1 && page.some((m) => m[0] === W.P_SETTING));
 check("the core tells the panel its styles, inks and demos", seen.has(W.R_STYLES) && seen.has(W.R_INKS) && seen.has(W.P_DEMOS));
 const demos = page.find((m) => m[0] === W.P_DEMOS);
 const ndemos = demos ? new DataView(demos.buffer).getUint32(1, true) : 0;
