@@ -81,8 +81,10 @@ reaching everything the mouse can touch. It comes in two layouts:
 - **FM-1** is the panel alone, 1000 px wide at 100%.
 - **EXPANDED** is wider: a second screen, **TRACKS**, sits beside the FM-1's, showing all eight tracks at once
   (their role, engine, pattern, the bar's 16 steps, level, **M** and **S**), and the header has room for GENERATE,
-  **A / B** and **MORPH**. A new Cosmati opens in EXPANDED when your screen is wide enough (about 1600 px) and in FM-1
-  otherwise. Once you pick a MODE, every new window follows it.
+  **A / B** and **MORPH**. It comes in two layouts: **WIDE** (1500 x 624 at 100%, the knobs and sections right of
+  TRACKS) and **TALL** (1120 x 760, for a squarer monitor: the knobs, **A / MORPH / B** and the sections in a band
+  under the screens, the keys under that). A new Cosmati opens in WIDE when your screen is wide enough (about
+  1600 px), in TALL when it is about 1220 px, and in FM-1 otherwise. Once you pick a MODE, every new window follows it.
 
 **Click the Tessera mark** at the top left for the menu:
 
@@ -90,7 +92,7 @@ reaching everything the mouse can touch. It comes in two layouts:
 |---|---|
 | **SKIN** | **NIGHT** (dark) or **DAY** (light). The sun and moon switch in the header does the same. DAY also sets the screen's GROUND to LIGHT, and leaving DAY sets it back (MENU > GROUND can change it again). |
 | **INK** | The screen's ink: nine single colours, then MOSAIC, SUNSET, OCEAN and NEON, which colour each track. Hover a swatch for its name. |
-| **MODE** | FM-1 or EXPANDED. |
+| **MODE** | FM-1, or EXPANDED as WIDE (1500 x 624) or TALL (1120 x 760, for a squarer monitor). |
 | **SIZE** | The window at 75, 100, 150 or 200% (EXPANDED: 75, 100, 125 or 150%). |
 | **FM-1 USB** | Lets an FM-1 on USB play this Cosmati: [see below](#playing-it-from-an-fm-1-and-a-midi-keyboard). |
 | **KEYS** | Whether the computer keyboard plays Cosmati when its window has focus. OFF leaves every key to the DAW. |
@@ -108,7 +110,7 @@ left of the SIZE row. A HiDPI host's scale (say 125% or 175%) is used as it is. 
 wider than your screen less room for the DAW's frame, so a small laptop gets a window that fits.
 
 **The strip at the top** (EXPANDED, and GENERATE in both): GENERATE with its style, VAR and seed, then **A**, **MORPH**
-and **B**, then the DAY / NIGHT switch. The **MIDI** lamp beside the mark lights when notes arrive from the DAW.
+and **B** (TALL: under KNOB 1-4), then the DAY / NIGHT switch. The **MIDI** lamp beside the mark lights when notes arrive from the DAW.
 
 **The line under the screen** shows the page you are on and, for a few seconds, **toasts**: short notes about things
 that happened, such as `LOADED STILL TIDE`, `PASTED T2 ONTO T6`, `CLIP SAVED: <name>`, `DICE: 3 VALUES`,

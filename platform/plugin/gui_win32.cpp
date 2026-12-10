@@ -68,16 +68,19 @@ class GuiWin32 : public Gui
         panel.set_inks(l->inks());
         panel.set_tracks(l->tracks());
         panel.set_version(tess_version());
+        panel.set_tall(l->tall());
         panel.set_expanded(l->expanded());
         pw = panel.width();
+        ph = panel.height();
     }
     GuiLink *link;   // this window's instance
     HWND wnd = nullptr;
     Panel panel;
     int wheel_acc = 0, hwheel_acc = 0;   // (WM_MOUSEWHEEL's, WM_MOUSEHWHEEL's deltas not yet a notch)
-    std::vector<uint32_t> px = std::vector<uint32_t>(Panel::W_MAX * Panel::H);
+    std::vector<uint32_t> px = std::vector<uint32_t>(Panel::W_MAX * Panel::H_MAX);
     int pct = 100;          // SIZE in % (75 to 200): the panel drawn at 1:1, stretched to the window
     int pw = Panel::W;      // the panel's width the window has (FM-1 or EXPANDED: panel.width())
+    int ph = Panel::H;           // and its height (TALL: Panel::H_TALL)
     tess_view_t view{};
     std::unique_ptr<tess_tracks_t> tracks{new tess_tracks_t()};   // TRACKS (EXPANDED)
     int at(int v) const { return v * 100 / pct; }   // a window pixel at 1:1
@@ -428,7 +431,7 @@ class GuiWin32 : public Gui
         BITMAPINFO bi{};
         bi.bmiHeader.biSize = sizeof bi.bmiHeader;
         bi.bmiHeader.biWidth = pw;
-        bi.bmiHeader.biHeight = -Panel::H;   // top row first
+        bi.bmiHeader.biHeight = -ph;   // top row first
         bi.bmiHeader.biPlanes = 1;
         bi.bmiHeader.biBitCount = 32;
         bi.bmiHeader.biCompression = BI_RGB;
@@ -436,7 +439,7 @@ class GuiWin32 : public Gui
         bool soft = pct % 100 != 0;
         SetStretchBltMode(dc, soft ? HALFTONE : COLORONCOLOR);
         if (soft) SetBrushOrgEx(dc, 0, 0, nullptr);
-        StretchDIBits(dc, 0, 0, pw * pct / 100, Panel::H * pct / 100, 0, 0, pw, Panel::H, px.data(), &bi,
+        StretchDIBits(dc, 0, 0, pw * pct / 100, ph * pct / 100, 0, 0, pw, ph, px.data(), &bi,
                       DIB_RGB_COLORS, SRCCOPY);
     }
 
@@ -455,7 +458,7 @@ class GuiWin32 : public Gui
             RegisterClassExW(&wc);
         }
         wnd = CreateWindowExW(0, CLASS_NAME, L"Cosmati", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, pw * pct / 100,
-                              Panel::H * pct / 100,
+                              ph * pct / 100,
                               static_cast<HWND>(w->win32), nullptr, inst, nullptr);
         if (!wnd)
             return false;
@@ -474,11 +477,13 @@ class GuiWin32 : public Gui
     // the window at the panel's width (FM-1 or EXPANDED) and SIZE
     void resize()
     {
+        panel.set_tall(link->tall());
         panel.set_expanded(link->expanded());
         pw = panel.width();
+        ph = panel.height();
         if (wnd)
         {
-            SetWindowPos(wnd, nullptr, 0, 0, pw * pct / 100, Panel::H * pct / 100,
+            SetWindowPos(wnd, nullptr, 0, 0, pw * pct / 100, ph * pct / 100,
                          SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
             InvalidateRect(wnd, nullptr, FALSE);
         }

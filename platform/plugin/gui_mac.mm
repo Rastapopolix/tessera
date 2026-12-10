@@ -61,13 +61,16 @@ class GuiMac : public Gui
         panel.set_inks(l->inks());
         panel.set_tracks(l->tracks());
         panel.set_version(tess_version());
+        panel.set_tall(l->tall());
         panel.set_expanded(l->expanded());
         pw = panel.width();
+        ph = panel.height();
     }
     GuiLink *link;   // this window's instance
     Panel panel;
-    std::vector<uint32_t> px = std::vector<uint32_t>(Panel::W_MAX * Panel::H);
+    std::vector<uint32_t> px = std::vector<uint32_t>(Panel::W_MAX * Panel::H_MAX);
     int pw = Panel::W;               // the panel's width the view has (FM-1 or EXPANDED: panel.width())
+    int ph = Panel::H;           // and its height (TALL: Panel::H_TALL)
     tess_view_t view{};
     std::unique_ptr<tess_tracks_t> tracks{new tess_tracks_t()};   // TRACKS (EXPANDED)
     NSView *nsview = nil;
@@ -86,14 +89,16 @@ class GuiMac : public Gui
     // the view at the panel's width (FM-1 or EXPANDED) and SIZE; the bitmap over px as wide as the panel
     void resize()
     {
+        panel.set_tall(link->tall());
         panel.set_expanded(link->expanded());
         bool wider = panel.width() != pw;
         pw = panel.width();
+        ph = panel.height();
         if (!nsview)
             return;   // (set_parent makes the view at this size)
         if (wider)
             make_bitmap();
-        [nsview setFrameSize:NSMakeSize(pw * pct / 100, Panel::H * pct / 100)];
+        [nsview setFrameSize:NSMakeSize(pw * pct / 100, ph * pct / 100)];
         filter();
     }
     bool make_bitmap()
@@ -101,7 +106,7 @@ class GuiMac : public Gui
         if (bitmap)
             CGContextRelease(bitmap);
         // px is 0xAARRGGBB words: in memory B G R A, the alpha unused
-        bitmap = CGBitmapContextCreate(px.data(), pw, Panel::H, 8, pw * 4, rgb,
+        bitmap = CGBitmapContextCreate(px.data(), pw, ph, 8, pw * 4, rgb,
                                        kCGBitmapByteOrder32Little | (CGBitmapInfo)kCGImageAlphaNoneSkipFirst);
         return bitmap != nullptr;
     }
@@ -536,7 +541,7 @@ bool GuiMac::set_parent(const clap_window_t *w)
     rgb = CGColorSpaceCreateDeviceRGB();
     if (!make_bitmap())
         return false;
-    nsview = [[view_class() alloc] initWithFrame:NSMakeRect(0, 0, pw * pct / 100, Panel::H * pct / 100)];
+    nsview = [[view_class() alloc] initWithFrame:NSMakeRect(0, 0, pw * pct / 100, ph * pct / 100)];
     *reinterpret_cast<GuiMac **>((char *)(__bridge void *)nsview + ivar_getOffset(gui_ivar)) = this;
     nsview.wantsLayer = YES;
     nsview.layer.backgroundColor = CGColorGetConstantColor(kCGColorBlack);
