@@ -798,6 +798,15 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     G_(G_CLRSEQ, PID_F_ACTION, "CLEAR SEQUENCE",
         "Empties the selected track's pattern (it asks first)."),
     G_(G_INITSND, PID_F_ACTION, "INIT SOUND", "Resets the selected track's sound to its engine's starting point."),
+#if TESSERA_MIDI_ONLY
+    G_(G_KRUN, 0, "KEY RUN", "HELD: the tracks KEY TRANSPOSE moves play only while a key is held on its IN channel, "
+                             "and keep their place in time while silent; the drums play on. Letting go of the last key "
+                             "ends their notes. FREE: they always play. Saved with the project. MIDI SETUP > KEY TRNS."),
+#elif TESS_OXI
+    G_(G_KRUN, 0, "KEY RUN", "HELD: the tracks KEY TRANSPOSE moves play only while a key is held on its IN channel, "
+                             "and keep their place in time while silent; the drums play on. Letting go of the last key "
+                             "ends their notes. FREE: they always play. Saved with the project. SETUP > KEY TRNS."),
+#endif
     G_(G_MFXTYPE, 0, "SEND FX 1 TYPE", "Send effect 1, shared by every track."),
     G_(G_MFXTYPE + 1, 0, "SEND FX 1 MIX", "How much of send effect 1 is heard."),
     G_(G_MFXTYPE + 2, 0, "SEND FX 1 RATE", "Send effect 1's speed (its time or size, by the effect)."),

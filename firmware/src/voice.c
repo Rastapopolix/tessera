@@ -796,8 +796,15 @@ static int oxi_note_on(track_t *t, uint32_t note, uint32_t *vel);   /* midi_out.
 #if TESS_SCR_COUNT > 1 && MELODEE_LOOK
 static volatile uint8_t t2_note[NTRK];                 /* a note started on track k since TRACKS last looked (ui_tracks.c) */
 #endif
+#if TESS_OXI
+static int krun_shut(const track_t *t, uint32_t note);   /* midi_control.c: KEY TRNS RUN HELD, no key held */
+#endif
 static void trk_note_on(track_t *t,uint32_t note,uint32_t vel)
 {
+#if TESS_OXI
+    if (vel && krun_shut(t, note))
+        return;
+#endif
 #if TESS_SCR_COUNT > 1 && MELODEE_LOOK
     if (vel && !t->p[P_MUTE])
         t2_note[(uint32_t)(t - trk) % NTRK] = 1;
