@@ -1788,6 +1788,86 @@ static bool glit(int cx, int cy)   // the grid's cell drawn in (against the gap 
 }
 static bool lane_hit(int step, int lane) { return glit(18 + step * 6 + step / 4 + 1, 15 + lane * 10 + 2); }
 static bool lane_acc(int step, int lane) { return glit(18 + step * 6 + step / 4, 15 + lane * 10 + 1); }
+static int roll_bars(int step)   // NOTES' roll: the ink rows of step's column (a chord: more lines than a bar alone)
+{
+    int x = 3 + step * 7 + step / 4 * 2, n = 0;
+    for (int cy = 60; cy < 91; cy++) n += lit(x, cy) || lit(x + 4, cy);
+    return n;
+}
+static int roll_notes(int step)   // NOTES' roll: the notes drawn on step (the bar, a line over it a chord's note above, a
+{                                 // notch cut in it one below: ui_mono.c mo_pic_notes)
+    int x = 3 + step * 7 + step / 4 * 2, n = 0;
+    bool was = false;
+    for (int cy = 62; cy < 91; cy++)   // (under the page tabs and LEN)
+    {
+        bool on = lit(x, cy);
+        n += on && !was;                     // (a run of the bar's edge: the bar, or a line)
+        n += on && was && !lit(x + 2, cy);   // (a notch in the bar)
+        was = on;
+    }
+    return n;
+}
+static std::string foot()   // the words on NOTES' foot (row 101), as the screen shows them: the cells lit, a string
+{                           // of the 5x7 glyphs is too much here, so: how many cells are lit along it
+    int n = 0;
+    for (int cx = 1; cx < 119; cx++) for (int cy = 101; cy < 108; cy++) n += lit(cx, cy);
+    return std::to_string(n);
+}
+static void roll_gestures()   // STEP > NOTE under a mouse (2026-12-10): a double-click a chord in key, again a 7th, again
+{                             // one note; a right-click above a step's notes clears it; a drag from a note paints copies;
+                              // the mouse over the roll: steady rows, the foot says what a click does
+    tess_core_project_new();
+    run(50);
+    tess_core_track_select(0);
+    int i = reach(B_SEQ, "NOTES", TESS_ZONE_ROLL);
+    CHECK(i >= 0, "gestures: NOTES' roll");
+    if (i < 0) return;
+    rdo(1, 80, TESS_ZA_CLICK);   // a note on step 2 (the double-click's first click)
+    int one = roll_notes(1);
+    rdo(1, 80, TESS_ZA_DOUBLE);   // the second: a triad on it
+    int three = roll_notes(1);
+    CHECK(one == 1 && three == 3, "a double-click on step 2's note: a triad (%d note, then %d)", one, three);
+    rdo(1, 80, TESS_ZA_DOUBLE);   // again: its 7th (the click on the root: its bar's top is lower now, so where it is)
+    int four = roll_notes(1);
+    rdo(1, 80, TESS_ZA_DOUBLE);   // again, a full chord: one note
+    int back = roll_notes(1);
+    CHECK(four == 4 && back == 1, "double-clicks: its 7th (%d notes), then one note again (%d)", four, back);
+    rdo(4, 80, TESS_ZA_DOUBLE);   // an empty step double-clicked: a note and its triad at once
+    CHECK(roll_notes(4) == 3, "a double-click on empty step 5: a triad there (%d)", roll_notes(4));
+    rdo(6, 86, TESS_ZA_CLICK);   // step 7: a note, then a double-click higher up on its column: the first click puts a
+    rdo(6, 70, TESS_ZA_CLICK);   // note more there, the second takes it back and builds the triad on that pitch
+    rdo(6, 70, TESS_ZA_DOUBLE);
+    CHECK(roll_notes(6) == 3, "a double-click on an empty row of a one-note step: a triad there (%d notes)", roll_notes(6));
+    rdo(6, 57, TESS_ZA_HELP);
+    rdo(4, 57, TESS_ZA_HELP);   // a right-click above its notes: the step cleared
+    CHECK(!roll_has(4), "a right-click above step 5's notes clears the step");
+    rdo(1, 80, TESS_ZA_DOUBLE);   // step 2 a triad again, then a drag from it across 3..4: copies
+    rdo(1, 90, TESS_ZA_GRAB);
+    rdo(3, 90, TESS_ZA_PAINT);
+    rdo(3, 90, TESS_ZA_DROP);
+    CHECK(roll_notes(1) == 3 && roll_notes(2) == 3 && roll_notes(3) == 3,
+          "a drag from step 2's chord to 4: copies of it (%d %d %d notes)", roll_notes(1), roll_notes(2), roll_notes(3));
+    // the mouse over the roll: the foot says what a click does; the rows stay put as notes come (without the mouse, a
+    // page's one note is drawn by its place in the whole range, and a second note re-fits the rows)
+    std::string f0 = foot();
+    rdo(8, 70, TESS_ZA_HOVER, 1);
+    std::string f1 = foot();
+    CHECK(f1 != f0, "the mouse over step 9: the foot's words change (%s, %s)", f0.c_str(), f1.c_str());
+    rdo(8, 70, TESS_ZA_HOVER, 0);
+    CHECK(foot() == f0, "the mouse gone: the foot as before (%s)", foot().c_str());
+    tess_core_project_new();
+    run(50);
+    reach(B_SEQ, "NOTES", TESS_ZONE_ROLL);
+    rdo(0, 80, TESS_ZA_HOVER, 1);
+    rdo(0, 80, TESS_ZA_CLICK);
+    int h1 = roll_bars(0);
+    rdo(2, 76, TESS_ZA_HOVER, 1);
+    rdo(2, 76, TESS_ZA_CLICK);
+    int h2 = roll_bars(0);
+    rdo(2, 76, TESS_ZA_HOVER, 0);
+    CHECK(h1 > 0 && h2 == h1 && roll_bars(2) > h1, "steady rows: step 1's bar kept (%d, %d) as a higher note goes on step 3 (%d)",
+          h1, h2, roll_bars(2));
+}
 static void paint()   // G3: a drag across NOTES' steps paints or erases a run; Alt-drags a note's length, velocity; the
 {                     // drum grid the same, a hit for a note, up or down its accent
     tess_core_project_new();
@@ -1805,10 +1885,10 @@ static void paint()   // G3: a drag across NOTES' steps paints or erases a run; 
     rdo(6, 80, TESS_ZA_DROP);
     CHECK(roll_has(6) && roll_has(7) && roll_has(8) && roll_has(9) && !roll_has(5) && !roll_has(10),
           "a drag from step 10 back to 7 in one go: all four painted");
-    rdo(1, 90, TESS_ZA_GRAB);   // pressed on step 2's note: erasing, steps 2 and 3
-    rdo(2, 90, TESS_ZA_PAINT);
+    rdo(1, 90, TESS_ZA_GRAB);   // a right-drag from step 2's note: erasing, steps 2 and 3
+    rdo(2, 90, TESS_ZA_PAINT, -1);
     rdo(2, 90, TESS_ZA_DROP);
-    CHECK(roll_has(0) && !roll_has(1) && !roll_has(2) && roll_has(3), "a drag from step 2's note to 3: both erased, 1 and 4 kept");
+    CHECK(roll_has(0) && !roll_has(1) && !roll_has(2) && roll_has(3), "a right-drag from step 2's note to 3: both erased, 1 and 4 kept");
     // the whole stroke one undo step: EDIT held, OCT-
     tess_core_buttons(1u << B_EDIT);
     run(60);
@@ -1865,10 +1945,15 @@ static void paint()   // G3: a drag across NOTES' steps paints or erases a run; 
     ldo(5, 1, TESS_ZA_PAINT);
     ldo(5, 1, TESS_ZA_DROP);
     CHECK(lane_hit(2, 1) && lane_hit(3, 1) && lane_hit(4, 1) && lane_hit(5, 1) && !lane_hit(6, 1), "a drag from 3 to 6: four hits");
-    ldo(3, 1, TESS_ZA_GRAB);   // on a hit: erasing
-    ldo(4, 1, TESS_ZA_PAINT);
+    ldo(5, 1, TESS_ZA_GRAB);   // a left drag from a hit: still drawing (7 on)
+    ldo(6, 1, TESS_ZA_PAINT);
+    ldo(6, 1, TESS_ZA_DROP);
+    CHECK(lane_hit(5, 1) && lane_hit(6, 1), "a drag from a hit: hits drawn on");
+    ldo(6, 1, TESS_ZA_HELP);
+    ldo(3, 1, TESS_ZA_GRAB);   // a right-drag: erasing
+    ldo(4, 1, TESS_ZA_PAINT, -1);
     ldo(4, 1, TESS_ZA_DROP);
-    CHECK(lane_hit(2, 1) && !lane_hit(3, 1) && !lane_hit(4, 1) && lane_hit(5, 1), "a drag from a hit: erased");
+    CHECK(lane_hit(2, 1) && !lane_hit(3, 1) && !lane_hit(4, 1) && lane_hit(5, 1), "a right-drag across hits: erased");
     ldo(2, 1, TESS_ZA_GRAB);   // up on a hit: accented; down: not
     ldo(2, 1, TESS_ZA_TURN, 1);
     ldo(2, 1, TESS_ZA_DROP);
@@ -2839,6 +2924,7 @@ int main(int argc, char **argv)
     tracks(argc > 1 ? argv[1] : nullptr);
     mosaic(argc > 2 ? argv[2] : nullptr);
     roll();
+    roll_gestures();
     send_lane();
     paint();
     drop_sound();
