@@ -145,6 +145,7 @@ Every setting of Tessera MIDI, the build for driving other gear (no sound of its
 | 0x115 | A4 TUNING | 400 to 480 Hz | 440 | The pitch of A4 for the whole device, in hertz. (The device's, not the project's.) |
 | 0x116 | CLEAR SEQUENCE | (a button) |  | Empties the selected track's pattern (it asks first). |
 | 0x117 | INIT SOUND | (a button) |  | Resets the selected track's sound to its engine's starting point. |
+| 0x118 | KEY RUN | FREE, HELD | FREE | HELD: the tracks KEY TRANSPOSE moves play only while a key is held on its IN channel, and keep their place in time while silent; the drums play on. Letting go of the last key ends their notes. FREE: they always play. Saved with the project. MIDI SETUP > KEY TRNS. |
 | 0x11B | SEND FX 1 TYPE | OFF, PHASER, WIDTH, FORMANT, TAPE, SPIT, ECHO, ROOM, REVERB, CHORUS, FILTER, DRIVE, SYNC ECHO | OFF | Send effect 1, shared by every track. |
 | 0x11C | SEND FX 1 MIX | 0 to 127 | 127 | How much of send effect 1 is heard. |
 | 0x11D | SEND FX 1 RATE | 0 to 127 | 60 | Send effect 1's speed (its time or size, by the effect). |

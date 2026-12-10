@@ -155,7 +155,10 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
   came, to the other devices). FROM picks where from, PASS what passes (notes, CCs, bend, all), CH a new channel.
 - **KEY TRNS**: a keyboard transposes the playing tracks. Set IN to its channel: each note there plays nothing and
   moves every track but the drums by its distance from C4 (D4: up 2), until the next note; C4 puts them back. NOW
-  shows the transpose and turns it by hand. IN is kept with the device; NOW starts at 0.
+  shows the transpose and turns it by hand. IN is kept with the device; NOW starts at 0. **RUN** (KNOB 3) **HELD**:
+  those tracks play only while you hold a key on IN, as a keyboard-run sequencer; they keep their place in time
+  while silent, so they come back on the beat, and letting go of the last key ends their notes. The drums play on.
+  Saved with the project (older firmware plays the project as FREE).
 - **MONITOR**: the last six MIDI events in and out. **LOOPBACK**: cable MIDI out back into MIDI in and leave the page
   open to measure the timing.
 - **The CC map**: on MODS, pick a CC mod and hold OCT-: TYPE (CC, 14-bit CC, NRPN, BEND, PRESSURE), its number and
