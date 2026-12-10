@@ -2280,8 +2280,8 @@ static void mo_pic_perf(void)
                                                                      * MODS shows for mod 1's amount) */
         for (i = 0; i < CORD_LIVE; i++) n += cord_get(i)->src == CS_MACRO1 + k;
         mo_inv(m, 3, y);
-        fmt_int(b, (int32_t)n);
 #if TESS_HAS_POINTER
+        fmt_int(b, (int32_t)n);
         mo_hl(30, y + 3, 34, MO_DIM);                   /* (the bar shorter, the count a digit: the pad's room) */
         mo_fill(30, y + 2, 34 * tessera.macro[k] / 100, 3, MO_INK);
         mo_text(n ? b : "-", 68, y, n ? MO_INK : MO_DIM);
@@ -2291,6 +2291,7 @@ static void mo_pic_perf(void)
 #else
         mo_hl(30, y + 3, 46, MO_DIM);
         mo_fill(30, y + 2, 46 * tessera.macro[k] / 100, 3, MO_INK);
+        fmt_int(b, (int32_t)n);
         str_cpy(b + str_len(b), n == 1u ? " MOD" : " MODS", 6);
         mo_text(n ? b : "NO MOD", 82, y, n ? MO_INK : MO_DIM);
 #endif
