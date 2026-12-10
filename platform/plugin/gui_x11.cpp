@@ -88,6 +88,8 @@ class GuiX11 : public Gui
     tess_view_t view{};
     std::unique_ptr<tess_tracks_t> tracks{new tess_tracks_t()};   // TRACKS (EXPANDED)
     int at(int v) const { return v * 100 / pct; }   // a window pixel at 1:1
+    int ax(int x, int y) const { int a, b; panel.to_panel(x, y, pct, a, b); return a; }   // (J8: the screens' own)
+    int ay(int x, int y) const { int a, b; panel.to_panel(x, y, pct, a, b); return b; }
 
     GuiX11(const clap_host_t *h, GuiLink *l) : host(h), link(l)
     {
@@ -286,11 +288,11 @@ class GuiX11 : public Gui
                 XSetInputFocus(dpy, wnd, RevertToParent, CurrentTime);   // (the keyboard, once clicked)
                 panel.set_mods(e.xbutton.state & ControlMask, e.xbutton.state & ShiftMask, e.xbutton.state & Mod1Mask);   // (Ctrl: type, Shift: fine)
                 if (e.xbutton.button == Button1)
-                    changed |= panel.down(at(e.xbutton.x), at(e.xbutton.y));
+                    changed |= panel.down(ax(e.xbutton.x, e.xbutton.y), ay(e.xbutton.x, e.xbutton.y));
                 else if (e.xbutton.button == Button3)   // a button or key latched
-                    changed |= panel.latch(at(e.xbutton.x), at(e.xbutton.y));
+                    changed |= panel.latch(ax(e.xbutton.x, e.xbutton.y), ay(e.xbutton.x, e.xbutton.y));
                 else if (e.xbutton.button == Button4 || e.xbutton.button == Button5)
-                    changed |= panel.wheel(at(e.xbutton.x), at(e.xbutton.y), e.xbutton.button == Button4 ? 1 : -1);
+                    changed |= panel.wheel(ax(e.xbutton.x, e.xbutton.y), ay(e.xbutton.x, e.xbutton.y), e.xbutton.button == Button4 ? 1 : -1);
                 else if (e.xbutton.button == 6 || e.xbutton.button == 7)   // the wheel sideways: a page (7 right)
                     changed |= panel.hwheel(e.xbutton.button == 7 ? 1 : -1);
                 else if (e.xbutton.button == 8 || e.xbutton.button == 9)   // back / forward: BACK, OK
@@ -298,13 +300,13 @@ class GuiX11 : public Gui
                 break;
             case ButtonRelease:
                 if (e.xbutton.button == Button1)
-                    changed |= panel.up(at(e.xbutton.x), at(e.xbutton.y));
+                    changed |= panel.up(ax(e.xbutton.x, e.xbutton.y), ay(e.xbutton.x, e.xbutton.y));
                 else if (e.xbutton.button == 8 || e.xbutton.button == 9)
                     changed |= panel.side_button(e.xbutton.button == 9, false);
                 break;
             case MotionNotify:
                 panel.set_mods(e.xmotion.state & ControlMask, e.xmotion.state & ShiftMask, e.xmotion.state & Mod1Mask);
-                changed |= panel.move(at(e.xmotion.x), at(e.xmotion.y));
+                changed |= panel.move(ax(e.xmotion.x, e.xmotion.y), ay(e.xmotion.x, e.xmotion.y));
                 break;
             case KeyPress:
             case KeyRelease:
@@ -379,6 +381,7 @@ class GuiX11 : public Gui
         bool t2 = panel.expanded() && link->tracks_view(*tracks);
         panel.draw(px.data(), view, t2 ? tracks.get() : nullptr);
         Panel::scale(px.data(), out.data(), pw, ph, pct);
+        panel.crisp_paint(px.data(), out.data(), pw * pct / 100, pct);   // (J8: the screens at whole dots)
         XPutImage(dpy, wnd, gc, img, 0, 0, 0, 0, pw * pct / 100, ph * pct / 100);
         XFlush(dpy);
     }

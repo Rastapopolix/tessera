@@ -2177,7 +2177,8 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
             c.ptext(SCREEN_X + SCREEN_S - 2 - Canvas::ptext_w("PAGE", 2), SCREEN_Y + SCREEN_S + 8, "PAGE", 2, T_WORD);
         nbox(c, T2_X, T2_Y, T2_W, T2_H, T_DIM, T_BODY);
         c.box(T2_X + T2_IN, T2_Y + T2_IN, TESS_TRACKS_W, TESS_TRACKS_H, T_BLACK);
-        if (t2 && t2->w == TESS_TRACKS_W && t2->h == TESS_TRACKS_H)
+        t2_shown_ = t2 && t2->w == TESS_TRACKS_W && t2->h == TESS_TRACKS_H;
+        if (t2_shown_)
             for (int y = 0; y < TESS_TRACKS_H; y++)
                 for (int x = 0; x < TESS_TRACKS_W; x++)
                 {
@@ -2947,6 +2948,60 @@ void Panel::scale(const uint32_t *px, uint32_t *out, int w, int h, int pct)
             o[x] = 0xFF000000u | r << 16 | g << 8 | b;
         }
     }
+}
+
+int Panel::crisp_rects(int pct, Crisp r[2]) const
+{
+    if (pct <= 100 || pct % 100 == 0 || menu_open || pal_open || map_open || props_on || ctx_kind || drop_on || entry_on)
+        return 0;
+    const int k = 2 * pct / 100;   // (a screen pixel k / 2 window pixels: 125 % 1, 150 % 1.5, 175 % 1.5)
+    int n = 0;
+    auto add = [&](int sx, int sy, int sw, int sh) {
+        Crisp &c = r[n++];
+        c.sx = sx, c.sy = sy, c.sw = sw, c.sh = sh, c.k = k;
+        c.bx = sx * pct / 100, c.by = sy * pct / 100;
+        c.bw = (sx + sw) * pct / 100 - c.bx, c.bh = (sy + sh) * pct / 100 - c.by;
+        c.dx = c.bx + (c.bw - sw * k / 2) / 2, c.dy = c.by + (c.bh - sh * k / 2) / 2;
+    };
+    const int inset = SCREEN_S / 32;
+    add(SCREEN_X + inset, SCREEN_Y + inset, TESS_SCREEN, TESS_SCREEN);
+    if (expanded() && t2_shown_) add(T2_X + T2_IN, T2_Y + T2_IN, TESS_TRACKS_W, TESS_TRACKS_H);
+    return n;
+}
+
+void Panel::crisp_paint(const uint32_t *px, uint32_t *out, int ow, int pct) const
+{
+    Crisp r[2];
+    const int n = crisp_rects(pct, r), w = width();
+    for (int i = 0; i < n; i++)
+    {
+        const Crisp &c = r[i];
+        const int dw = c.sw * c.k / 2, dh = c.sh * c.k / 2;
+        for (int y = c.by; y < c.by + c.bh; y++)
+        {
+            uint32_t *o = out + (size_t)y * ow;
+            const bool in_y = y >= c.dy && y < c.dy + dh;
+            const uint32_t *row = in_y ? px + (size_t)(c.sy + 2 * (y - c.dy) / c.k) * w + c.sx : nullptr;
+            for (int x = c.bx; x < c.bx + c.bw; x++)
+                o[x] = in_y && x >= c.dx && x < c.dx + dw ? row[2 * (x - c.dx) / c.k] : 0xFF000000u;
+        }
+    }
+}
+
+void Panel::to_panel(int wx, int wy, int pct, int &x, int &y) const
+{
+    Crisp r[2];
+    const int n = crisp_rects(pct, r);
+    for (int i = 0; i < n; i++)
+    {
+        const Crisp &c = r[i];
+        if (wx < c.bx || wx >= c.bx + c.bw || wy < c.by || wy >= c.by + c.bh) continue;
+        const int ax = 2 * (wx - c.dx) / c.k, ay = 2 * (wy - c.dy) / c.k;   // (the black round it: the nearest edge's)
+        x = c.sx + (wx < c.dx ? 0 : ax >= c.sw ? c.sw - 1 : ax);
+        y = c.sy + (wy < c.dy ? 0 : ay >= c.sh ? c.sh - 1 : ay);
+        return;
+    }
+    x = wx * 100 / pct, y = wy * 100 / pct;
 }
 
 int Panel::listen_seg_at(int x) const

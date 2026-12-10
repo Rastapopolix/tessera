@@ -113,6 +113,11 @@ size for every new window, in any DAW, and a project opens in *your* skin and in
 left of the SIZE row. A HiDPI host's scale (say 125% or 175%) is used as it is. Until you pick one, the window opens no
 wider than your screen less room for the DAW's frame, so a small laptop gets a window that fits.
 
+**Crisp screens.** At a size between whole steps (125%, 150%, 175% ..) the screens, the FM-1's and TRACKS, keep every dot
+of the 5x7 face the same size: each is drawn at the largest half step that fits (125%: as at 100%; 150% and 175%: as
+at 150%), centred in its frame with black round it, while the rest of the window scales as before. With a menu or card
+open over a screen it scales with the rest until the card shuts.
+
 **The strip at the top** (EXPANDED, and GENERATE in both): GENERATE with its style, VAR and seed, then **A**, **MORPH**
 and **B** (TALL: under KNOB 1-4), then the DAY / NIGHT switch. The **MIDI** lamp beside the mark lights when notes arrive from the DAW.
 

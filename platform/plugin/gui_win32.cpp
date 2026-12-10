@@ -5,6 +5,7 @@
  * dragged off is an OLE drag of the clip's file (a DAW's track or Explorer takes a copy). */
 #include "gui.h"
 
+#include <cstring>
 #include <memory>
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -84,6 +85,8 @@ class GuiWin32 : public Gui
     tess_view_t view{};
     std::unique_ptr<tess_tracks_t> tracks{new tess_tracks_t()};   // TRACKS (EXPANDED)
     int at(int v) const { return v * 100 / pct; }   // a window pixel at 1:1
+    int ax(int x, int y) const { int a, b; panel.to_panel(x, y, pct, a, b); return a; }   // (J8: the screens' own)
+    int ay(int x, int y) const { int a, b; panel.to_panel(x, y, pct, a, b); return b; }
 
     ~GuiWin32() override
     {
@@ -99,7 +102,7 @@ class GuiWin32 : public Gui
         auto *g = reinterpret_cast<GuiWin32 *>(GetWindowLongPtrW(h, GWLP_USERDATA));
         if (!g)
             return DefWindowProcW(h, msg, wp, lp);
-        int x = g->at(GET_X_LPARAM(lp)), y = g->at(GET_Y_LPARAM(lp));
+        int x = g->ax(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)), y = g->ay(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
         switch (msg)
         {
         case WM_TIMER:
@@ -163,7 +166,7 @@ class GuiWin32 : public Gui
             POINT pt{};
             DragQueryPoint(d, &pt);
             DragFinish(d);
-            gui_drop_files(g->panel, g->link, g->at(pt.x), g->at(pt.y), paths);
+            gui_drop_files(g->panel, g->link, g->ax(pt.x, pt.y), g->ay(pt.x, pt.y), paths);
             InvalidateRect(h, nullptr, FALSE);
             return 0;
         }
@@ -235,7 +238,10 @@ class GuiWin32 : public Gui
             // was under some other point, often SELECT's knob, Theo 2026-11-27, beta 12)
             POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
             ScreenToClient(h, &p);
-            p.x = g->at(p.x), p.y = g->at(p.y);
+            {
+                const int cx = p.x;
+                p.x = g->ax(cx, p.y), p.y = g->ay(cx, p.y);
+            }
             g->wheel_acc += GET_WHEEL_DELTA_WPARAM(wp);   // (a touchpad's small deltas gathered into notches)
             int n = g->wheel_acc / WHEEL_DELTA;
             g->wheel_acc -= n * WHEEL_DELTA;
@@ -441,7 +447,27 @@ class GuiWin32 : public Gui
         if (soft) SetBrushOrgEx(dc, 0, 0, nullptr);
         StretchDIBits(dc, 0, 0, pw * pct / 100, ph * pct / 100, 0, 0, pw, ph, px.data(), &bi,
                       DIB_RGB_COLORS, SRCCOPY);
+        Panel::Crisp cr[2];   // (J8: the screens at whole dots, nearest pixel, centred in their place, black round)
+        const int ncr = panel.crisp_rects(pct, cr);
+        if (ncr)
+        {
+            SetStretchBltMode(dc, COLORONCOLOR);
+            for (int i = 0; i < ncr; i++)
+            {
+                const Panel::Crisp &c = cr[i];
+                RECT box{c.bx, c.by, c.bx + c.bw, c.by + c.bh};
+                FillRect(dc, &box, (HBRUSH)GetStockObject(BLACK_BRUSH));
+                crisp_px.resize((size_t)c.sw * c.sh);   // (the screen alone, whole: no partial source rect)
+                for (int y = 0; y < c.sh; y++)
+                    std::memcpy(&crisp_px[(size_t)y * c.sw], &px[(size_t)(c.sy + y) * pw + c.sx], sizeof(uint32_t) * c.sw);
+                BITMAPINFO cb = bi;
+                cb.bmiHeader.biWidth = c.sw, cb.bmiHeader.biHeight = -c.sh;
+                StretchDIBits(dc, c.dx, c.dy, c.sw * c.k / 2, c.sh * c.k / 2, 0, 0, c.sw, c.sh, crisp_px.data(), &cb,
+                              DIB_RGB_COLORS, SRCCOPY);
+            }
+        }
     }
+    std::vector<uint32_t> crisp_px;
 
     bool set_parent(const clap_window_t *w) override
     {

@@ -62,6 +62,17 @@ class Panel
      * 1:1 pixels under its quarter points (200 %: each pixel doubled; the 1-bit lines stay even, a little soft) */
     static void scale(const uint32_t *px, uint32_t *out, int w, int h, int pct);
     static void scale(const uint32_t *px, uint32_t *out, int w, int pct) { scale(px, out, w, H, pct); }
+    /* J8 crisp pixels: at a SIZE that is no whole multiple (125 %, 150 %, 175 % ..) the screens, the FM-1's and (EXPANDED)
+     * TRACKS, are shown at the largest half step that fits their place (k / 2 window pixels a screen pixel: the 5 x 7
+     * face's 2 x 2 dots k x k each, all alike), nearest pixel, centred, black round them; the rest of the panel scales as
+     * before. Not under 100 %, at 100 / 200 %, or while a menu or card is open over them (it would be cut).
+     * crisp_rects: each screen's place in px (sx, sy, sw x sh, 1:1), its box in the window (bx, by, bw x bh) and the
+     * picture in it (dx, dy; k); how many (0..2). crisp_paint: them over out, a picture ow wide already scaled (scale);
+     * to_panel: a window pixel as the panel's (1:1), the screens' as the pixel shown there */
+    struct Crisp { int sx, sy, sw, sh, bx, by, bw, bh, dx, dy, k; };
+    int crisp_rects(int pct, Crisp r[2]) const;
+    void crisp_paint(const uint32_t *px, uint32_t *out, int ow, int pct) const;
+    void to_panel(int wx, int wy, int pct, int &x, int &y) const;
     /* MODE (TESSERA's menu): FM-1, WIDE or TALL (EXPANDED, the two layouts), as the instance has it (set_expanded,
      * set_tall), and a pick asks (take_mode_request: MODE_FM1, MODE_WIDE, MODE_TALL, -1 none). Only TESSERA's shell is
      * EXPANDED: an FM-1 shell is FM-1 mode */
@@ -478,6 +489,7 @@ class Panel
     void key_words();
     void draw_native(uint32_t *px, const tess_view_t &v, double breath, const tess_tracks_t *t2);
     bool menu_open = false;
+    bool t2_shown_ = false;   // (J8: TRACKS drawn this frame)
     // the page map (Cosmati audit G11): Ctrl+M or a click on the screen's title opens it over the panel, each section's
     // pages by name (the view's map_*), the shown one lit; a click goes there, Esc or a click outside closes it. The
     // arrows move the lit page (the one under the mouse, shared), Enter goes there, M closes it too
