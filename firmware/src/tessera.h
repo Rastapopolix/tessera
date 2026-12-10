@@ -605,6 +605,10 @@ typedef struct {
                                                  * (a chord's notes share one; a field here, not a static of
                                                  * midi_out.c: new .bss there moved the RAM and cost the UI's code KBs) */
 #endif
+#if TESS_INPUT
+    uint8_t          in_lvl[TESSERA_TRACKS];     /* FX > INPUT: the audio input into the track at this level (0 OFF) */
+    uint8_t          in_src[TESSERA_TRACKS];     /* .. from TESS_IN_LR, _L or _R */
+#endif
 #if TESS_STAGES
     /* STAGES (MODS > STAGES; cord.c stg_src, the mod source CS_STAGES; TSP_STAGES), the project's: stg_n stages (0 OFF,
      * else 3..8), the next one every stg_every (TESS_STG_EVERY's index) from PLAY, each a value 0..127 or TESS_STG_SKIP
@@ -613,6 +617,7 @@ typedef struct {
     uint8_t          stg_val[TESS_STG_N];
 #endif
 } tessera_state_t;
+enum { TESS_IN_LR, TESS_IN_L, TESS_IN_R, TESS_IN_SRCS };
 _Static_assert(__builtin_offsetof(tessera_state_t, ch_sdir) == __builtin_offsetof(tessera_state_t, ch_strum) + TESSERA_TRACKS,
                "STRUM's part: DIR right after STRUM (project_tsp.c copies them as one)");
 _Static_assert(__builtin_offsetof(tessera_state_t, ch_by) == __builtin_offsetof(tessera_state_t, ch_when) + TESSERA_TRACKS,

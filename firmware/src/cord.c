@@ -371,6 +371,9 @@ static void cord_hit_tick(void)                         /* (each audio block: co
     }
 }
 #endif
+#if TESS_INPUT
+static void cord_in_feed(const float *l, const float *r, uint32_t n, uint32_t rate);
+#endif
 static void cord_side_feed(const float *l, const float *r, uint32_t n, uint32_t rate)
 {
     float e = side_env;
@@ -400,6 +403,69 @@ static void cord_side_feed(const float *l, const float *r, uint32_t n, uint32_t 
     }
     side_env = e < 1e-9f ? 0.0f : e;                    /* (no denormals left in silence) */
     cord_side = (int32_t)(side_env >= 1.0f ? 32767.0f : side_env * 32767.0f);
+#if TESS_INPUT
+    cord_in_feed(l, r, n, rate);
+#endif
+}
+#endif
+#if TESS_INPUT
+/* INPUT: the audio input at FS for the tracks that take it (FX > INPUT). cord_in_feed: at the input's own rate,
+ * resampled (linear) into a ring of Q15 pairs; cord_in_block: a block of it, the same for every track (mix_block),
+ * none waiting: silence; more than IN_KEEP waiting (the input's clock ahead of the core's): the oldest dropped */
+#define IN_RING 4096u
+#define IN_KEEP 1024u
+static int16_t in_ring[IN_RING][2];
+static uint32_t in_w, in_r, in_frac, in_on;            /* (in_frac: Q16, where the next FS sample falls after in_last) */
+static float in_last[2];
+static int16_t in_blk[CTL][2];
+static int16_t in_q15(float x) { return (int16_t)(x >= 1.0f ? 32767.0f : x <= -1.0f ? -32767.0f : x * 32767.0f); }
+static void cord_in_feed(const float *l, const float *r, uint32_t n, uint32_t rate)
+{
+    uint32_t step = (uint32_t)((uint64_t)rate * 65536u / FS), k;
+    in_on = 0;
+    for (k = 0; k < TESSERA_TRACKS; k++) in_on |= tessera.in_lvl[k];
+    if (!in_on || !step) {                              /* (no track takes it: nothing kept, the ring empty) */
+        in_r = in_w, in_frac = 0, in_last[0] = in_last[1] = 0.0f;
+        return;
+    }
+    for (k = 0; k < n; k++) {
+        float a = l ? l[k] : 0.0f, b = r ? r[k] : a;
+        while (in_frac < 65536u) {
+            float f = (float)in_frac * (1.0f / 65536.0f);
+            in_ring[in_w % IN_RING][0] = in_q15(in_last[0] + (a - in_last[0]) * f);
+            in_ring[in_w % IN_RING][1] = in_q15(in_last[1] + (b - in_last[1]) * f);
+            in_w++;
+            in_frac += step;
+        }
+        in_frac -= 65536u;
+        in_last[0] = a, in_last[1] = b;
+    }
+    if (in_w - in_r > IN_KEEP) in_r = in_w - IN_KEEP;
+}
+static void cord_in_block(uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; i < n && i < CTL; i++)
+        if (in_on && in_r != in_w) in_blk[i][0] = in_ring[in_r % IN_RING][0], in_blk[i][1] = in_ring[in_r % IN_RING][1], in_r++;
+        else in_blk[i][0] = in_blk[i][1] = 0;
+}
+/* the input into track t's block (mono: the pair's average, or one side), at its INPUT level; 1 it took it */
+static int cord_in_add(const track_t *t, int32_t *b, int32_t *spread, uint32_t n, int rendered)
+{
+    uint32_t tr = (uint32_t)(t - trk), i, s;
+    int32_t g;
+    if (tr >= TESSERA_TRACKS || !tessera.in_lvl[tr]) return 0;
+    g = (int32_t)tessera.in_lvl[tr] * 258, s = tessera.in_src[tr];   /* (Q15: 127 at 1) */
+    if (!rendered) {
+        memset(b, 0, n * sizeof *b);
+        if (spread) memset(spread, 0, n * sizeof *spread);
+    }
+    for (i = 0; i < n && i < CTL; i++) {
+        int32_t x = s == TESS_IN_L ? in_blk[i][0] : s == TESS_IN_R ? in_blk[i][1] : (in_blk[i][0] + in_blk[i][1]) >> 1;
+        x = x * g >> 15;
+        b[i] += x;                                      /* (SPREAD's other signal, the voices' difference: left) */
+    }
+    return 1;
 }
 #endif
 #if TESS_STAGES
