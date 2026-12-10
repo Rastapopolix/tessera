@@ -20,6 +20,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); o
        padding: 1px 6px; text-transform: uppercase; text-decoration: none; cursor: pointer; }
 #bar button:hover, #bar select:hover, #bar a:hover { background: var(--fg); color: var(--bg); }
 #bar .grow { flex: 1; }
+#bar button.on { background: var(--fg); color: var(--bg); }
 #status { color: var(--dim); }
 #stage { display: flex; justify-content: center; align-items: flex-start; height: calc(100% - 34px); position: relative; }
 #panel { display: block; touch-action: none; outline: none; image-rendering: auto; }
@@ -33,6 +34,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); o
   <select id="demo" title="Open a demo project"><option value="">DEMOS</option></select>
   <button id="midiin" title="Use Web MIDI: every input plays Cosmati">MIDI</button>
   <select id="midiout" title="Where the tracks' notes go out" hidden><option value="">MIDI OUT: NONE</option></select>
+  <button id="right" title="Touch screens: the next tap is a right-click (menus, help cards, a button held)" hidden>RIGHT CLICK</button>
   <span id="status"></span>
   <span class="grow"></span>
   <span id="cpu" title="The share of real time the core takes"></span>

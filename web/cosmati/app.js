@@ -254,19 +254,33 @@ function mouse(what, e, n = 0) {
   gui.gui_mouse(what, x, y, n, mods(e));
   guiFlush();
 }
+// a touch screen has no right button: RIGHT CLICK in the bar makes the next tap one (a menu, a help card, a button
+// held for a two-handed combo); one finger is the mouse, a second one is left alone
+let rightNext = false;
+const rightBtn = $("right");
+rightBtn.hidden = !matchMedia("(pointer: coarse)").matches;
+rightBtn.addEventListener("click", () => { rightNext = !rightNext; rightBtn.classList.toggle("on", rightNext); });
 canvas.addEventListener("pointerdown", (e) => {
   canvas.focus();
+  e.preventDefault();
+  if (!e.isPrimary) return;
+  if (rightNext && e.button === 0) {
+    rightNext = false;
+    rightBtn.classList.remove("on");
+    mouse(5, e);
+    return;
+  }
   if (e.button === 0) { canvas.setPointerCapture(e.pointerId); mouse(0, e); }
   else if (e.button === 2) mouse(5, e);
   else if (e.button === 3 || e.button === 4) mouse(e.button === 4 ? 7 : 6, e, 1);
-  e.preventDefault();
 });
-canvas.addEventListener("pointermove", (e) => mouse(1, e));
+canvas.addEventListener("pointermove", (e) => { if (e.isPrimary) mouse(1, e); });
 canvas.addEventListener("pointerup", (e) => {
-  if (e.button === 0) mouse(2, e);
+  if (!e.isPrimary) return;
+  if (e.button === 0 && canvas.hasPointerCapture(e.pointerId)) mouse(2, e);
   else if (e.button === 3 || e.button === 4) mouse(e.button === 4 ? 7 : 6, e, 0);
 });
-canvas.addEventListener("pointercancel", (e) => mouse(2, e));
+canvas.addEventListener("pointercancel", (e) => { if (e.isPrimary) mouse(2, e); });
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 let wheelY = 0, wheelX = 0;
 canvas.addEventListener("wheel", (e) => {
