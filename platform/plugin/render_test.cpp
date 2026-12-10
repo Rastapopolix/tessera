@@ -972,7 +972,7 @@ int main(int argc, char **argv)
                             return cw;
                         };
                         click_at(100, 25);    // the menu
-                        click_at(250, 164);   // MODE: WIDE (EXPANDED; TALL at the row's right)
+                        click_at(250, 150);   // MODE: WIDE (EXPANDED; TALL at the row's right)
                         ticks(8);
                         uint32_t gw = 0, gh = 0;
                         gui->get_size(p, &gw, &gh);
@@ -988,7 +988,7 @@ int main(int argc, char **argv)
                         CHECK(gw == 1500 && gh == 624 && child_w() == 1500, "EXPANDED: the window 1500 x 624 (%ux%u)", gw, gh);
                         CHECK(lit > 2000, "EXPANDED: TRACKS drawn beside the screen (%d pixels)", lit);
                         click_at(100, 25);
-                        click_at(300, 164);   // MODE: TALL (F6): 1120 x 760, TRACKS where it was
+                        click_at(300, 150);   // MODE: TALL (F6): 1120 x 760, TRACKS where it was
                         ticks(8);
                         gui->get_size(p, &gw, &gh);
                         XResizeWindow(d, parent, gw, gh);
@@ -1003,7 +1003,7 @@ int main(int argc, char **argv)
                         CHECK(gw == 1120 && gh == 760 && child_w() == 1120, "TALL: the window 1120 x 760 (%ux%u)", gw, gh);
                         CHECK(lit > 2000, "TALL: TRACKS drawn beside the screen (%d pixels)", lit);
                         click_at(100, 25);
-                        click_at(190, 164);   // MODE: FM-1
+                        click_at(190, 150);   // MODE: FM-1
                         ticks(8);
                         gui->get_size(p, &gw, &gh);
                         CHECK(gw == 1000 && gh == 624 && child_w() == 1000, "FM-1 mode again: 1000 x 624 (%ux%u)", gw, gh);
