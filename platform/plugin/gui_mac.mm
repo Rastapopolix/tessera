@@ -249,8 +249,43 @@ class GuiMac : public Gui
         [CATransaction begin];
         [CATransaction setDisableActions:YES];   // (no fade between frames)
         nsview.layer.contents = (__bridge id)img;
+        crisp(img);
         [CATransaction commit];
         CGImageRelease(img);
+    }
+    // J8: the screens at whole dots (Panel::crisp_rects): over each, a black box layer with the screen's own picture
+    // in it, nearest pixel, centred; hidden when there are none (100 %, 200 %, a menu open)
+    CALayer *crisp_box[2] = {nil, nil}, *crisp_pic[2] = {nil, nil};
+    void crisp(CGImageRef img)
+    {
+        Panel::Crisp cr[2];
+        const int n = panel.crisp_rects(pct, cr);
+        for (int i = 0; i < 2; i++)
+        {
+            if (i >= n)
+            {
+                if (crisp_box[i]) crisp_box[i].hidden = YES;
+                continue;
+            }
+            const Panel::Crisp &c = cr[i];
+            if (!crisp_box[i])
+            {
+                crisp_box[i] = [CALayer layer];
+                crisp_box[i].backgroundColor = CGColorGetConstantColor(kCGColorBlack);
+                crisp_pic[i] = [CALayer layer];
+                crisp_pic[i].magnificationFilter = kCAFilterNearest;
+                crisp_pic[i].minificationFilter = kCAFilterNearest;
+                crisp_pic[i].contentsGravity = kCAGravityResize;
+                [crisp_box[i] addSublayer:crisp_pic[i]];
+                [nsview.layer addSublayer:crisp_box[i]];
+            }
+            crisp_box[i].hidden = NO;
+            crisp_box[i].frame = CGRectMake(c.bx, c.by, c.bw, c.bh);   // (the view is flipped: top left 0,0)
+            crisp_pic[i].frame = CGRectMake(c.dx - c.bx, c.dy - c.by, c.sw * c.k / 2.0, c.sh * c.k / 2.0);
+            CGImageRef part = CGImageCreateWithImageInRect(img, CGRectMake(c.sx, c.sy, c.sw, c.sh));
+            crisp_pic[i].contents = (__bridge id)part;
+            if (part) CGImageRelease(part);
+        }
     }
 
     // the screen's ink changed since the last frame (not at the window's first): the next window's
@@ -281,7 +316,9 @@ class GuiMac : public Gui
     NSPoint where(NSEvent *e)
     {
         NSPoint p = [nsview convertPoint:e.locationInWindow fromView:nil];
-        return NSMakePoint(p.x * 100 / pct, p.y * 100 / pct);
+        int x, y;
+        panel.to_panel((int)p.x, (int)p.y, pct, x, y);   // (J8: on a screen, the pixel shown there)
+        return NSMakePoint(x, y);
     }
 };
 
@@ -485,7 +522,9 @@ BOOL v_drop(id self, SEL, id<NSDraggingInfo> info)
         if (u.fileSystemRepresentation) paths.push_back(u.fileSystemRepresentation);
     NSView *v = self;
     NSPoint p = [v convertPoint:info.draggingLocation fromView:nil];
-    gui_drop_files(g->panel, g->link, (int)(p.x * 100 / g->pct), (int)(p.y * 100 / g->pct), paths);
+    int dx, dy;
+    g->panel.to_panel((int)p.x, (int)p.y, g->pct, dx, dy);
+    gui_drop_files(g->panel, g->link, dx, dy, paths);
     g->draw();
     return YES;
 }
