@@ -965,7 +965,7 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_ROLL, GR_BROWSE,
        GR_CORDS, GR_TWEAK2, GR_ORGANIC, GR_MATRIX, GR_NOTELEN, GR_TIMING, GR_ENERGY, GR_MIDICH, GR_KEYLINK, GR_CHAIN, GR_ENTRIES, GR_PIECE, GR_LAND, GR_PERF,
        GR_SETTINGS,
        GR_CHCARDS, GR_CHSTEPS,
-       GR_MOVES, GR_INPUT }; /* NOTES shares GR_ROLL for steps and recorded events; GR_MOVES: an 8-track build's bar moves */
+       GR_MOVES, GR_INPUT, GR_STAGES }; /* NOTES shares GR_ROLL for steps and recorded events; GR_MOVES: an 8-track build's bar moves */
 
 typedef struct {
     const char *title;
@@ -1005,6 +1005,10 @@ static const page_t PAGES[] = {
     {"MOD", FAM_LFO, SC_TRACK, GR_MOD, {P_M1SRC, 0xFF, P_M1DST, P_M1AMT}},   /* KNOB 2: the route (mod_ui_slot); hidden (ui.c), its code
                                                                       * only in the detailed look */
     {"ORGANIC", FAM_LFO, SC_TRACK, GR_ORGANIC, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: SLOTH SPEED, OCHD RATE (organic.c) */
+#if TESS_STAGES
+    {"STAGES", FAM_LFO, SC_GLOBAL, GR_STAGES, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: MODS > STAGES' 3..8 values, a stage
+                                                                         * EVERY so long (cord.c stg_at) */
+#endif
 #if TESSERA_MIDI_ONLY
     {"LFO CC", FAM_LFO, SC_TRACK, GR_NONE, {P_LCC, P_LDEPTH, P_LBASE, P_MSMOOTH}},
 #else

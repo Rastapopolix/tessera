@@ -1388,6 +1388,29 @@ static void edit_param(uint32_t slot, int32_t steps)
         return;
     }
 #endif
+#if TESS_STAGES
+    if (pg->graph == GR_STAGES) {                   /* STAGES: OFF 3..8, EVERY, the stage shown, its value (SKIP below 0) */
+        int32_t d = steps > 0 ? 1 : steps < 0 ? -1 : 0, v;
+        uint32_t s = tessera.stg_sel % TESS_STG_N;
+        if (slot == 0u) {
+            v = tessera.stg_n ? (int32_t)tessera.stg_n + d : d > 0 ? 3 : 0;
+            tessera.stg_n = (uint8_t)(v < 3 ? 0 : v > (int32_t)TESS_STG_N ? TESS_STG_N : v);
+        } else if (slot == 1u) {
+            v = (int32_t)tessera.stg_every + d;
+            tessera.stg_every = (uint8_t)(v < 0 ? 0 : v >= (int32_t)TESS_STG_EVN ? TESS_STG_EVN - 1u : v);
+        } else if (slot == 2u) {
+            uint32_t n = tessera.stg_n ? tessera.stg_n : TESS_STG_N;
+            v = (int32_t)s + d;
+            tessera.stg_sel = (uint8_t)(v < 0 ? 0 : v >= (int32_t)n ? n - 1u : v);
+        } else if (slot == 3u) {
+            v = tessera.stg_val[s] == TESS_STG_SKIP ? -1 : tessera.stg_val[s];
+            v += accel(EN_K1 + slot, steps, 127);
+            tessera.stg_val[s] = (uint8_t)(v < 0 ? TESS_STG_SKIP : v > 127 ? 127 : v);
+        }
+        ui.force = 1;
+        return;
+    }
+#endif
     if (pg->graph == GR_ORGANIC) {                  /* SLOTH SPEED, OCHD RATE (the others: none) */
         if (slot < 2u && song.sel < TESSERA_TRACKS) {
             uint32_t x = slot ? TX_ORG_RATE : TX_ORG_SPEED;
@@ -2209,7 +2232,7 @@ static int tess_knob(const page_t *pg, uint32_t k)
     uint8_t g = pg->graph;
     return g == GR_EVOLVE || g == GR_FORM || g == GR_TWEAK || g == GR_TWEAK2 || g == GR_ORGANIC || g == GR_MATRIX ||
            g == GR_TIMING || g == GR_ENERGY || g == GR_MIDICH || g == GR_CHAIN || g == GR_ENTRIES || g == GR_PIECE ||
-           (CORE_TRACKS > 4 && g == GR_MOVES) || (TESS_INPUT && g == GR_INPUT) ||
+           (CORE_TRACKS > 4 && g == GR_MOVES) || (TESS_INPUT && g == GR_INPUT) || (TESS_STAGES && g == GR_STAGES) ||
            g == GR_LAND || g == GR_PERF || g == GR_KEYLINK || (g == GR_NOTELEN && k < 3u) ||
 #if TESS_CH_NOTES
            g == GR_CHCARDS || g == GR_CHSTEPS ||

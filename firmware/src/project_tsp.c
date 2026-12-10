@@ -138,10 +138,14 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
                                                        * FOLLOW RHYTHM past KICK (0, 1 NOKICK, 2 AFTER); only when one is
                                                        * set. Older firmware skips it: no BUILD, those tracks OWN */
 #endif
+#if TESS_STAGES
+       TSP_STAGES = 86,                               /* MODS > STAGES (tessera.stg_*): STAGES, EVERY, 8 values; only when
+                                                       * STAGES is on. Older firmware skips it (and the mods from it) */
+#endif
 #if TESS_ARP_X
        TSP_ARPIV = 87,                                /* the arp's INTERVAL (tessera.ar_iv), a byte a track, 8 tracks' in
                                                        * every build; only when one is set. Older firmware skips it:
-                                                       * octaves (86: claimed, STAGES) */
+                                                       * octaves */
 #endif
 #if TESS_INPUT
        TSP_INPUT = 88,                                /* FX > INPUT: each track's LEVEL (0 OFF), then each one's FROM,
@@ -258,6 +262,10 @@ _Static_assert(TSP_CSPLN == 82 && TSP_PARTS == (TESS_INPUT ? 89 : TESS_ARP_X ? 8
 #if TESS_INPUT
 _Static_assert(TSP_INPUT == 88 && TSP_PARTS == 89 && TESSERA_TRACKS <= 8u, "the parts' numbers are stored: never renumbered (the highest last)");
 #define TSP_INPUT_LEN 16u                               /* (8 tracks' in every build: the plugin's and the Daisy's cross-load) */
+#endif
+#if TESS_STAGES
+_Static_assert(TSP_STAGES == 86 && TSP_PARTS == (TESS_INPUT ? 89 : 88) && TESS_ARP_X && TESS_STG_N == 8u, "the parts' numbers are stored: never renumbered (the highest last)");
+#define TSP_STAGES_LEN (2u + TESS_STG_N)
 #endif
 #if TESS_GENRE
 _Static_assert(TSP_GENRE == 85 && TESSERA_TRACKS == 8u, "the parts' numbers are stored: never renumbered (the highest last)");
@@ -1300,6 +1308,14 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
                 break;
             }
 #endif
+#if TESS_STAGES
+        if (tessera.stg_n) {                            /* (STAGES: only when it is on) */
+            tsp_begin(&w, TSP_STAGES, 1);
+            tsp_byte(&w, tessera.stg_n), tsp_byte(&w, tessera.stg_every);
+            tsp_bytes(&w, tessera.stg_val, TESS_STG_N);
+            tsp_end(&w);
+        }
+#endif
 #if TESS_KIT_FROM
         for (t = 0; t < TESSERA_TRACKS; t++)           /* (KIT FROM: only when one track has one) */
             if (tessera.kit_from[t]) {
@@ -1507,6 +1523,9 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_INPUT, 127u, TESS_IN_SRCS - 1u, 8u, TSP_INPUT_LEN},
 #endif
 #if TESS_GENRE
+#if TESS_STAGES
+    {TSP_STAGES, 255u, 255u, 0, TSP_STAGES_LEN},   /* (any byte: each clamped as read) */
+#endif
     {TSP_GENRE, 255u, 2u, 5u, TSP_GENRE_LEN},   /* (BUILD's four and PHRASE clamped as read; FOLLOW 0..2) */   /* (T1..T8 at most; a track past this build's: OWN) */
 #endif
 #if TESS_ARP_X
@@ -2241,6 +2260,15 @@ static void tsp_restore(const uint8_t *raw)
         }
     }
 #endif
+#if TESS_STAGES
+    {                                                   /* (STAGES; none saved: off) */
+        const uint8_t *g = tsp_seen.at[TSP_STAGES] ? raw + tsp_seen.at[TSP_STAGES] : 0;
+        tessera.stg_n = (uint8_t)(g && g[0] >= 3u && g[0] <= TESS_STG_N ? g[0] : 0u);
+        tessera.stg_every = (uint8_t)(g && g[1] < TESS_STG_EVN ? g[1] : 2u);
+        for (t = 0; t < TESS_STG_N; t++)
+            tessera.stg_val[t] = (uint8_t)(!g ? t * 127u / (TESS_STG_N - 1u) : g[2u + t] <= 127u ? g[2u + t] : TESS_STG_SKIP);
+    }
+#endif
 }
 
 /* a record's length as its header gives it (0: not a TSP1 record or one longer than TSP_MAX) */
@@ -2324,6 +2352,9 @@ static uint32_t xt_cord_out(const uint8_t *c)
 #endif
 #if TESS_KICK_SRC
     if (c[0] == CS_KICK || c[0] == CS_BUILD) return 1;  /* (KICK, BUILD: codes the FM-1 doesn't know) */
+#endif
+#if TESS_STAGES
+    if (c[0] == CS_STAGES) return 1;                    /* (STAGES: a code the FM-1 doesn't know) */
 #endif
     return (c[1] & 0x3Fu) >= PROJ_NTRK || c[3] >= PROJ_NTRK;
 }

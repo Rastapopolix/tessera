@@ -246,6 +246,17 @@ or BUILD may not open a project with such a mod.
 > CHAIN's sheet pick TECHNO, OCT+, then Its feel, OCT+. Set Build roll to the drums' track and give the lead's filter
 > CC a mod from BUILD. Press PLAY.
 
+### STAGES: a stepped mod source
+
+**MOD > STAGES** (after ORGANIC) is one stepped voltage for the whole project, like a 5-step sequencer on a modular:
+KNOB 1 sets how many stages play (OFF, 3 to 8), KNOB 2 **EVERY** how long each lasts (1/16, 1/8, 1/4, 1/2, 1, 2 or 4
+bars, counted from PLAY), KNOB 3 the stage shown and KNOB 4 its **VALUE**, 0 to 127. Turn VALUE below 0 for **SKIP**:
+that stage is passed over, so the loop gets shorter. Pick the source **STAGES** in MODS and send it anywhere: a filter
+CC that steps every bar, a TRANSPOSE that walks through a 4-bar progression, a LEVEL. Stopped, it holds the first stage.
+
+New in the save: older firmware skips a project's STAGES (TSP_STAGES) and plays it without it. Tessera Synth plays a
+project with a STAGES mod without that mod. Older Tessera MIDI and Cosmati betas may not open a project that has one.
+
 ## crow, Just Friends and W/
 
 > **In short:** plug a monome **crow** into the USB host and Tessera MIDI's tracks come out as control voltages:

@@ -492,6 +492,10 @@ static int param_master_fx(uint32_t id){return id>=G_MFXTYPE && id<=G_MFX3CHAR;}
 #define P_MCLKN P_FM4_REL        /* CLOCK: the clock, run and reset as notes on the track's channel (TMC_*) */
 enum { TMC_OFF, TMC_4, TMC_8, TMC_16, TMC_32, TMC_PPQN, TMC_N };
 #endif
+#ifndef TESS_STAGES
+#define TESS_STAGES (TESS_MIDI_FX && TESS_LFORM)   /* MODS > STAGES (cord.c stg_src): a stepped mod source on its own clock
+                                         * (Elta Solar's 5-step sequencer); Tessera MIDI, Cosmati, the Daisy */
+#endif
 #if TESS_MIDI_FX
 static int param_reserved(uint32_t id) { (void)id; return 0; }
 #else

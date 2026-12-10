@@ -46,6 +46,9 @@ enum {
 #if TESS_INPUT
     HP_INPUT,                                           /* FX > INPUT's knobs (cord.c cord_in_add) */
 #endif
+#if TESS_STAGES
+    HP_STAGES,                                          /* MOD > STAGES' knobs (cord.c stg_at) */
+#endif
     HP_ALL
 };
 #if MELODEE_HELP_PACKED
@@ -196,6 +199,12 @@ static const help_t HELP_PAGE[HP_ALL] = {
                           "PAN and sends, muted with it. KNOB 1 how loud (OFF: none), KNOB 2 FROM: both sides, the left "
                           "or the right. In a DAW, route audio to the plugin's sidechain input; on Andamento, the line "
                           "in."),
+#endif
+#if TESS_STAGES
+    H_(HP_STAGES, "STAGES", "A stepped mod source: 3 to 8 values played in turn, one stage EVERY 1/16 to 4 bars "
+                            "counted from PLAY, then round again. KNOB 1 how many stages (OFF: none), 2 EVERY, 3 the "
+                            "stage shown, 4 its VALUE, 0 to 127; turned below 0, SKIP: the stage is passed over. Route "
+                            "it in MODS from the source STAGES."),
 #endif
 #if TESSERA_MIDI_ONLY
     H_(HP_TM_KNOB, "HOME KNOB", "What this knob plays on HOME, for the selected track (saved with the project): CC 1 "
@@ -751,6 +760,12 @@ static void help_find(uint32_t k)
 #if TESS_INPUT
     else if (pg->graph == GR_INPUT) {
         help_hp(HP_INPUT);
+        return;
+    }
+#endif
+#if TESS_STAGES
+    else if (pg->graph == GR_STAGES) {
+        help_hp(HP_STAGES);
         return;
     }
 #endif

@@ -2043,6 +2043,22 @@ static void mo_pic_input(void)
     if (!side_rate) mo_text("NO INPUT", 36, 70, MO_DIM);
 }
 #endif
+#if TESS_STAGES
+/* STAGES: a bar per stage as high as its value (a SKIP one a dot), the stage playing filled, the one shown underlined */
+static void mo_pic_stages(void)
+{
+    uint32_t n = tessera.stg_n ? tessera.stg_n : TESS_STG_N, at = stg_at(), i;
+    int32_t w = 112 / (int32_t)n;
+    mo_hl(2, 100, 116, MO_DIM);
+    for (i = 0; i < n; i++) {
+        int32_t x = 4 + (int32_t)i * w, v = tessera.stg_val[i], h = v == TESS_STG_SKIP ? 0 : 1 + v * 40 / 127;
+        if (!h) mo_fill(x + w / 2 - 2, 97, 2, 2, MO_DIM);
+        else if (i == at && tessera.stg_n) mo_fill(x, 100 - h, w - 3, h, MO_INK);
+        else mo_box(x, 100 - h, w - 3, h, tessera.stg_n ? MO_INK : MO_DIM);
+        if (i == tessera.stg_sel % TESS_STG_N) mo_hl(x, 103, w - 3, MO_INK);
+    }
+}
+#endif
 /* LENGTH: a bar of the track's steps at its DIV (the grid along the foot), an example rhythm's hits on it, and over them
  * the notes those hits play, as long as the mode makes them (note_len.c; as the detailed picture) */
 static void mo_pic_notelen(const track_t *t)
@@ -3683,6 +3699,9 @@ static void mo_picture(void)
     case GR_ORGANIC: mo_pic_organic(t); return;
 #if TESS_INPUT
     case GR_INPUT: mo_pic_input(); return;
+#endif
+#if TESS_STAGES
+    case GR_STAGES: mo_pic_stages(); return;
 #endif
     case GR_NOTELEN: mo_pic_notelen(t); return;
     case GR_TIMING: mo_pic_timing(t); return;
