@@ -981,6 +981,93 @@ static void gen_series_load(gen_series_t *g, const gen_sec_t *s)
     g->loop = (uint8_t)(l > GEN_SR_LOOP ? GEN_SR_LOOP : l);
 }
 
+#if GEN_CELLS
+/* Cells (after Anemoia's TREE, HijolGit/Anemoia anm_core.h, GPL-3.0): RULE's numbers (Wolfram's), the row a ring of
+ * GEN_CL_W cells */
+static const uint8_t GEN_CL_RULE[GEN_CL_RULES] = {30, 45, 54, 60, 90, 105, 110, 150, 184};
+static uint32_t gen_cl_cell(uint32_t r, uint32_t i) { return r >> (i % GEN_CL_W) & 1u; }
+/* a row sown DENS full from the stream, a cell at least */
+static uint16_t gen_cl_sow(uint32_t dens, uint32_t *rnd)
+{
+    uint32_t r = 0, i;
+    for (i = 0; i < GEN_CL_W; i++)
+        if (gen_rnd(rnd, 100u) < dens) r |= 1u << i;
+    return (uint16_t)(r ? r : 1u << gen_rnd(rnd, GEN_CL_W));
+}
+/* Cells from a seed (ROLL): a new first row */
+static void gen_cells_fill(gen_cells_t *g, uint32_t seed)
+{
+    uint32_t s = gen_stream(seed * 73u + 11u);
+    g->row0 = gen_cl_sow(g->dens ? g->dens : GEN_CL_DENS, &s);
+}
+/* Cells back to the first row (PLAY, a phrase boundary, a new section) */
+static void gen_cells_start(gen_cells_t *g)
+{
+    g->row = g->row0 ? g->row0 : 1u;
+    for (uint32_t i = 0; i < GEN_CL_HIST; i++) g->hist[i] = 0;   /* (no memset: this runs from RAM) */
+    g->pos = 0;
+    g->gen = 0;
+    g->lit = 0;
+    g->run = 0;
+}
+/* the next generation: each cell RULE's bit for it and its two neighbours (the left the high bit; the ring wraps);
+ * dead or stuck, sown anew */
+static void gen_cells_live(gen_cells_t *g, uint32_t *rnd)
+{
+    uint32_t rule = GEN_CL_RULE[g->rule < GEN_CL_RULES ? g->rule : 0u], nx = 0, i;
+    for (i = GEN_CL_HIST - 1u; i; i--) g->hist[i] = g->hist[i - 1u];
+    g->hist[0] = g->row;
+    for (i = 0; i < GEN_CL_W; i++) {
+        uint32_t nb = gen_cl_cell(g->row, i + GEN_CL_W - 1u) << 2 | gen_cl_cell(g->row, i) << 1 | gen_cl_cell(g->row, i + 1u);
+        nx |= (rule >> nb & 1u) << i;
+    }
+    if (!nx || nx == g->row) { g->row = gen_cl_sow(g->dens, rnd); g->gen = 0; }
+    else { g->row = (uint16_t)nx; g->gen++; }
+}
+/* Cells: a step a cell, a generation each time round. A live cell plays: its crowd (itself and the live cells two
+ * either side, 1..5) its height over SPAN octaves of the scale and its velocity. The CV: the height */
+static void gen_cells_tick(gen_cells_t *g, gen_out_t *out, uint32_t *rnd)
+{
+    uint32_t p = g->pos % GEN_CL_W, c = 0, j, top, deg;
+    if (p == 0u && g->run) gen_cells_live(g, rnd);    /* (the first row plays once before it) */
+    g->pos = (uint8_t)((p + 1u) % GEN_CL_W);
+    g->run = 1;
+    g->lit = 0;
+    if (!gen_cl_cell(g->row, p)) return;
+    for (j = 0; j < 5u; j++) c += gen_cl_cell(g->row, p + GEN_CL_W + j - 2u);
+    top = 7u * (g->span >= 1u && g->span <= 3u ? g->span : 1u);
+    deg = (c - 1u) * top / 4u;
+    g->lit = (uint8_t)c;
+    out->note = (uint8_t)(48u + 12u * (deg / 7u) + GEN_SCALE_MIN[deg % 7u]);
+    out->vel = (uint8_t)(70u + c * 10u);
+    out->gate = 1;
+    out->cv = (int16_t)(deg * 32767u / 21u);
+}
+/* Cells: each cell turned over at AMOUNT / 4 %, in the row and the first row alike (a stuck row set going again; the
+ * next PLAY begins from the changed one) */
+static void gen_cells_mutate(gen_cells_t *g, uint32_t amt, uint32_t *rnd)
+{
+    for (uint32_t i = 0; i < GEN_CL_W; i++)
+        if (gen_rnd(rnd, 400u) < amt) g->row ^= (uint16_t)(1u << i), g->row0 ^= (uint16_t)(1u << i);
+    if (!g->row) g->row = (uint16_t)(1u << gen_rnd(rnd, GEN_CL_W));
+    if (!g->row0) g->row0 = g->row;
+}
+static void gen_cells_save(const gen_cells_t *g, gen_sec_t *s)
+{
+    s->reg = g->row0;
+    s->p0 = (uint8_t)(g->rule | g->span << 4);
+    s->p1 = g->dens;
+}
+static void gen_cells_load(gen_cells_t *g, const gen_sec_t *s)
+{
+    uint32_t r = s->p0 & 15u, sp = s->p0 >> 4 & 3u;
+    g->row0 = (uint16_t)(s->reg ? s->reg : 1u);
+    g->rule = (uint8_t)(r < GEN_CL_RULES ? r : 0u);
+    g->span = (uint8_t)(sp ? sp : 1u);
+    g->dens = (uint8_t)(s->p1 >= 1u && s->p1 <= 100u ? s->p1 : GEN_CL_DENS);
+}
+#endif
+
 /* Chord pad: the progressions as degrees of the scale (0 = the tonic): POP I V vi IV, 50S I vi IV V, 251 ii V I I,
  * CIRCLE the scale's fifths down (I IV vii iii vi ii V), TWO I IV, DRONE I alone; WALK the seed's (gen_chord_fill),
  * USER the keys' (its own length) */
@@ -1315,6 +1402,17 @@ static void gen_series_pull(gen_series_t *g, const gen_series_t *h, uint32_t amt
     (void)amt; (void)rnd;
     g->start = h->start;
 }
+#if GEN_CELLS
+/* Cells: home's first row and RULE again, the row at the first */
+static void gen_cells_pull(gen_cells_t *g, const gen_cells_t *h, uint32_t amt, uint32_t *rnd)
+{
+    (void)amt; (void)rnd;
+    g->row0 = h->row0;
+    g->rule = h->rule;
+    g->row = g->row0;
+    g->gen = 0;
+}
+#endif
 /* Chord pad: WALK one of its chords that differs from home's put back; home's ROT again */
 static void gen_chord_pull(gen_chord_t *g, const gen_chord_t *h, uint32_t amt, uint32_t *rnd)
 {
