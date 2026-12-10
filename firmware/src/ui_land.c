@@ -4,8 +4,8 @@
  * lands across the water is its pitch (low at the left), how near is its track (T1 far, T4 near; eight tracks: T5..T8
  * as T1..T4, in their own lighter inks), how wide its rings
  * open its velocity. ENERGY's tide gathers the clouds and lowers them (full) or thins them (sparse); while playing they
- * drift. Stars come out as the music thins, all of them when nothing has played for a while; then the water is still
- * and nothing is drawn again. Drawn from code; the notes come from land_feed.c, read only while the page is open. The
+ * drift. Stars come out as the music thins, all of them when nothing has played for a while; then the reflections
+ * ripple slowly, the only thing drawn again. Drawn from code; the notes come from land_feed.c, read only while the page is open. The
  * whole page below the header (no dials: the knobs are the project's MACRO 1..4, as on PERF, a readout while turned). GROUND LIGHT: the same water by day, a sun in the
  * moon's place and no stars.
  * The layers each tell something, and only when switched on: a PIECE's time moves the moon on its arc and its phase (a
@@ -28,15 +28,13 @@
 #define LAND_QUIET_FLICKER !(fm1_ms >> 8 & 15u)         /* the lantern flickers now and then */
 #define LAND_TWINKLE(s) ((s >> 23 ^ fm1_ms >> 9) & 7u)  /* a bright star dims now and then */
 #define LAND_NIGHT_T (ux.light ? 0u : fm1_ms >> 9)      /* so the night is drawn again twice a second */
-#define LAND_RIPT (song.playing ? fm1_ms / 80u : fm1_ms / 400u)   /* the reflections ripple stopped too, slower */
-#define LAND_RIP_STOP 1
 #else
 #define LAND_QUIET_FLICKER 0u
 #define LAND_TWINKLE(s) 1u
 #define LAND_NIGHT_T 0u
-#define LAND_RIPT (fm1_ms / 80u)                        /* (the reflections still when stopped) */
-#define LAND_RIP_STOP 0
 #endif
+#define LAND_RIPT (song.playing ? fm1_ms / 80u : fm1_ms / 400u)   /* the reflections ripple stopped too, slower */
+#define LAND_RIP_STOP 1
 #define LAND_MX 94                                      /* the moon (LENGTH FREE: it stays here) */
 #define LAND_MY 22
 #define LAND_ML 8                                       /* a planned piece: its arc, rising at the left, highest */
@@ -534,8 +532,7 @@ static void mo_pic_land(void)
     land_shore(land.sec, 120 - toff, hills);
     mo_hl(0, LAND_H, 120, water);
     for (y = LAND_H + 3, i = 0; my - 5 < land_hill(mx) && y < MO_PY1 - 2 && i < 6u - land.mist * 6u / 16u; y += 4, i++) {   /* the moon in the water (it shivers under rings) */
-        int32_t w = 7 - (int32_t)i, sh = land_rip() ? (int32_t)((LAND_RIPT + i) % 3u) - 1 : 0;   /* (still when stopped,
-                                                         * but in Tessera MIDI) */
+        int32_t w = 7 - (int32_t)i, sh = land_rip() ? (int32_t)((LAND_RIPT + i) % 3u) - 1 : 0;   /* (slower when stopped) */
         if (w < 2) break;
         for (x = 0; x < w; x += 2) mo_px(mx - w / 2 + x + sh, y, deep);
     }
