@@ -263,15 +263,15 @@ _Static_assert(TSP_ORACLE == 21 && TSP_ENERGY == 22 && TSP_DEV == 23 && TSP_TRAN
                TSP_SECPC == 48 && TSP_CHMOVE == 49,
                "the parts' numbers are stored: never renumbered");
 #if GEN_CS_PLANET
-_Static_assert(TSP_CSPLN == 82 && TSP_PARTS == (TESS_GENRE ? 90 : TESS_ARP_X ? 88 : TESS_KIT_FROM ? 85 : 83 + TESSERA_MIDI_ONLY) && TESSERA_TRACKS <= 8u, "the parts' numbers are stored: never renumbered (the highest last)");
+_Static_assert(TSP_CSPLN == 82 && TSP_PARTS == (TESS_GENRE ? 90 : TESS_INPUT ? 89 : TESS_ARP_X ? 88 : TESS_KIT_FROM ? 85 : 83 + TESSERA_MIDI_ONLY) && TESSERA_TRACKS <= 8u, "the parts' numbers are stored: never renumbered (the highest last)");
 #define TSP_CSPLN_LEN 8u                                /* (8 tracks' in every build: the plugin's and the Daisy's cross-load) */
 #endif
 #if TESS_INPUT
-_Static_assert(TSP_INPUT == 88 && TSP_PARTS == 90 && TESS_GENRE && TESSERA_TRACKS <= 8u, "the parts' numbers are stored: never renumbered (the highest last)");
+_Static_assert(TSP_INPUT == 88 && TSP_PARTS == (TESS_GENRE ? 90 : 89) && TESSERA_TRACKS <= 8u, "the parts' numbers are stored: never renumbered (the highest last)");
 #define TSP_INPUT_LEN 16u                               /* (8 tracks' in every build: the plugin's and the Daisy's cross-load) */
 #endif
 #if TESS_STAGES
-_Static_assert(TSP_STAGES == 86 && TSP_PARTS == (TESS_GENRE ? 90 : 88) && TESS_ARP_X && TESS_STG_N == 8u, "the parts' numbers are stored: never renumbered (the highest last)");
+_Static_assert(TSP_STAGES == 86 && TSP_PARTS == (TESS_GENRE ? 90 : TESS_INPUT ? 89 : 88) && TESS_ARP_X && TESS_STG_N == 8u, "the parts' numbers are stored: never renumbered (the highest last)");
 #define TSP_STAGES_LEN (2u + TESS_STG_N)
 #endif
 #if TESS_GENRE
@@ -285,7 +285,7 @@ _Static_assert(TSP_KFROM == 84 && !TESSERA_MIDI_ONLY && TESSERA_TRACKS <= 8u, "t
 #define TSP_KFROM_LEN 8u                                /* (8 tracks' in every build: the plugin's and the Daisy's cross-load) */
 #endif
 #if TESS_ARP_X
-_Static_assert(TSP_ARPIV == 87 && TSP_PARTS == (TESS_GENRE ? 90 : 88) && TESSERA_TRACKS <= 8u, "the parts' numbers are stored: never renumbered (the highest last)");
+_Static_assert(TSP_ARPIV == 87 && TSP_PARTS == (TESS_GENRE ? 90 : TESS_INPUT ? 89 : 88) && TESSERA_TRACKS <= 8u, "the parts' numbers are stored: never renumbered (the highest last)");
 #define TSP_ARPIV_LEN 8u                                /* (8 tracks' in every build: the plugin's and the Daisy's cross-load) */
 #endif
 #if TESS_CH_QUAL
@@ -301,7 +301,7 @@ _Static_assert(TSP_EPART == 75 && sizeof tessera.et_parts == 3u * TESSERA_TRACKS
                "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_DUBX == 76, "the parts' numbers are stored: never renumbered");
 #if TESS_CH_RHY
-_Static_assert(TSP_CHRD == 79 && TSP_PARTS == (TESS_GENRE ? 90 : TESS_ARP_X ? 88 : TESS_KIT_FROM ? 85 : GEN_CS_PLANET ? 83 + TESSERA_MIDI_ONLY : 80), "the parts' numbers are stored: never renumbered (the highest last)");
+_Static_assert(TSP_CHRD == 79 && TSP_PARTS == (TESS_GENRE ? 90 : TESS_INPUT ? 89 : TESS_ARP_X ? 88 : TESS_KIT_FROM ? 85 : GEN_CS_PLANET ? 83 + TESSERA_MIDI_ONLY : 80), "the parts' numbers are stored: never renumbered (the highest last)");
 #endif
 _Static_assert(TSP_EBARS == 77 && sizeof tessera.et_bars == 2u * 3u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 #endif
@@ -333,7 +333,7 @@ _Static_assert(TESS_CH_NOTES, "Tessera MIDI's voices: CHORD's notes");
 _Static_assert(TSP_CROW == 66 && sizeof tessera.crow == 24u, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_CROWII == 80 && sizeof tessera.ii == 12u, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_CRTUNE == 81 && sizeof tessera.crt == 4u * TESS_CR_OUTS, "the parts' numbers are stored: never renumbered");
-_Static_assert(TSP_PCSEQ == 83 && TSP_PARTS == (TESS_GENRE ? 90 : TESS_ARP_X ? 88 : 84) && GEN_CS_PLANET, "the parts' numbers are stored: never renumbered (the highest last)");
+_Static_assert(TSP_PCSEQ == 83 && TSP_PARTS == (TESS_GENRE ? 90 : TESS_INPUT ? 89 : TESS_ARP_X ? 88 : 84) && GEN_CS_PLANET, "the parts' numbers are stored: never renumbered (the highest last)");
 _Static_assert(sizeof tessera.pcs == (2u + TESS_PCS_N) * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_DXTRA == 67 && sizeof tessera.dx == 3u * TESS_DX_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_SCENE == 68 && sizeof tessera.sc == 4u * TESS_SC_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
