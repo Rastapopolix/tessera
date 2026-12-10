@@ -3234,7 +3234,10 @@ static void mo_pic_fx(void)
         "CROSSOVER JITTER", "JUMPING RESONANCE", "SHORT LO-FI ECHO", "SMALL LO-FI SPACE", "DIFFUSED REVERB", "PITCH SHIMMER",
         "RESONANT LOW-PASS", "SOFT CLIP, FOLD",
 #if MELODEE_ECHO_SYNC
-        "ECHO ON THE BEAT"
+        "ECHO ON THE BEAT",
+#endif
+#if TESS_SPRING
+        "DUB SPRING TANK",
 #endif
     };
     uint32_t base = cur_page()->id[0], master, slot, type;

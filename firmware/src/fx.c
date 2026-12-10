@@ -10,13 +10,22 @@ enum { FX_OFF, FX_PHASER, FX_WIDTH, FX_FORMANT, FX_TAPE, FX_SPIT, FX_ECHO, FX_RO
 #if MELODEE_ECHO_SYNC
        FX_SYNC,                   /* SYNC ECHO: ECHO on note values (appended: firmware without it plays DRIVE, the clamp) */
 #endif
+#if TESS_SPRING
+       FX_SPRING,                 /* SPRING (8-track builds): REVERB's tank as a dub spring, its own dispersion chain */
+#endif
        FX_COUNT };
+#if TESS_SPRING
+_Static_assert(FX_SPRING == 13, "FX_SPRING: type 13, saved in projects");
+#define FX_IS_TANK(type) ((type)==FX_REVERB || (type)==FX_SPRING)
+#else
+#define FX_IS_TANK(type) ((type)==FX_REVERB)
+#endif
 #if MELODEE_ECHO_SYNC
 #define FX_IS_ECHO(type) ((type)==FX_ECHO || (type)==FX_SYNC)
 #else
 #define FX_IS_ECHO(type) ((type)==FX_ECHO)
 #endif
-#define FX_MEMORY(type) (((type)>=FX_ECHO && (type)<=FX_CHORUS) || FX_IS_ECHO(type))   /* (the effects with a delay line,
+#define FX_MEMORY(type) (((type)>=FX_ECHO && (type)<=FX_CHORUS) || FX_IS_ECHO(type) || FX_IS_TANK(type))   /* (the effects with a delay line,
                                                                                        * resource RES_FX0..) */
 typedef struct { float b0,b1,b2,a1,a2,z1,z2; } fx_bq_t;
 typedef struct {
@@ -402,6 +411,15 @@ static __attribute__((noinline,section(".audio_text"),aligned(16))) void fx_chor
 static const uint16_t REV_LEN[8] __attribute__((section(".data.fx_lengths")))={131,149,167,191,211,233,251,277};
 static const uint16_t REV_AP_LEN[8] __attribute__((section(".data.fx_lengths")))={23,31,43,61,19,29,37,47};
 #define FX_REVERB_BYTES 4096u
+#if TESS_SPRING
+/* SPRING: the same tank, then a spring's own: its input through seven short allpasses at g 0.72 after the four
+ * diffusers (the chirp of a hit spring: the highs come out of it first), at samples 1900.. of the same 4 KiB (2048);
+ * shorter lines (SIZE from 40 not 64: a metallic flutter), a little darker, CHAR a shorter DECAY. Positions from
+ * f->pos (free in REVERB), each line's place pos % its length */
+static const uint8_t SPR_AP_LEN[7]={7,11,13,17,19,23,29};
+#define SPR_AP_OFF 1900u
+_Static_assert(SPR_AP_OFF+7u+11u+13u+17u+19u+23u+29u<=FX_REVERB_BYTES/2u, "SPRING's allpasses in REVERB's memory");
+#endif
 /* SIZE moved (a knob, a mod): each line one sample nearer its length every 4 blocks, about 1/16 of a sample a tick,
  * a slight glide instead of a jump. The first block: there at once. 1 there, 0 moved, -1 a block between moves */
 static int fx_span_glide(fx_state_t *f)
@@ -409,7 +427,11 @@ static int fx_span_glide(fx_state_t *f)
     uint32_t first=!f->rev_span[0],done=1;
     if(!first && (++f->slow&3u))return -1;
     for(uint32_t k=0;k<8u;k++){
+#if TESS_SPRING
+        uint32_t want=(uint32_t)REV_LEN[k]*((f->type==FX_SPRING?40u:64u)+(uint32_t)f->rate)/191u,now=f->rev_span[k];
+#else
         uint32_t want=(uint32_t)REV_LEN[k]*(64u+(uint32_t)f->rate)/191u,now=f->rev_span[k];
+#endif
         now=first?want:now<want?now+1u:now>want?now-1u:now;
         f->rev_span[k]=(uint16_t)now;done&=now==want;
     }
@@ -425,6 +447,9 @@ static void fx_reverb_setup(fx_state_t *f)
     }
     f->rev_char=f->character;
     float decay=300.0f+(float)(f->character*f->character)*(5700.0f/(127.0f*127.0f));
+#if TESS_SPRING
+    if(f->type==FX_SPRING)decay=900.0f+(float)(f->character*f->character)*(2600.0f/(127.0f*127.0f));   /* (a spring: shorter) */
+#endif
     for(uint32_t k=0;k<8u;k++){
         float x=6.907755f*(float)f->rev_span[k]*(1000.0f*FX_REV_DIV)/((float)FS*decay);
         f->rev_gain[k]=(int32_t)(65536.0f*(1.0f-x*0.5f)/(1.0f+x*0.5f));
@@ -504,6 +529,10 @@ static __attribute__((noinline,section(".dsp_text"))) void fx_reverb(fx_state_t 
     int32_t a=f->rev_input,b=f->rev_input2,previous=f->echo,difference=f->damp[0],low=f->damp[1];
     uint32_t phase=f->decim;
     int32_t mix=f->mix,tone=166+f->character*80/127,level=724+f->character*3;
+#if TESS_SPRING
+    const uint32_t spring=f->type==FX_SPRING;
+    if(spring)tone=156+f->character*80/127;
+#endif
     for(uint32_t i=0;i<n;i++){
         int32_t mono=fx_div_pow2(fx_left[i]+fx_right[i],1);
         a=(int32_t)((uint32_t)a+(uint32_t)mono);b=(int32_t)((uint32_t)b+(uint32_t)a);
@@ -520,6 +549,17 @@ static __attribute__((noinline,section(".dsp_text"))) void fx_reverb(fx_state_t 
             x=fx_limit(fx_div_pow2((int32_t)((float)input-f->rev_dc),2),-16000,16000);
             off=1610u;
             for(uint32_t k=0;k<4u;k++){x=fx_reverb_ap(f,mem,k,x,off);off+=REV_AP_LEN[k];}
+#if TESS_SPRING
+            if(spring){
+                uint32_t at=SPR_AP_OFF,count=f->pos++;
+                for(uint32_t k=0;k<7u;k++){
+                    uint32_t len=SPR_AP_LEN[k],p=count%len;int32_t delayed=mem[at+p];
+                    int32_t y=delayed-fx_reverb_mul(x,47186u);   /* g = 0.72 */
+                    mem[at+p]=(int16_t)fx_limit(x+fx_reverb_mul(y,47186u),-32767,32767);
+                    x=y;at+=len;
+                }
+            }
+#endif
             off=0;int32_t sum=0;
             for(uint32_t k=0;k<8u;k++){
                 uint32_t pos=f->rev_pos[k];
@@ -700,7 +740,7 @@ static void fx_slot_prepare(fx_plan_t *plan,uint32_t si,const int16_t *p)
     if(FX_IS_ECHO(f->type))f->rev_input=fx_echo_want(f);   /* (the delay to glide to: fx_time runs from SRAM) */
     int16_t *mem=0;
     if(FX_MEMORY(f->type)){
-        uint32_t bytes=f->type==FX_CHORUS?FX_CHORUS_BYTES:f->type==FX_ROOM?2048u:f->type==FX_REVERB?FX_REVERB_BYTES:fx_ring(f)*2u;
+        uint32_t bytes=f->type==FX_CHORUS?FX_CHORUS_BYTES:f->type==FX_ROOM?2048u:FX_IS_TANK(f->type)?FX_REVERB_BYTES:fx_ring(f)*2u;
         if(!f->failed && !resource[RES_FX0+si].size){
             void *(*volatile allocate)(uint32_t,uint32_t)=fx_memory;mem=allocate(RES_FX0+si,bytes);if(!mem)f->failed=1;
         }else if(resource[RES_FX0+si].size)mem=resource[RES_FX0+si].ptr;
@@ -728,7 +768,7 @@ static __attribute__((noinline,section(".audio_text"),aligned(16))) int fx_slot_
         int32_t depth=f->character*2,delay=256*65536+fx_sine(f->phase)*depth;
         int32_t step[2]={(delay-f->rev_l)/(int32_t)n,(512*65536-delay-f->rev_r)/(int32_t)n};
         void (*volatile run)(fx_state_t *,int16_t *,uint32_t,const int32_t *,int32_t)=fx_chorus;run(f,mem,n,step,target);
-    }else if(f->type==FX_REVERB){
+    }else if(FX_IS_TANK(f->type)){
         /* Design the slow drift beside the other block-rate coefficients,
          * keeping sine lookup calls outside the small SRAM sample kernel. */
         int32_t drift[8];for(uint32_t k=0;k<8u;k++)drift[k]=fx_sine(f->phase*(k+1u)+k*0x23456789u)*f->character/1024;

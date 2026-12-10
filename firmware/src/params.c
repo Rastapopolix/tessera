@@ -32,7 +32,10 @@ static const char *const N_LTRIG[] = {"NOTE", "FREE",
 static const char *const N_LPOL[] = {"BI", "UNI"};
 static const char *const N_FX[] = {"OFF", "PHASER", "WIDTH", "FORMANT", "TAPE", "SPIT", "ECHO", "ROOM", "REVERB", "CHORUS", "FILTER", "DRIVE",
 #if MELODEE_ECHO_SYNC
-                                    "SYNC ECHO"
+                                    "SYNC ECHO",
+#endif
+#if TESS_SPRING
+                                    "SPRING",
 #endif
 };
 /* SYNC ECHO's TIME (fx.c FX_SYNC_DIV): RATE's 0..127 in 14 zones, a knob's step a zone (ui_input.c zone_step) */
@@ -427,9 +430,13 @@ static const param_desc_t *mfx_ed(uint32_t id)
 static const param_desc_t *global_desc(uint32_t id)
 {
     if(param_master_fx(id) && (id-G_MFXTYPE)%FX_PARAMS>=2u){
-        static param_desc_t d;static const char *const character[]={"CHAR","DEPTH","DEPTH","FOCUS","JITTER","BITE","REPEAT","DECAY","DEPTH","DEPTH","RES","FOLD","REPEAT"};
+        static param_desc_t d;static const char *const character[]={"CHAR","DEPTH","DEPTH","FOCUS","JITTER","BITE","REPEAT","DECAY","DEPTH","DEPTH","RES","FOLD","REPEAT",
+#if TESS_SPRING
+                                                  "DECAY"
+#endif
+        };
         uint32_t base=G_MFXTYPE+(id-G_MFXTYPE)/FX_PARAMS*FX_PARAMS,type=(uint32_t)clamp(song.g[base],0,NELEM(N_FX)-1);d=GP[id];
-        if(id-base==3u)d.label=character[type];else if(type>=6u && type<=8u){d.label=type==6u?"TIME":"SIZE";d.fmt=type==6u?F_ECHOMS:F_PCT;}
+        if(id-base==3u)d.label=character[type];else if((type>=6u && type<=8u) || (TESS_SPRING && type==13u)){d.label=type==6u?"TIME":"SIZE";d.fmt=type==6u?F_ECHOMS:F_PCT;}
         else if(MELODEE_ECHO_SYNC && type==12u){d.label="TIME";d.fmt=F_INT;d.names=N_ECHODIV;}
         else if(type==10u){d.label="CUT";d.fmt=F_CUTOFF;}else if(type==11u){d.label="DRIVE";d.fmt=F_PCT;}return &d;
     }
@@ -440,11 +447,15 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 {
     if (param_fx(id) && ((id-P_FXTYPE)%FX_PARAMS)>=2u) {
         static param_desc_t fx_desc;
-        static const char *const character[] = {"CHAR", "DEPTH", "DEPTH", "FOCUS", "JITTER", "BITE", "REPEAT", "DECAY", "DEPTH", "DEPTH", "RES", "FOLD", "REPEAT"};
+        static const char *const character[] = {"CHAR", "DEPTH", "DEPTH", "FOCUS", "JITTER", "BITE", "REPEAT", "DECAY", "DEPTH", "DEPTH", "RES", "FOLD", "REPEAT",
+#if TESS_SPRING
+                                                "DECAY"   /* (SPRING) */
+#endif
+        };
         uint32_t base=P_FXTYPE+(id-P_FXTYPE)/FX_PARAMS*FX_PARAMS;
         fx_desc=TP[id];uint32_t type=(uint32_t)clamp(t->p[base],0,NELEM(N_FX)-1);
         if(id-base==3u)fx_desc.label=character[type];
-        else if(type>=6u && type<=8u){fx_desc.label=type==6u?"TIME":"SIZE";fx_desc.fmt=type==6u?F_ECHOMS:F_PCT;}
+        else if((type>=6u && type<=8u) || (TESS_SPRING && type==13u)){fx_desc.label=type==6u?"TIME":"SIZE";fx_desc.fmt=type==6u?F_ECHOMS:F_PCT;}
         else if(MELODEE_ECHO_SYNC && type==12u){fx_desc.label="TIME";fx_desc.fmt=F_INT;fx_desc.names=N_ECHODIV;}   /* (SYNC
                                                                     * ECHO: a note value, fx.c fx_echo_want) */
         else if(type==10u){fx_desc.label="CUT";fx_desc.fmt=F_CUTOFF;}   /* (FILTER: fx.c fx_svf) */

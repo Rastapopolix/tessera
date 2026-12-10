@@ -1649,6 +1649,33 @@ static uint32_t preset_rank(const engine_t *e, uint32_t k) { (void)e; return k; 
 #define preset_shown(e) (ENGINES[e]->npresets)
 
 
+#if TESS_SPRING
+/* the dub sirens (Tessadub, 8-track builds): a factory preset that is more than its engine's settings: the track's LFO
+ * on pitch (NOTE: each press starts the sweep from its bottom), FX 1 SYNC ECHO and FX 2 SPRING where those slots are OFF
+ * (a load keeps the track's FX, param_kept). Engine, preset,
+ * then LFO RATE WAVE PIT, ECHO MIX TIME REPEAT, SPRING MIX SIZE DECAY (fx.c; params.c N_ECHODIV: TIME 66 1/8 dotted,
+ * 74 1/4) */
+static const uint8_t SIREN_X[][11] = {
+    {3u, 32u, 70u, 1u, 40u, 55u, 66u, 80u, 35u, 80u, 64u},   /* SID DUB SIREN: a triangle at 2 Hz, +-7 semitones */
+    {3u, 33u, 44u, 2u, 56u, 50u, 74u, 70u, 30u, 90u, 70u},   /* SID PULL UP: a rising saw at 0.5 Hz */
+    {15u, 33u, 57u, 1u, 52u, 50u, 66u, 76u, 40u, 70u, 80u},  /* PHASE WAIL SIREN: a slow wail at 1 Hz */
+};
+static void siren_extras(track_t *t, uint32_t e, uint32_t pi)
+{
+    for (uint32_t k = 0; k < NELEM(SIREN_X); k++) {
+        const uint8_t *x = SIREN_X[k];
+        if (x[0] != e || x[1] != pi)
+            continue;
+        t->p[P_LRATE] = x[2]; t->p[P_LWAVE] = x[3]; t->p[P_LD_PIT] = x[4];
+        if (!t->p[P_FXTYPE]) {                        /* (the FX are the track's, kept by a load: only an empty slot) */
+            t->p[P_FXTYPE] = 12; t->p[P_FXMIX] = x[5]; t->p[P_FXRATE] = x[6]; t->p[P_FXCHAR] = x[7];
+        }
+        if (!t->p[P_FX2TYPE]) {
+            t->p[P_FX2TYPE] = 13; t->p[P_FX2MIX] = x[8]; t->p[P_FX2RATE] = x[9]; t->p[P_FX2CHAR] = x[10];
+        }
+    }
+}
+#endif
 /* preset pi of the engine the track asked for: the sound only (not the steps, not param_kept) */
 static void apply_preset_to(track_t *t, uint32_t pi)
 {
@@ -1683,6 +1710,9 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     if (!TESSERA_MIDI_ONLY)                           /* (Tessera MIDI: that is ENV CC's number) */
         t->p[P_ED_FLT] = pr->fenv;
     t->p[P_VOICE] = pr->mono ? V_LEGATO : V_POLY;   /* mono presets keep the legato feel */
+#if TESS_SPRING
+    siren_extras(t, t->eng_req % NENGINES, pi);
+#endif
     fm6_track_loaded(t);                              /* FM6: the preset's patch */
     or_track_loaded(t);                               /* ORACLE: the preset's patch */
     load_end(t);
