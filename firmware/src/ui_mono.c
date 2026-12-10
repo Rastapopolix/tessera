@@ -4614,8 +4614,8 @@ static void mo_stage_head(void)
 #endif
 #if CORE_TRACKS > 4
         if (right > 118) right = 118;
-        if (UI_BASE || TESSERA_MIDI_ONLY) {             /* tracks 5..8: their bank, inverted, after the engine (mo_head);
-                                                         * Tessera MIDI: 1-4 too, so the other bank is seen to be there */
+        {                                               /* the bank, inverted, after the engine (mo_head): 1-4 too,
+                                                         * so the other bank is seen to be there (HOME on HOME flips it) */
 #if TESSERA_MIDI_ONLY
             const char *bk = tm_all ? "ALL" : UI_BASE ? "5-8" : "1-4";   /* (HOME's third screen: ALL) */
 #else

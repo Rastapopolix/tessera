@@ -39,7 +39,7 @@ Top row, the notes: HOME, SCALE, GEN, SHAPE, PIECE. Bottom row, the sound: SOUND
 | Mouse back / forward | BACK / OK |
 | **[**  **]** or **Esc**  **Enter** | BACK / OK |
 | **Page Up / Down** | OCT+ / OCT- |
-| **Tab** | Tracks 1-4 / 5-8 |
+| **Tab**, or HOME on HOME | Tracks 1-4 / 5-8 |
 | **F1**, **?** | Help card of the value under the mouse |
 | Click away | Closes a list, sheet or card (as BACK) |
 
