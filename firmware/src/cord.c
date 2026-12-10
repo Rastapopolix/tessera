@@ -344,6 +344,7 @@ static void cord_side_feed(const float *l, const float *r, uint32_t n, uint32_t 
     for (uint32_t k = 0; k < n; k++) {
         float a = l ? fabsf(l[k]) : 0.0f, b = r ? fabsf(r[k]) : 0.0f;
         if (b > a) a = b;
+        if (a > 1.0f) a = 1.0f;                         /* (a hot input: no longer a fall) */
         e = a > e ? e + (a - e) * side_up : e * side_down;
     }
     side_env = e < 1e-9f ? 0.0f : e;                    /* (no denormals left in silence) */

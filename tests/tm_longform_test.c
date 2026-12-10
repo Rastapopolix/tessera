@@ -126,7 +126,8 @@ static void where_test(void)                           /* SECTION, PHRASE, PIECE
               (int)cord_src(CS_SIDE, 0));
         for (uint32_t k = 0; k < 441u; k++) buf[k] = 2.0f;
         cord_side_feed(buf, 0, 441u, 44100u);
-        CHECK(cord_src(CS_SIDE, 0) == 32767, "  SIDE: 1 at most (r 0: silence on the right)");
+        CHECK(cord_src(CS_SIDE, 0) > 32500, "  SIDE: a hot input near 1, no more (r 0: silence on the right; %d)",
+              (int)cord_src(CS_SIDE, 0));
         for (uint32_t k = 0; k < 441u; k++) buf[k] = 0.0f;
         for (uint32_t b = 0; b < 15u; b++) cord_side_feed(buf, buf, 441u, 44100u);  /* (150 ms) */
         CHECK(cord_src(CS_SIDE, 0) > 11000 && cord_src(CS_SIDE, 0) < 13000, "  SIDE: a third left after 150 ms (%d)",

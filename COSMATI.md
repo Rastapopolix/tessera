@@ -418,6 +418,10 @@ explains sources and destinations. In Cosmati:
 - **Four MIX buses.** Besides BUS A and B, Cosmati has **BUS C** and **BUS D**, as destinations and as sources, each with
   its own MODE (SUM, MAX, MIN, DIFF) and LAG on MODS' sheet (hold OCT+ on MODS). The FM-1 opens a project that uses them
   and leaves the mods into and out of BUS C and D out.
+- **SIDE** (last in the sources): the level of whatever plays into Cosmati's **Sidechain** input, 0 to 1. It rises
+  at once and falls over about 150 ms, so a kick into the sidechain and SIDE onto a pad's LEVEL at a negative amount
+  ducks the pad on every kick; onto CUTOFF, a vocal opens a filter. Nothing on the input: SIDE stays at 0. The FM-1
+  opens such a project and leaves the SIDE mods out ([below](#sidechain)).
 - **MATRIX:** click a cell to open its mod, or **drag one cell onto another** to make a mod ([above](#drag-and-drop)).
 - **Live motion:** knob rings show the modulated value moving ([above](#values)); MATRIX cells move with their mods.
 - **MPE:** each note keeps its own pressure and slide. On MODS, **AT** is each note's pressure and **SLIDE** (the
@@ -653,6 +657,13 @@ project saves them.
   can play other instruments. NOTES OUT starts at ALL in the plugin; MENU can set it to KEYS or OFF. Only notes go out. When
   the DAW stops or bypasses Cosmati, every note it left on gets its note-off. Not every DAW takes MIDI from an instrument.
 - **MIDI clip:** the **MIDI** button under the keys saves, or drags out ([above](#drag-and-drop)), the clip.
+
+### Sidechain
+
+In a DAW, Cosmati's CLAP and VST3 have one audio input, **Sidechain** (stereo). Route a track into it as your DAW does
+for a compressor's sidechain; its level is the mod source **SIDE** ([above](#modulation)). Cosmati doesn't hear the input
+otherwise: nothing of it reaches the outputs. The standalone app and the AU have no sidechain input for now. On
+Andamento, the Daisy's line in feeds SIDE.
 
 ### Several Cosmati
 

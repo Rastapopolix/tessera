@@ -91,7 +91,7 @@ static int8_t fl_semi[NTRK];
  * following the input's level (cord.c cord_side_feed, fed by tess_core_side): 0..1, quick up, ~150 ms down. Its cord code
  * (CS_SIDE 46) is new: the FM-1 and older firmware drop such a cord */
 #ifndef TESS_SIDE
-#define TESS_SIDE (CORE_TRACKS > 4 && !TESSERA_MIDI_ONLY && TESS_MIDI_FX && TESS_LFORM)   /* (with PIECE: ui_cords.c) */
+#define TESS_SIDE ((CORE_TRACKS > 4 || TESS_TARGET == TESS_T_DAISY) && !TESSERA_MIDI_ONLY && TESS_MIDI_FX && TESS_LFORM)   /* (with PIECE: ui_cords.c) */
 #endif
 /* CHORD MOVE BY NOTES (an 8-track build's): each of the chord's four notes moved by its own offset on the strikes MOVE
  * WHEN picks (tessera.c tess_chord_move), in semitones or scale degrees; saved in the record's TSP_CHOFS */
