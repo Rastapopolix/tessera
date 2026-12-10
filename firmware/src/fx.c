@@ -42,7 +42,13 @@ enum { FX_OFF, FX_PHASER, FX_WIDTH, FX_FORMANT, FX_TAPE, FX_SPIT, FX_ECHO, FX_RO
 #if TESS_PECHO
        FX_PITCH, FX_REVERSE,      /* PITCH ECHO, REVERSE (8-track builds): ECHO's ring, each repeat shifted or backwards */
 #endif
+#if TESS_RCRUSH
+       FX_RING, FX_CRUSH,         /* RING, CRUSH (8-track builds): a ring modulator, a bit and rate crusher; no memory */
+#endif
        FX_COUNT };
+#if TESS_RCRUSH
+_Static_assert(FX_RING == 16 && FX_CRUSH == 17, "RING, CRUSH: types 16 and 17, saved in projects");
+#endif
 #if TESS_PECHO
 _Static_assert(FX_PITCH == 14 && FX_REVERSE == 15, "PITCH ECHO, REVERSE: types 14 and 15, saved in projects");
 #define FX_IS_PECHO(type) ((type)==FX_PITCH || (type)==FX_REVERSE)
@@ -634,6 +640,45 @@ static void fx_drive_design(fx_state_t *f,int32_t *c)
     c[0]=g;c[1]=(int32_t)((16384u<<15)/(uint32_t)fx_reverb_softclip(16384*g>>8));   /* (Q15) */
     if(!f->age){f->glide=c[0];f->echo=c[1];f->age=1;}
 }
+#if TESS_RCRUSH
+/* RING, CRUSH (Elta Solar's cartridge ideas).
+ * RING: the signal times a carrier, RATE its pitch (20 Hz, then an octave each 16 steps: some 4.8 kHz at 127),
+ * gliding across the block; CHARACTER its shape, a sine (0) to a square (127). The carrier's phase: f->phase, its
+ * step: f->glide.
+ * CRUSH: RATE holds each sample for 1 (0: none) to 64 samples, CHARACTER takes the 16 bits down to 2. The held
+ * samples: f->rev_l, f->rev_r; the samples left to hold: f->pos */
+static __attribute__((noinline,section(".audio_text"),aligned(16))) void fx_rcrush(fx_state_t *restrict f,uint32_t n,int32_t target)
+{
+    int32_t mix=f->mix,ch=f->character;
+    if(f->type==FX_RING){
+        uint32_t want=(uint32_t)(20.0f*exp2f((float)f->rate*(1.0f/16.0f))*(4294967296.0f/(float)FS));
+        uint32_t inc=f->age?(uint32_t)f->glide:want;
+        int32_t d=n?((int32_t)want-(int32_t)inc)/(int32_t)n:0;
+        f->age=1;
+        for(uint32_t i=0;i<n;i++){
+            int32_t sn=fx_sine(f->phase),sq=(int32_t)(f->phase>>31)?-32767:32767;
+            int32_t c=sn+(((sq-sn)*ch)>>7);
+            inc=(uint32_t)((int32_t)inc+d);f->phase+=inc;
+            int32_t l=(int32_t)(((int64_t)fx_left[i]*c)>>15),r=f->mono?l:(int32_t)(((int64_t)fx_right[i]*c)>>15);
+            fx_return(target,FX_RING,f->mono,i,l,r,&mix);
+        }
+        f->glide=(int32_t)want;
+    }else{
+        uint32_t hold=1u+(uint32_t)(f->rate*f->rate)/256u,sh=(uint32_t)ch*14u/127u;
+        int32_t round=sh?1<<(sh-1u):0;
+        for(uint32_t i=0;i<n;i++){
+            if(!f->pos){
+                f->rev_l=((fx_left[i]+round)>>sh)<<sh;
+                f->rev_r=f->mono?f->rev_l:((fx_right[i]+round)>>sh)<<sh;
+                f->pos=hold;
+            }
+            f->pos--;
+            fx_return(target,FX_CRUSH,f->mono,i,f->rev_l,f->rev_r,&mix);
+        }
+    }
+    f->mix=mix;
+}
+#endif
 static __attribute__((noinline,section(".audio_text"),aligned(16))) void fx_drive(fx_state_t *restrict f,uint32_t n,const int32_t *c,int32_t target)
 {
     int32_t g=f->glide,k=f->echo,step=n?(int32_t)n:1,dg=(c[0]-g)/step,dk=(c[1]-k)/step,fold=f->character,mix=f->mix;
@@ -959,6 +1004,9 @@ static __attribute__((noinline,section(".audio_text"),aligned(16))) int fx_slot_
     }
 #if TESS_PECHO
     else if(FX_IS_PECHO(f->type)){void (*volatile run)(fx_state_t *,int16_t *,uint32_t,int32_t)=fx_pecho;run(f,mem,n,target);}
+#endif
+#if TESS_RCRUSH
+    else if(f->type==FX_RING || f->type==FX_CRUSH){void (*volatile run)(fx_state_t *,uint32_t,int32_t)=fx_rcrush;run(f,n,target);}
 #endif
     else if(f->type>=FX_ECHO){void (*volatile run)(fx_state_t *,int16_t *,uint32_t,int32_t)=fx_time;run(f,mem,n,target);}
     else {

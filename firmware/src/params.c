@@ -40,6 +40,9 @@ static const char *const N_FX[] = {"OFF", "PHASER", "WIDTH", "FORMANT", "TAPE", 
 #if TESS_PECHO
                                     "PITCH ECHO", "REVERSE",
 #endif
+#if TESS_RCRUSH
+                                    "RING", "CRUSH",
+#endif
 };
 #if TESS_PECHO
 /* PITCH ECHO's CHARACTER (fx.c PE_RATIO): its 0..127 in 25 zones, -12 .. +12 semitones a repeat */
@@ -454,14 +457,18 @@ static const param_desc_t *global_desc(uint32_t id)
 #if TESS_PECHO
                                                   "PITCH", "REPEAT",
 #endif
+#if TESS_RCRUSH
+                                                  "SHAPE", "BITS",
+#endif
         };
         uint32_t base=G_MFXTYPE+(id-G_MFXTYPE)/FX_PARAMS*FX_PARAMS,type=(uint32_t)clamp(song.g[base],0,NELEM(N_FX)-1);d=GP[id];
         if(id-base==3u){d.label=character[type];
 #if TESS_PECHO
             if(type==14u){d.fmt=F_INT;d.names=N_PESEMI;d.unit="st";}
 #endif
-        }else if((type>=6u && type<=8u) || (TESS_SPRING && type==13u) || (TESS_PECHO && type>=14u)){d.label=type==6u || (TESS_PECHO && type>=14u)?"TIME":"SIZE";d.fmt=type==6u || (TESS_PECHO && type>=14u)?F_ECHOMS:F_PCT;ECHO_LONG_MAX(d,type);}
+        }else if((type>=6u && type<=8u) || (TESS_SPRING && type==13u) || (TESS_PECHO && type>=14u && type<=15u)){d.label=type==6u || (TESS_PECHO && type>=14u && type<=15u)?"TIME":"SIZE";d.fmt=type==6u || (TESS_PECHO && type>=14u && type<=15u)?F_ECHOMS:F_PCT;ECHO_LONG_MAX(d,type);}
         else if(MELODEE_ECHO_SYNC && type==12u){d.label="TIME";d.fmt=F_INT;d.names=N_ECHODIV;}
+        else if(TESS_RCRUSH && type>=16u){d.label=type==16u?"FREQ":"HOLD";}
         else if(type==10u){d.label="CUT";d.fmt=F_CUTOFF;}else if(type==11u){d.label="DRIVE";d.fmt=F_PCT;}return &d;
     }
     return &GP[id];
@@ -478,6 +485,9 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 #if TESS_PECHO
                                                 "PITCH", "REPEAT",   /* (PITCH ECHO: -12..+12 st, REVERSE) */
 #endif
+#if TESS_RCRUSH
+                                                "SHAPE", "BITS",     /* (RING: sine to square; CRUSH: 16 bits to 2) */
+#endif
         };
         uint32_t base=P_FXTYPE+(id-P_FXTYPE)/FX_PARAMS*FX_PARAMS;
         fx_desc=TP[id];uint32_t type=(uint32_t)clamp(t->p[base],0,NELEM(N_FX)-1);
@@ -486,9 +496,11 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
             if(type==14u){fx_desc.fmt=F_INT;fx_desc.names=N_PESEMI;fx_desc.unit="st";}
 #endif
         }
-        else if((type>=6u && type<=8u) || (TESS_SPRING && type==13u) || (TESS_PECHO && type>=14u)){fx_desc.label=type==6u || (TESS_PECHO && type>=14u)?"TIME":"SIZE";fx_desc.fmt=type==6u || (TESS_PECHO && type>=14u)?F_ECHOMS:F_PCT;ECHO_LONG_MAX(fx_desc,type);}
+        else if((type>=6u && type<=8u) || (TESS_SPRING && type==13u) || (TESS_PECHO && type>=14u && type<=15u)){fx_desc.label=type==6u || (TESS_PECHO && type>=14u && type<=15u)?"TIME":"SIZE";fx_desc.fmt=type==6u || (TESS_PECHO && type>=14u && type<=15u)?F_ECHOMS:F_PCT;ECHO_LONG_MAX(fx_desc,type);}
         else if(MELODEE_ECHO_SYNC && type==12u){fx_desc.label="TIME";fx_desc.fmt=F_INT;fx_desc.names=N_ECHODIV;}   /* (SYNC
                                                                     * ECHO: a note value, fx.c fx_echo_want) */
+        else if(TESS_RCRUSH && type>=16u){fx_desc.label=type==16u?"FREQ":"HOLD";}   /* (RING's pitch, CRUSH's sample
+                                                                    * hold: fx.c fx_rcrush) */
         else if(type==10u){fx_desc.label="CUT";fx_desc.fmt=F_CUTOFF;}   /* (FILTER: fx.c fx_svf) */
         else if(type==11u){fx_desc.label="DRIVE";fx_desc.fmt=F_PCT;}   /* (DRIVE: fx.c fx_drive) */
         return &fx_desc;

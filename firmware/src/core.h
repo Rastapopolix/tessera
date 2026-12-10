@@ -381,6 +381,11 @@ enum {                          /* per-track parameters */
                                    * firmware and the FM-1 play the clamp (SPRING, SYNC ECHO) in their place */
 #define TESS_PECHO TESS_SPRING
 #endif
+#ifndef TESS_RCRUSH               /* FX types RING (16) and CRUSH (17), after REVERSE: a ring modulator, a bit and rate
+                                   * crusher (fx.c fx_rcrush); the same builds as SPRING. Older firmware and the FM-1
+                                   * play the clamp (REVERSE, SYNC ECHO) in their place */
+#define TESS_RCRUSH TESS_SPRING
+#endif
 #ifndef MELODEE_ECHO_RING
 #define MELODEE_ECHO_RING 4096u   /* SYNC ECHO's ring at the echo's rate (fx.c FX_TDEC: FS/4 on the FM-1, FS/2 in the
                                    * 8-track builds), a power of two: 4096 (the FM-1's ECHO, 371 ms; longer note values
@@ -395,7 +400,7 @@ _Static_assert((MELODEE_ECHO_RING & (MELODEE_ECHO_RING - 1u)) == 0 && MELODEE_EC
 #endif
 #if TESS_ECHO_LONG
 #define ECHO_TIME_MAX 255
-#define ECHO_LONG_MAX(d, type) do { if ((type) == 6u || (TESS_PECHO && (type) >= 14u)) (d).max = ECHO_TIME_MAX; } while (0)   /* (params.c:
+#define ECHO_LONG_MAX(d, type) do { if ((type) == 6u || (TESS_PECHO && (type) >= 14u && (type) <= 15u)) (d).max = ECHO_TIME_MAX; } while (0)   /* (params.c:
                                                                                                      * TIME's range) */
 static inline uint32_t echo_q(uint32_t v) { return v <= 127u ? 110u + 31u * v : 4047u + (v - 127u) * 218u; }   /* (FS/4) */
 #else

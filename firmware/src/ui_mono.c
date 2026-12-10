@@ -3295,6 +3295,9 @@ static void mo_pic_fx(void)
 #if TESS_PECHO
         "REPEATS CLIMB OR FALL", "ECHOES BACKWARDS",
 #endif
+#if TESS_RCRUSH
+        "METALLIC RING", "FEWER BITS, LOWER RATE",
+#endif
     };
     uint32_t base = cur_page()->id[0], master, slot, type;
     const int16_t *values;
@@ -3337,6 +3340,14 @@ static void mo_pic_fx(void)
         } else if (type == FX_PHASER || type == FX_WIDTH || type == FX_CHORUS) y += ph * mix / 9;
         else if (type == FX_FORMANT) y -= ((ph + 32) * mix) / 15;
         else if (type == FX_TAPE || type == FX_SPIT) y += (ph * ((x * 2 * (cha + 1) / 32) % 32)) / 4;
+#if TESS_RCRUSH
+        else if (type == FX_RING)                       /* (the wave times a faster carrier, SHAPE to a square) */
+            y += ph * mix / 9 * (int32_t)(sine_i((uint32_t)x * 0x30000000u) >> 10) / 32;
+        else if (type == FX_CRUSH) {                    /* (the wave in steps, BITS coarser) */
+            int32_t v = ph * mix / 9, st = 32 * (1 + cha / 16);
+            y += v / st * st;
+        }
+#endif
         else if (type >= FX_ECHO) y += (ph * mix * (116 - x)) / 1060;
         y = clamp(y / 32, 68, 94);
         if (x) mo_line(1 + x, py, 2 + x, y, type && mix ? MO_INK : MO_DIM);
