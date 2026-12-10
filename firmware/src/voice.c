@@ -686,11 +686,38 @@ static int trk_chord(const track_t *t) { return ENGINES[t->engine] == &ENG_SID &
 #define trk_chord(t) 0
 #endif
 
-static void trk_note_on_work(track_t *t, uint32_t note, uint32_t vel)
+#if TESS_KIT_FROM
+static uint32_t tess_kit_from(uint32_t tr);            /* tessera.c: KIT FROM, 0 its own, 1..8 that track's */
+/* the track whose voices play t's notes: KIT FROM's DRUM track when t is DRUM too and points at another (one step: a
+ * kit track's own KIT FROM moves only its own hits), else t. Its sound, pads, chokes, level and FX then play them */
+static track_t *kit_track(track_t *t)
+{
+    uint32_t k = tess_kit_from((uint32_t)(t - trk));
+    if (!k || k > NTRK || &trk[k - 1u] == t || ENGINES[eng_idx(t->eng_req)] != &ENG_DRUM ||
+        ENGINES[eng_idx(trk[k - 1u].eng_req)] != &ENG_DRUM)
+        return t;
+    return &trk[k - 1u];
+}
+/* the tracks whose hits track ti's kit plays (a bit each): its mixer channel then carries theirs too, so MUTE, SOLO
+ * and ENTRIES act on its own hits as they start (trk_note_on_work) and the channel stays open for theirs (mix.c) */
+static uint32_t kit_lend(uint32_t ti)
+{
+    uint32_t m = 0, k;
+    for (k = 0; k < NTRK; k++)
+        if (k != ti && kit_track(&trk[k]) == &trk[ti])
+            m |= 1u << k;
+    return m;
+}
+#else
+#define kit_track(t) (t)
+#endif
+static void trk_note_on_voices(track_t *t, uint32_t note, uint32_t vel)   /* (KIT FROM: the mute already asked) */
 {
     uint32_t any = 0, i, mode = trk_vmode(t);
+#if !TESS_KIT_FROM
     if (t->p[P_MUTE])
         return;
+#endif
     if (t->xf_on || t->eng_req != t->engine) {          /* engine switch under way: after the fade */
         for (i = 0; i < t->xp_n && t->xp_note[i] != note; i++)
             ;
@@ -740,6 +767,18 @@ static void trk_note_on_work(track_t *t, uint32_t note, uint32_t vel)
     }
 }
 
+#if TESS_KIT_FROM
+static void trk_note_on_work(track_t *t, uint32_t note, uint32_t vel)
+{
+    uint32_t ti = (uint32_t)(t - trk) % NTRK;
+    if (t->p[P_MUTE] || (track_solo && !(track_solo >> ti & 1u) && kit_lend(ti)))   /* (a kit lent: SOLO here, its */
+        return;                                                                     /* channel open for the others) */
+    trk_note_on_voices(t, note, vel);
+}
+#else
+#define trk_note_on_work trk_note_on_voices
+#endif
+
 static void midi_out_on(const track_t *t, uint32_t note, uint32_t vel);   /* seq.c midi_out.c: MIDI OUT */
 static void midi_out_off(const track_t *t, uint32_t note);
 #if TESSERA_MIDI_ONLY
@@ -782,8 +821,18 @@ static void trk_note_on(track_t *t,uint32_t note,uint32_t vel)
     if (out_note_hook && !t->p[P_MUTE])               /* (a platform's own outs: Andamento's CV / gate) */
         out_note_hook(t, note, vel ? vel : 1u);
 #endif
-    if (!tess_sound_off(t))
+    if (!tess_sound_off(t)) {
+#if TESS_KIT_FROM
+        track_t *k = kit_track(t);
+        if (k != t) {                                   /* (KIT FROM: its MUTE and SOLO here, the rest on the kit's
+                                                         * track) */
+            if (!t->p[P_MUTE] && !(track_solo && !(track_solo >> (uint32_t)(t - trk) % NTRK & 1u)))
+                trk_note_on_voices(k, note, vel);
+            return;
+        }
+#endif
         trk_note_on_work(t,note,vel);
+    }
 }
 
 static void trk_note_off(track_t *t, uint32_t note)
@@ -799,6 +848,17 @@ static void trk_note_off(track_t *t, uint32_t note)
 #if CORE_OUT_HOOKS
     if (out_note_hook)
         out_note_hook(t, note, 0);
+#endif
+#if TESS_KIT_FROM
+    if (kit_track(t) != t) {                            /* (KIT FROM: its hit's voice is on the kit's track) */
+        track_t *k = kit_track(t);
+        for (i = 0; i < NVOICE; i++)
+            if (k->v[i].gate && k->v[i].note == note) {
+                k->v[i].gate = 0;
+                k->v[i].stage = 3;
+            }
+        return;
+    }
 #endif
     for (i = 0; i < t->xp_n; i++)                       /* not sounding yet (engine switch): forget it */
         if (t->xp_note[i] != note) {

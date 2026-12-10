@@ -239,8 +239,18 @@ static int32_t entry_gain[NPART]={32768,32768,32768,32768,32768,32768,32768,3276
 static int32_t entry_gain[NPART]={32768,32768,32768,32768};   /* Tessera: Entries' level of each track (entries.c) */
 #endif
 /* the gain MUTE, SOLO and Entries set (SOLO: heard whatever Entries says); inline: .dsp_text calls it from RAM */
+#if TESS_KIT_FROM
+static inline __attribute__((always_inline)) int32_t mix_to(const track_t *t,uint32_t ti)
+{
+    uint32_t lend=kit_lend(ti);                        /* (KIT FROM: a kit lent to other tracks plays their hits too; its
+                                                        * own MUTE, SOLO and ENTRIES stop its own as they start) */
+    if(lend)return !track_solo||((track_solo>>ti)&1u)||(track_solo&lend)?32768:0;
+    return t->p[P_MUTE]?0:!track_solo?entry_gain[ti]:((track_solo>>ti)&1u)?32768:0;
+}
+#else
 static inline __attribute__((always_inline)) int32_t mix_to(const track_t *t,uint32_t ti)
 { return t->p[P_MUTE]?0:!track_solo?entry_gain[ti]:((track_solo>>ti)&1u)?32768:0; }
+#endif
 /* A part no one can hear (LEVEL 0 as the cords leave it, or faded out by MUTE, SOLO or Entries) for MIX_QUIET blocks
  * (~46 ms: not a cord's or a fade's passing zero) renders nothing and its insert effects rest: on a busy project the
  * time goes to the parts that sound (#586). Its sequencer, LFO and FOLLOW leads go on; a part whose ENV a cord reads

@@ -2280,6 +2280,7 @@ static void track_toggles()   // J14: TRACKS rows' M S L toggles; the header's s
     CHECK(tv.zone_count == 0, "J14: Andamento's 128 x 64 TRACKS has no zones (%u)", tv.zone_count);
 }
 
+static float loud(int blocks);
 static float loud(int blocks)   // the loudest sample over 10 ms blocks
 {
     float pk = 0;
@@ -2292,6 +2293,77 @@ static float loud(int blocks)   // the loudest sample over 10 ms blocks
     tess_core_view(&v);
     return pk;
 }
+static void kit_from()   // samples step 4: KIT FROM, a DRUM track's hits on another DRUM track's kit
+{
+    tess_core_project_new();
+    run(50);
+    int dt = -1, mt = -1;
+    tess_param_t in{};
+    for (uint32_t tr = 0; tr < tess_core_tracks(); tr++)
+        if (tess_core_param_info(0x6F, tr, &in) && in.min == 4) { if (dt < 0) dt = (int)tr; }
+        else if (mt < 0) mt = (int)tr;
+    CHECK(dt >= 0 && mt >= 0, "KIT FROM: a DRUM track and another (%d %d)", dt, mt);
+    if (dt < 0 || mt < 0) return;
+    const uint32_t KF = 0x2B1, mute = pid_named("MUTE");
+    CHECK(tess_core_param_info(KF, (uint32_t)mt, &in) && in.min == 0 && in.max == 8 && in.per_track,
+          "KIT FROM: a track's, OWN..T8 (%d..%d)", in.min, in.max);
+    static int16_t zero[4410], sine[4410];   // (short: no tail into the next hit)
+    for (int i = 0; i < 4410; i++) sine[i] = (int16_t)(20000.0 * std::sin(i * 2.0 * 3.14159265 * 220.0 / 44100.0));
+    tess_core_param_set(0x6F, (uint32_t)dt, 7);
+    tess_core_pad((uint32_t)dt, 0, sine, 4410, "SINE");   // (the kit track's KICK: a sine)
+    tess_core_kit_user((uint32_t)mt);                       // (the other: DRUM too, its KICK a silent sample)
+    tess_core_pad((uint32_t)mt, 0, zero, 4410, "ZERO");
+    tess_core_track_select((uint32_t)mt);
+    run(20);
+    tap(B_HOME);
+    auto kick = [&]() {
+        loud(20);
+        tess_core_keys(1u << 7);
+        float pk = loud(5);
+        tess_core_keys(0);
+        return std::max(pk, loud(20));
+    };
+    float own = kick();
+    CHECK(own < 0.001f, "KIT FROM OWN: its own kit's silent KICK (%.4f)", own);
+    tess_core_param_set(KF, (uint32_t)mt, dt + 1);
+    char w[24] = "";
+    tess_core_param_word(KF, (uint32_t)mt, dt + 1, w, sizeof w);
+    CHECK(tess_core_param_get(KF, (uint32_t)mt) == dt + 1 && w[0] == 'T' && w[1] == '1' + dt,
+          "KIT FROM set to T%d (%d, %s)", dt + 1, tess_core_param_get(KF, (uint32_t)mt), w);
+    float from = kick();
+    CHECK(from > 0.05f, "KIT FROM T%d: the hit plays that kit's sine (%.3f)", dt + 1, from);
+    tess_core_param_set(mute, (uint32_t)dt, 1);
+    float km = kick();
+    CHECK(km > 0.05f, "..the kit's track muted: the borrower still plays (%.3f)", km);
+    tess_core_param_set(mute, (uint32_t)dt, 0);
+    tess_core_param_set(mute, (uint32_t)mt, 1);
+    float mm = kick();
+    CHECK(mm < 0.001f, "..the borrower muted: silent (%.4f)", mm);
+    tess_core_param_set(mute, (uint32_t)mt, 0);
+    tess_core_param_set(KF, (uint32_t)dt, dt + 1);
+    CHECK(tess_core_param_get(KF, (uint32_t)dt) == 0, "KIT FROM itself: OWN");
+    static uint8_t rec[40000];
+    uint32_t n = tess_core_save(rec, sizeof rec);
+    tess_core_project_new();
+    run(20);
+    CHECK(tess_core_param_get(KF, (uint32_t)mt) == 0, "a new project: KIT FROM OWN");
+    CHECK(n && !tess_core_load(rec, n), "KIT FROM: the project loaded back");
+    run(20);
+    CHECK(tess_core_param_get(KF, (uint32_t)mt) == dt + 1, "..KIT FROM T%d back (%d)", dt + 1, tess_core_param_get(KF, (uint32_t)mt));
+    CHECK(!tess_core_track_swap((uint32_t)dt, (uint32_t)mt), "the two tracks swapped");
+    CHECK(tess_core_param_get(KF, (uint32_t)dt) == mt + 1 && tess_core_param_get(KF, (uint32_t)mt) == 0,
+          "..KIT FROM follows: T%d now from T%d (%d; T%d %d)", dt + 1, mt + 1, tess_core_param_get(KF, (uint32_t)dt), mt + 1,
+          tess_core_param_get(KF, (uint32_t)mt));
+    static uint8_t cp[65536];
+    uint32_t cl = tess_core_track_copy((uint32_t)dt, cp, sizeof cp);
+    CHECK(cl && !tess_core_track_paste((uint32_t)mt, TESS_PASTE_TRACK, cp, cl) && tess_core_param_get(KF, (uint32_t)mt) == 0,
+          "a copy pasted on the kit's own track: KIT FROM never itself (%d)", tess_core_param_get(KF, (uint32_t)mt));
+    tess_core_pad((uint32_t)dt, 0, nullptr, 0, nullptr);
+    tess_core_pad((uint32_t)mt, 0, nullptr, 0, nullptr);
+    tess_core_project_new();
+    run(20);
+}
+
 static void kit_user()   // samples step 1a: DRUM's KIT USER: a pad with a sample plays it, EMPTY the 808's lane
 {
     tess_core_project_new();
@@ -2777,6 +2849,7 @@ int main(int argc, char **argv)
     scale_keys();
     dice_mutate();
     kit_user();
+    kit_from();
     track_toggles();
     audition_find();
     smap();

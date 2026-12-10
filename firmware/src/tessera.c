@@ -3550,6 +3550,10 @@ static int tess_sound_off(const track_t *t)
     uint32_t tr = (uint32_t)(t - trk);
     return tr < TESSERA_TRACKS && tessera.sound_off[tr];
 }
+#if TESS_KIT_FROM
+/* voice.c kit_track: track tr's KIT FROM (0 its own kit, 1..8 that track's) */
+static uint32_t tess_kit_from(uint32_t tr) { return tr < TESSERA_TRACKS ? tessera.kit_from[tr] : 0u; }
+#endif
 
 /* ------------------------------------------------------------ the UI's view --- */
 /* ------------------------------------------------------------ parameters by number (pid.c) --- */
@@ -3660,6 +3664,9 @@ int32_t tessera_param_get(uint32_t tr, uint32_t x)
     case TX_FL_WHERE: return tessera.fl_where[tr];
     case TX_FL_WHAT: return tessera.fl_what[tr];
     case TX_FL_HEAT: return tessera.fl_heat[tr];
+#endif
+#if TESS_KIT_FROM
+    case TX_KIT_FROM: return tessera.kit_from[tr];
 #endif
 #if TESS_GEN_FIT
     case TX_GN_LANE: return tessera.gn_lane[tr];
@@ -3966,6 +3973,9 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
     case TX_FL_WHERE: tessera.fl_where[tr] = (uint8_t)tess_clampi(v, 0, 3); return;
     case TX_FL_WHAT: tessera.fl_what[tr] = (uint8_t)tess_clampi(v, 0, FL_WHATS - 1); return;
     case TX_FL_HEAT: tessera.fl_heat[tr] = (uint8_t)tess_clampi(v, 0, 2); return;
+#endif
+#if TESS_KIT_FROM
+    case TX_KIT_FROM: v = tess_clampi(v, 0, (int32_t)TESSERA_TRACKS); tessera.kit_from[tr] = (uint8_t)(v == (int32_t)tr + 1 ? 0 : v); return;
 #endif
 #if TESS_GEN_FIT
     case TX_GN_LANE: tessera.gn_lane[tr] = (uint8_t)tess_clampi(v, 0, (int32_t)TESS_GN_LANES); return;

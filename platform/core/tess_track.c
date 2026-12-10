@@ -25,13 +25,14 @@
  * A swap moves two tracks whole and renumbers every reference to them, so the piece plays on as before. */
 
 #if CORE_TRACKS > 4
-#define TT_VER 12u                                      /* (2: the qualities and the grid's cells; 3: ATLAS's BANK;
+#define TT_VER 13u                                      /* (2: the qualities and the grid's cells; 3: ATLAS's BANK;
                                                          * 4: FLOURISH's WHERE, WHAT, HEAT; 5: CHORD HIT's chop;
                                                          * 6: the generator's LANE and RANGE; 7: CHORD MOVE BY
                                                          * NOTES' IN and four offsets; 8: BY STEPS' length
                                                          * and 16 offsets; 9: the track's name; 10: its drum-part
-                                                         * mutes; 11: its bar moves; 12: the MIDI extras) */
-#define TT_MORE (GEN_CH_USER_N + 14u + 16u + TESS_TNAME_LEN + 3u + 6u + TT_MX)   /* (the bytes after the motion) */
+                                                         * mutes; 11: its bar moves; 12: the MIDI extras;
+                                                         * 13: KIT FROM) */
+#define TT_MORE (GEN_CH_USER_N + 14u + 16u + TESS_TNAME_LEN + 3u + 6u + 1u + TT_MX)   /* (the bytes after the motion) */
 #define TT_HEAD 9u                                       /* "TTK1", version, NTRK, the track, u16 body length */
 #define TT_CORD 9u                                       /* a mod's bytes */
 #define TT_MOT 5u                                        /* a motion event's bytes */
@@ -316,6 +317,11 @@ uint32_t tess_core_track_copy(uint32_t track, uint8_t *out, uint32_t cap)
     for (uint32_t s = 0; s < 3u; s++) out[pos++] = tessera.et_parts[s][track];
     for (uint32_t s = 0; s < 3u; s++)                    /* (its bar moves, A B C, low byte first) */
         out[pos++] = (uint8_t)tessera.et_bars[s][track], out[pos++] = (uint8_t)(tessera.et_bars[s][track] >> 8);
+#if TESS_KIT_FROM
+    out[pos++] = tessera.kit_from[track];                /* (its KIT FROM: a track number, kept as the mods') */
+#else
+    out[pos++] = 0u;
+#endif
     tt_mx_put(out + pos, track);                         /* (this build's MIDI extras) */
     pos += TT_MX;
 #undef TT_ROOM
@@ -450,6 +456,12 @@ static void tt_paste_track(const tt_parts_t *q, uint32_t t)
         const uint8_t *m = q->more + GEN_CH_USER_N + 30u + TESS_TNAME_LEN + 3u + 2u * i;
         tessera.et_bars[i][t] = (uint16_t)(m[0] | m[1] << 8);
     }
+#if TESS_KIT_FROM
+    {                                                    /* (its KIT FROM: never itself) */
+        uint32_t k = q->more[GEN_CH_USER_N + 30u + TESS_TNAME_LEN + 9u];
+        tessera.kit_from[t] = (uint8_t)(k <= TESSERA_TRACKS && k != t + 1u ? k : 0u);
+    }
+#endif
     tt_mx_set(q->more + TT_MORE - TT_MX, t);             /* (its routing, lanes, arp: the MIDI extras) */
 #if TESS_ARP_X
     if (tessera.ar[t].src == t + 1u) tessera.ar[t].src = 0;   /* (its arp FROM: never itself) */
@@ -589,6 +601,12 @@ uint32_t tess_core_track_swap(uint32_t a, uint32_t b)
             k = tessera.fl_heat[a], tessera.fl_heat[a] = tessera.fl_heat[b], tessera.fl_heat[b] = k;
         }
 #endif
+#if TESS_KIT_FROM
+        {
+            uint8_t k = tessera.kit_from[a];
+            tessera.kit_from[a] = tessera.kit_from[b], tessera.kit_from[b] = k;
+        }
+#endif
 #if TESS_GEN_FIT
         {
             uint8_t k;
@@ -641,6 +659,9 @@ uint32_t tess_core_track_swap(uint32_t a, uint32_t b)
         tessera.quad[t].link = (uint8_t)(tt_swapbit(tessera.quad[t].link, a, b) & 15u & ~(1u << t));
 #if TESS_ARP_X
         tessera.ar[t].src = tt_swap1(tessera.ar[t].src, a, b);   /* (the arp FROM a track) */
+#endif
+#if TESS_KIT_FROM
+        tessera.kit_from[t] = tt_swap1(tessera.kit_from[t], a, b);   /* (the kit FROM a track) */
 #endif
     }
     TESS_IRQ_OFF();

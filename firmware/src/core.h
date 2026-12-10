@@ -81,6 +81,12 @@ static int8_t fl_semi[NTRK];
 #ifndef TESS_GEN_FIT
 #define TESS_GEN_FIT TESS_FLOURISH
 #endif
+/* KIT FROM (user samples step 4; an 8-track build's, Cosmati and the Daisy): a DRUM track's hits play another DRUM
+ * track's kit (voice.c trk_note_on: the voices, pads, chokes and sound of that track), so several generators share one
+ * kit. Saved in the record's TSP_KFROM; the FM-1 and older firmware play the track's own kit */
+#ifndef TESS_KIT_FROM
+#define TESS_KIT_FROM (TESS_FLOURISH && !TESSERA_MIDI_ONLY)
+#endif
 /* CHORD MOVE BY NOTES (an 8-track build's): each of the chord's four notes moved by its own offset on the strikes MOVE
  * WHEN picks (tessera.c tess_chord_move), in semitones or scale degrees; saved in the record's TSP_CHOFS */
 #ifndef TESS_CH_CARDS
