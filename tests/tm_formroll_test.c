@@ -54,7 +54,7 @@ int main(void)
         tessera.fc_form = 0; tessera.et_amount = 0;
         frame();
         hold(B_OCTUP);
-        CHECK(pop.on == POP_SHEET && str_eq(pop.title, "Chain") && pop.n == 1u && str_eq(pop.rows[0].label, "Dub form"),
+        CHECK(pop.on == POP_SHEET && str_eq(pop.title, "Chain") && pop.n == 6u && str_eq(pop.rows[0].label, "Form"),
               "CHAIN, OCT+ held: its sheet, Dub form");
         turn(EN_K1 + 1, 1);
         turn(EN_K1 + 1, 1);

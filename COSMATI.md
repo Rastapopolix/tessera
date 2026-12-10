@@ -485,6 +485,10 @@ opens such a project and plays it without them.
   it, and **BUBBLE**, an organ bubble on every 16th but the beat's. At 8 steps a bar both play OFFBEAT.
 - **FOLLOW RHYTHM KICK** (TWEAK): the track plays only on the steps where an ATLAS source's kick played, so a bass locks
   to the kick drum.
+- **The genre tools** (as in [Tessera MIDI](MIDI.md#genre-tools)): CHAIN's PHRASE goes to 32 and 64 bars; the grid head's
+  menu and CHAIN's sheet have the genre FORMs (TECHNO, HOUSE, DUB TECHNO, DNB, BREAKS, GARAGE, ELECTRO, HIP-HOP) and the
+  sheet their feel (tempo, GROOVE, SWING, ATLAS bank, MOVES style); BUILD into a section (a roll, the BUILD mod source, the
+  kick or bass cut on its last bar); FOLLOW RHYTHM NOKICK and AFTER; and the KICK mod source, a pump from the ATLAS kicks.
 - **Part mutes per FORM letter:** right-click an ATLAS or drum track's cell in the ENTRIES grid for AUTO and each part
   (KICK, SNARE, HAT, PART 4, or a drum track's eight lanes), "(OUT)" when out there. A click takes a part out of that
   letter or back in: kick and snare out in B leaves the hat alone.
@@ -517,8 +521,10 @@ These came over from Tessera MIDI, the FM-1's sequencer-only firmware, and work 
 - **ROLL:** hold **GLO + F5** (1/16) or **GLO + G5** (1/32) and the selected track's last step repeats until you let
   go; the track plays on underneath and comes back in place.
 - **KEY TRNS** (SETUP > KEY TRNS): a keyboard on the IN channel transposes every track's sequenced notes but the drums
-  and ATLAS by its distance from C4, until the next; its notes play nothing. NOW turns it by hand. Saved with the
-  project.
+  and ATLAS by its distance from C4, until the next; its notes play nothing. NOW turns it by hand. **RUN** (KNOB 3)
+  **HELD**: those tracks play only while you hold a key on IN, as a keyboard-run sequencer; they keep their place in
+  time while silent, so they come back on the beat, and letting go of the last key ends their notes. The drums play
+  on. Saved with the project.
 - **CHORD START and RHYTHM** (a CHORD track's GEN sheet): how many chords into the progression the loop begins, and the
   chords' lengths (EVEN, 2-1-1, 1-1-2, 3-1, PUSH a beat early).
 - **CONSTELLATION PLANET** (its GEN sheet): one sky in four has a planet coming round; caught, it plays a four-note figure.

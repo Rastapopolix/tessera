@@ -336,7 +336,7 @@ static void ui_leds(void)
                                                          * held on a drum track, its parts out) */
         for (k = 0; k < 27u; k++)
             if (!key_black(k) && (mv_parts_on() ? entries_part_out(mv_let % 3u, song.sel, key_place(k))
-                                                : key_place(k) < fc_bars() && entries_bar_out(mv_let % 3u, song.sel, key_place(k))))
+                                                : key_place(k) < entries_moves_bars() && entries_bar_out(mv_let % 3u, song.sel, key_place(k))))
                 c |= 1u << k;
 #endif
 #if TESS_DLANES
@@ -2372,7 +2372,7 @@ static void mv_keys(uint32_t pressed)
             ui.force = 1;
             continue;
         }
-        if (!(pressed >> k & 1u) || key_black(k) || n >= fc_bars()) continue;
+        if (!(pressed >> k & 1u) || key_black(k) || n >= entries_moves_bars()) continue;
         m[0] = 'T', m[1] = (char)('1' + tr % 9u), m[2] = ' ', m[3] = (char)('A' + mv_let % 3u), m[4] = ' ';
         str_cpy(m + 5, "BAR ", sizeof m - 5);
         fmt_int(m + 9, (int32_t)n + 1);

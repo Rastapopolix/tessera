@@ -58,6 +58,7 @@ class GuiMac : public Gui
         panel.set_shell(l->shell());
         panel.set_keys(l->keys_on());
         panel.set_hover_help(l->hover_help_on());
+        panel.set_knob_speed(l->knob_speed());
         panel.set_inks(l->inks());
         panel.set_tracks(l->tracks());
         panel.set_version(tess_version());

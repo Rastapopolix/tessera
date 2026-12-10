@@ -1196,7 +1196,11 @@ static void draw_columns_(void)
         fmt_int(w1, fc_bars());
         if (n && song.playing) w3[0] = (char)('A' + sq[ps] % 3u), w3[1] = 0;
         draw_column(0, "FORM", tessera_form_name(tessera.fc_form), "", VAL(0u), (int32_t)tessera.fc_form * 1000 / 6, ICON_AUTO);
+#if TESS_PHRASE_LONG
+        draw_column(1, "PHRASE", w1, "bar", n ? VAL(1u) : T_DIM, (int32_t)tessera.fc_phrase * 250, ICON_AUTO);
+#else
         draw_column(1, "PHRASE", w1, "bar", n ? VAL(1u) : T_DIM, (int32_t)tessera.fc_phrase * 500, ICON_AUTO);
+#endif
         col_pct(2, PID_NONE, "WANDER", tessera.fc_wander, n != 0u);
         draw_column(3, "NOW", w3, "", T_DIM, -1, ICON_NONE);
         return;

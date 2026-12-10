@@ -219,6 +219,35 @@ static int midi_play(track_t *t, uint32_t ch, uint32_t note, uint32_t vel)
     return 1;
 }
 
+#if TESS_OXI
+/* KEY TRNS's RUN (G_KRUN): the keys held on IN, a bit each. HELD and none held while playing: a note of a track KEY TRNS
+ * moves (not the drums, not ATLAS) does not start (voice.c trk_note_on), unless it is a key held live on the track;
+ * the sequencer runs on underneath, so the tracks come back on their beat. The last key up ends what they sound */
+static uint32_t krun_keys[4];
+static int krun_moves(const track_t *t, uint32_t tr)
+{
+    return tr < TESSERA_TRACKS && !drum_track(t) && tessera.mode[tr] != TESS_ENG_GRIDS;
+}
+static int krun_shut(const track_t *t, uint32_t note)
+{
+    uint32_t tr = trk_index(t);
+    if (!song.g[G_KRUN] || !song.playing || !song.g[G_KTRNIN] || (krun_keys[0] | krun_keys[1] | krun_keys[2] | krun_keys[3]))
+        return 0;
+    if (tr >= NTRK || !krun_moves(t, tr)) return 0;
+    return !(live_held[tr][(note & 127u) >> 5] & (1u << (note & 31u)));
+}
+static void krun_key(uint32_t note, uint32_t vel)
+{
+    uint32_t k, any;
+    note &= 127u;
+    if (vel) { krun_keys[note >> 5] |= 1u << (note & 31u); return; }
+    krun_keys[note >> 5] &= ~(1u << (note & 31u));
+    any = krun_keys[0] | krun_keys[1] | krun_keys[2] | krun_keys[3];
+    if (any || !song.g[G_KRUN]) return;
+    for (k = 0; k < TESSERA_TRACKS && k < NTRK; k++)   /* (the last key up: their notes end, as a gate closing) */
+        if (krun_moves(&trk[k], k)) panic_req |= (uint8_t)(1u << k);
+}
+#endif
 static void midi_note_event(uint32_t ch, uint32_t note, uint32_t vel)
 {
     midi_channel_t *c = midi_channel(ch);
@@ -227,6 +256,7 @@ static void midi_note_event(uint32_t ch, uint32_t note, uint32_t vel)
     if (song.g[G_KTRNIN] && ch + 1u == (uint32_t)song.g[G_KTRNIN] && !id) {   /* KEY TRNS: the note transposes, plays
                                                          * nothing (a note held from before still ends below) */
         if (vel) song.g[G_KTRN] = (int16_t)clamp((int32_t)note - 60, -24, 24);
+        krun_key(note, vel);                           /* (RUN HELD: the keys held) */
         return;
     }
 #endif

@@ -132,10 +132,16 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
                                                        * build; only when one is set. Older firmware skips it: each
                                                        * track plays its own kit */
 #endif
+#if TESS_GENRE
+       TSP_GENRE = 85,                                /* the genre tools: BUILD's INTO, BARS, ROLL, CUT, CHAIN's PHRASE
+                                                       * (TSP_CHAIN holds 16 for 32 and 64), then each track's
+                                                       * FOLLOW RHYTHM past KICK (0, 1 NOKICK, 2 AFTER); only when one is
+                                                       * set. Older firmware skips it: no BUILD, those tracks OWN */
+#endif
 #if TESS_ARP_X
        TSP_ARPIV = 87,                                /* the arp's INTERVAL (tessera.ar_iv), a byte a track, 8 tracks' in
                                                        * every build; only when one is set. Older firmware skips it:
-                                                       * octaves (85, 86: claimed, BUILD and STAGES) */
+                                                       * octaves (86: claimed, STAGES) */
 #endif
        TSP_PARTS };   /* (TSP_SUB: each track's SHAPE; none: EVEN;
                                               * TSP_MIDI: each track's MIDI OUT channel; none: AUTO; TSP_KEY: KEY LINK; none: OWN;
@@ -241,8 +247,12 @@ _Static_assert(TSP_ORACLE == 21 && TSP_ENERGY == 22 && TSP_DEV == 23 && TSP_TRAN
                TSP_SECPC == 48 && TSP_CHMOVE == 49,
                "the parts' numbers are stored: never renumbered");
 #if GEN_CS_PLANET
-_Static_assert(TSP_CSPLN == 82 && TSP_PARTS == (TESS_ARP_X ? 88 : TESS_KIT_FROM ? 85 : 83 + TESSERA_MIDI_ONLY) && TESSERA_TRACKS <= 8u, "the parts' numbers are stored: never renumbered (the highest last)");
+_Static_assert(TSP_CSPLN == 82 && TSP_PARTS == (TESS_ARP_X ? 88 : TESS_GENRE ? 86 : TESS_KIT_FROM ? 85 : 83 + TESSERA_MIDI_ONLY) && TESSERA_TRACKS <= 8u, "the parts' numbers are stored: never renumbered (the highest last)");
 #define TSP_CSPLN_LEN 8u                                /* (8 tracks' in every build: the plugin's and the Daisy's cross-load) */
+#endif
+#if TESS_GENRE
+_Static_assert(TSP_GENRE == 85 && TESSERA_TRACKS == 8u, "the parts' numbers are stored: never renumbered (the highest last)");
+#define TSP_GENRE_LEN (5u + 8u)
 #endif
 #if TESS_KIT_FROM
 _Static_assert(TSP_KFROM == 84 && !TESSERA_MIDI_ONLY && TESSERA_TRACKS <= 8u, "the parts' numbers are stored: never renumbered (the highest last)");
@@ -265,7 +275,7 @@ _Static_assert(TSP_EPART == 75 && sizeof tessera.et_parts == 3u * TESSERA_TRACKS
                "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_DUBX == 76, "the parts' numbers are stored: never renumbered");
 #if TESS_CH_RHY
-_Static_assert(TSP_CHRD == 79 && TSP_PARTS == (TESS_ARP_X ? 88 : TESS_KIT_FROM ? 85 : GEN_CS_PLANET ? 83 + TESSERA_MIDI_ONLY : 80), "the parts' numbers are stored: never renumbered (the highest last)");
+_Static_assert(TSP_CHRD == 79 && TSP_PARTS == (TESS_ARP_X ? 88 : TESS_GENRE ? 86 : TESS_KIT_FROM ? 85 : GEN_CS_PLANET ? 83 + TESSERA_MIDI_ONLY : 80), "the parts' numbers are stored: never renumbered (the highest last)");
 #endif
 _Static_assert(TSP_EBARS == 77 && sizeof tessera.et_bars == 2u * 3u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 #endif
@@ -297,7 +307,7 @@ _Static_assert(TESS_CH_NOTES, "Tessera MIDI's voices: CHORD's notes");
 _Static_assert(TSP_CROW == 66 && sizeof tessera.crow == 24u, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_CROWII == 80 && sizeof tessera.ii == 12u, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_CRTUNE == 81 && sizeof tessera.crt == 4u * TESS_CR_OUTS, "the parts' numbers are stored: never renumbered");
-_Static_assert(TSP_PCSEQ == 83 && TSP_PARTS == (TESS_ARP_X ? 88 : 84) && GEN_CS_PLANET, "the parts' numbers are stored: never renumbered (the highest last)");
+_Static_assert(TSP_PCSEQ == 83 && TSP_PARTS == (TESS_ARP_X ? 88 : TESS_GENRE ? 86 : 84) && GEN_CS_PLANET, "the parts' numbers are stored: never renumbered (the highest last)");
 _Static_assert(sizeof tessera.pcs == (2u + TESS_PCS_N) * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_DXTRA == 67 && sizeof tessera.dx == 3u * TESS_DX_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_SCENE == 68 && sizeof tessera.sc == 4u * TESS_SC_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
@@ -809,7 +819,12 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
         tsp_end(&w);
         tsp_begin(&w, TSP_CHAIN, 1);                   /* (form chaining: the project's, then each track's) */
         tsp_byte(&w, tessera.fc_form);
+#if TESS_PHRASE_LONG
+        tsp_byte(&w, tessera.fc_phrase > 2u ? 2u : tessera.fc_phrase);   /* (32, 64: 16 here, for the firmware that
+                                                       * knows no more; TSP_GENRE keeps it) */
+#else
         tsp_byte(&w, tessera.fc_phrase);
+#endif
         tsp_byte(&w, tessera.fc_wander);
         tsp_bytes(&w, tessera.fc_rep, 4);
         tsp_bytes(&w, tessera.fc_follow, PROJ_NTRK);
@@ -1251,6 +1266,21 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
                 break;
             }
 #endif
+#if TESS_GENRE
+        {                                               /* (the genre tools: only when one is set) */
+            uint32_t any = tessera.bd_into | (tessera.fc_phrase > 2u);
+            for (t = 0; t < TESSERA_TRACKS; t++) any |= tessera.follow_rhy[t] > TESS_FR_KICK;
+            if (any) {
+                tsp_begin(&w, TSP_GENRE, 1);
+                tsp_byte(&w, tessera.bd_into), tsp_byte(&w, tessera.bd_bars);
+                tsp_byte(&w, tessera.bd_roll), tsp_byte(&w, tessera.bd_cut);
+                tsp_byte(&w, tessera.fc_phrase);
+                for (t = 0; t < TESSERA_TRACKS; t++)
+                    tsp_byte(&w, tessera.follow_rhy[t] > TESS_FR_KICK ? tessera.follow_rhy[t] - TESS_FR_KICK : 0u);
+                tsp_end(&w);
+            }
+        }
+#endif
 #if TESS_KIT_FROM
         for (t = 0; t < TESSERA_TRACKS; t++)           /* (KIT FROM: only when one track has one) */
             if (tessera.kit_from[t]) {
@@ -1452,7 +1482,10 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_CSPLN, 1u, 0, TSP_CSPLN_LEN, TSP_CSPLN_LEN},
 #endif
 #if TESS_KIT_FROM
-    {TSP_KFROM, 8u, 0, TSP_KFROM_LEN, TSP_KFROM_LEN},   /* (T1..T8 at most; a track past this build's: OWN) */
+    {TSP_KFROM, 8u, 0, TSP_KFROM_LEN, TSP_KFROM_LEN},
+#endif
+#if TESS_GENRE
+    {TSP_GENRE, 255u, 2u, 5u, TSP_GENRE_LEN},   /* (BUILD's four and PHRASE clamped as read; FOLLOW 0..2) */   /* (T1..T8 at most; a track past this build's: OWN) */
 #endif
 #if TESS_ARP_X
     {TSP_ARPIV, 11u, 0, TSP_ARPIV_LEN, TSP_ARPIV_LEN},   /* (OCT, or 1..11 semitones) */
@@ -2164,6 +2197,19 @@ static void tsp_restore(const uint8_t *raw)
         for (t = 0; t < TESSERA_TRACKS; t++)
             if (raw[tsp_seen.at[TSP_FKICK] + t]) tessera.follow_rhy[t] = TESS_FR_KICK;
 #endif
+#if TESS_GENRE
+    {                                                   /* (the genre tools; none saved: BUILD OFF over 4 bars, FOLLOW as
+                                                        * read) */
+        const uint8_t *g = tsp_seen.at[TSP_GENRE] ? raw + tsp_seen.at[TSP_GENRE] : 0;
+        tessera.bd_into = (uint8_t)(g && g[0] <= TESS_BD_INTOS ? g[0] : 0u);
+        tessera.bd_bars = (uint8_t)(g && g[1] < TESS_BD_NBARS ? g[1] : TESS_BD_BARS0);
+        tessera.bd_roll = (uint8_t)(g && g[2] <= TESSERA_TRACKS ? g[2] : 0u);
+        tessera.bd_cut = (uint8_t)(g && g[3] < TESS_BD_CUTS ? g[3] : 0u);
+        if (g && g[4] > 2u && g[4] < TESS_FC_PHRASES) tessera.fc_phrase = g[4];   /* (32, 64 bars over TSP_CHAIN's 16) */
+        for (t = 0; g && t < TESSERA_TRACKS; t++)
+            if (g[5u + t]) tessera.follow_rhy[t] = (uint8_t)(TESS_FR_KICK + g[5u + t]);
+    }
+#endif
 }
 
 /* a record's length as its header gives it (0: not a TSP1 record or one longer than TSP_MAX) */
@@ -2244,6 +2290,9 @@ static uint32_t xt_cord_out(const uint8_t *c)
 #endif
 #if TESS_SIDE
     if (c[0] == CS_SIDE) return 1;                      /* (SIDE: the FM-1 has no audio input) */
+#endif
+#if TESS_KICK_SRC
+    if (c[0] == CS_KICK || c[0] == CS_BUILD) return 1;  /* (KICK, BUILD: codes the FM-1 doesn't know) */
 #endif
     return (c[1] & 0x3Fu) >= PROJ_NTRK || c[3] >= PROJ_NTRK;
 }

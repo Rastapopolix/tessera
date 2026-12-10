@@ -699,10 +699,12 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
     }
     if (z && (action == TESS_ZA_CLICK || action == TESS_ZA_DOUBLE) && help_unpin())
         return;                                       /* a pinned help card: any click closes it, and does no more */
-    if (z && action == TESS_ZA_DOUBLE && z->kind == TESS_ZONE_CELL && z->group == UZ_G_PIC && z->role == EN_K2 &&
-        !ui.home && cur_page()->graph == GR_BROWSE) {
+    if (z && action == TESS_ZA_DOUBLE && z->role == EN_K2 && !ui.home &&
+        ((z->kind == TESS_ZONE_CELL && z->group == UZ_G_PIC && cur_page()->graph == GR_BROWSE) ||
+         (cur_page()->graph == GR_SCALE_PICKER && (z->group == UZ_G_PIC || z->group == UZ_G_SIDES)))) {
         zq_key(B_OCTUP);                              /* the browser: a sound double-clicked (its first click went there;
-                                                       * its zone moved with it): kept, OK */
+                                                       * its zone moved with it): kept, OK. SCALES: a scale, the same
+                                                       * (anywhere in its column: never its knob's default) */
         return;
     }
     if (action == TESS_ZA_DROP) {                     /* (a drag let go: wherever the screen is now) */
@@ -768,7 +770,8 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
         return;
     }
     if (action == TESS_ZA_WHEEL && (z->kind == TESS_ZONE_SCROLL || z->group == UZ_G_SIDES ||
-                                    (z->group == UZ_G_PIC && !ui.home && cur_page()->graph == GR_BROWSE))) {
+                                    (z->group == UZ_G_PIC && !ui.home && (cur_page()->graph == GR_BROWSE ||
+                                                                             cur_page()->graph == GR_SCALE_PICKER)))) {
         action = TESS_ZA_TURN;                        /* (a text, the browser's and SCALES' two lists: wheel up, up */
         n = -n;                                       /* them, as every list) */
     } else if (action == TESS_ZA_WHEEL) {             /* (anything else: as a turn; a marker: up-down) */

@@ -8,9 +8,9 @@
 import { imports } from "./wasi.js";
 
 const W = {   // wire.h
-  INPUT: 1, OPEN: 12, DEMO: 16, NEW: 17, SESSION_LOAD: 18, SLOTS_LOAD: 19, MIDI_CLIP: 20,
+  INPUT: 1, OPEN: 12, DEMO: 16, NEW: 17, SESSION_LOAD: 18, SLOTS_LOAD: 19, MIDI_CLIP: 20, GROUND: 21, FM1_IN: 22,
   R_VIEW: 100, TO_PAGE: 200, P_FILE: 200, P_STORE: 201, P_MIDI: 202, P_PICK_OPEN: 203, P_URL: 204, P_SETTING: 205,
-  P_DEMOS: 206, P_MIDI_CLIP: 207,
+  P_DEMOS: 206, P_MIDI_CLIP: 207, P_FM1: 208,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -114,6 +114,7 @@ async function page(m) {
       try { localStorage.setItem(SETTING + name, v); } catch (e) { /* (private mode: not kept) */ }
       break;
     }
+    case W.P_FM1: if (r.u32()) fm1On(); else fm1Off(); break;
     case W.P_MIDI_CLIP: {   // (the clip's name: the project's and the time here)
       const d = new Date(), z = (n) => String(n).padStart(2, "0");
       toCore(msg(W.MIDI_CLIP, `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`));
@@ -194,6 +195,7 @@ async function midiStart() {
 }
 function midiIn(e) {
   const d = e.data;
+  if (fm1Want && RE_FM1_PORT.test(e.target.name || "")) return;   // (an FM-1 on USB: its link's, not a keyboard's)
   if (!node || !d.length || d[0] >= 0xF0) return;   // (channel messages; the clock is the page's own)
   node.port.postMessage({ type: "midi", data: [d[0], d[1] ?? 0, d[2] ?? 0] });
 }
@@ -206,6 +208,90 @@ function midiOut(r, n) {
     midiOutPort.send(len === 2 ? [st, (p >>> 16) & 127] : [st, (p >>> 16) & 127, (p >>> 24) & 127]);
   }
 }
+
+// ---- an FM-1 on USB plays Cosmati (FM-1 USB in TESSERA's menu), as it plays the web simulator (web/sim/index.html) and
+// the plugin (platform/plugin/fm1_link.h): its port found by name, asked with PANEL (editor SysEx 75,
+// web/EDITOR_PROTOCOL.md) every second; while it answers, its buttons (CC 80..93), keys (notes 0..26), knobs (CC 20..26,
+// sign bit) and MASTER (CC 27) on channel 16 go to the core (FM1_IN). Tessera 3.5.1 or later on the FM-1; its menu's
+// SIM CONTROL makes it play only this. Needs Web MIDI with SysEx (Chrome, Edge, Firefox; not Safari)
+const FM1_PANEL = 75, RE_FM1_PORT = /tessera|melodee|felucca|(^|[^a-z0-9])fm-?1($|[^a-z0-9])/i;
+const FM1 = { OFF: 0, LOOKING: 1, DENIED: 2, OLD: 3, LIVE: 4 };
+let fm1Want = false, fm1Access = null, fm1Timer = 0, fm1Port = null, fm1Asked = 0;
+const fm1 = { buttons: 0, keys: 0, enc: new Int32Array(7), master: -1 };
+const fm1Say = (st) => { if (gui) gui.gui_fm1(st); };
+const fm1Ports = (m) => [...m.values()].filter((p) => p.state !== "disconnected" && RE_FM1_PORT.test(p.name || ""));
+function fm1Send() {
+  const b = new Uint8Array(1 + 4 * 10), dv = new DataView(b.buffer);
+  b[0] = W.FM1_IN;
+  dv.setUint32(1, fm1.buttons >>> 0, true);
+  dv.setUint32(5, fm1.keys >>> 0, true);
+  for (let r = 0; r < 7; r++) dv.setInt32(9 + 4 * r, fm1.enc[r], true);
+  dv.setInt32(37, fm1.master, true);
+  fm1.enc.fill(0);
+  fm1.master = -1;
+  toCore(b);
+}
+function fm1Release() { if (fm1.buttons || fm1.keys) { fm1.buttons = fm1.keys = 0; fm1Send(); } }
+function fm1Message(input, d) {
+  if (d[0] === 0xF0) {   // PANEL's answer: F0 7D 46 4C 4B 01 F7
+    if (d.length >= 7 && d[1] === 0x7D && d[2] === 0x46 && d[3] === 0x4C && d[4] === FM1_PANEL && d[5] === 1) {
+      if (!fm1Port) { fm1Release(); fm1Port = input; }
+      if (input !== fm1Port) return;   // (a second copy of the same FM-1, or another one)
+      fm1Asked = 0;
+      fm1Say(FM1.LIVE);
+    }
+    return;
+  }
+  if (input !== fm1Port || d.length < 3 || (d[0] & 15) !== 15) return;
+  const type = d[0] & 0xF0, a = d[1], v = d[2];
+  if (type === 0xB0 && a >= 80 && a < 94) fm1.buttons = v ? fm1.buttons | 1 << (a - 80) : fm1.buttons & ~(1 << (a - 80));
+  else if (type === 0xB0 && a === 27) fm1.master = Math.round((v * 1023 + 63) / 127);
+  else if (type === 0xB0 && a >= 20 && a < 27) fm1.enc[a - 20] += v < 64 ? v : 64 - v;
+  else if ((type === 0x90 || type === 0x80) && a < 27) fm1.keys = type === 0x90 && v ? fm1.keys | 1 << a : fm1.keys & ~(1 << a);
+  else return;
+  fm1Send();
+}
+function fm1Tick() {   // every second: ask each FM-1 port
+  if (!fm1Access) return;
+  const outs = fm1Ports(fm1Access.outputs);
+  if (fm1Port && (fm1Port.state === "disconnected" || ++fm1Asked > 3)) { fm1Port = null; fm1Release(); }
+  if (!fm1Port) fm1Say(outs.length && fm1Asked > 3 ? FM1.OLD : FM1.LOOKING);
+  if (!fm1Port && outs.length) fm1Asked++;
+  for (const o of outs) try { o.send([0xF0, 0x7D, 0x46, 0x4C, FM1_PANEL, 1, 0xF7]); } catch (e) { /* */ }
+}
+function fm1Bind() {
+  for (const input of fm1Ports(fm1Access.inputs))
+    if (!input.fm1Bound) { input.fm1Bound = true; input.addEventListener("midimessage", (e) => { if (fm1Access) fm1Message(input, e.data); }); }
+}
+async function fm1On() {   // (the menu's FM-1 USB keeps the setting: P_SETTING "fm1")
+  fm1Want = true;
+  if (fm1Access) return;
+  fm1Say(FM1.LOOKING);
+  if (!navigator.requestMIDIAccess) { fm1Say(FM1.DENIED); return; }
+  try {
+    const access = await navigator.requestMIDIAccess({ sysex: true });
+    if (!fm1Want || fm1Access) return;
+    fm1Access = access;
+    access.addEventListener("statechange", fm1Bind);
+    fm1Bind();
+    fm1Asked = 0;
+    fm1Tick();
+    fm1Timer = setInterval(fm1Tick, 1000);
+  } catch (e) {
+    fm1Say(FM1.DENIED);   // (no permission, or a browser without SysEx)
+  }
+}
+function fm1Off() {
+  fm1Want = false;
+  clearInterval(fm1Timer);
+  if (fm1Access) for (const o of fm1Ports(fm1Access.outputs)) try { o.send([0xF0, 0x7D, 0x46, 0x4C, FM1_PANEL, 0, 0xF7]); } catch (e) { /* */ }
+  fm1Access = null;
+  fm1Port = null;
+  fm1Release();
+  fm1Say(FM1.OFF);
+}
+window.addEventListener("pagehide", () => { if (fm1Access) fm1Off(); });
+
 $("midiin").addEventListener("click", midiStart);
 $("midiout").addEventListener("change", (e) => {
   midiOutPort = e.target.value && midi ? midi.outputs.get(e.target.value) : null;
@@ -220,7 +306,7 @@ function fit() {
   const pw = gui.gui_panel_w(), ph = gui.gui_panel_h(), dpr = window.devicePixelRatio || 1;
   const bar = $("bar").offsetHeight, aw = window.innerWidth, ah = window.innerHeight - bar;
   const css = Math.min(aw / pw, ah / ph);
-  pct = Math.max(75, Math.min(200, Math.floor(css * dpr * 100)));
+  pct = Math.max(50, Math.min(200, Math.floor(css * dpr * 100)));   // (gui_draw: 50 % at least)
   const k = css * dpr > 2 ? css : pct / 100 / dpr;   // (CSS pixels a panel pixel: one canvas pixel a device pixel
   canvas.style.width = `${Math.floor(pw * pct / 100) / (pct / 100) * k}px`;   // up to 200 %; under 75 % the page
   canvas.style.height = `${Math.floor(ph * pct / 100) / (pct / 100) * k}px`;  // scrolls)
@@ -246,7 +332,7 @@ function frame(t) {
   lastDraw = t;
   const pw = gui.gui_panel_w();
   gui.gui_draw(pct);
-  if (gui.gui_panel_w() !== pw) { fit(); showMode(); }   // (MODE changed: FM-1, WIDE, TALL)
+  if (gui.gui_panel_w() !== pw) { fit(); showMode(); }   // (MODE changed: FM-1, WIDE, TALL; KEYBED: the output's size)
   const w = gui.gui_out_w(), h = gui.gui_out_h();
   if (w !== lastW || h !== lastH) { canvas.width = lastW = w; canvas.height = lastH = h; fit(); }
   const px = new Uint8ClampedArray(gui.memory.buffer, gui.gui_pixels(), w * h * 4);
@@ -354,6 +440,7 @@ async function loadGui() {
   }
   ex.gui_init();
   guiFlush();
+  try { if (localStorage.getItem(SETTING + "fm1") === "1") fm1On(); } catch (e) { /* */ }
   fit();
   showMode();
   requestAnimationFrame(frame);

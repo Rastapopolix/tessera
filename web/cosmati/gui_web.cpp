@@ -55,14 +55,34 @@ std::string setting_get(const char *name)
 
 void tracks_want();
 
-/* a shell picked (TESSERA's menu): its ink, kept */
+/* a shell picked (TESSERA's menu, the sun / moon): as the plugin's Tessera::shell_picked, NIGHT <-> DAY keeps the ink
+ * and turns the screen's ground (DAY: LIGHT, NIGHT: DARK); any other change takes the new shell's ink. Kept */
+enum { FM1_OFF, FM1_LOOKING, FM1_DENIED, FM1_OLD, FM1_LIVE };   // (FM-1 USB as the page has it: gui_fm1)
+int fm1_state = FM1_OFF;
+int shell_was = -1;   // (the shell before a pick: the panel shows a picked shell at once)
 void set_shell(int sh)
 {
+    const int day = Panel::shell_count() - 1;
+    const int was = shell_was;
+    shell_was = sh;
+    const bool skin = Panel::shell_native(was) && Panel::shell_native(sh), ground = sh == day || was == day;
     panel->set_shell(sh);
-    send(wire::Out(wire::INK_NAME).str(Panel::shell_ink(sh)));
+    if (!skin)
+    {
+        send(wire::Out(wire::INK_NAME).str(Panel::shell_ink(sh)));
+        setting("ink", "");
+    }
+    if (ground) send(wire::Out(wire::GROUND).i32(sh == day ? 1 : 0));
     setting("shell", Panel::shell_id(sh));
-    setting("ink", "");
     tracks_want();
+}
+
+/* KEYBED (TESSERA's menu): FULL or SHORT, the panel shorter with it; kept */
+void set_keybed(bool sh)
+{
+    Panel::keys_short = sh;
+    panel->relayout();
+    setting("keys_short", sh ? "1" : "0");
 }
 
 /* MODE (TESSERA's menu or the page's MODE): FM-1, WIDE or TALL, kept. Only TESSERA's own shells are EXPANDED, so WIDE
@@ -116,8 +136,16 @@ void asks()
     case Panel::FILE_MIDI_DRAG: send(Out(P_MIDI_CLIP)); break;   // (the page adds the time: MIDI_CLIP)
     default: panel->note("SAMPLES: NOT IN THE WEB VERSION YET"); (void)req; break;
     }
-    if (panel->take_fm1_request() >= 0) panel->note("FM-1 USB: USE THE APP OR THE PLUGIN");
-    panel->set_fm1(false, false, false, "");
+    if (int f = panel->take_fm1_request(); f >= 0)   // FM-1 USB: the page's link (Web MIDI with SysEx)
+    {
+        fm1_state = f == 1 ? FM1_LOOKING : FM1_OFF;
+        send(Out(P_FM1).i32(f == 1 ? 1 : 0));
+        setting("fm1", f == 1 ? "1" : "0");
+    }
+    {
+        static const char *const SAID[] = {"OFF", "NO FM-1 FOUND", "NO MIDI ACCESS", "UPDATE THE FM-1", "FM-1 CONNECTED"};
+        panel->set_fm1(fm1_state != FM1_OFF, true, fm1_state == FM1_LIVE, SAID[fm1_state]);
+    }
     // a word value's list, a card (J11, J12, samples 1c): asked for, answered by R_WORDS, R_PROPS, R_PAD
     tess_zone_t z;
     if (panel->take_drop_request(z)) send(Out(WORDS).pod(z));
@@ -164,6 +192,8 @@ void asks()
     if (t.what != Panel::TR_NONE) send(Out(TRACK).i32(t.what).i32(t.track));
     // MODE and SIZE: the mode kept; the size is the page's (it fits the browser's window)
     if (int m = panel->take_mode_request(); m >= 0) set_mode(m);
+    if (int k = panel->take_knob_request(); k >= 0) setting("knob_speed", std::to_string(k));
+    if (int kb = panel->take_keybed_request(); kb >= 0) set_keybed(kb == 1);
     if (panel->take_size_request() > 0) panel->note("THE SIZE FOLLOWS THE BROWSER'S WINDOW");
     panel->set_size_pct(pct);
     tracks_want();
@@ -288,6 +318,11 @@ EXPORT void gui_init()
     panel->set_shell(sh >= 0 && Panel::shell_native(sh) ? sh : 0);
     panel->set_keys(setting_get("keys") != "0");
     panel->set_hover_help(setting_get("hover_help") == "1");
+    {
+        std::string k = setting_get("knob_speed");
+        panel->set_knob_speed(k.empty() ? Panel::KNOB_MID : k[0] - '0');
+    }
+    Panel::keys_short = setting_get("keys_short") == "1";
     panel->set_version("web");
     panel->set_standalone(true);
     panel->set_web(true);
@@ -301,6 +336,8 @@ EXPORT void gui_init()
     o.str(Panel::shell_ink(panel->shell()));
     send(o);
     if (!setting_get("ink").empty()) send(wire::Out(wire::INK_NAME).str(setting_get("ink")));
+    send(wire::Out(wire::GROUND).i32(panel->day() ? 1 : 0));   // (DAY's ground LIGHT, NIGHT's DARK)
+    shell_was = panel->shell();
     tracks_want();
 }
 
@@ -310,6 +347,9 @@ EXPORT int gui_mode(int m)
     if (m >= Panel::MODE_FM1 && m <= Panel::MODE_TALL) set_mode(m);
     return panel->expanded() ? panel->mode_now() : (int)Panel::MODE_FM1;
 }
+
+/* FM-1 USB, as the page's link goes: FM1_OFF .. FM1_LIVE */
+EXPORT void gui_fm1(int st) { fm1_state = st >= FM1_OFF && st <= FM1_LIVE ? st : FM1_OFF; }
 
 /* the panel's size at 1:1 (FM-1, WIDE or TALL), for the page to fit the canvas */
 EXPORT int gui_panel_w() { return panel->width(); }
@@ -368,9 +408,10 @@ EXPORT void gui_blur() { changed |= panel->release_keys(); }
 
 /* a tick (~30 a second, or each animation frame): the asks handed on, the window drawn at pct % into gui_pixels
  * (gui_out_w x gui_out_h, RGBA bytes, as a canvas's ImageData) */
+const int WEB_PCT_MIN = 50;
 EXPORT void gui_draw(int p)
 {
-    pct = Panel::size_fit(p, panel->expanded());
+    pct = std::max(WEB_PCT_MIN, std::min(p, Panel::size_fit(p, panel->expanded())));   // (a small window: down to 50 %)
     asks();
     const int pw = panel->width(), ph = panel->height();
     out_w = pw * pct / 100, out_h = ph * pct / 100;

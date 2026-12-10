@@ -140,6 +140,13 @@ struct GuiLink
     /* HOVER HELP (TESSERA's menu), remembered as KEYS is: off unless turned on */
     virtual bool hover_help_on() { return projfile::setting_get("hover_help") == "1"; }
     virtual void hover_help_set(bool on) { projfile::setting_put("hover_help", on ? "1" : "0"); }
+    /* KNOBS (TESSERA's menu): Panel::KNOB_SLOW .. KNOB_FAST, remembered for every window (none: MID) */
+    virtual int knob_speed()
+    {
+        std::string k = projfile::setting_get("knob_speed");
+        return k.empty() ? Panel::KNOB_MID : k[0] - '0';
+    }
+    virtual void knob_speed_set(int s) { projfile::setting_put("knob_speed", std::to_string(s)); }
     /* OUTPUTS (TESSERA's menu): the track ports mono or stereo, the setting (the next instance's) and this instance's */
     virtual bool outs_mono() { return false; }
     virtual bool outs_live_mono() { return false; }
@@ -172,6 +179,9 @@ inline void gui_size_tick(Panel &panel, GuiLink *link)
     if (pct > 0)
         link->size_pick(pct);
     panel.set_size_pct(link->size_pct());
+    int k = panel.take_knob_request();   // (KNOBS: remembered; each window takes it as it opens)
+    if (k >= 0)
+        link->knob_speed_set(k);
 }
 
 /* each window's tick: LISTEN and SPLIT in the menu (a step asked for handed on, the channel and SPLIT shown) */

@@ -67,6 +67,28 @@ enum { TESS_AN_REPLY, TESS_AN_BEND, TESS_AN_MODES };   /* TX_AN_MODE: REPLY wait
                                                        * (the old, default behaviour); BEND repeats each note TIME steps
                                                        * later as it is played, a delay that drifts and breaks */
 #define TESS_AN_TIME_MAX 16u                        /* TX_AN_TIME: BEND's repeat time, 1..16 steps */
+/* CHAIN PHRASE 32 and 64 bars (an 8-track build's: form_chain.c FC_PHRASE_BARS); a project with one read by the FM-1
+ * or older firmware plays 8-bar phrases there (fc_bars) */
+#ifndef TESS_PHRASE_LONG
+#if defined(CORE_TRACKS) && CORE_TRACKS > 4
+#define TESS_PHRASE_LONG 1
+#else
+#define TESS_PHRASE_LONG 0
+#endif
+#endif
+#define TESS_FC_PHRASES (TESS_PHRASE_LONG ? 5u : 3u)   /* PHRASE's values: 4, 8, 16 (, 32, 64) bars */
+/* the genre tools (an 8-track build's: Tessera MIDI, Cosmati, the Daisy): the genre FORMs and their feel (entries.c
+ * GENRE FORMS), BUILD into a section (entries.c), FOLLOW RHYTHM NOKICK / AFTER (tessera.c) and the KICK mod source
+ * (cord.c); saved in TSP_GENRE, which the FM-1 and older firmware skip */
+#ifndef TESS_GENRE
+#define TESS_GENRE TESS_PHRASE_LONG
+#endif
+/* BUILD (CHAIN's sheet): INTO OFF, A, B, C or NEW (any new letter); BARS 1, 2, 4 (the default), 8, 16; CUT on the
+ * build's last bar: OFF, KICK (the kicks of the drum and ATLAS tracks), BASS (the BASS role's tracks), BOTH */
+#define TESS_BD_INTOS 4u
+#define TESS_BD_NBARS 5u
+#define TESS_BD_BARS0 2u
+enum { TESS_BD_CUT_OFF, TESS_BD_CUT_KICK, TESS_BD_CUT_BASS, TESS_BD_CUT_BOTH, TESS_BD_CUTS };
 /* FOLLOW RHYTHM KICK (an 8-track build's: TESS_FR_KICK below) */
 #ifndef TESS_FR_KICKS
 #if defined(CORE_TRACKS) && CORE_TRACKS > 4
@@ -468,7 +490,7 @@ typedef struct {
     /* Form chaining (form_chain.c; the CHAIN page under GLO), the project's FORM on the bar clock, and each track's part
      * in it (OCT- held on FORM): the record's CHAIN part, not the packed block. FORM OFF: nothing changes */
     uint8_t          fc_form;                    /* 0 OFF, 1..6 AB .. AABC (TESS_FORMS) */
-    uint8_t          fc_phrase;                  /* 0, 1, 2: a phrase of 4, 8 (default), 16 bars */
+    uint8_t          fc_phrase;                  /* 0, 1, 2: a phrase of 4, 8 (default), 16 bars (8-track: 3, 4: 32, 64) */
     uint8_t          fc_wander;                  /* 0..100: the chance the next letter is drawn, 0 as written */
     uint8_t          fc_rep[4];                  /* 1..8: the phrases each place of the FORM holds (default 1) */
     uint8_t          fc_follow[TESSERA_TRACKS];  /* 0 not set (FOLLOW where the track's own FORM is OFF, else OWN),
@@ -544,6 +566,15 @@ typedef struct {
     uint8_t          pcs_at[TESSERA_TRACKS];     /* while playing (midi_out.c pcs_note, not saved): the step playing, */
     uint8_t          pcs_n[TESSERA_TRACKS];      /* .. the notes it played, */
     uint32_t         pcs_blk[TESSERA_TRACKS];    /* .. the block of the last note counted (mfx_now) */
+#endif
+#if TESS_GENRE
+    /* the genre tools (entries.c, tessera.c, cord.c; TSP_GENRE), at the end (as PC SEQ, above) */
+    uint8_t          bd_into, bd_bars, bd_roll, bd_cut;   /* BUILD: into A, B, C or any new letter (0 OFF); its bars
+                                                 * (TESS_BD_BARS' index); the track that rolls + 1 (0 none); what
+                                                 * its last bar cuts (TESS_BD_CUT_*) */
+    uint8_t          k_aft;                      /* FOLLOW RHYTHM AFTER: a bit a track, its source kicked last step */
+    uint32_t         kick_at;                    /* KICK (the mod source): when an ATLAS kick last played (cord.c
+                                                 * kick_pos), 0xFFFFFFFF none since PLAY */
 #endif
 } tessera_state_t;
 _Static_assert(__builtin_offsetof(tessera_state_t, ch_sdir) == __builtin_offsetof(tessera_state_t, ch_strum) + TESSERA_TRACKS,
@@ -655,6 +686,12 @@ uint32_t dub_drop_keep(void);                       /* the tracks a DROP keeps *
 uint32_t dub_form_count(void);                      /* the dub FORMs (entries.c): VERSION SHOWCASE ROCKERS ROOTS STEPPERS */
 const char *dub_form_name(uint32_t n);
 int dub_form_apply(uint32_t n);                     /* dub FORM n onto the CHAIN, ENTRIES and the grid (0: none such) */
+#if TESS_GENRE
+uint32_t dub_form_genres(void);                     /* the genre FORMs after them: TECHNO .. HIP-HOP */
+int dub_feel_apply(uint32_t n);                     /* FORM n's feel: TEMPO, GROOVE, SWING, ATLAS BANK, MOVES STYLE, BUILD */
+uint32_t dub_feel_bpm(uint32_t n);
+int32_t entries_build_src(void);                    /* BUILD's rise (the mod source), Q15 */
+#endif
 uint32_t dub_drop_column(void);                     /* the grid's DROP column: the spine IN, the rest OUT (0: no spine) */
 #endif
 uint32_t mute_waiting(void);                        /* the mute keys waiting for their line (blinking) */
@@ -674,6 +711,7 @@ uint32_t entries_parts_mask(uint32_t s, uint32_t tr);
 int entries_bar_out(uint32_t s, uint32_t tr, uint32_t k);
 int entries_bar_toggle(uint32_t s, uint32_t tr, uint32_t k);
 uint32_t entries_bar_now(void);
+uint32_t entries_moves_bars(void);                 /* MOVES' bars: the phrase's, 16 at most */
 uint32_t entries_letter_now(void);
 /* MOVES' generator: draws every letter's bar moves from the STYLE's rules by ROLE and the project's SEEDs (the same
  * seeds and settings, the same moves); undo puts back the patterns from before the last draw (1 done, 0 nothing) */
@@ -1005,9 +1043,14 @@ enum { TESS_FH_SAME, TESS_FH_CHORD, TESS_FH_CONTRA, TESS_FH_BASS, TESS_FH_CANON,
 /* TX_TW_FRHY. KICK (Tessadub in Cosmati, step 6; an 8-track build's, TESS_FR_KICKS): as SOURCE, counting only the
  * source's kick part (an ATLAS track's: tessera.c tess_grids_play); saved as SOURCE where an older or 4-track firmware
  * reads it (the FMODE part, XTRK) and as KICK in TSP_FKICK */
-enum { TESS_FR_OWN, TESS_FR_SOURCE, TESS_FR_BOTH, TESS_FR_KICK };
-#define TESS_FR_COUNT (TESS_FR_KICKS ? 4u : 3u)
-#if TESS_FR_KICKS
+/* NOKICK and AFTER (the genre tools, TESS_GENRE): the track's own hits but never on a step where the source kicked (a
+ * house bass between the kicks), or only the step after each kick (a rolling techno bass); saved as OWN where other
+ * firmware reads it and as themselves in TSP_GENRE */
+enum { TESS_FR_OWN, TESS_FR_SOURCE, TESS_FR_BOTH, TESS_FR_KICK, TESS_FR_NOKICK, TESS_FR_AFTER };
+#define TESS_FR_COUNT (TESS_GENRE ? 6u : TESS_FR_KICKS ? 4u : 3u)
+#if TESS_GENRE
+#define TESS_FR_SAVED(r) ((r) == TESS_FR_KICK ? (uint8_t)TESS_FR_SOURCE : (r) > TESS_FR_KICK ? (uint8_t)TESS_FR_OWN : (uint8_t)(r))
+#elif TESS_FR_KICKS
 #define TESS_FR_SAVED(r) ((r) == TESS_FR_KICK ? (uint8_t)TESS_FR_SOURCE : (uint8_t)(r))   /* (what another firmware reads) */
 #else
 #define TESS_FR_SAVED(r) ((uint8_t)(r))                    /* (no KICK: the FM-1's image as it was) */

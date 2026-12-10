@@ -89,6 +89,9 @@ static const char *const TX_N_FRHY[] = {"OWN", "SOURCE", "BOTH"
 #if TESS_FR_KICKS
                                         , "KICK"   /* (an 8-track build's: an ATLAS source's kick part) */
 #endif
+#if TESS_GENRE
+                                        , "NOKICK", "AFTER"   /* (the genre tools: off the kicks, the step after one) */
+#endif
                                        };   /* (TESS_FR_*) */
 _Static_assert(sizeof TX_N_FRHY / sizeof TX_N_FRHY[0] == TESS_FR_COUNT, "FOLLOW RHYTHM: a name a value");
 static const char *const TX_N_RATCH[] = {"x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8"};
@@ -109,7 +112,11 @@ static const char *const TX_N_SVHOW[] = {"DRIFT", "ADORN", "SERIAL"};   /* (TESS
 static const char *const TX_N_SOUND[] = {"ON", "OFF"};
 static const char *const TX_N_PATGEN[] = {"OFF", "ON"};
 static const char *const TX_N_DMAP[] = {"GM", "ROW"};
-static const char *const TX_N_PHRASE[] = {"4", "8", "16"};   /* (form_chain.c FC_PHRASE_BARS) */
+static const char *const TX_N_PHRASE[] = {"4", "8", "16"
+#if TESS_PHRASE_LONG
+                                          , "32", "64"   /* (an 8-track build's) */
+#endif
+                                         };   /* (form_chain.c FC_PHRASE_BARS) */
 static const char *const TX_N_FCFOLLOW[] = {"FOLLOW", "OWN"};
 static const char *const TX_N_ETSTYLE[] = {"CUT", "FADE"};   /* (entries.c) */
 static const char *const TX_N_MVSTYLE[] = {"DUB", "TECHNO", "HOUSE", "HIP-HOP", "DNB"};   /* (entries.c MV_RULES) */
@@ -325,7 +332,7 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_TUNE] = PE("TUNE", TX_N_TUNE, 0),
     [TX_SOUND] = PE("SOUND", TX_N_SOUND, 0),
     [TX_FC_FORM] = PE("FORM", TX_N_FORM, 0),
-    [TX_FC_PHRASE] = {"PHRASE", F_ENUM, 0, 2, 1, TX_N_PHRASE, "bar"},
+    [TX_FC_PHRASE] = {"PHRASE", F_ENUM, 0, TESS_FC_PHRASES - 1, 1, TX_N_PHRASE, "bar"},
     [TX_FC_WANDER] = PD("WANDER", F_PCT, 0, 100, 0),
     [TX_FC_REP1] = {"REP1", F_INT, 1, 8, 1, 0, "x"},
     [TX_FC_REP2] = {"REP2", F_INT, 1, 8, 1, 0, "x"},
@@ -798,6 +805,15 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     G_(G_CLRSEQ, PID_F_ACTION, "CLEAR SEQUENCE",
         "Empties the selected track's pattern (it asks first)."),
     G_(G_INITSND, PID_F_ACTION, "INIT SOUND", "Resets the selected track's sound to its engine's starting point."),
+#if TESSERA_MIDI_ONLY
+    G_(G_KRUN, 0, "KEY RUN", "HELD: the tracks KEY TRANSPOSE moves play only while a key is held on its IN channel, "
+                             "and keep their place in time while silent; the drums play on. Letting go of the last key "
+                             "ends their notes. FREE: they always play. Saved with the project. MIDI SETUP > KEY TRNS."),
+#elif TESS_OXI
+    G_(G_KRUN, 0, "KEY RUN", "HELD: the tracks KEY TRANSPOSE moves play only while a key is held on its IN channel, "
+                             "and keep their place in time while silent; the drums play on. Letting go of the last key "
+                             "ends their notes. FREE: they always play. Saved with the project. SETUP > KEY TRNS."),
+#endif
     G_(G_MFXTYPE, 0, "SEND FX 1 TYPE", "Send effect 1, shared by every track."),
     G_(G_MFXTYPE + 1, 0, "SEND FX 1 MIX", "How much of send effect 1 is heard."),
     G_(G_MFXTYPE + 2, 0, "SEND FX 1 RATE", "Send effect 1's speed (its time or size, by the effect)."),
@@ -1104,8 +1120,13 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     XP_(TX_FC_FORM, "CHAIN FORM", "One FORM for the whole project: on each phrase line it moves to its next letter, and "
                                   "every generator track that FOLLOWs moves with it to its own A, B or C, so the tracks' "
                                   "sections line up. OFF: each track as set (its own FORM, or none). GLO > CHAIN, KNOB 1."),
+    #if TESS_PHRASE_LONG
+    XP_(TX_FC_PHRASE, "CHAIN PHRASE", "How long a phrase of the CHAIN is: 4, 8, 16, 32 or 64 bars, counted from PLAY. "
+                                      "The letters change on its lines. MOVES' bars repeat every 16. GLO > CHAIN, KNOB 2."),
+#else
     XP_(TX_FC_PHRASE, "CHAIN PHRASE", "How long a phrase of the CHAIN is: 4, 8 or 16 bars, counted from PLAY. The "
                                       "letters change on its lines. GLO > CHAIN, KNOB 2."),
+#endif
     XP_(TX_FC_WANDER, "CHAIN WANDER", "0 plays the CHAIN's FORM as written, round and round. Up, the next letter is "
                                       "more often chosen than read: A comes back the longer the music is away, a "
                                       "new letter only after a return to A, and each phrase away makes the next new "
@@ -1201,10 +1222,19 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                  "that many notes back. HARM: each note of the scale up the other track goes, the "
                                  "next note up of the chord a CHORD track plays, SHIFT chord notes away (no CHORD "
                                  "track: as SAME). TWEAK, OCT- held, KNOB 2."),
+#if TESS_GENRE
+    X_(TX_TW_FRHY, "FOLLOW RHYTHM", "When a following track plays. OWN: on its own hits. SOURCE: only when the "
+                                    "followed track has played a note, so the two move together (a lower track "
+                                    "number lands on the same step). BOTH: its own hits and the other's. KICK: only "
+                                    "on an ATLAS source's kicks. NOKICK: its own hits, but never on a kick (a bass "
+                                    "between the kicks). AFTER: only the step after each kick (a rolling bass). "
+                                    "TWEAK, OCT- held, KNOB 3."),
+#else
     X_(TX_TW_FRHY, "FOLLOW RHYTHM", "When a following track plays. OWN: on its own hits. SOURCE: only when the "
                                     "followed track has played a note, so the two move together (a lower track "
                                     "number lands on the same step). BOTH: its own hits and the other's. TWEAK, OCT- "
                                     "held, KNOB 3."),
+#endif
     X_(TX_PAT_GEN, "PAT GEN", "ON: each of the track's 8 patterns keeps its own MODE, the generator's knobs, "
                               "SEED and EVOLVE's EVERY, AMOUNT and LOCK, so switching pattern (by hand, "
                               "PATTERNS, SONG) switches the generator, which starts again from the pattern's "

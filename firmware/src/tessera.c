@@ -174,6 +174,10 @@ void tessera_init(void)
     memset(tessera.en_depth, 100, sizeof tessera.en_depth);
     memset(tessera.ch_by, TESS_CB_UP2, sizeof tessera.ch_by);   /* (CHORD MOVE: WHEN OFF, BY +2 ST) */
     tessera.fc_phrase = 1;                              /* (form chaining: OFF, 8-bar phrases, each place once) */
+#if TESS_GENRE
+    tessera.bd_bars = TESS_BD_BARS0;                    /* (BUILD: OFF, over 4 bars) */
+    tessera.kick_at = 0xFFFFFFFFu;
+#endif
     memset(tessera.fc_rep, 1, sizeof tessera.fc_rep);
     tessera.et_dwell = 2;                               /* (Entries: off, 2 phrases, FADE over 2 bars, roles AUTO) */
     tessera.et_style = 1;
@@ -324,6 +328,10 @@ void tessera_stop_all(void)
         tessera.f_anchor[i] = tessera.f_seen[i] = tessera.f_cnt[i] = 0;   /* (FOLLOW's HOW, RHYTHM from the top) */
 #if TESS_FR_KICKS
         tessera.k_cnt[i] = tessera.k_seen[i] = 0;
+#endif
+#if TESS_GENRE
+        tessera.k_aft &= (uint8_t)~(1u << i);
+        tessera.kick_at = 0xFFFFFFFFu;                        /* (KICK: none since PLAY) */
 #endif
         memset(tessera.f_hist[i], 0, sizeof tessera.f_hist[i]);
         tessera.br_in[i] = 0;
@@ -1325,6 +1333,18 @@ static int tess_follow_gate(const track_t *t, uint32_t tr, int g, uint8_t *vel)
             rhy = TESS_FR_SOURCE;
         }
 #endif
+#if TESS_GENRE
+        if (rhy >= TESS_FR_NOKICK) {                        /* (NOKICK: its own hits off the kicks; AFTER: the step
+                                                             * after each kick) */
+            uint32_t kick = tessera.k_cnt[src] != tessera.k_seen[tr], b = 1u << tr;
+            tessera.k_seen[tr] = tessera.k_cnt[src];
+            if (rhy == TESS_FR_NOKICK) g = g && !kick;
+            else g = !kick && (tessera.k_aft & b);
+            tessera.k_aft = (uint8_t)(kick ? tessera.k_aft | b : tessera.k_aft & ~b);
+            if (g && !*vel) *vel = 100;
+            return g && (!TESS_FH_IS_CANON(h) || tess_follow_note(tr) >= 0);
+        }
+#endif
         g = rhy == TESS_FR_SOURCE ? fresh : g || fresh;
         if (g && !*vel) *vel = 100;
     }
@@ -1550,6 +1570,13 @@ static void tess_cap(const track_t *t, uint32_t note, uint32_t vel, uint32_t off
  * each thinned by DROP and its velocity varied by HUMAN; the fourth, a near miss, a little softer; no scale, SHIFT, FOLLOW
  * or FLOURISH: they are drums. LOCK's replay is CHAOS turned round (gen_grids_tick). The first part sounding is the
  * track's note (FOLLOW, GATE, NOTE) */
+#if TESS_GENRE
+/* the song's place in beat units (MIDI_BEAT_UNITS a beat) since PLAY: KICK's clock (cord.c), BUILD's (entries.c) */
+static uint32_t tess_beat_units(void)
+{
+    return (bar_n * 4u + beat_n) * MIDI_BEAT_UNITS + beat_pos % MIDI_BEAT_UNITS;
+}
+#endif
 static void tess_grids_play(track_t *t, uint32_t tr, const gen_out_t *out)
 {
     const tessera_evolve_t *tw = &tessera.evolve[tr];
@@ -1571,6 +1598,9 @@ static void tess_grids_play(track_t *t, uint32_t tr, const gen_out_t *out)
         seq_sub_note(t, gen_grids_note(&tessera.grids[tr], p), vel);   /* (SUB: RATCH repeats it) */
 #if TESS_FR_KICKS
         if (p == 0u) tessera.k_cnt[tr]++;               /* (the kick, part 0: a FOLLOW RHYTHM KICK hears it) */
+#endif
+#if TESS_GENRE
+        if (p == 0u && !t->p[P_MUTE]) tessera.kick_at = tess_beat_units();   /* (and the KICK mod source: cord.c) */
 #endif
         tess_cap(t, gen_grids_note(&tessera.grids[tr], p), vel, off);
         t->seq_notes[n++] = (uint8_t)gen_grids_note(&tessera.grids[tr], p);

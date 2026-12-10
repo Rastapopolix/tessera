@@ -505,13 +505,17 @@ enum { THRU_OFF, THRU_TRACK, THRU_RAW };
 /* SEQ > TEMPO > GROOVE (midi_out.c mo_groove): a 16-step timing and accent template over every track's sequenced
  * notes. A retired slot, the project's: older firmware reads it from a project as nothing (no groove) */
 #define G_GROOVE G_RESERVED11
+/* MIDI SETUP > KEY TRNS's RUN (midi_control.c krun_shut): HELD, the tracks KEY TRNS moves sound only while a key is held
+ * on IN (Elta Solar's keyboard-run sequencer); they keep their place in time underneath. A retired slot, the
+ * project's: older firmware reads it from a project as nothing (FREE) */
+#define G_KRUN G_RESERVED24
 #endif
 #if TESSERA_MIDI_ONLY
 static int global_reserved(uint32_t id)
-{ return (id>=G_RESERVED24 && id<=G_RESERVED26); }
+{ return (id>=G_RESERVED25 && id<=G_RESERVED26); }
 #elif TESS_OXI                             /* (Cosmati, the Daisy: KEY TRNS and GROOVE the project's, saved with it) */
 static int global_reserved(uint32_t id)
-{ return (id>=G_RESERVED5 && id<=G_RESERVED8) || (id>=G_RESERVED24 && id<=G_RESERVED26); }
+{ return (id>=G_RESERVED5 && id<=G_RESERVED8) || (id>=G_RESERVED25 && id<=G_RESERVED26); }
 #else
 static int global_reserved(uint32_t id)
 { return (id>=G_RESERVED5 && id<=G_RESERVED11) || (id>=G_RESERVED24 && id<=G_RESERVED26); }

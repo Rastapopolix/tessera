@@ -597,10 +597,11 @@ static void drop_button()   // TRACKS's DROP (Tessadub in Cosmati, step 2): stop
 static void dub_forms()   // the dub FORMs (Tessadub step 3) by name, in the order panel.cpp's grid menu lists them
 {
     if (tess_core_tracks() < 8) return;
-    static const char *const N[5] = {"VERSION", "SHOWCASE", "ROCKERS", "ROOTS", "STEPPERS"};
-    bool same = !tess_core_dub_form(5)[0];
-    for (uint32_t i = 0; same && i < 5u; i++) same = !std::strcmp(tess_core_dub_form(i), N[i]);
-    CHECK(same, "dub FORMs: VERSION SHOWCASE ROCKERS ROOTS STEPPERS, as the grid head's menu has them");
+    static const char *const N[13] = {"VERSION", "SHOWCASE", "ROCKERS", "ROOTS", "STEPPERS", "TECHNO", "HOUSE",
+                                      "DUB TECHNO", "DNB", "BREAKS", "GARAGE", "ELECTRO", "HIP-HOP"};
+    bool same = !tess_core_dub_form(13)[0];
+    for (uint32_t i = 0; same && i < 13u; i++) same = !std::strcmp(tess_core_dub_form(i), N[i]);
+    CHECK(same, "dub and genre FORMs: VERSION .. STEPPERS, TECHNO .. HIP-HOP, as the grid head's menu has them");
 }
 static void keys8()   // MIXER's keys with 8 tracks (Cosmati audit I2): the lower octave's mute / solo T1-T4, the upper's T5-T8
 {
@@ -2803,6 +2804,32 @@ int main(int argc, char **argv)
               "a double-click on Scale opens SCALES (its OK, the scales' knob)");
         act(find("OK", TESS_ZONE_KEY), TESS_ZA_CLICK, 0, 40);
         CHECK(find("Scale", TESS_ZONE_ROW) >= 0, "SCALES' OK goes back to SCL's list");
+        // SCALES' families and scales: a click picks one, a scale's double-click is OK (Theo 2026-12-10)
+        act(find("Scale", TESS_ZONE_ROW), TESS_ZA_DOUBLE, 0, 40);
+        auto cell = [](int role, int d, const char *value) {   // (the cell d rows from the one picked, or by its value)
+            for (uint32_t i = 0; i < v.zone_count; i++)
+                if (v.zones[i].kind == TESS_ZONE_CELL && v.zones[i].role == role &&
+                    (value ? !std::strcmp(v.zones[i].value, value) : (int8_t)(v.zones[i].row & 0xFF) == d))
+                    return (int)i;
+            return -1;
+        };
+        int edo = cell(3, 0, "EDO");
+        CHECK(edo >= 0 && cell(3, 0, nullptr) >= 0, "SCALES: a cell a family");
+        act(edo, TESS_ZA_CLICK, 0, 40);
+        edo = cell(3, 0, "EDO");
+        CHECK(edo >= 0 && (v.zones[edo].row & 0xFF) == 0, "SCALES: EDO clicked, EDO picked");
+        int below = cell(4, 1, nullptr);
+        std::string next = below >= 0 ? v.zones[below].value : "";
+        CHECK(below >= 0 && !next.empty(), "SCALES: a scale cell below the one picked");
+        act(below, TESS_ZA_CLICK, 0, 40);
+        int picked = cell(4, 0, nullptr);
+        CHECK(picked >= 0 && next == v.zones[picked].value, "SCALES: a scale clicked, it is picked (%s, %s)", next.c_str(),
+              picked >= 0 ? v.zones[picked].value : "");
+        below = cell(4, 1, nullptr);
+        act(below, TESS_ZA_CLICK, 0, 2);   // (a double-click: its first click, then the second before a redraw)
+        act(below, TESS_ZA_DOUBLE, 0, 40);
+        CHECK(find("Scale", TESS_ZONE_ROW) >= 0 && find("OK", TESS_ZONE_KEY) < 0,
+              "SCALES: a scale double-clicked is OK, SCL's list back");
     }
 
     // ---- a whole list: Quantize's

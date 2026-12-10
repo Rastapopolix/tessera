@@ -390,7 +390,11 @@ static const param_desc_t GP[G_COUNT] = {
     [G_A4] = {"A4", F_INT, A4_MIN, A4_MAX, A4_DEFAULT, 0, "Hz"},
     [G_CLRSEQ] = PE("CLRSQ", N_GO, 0),
     [G_INITSND] = PE("INIT", N_GO, 0),
+#if TESS_OXI
+    [G_KRUN] = {"RUN", F_ENUM, 0, 1, 0, (const char *const []){"FREE", "HELD"}, 0},
+#else
     [G_RESERVED24] = PD("", F_INT, 0, 127, 0),
+#endif
     [G_RESERVED25] = PD("", F_INT, 0, 127, 0),
     [G_RESERVED26] = PD("", F_INT, 0, 127, 0),
     [G_MFXTYPE] = PE("TYPE", N_FX, 0),
@@ -1099,12 +1103,12 @@ static const page_t PAGES[] = {
                                                                                    * (ui_mono.c mo_pic_midiin) */
     {"MIDI OUT", FAM_GLO, SC_GLOBAL, GR_MIDICH, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: KNOB k track k's channel (midi_out.c) */
 #if TESS_OXI && !TESSERA_MIDI_ONLY
-    {"KEY TRNS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_KTRNIN, G_KTRN, 0xFF, 0xFF}},   /* Cosmati, the Daisy: a keyboard
+    {"KEY TRNS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_KTRNIN, G_KTRN, G_KRUN, 0xFF}},   /* Cosmati, the Daisy: a keyboard
                                                          * transposes the tracks (midi_control.c, seq.c), the project's */
 #endif
 #if TESSERA_MIDI_ONLY
     {"THRU", FAM_GLO, SC_GLOBAL, GR_NONE, {G_THRU, G_THRUFROM, G_THRUPASS, G_THRUCH}},   /* MIDI IN out again (midi_control.c) */
-    {"KEY TRNS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_KTRNIN, G_KTRN, 0xFF, 0xFF}},   /* a keyboard transposes the tracks
+    {"KEY TRNS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_KTRNIN, G_KTRN, G_KRUN, 0xFF}},   /* a keyboard transposes the tracks
                                                          * (midi_control.c, midi_out.c) */
     {"DEVICES", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the USB host's DEV 1..4: KNOB k port k's
                                                          * device (midi_out.c tm_dev_knob, ui_mono.c mo_pic_devs) */
