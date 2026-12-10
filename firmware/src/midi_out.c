@@ -894,8 +894,8 @@ static void tm_mod_tick(uint32_t n)                     /* (mix.c mix_block, eac
 #if TESS_MIDI_FX
 static uint8_t mo_hold[NTRK][8], mo_hold_n[NTRK];      /* GATE HELD: the notes left sounding, as played */
 static uint32_t mo_hold_at[NTRK];                       /* (when the latest went on: a chord's notes share it) */
-/* VEL AT GEN (ROUTE, OCT- held): the notes the track's generator marked its second part (tessera.c tess_rl: TURING's
- * changed notes, SERIES' slow line), a bit each, kept till the generator plays that note again (a ratchet keeps it) */
+/* VEL AT GEN (ROUTE, OCT- held): the notes the track's generator marked its second part (tessera.c tess_rl_now, each
+ * generator's own), a bit each, kept till the generator plays that note again (a ratchet keeps it; a key clears it) */
 static uint32_t mo_role[TESSERA_TRACKS][4] TM_POOL;
 static void midi_out_role(uint32_t k, uint32_t note, uint32_t b)
 {
@@ -1481,6 +1481,9 @@ static void midi_out_off(const track_t *t, uint32_t note)
 /* seq.c key_on / key_off: the keys' notes (KEYS and ALL; with ALL and the ARP on, the ARP's notes go out instead) */
 static void midi_out_key(const track_t *t, uint32_t note, uint32_t vel)
 {
+#if TESS_MIDI_FX
+    if (vel && (uint32_t)(t - trk) < TESSERA_TRACKS) midi_out_role((uint32_t)(t - trk), note, 0);   /* (a key: not VEL AT GEN's) */
+#endif
     if (!vel)
         midi_out_note(t, note, 0);
     else if (settings_midi_out == MIDI_OUT_KEYS || (settings_midi_out == MIDI_OUT_ALL && !t->p[P_AMODE]))

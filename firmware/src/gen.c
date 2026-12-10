@@ -449,11 +449,19 @@ static void gen_fall_spawn(gen_bounce_t *g, uint32_t k, uint32_t *rnd)
  * A leaf reaching the floor plays: where it lands two octaves of the scale left to right, a bass leaf an octave down,
  * faster ones louder; it rests 2..8 steps (the picture fades it), then falls again from the top. Leaves landing on the
  * same step play together, three notes at most, the lowest first */
+#if TESS_MIDI_FX
+static uint8_t gen_fall_bass;                           /* (the last step's bass leaves: bit 0 the note, 1 and 2 more[]; */
+#define GEN_FALL_BASS(x) x                              /*  tessera.c's VEL AT GEN) */
+#else
+#define GEN_FALL_BASS(x)
+#endif
 static void gen_fall_tick(gen_bounce_t *g, uint32_t *rnd, gen_out_t *out)
 {
     int32_t wind = (int32_t)(g->angle > 90u ? 90u : g->angle) - 45, sp = g->speed ? g->speed : 1, aw = wind < 0 ? -wind : wind;
     uint32_t k, got = 0, w;
     uint8_t note[GEN_FALL_LEAVES], vel[GEN_FALL_LEAVES];
+    GEN_FALL_BASS(uint8_t bs[GEN_FALL_LEAVES]);
+    GEN_FALL_BASS(gen_fall_bass = 0);
     g->hit = 0;
     if (g->gust) g->gust--;
     else if (aw && gen_rnd(rnd, 300u) < (uint32_t)aw) g->gust = (uint8_t)(2u + gen_rnd(rnd, 3u));
@@ -479,10 +487,13 @@ static void gen_fall_tick(gen_bounce_t *g, uint32_t *rnd, gen_out_t *out)
     {
             uint32_t deg = (uint32_t)x * 14u / 256u, n = 48u + 12u * (deg / 7u) + GEN_SCALE_MIN[deg % 7u], i;
             if (g->lv[k] & 0x80u) n -= 12u;
-            for (i = got; i > 0 && note[i - 1u] > n; i--)
+            for (i = got; i > 0 && note[i - 1u] > n; i--) {
                 note[i] = note[i - 1u], vel[i] = vel[i - 1u];
+                GEN_FALL_BASS(bs[i] = bs[i - 1u]);
+            }
             note[i] = (uint8_t)n;
             vel[i] = (uint8_t)(70 + v * 3);
+            GEN_FALL_BASS(bs[i] = (uint8_t)(g->lv[k] >> 7));
             got++;
         }
         g->ly[k] = 0;
@@ -499,6 +510,7 @@ static void gen_fall_tick(gen_bounce_t *g, uint32_t *rnd, gen_out_t *out)
         } else {
             out->more[out->more_n++] = note[k];
         }
+        GEN_FALL_BASS(gen_fall_bass |= (uint8_t)(bs[k] << w));
         w++;
     }
 }

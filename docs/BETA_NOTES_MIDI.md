@@ -251,7 +251,15 @@ the steps, what you expected and what happened).
 - SCALES (SCL's first page) has a header like the other pages: SCALES and the count of scales in the family, its page number 1/3, the battery and the track dots.
 
 ## New in tm24: VEL AT GEN
-- FX > ROUTE, OCT- held: turn VEL AT past 127 to **GEN** and the generator's second part goes out on VEL CH instead of the velocity's loud notes, so one generator can play two sounds. On **TURING** that is the notes a flipped bit has just changed (for the steps the new bit is in the note, LENGTH steps at most 8): the loop on one synth, its mutations on another. On **SERIES** it is every second step, the same melody inside it at half speed, now heard on a sound of its own. Other generators send nothing there yet.
+- FX > ROUTE, OCT- held: turn VEL AT past 127 to **GEN** and the generator's second part goes out on VEL CH instead of the velocity's loud notes, so one generator plays two sounds:
+  - **TURING**: the notes a flipped bit has just changed (for the steps the new bit is in the note, LENGTH steps at most 8): the loop on one synth, its mutations on another.
+  - **SERIES**: every second step, the same melody inside it at half speed.
+  - **MARKOV**: its leaps, a fourth or wider from the last note. With LOCK up (EVOLVE), the fresh notes instead, the loop on the track's channel; **MORPH** the same under LOCK.
+  - **AWAKE**: the steps loop B lifts.
+  - **POLY**: the notes rhythm 1 isn't in (the first rhythm on, when 1 is OFF).
+  - **BOUNCE**: the hits ball 1 isn't in. **FALL**: the bass leaves, note by note.
+  - **ANSWER**: its ECHOes, a dub send for the answers.
+  - The others (EUCLID, GRIDS, QUAD, CONSTELLATION, CELLS, CHORD) send nothing there yet. A note played on the keys always goes to the track's channel.
 - Projects: older Tessera MIDI builds read VEL AT GEN as OFF (the track's notes all on its channel).
 
 ## Good to know
