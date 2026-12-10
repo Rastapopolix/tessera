@@ -212,7 +212,8 @@ enum { TESS_ZA_LOCK = 16, TESS_ZA_DICE };
 enum { TESS_ZA_SET = 18 };   /* a SLIDER's value set at n / 1000 of its range */
 /* DUB (an 8-track build's ENTRIES grid, a letter's head: a front end's right-click menu): n 0 that section a DROP (the
  * spine IN: ANCHOR, or BASS and RHYTHM; the rest OUT); n 1..5 a dub FORM for the whole piece, 1 VERSION 2 SHOWCASE
- * 3 ROCKERS 4 ROOTS 5 STEPPERS (the CHAIN, ENTRIES and the grid by role; entries.c dub_form_apply). Kept off the
+ * 3 ROCKERS 4 ROOTS 5 STEPPERS, then the genre FORMs 6 TECHNO .. 13 HIP-HOP (the CHAIN, ENTRIES and the grid by role;
+ * entries.c dub_form_apply). Kept off the
  * plain clicks on purpose, so other genres aren't steered */
 enum { TESS_ZA_DUB = 19 };
 enum { TESS_DUB_THROW = 100 };   /* TESS_ZA_DUB's n: ENTRIES THROW turned on, or off (a cut exit's last step to the echo) */

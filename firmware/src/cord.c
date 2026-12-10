@@ -211,6 +211,9 @@ static const char *const CORD_SRC_NAME[CS_N] = {"--", "LFO", "ENV", "VEL", "KEY"
 #if TESS_SIDE
                                                 [CS_SIDE] = "SIDE",
 #endif
+#if TESS_KICK_SRC
+                                                [CS_KICK] = "KICK", [CS_BUILD] = "BUILD",
+#endif
                                                 };   /* (TIDE by speed: CS_TORPOR 1, CS_INERTIA 2, CS_APATHY 3) */
 const char *cord_src_name(uint32_t code) { return code < CS_N ? CORD_SRC_NAME[code] : 0; }
 
@@ -363,6 +366,15 @@ static int32_t cord_src(uint32_t s, uint32_t tr)
 #if TESS_SIDE
     if (s == CS_SIDE) return cord_side;
 #endif
+#if TESS_KICK_SRC
+    if (s == CS_KICK) {                                 /* (1 on the kick, down to 0 over an eighth, as (1 - x)^2) */
+        uint32_t dt = tess_beat_units() - tessera.kick_at, f;
+        if (!song.playing || tessera.kick_at == 0xFFFFFFFFu || dt >= MIDI_BEAT_UNITS / 2u) return 0;
+        f = (MIDI_BEAT_UNITS / 2u - dt) * 32767u / (MIDI_BEAT_UNITS / 2u);
+        return (int32_t)(f * f / 32767u);
+    }
+    if (s == CS_BUILD) return entries_build_src();
+#endif
 #if TESS_MIDI_FX
     if (s == CS_XFADE) return tessera.sc_x * 32767 / 127;
 #endif
@@ -460,6 +472,9 @@ _Static_assert(CS_SLIDE == 35, "cord codes are saved: never renumbered");
 #endif
 #if TESS_BUS_CD
 _Static_assert(CS_BUSC == 36 && CS_BUSD == 37 && CD_BUS_C == 132 && CD_BUS_D == 133, "cord codes are saved: never renumbered");
+#endif
+#if TESS_KICK_SRC
+_Static_assert(CS_KICK == 47 && CS_BUILD == 48, "cord codes are saved: never renumbered (KICK, BUILD the list's last: ui_cords.c)");
 #endif
 #if TESS_SIDE
 _Static_assert(CS_SIDE == 46 && TESS_LF_SRC && CS_PIECE == 45, "cord codes are saved: never renumbered (SIDE follows PIECE: ui_cords.c)");

@@ -597,10 +597,11 @@ static void drop_button()   // TRACKS's DROP (Tessadub in Cosmati, step 2): stop
 static void dub_forms()   // the dub FORMs (Tessadub step 3) by name, in the order panel.cpp's grid menu lists them
 {
     if (tess_core_tracks() < 8) return;
-    static const char *const N[5] = {"VERSION", "SHOWCASE", "ROCKERS", "ROOTS", "STEPPERS"};
-    bool same = !tess_core_dub_form(5)[0];
-    for (uint32_t i = 0; same && i < 5u; i++) same = !std::strcmp(tess_core_dub_form(i), N[i]);
-    CHECK(same, "dub FORMs: VERSION SHOWCASE ROCKERS ROOTS STEPPERS, as the grid head's menu has them");
+    static const char *const N[13] = {"VERSION", "SHOWCASE", "ROCKERS", "ROOTS", "STEPPERS", "TECHNO", "HOUSE",
+                                      "DUB TECHNO", "DNB", "BREAKS", "GARAGE", "ELECTRO", "HIP-HOP"};
+    bool same = !tess_core_dub_form(13)[0];
+    for (uint32_t i = 0; same && i < 13u; i++) same = !std::strcmp(tess_core_dub_form(i), N[i]);
+    CHECK(same, "dub and genre FORMs: VERSION .. STEPPERS, TECHNO .. HIP-HOP, as the grid head's menu has them");
 }
 static void keys8()   // MIXER's keys with 8 tracks (Cosmati audit I2): the lower octave's mute / solo T1-T4, the upper's T5-T8
 {

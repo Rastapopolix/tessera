@@ -30,6 +30,8 @@ mods all work as the [Tessera Synth manual](MANUAL.md) describes. What it adds:
   W/ played over crow's ii bus.
 - **More long form**: scenes that follow the piece, fades as CCs, the dub FORMs, a set of projects played one after
   another, three mod sources that know where the piece is, and a dice for the whole form (below).
+- **Genre tools**: genre FORMs with their tempo and groove, 32- and 64-bar phrases, builds into a drop, a bass that
+  plays around the kick and a KICK pump (below).
 
 Not in Tessera MIDI: the sounds (FM6, ORACLE, TRIO, PHYS, DRUM), the effects and sends, PRESETS' sound browser, the
 voice BUDGET, stems over USB, GENERATE, and SysEx sounds (DX7 voices and banks). The chapters about them in the
@@ -216,6 +218,27 @@ The long-form layers work as in the [Tessera Synth manual](MANUAL.md); Tessera M
 
 > **Try this:** store a sparse scene in A and a full one in B, set CHAIN's FORM to ABAC and SCENES FOLLOW to 2 BAR,
 > then roll the form on PIECE and let it play.
+
+### Genre tools
+
+For the dance genres and hip-hop, on top of the long form above. Each is off until you set it.
+
+| Where | What it does |
+|---|---|
+| GLO > CHAIN, KNOB 2: **PHRASE 32, 64** | Phrases of 32 or 64 bars, as techno, house and DnB count them. MOVES' bars (16 at most) play again every 16 bars. Older firmware and Tessera Synth play such a project in 16-bar phrases |
+| GLO > CHAIN, OCT+ held: **Form** | After the five dub FORMs: **TECHNO**, **HOUSE**, **DUB TECHNO**, **DNB**, **BREAKS**, **GARAGE**, **ELECTRO** and **HIP-HOP**. OCT+ writes the CHAIN and ENTRIES as the dub FORMs do: A the groove, B the peak (the drop), C the break (TECHNO, HOUSE, DNB: ABCB in 32-bar phrases, the drums and bass out in C; HIP-HOP: a 16-bar verse and an 8-bar hook) |
+| .. **Its feel** | The FORM picked's tempo (shown), GROOVE, SWING, every ATLAS track's genre BANK, MOVES' STYLE and its BUILD: TECHNO 130 BPM, HOUSE 124 and swung, DNB 174, GARAGE 132 with a heavy shuffle, HIP-HOP 90 with DILLA, the dub FORMs 72 to 80 with SKANK. Red: it overwrites them. Pick the FORM, then the feel, or only one of them |
+| .. **Build into**, **Build bars**, **Build roll**, **Build cut** | **BUILD** into a section: over the last 1, 2, 4, 8 or 16 bars before the CHAIN moves into A, B or C (or NEW: any new letter), the ROLL track's hits roll x2, then x4, then x8; the mod source **BUILD** rises from 0 to 1 (onto a filter CC, a LEVEL, ENERGY ..); on the build's last bar CUT takes out the kicks (the drum and ATLAS tracks'), the BASS tracks, or both. Everything comes back on the one. Needs the CHAIN's FORM on |
+| TWEAK, OCT- held, KNOB 3: FOLLOW RHYTHM **NOKICK**, **AFTER** | Following an ATLAS track: NOKICK plays the track's own hits but never on a kick (a house bass between the kicks); AFTER plays only the step after each kick (a rolling techno bass). Older firmware plays them as OWN |
+| MODS source **KICK** | 1 on each ATLAS kick (any track's, unmuted), falling to 0 over an eighth note. Onto CC 7 or a filter CC with a negative AMOUNT: the sidechain pump, on gear with no sidechain input. Comes last in the list, with BUILD |
+
+New in the save: a project with any of these keeps them in a part older firmware skips (TSP_GENRE), and a mod from KICK or
+BUILD is kept apart from Tessera Synth, which plays without it. Older Tessera MIDI and Cosmati betas that don't know KICK
+or BUILD may not open a project with such a mod.
+
+> **Try this:** four tracks: ATLAS drums, a TURING bass FOLLOWing T1 with RHYTHM NOKICK, a CHORD stab, a lead. On
+> CHAIN's sheet pick TECHNO, OCT+, then Its feel, OCT+. Set Build roll to the drums' track and give the lead's filter
+> CC a mod from BUILD. Press PLAY.
 
 ## crow, Just Friends and W/
 

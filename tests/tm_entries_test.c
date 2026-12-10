@@ -86,7 +86,7 @@ static void dub_test(void)
     frame();
     hold(B_OCTUP);
     mcheck("CHAIN, OCT+ held: its sheet, Dub form VERSION", pop.on == POP_SHEET && str_eq(pop.title, "Chain") &&
-                                                          pop.n == 1u && str_eq(pop.rows[0].label, "Dub form"));
+                                                          pop.n == 6u && str_eq(pop.rows[0].label, "Form"));
     turn(EN_K1 + 1, 1);
     turn(EN_K1 + 1, 1);
     {

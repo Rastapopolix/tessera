@@ -171,10 +171,53 @@ static void ch_dub_t(int32_t s)
 }
 static void ch_dub_go(void)
 {
+#if TESS_GENRE
+    if (dub_form_apply(ch_dub % dub_form_count())) ui_message("FORM SET");
+#else
     if (dub_form_apply(ch_dub % dub_form_count())) ui_message("DUB FORM SET");
+#endif
     ui.force = 1;
 }
+#if TESS_GENRE
+/* the FORM picked's feel (entries.c dub_feel_apply: TEMPO, GROOVE, SWING, ATLAS's BANK, MOVES' STYLE, the BUILD), and
+ * the BUILD's own rows (INTO, BARS, ROLL, CUT; OCT+ steps them) */
+static void ch_feel_v(char *b)
+{
+    fmt_int(b, (int32_t)dub_feel_bpm(ch_dub % dub_form_count()));
+    str_cpy(b + str_len(b), " BPM", 5);
+}
+static void ch_feel_go(void)
+{
+    if (dub_feel_apply(ch_dub % dub_form_count())) ui_message("FEEL SET");
+    ui.force = 1;
+}
+static void ch_bd_turn(uint8_t *f, uint32_t n, int32_t s)
+{
+    *f = (uint8_t)((*f + n + (s > 0 ? 1u : n - 1u)) % n);
+    ui.force = 1;
+}
+static void ch_into_v(char *b) { static const char *const N[] = {"OFF", "A", "B", "C", "NEW"}; str_cpy(b, N[tessera.bd_into % 5u], 4); }
+static void ch_into_t(int32_t s) { ch_bd_turn(&tessera.bd_into, TESS_BD_INTOS + 1u, s); }
+static void ch_bars_v(char *b)
+{
+    fmt_int(b, 1 << (tessera.bd_bars % TESS_BD_NBARS));
+    str_cpy(b + str_len(b), " BAR", 5);
+}
+static void ch_bars_t(int32_t s) { ch_bd_turn(&tessera.bd_bars, TESS_BD_NBARS, s); }
+static void ch_roll_v(char *b)
+{
+    if (!tessera.bd_roll) str_cpy(b, "OFF", 4);
+    else b[0] = 'T', b[1] = (char)('0' + tessera.bd_roll % 10u), b[2] = 0;
+}
+static void ch_roll_t(int32_t s) { ch_bd_turn(&tessera.bd_roll, TESSERA_TRACKS + 1u, s); }
+static void ch_cut_v(char *b) { static const char *const N[] = {"OFF", "KICK", "BASS", "BOTH"}; str_cpy(b, N[tessera.bd_cut % 4u], 5); }
+static void ch_cut_t(int32_t s) { ch_bd_turn(&tessera.bd_cut, TESS_BD_CUTS, s); }
+static const sheet_row_t SHEET_CHAIN[] = {{"Form", ch_dub_v, ch_dub_t, ch_dub_go, SR_RED}, {"Its feel", ch_feel_v, 0, ch_feel_go, SR_RED},
+                                          {"Build into", ch_into_v, ch_into_t, 0, 0}, {"Build bars", ch_bars_v, ch_bars_t, 0, 0},
+                                          {"Build roll", ch_roll_v, ch_roll_t, 0, 0}, {"Build cut", ch_cut_v, ch_cut_t, 0, 0}};
+#else
 static const sheet_row_t SHEET_CHAIN[] = {{"Dub form", ch_dub_v, ch_dub_t, ch_dub_go, SR_RED}};
+#endif
 #endif
 #if TESS_LFORM
 /* PIECE (Tessera MIDI, Cosmati, the Daisy): roll the form (planner.c tessera_form_roll: CHAIN, ENTRIES, PIECE, ENERGY from a seed, the
@@ -843,7 +886,11 @@ static void page_sheet_open(void)
 #endif
 #if TESS_DUB
     case 14:
+#if TESS_GENRE
+        sheet_open("Chain", "forms, build", SHEET_CHAIN, NELEM(SHEET_CHAIN));
+#else
         sheet_open("Chain", "dub form", SHEET_CHAIN, NELEM(SHEET_CHAIN));
+#endif
         break;
 #endif
 #if TESS_LFORM

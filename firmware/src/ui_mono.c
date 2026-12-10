@@ -2294,7 +2294,7 @@ static void mo_pic_egrid(void)
  * bar playing marked under the rows. A click on a row selects its track; on the selected row's bars, toggles one */
 static void mo_pic_moves(void)
 {
-    uint32_t s = mv_let % 3u, bars = fc_bars(), r, k, b, now = song.playing && entries_letter_now() == s;
+    uint32_t s = mv_let % 3u, bars = entries_moves_bars(), r, k, b, now = song.playing && entries_letter_now() == s;
     int32_t cw = 108 / (int32_t)(bars ? bars : 1u), y;
     for (r = 0; r < 4u; r++) {
         char n[3] = {'T', 0, 0};

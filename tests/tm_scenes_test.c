@@ -130,7 +130,7 @@ int main(void)
         CHECK(!strcmp(cord_src_name(CS_SECTION), "SECTION") && !strcmp(cord_src_name(CS_PIECE), "PIECE") && CS_PROJECT(CS_PHRASE),
               "  named, the project's");
         c.src = CS_PIECE;
-        CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_PIECE && cu_src_of(&c) == CU_NSRC - 1u, "  MODS' list: PIECE its last");
+        CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_PIECE && cu_src_of(&c) == CU_NSRC - 1u - 2u * TESS_KICK_SRC, "  MODS' list: PIECE its last (before KICK, BUILD)");
         song.playing = 0; tessera.fc_form = 0; fchain.ok = 0; bar_n = 0;
     }
     trk[0].p[P_HK4] = TMK_XFADE;

@@ -39,7 +39,7 @@ static void cu_adopt(void)
 #define CU_NPRJ0 (CS_EOC - CS_ENERGY)                  /* the project's sources: ENERGY .. BUS B, */
 #define CU_NPRJ1 (CU_NPRJ0 + (TESS_BUS_CD ? 2u : 0u))   /* .. then BUS C, BUS D, */
 #if TESS_LF_SRC
-#define CU_NPRJ (CU_NPRJ1 + (TESSERA_MIDI_ONLY ? 6u : 4u) + (TESS_SIDE ? 1u : 0u))   /* .. then CROW 1, CROW 2 (Tessera
+#define CU_NPRJ (CU_NPRJ1 + (TESSERA_MIDI_ONLY ? 6u : 4u) + (TESS_SIDE ? 1u : 0u) + (TESS_KICK_SRC ? 2u : 0u))   /* .. then CROW 1, CROW 2 (Tessera
                                                          * MIDI's), XFADE, SECTION, PHRASE, PIECE, SIDE (Cosmati's) */
 #else
 #define CU_NPRJ (CU_NPRJ1 + (TESSERA_MIDI_ONLY ? 6u : TESS_MIDI_FX ? 1u : 0u))   /* .. then XFADE */
@@ -174,6 +174,10 @@ static uint32_t cu_src_of(const cord_t *c)
 #if TESS_BUS_CD
                               : c->src >= CS_BUSC && c->src <= CS_BUSD ? 1u + NTRK * CU_SPT + CU_NPRJ0 + (c->src - CS_BUSC)
 #endif
+#if TESS_KICK_SRC
+                              : c->src == CS_KICK || c->src == CS_BUILD ? CU_NSRC - 1u - (uint32_t)(CS_BUILD - c->src)   /* (KICK,
+                                                          * BUILD: the list's last, after a gap in Tessera MIDI) */
+#endif
 #if TESS_MIDI_FX
                               : c->src >= CU_XF0 && c->src <= CU_XF1 ? 1u + NTRK * CU_SPT + CU_NPRJ1 + (c->src - CU_XF0)
 #endif
@@ -184,6 +188,9 @@ static uint32_t cu_src_at(uint32_t v, uint8_t *tr)     /* entry v of KNOB 1's li
     *tr = 0;
     if (!v) return CS_OFF;
     v--;
+#if TESS_KICK_SRC
+    if (v >= CU_NSRC - 3u) return CS_BUILD - (CU_NSRC - 2u - v);   /* (KICK, BUILD) */
+#endif
 #if TESS_MIDI_FX
     if (v >= NTRK * CU_SPT + CU_NPRJ1) return CU_XF0 + v - NTRK * CU_SPT - CU_NPRJ1;
 #endif

@@ -115,6 +115,9 @@ static void seq_split_done(track_t *t, uint32_t tr);
  * (AUTO's guess counted) and DRUM / ATLAS */
 uint32_t tessera_role(uint32_t tr);                    /* (entries.c) */
 int entries_throw(uint32_t tr);                        /* (entries.c: ENTRIES THROW, the track leaves on the next line) */
+#if TESS_GENRE
+static uint32_t entries_build_hits(uint32_t tr);        /* (entries.c: BUILD's roll) */
+#endif
 static uint32_t tess_steps_per_bar(const track_t *t);   /* (tessera.c) */
 enum { FL_ROLE_BASS = 1, FL_ROLE_RHYTHM = 2 };          /* (entries.c ET_BASS, ET_RHYTHM: checked there) */
 static void fl_step(const track_t *t, uint32_t tr)
@@ -125,6 +128,9 @@ static void fl_step(const track_t *t, uint32_t tr)
     fl_throw_fb &= (uint8_t)~b;
     fl_hits[tr] = 0;
     fl_semi[tr] = 0;
+#if TESS_GENRE
+    if ((fl_hits[tr] = (uint8_t)entries_build_hits(tr)) != 0u) return;   /* (BUILD's roll: entries.c) */
+#endif
     if (tr >= TESSERA_TRACKS || !(spb = tess_steps_per_bar(t))) return;
     if (seq_run_step[tr] % spb == spb - 1u && entries_throw(tr)) {   /* ENTRIES THROW: the last step before a cut exit */
         fl_throw |= (uint8_t)b;

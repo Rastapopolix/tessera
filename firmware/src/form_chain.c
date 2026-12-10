@@ -17,8 +17,12 @@
  * Every draw is a hash of the project's SEEDs (taken at PLAY, as ENERGY's), the phrase's number and what is drawn, so
  * a piece replays from PLAY, and one track's SKIP never moves another's or WANDER's path. Included by tessera.c. */
 
-#define FC_PHRASES 3u                                 /* PHRASE: 4, 8, 16 bars */
+#define FC_PHRASES TESS_FC_PHRASES                    /* PHRASE: 4, 8, 16 bars (8-track builds: 32, 64 too) */
+#if TESS_PHRASE_LONG
+static const uint8_t FC_PHRASE_BARS[FC_PHRASES] = {4, 8, 16, 32, 64};
+#else
 static const uint8_t FC_PHRASE_BARS[FC_PHRASES] = {4, 8, 16};
+#endif
 #define FC_HIST 16u                                   /* phrases of moves remembered (SKIP looks back, never further) */
 
 typedef struct {

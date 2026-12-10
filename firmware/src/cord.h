@@ -215,9 +215,19 @@ enum {
     CS_PHRASE,                    /* .. a ramp over each phrase (the CHAIN's PHRASE, from PLAY), */
     CS_PIECE,                     /* .. the PIECE's time, start to LENGTH (FREE or stopped: 0) */
 #endif
+#if defined(CORE_TRACKS) && CORE_TRACKS > 4 && TESS_LF_SRC   /* (the genre tools: tessera.h TESS_GENRE) */
+#define TESS_KICK_SRC 1
+#else
+#define TESS_KICK_SRC 0
+#endif
 #if TESS_SIDE
     CS_SIDE = 46,                 /* (TESS_SIDE: Cosmati, the Daisy) the audio input's level, the project's, 0..1: an envelope
                                    * follower (cord.c cord_side_feed: quick up, ~150 ms down) on the plugin's sidechain */
+#endif
+#if TESS_KICK_SRC
+    CS_KICK = 47,                 /* (the genre tools: Tessera MIDI, Cosmati, the Daisy) the project's, 0..1: 1 on each ATLAS
+                                   * kick (any track's, not muted), falling to 0 over an eighth note (cord.c): a pump; */
+    CS_BUILD,                     /* .. BUILD's rise, 0 to 1 over the build (entries.c), 0 elsewhere */
 #endif
     CS_N
 };
