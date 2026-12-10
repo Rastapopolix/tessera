@@ -333,6 +333,9 @@ class Panel
      * a Mac) open and save; in a DAW those keys stay the DAW's */
     void set_standalone(bool on) { if (on != standalone_) { standalone_ = on; layout(); } }   // (PLAY's card)
     bool standalone() const { return standalone_; }
+    /* online Cosmati (web/cosmati): TESSERA's menu without the rows a browser has no use for (SIZE, FM-1 USB, LISTEN,
+     * SPLIT, OUTPUTS, CLOCK, SAMPLES); the plugin leaves it off */
+    void set_web(bool on);
     bool shortcut(char c);   // 'O' or 'S' with Ctrl / Cmd: true if taken (then the window's files()); and TRACK's (below)
     /* TRACK (TESSERA's menu, and keys): the selected track copied, a copy pasted onto it (the track whole, or its sound
      * alone), or the track moved a place up or down (swapped with its neighbour). Ctrl+C, Ctrl+V, Ctrl+Shift+V,

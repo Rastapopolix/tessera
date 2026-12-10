@@ -2023,12 +2023,25 @@ const int MENU_X = 36, MENU_Y = 46, MENU_W = 300, MENU_ROWS = 15, ROW_H = 32, SU
 // window's 624
 enum { ROW_SHELL, ROW_INK, ROW_MODE, ROW_SIZE, ROW_FM1, ROW_KEYS, ROW_HOVER, ROW_LISTEN, ROW_SPLIT, ROW_TRACK, ROW_OUTS,
        ROW_CLOCK, ROW_SAMPLES, ROW_MANUAL, ROW_ABOUT };
+// online Cosmati (web/cosmati, Panel::set_web): no SIZE (the page fits the browser's window), FM-1 USB, LISTEN, SPLIT,
+// OUTPUTS, CLOCK or SAMPLES rows (a browser has none of them); the rows under them move up. One panel a page, so the layout's own flag
+bool menu_web = false;
+bool row_shown(int i)
+{
+    return !menu_web || !(i == ROW_SIZE || i == ROW_FM1 || i == ROW_LISTEN || i == ROW_SPLIT || i == ROW_OUTS || i == ROW_CLOCK || i == ROW_SAMPLES);
+}
 int row_y(int i)
 {
+    if (menu_web)
+    {
+        int y = MENU_Y + 10 + (i >= ROW_MODE ? 18 : 0) + (i >= ROW_KEYS ? 18 : 0) + (i >= ROW_MANUAL ? 18 : 0);
+        for (int k = 0; k < i; k++) y += row_shown(k) ? ROW_H : 0;
+        return y;
+    }
     return MENU_Y + 10 + i * ROW_H + (i >= ROW_MODE ? 18 : 0) + (i >= ROW_FM1 ? 18 : 0) + (i >= ROW_KEYS ? FM1_LINE : 0) +
            (i >= ROW_MANUAL ? 18 : 0);
 }
-const int MENU_H = 2 + 8 + MENU_ROWS * ROW_H + 3 * 18 + FM1_LINE + 8 + 2;
+int menu_h() { return menu_web ? row_y(ROW_ABOUT) + ROW_H + 10 - MENU_Y : 2 + 8 + MENU_ROWS * ROW_H + 3 * 18 + FM1_LINE + 8 + 2; }
 // FM-1 USB's two words, right to left from the row's right edge: ON, then OFF
 const int SEG_RIGHT = MENU_X + MENU_W - 16;
 int seg_w(const char *t) { return Canvas::ptext_w(t, 2) + 12; }
@@ -2345,12 +2358,14 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
         return;
 
     // the menu: SHELL, INK; MODE, SIZE; ABOUT
-    nbox(c, MENU_X, MENU_Y, MENU_W, MENU_H, T_DIM, T_BLACK);
+    nbox(c, MENU_X, MENU_Y, MENU_W, menu_h(), T_DIM, T_BLACK);
     static const char *NAMES[MENU_ROWS] = {"SKIN", "INK", "MODE", "SIZE", "FM-1 USB", "KEYS", "HOVER HELP",
                                                 "LISTEN", "SPLIT", "TRACK", "OUTPUTS", "CLOCK", "SAMPLES", "MANUAL",
                                                 "ABOUT"};
     for (int r = 0; r < MENU_ROWS; r++)
     {
+        if (!row_shown(r))
+            continue;
         int y = row_y(r);
         bool on = menu_hover == r || (r == ROW_SHELL && menu_sub == 1) || (r == ROW_INK && menu_sub == 2) ||
                   (r == ROW_TRACK && menu_sub == 3);
@@ -2464,8 +2479,8 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
         }
     }
     dotted(c, MENU_X + 16, MENU_X + MENU_W - 16, row_y(ROW_INK) + ROW_H + 8, T_DIM);
-    dotted(c, MENU_X + 16, MENU_X + MENU_W - 16, row_y(ROW_SIZE) + ROW_H + 8, T_DIM);
-    dotted(c, MENU_X + 16, MENU_X + MENU_W - 16, row_y(ROW_SAMPLES) + ROW_H + 8, T_DIM);
+    dotted(c, MENU_X + 16, MENU_X + MENU_W - 16, row_y(menu_web ? ROW_MODE : ROW_SIZE) + ROW_H + 8, T_DIM);
+    dotted(c, MENU_X + 16, MENU_X + MENU_W - 16, row_y(menu_web ? ROW_TRACK : ROW_SAMPLES) + ROW_H + 8, T_DIM);
 
     if (menu_sub == 1)   // the skins, NIGHT and DAY, the one shown marked (the FM-1's shells are no longer offered)
     {
@@ -2685,12 +2700,14 @@ void Panel::draw_gen(uint32_t *px)
     }
 }
 
+void Panel::set_web(bool on) { menu_web = on; }
+
 int Panel::menu_row_at(int x, int y) const
 {
     if (x < MENU_X || x >= MENU_X + MENU_W)
         return -1;
     for (int r = 0; r < MENU_ROWS; r++)
-        if (y >= row_y(r) && y < row_y(r) + ROW_H)
+        if (row_shown(r) && y >= row_y(r) && y < row_y(r) + ROW_H)
             return r;
     return -1;
 }
