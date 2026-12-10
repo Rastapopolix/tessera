@@ -200,6 +200,16 @@ track's notes, LEN) and **ARP SEQ** (16 steps of offsets, rests, ratchets and ac
 KNOB 3, is **INTERVAL**: OCT, or OCT's repeats climb 1 to 11 semitones each in place of an octave (7: in fifths).
 Older firmware plays a project with an INTERVAL in octaves.
 
+## CELLS: a growing row
+
+MODE **CELLS** (after Anemoia's TREE, by HijolGit) is a row of 16 cells, one a step. Each time round the row grows
+a new generation by a cellular rule: each cell lives or dies by itself and its two neighbours. A live cell plays; the
+more live cells around it (two either side), the higher and louder the note, over SPAN octaves of the scale. A row
+that dies out or stops changing is sown again. KNOB 1 **RULE** picks the rule (30, 45, 54, 60, 90, 105, 110, 150,
+184; 110 by default), KNOB 2 **DENS** how full a new row is sown (1 to 100 %), KNOB 3 **SPAN** 1 to 3 octaves. ROLL
+sows a new first row from the seed; PLAY starts from it again; MUTATE turns some cells over. The picture is a tree
+that grows a branch each generation.
+
 ## SCENES: a crossfader
 
 **GLO > SCENES**: KNOB 1 picks scene **A**, KNOB 2 scene **B** (1 to 8), KNOB 3 is **XFADE**. A scene holds every
@@ -435,5 +445,6 @@ again. Opening TUNER takes crow over, as setting an output does (crow's own scri
   drum lanes, MIDI SETUP); its sound pages are hidden.
 - A project with a mod onto Just Friends or W/ loses all its mods on a build without them: see
   [crow and older firmware](#crow-and-older-firmware).
+- Older firmware plays a CELLS track as TURING; saved there, it stays TURING.
 - Older firmware opens a project that uses the long-form settings above and plays without them: END NEXT plays as
   LOOP, and a mod from SECTION, PHRASE or PIECE shows its source as off.

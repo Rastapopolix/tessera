@@ -22,7 +22,11 @@ static const uint8_t GEN_KNOB_TX[TESS_ENG_COUNT][3] = {{0xFF, 0xFF, 0xFF}, {TX_T
     {TX_GRD_X, TX_GRD_Y, TX_GRD_DENS}, {TX_BNC_SPEED, TX_BNC_ANGLE, TX_BNC_BALLS},
     {TX_AWK_LENA, TX_AWK_LENB, TX_AWK_PROB}, {0xFF, TX_POL_DIV1, TX_POL_SPAN},
     {TX_QD_DIR, TX_QD_PROB, TX_QD_LINK}, {TX_CS_Y, TX_CS_DENS, TX_CS_AUTO},
-    {TX_SR_START, TX_SR_INTV, TX_SR_LOOP}, {TX_CH_PROG, TX_CH_BARS, TX_CH_HIT}, {TX_AN_VARY, TX_AN_ECHO, TX_AN_FADE}};
+    {TX_SR_START, TX_SR_INTV, TX_SR_LOOP}, {TX_CH_PROG, TX_CH_BARS, TX_CH_HIT}, {TX_AN_VARY, TX_AN_ECHO, TX_AN_FADE},
+#if TESS_CELLS
+    {0xFF, 0xFF, 0xFF},   /* (CELLS' RULE, DENS, SPAN: no ids left; the knobs alone, tessera.c tess_knob_body) */
+#endif
+};
 
 /* a channel's NRPN: its id's two halves + 1 (0: not chosen), its data entry MSB */
 static struct { uint8_t msb, lsb, data; } midi_nrpn[16];

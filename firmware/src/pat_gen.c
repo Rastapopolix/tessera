@@ -13,9 +13,15 @@
 typedef struct { uint8_t at, n; } pg_range_t;
 #define PG_COMMON 3u                                     /* MODE, EVERY AMOUNT LOCK, SEED: every slot's */
 static const pg_range_t pg_common[PG_COMMON] = {{0, 1}, {20, 3}, {TESS_PK_TRACK_V1, 2}};
+#define PG_COMMON_N 6u                                   /* (their bytes) */
 /* each MODE's knobs, at most 3 ranges (offsets: the TESS_PK_TRACK_V* parts) */
 static const pg_range_t pg_mode[TESS_ENG_COUNT][3] = {
+#if TESS_CELLS
+    [TESS_ENG_TURING]  = {{1, 5}, {TESS_PK_TRACK_V8 + 3, 4}},   /* (and CELLS' bytes: a CELLS track is saved as TURING
+                                                         * and a mark there; older firmware's slots stop at the 5) */
+#else
     [TESS_ENG_TURING]  = {{1, 5}},
+#endif
     [TESS_ENG_EUCLID]  = {{6, 4}},
     [TESS_ENG_MARKOV]  = {{10, 3}},
     [TESS_ENG_MORPH]   = {{13, 7}},
@@ -28,7 +34,10 @@ static const pg_range_t pg_mode[TESS_ENG_COUNT][3] = {
     [TESS_ENG_SERIES]  = {{TESS_PK_TRACK_V8, 3}},
     [TESS_ENG_CHORD]   = {{TESS_PK_TRACK_V11, 5}, {TESS_PK_TRACK_V12 + 4, 4}, {TESS_PK_TRACK_V16, 1}},
     [TESS_ENG_ANSWER]  = {{TESS_PK_TRACK_V17, 32}},
-};
+};   /* (CELLS: none, never a slot's MODE byte: TURING's and a mark, as the record has it) */
+#if TESS_CELLS
+#define PG_CELLS_AT (PG_COMMON_N + 5u)                   /* a slot's CELLS byte with its mark (TURING's 5 before it) */
+#endif
 _Static_assert(TESS_PK_TRACK_V19 == TESS_PK_TRACK_V17 + 32u, "PAT GEN's slots are version 19's bytes (pg_mode); HOLD"
                " (version 20) and the extra notes, HOLD and CHORD switch (version 21, TESS_PK_TRACK_V19..TESS_PK_TRACK)"
                " are deliberately not ones: pat_gen.c clears them instead");
@@ -106,6 +115,9 @@ uint32_t tessera_pg_mode(uint32_t tr, uint32_t b)
 {
     if (tr >= TESSERA_TRACKS) return TESS_ENG_OFF;
     if (!tessera.pat_gen[tr] || b >= NPAT || b == trk[tr].pattern) return tessera.mode[tr];
+#if TESS_CELLS
+    if (pg_slot[tr][b][0] == TESS_ENG_TURING && pg_slot[tr][b][PG_CELLS_AT] & TESS_CL_MARK) return TESS_ENG_CELLS;
+#endif
     return pg_slot[tr][b][0] < TESS_ENG_COUNT ? pg_slot[tr][b][0] : TESS_ENG_OFF;
 }
 /* the record's PGEN part (project_tsp.c) */

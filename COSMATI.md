@@ -518,6 +518,7 @@ opens such a project and plays it without them.
   ANCHOR is never cut, and every bar keeps something playing.
 - **SPRING** and the dub sirens: see [Spring and the dub sirens](#spring-and-the-dub-sirens).
 - **PITCH ECHO** and **REVERSE**: see [Pitch echo and reverse echo](#pitch-echo-and-reverse-echo).
+- **RING** and **CRUSH**: see [Ring and crush](#ring-and-crush).
 
 ## From Tessera MIDI
 
@@ -740,6 +741,16 @@ from the last, so a stab climbs or falls away over some six repeats (+7: in fift
 echo, a touch later. **REVERSE** plays the echo backwards, a **TIME** at a time, so a hit swells up into itself;
 **REPEAT** feeds it back as ECHO's does. Both take ECHO's **TIME** (to 2.9 s; REVERSE at most half of it). They are
 Cosmati's and Andamento's: the FM-1 and older Cosmati play them as SPRING or SYNC ECHO.
+
+### Ring and crush
+
+Two more come after REVERSE. **RING** is a ring modulator: it multiplies the track by a carrier, so a note turns into
+two new pitches, the carrier above and below it, and the note itself drops out (a bell, a robot voice, a metallic
+dub stab). **FREQ** sets the carrier, 20 Hz at 0 and an octave up every 16 steps, to about 4.8 kHz; low settings
+give a tremolo, high ones clang. **SHAPE** turns the carrier from a sine (two clean sidebands) to a square (a buzzier,
+richer ring). **CRUSH** is a bit and rate crusher: **HOLD** holds each sample for up to 64 samples (0: none), which
+folds high images down into the sound, and **BITS** takes the 16 bits down to 2. Use MIX for how much. Neither one
+takes any memory. They are Cosmati's and Andamento's: the FM-1 and older Cosmati play them as REVERSE or SYNC ECHO.
 ### Input: play your audio through a track
 
 **FX > INPUT** (after FX SENDS) puts Cosmati's audio input into the selected track, ahead of its FX: you hear it
