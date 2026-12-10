@@ -573,7 +573,12 @@ typedef struct {
     uint32_t         kick_at;                    /* KICK (the mod source): when an ATLAS kick last played (cord.c
                                                  * kick_pos), 0xFFFFFFFF none since PLAY */
 #endif
+#if TESS_INPUT
+    uint8_t          in_lvl[TESSERA_TRACKS];     /* FX > INPUT: the audio input into the track at this level (0 OFF) */
+    uint8_t          in_src[TESSERA_TRACKS];     /* .. from TESS_IN_LR, _L or _R */
+#endif
 } tessera_state_t;
+enum { TESS_IN_LR, TESS_IN_L, TESS_IN_R, TESS_IN_SRCS };
 _Static_assert(__builtin_offsetof(tessera_state_t, ch_sdir) == __builtin_offsetof(tessera_state_t, ch_strum) + TESSERA_TRACKS,
                "STRUM's part: DIR right after STRUM (project_tsp.c copies them as one)");
 _Static_assert(__builtin_offsetof(tessera_state_t, ch_by) == __builtin_offsetof(tessera_state_t, ch_when) + TESSERA_TRACKS,

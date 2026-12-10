@@ -1069,6 +1069,20 @@ static void draw_columns_(void)
         draw_column(3, "", "", "", T_DIM, -1, ICON_NONE);
         return;
     }
+#if TESS_INPUT
+    if (cur_page()->graph == GR_INPUT) {                 /* INPUT (cord.c): the selected track's LEVEL and FROM */
+        static const char *const FROM[TESS_IN_SRCS] = {"L+R", "L", "R"};
+        uint32_t tr = song.sel < TESSERA_TRACKS ? song.sel : 0u, v = tessera.in_lvl[tr];
+        char w0[8];
+        fmt_int(w0, v);
+        draw_column(0, "LEVEL", v ? w0 : "OFF", "", VAL(0u), (int32_t)v * 1000 / 127, ICON_AUTO);
+        draw_column(1, "FROM", FROM[tessera.in_src[tr] % TESS_IN_SRCS], "", v ? VAL(1u) : T_DIM,
+                    (int32_t)(tessera.in_src[tr] % TESS_IN_SRCS) * 500, ICON_AUTO);
+        draw_column(2, "", "", "", T_DIM, -1, ICON_NONE);
+        draw_column(3, "", "", "", T_DIM, -1, ICON_NONE);
+        return;
+    }
+#endif
     if (cur_page()->graph == GR_KEYLINK) {               /* KEY (SCL's row): KEY LINK, the project's */
         draw_column(0, "KEY", tessera.key_link ? "LINKED" : "OWN", "", VAL(0u), tessera.key_link ? 1000 : 0, ICON_AUTO);
         for (uint32_t k = 0; k < 2u; k++) {             /* (KEY B / C: the CHAIN's sections, form_chain.c; FORM OFF dim) */

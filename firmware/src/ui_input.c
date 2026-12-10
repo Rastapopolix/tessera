@@ -1371,6 +1371,23 @@ static void edit_param(uint32_t slot, int32_t steps)
         ui.force = 1;
         return;
     }
+#if TESS_INPUT
+    if (pg->graph == GR_INPUT) {                    /* INPUT: LEVEL (OFF 1..127), FROM (L+R, L, R) */
+        if (slot < 2u && song.sel < TESSERA_TRACKS) {
+            uint32_t tr = song.sel;
+            int32_t v;
+            if (slot == 0u) {
+                v = (int32_t)tessera.in_lvl[tr] + accel(EN_K1 + slot, steps, 127);
+                tessera.in_lvl[tr] = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v);
+            } else {
+                v = (int32_t)tessera.in_src[tr] + (steps > 0 ? 1 : steps < 0 ? -1 : 0);
+                tessera.in_src[tr] = (uint8_t)(v < 0 ? 0 : v >= (int32_t)TESS_IN_SRCS ? TESS_IN_SRCS - 1u : v);
+            }
+        }
+        ui.force = 1;
+        return;
+    }
+#endif
     if (pg->graph == GR_ORGANIC) {                  /* SLOTH SPEED, OCHD RATE (the others: none) */
         if (slot < 2u && song.sel < TESSERA_TRACKS) {
             uint32_t x = slot ? TX_ORG_RATE : TX_ORG_SPEED;
@@ -2191,7 +2208,7 @@ static int tess_knob(const page_t *pg, uint32_t k)
     uint8_t g = pg->graph;
     return g == GR_EVOLVE || g == GR_FORM || g == GR_TWEAK || g == GR_TWEAK2 || g == GR_ORGANIC || g == GR_MATRIX ||
            g == GR_TIMING || g == GR_ENERGY || g == GR_MIDICH || g == GR_CHAIN || g == GR_ENTRIES || g == GR_PIECE ||
-           (CORE_TRACKS > 4 && g == GR_MOVES) ||
+           (CORE_TRACKS > 4 && g == GR_MOVES) || (TESS_INPUT && g == GR_INPUT) ||
            g == GR_LAND || g == GR_PERF || g == GR_KEYLINK || (g == GR_NOTELEN && k < 3u) ||
 #if TESS_CH_NOTES
            g == GR_CHCARDS || g == GR_CHSTEPS ||

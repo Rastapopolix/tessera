@@ -714,6 +714,17 @@ Each loads with the track's LFO on pitch, starting its sweep at each note, and p
 FX 2 where those slots are OFF (FX already set on the track are kept). Hold a key for the siren; let go and the echo
 and spring carry it.
 
+### Input: play your audio through a track
+
+**FX > INPUT** (after FX SENDS) puts Cosmati's audio input into the selected track, ahead of its FX: you hear it
+through the track's three inserts, its LEVEL and PAN, its sends to the FX bus, and it mutes with the track (ENTRIES
+and MOVES included). **LEVEL** (KNOB 1) sets how loud (OFF: not at all); **FROM** (KNOB 2) takes both sides as one,
+the left or the right. A guitar through SPRING and PITCH ECHO, a drum machine cut in and out by ENTRIES. The input
+is the plugin's **sidechain** (CLAP and VST3: route a track's audio to it in your DAW; not in the standalone app or
+AU yet); on Andamento it is the line in. The page shows the input's level, or NO INPUT when none has come.
+
+New in the save: older firmware skips a project's INPUT (TSP_INPUT) and hears no input.
+
 ## Saving, and project files
 
 **The DAW saves Cosmati with your song.** The saved state is the Tessera project (the same bytes SAVE > PROJECT writes on
