@@ -72,7 +72,7 @@ Everything else (generators, FORM, ENTRIES, PIECE, ENERGY, harmony, MODS) works 
 | **EDIT** | **VOICE**: POLY or MONO, BEND (your synth's bend range, for microtonal scales) and PRIO |
 | **ENV** | ENV (ATK DEC SUS REL, started by every note) and **ENV CC**: CC number, DEPTH, BASE, SMOOTH |
 | **LFO** | **LFO CC** in place of LFO DEST: the LFO as a CC swinging around BASE |
-| **FX** | The MIDI effects and routing, nine pages (below) |
+| **FX** | The MIDI effects and routing, ten pages (below) |
 | **MENU > MIDI SETUP** | DEVICES, MIDI OUT, MIDI IN, CLOCK, AUDIO CLK, THRU, KEY TRNS, MONITOR, LOOPBACK, CROW, CROW IN, CROW II, TUNER. OCT+ opens it, SELECT turns through them; it reopens on the page you used last |
 | **MIXER** | LEVEL goes out as CC 7 and PAN as CC 10 when you move them |
 | **GLO** | MIXER, PERF, **SCENES**, ENTRIES, MOVES, CHAIN, PIECE, LANDSCAPE |
@@ -112,6 +112,7 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
 | **CHANNELS** | SPREAD, its channels, BASS | SPREAD sends a POLY track's notes over 2 to 8 channels (by chord, or one after another), for a polysynth with a voice per channel; BASS gives the bass note its own channel |
 | **ROUTE** | PORT, SPLIT LOW, HIGH, CH | PORT sends the track to ALL devices or one; SPLIT sends a note range on its own channel. Hold OCT- for a velocity layer: notes that hard or harder on their own channel |
 | **PROGRAM** | PROGRAM, BANK, SUB, DEVICE | A Program Change, sent when the project loads and when you set it. Hold OCT- for one per FORM section (A, B, C). DEVICE: the gear on the track, one of your device templates (below) |
+| **PC SEQ** | STEPS, EVERY, STEP, PROG | A Program Change sequence: 2 to 8 programs in turn, the next one every EVERY notes the track plays (a chord counts once), from PLAY; each sent just before its note, after the BANK. STEP picks a step, PROG sets its program (AUTO: PROGRAM plus the step's place, so 10, 11, 12 ..). One synth that switches patches fast (Digitone, Rytm) sounds like several instruments taking turns. OFF by default. Older firmware opens the project without it |
 | **MODULAR** | ACC, SLIDE, FINE, GATE | A step's accent and slide as CCs (127 or 0, just before the note); FINE detunes the track -50 to +50 cents with pitch bend; GATE: PLAY (as played), TRIG (a 10 ms trigger) or HELD (on until the next note) |
 
 ## MIDI SETUP: devices, clock and thru

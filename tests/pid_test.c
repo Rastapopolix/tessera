@@ -20,7 +20,7 @@ static void check(const char *what, int ok)
 
 static int tx_retired(uint32_t x)                 /* CELLS' (cut 2026-10-20): gaps in the TX ids */
 {
-    return (x == TX_CL_RULE_RETIRED && !GEN_CS_PLANET) || x == TX_CL_TAP_RETIRED || x == TX_CL_SPAN_RETIRED;
+    return (x == TX_CL_RULE_RETIRED && !GEN_CS_PLANET) || ((x == TX_CL_TAP_RETIRED || x == TX_CL_SPAN_RETIRED) && !TESSERA_MIDI_ONLY);
 }
 static int retired(uint32_t p)                    /* DIGITAL's OP ENV / OP LEVEL (params.c: inert, on no page) */
 {

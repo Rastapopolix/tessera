@@ -1071,12 +1071,18 @@ static void seq_sub_clear(void);                    /* (seq_sub.c, below) */
 static void dl_clear(void);                         /* (drum_lanes.c, below) */
 #endif
 static void seq_dir_seek(track_t *t, uint32_t len, uint32_t k);   /* (seq_dir.c, below) */
+#if TESSERA_MIDI_ONLY
+static void pcs_play(void);                         /* (midi_out.c: PC SEQ from step 1) */
+#endif
 static void seq_start(void)
 {
     tessera_ensure_init();
     seq_sub_clear();
 #if TESS_OXI
     seq_pre = 0;
+#endif
+#if TESSERA_MIDI_ONLY
+    pcs_play();
 #endif
 #if TESS_DLANES
     dl_clear();

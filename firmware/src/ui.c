@@ -409,8 +409,8 @@ static int arp_page(uint32_t i)
 /* the FX button's pages in Tessera MIDI (tm_midi_pages), in turn; their place in it + 1, 0: not one. The first TM_FX_E
  * are FX's (the effects and the routing), the rest MENU > MIDI SETUP's (the devices, crow: Theo 2026-12-02, sixteen on
  * one button were too many): FAM_TMSET, a family of its own for SELECT and the footer (fam_pages, page_nf) */
-#define TM_FX_N 22u
-#define TM_FX_E 9u
+#define TM_FX_N 23u
+#define TM_FX_E 10u
 #define FAM_TMSET 0x30u
 static uint8_t tm_set_last;                             /* MIDI SETUP's page last used (0: its first) */
 /* HOME's third screen, ALL (Theo 2026-12-04, docs: the 8 tracks a row each): HOME on HOME cycles 1-4, 5-8, ALL; kept
@@ -419,7 +419,7 @@ static uint8_t tm_all;
 static uint32_t tm_fx_at(uint32_t i)
 {
     static const char *const ORDER[TM_FX_N] = {"ECHO", "FEEL", "VELOCITY", "PITCH", "NUDGE", "CHANNELS", "ROUTE",
-                                               "PROGRAM", "MODULAR", "DEVICES", "MIDI OUT", "MIDI IN", "CLOCK", "AUDIO CLK", "THRU", "KEY TRNS",
+                                               "PROGRAM", "PC SEQ", "MODULAR", "DEVICES", "MIDI OUT", "MIDI IN", "CLOCK", "AUDIO CLK", "THRU", "KEY TRNS",
                                                "MONITOR", "LOOPBACK", "CROW", "CROW IN", "CROW II", "TUNER"};
     uint32_t j;
     for (j = 0; i < NPAGES && j < TM_FX_N; j++)
