@@ -279,6 +279,10 @@ with its own project.
 A `.tsp` from the plugin opens on the FM-1 too. Tracks on the plugin-only sounds play a stand-in there (see
 [Sounds only the plugin has](#sounds-only-the-plugin-has)).
 
+The FM-1 plays tracks 1 to 4 only. To take others there, right-click **SAVE** (or pick SAVE FOR FM-1 in the Ctrl+K
+palette) and choose which four tracks become the FM-1's 1 to 4: Cosmati writes a copy with them moved there, every mod
+and link renumbered as a track move does, and leaves the open project as it is.
+
 On Linux the file dialogs need `zenity` or `kdialog`.
 
 **MENU (HOME held)** is the FM-1's, less the rows for the device itself: KNOBS (the values are always dials, which

@@ -409,8 +409,8 @@ class GuiWin32 : public Gui
         else
         {
             std::string p;
-            if (save_dialog_in(of.hwndOwner, link->file_name(), p))
-                panel.note(link->save_file(p));
+            if (save_dialog_in(of.hwndOwner, gui_save_name(link, req), p))
+                panel.note(gui_save(panel, link, req, p));
         }
         InvalidateRect(wnd, nullptr, FALSE);
     }

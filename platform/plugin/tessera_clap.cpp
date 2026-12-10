@@ -53,6 +53,7 @@
 
 #include "core_copies.h"
 #include "gui.h"
+#include "fm1save.h"
 #include "midifile.h"
 #include "listen.h"
 #include "presets.h"
@@ -319,6 +320,8 @@ struct Tessera : GuiLink
     std::string open_file(const std::string &path) override;
     std::string save_file(const std::string &path) override;
     std::string file_name() override;
+    std::string save_for_fm1(const std::string &path_utf8, const int pick[4]) override;
+    std::string file_name_fm1() override;
     std::string export_midi() override;
     std::string midi_drag_file(std::string &path) override;
     std::string midi_clip(std::vector<uint8_t> &f, std::string &file);
@@ -611,6 +614,52 @@ std::string Tessera::save_file(const std::string &path)
     if (n < 0) return said + ", " + err;
     return said + " + " + std::to_string(n) + (n == 1 ? " SAMPLE IN " : " SAMPLES IN ") +
            upper(std::filesystem::u8path(dir).filename().u8string());
+}
+
+// SAVE FOR FM-1 (Cosmati audit F5): the project with the four tracks picked as 1..4, in the order picked, written as a
+// .tsp the FM-1 opens (it reads tracks 1..4; the rest stay in the record and it skips them). Done on a spare copy of the
+// core (tess_core_track_swap: every reference renumbered, as a move); the instance's own project is untouched. What to
+// show under the keys
+std::string Tessera::save_for_fm1(const std::string &path, const int pick[4])
+{
+    std::vector<uint8_t> rec = record_of(this), out;
+    uint32_t copy = 0;
+    bool again;
+    {
+        std::lock_guard<std::mutex> c(copies_lock);   // (a spare copy, as render_bars)
+        while (copy < tess_copy_count() && copy_used[copy])
+            copy++;
+        if (copy >= tess_copy_count())
+            return "NO SPARE CORE: CLOSE AN INSTANCE";
+        copy_used[copy] = true;
+        again = copy_booted[copy];
+        copy_booted[copy] = true;
+    }
+    const tess_core_vt *c = tess_copy(copy);
+    c->boot();
+    if (again)
+        c->project_new();
+    else
+        copy_setup_n[copy] = c->setup_save(copy_setup[copy], sizeof copy_setup[0]);
+    std::string err = fm1_record(c, rec, pick, out);
+    {
+        std::lock_guard<std::mutex> g(copies_lock);
+        copy_used[copy] = false;
+    }
+    if (!err.empty()) return err;
+    if (!projfile::write_file(path, out)) return "CANNOT WRITE THAT FILE";
+    char said[48];
+    std::snprintf(said, sizeof said, "SAVED FOR FM-1: T%d T%d T%d T%d AS 1-4", pick[0] + 1, pick[1] + 1, pick[2] + 1,
+                  pick[3] + 1);
+    return said;
+}
+
+std::string Tessera::file_name_fm1()
+{
+    std::string name;
+    projfile::tsp_name(record_of(this), name);
+    std::string f = projfile::tsp_file_name(name);
+    return f.substr(0, f.size() - 4) + " FM-1.tsp";
 }
 
 // the project (a .tsp record) played from the top for bars bars on a spare copy of the core (midifile::render), as
