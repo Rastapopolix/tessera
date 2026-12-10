@@ -430,7 +430,7 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_RT_SPLO] = PD("LO", F_RTNOTE, 0, 127, 0),
     [TX_RT_SPHI] = PD("HI", F_RTNOTE, 0, 127, 127),
     [TX_RT_SPCH] = PE("SPLIT", TX_N_RTCH, 0),
-    [TX_RT_VLAT] = PD("VEL AT", F_DLOFF, 0, 127, 0),
+    [TX_RT_VLAT] = PD("VEL AT", F_RTVEL, 0, TESS_RT_GEN, 0),
     [TX_RT_VLCH] = PE("VEL CH", TX_N_RTCH, 0),
     [TX_RT_PROG] = PD("PROG", F_DLOFF, 0, 128, 0),
     [TX_RT_BANKM] = PD("BANK", F_RTBANK, 0, 128, 0),
@@ -1497,7 +1497,8 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                     "the track's: a bass on one synth and chords on another from one part. OFF: no split. "
                                     "FX > ROUTE."),
     X_(TX_RT_VLAT, "VELOCITY LAYER", "Notes played this hard or harder (1 to 127) go out on VEL CH instead: a second sound "
-                                     "for the loud notes. Over the SPLIT. OFF: none. FX > ROUTE, OCT- held."),
+                                     "for the loud notes. Past 127, GEN: the generator's second part instead (TURING's "
+                                     "changed notes, SERIES' half-speed line). Over the SPLIT. OFF: none. FX > ROUTE, OCT- held."),
     X_(TX_RT_VLCH, "VELOCITY LAYER CHANNEL", "The channel of the VELOCITY LAYER's notes. OFF: none. FX > ROUTE, OCT- held."),
     X_(TX_RT_PROG, "PROGRAM", "A Program Change (1 to 128) the track sends on its channel when the project loads and when "
                               "set, after its BANK: the sound or pattern the gear should play. OFF: none. FX > PROGRAM."),

@@ -111,7 +111,7 @@ static void tt_cells_set(uint32_t t, uint32_t c)
 #endif
 #if TESS_MIDI_FX
 #define TT_MX_FX (5u + 4u + sizeof(tess_rt_t))
-static const uint8_t TT_RT_HI[sizeof(tess_rt_t)] = {TESS_RT_PORTS, 127, 127, 16, 127, 16, 128, 128, 128, 128, 128, 128};
+static const uint8_t TT_RT_HI[sizeof(tess_rt_t)] = {TESS_RT_PORTS, 127, 127, 16, TESS_RT_GEN, 16, 128, 128, 128, 128, 128, 128};
 #else
 #define TT_MX_FX 0u
 #endif

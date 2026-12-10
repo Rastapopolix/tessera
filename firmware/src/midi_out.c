@@ -894,6 +894,19 @@ static void tm_mod_tick(uint32_t n)                     /* (mix.c mix_block, eac
 #if TESS_MIDI_FX
 static uint8_t mo_hold[NTRK][8], mo_hold_n[NTRK];      /* GATE HELD: the notes left sounding, as played */
 static uint32_t mo_hold_at[NTRK];                       /* (when the latest went on: a chord's notes share it) */
+/* VEL AT GEN (ROUTE, OCT- held): the notes the track's generator marked its second part (tessera.c tess_rl: TURING's
+ * changed notes, SERIES' slow line), a bit each, kept till the generator plays that note again (a ratchet keeps it) */
+static uint32_t mo_role[TESSERA_TRACKS][4] TM_POOL;
+static void midi_out_role(uint32_t k, uint32_t note, uint32_t b)
+{
+    uint32_t m = 1u << (note & 31u), *w = &mo_role[k % TESSERA_TRACKS][(note >> 5) & 3u];
+    *w = b ? *w | m : *w & ~m;
+}
+static int mo_vlayer(const tess_rt_t *r, uint32_t k, uint32_t note, uint32_t vel)   /* 1: VEL LAYER takes the note */
+{
+    if (!r->vl_at || !r->vl_ch) return 0;
+    return r->vl_at == TESS_RT_GEN ? (int)(mo_role[k][(note >> 5) & 3u] >> (note & 31u) & 1u) : vel >= r->vl_at;
+}
 #endif
 #if TESSERA_MIDI_ONLY
 static uint8_t mo_mono[NTRK][8], mo_mono_n[NTRK], mo_mono_out[NTRK], mo_mono_vel[NTRK];   /* VOICE MONO over MIDI
@@ -936,7 +949,7 @@ static uint32_t mo_route(const track_t *t, uint32_t k, uint32_t note, uint32_t v
     if (ch < 16u && k < TESSERA_TRACKS && !drum_track(t)) {   /* ROUTE: VEL LAYER over SPLIT (the note as played;
                                                          * a lane's CH first) */
         const tess_rt_t *r = &tessera.rt[k];
-        if (r->vl_at && r->vl_ch && vel >= r->vl_at) return r->vl_ch - 1u;
+        if (mo_vlayer(r, k, note, vel)) return r->vl_ch - 1u;
         if (r->sp_ch && note >= r->sp_lo && note <= 127u - r->sp_hi) return r->sp_ch - 1u;
     }
     if (ch >= 16u || k >= TESSERA_TRACKS || trk_vmode(t) != V_POLY || drum_track(t)) return ch;
@@ -971,7 +984,7 @@ static uint32_t mo_route(const track_t *t, uint32_t k, uint32_t note, uint32_t v
     const tess_rt_t *r;
     if (ch >= 16u || k >= TESSERA_TRACKS || t->eng_req != ENGI_EXT) return ch;
     r = &tessera.rt[k];
-    if (r->vl_at && r->vl_ch && vel >= r->vl_at) return r->vl_ch - 1u;
+    if (mo_vlayer(r, k, note, vel)) return r->vl_ch - 1u;
     if (r->sp_ch && note >= r->sp_lo && note <= 127u - r->sp_hi) return r->sp_ch - 1u;
     if (trk_vmode(t) != V_POLY || !tessera.ch_rr[k]) return ch;
     n = tessera.ch_rrn[k] ? tessera.ch_rrn[k] : TESS_RR_DEF;

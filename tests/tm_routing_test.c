@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Tessera MIDI's routing (B5, midi_out.c, form_chain.c): every new setting 0 leaves MIDI OUT as it was; PORT puts the
  * track's devices in the events' cable bits (notes, offs, ENV CC, CLOCK NOTES, the mixer's CCs; the clock its own;
- * what is owed to all); SPLIT and VEL LAYER (and their offs); PROGRAM with its BANK at load and when set (after the
+ * what is owed to all); SPLIT and VEL LAYER (and their offs), VEL AT GEN (TURING's and SERIES' second part); PROGRAM with its BANK at load and when set (after the
  * knob rests), PROGRAM A, B, C on the FORM's sections; saved (TSP_ROUTE); the pages ROUTE and PROGRAM and their OCT-
  * layers. Built as Tessera MIDI by tests/run_tests.sh */
 #define UI_TEST_NO_MAIN 1
@@ -361,6 +361,76 @@ static void ccmap(void)
     CHECK(!cord_cct[0] && !cord_cch[0], "  cleared: CC on the track's channel again");
 }
 
+/* 3b: VEL AT GEN: the generator's second part on VEL CH (TURING's changed notes, SERIES' even steps) */
+static void roles(void)
+{
+    char v[12];
+    const char *u = 0;
+    uint32_t i, n, on, w, hits, bad;
+    reset();
+    tessera_param_set(0, TX_RT_VLAT, 200);
+    CHECK(tessera.rt[0].vl_at == TESS_RT_GEN, "VEL AT past 127: GEN (%u)", tessera.rt[0].vl_at);
+    param_format(pid_desc(PID_TESS(TX_RT_VLAT), 0), TESS_RT_GEN, v, &u);
+    CHECK(!strcmp(v, "GEN"), "  shown GEN (%s)", v);
+    param_format(pid_desc(PID_TESS(TX_RT_VLAT), 0), 100, v, &u);
+    CHECK(!strcmp(v, "100"), "  100 still 100 (%s)", v);
+    tessera_param_set(0, TX_RT_VLCH, 9);
+    midi_out_role(0, 62, 1);
+    key(0, 62, 127); key(0, 62, 0);
+    key(0, 64, 127); key(0, 64, 0);
+    CHECK(find(0x98, 62, 0) >= 0 && find(0x88, 62, 0) >= 0 && find(0x90, 64, 0) >= 0 && find(0x98, 64, 0) < 0,
+          "  a marked note on 9 (its off too), an unmarked one at 127 on the track's");
+    ln = 0;
+    midi_out_role(0, 62, 0);
+    key(0, 62, 100); key(0, 62, 0);
+    CHECK(find(0x90, 62, 0) >= 0 && find(0x98, 62, 0) < 0, "  unmarked again: the track's");
+    /* TURING: PROB 0, nothing changes, nothing marked; PROB 50, the marked steps follow a flip for LENGTH steps (8 at most) */
+    tessera.mode[0] = TESS_ENG_TURING;
+    tessera.turing[0].len = 16; tessera.turing[0].prob = 0; tessera.turing[0].reg = 0xA5C3u;
+    tess_rl_age[0] = 0;
+    for (i = 0, n = 0; i < 64u; i++) { tess_clock_step_body(&trk[0], 0); n += tess_rl_now[0]; }
+    CHECK(!n, "TURING PROB 0: no note marked (%u)", n);
+    tessera.turing[0].prob = 10;
+    for (i = 0, n = 0, on = 0, w = 0, hits = 0, bad = 0; i < 512u; i++) {
+        uint32_t back = tessera.turing[0].reg >> 15 & 1u, fl, nt;
+        tessera.hit[0] = 0;
+        tess_clock_step_body(&trk[0], 0);
+        fl = (tessera.turing[0].reg & 1u) != back;
+        if (fl) w = 8;
+        if (tess_rl_now[0] != (w != 0)) n++;
+        if (w) w--;
+        on += tess_rl_now[0];
+        if (tessera.hit[0]) {                          /* (the note played carries the mark to MIDI OUT) */
+            nt = tessera.last_note[0];
+            hits++;
+            bad += (mo_role[0][nt >> 5] >> (nt & 31u) & 1u) != tess_rl_now[0];
+        }
+    }
+    CHECK(!n && on > 0 && on < 512u, "  PROB 10: marked for the 8 steps from each flip (%u wrong, %u of 512 marked)", n, on);
+    CHECK(hits > 100u && !bad, "  each note played marked as its step (%u notes, %u wrong)", hits, bad);
+    tessera.turing[0].len = 4; tess_rl_age[0] = 0;
+    for (i = 0, n = 0, w = 0; i < 512u; i++) {
+        uint32_t back = tessera.turing[0].reg >> 3 & 1u;
+        tess_clock_step_body(&trk[0], 0);
+        if ((tessera.turing[0].reg & 1u) != back) w = 4;
+        if (tess_rl_now[0] != (w != 0)) n++;
+        if (w) w--;
+    }
+    CHECK(!n, "  LENGTH 4: for 4 steps (%u wrong)", n);
+    tessera.mode[0] = TESS_ENG_SERIES;
+    tessera.series[0].start = 3; tessera.series[0].loop = 0; tessera.series[0].n = 0;
+    for (i = 0, n = 0; i < 16u; i++) {
+        tess_clock_step_body(&trk[0], 0);
+        n += tess_rl_now[0] != ((3u + i + 1u) & 1u);
+    }
+    CHECK(!n, "SERIES: its even steps marked, from START 3 the 2nd, 4th .. (%u wrong)", n);
+    tessera.mode[0] = TESS_ENG_EUCLID;
+    tess_clock_step_body(&trk[0], 0);
+    CHECK(!tess_rl_now[0], "EUCLID: none marked");
+    tessera.mode[0] = TESS_ENG_OFF;
+    memset(mo_role, 0, sizeof mo_role);
+}
+
 /* 8: saved (TSP_ROUTE) and read back; all 0: no part */
 static void saved(void)
 {
@@ -369,14 +439,16 @@ static void saved(void)
     reset();
     tessera.rt[0].port = 3; tessera.rt[0].sp_lo = 40; tessera.rt[0].sp_hi = 7; tessera.rt[0].sp_ch = 16;
     tessera.rt[7].vl_at = 99; tessera.rt[7].vl_ch = 2; tessera.rt[7].prog = 128; tessera.rt[7].bank_m = 1;
+    tessera.rt[6].vl_at = TESS_RT_GEN; tessera.rt[6].vl_ch = 3;
     tessera.rt[7].bank_l = 128; tessera.rt[7].prog_s[2] = 77;
     len = rt_pack();
     memcpy(rec, proj_wire_u.raw, len);
     memset(tessera.rt, 0, sizeof tessera.rt);
     CHECK(len && !rt_load(rec, len) && tessera.rt[0].port == 3u && tessera.rt[0].sp_lo == 40u && tessera.rt[0].sp_hi == 7u &&
           tessera.rt[0].sp_ch == 16u && tessera.rt[7].vl_at == 99u && tessera.rt[7].vl_ch == 2u && tessera.rt[7].prog == 128u &&
-          tessera.rt[7].bank_m == 1u && tessera.rt[7].bank_l == 128u && tessera.rt[7].prog_s[2] == 77u && !tessera.rt[3].port,
-          "saved and read back: T1's PORT and SPLIT, T8's layer, program, banks, PROGRAM C");
+          tessera.rt[7].bank_m == 1u && tessera.rt[7].bank_l == 128u && tessera.rt[7].prog_s[2] == 77u && !tessera.rt[3].port &&
+          tessera.rt[6].vl_at == TESS_RT_GEN && tessera.rt[6].vl_ch == 3u,
+          "saved and read back: T1's PORT and SPLIT, T8's layer, program, banks, PROGRAM C, T7's VEL AT GEN");
     memset(tessera.rt, 0, sizeof tessera.rt);
     len = rt_pack();
     memcpy(rec, proj_wire_u.raw, len);
@@ -633,6 +705,7 @@ int main(void)
     defaults();
     port();
     split();
+    roles();
     program();
     sections();
     thru();

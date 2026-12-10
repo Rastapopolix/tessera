@@ -250,6 +250,10 @@ the steps, what you expected and what happened).
 - The page number (3/6) always sits at the right of the header, before the battery and the track dots. The selected track's channel (CH 1) is gone from the pages' headers: it moved the page number about, and the track dots already say which track you are on. HOME still shows the channel, as do MIDI SETUP > MIDI OUT and FX > CHANNELS.
 - SCALES (SCL's first page) has a header like the other pages: SCALES and the count of scales in the family, its page number 1/3, the battery and the track dots.
 
+## New in tm24: VEL AT GEN
+- FX > ROUTE, OCT- held: turn VEL AT past 127 to **GEN** and the generator's second part goes out on VEL CH instead of the velocity's loud notes, so one generator can play two sounds. On **TURING** that is the notes a flipped bit has just changed (for the steps the new bit is in the note, LENGTH steps at most 8): the loop on one synth, its mutations on another. On **SERIES** it is every second step, the same melody inside it at half speed, now heard on a sound of its own. Other generators send nothing there yet.
+- Projects: older Tessera MIDI builds read VEL AT GEN as OFF (the track's notes all on its channel).
+
 ## Good to know
 - No hub needed for one device with its own power (batteries or its own supply): with USB HOST on, a USB-C to USB-C cable straight from the FM-1 works. Tried with an EP-40 and with a second FM-1 running another firmware as a USB MIDI device. A device powered by its USB port, or more than one device, still needs a powered hub.
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.

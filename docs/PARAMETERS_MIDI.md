@@ -385,7 +385,7 @@ Every setting of Tessera MIDI, the build for driving other gear (no sound of its
 | 0x2DA | SPLIT LOW | 0 to 127 | 0 | The lowest note (as played) of the SPLIT's range. FX > ROUTE. |
 | 0x2DB | SPLIT HIGH | 0 to 127 | 127 | The highest note (as played) of the SPLIT's range. FX > ROUTE. |
 | 0x2DC | SPLIT CHANNEL | OFF, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 | OFF | The notes from LOW to HIGH go out on this channel instead of the track's, the rest on the track's: a bass on one synth and chords on another from one part. OFF: no split. FX > ROUTE. |
-| 0x2DD | VELOCITY LAYER | 0 to 127 | 0 | Notes played this hard or harder (1 to 127) go out on VEL CH instead: a second sound for the loud notes. Over the SPLIT. OFF: none. FX > ROUTE, OCT- held. |
+| 0x2DD | VELOCITY LAYER | 0 to 128 | 0 | Notes played this hard or harder (1 to 127) go out on VEL CH instead: a second sound for the loud notes. Past 127, GEN: the generator's second part instead (TURING's changed notes, SERIES' half-speed line). Over the SPLIT. OFF: none. FX > ROUTE, OCT- held. |
 | 0x2DE | VELOCITY LAYER CHANNEL | OFF, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 | OFF | The channel of the VELOCITY LAYER's notes. OFF: none. FX > ROUTE, OCT- held. |
 | 0x2DF | PROGRAM | 0 to 128 | 0 | A Program Change (1 to 128) the track sends on its channel when the project loads and when set, after its BANK: the sound or pattern the gear should play. OFF: none. FX > PROGRAM. |
 | 0x2E0 | BANK | 0 to 128 | 0 | Bank Select (CC 0, 0 to 127) sent before the PROGRAM. OFF: none. FX > PROGRAM. |

@@ -1903,6 +1903,12 @@ static void tess_chord_play(track_t *t, uint32_t tr, uint32_t gate)
         tess_cap(t, t->seq_notes[i], vel, t->seq_off);
 }
 
+#if TESS_MIDI_FX
+/* ROUTE's VEL AT GEN (midi_out.c mo_layer): this step's note is the generator's second part (1). TURING: a note with a
+ * bit flipped since its last time round (the flipped bit is in the note's eight bits for LENGTH steps, at most 8);
+ * SERIES: an even step of the series, the melody inside it at half speed. tess_rl_age: TURING's steps left */
+static uint8_t tess_rl_now[TESSERA_TRACKS] TM_POOL, tess_rl_age[TESSERA_TRACKS] TM_POOL;
+#endif
 static void tess_clock_step_body(track_t *t, uint32_t tr)
 {
     tess_seed_fresh(tr);                                    /* before EVOLVE captures the phrase's start */
@@ -1929,13 +1935,26 @@ static void tess_clock_step_body(track_t *t, uint32_t tr)
     clk.steps_per_bar = (uint8_t)tess_steps_per_bar(t);
     clk.root = (uint8_t)(t->p[P_ROOT] % 12);
 
+#if TESS_MIDI_FX
+    tess_rl_now[tr] = 0;
+#endif
     switch (sd_keys_wait(tr, clk.steps_per_bar) ? TESS_ENG_OFF : tessera.mode[tr]) {   /* (a KEYS take heard: a rest) */
     case TESS_ENG_TURING:
         if (!sd_turing(t, tr, &out)) {                  /* (a SOURCE: its loop instead) */
             gen_turing_t g = tessera.turing[tr];        /* HOLD: as PROB 0, the register repeats (PROB itself kept) */
+#if TESS_MIDI_FX
+            uint32_t len = g.len ? g.len : 16u, back = (uint32_t)(g.reg >> (len - 1u)) & 1u;   /* (the bit coming round) */
+#endif
             if (tessera.hold) g.prob = 0;
             gen_turing_tick(&g, &clk, &tessera.rnd[tr], &out);
             tessera.turing[tr].reg = g.reg;
+#if TESS_MIDI_FX
+            if ((g.reg & 1u) != back) tess_rl_age[tr] = (uint8_t)(len < 8u ? len : 8u);   /* (flipped) */
+            tess_rl_now[tr] = tess_rl_age[tr] != 0;
+            if (tess_rl_age[tr]) tess_rl_age[tr]--;
+        } else {
+            tess_rl_age[tr] = 0;
+#endif
         }
         break;
     case TESS_ENG_EUCLID:
@@ -1977,9 +1996,14 @@ static void tess_clock_step_body(track_t *t, uint32_t tr)
         tessera.constel[tr].keep = tessera.hold ? 100u : tessera.evolve[tr].lock;   /* (HOLD: its loop, as LOCK 100) */
         gen_constel_tick(&tessera.constel[tr], &clk, &tessera.rnd[tr], &out);
         break;
-    case TESS_ENG_SERIES:
+    case TESS_ENG_SERIES: {
+#if TESS_MIDI_FX
+        const gen_series_t *g = &tessera.series[tr];   /* (the step as gen_series_tick reads it: an even one) */
+        tess_rl_now[tr] = !((g->start + (g->loop ? g->n % g->loop : g->n)) & 1u);
+#endif
         gen_series_tick(&tessera.series[tr], &out);
         break;
+    }
 #if TESS_CELLS
     case TESS_ENG_CELLS:
         gen_cells_tick(&tessera.cells[tr], &out, &tessera.rnd[tr]);
@@ -2070,6 +2094,10 @@ static void tess_clock_step_body(track_t *t, uint32_t tr)
             for (uint32_t i = 0; i < more_n; i++) tess_branch_on(v, more[i], vel, off);
             return;
         }
+#if TESS_MIDI_FX
+        midi_out_role(tr, (uint32_t)final_note, tess_rl_now[tr]);   /* (ROUTE's VEL AT GEN) */
+        for (uint32_t i = 0; i < more_n; i++) midi_out_role(tr, more[i], tess_rl_now[tr]);
+#endif
         tessera.hit[tr] = 1;
         if (tessera.nl_mode[tr] != NL_STEP) {             /* NOTE LENGTH: held by note_len.c, not the step's GATE */
             uint32_t step = seq_div_samples((uint32_t)t->p[P_SDIV]);   /* (Capture: a step each, as it goes) */
@@ -4175,7 +4203,7 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
     case TX_RT_SPHI: tessera.rt[tr].sp_hi = (uint8_t)(127 - tess_clampi(v, 0, 127)); return;
     case TX_RT_PORT: case TX_RT_SPLO: case TX_RT_SPCH: case TX_RT_VLAT: case TX_RT_VLCH: case TX_RT_PROG:
     case TX_RT_BANKM: case TX_RT_BANKL: case TX_RT_PROGA: case TX_RT_PROGB: case TX_RT_PROGC: {
-        static const uint8_t HI[12] = {TESS_RT_PORTS, 127, 127, 16, 127, 16, 128, 128, 128, 128, 128, 128};
+        static const uint8_t HI[12] = {TESS_RT_PORTS, 127, 127, 16, TESS_RT_GEN, 16, 128, 128, 128, 128, 128, 128};
         (&tessera.rt[tr].port)[x - TX_RT_PORT] = (uint8_t)tess_clampi(v, 0, HI[x - TX_RT_PORT]);
         return;
     }
