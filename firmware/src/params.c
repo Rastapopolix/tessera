@@ -436,7 +436,7 @@ static const param_desc_t *global_desc(uint32_t id)
 #endif
         };
         uint32_t base=G_MFXTYPE+(id-G_MFXTYPE)/FX_PARAMS*FX_PARAMS,type=(uint32_t)clamp(song.g[base],0,NELEM(N_FX)-1);d=GP[id];
-        if(id-base==3u)d.label=character[type];else if((type>=6u && type<=8u) || (TESS_SPRING && type==13u)){d.label=type==6u?"TIME":"SIZE";d.fmt=type==6u?F_ECHOMS:F_PCT;}
+        if(id-base==3u)d.label=character[type];else if((type>=6u && type<=8u) || (TESS_SPRING && type==13u)){d.label=type==6u?"TIME":"SIZE";d.fmt=type==6u?F_ECHOMS:F_PCT;ECHO_LONG_MAX(d,type);}
         else if(MELODEE_ECHO_SYNC && type==12u){d.label="TIME";d.fmt=F_INT;d.names=N_ECHODIV;}
         else if(type==10u){d.label="CUT";d.fmt=F_CUTOFF;}else if(type==11u){d.label="DRIVE";d.fmt=F_PCT;}return &d;
     }
@@ -455,7 +455,7 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         uint32_t base=P_FXTYPE+(id-P_FXTYPE)/FX_PARAMS*FX_PARAMS;
         fx_desc=TP[id];uint32_t type=(uint32_t)clamp(t->p[base],0,NELEM(N_FX)-1);
         if(id-base==3u)fx_desc.label=character[type];
-        else if((type>=6u && type<=8u) || (TESS_SPRING && type==13u)){fx_desc.label=type==6u?"TIME":"SIZE";fx_desc.fmt=type==6u?F_ECHOMS:F_PCT;}
+        else if((type>=6u && type<=8u) || (TESS_SPRING && type==13u)){fx_desc.label=type==6u?"TIME":"SIZE";fx_desc.fmt=type==6u?F_ECHOMS:F_PCT;ECHO_LONG_MAX(fx_desc,type);}
         else if(MELODEE_ECHO_SYNC && type==12u){fx_desc.label="TIME";fx_desc.fmt=F_INT;fx_desc.names=N_ECHODIV;}   /* (SYNC
                                                                     * ECHO: a note value, fx.c fx_echo_want) */
         else if(type==10u){fx_desc.label="CUT";fx_desc.fmt=F_CUTOFF;}   /* (FILTER: fx.c fx_svf) */
@@ -843,8 +843,9 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
     case F_FMFRQ:                                     /* an operator's frequency: CRS its step, FINE the result */
         fm6_freq_text(val, unit, d == &FM6_OPD[FP_FC]);
         break;
-    case F_ECHOMS:                                    /* ECHO's delay, 10..367 ms: (110 + 31 v) / 11.025, rounded */
-        fmt_int(val, (int32_t)(((110u + 31u * (uint32_t)v) * 80u + 441u) / 882u));
+    case F_ECHOMS:                                    /* ECHO's delay, 10..367 ms: (110 + 31 v) / 11.025, rounded (long:
+                                                       * on to 2.9 s, core.h echo_q) */
+        fmt_int(val, (int32_t)((echo_q((uint32_t)v) * 80u + 441u) / 882u));
         *unit = "ms";
         break;
     default:

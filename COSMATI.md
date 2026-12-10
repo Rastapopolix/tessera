@@ -675,6 +675,10 @@ under it) is the first note that sets the key (a C, 12 to 108, given as a note n
 FX's **SYNC ECHO** repeats on a note value (1/32 to 1/1, triplets and dotted) at the DAW's tempo. The plugin's echo holds
 about 3 s, so a 1/2 or a 1/1 rings as set; the FM-1's holds 371 ms.
 
+Plain **ECHO**'s **TIME** goes on past the FM-1's 367 ms: the first half of the knob is the FM-1's 10 to 367 ms, the second
+half carries on in 20 ms steps to 2.9 s, for long dub throws that don't follow the beat. On the FM-1 a longer TIME plays as
+367 ms.
+
 ### Spring and the dub sirens
 
 FX's **SPRING** (after SYNC ECHO) is a dub spring tank: REVERB's eight lines made shorter and run through a chain of

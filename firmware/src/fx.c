@@ -12,6 +12,9 @@
 #ifndef TESS_FX_FULL
 #define TESS_FX_FULL (CORE_TRACKS > 4)
 #endif
+#if TESS_ECHO_LONG && !TESS_FX_FULL
+#error "TESS_ECHO_LONG: the ring at FS/2 (TESS_FX_FULL)"
+#endif
 #if TESS_FX_FULL
 #define FX_FDEC 1u
 #define FX_TDEC 2u
@@ -334,6 +337,9 @@ static inline __attribute__((always_inline)) uint32_t fx_ring(const fx_state_t *
 #if MELODEE_ECHO_SYNC
     if (f->type == FX_SYNC) return MELODEE_ECHO_RING;
 #endif
+#if TESS_ECHO_LONG
+    return MELODEE_ECHO_RING;                           /* (TIME to 2.9 s: SYNC ECHO's ring) */
+#endif
     (void)f;
     return 4096u*FX_TS;                                 /* (371 ms) */
 }
@@ -349,7 +355,7 @@ static int32_t fx_echo_want(const fx_state_t *f)
         return (int32_t)((back ? back : 1u) << 8);
     }
 #endif
-    return (int32_t)((110u + (uint32_t)f->rate * 31u) * FX_TS) << 8;
+    return (int32_t)(echo_q((uint32_t)f->rate) * FX_TS) << 8;
 }
 static inline __attribute__((always_inline)) int fx_time_asleep(fx_state_t *f,uint32_t n,int32_t target)
 {
@@ -824,7 +830,7 @@ static void fx_slot_prepare(fx_plan_t *plan,uint32_t si,const int16_t *p)
         resource[RES_FX0+si].size=0;fx_zero(f);
         f->epoch=fx_epoch;f->type=(uint8_t)type;f->rng=(int32_t)(0x73a9825du+si*997u);
     }
-    f->rate=(int16_t)fx_limit(p[2],0,127);f->character=(int16_t)fx_limit(p[3],0,127);
+    f->rate=(int16_t)fx_limit(p[2],0,type==FX_ECHO?ECHO_TIME_MAX:127);f->character=(int16_t)fx_limit(p[3],0,127);
 #if defined(MELODEE_FX_PROFILE) && MELODEE_FX_PROFILE && defined(FM1_IRQ_TARGET)
     if(profiling){f->rate=(fx_profile_control>>12u)&127u;f->character=(fx_profile_control>>19u)&127u;}
 #endif
