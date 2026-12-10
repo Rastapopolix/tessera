@@ -75,6 +75,12 @@ int main(void)
     for (k = 0; k < 4u; k++) tessera.stg_val[k] = TESS_STG_SKIP;
     scheck("all SKIP: 0", cord_src(CS_STAGES, 0) == 0);
 
+    {
+        cord_t c = {0};
+        uint32_t tr = 0;
+        c.src = CS_STAGES;
+        scheck("MODS' list: STAGES its last", cu_src_of(&c) == CU_NSRC - 1u && cu_src_at(CU_NSRC - 1u, &tr) == CS_STAGES);
+    }
     k = stg_page();
     scheck("a STAGES page in MOD's family", k < NPAGES && str_eq(PAGES[k].title, "STAGES") && PAGES[k].fam == FAM_LFO);
     go_title("STAGES");

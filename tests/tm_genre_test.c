@@ -203,11 +203,11 @@ static void kick_test(void)
     CHECK(!strcmp(cord_src_name(CS_KICK), "KICK") && !strcmp(cord_src_name(CS_BUILD), "BUILD") && CS_PROJECT(CS_KICK) &&
           CS_PROJECT(CS_BUILD), "KICK and BUILD: named, the project's");
     c.src = CS_KICK;
-    CHECK(cu_src_of(&c) == CU_NSRC - 2u && cu_src_at(CU_NSRC - 2u, &tr) == CS_KICK, "  MODS' list: KICK next to last");
+    CHECK(cu_src_of(&c) == CU_NSRC - 2u - TESS_STAGES && cu_src_at(CU_NSRC - 2u - TESS_STAGES, &tr) == CS_KICK, "  MODS' list: KICK before BUILD");
     c.src = CS_BUILD;
-    CHECK(cu_src_of(&c) == CU_NSRC - 1u && cu_src_at(CU_NSRC - 1u, &tr) == CS_BUILD, "  BUILD its last");
+    CHECK(cu_src_of(&c) == CU_NSRC - 1u - TESS_STAGES && cu_src_at(CU_NSRC - 1u - TESS_STAGES, &tr) == CS_BUILD, "  BUILD after it (then STAGES)");
     c.src = CS_PIECE;
-    CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_PIECE && cu_src_of(&c) == CU_NSRC - 3u, "  PIECE before them");
+    CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_PIECE && cu_src_of(&c) == CU_NSRC - 3u - TESS_STAGES, "  PIECE before them");
     {
         uint8_t raw[6] = {CS_KICK, 0, CD_CUTOFF, 0, 50, 0};
         CHECK(xt_cord_out(raw), "  a cord from KICK kept from the FM-1 (XTRK)");
