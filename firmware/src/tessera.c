@@ -3399,7 +3399,9 @@ static void tess_v11_track(const uint8_t *in, uint8_t *out)
     gen_chord_fill(&c, tess_get16(in + TESS_PK_TRACK_V1));
     memcpy(out, in, TESS_PK_TRACK_V11);
     if (out[0] == TESS_ENG_RETIRED_CELLS) out[0] = TESS_ENG_TURING;
-    memset(out + TESS_PK_TRACK_V8 + 3u, 0, 4);           /* (the old CELLS' bytes: never read since; 0 for the new) */
+#if TESS_CELLS
+    memset(out + TESS_PK_TRACK_V8 + 3u, 0, 4);           /* (the old CELLS' bytes: 0 for the new; other builds never read them) */
+#endif
     tess_put_v12(out + TESS_PK_TRACK_V11, &c);
 }
 
