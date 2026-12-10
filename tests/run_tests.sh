@@ -864,6 +864,10 @@ if core && [ $TABLES = 1 ]; then
         tm_keytrn_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "STAGES (Tessera MIDI): a mod source of 3 to 8 values, a stage EVERY 1/16 to 4 bars, SKIP; its page; saved" \
+        tm_stages_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Tessera MIDI's CHANGE ON: a pattern waiting starts at the loop's end, on the bar or on the phrase; saved" \
         tm_patq_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
@@ -906,6 +910,8 @@ if core && [ $TABLES = 1 ]; then
         tm_groove_cosmati:tm_groove_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Cosmati's KEY TRNS (the plugin's build): a channel moves the sequenced notes, the project's, a SETUP page" \
         tm_keytrn_cosmati:tm_keytrn_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's STAGES (the plugin's build): the same source, page and save" \
+        tm_stages_cosmati:tm_stages_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Cosmati's ROLL (the plugin's build): GLO + F5 / G5 repeat the selected track's last step" \
         tm_roll_cosmati:tm_roll_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Tessera MIDI's project video (tools/project_video.py): a .tsp loaded as SLOT A, played, its frames and form log" \

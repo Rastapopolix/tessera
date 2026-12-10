@@ -211,6 +211,11 @@ enum { TESS_AR_OFF, TESS_AR_CHORD, TESS_AR_BAR };   /* RESTART (saved: append on
 #define TESS_AS_ACC 4u                              /* bit 2 its accent, */
 #define TESS_AS_GSH 3u                              /* bits 3-5 its gate: 0 GATE's, 1..5 10 25 50 75 100 %, 6 TIE */
 #define TESS_AG_TIE 6u
+#if TESS_STAGES
+#define TESS_STG_N 8u                               /* STAGES at most (3..8, 0 OFF) */
+#define TESS_STG_SKIP 0xFFu                         /* a stage left out (VALUE all the way left) */
+#define TESS_STG_EVN 7u                             /* EVERY: 1/16 1/8 1/4 1/2 1 BAR 2 BAR 4 BAR (sixteenths: 1 << i) */
+#endif
 typedef struct {
     uint8_t fast;         /* 0 RATE's, else 1..TESS_AF_N: a rate in Hz, whatever the tempo */
     uint8_t octm;         /* OCT's order, TESS_AO_*: octave after octave, up and back, each note through its octaves */
@@ -572,6 +577,13 @@ typedef struct {
     uint8_t          k_aft;                      /* FOLLOW RHYTHM AFTER: a bit a track, its source kicked last step */
     uint32_t         kick_at;                    /* KICK (the mod source): when an ATLAS kick last played (cord.c
                                                  * kick_pos), 0xFFFFFFFF none since PLAY */
+#endif
+#if TESS_STAGES
+    /* STAGES (MODS > STAGES; cord.c stg_src, the mod source CS_STAGES; TSP_STAGES), the project's: stg_n stages (0 OFF,
+     * else 3..8), the next one every stg_every (TESS_STG_EVERY's index) from PLAY, each a value 0..127 or TESS_STG_SKIP
+     * (left out: the stages close up); stg_sel the one KNOB 3 shows (not saved) */
+    uint8_t          stg_n, stg_every, stg_sel;
+    uint8_t          stg_val[TESS_STG_N];
 #endif
 } tessera_state_t;
 _Static_assert(__builtin_offsetof(tessera_state_t, ch_sdir) == __builtin_offsetof(tessera_state_t, ch_strum) + TESSERA_TRACKS,
