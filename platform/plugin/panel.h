@@ -67,9 +67,9 @@ class Panel
     static void scale(const uint32_t *px, uint32_t *out, int w, int h, int pct);
     static void scale(const uint32_t *px, uint32_t *out, int w, int pct) { scale(px, out, w, H, pct); }
     /* J8 crisp pixels: at a SIZE that is no whole multiple (125 %, 150 %, 175 % ..) the screens, the FM-1's and (EXPANDED)
-     * TRACKS, are shown at the largest half step that fits their place (k / 2 window pixels a screen pixel: the 5 x 7
-     * face's 2 x 2 dots k x k each, all alike), nearest pixel, centred, black round them; the rest of the panel scales as
-     * before. Not under 100 %, at 100 / 200 %, or while a menu or card is open over them (it would be cut).
+     * TRACKS, fill their place, each window pixel the screen pixel under it (nearest, no blur; Theo 2026-12-10: the
+     * half steps, all dots alike, jumped in size with black round them as the window grew, so a dot may be one pixel
+     * wider than the next instead); the rest of the panel scales as before. Not under 100 %, at 100 / 200 %, or while a menu or card is open over them (it would be cut).
      * crisp_rects: each screen's place in px (sx, sy, sw x sh, 1:1), its box in the window (bx, by, bw x bh) and the
      * picture in it (dx, dy; k); how many (0..2). crisp_paint: them over out, a picture ow wide already scaled (scale);
      * to_panel: a window pixel as the panel's (1:1), the screens' as the pixel shown there */

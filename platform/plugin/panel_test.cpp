@@ -659,9 +659,9 @@ int main(int argc, char **argv)
         }
     }
 
-    // J8 crisp pixels: at 125 / 150 / 175 % the FM-1's screen is drawn at the largest half step that fits (1, 1.5,
-    // 1.5 window pixels a screen pixel), centred in its place, black round it; each 2 x 2 dot of the face k x k alike;
-    // none at 100 / 200 % or under a menu; a click there lands on the pixel shown
+    // J8 crisp pixels: at 125 / 140 / 150 / 175 % the FM-1's screen fills its place, each window pixel the screen pixel
+    // under it (nearest: no blur, no black round it, no jump between sizes); none at 100 / 200 % or under a menu; a
+    // click there lands on the pixel shown
     {
         Panel q;
         q.set_inks(inks);
@@ -669,36 +669,24 @@ int main(int argc, char **argv)
         Panel::Crisp cr[2];
         CHECK(q.crisp_rects(100, cr) == 0 && q.crisp_rects(200, cr) == 0 && q.crisp_rects(75, cr) == 0,
               "J8: nothing at 100, 200 or 75 %%");
-        const int pcts[3] = {125, 150, 175}, ks[3] = {2, 3, 3};
-        for (int i = 0; i < 3; i++)
+        const int pcts[4] = {125, 140, 150, 175};
+        for (int i = 0; i < 4; i++)
         {
             const int pct = pcts[i], ow = Panel::W * pct / 100, oh = Panel::H * pct / 100;
-            CHECK(q.crisp_rects(pct, cr) == 1 && cr[0].k == ks[i] && cr[0].sw == TESS_SCREEN &&
-                      cr[0].dx >= cr[0].bx && cr[0].dx + TESS_SCREEN * cr[0].k / 2 <= cr[0].bx + cr[0].bw,
-                  "J8: %d %%: the screen at k %d inside its place", pct, cr[0].k);
+            CHECK(q.crisp_rects(pct, cr) == 1 && cr[0].sw == TESS_SCREEN && cr[0].bw >= TESS_SCREEN * pct / 100 - 1,
+                  "J8: %d %%: the screen fills its place (%d px)", pct, cr[0].bw);
             std::vector<uint32_t> o((size_t)ow * oh);
             Panel::scale(px.data(), o.data(), Panel::W, pct);
             q.crisp_paint(px.data(), o.data(), ow, pct);
             const Panel::Crisp &c = cr[0];
-            int bad = 0, dots = 0;
-            for (int sy = 0; sy + 1 < c.sh; sy += 2)   // (each 2 x 2 block of the screen: k x k window pixels, all its colour)
-                for (int sx = 0; sx + 1 < c.sw; sx += 2)
-                {
-                    const uint32_t s0 = px[(size_t)(c.sy + sy) * Panel::W + c.sx + sx];
-                    if (s0 != px[(size_t)(c.sy + sy) * Panel::W + c.sx + sx + 1] ||
-                        s0 != px[(size_t)(c.sy + sy + 1) * Panel::W + c.sx + sx] ||
-                        s0 != px[(size_t)(c.sy + sy + 1) * Panel::W + c.sx + sx + 1])
-                        continue;
-                    dots++;
-                    for (int y = 0; y < c.k; y++)
-                        for (int x = 0; x < c.k; x++)
-                            bad += o[(size_t)(c.dy + sy * c.k / 2 + y) * ow + c.dx + sx * c.k / 2 + x] != s0;
-                }
-            CHECK(dots > 1000 && bad == 0, "J8: %d %%: every whole 2 x 2 block %d x %d alike (%d of %d blocks' pixels off)",
-                  pct, c.k, c.k, bad, dots);
-            CHECK(o[(size_t)c.by * ow + c.bx] == 0xFF000000u || c.dx == c.bx, "J8: %d %%: black round it", pct);
+            int bad = 0;
+            for (int y = c.by; y < c.by + c.bh; y++)
+                for (int x = c.bx; x < c.bx + c.bw; x++)
+                    bad += o[(size_t)y * ow + x] != px[(size_t)(c.sy + (y - c.by) * c.sh / c.bh) * Panel::W + c.sx + (x - c.bx) * c.sw / c.bw];
+            CHECK(bad == 0, "J8: %d %%: every pixel a screen pixel, unblended (%d off)", pct, bad);
             int mx = 0, my = 0;
-            q.to_panel(c.dx + 30 * c.k / 2, c.dy + 40 * c.k / 2, pct, mx, my);
+            const int wx = c.bx + (30 * c.bw + c.sw - 1) / c.sw, wy = c.by + (40 * c.bh + c.sh - 1) / c.sh;
+            q.to_panel(wx, wy, pct, mx, my);
             CHECK(mx == c.sx + 30 && my == c.sy + 40, "J8: %d %%: a click on the screen's (30, 40): its pixel (%d, %d)", pct,
                   mx - c.sx, my - c.sy);
             q.to_panel(10, 10, pct, mx, my);
@@ -764,7 +752,7 @@ int main(int argc, char **argv)
             w.set_inks(inks);
             w.set_web(true);
             w.down(100, 25), w.up(100, 25);
-            const int by = 46 + 10 + 2 * 18 + 6 * 30 + 15;   // (row_y(ROW_KEYBED)'s middle, web: six rows over it)
+            const int by = 46 + 10 + 2 * 18 + 22 + 7 * 30 + 15;   // (row_y(ROW_KEYBED)'s middle, web: seven rows over it)
             w.down(300, by), w.up(300, by);
             CHECK(w.take_keybed_request() == 1, "KEYBED SHORT asked (web)");
             Panel::keys_short = true;

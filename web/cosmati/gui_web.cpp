@@ -57,6 +57,8 @@ void tracks_want();
 
 /* a shell picked (TESSERA's menu, the sun / moon): as the plugin's Tessera::shell_picked, NIGHT <-> DAY keeps the ink
  * and turns the screen's ground (DAY: LIGHT, NIGHT: DARK); any other change takes the new shell's ink. Kept */
+enum { FM1_OFF, FM1_LOOKING, FM1_DENIED, FM1_OLD, FM1_LIVE };   // (FM-1 USB as the page has it: gui_fm1)
+int fm1_state = FM1_OFF;
 int shell_was = -1;   // (the shell before a pick: the panel shows a picked shell at once)
 void set_shell(int sh)
 {
@@ -134,8 +136,16 @@ void asks()
     case Panel::FILE_MIDI_DRAG: send(Out(P_MIDI_CLIP)); break;   // (the page adds the time: MIDI_CLIP)
     default: panel->note("SAMPLES: NOT IN THE WEB VERSION YET"); (void)req; break;
     }
-    if (panel->take_fm1_request() >= 0) panel->note("FM-1 USB: USE THE APP OR THE PLUGIN");
-    panel->set_fm1(false, false, false, "");
+    if (int f = panel->take_fm1_request(); f >= 0)   // FM-1 USB: the page's link (Web MIDI with SysEx)
+    {
+        fm1_state = f == 1 ? FM1_LOOKING : FM1_OFF;
+        send(Out(P_FM1).i32(f == 1 ? 1 : 0));
+        setting("fm1", f == 1 ? "1" : "0");
+    }
+    {
+        static const char *const SAID[] = {"OFF", "NO FM-1 FOUND", "NO MIDI ACCESS", "UPDATE THE FM-1", "FM-1 CONNECTED"};
+        panel->set_fm1(fm1_state != FM1_OFF, true, fm1_state == FM1_LIVE, SAID[fm1_state]);
+    }
     // a word value's list, a card (J11, J12, samples 1c): asked for, answered by R_WORDS, R_PROPS, R_PAD
     tess_zone_t z;
     if (panel->take_drop_request(z)) send(Out(WORDS).pod(z));
@@ -337,6 +347,9 @@ EXPORT int gui_mode(int m)
     if (m >= Panel::MODE_FM1 && m <= Panel::MODE_TALL) set_mode(m);
     return panel->expanded() ? panel->mode_now() : (int)Panel::MODE_FM1;
 }
+
+/* FM-1 USB, as the page's link goes: FM1_OFF .. FM1_LIVE */
+EXPORT void gui_fm1(int st) { fm1_state = st >= FM1_OFF && st <= FM1_LIVE ? st : FM1_OFF; }
 
 /* the panel's size at 1:1 (FM-1, WIDE or TALL), for the page to fit the canvas */
 EXPORT int gui_panel_w() { return panel->width(); }

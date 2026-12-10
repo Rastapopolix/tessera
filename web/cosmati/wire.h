@@ -37,6 +37,7 @@ enum : uint8_t
     SLOTS_LOAD,      // 4 x bytes: slots A..D (browser storage)
     MIDI_CLIP,       // stamp: MIDI's clip, as a .mid -> P_FILE
     GROUND,          // i: the screen's ground, 1 LIGHT (TESSERA's DAY skin), 0 DARK
+    FM1_IN,          // an FM-1 on USB (the page's link): buttons, keys held; TESS_NE x detents; MASTER (-1 none)
     // the core -> the panel
     R_VIEW = 100,    // tess_view_t
     R_TRACKS,        // tess_tracks_t
@@ -57,6 +58,7 @@ enum : uint8_t
     P_SETTING,       // name, value: a setting kept in the browser
     P_DEMOS,         // names: the demos (the page's DEMOS list)
     P_MIDI_CLIP,     // MIDI clicked: the page sends MIDI_CLIP with its local time
+    P_FM1,           // i: FM-1 USB in the menu, 1 on, 0 off (the page's link; gui_fm1 tells the panel how it goes)
 };
 
 struct Out

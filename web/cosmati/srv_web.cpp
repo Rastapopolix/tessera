@@ -28,7 +28,7 @@ const tess_core_vt *core;                       // the one that plays (copy 0)
 float out_l[1024], out_r[1024];
 std::vector<uint8_t> inbox(TESS_TRACKS_W * TESS_TRACKS_H * 2 + (1u << 20));   // (the largest: a file opened)
 std::vector<uint8_t> outbox;                    // messages, each a u32 length then its bytes
-uint32_t win_buttons = 0;
+uint32_t win_buttons = 0, win_keys = 0, fm1_buttons = 0, fm1_keys = 0;   // (the panel's, an FM-1's on USB)
 bool tracks_on = false;
 uint32_t frames_to_view = 0;
 tess_view_t view{}, view_sent{};
@@ -387,8 +387,9 @@ void handle(wire::In &in)
         if (!get_input(in, pi)) return;
         win_buttons = pi.buttons;
         core->key_words(pi.key_words ? 1 : pi.sections ? 2 : 0);
-        core->buttons(win_buttons | TESS_BTN_POINTER);
-        core->keys(pi.keys);
+        win_keys = pi.keys;
+        core->buttons(win_buttons | fm1_buttons | TESS_BTN_POINTER);
+        core->keys(win_keys | fm1_keys);
         if (pi.master >= 0) core->master((uint32_t)(pi.master > 1023 ? 1023 : pi.master));
         if (pi.track >= 0) core->track_select((uint32_t)pi.track);
         if (pi.pattern >= 0) core->pattern((uint32_t)pi.pattern);
@@ -518,6 +519,18 @@ void handle(wire::In &in)
     case MIDI_CLIP:
         export_midi(in.str());
         break;
+    case FM1_IN:   // (as the plugin's Fm1Link: held with the panel's, the detents and MASTER as they came)
+    {
+        fm1_buttons = in.u32();
+        fm1_keys = in.u32();
+        core->buttons(win_buttons | fm1_buttons | TESS_BTN_POINTER);
+        core->keys(win_keys | fm1_keys);
+        for (int r = 0; r < TESS_NE; r++)
+            if (int32_t n = in.i32()) core->enc((uint32_t)r, n);
+        int32_t m = in.i32();
+        if (m >= 0) core->master((uint32_t)(m > 1023 ? 1023 : m));
+        break;
+    }
     case GROUND:
         core->ground(in.i32() ? 1 : 0);
         break;

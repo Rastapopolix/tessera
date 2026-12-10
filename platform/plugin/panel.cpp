@@ -2024,19 +2024,19 @@ const int MENU_X = 36, MENU_Y = 46, MENU_W = 300, MENU_ROWS = 17, ROW_H = 30, SU
 // CLOCK): the plugin's sixteen rows end at 622, inside the window's 624
 enum { ROW_SHELL, ROW_INK, ROW_MODE, ROW_SIZE, ROW_FM1, ROW_KEYS, ROW_HOVER, ROW_KNOBS, ROW_KEYBED, ROW_LISTEN, ROW_SPLIT, ROW_TRACK, ROW_OUTS,
        ROW_CLOCK, ROW_SAMPLES, ROW_MANUAL, ROW_ABOUT };
-// online Cosmati (web/cosmati, Panel::set_web): no SIZE (the page fits the browser's window), FM-1 USB, LISTEN, SPLIT,
-// OUTPUTS, CLOCK or SAMPLES rows (a browser has none of them); the rows under them move up. One panel a page, so the layout's own flag
+// online Cosmati (web/cosmati, Panel::set_web): no SIZE (the page fits the browser's window), LISTEN, SPLIT,
+// OUTPUTS, CLOCK or SAMPLES rows (FM-1 USB: the page's Web MIDI, as the web simulator's) (a browser has none of them); the rows under them move up. One panel a page, so the layout's own flag
 bool menu_web = false;
 bool row_shown(int i)
 {
     if (i == ROW_KEYBED)   // (KEYBED: online Cosmati's for now; the plugin's menu has no room left for it at SHORT's height)
         return menu_web;
-    return !menu_web || !(i == ROW_SIZE || i == ROW_FM1 || i == ROW_LISTEN || i == ROW_SPLIT || i == ROW_OUTS || i == ROW_CLOCK || i == ROW_SAMPLES);
+    return !menu_web || !(i == ROW_SIZE || i == ROW_LISTEN || i == ROW_SPLIT || i == ROW_OUTS || i == ROW_CLOCK || i == ROW_SAMPLES);
 }
 int row_y(int i)
 {
-    int y = MENU_Y + 10 + (i >= ROW_MODE ? 18 : 0) + (i >= ROW_MANUAL ? 18 : 0) +
-            (menu_web ? (i >= ROW_KEYS ? 18 : 0) : (i >= ROW_FM1 ? 18 : 0) + (i >= ROW_KEYS ? FM1_LINE : 0));
+    int y = MENU_Y + 10 + (i >= ROW_MODE ? 18 : 0) + (i >= ROW_FM1 ? 18 : 0) + (i >= ROW_KEYS ? FM1_LINE : 0) +
+            (i >= ROW_MANUAL ? 18 : 0);
     for (int k = 0; k < i; k++) y += row_shown(k) ? ROW_H : 0;
     return y;
 }
@@ -3037,14 +3037,12 @@ void Panel::crisp_paint(const uint32_t *px, uint32_t *out, int ow, int pct) cons
     for (int i = 0; i < n; i++)
     {
         const Crisp &c = r[i];
-        const int dw = c.sw * c.k / 2, dh = c.sh * c.k / 2;
-        for (int y = c.by; y < c.by + c.bh; y++)
+        for (int y = c.by; y < c.by + c.bh; y++)   // (each window pixel the screen pixel under it: no blur, no gap)
         {
             uint32_t *o = out + (size_t)y * ow;
-            const bool in_y = y >= c.dy && y < c.dy + dh;
-            const uint32_t *row = in_y ? px + (size_t)(c.sy + 2 * (y - c.dy) / c.k) * w + c.sx : nullptr;
+            const uint32_t *row = px + (size_t)(c.sy + (y - c.by) * c.sh / c.bh) * w + c.sx;
             for (int x = c.bx; x < c.bx + c.bw; x++)
-                o[x] = in_y && x >= c.dx && x < c.dx + dw ? row[2 * (x - c.dx) / c.k] : 0xFF000000u;
+                o[x] = row[(x - c.bx) * c.sw / c.bw];
         }
     }
 }
@@ -3057,9 +3055,8 @@ void Panel::to_panel(int wx, int wy, int pct, int &x, int &y) const
     {
         const Crisp &c = r[i];
         if (wx < c.bx || wx >= c.bx + c.bw || wy < c.by || wy >= c.by + c.bh) continue;
-        const int ax = 2 * (wx - c.dx) / c.k, ay = 2 * (wy - c.dy) / c.k;   // (the black round it: the nearest edge's)
-        x = c.sx + (wx < c.dx ? 0 : ax >= c.sw ? c.sw - 1 : ax);
-        y = c.sy + (wy < c.dy ? 0 : ay >= c.sh ? c.sh - 1 : ay);
+        x = c.sx + (wx - c.bx) * c.sw / c.bw;   // (crisp_paint's pixel there)
+        y = c.sy + (wy - c.by) * c.sh / c.bh;
         return;
     }
     x = wx * 100 / pct, y = wy * 100 / pct;
