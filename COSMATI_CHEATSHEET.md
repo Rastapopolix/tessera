@@ -108,8 +108,11 @@ Top row, the notes: HOME, SCALE, GEN, SHAPE, PIECE. Bottom row, the sound: SOUND
 | **Ctrl+V** | Paste the track; its mods keep their track numbers |
 | **Ctrl+Shift+V** | Paste only the sound |
 | **Alt+Up / Down** | Move the track, renumbering every reference |
-| Right-click a track | The same, plus MUTATE |
-| M, S on a TRACKS row | Mute; solo (stays until clicked again) |
+| Right-click a track | The same, plus MUTATE, PROPERTIES... (a card of its settings), RENAME... |
+| M, S, L on a TRACKS row | Mute; solo (stays until clicked again); LOCK against DICE and MUTATE |
+| M, S, L over the rows | All eight on (or all off) |
+| Drop WAV / AIFF files or a folder | A KIT USER drum kit (a file on a lane: that pad) |
+| Right-click a lane's name (KIT USER GRID) | The pad's card: TUNE, LEVEL, DECAY, START, VELOCITY, CHOKE, REVERSE |
 
 ## Mixer
 
@@ -140,10 +143,13 @@ Top row, the notes: HOME, SCALE, GEN, SHAPE, PIECE. Bottom row, the sound: SOUND
 
 | Do this | And this happens |
 |---|---|
-| Click the Tessera mark | The menu: SKIN, INK, MODE, SIZE, FM-1 USB, KEYS, LISTEN, TRACK, OUTPUTS, MANUAL |
+| Click the Tessera mark | The menu: SKIN, INK, MODE, SIZE, FM-1 USB, KEYS, LISTEN, TRACK, OUTPUTS, CLOCK, SAMPLES, MANUAL |
 | Drag the window's corner | Any size from 75% |
 | **Ctrl+O**, **Ctrl+S** | OPEN, SAVE (standalone; the DAW's in a DAW) |
 | MIDI button | Click: saves the clip; drag: onto a DAW track |
+| Right-click SAVE | SAVE FOR FM-1: pick the four tracks that become its 1-4 |
+| **Ctrl+K** | The command palette: type any page, track or action |
+| The arrows under the screen | The selected track's pattern: P1, the one before, the next, P8 |
 | Right-click a button or key | Latches it (GLO + a key with one mouse) |
 | Program Change 0 / 1 / 2 | CHAIN to section A / B / C at the next phrase |
 | Program Change 8 to 15 | Every track to pattern bank 1 to 8 |
