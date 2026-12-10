@@ -4,8 +4,31 @@
  * OFF / MIX 0 leaves the existing dry mixer bit-identical and allocates nothing.
  * Only the audio owner mutates DSP state or the optional short-delay memory. */
 #include "../hal/fm1_eq.h"
-#define FX_RATE (FS/4u)
-#define FX_REV_DIV 8u
+/* The rates the effects run at. The FM-1: the filter inserts (PHASER WIDTH FORMANT SPIT TAPE) and ECHO / ROOM at FS/4,
+ * REVERB's and SPRING's tank at FS/8 (its flash and CPU). The 8-track builds (TESS_FX_FULL: Cosmati, the Daisy): the
+ * filter inserts at the full rate, ECHO / ROOM at FS/2 (their rings twice the FM-1's in samples, the same times) and the
+ * tank at FS/2 (its lines four times as long, the same times). FX_FDEC FX_TDEC FX_KDEC: the decimations, _SH their
+ * log2; FX_TS, FX_KS: the time and tank lengths' scale from the FM-1's */
+#ifndef TESS_FX_FULL
+#define TESS_FX_FULL (CORE_TRACKS > 4)
+#endif
+#if TESS_FX_FULL
+#define FX_FDEC 1u
+#define FX_TDEC 2u
+#define FX_TSH 1u
+#define FX_KDEC 2u
+#define FX_KSH 1u
+#else
+#define FX_FDEC 4u
+#define FX_TDEC 4u
+#define FX_TSH 2u
+#define FX_KDEC 8u
+#define FX_KSH 3u
+#endif
+#define FX_TS (4u/FX_TDEC)
+#define FX_KS (8u/FX_KDEC)
+#define FX_RATE (FS/FX_FDEC)
+#define FX_REV_DIV FX_KDEC
 enum { FX_OFF, FX_PHASER, FX_WIDTH, FX_FORMANT, FX_TAPE, FX_SPIT, FX_ECHO, FX_ROOM, FX_REVERB, FX_CHORUS, FX_FILTER, FX_DRIVE,
 #if MELODEE_ECHO_SYNC
        FX_SYNC,                   /* SYNC ECHO: ECHO on note values (appended: firmware without it plays DRIVE, the clamp) */
@@ -46,14 +69,18 @@ typedef struct {
     float rev_dc;
     int32_t glide;                /* ECHO: the delay read now (Q8, quarter-rate samples), gliding to its TIME */
     uint8_t slow;                 /* REVERB: blocks since SIZE's lines last moved a sample */
+#if TESS_FX_FULL
+    uint32_t quiet;               /* (the 8-track builds' rings pass 65535 ticks) */
+#else
     uint16_t quiet;               /* ECHO: ticks in a row that wrote and read only zeros (fx_time: asleep from ECHO_QUIET;
                                    * in the struct's padding, no RAM). (REVERB's sleep was taken out for 3.6-beta6: its
                                    * per-tick checks cost 15 % of the reverb while it plays, over the render-cost budget) */
+#endif
 } fx_state_t;
 static fx_state_t fx_state[FX_STATE_COUNT];
 static volatile uint32_t fx_epoch;
 static int32_t fx_left[CTL],fx_right[CTL],fx_dry_l[CTL],fx_dry_r[CTL];
-static int32_t fx_low_l[CTL/4u+1u],fx_low_r[CTL/4u+1u];
+static int32_t fx_low_l[CTL/FX_FDEC+1u],fx_low_r[CTL/FX_FDEC+1u];
 #if MELODEE_HW_EQ
 static float fx_in[CTL],fx_out[CTL];
 #endif
@@ -308,7 +335,7 @@ static inline __attribute__((always_inline)) uint32_t fx_ring(const fx_state_t *
     if (f->type == FX_SYNC) return MELODEE_ECHO_RING;
 #endif
     (void)f;
-    return 4096u;
+    return 4096u*FX_TS;                                 /* (371 ms) */
 }
 /* the delay ECHO glides to (Q8, quarter-rate samples): TIME's ms, or SYNC ECHO's note value at the tempo playing,
  * halved until it fits the ring (a 1/2 note at 120 BPM in the FM-1's 371 ms: a 1/8). Flash code: fx_slot_prepare puts
@@ -317,12 +344,12 @@ static int32_t fx_echo_want(const fx_state_t *f)
 {
 #if MELODEE_ECHO_SYNC
     if (f->type == FX_SYNC) {
-        uint32_t back = beat_samples() * FX_SYNC_DIV[(uint32_t)f->rate * 14u >> 7] / 96u;
+        uint32_t back = beat_samples() * FX_SYNC_DIV[(uint32_t)f->rate * 14u >> 7] / (24u * FX_TDEC);
         while (back > MELODEE_ECHO_RING - 2u) back >>= 1;
         return (int32_t)((back ? back : 1u) << 8);
     }
 #endif
-    return (int32_t)(110u + (uint32_t)f->rate * 31u) << 8;
+    return (int32_t)((110u + (uint32_t)f->rate * 31u) * FX_TS) << 8;
 }
 static inline __attribute__((always_inline)) int fx_time_asleep(fx_state_t *f,uint32_t n,int32_t target)
 {
@@ -332,8 +359,8 @@ static inline __attribute__((always_inline)) int fx_time_asleep(fx_state_t *f,ui
     int32_t any=0;
     for(uint32_t i=0;i<n;i++)any|=fx_left[i]|fx_right[i];
     if(any)return 0;
-    uint32_t first=(4u-f->decim)&3u,ticks=first<n?1u+(n-1u-first)/4u:0u;
-    f->pos=(f->pos+ticks)&(fx_ring(f)-1u);f->decim=(uint8_t)((f->decim+n)&3u);
+    uint32_t first=(FX_TDEC-f->decim)&(FX_TDEC-1u),ticks=first<n?1u+((n-1u-first)>>FX_TSH):0u;
+    f->pos=(f->pos+ticks)&(fx_ring(f)-1u);f->decim=(uint8_t)((f->decim+n)&(FX_TDEC-1u));
     return 1;
 }
 static __attribute__((noinline,section(".dsp_text"))) void fx_time(fx_state_t *restrict f,int16_t *restrict mem,uint32_t n,int32_t target)
@@ -343,10 +370,16 @@ static __attribute__((noinline,section(".dsp_text"))) void fx_time(fx_state_t *r
     uint32_t echo=FX_IS_ECHO(f->type),m=fx_ring(f)-1u;
     int32_t feedback=echo?f->character*220:12000+f->character*120;
     if(f->type==FX_ROOM && (!f->rev_span[0] || f->rev_rate!=f->rate)){
-        f->rev_rate=f->rate;for(uint32_t k=0;k<4u;k++)f->rev_span[k]=(uint16_t)((uint32_t)len[k]*(64u+(uint32_t)f->rate)/191u);
+        f->rev_rate=f->rate;for(uint32_t k=0;k<4u;k++)f->rev_span[k]=(uint16_t)((uint32_t)len[k]*FX_TS*(64u+(uint32_t)f->rate)/191u);
     }
+#if TESS_FX_FULL
+    int32_t half=f->rev_input2;                         /* (FS/2: the pair's average, no alias folded into the echo) */
+#endif
     for(uint32_t i=0;i<n;i++){
         int32_t mono=fx_div_pow2(fx_left[i]+fx_right[i],1);
+#if TESS_FX_FULL
+        if(f->decim){half=mono;}else{int32_t m=mono;mono=fx_div_pow2(mono+half,1);half=m;}
+#endif
         if(!f->decim){
             if(echo){
                 if(at!=want)at+=fx_limit(want-at,-64,64);
@@ -355,28 +388,35 @@ static __attribute__((noinline,section(".dsp_text"))) void fx_time(fx_state_t *r
                 int32_t w=fx_limit(mono+fx_div_pow2(f->echo*feedback,15),-32767,32767);
                 mem[f->pos]=(int16_t)w;
                 f->pos=(f->pos+1u)&m;
+#if TESS_FX_FULL
+                f->quiet=(a|b|w|f->echo)?0u:f->quiet+(f->quiet<0xFFFFFFFFu);
+#else
                 f->quiet=(a|b|w|f->echo)?0u:(uint16_t)(f->quiet+(f->quiet<0xFFFFu));
+#endif
             }else{
                 int32_t sum=0;uint32_t off=0;
                 for(uint32_t k=0;k<4u;k++){
                     uint32_t span=f->rev_span[k];
                     if(f->comb[k]>=span)f->comb[k]=0;
                     int32_t x=mem[off+f->comb[k]];
-                    f->damp[k]+=fx_div_pow2(x-f->damp[k],2);
+                    f->damp[k]+=fx_div_pow2(x-f->damp[k],2u+FX_TS/2u);   /* (FS/2: 1/8, about FS/4's 1/4) */
                     mem[off+f->comb[k]]=(int16_t)fx_limit(fx_div_pow2(mono,2)+fx_div_pow2(f->damp[k]*feedback,15),-32767,32767);
-                    if(++f->comb[k]>=span)f->comb[k]=0;off+=len[k];sum+=x;
+                    if(++f->comb[k]>=span)f->comb[k]=0;off+=len[k]*FX_TS;sum+=x;
                 }
                 f->echo=fx_div_pow2(sum,1);
             }
             f->rev_prev_l=f->rev_l;f->rev_prev_r=f->rev_r;
             f->rev_l=f->echo;f->rev_r=f->type==FX_ROOM?f->damp[1]+f->damp[3]:f->echo;
         }
-        int32_t l=f->rev_prev_l+fx_div_pow2((f->rev_l-f->rev_prev_l)*(f->decim+1),2);
-        int32_t r=f->mono?l:f->rev_prev_r+fx_div_pow2((f->rev_r-f->rev_prev_r)*(f->decim+1),2);
-        f->decim=(f->decim+1u)&3u;
+        int32_t l=f->rev_prev_l+fx_div_pow2((f->rev_l-f->rev_prev_l)*(f->decim+1),FX_TSH);
+        int32_t r=f->mono?l:f->rev_prev_r+fx_div_pow2((f->rev_r-f->rev_prev_r)*(f->decim+1),FX_TSH);
+        f->decim=(f->decim+1u)&(FX_TDEC-1u);
         fx_return(target,0,f->mono,i,l,r,&mix);
     }
     f->mix=mix;f->glide=at;
+#if TESS_FX_FULL
+    f->rev_input2=half;
+#endif
 }
 /* Full-band stereo chorus: two fractional taps, no feedback or filters.
  * 512 stereo int16 frames cost 2 KiB. The 5.8 ms centre and +/-2.9 ms
@@ -410,15 +450,23 @@ static __attribute__((noinline,section(".audio_text"),aligned(16))) void fx_chor
  * Unlike ROOM, the delays exchange energy and have length-normalised decay. */
 static const uint16_t REV_LEN[8] __attribute__((section(".data.fx_lengths")))={131,149,167,191,211,233,251,277};
 static const uint16_t REV_AP_LEN[8] __attribute__((section(".data.fx_lengths")))={23,31,43,61,19,29,37,47};
-#define FX_REVERB_BYTES 4096u
+#define FX_REVERB_BYTES (4096u*FX_KS)
+#define RL(k) ((uint32_t)REV_LEN[k]*FX_KS)                  /* (a tank line's, an allpass's length at the tank's rate) */
+#define RAL(k) ((uint32_t)REV_AP_LEN[k]*FX_KS)
+#if TESS_FX_FULL
+#define FX_KSL 2u                                       /* (log2 FX_KS) */
+#else
+#define FX_KSL 0u
+#endif
+_Static_assert((1u<<FX_KSL)==FX_KS, "FX_KSL");
 #if TESS_SPRING
 /* SPRING: the same tank, then a spring's own: its input through seven short allpasses at g 0.72 after the four
  * diffusers (the chirp of a hit spring: the highs come out of it first), at samples 1900.. of the same 4 KiB (2048);
  * shorter lines (SIZE from 40 not 64: a metallic flutter), a little darker, CHAR a shorter DECAY. Positions from
  * f->pos (free in REVERB), each line's place pos % its length */
 static const uint8_t SPR_AP_LEN[7]={7,11,13,17,19,23,29};
-#define SPR_AP_OFF 1900u
-_Static_assert(SPR_AP_OFF+7u+11u+13u+17u+19u+23u+29u<=FX_REVERB_BYTES/2u, "SPRING's allpasses in REVERB's memory");
+#define SPR_AP_OFF (1900u*FX_KS)
+_Static_assert(SPR_AP_OFF+(7u+11u+13u+17u+19u+23u+29u)*FX_KS<=FX_REVERB_BYTES/2u, "SPRING's allpasses in REVERB's memory");
 #endif
 /* SIZE moved (a knob, a mod): each line one sample nearer its length every 4 blocks, about 1/16 of a sample a tick,
  * a slight glide instead of a jump. The first block: there at once. 1 there, 0 moved, -1 a block between moves */
@@ -428,11 +476,15 @@ static int fx_span_glide(fx_state_t *f)
     if(!first && (++f->slow&3u))return -1;
     for(uint32_t k=0;k<8u;k++){
 #if TESS_SPRING
-        uint32_t want=(uint32_t)REV_LEN[k]*((f->type==FX_SPRING?40u:64u)+(uint32_t)f->rate)/191u,now=f->rev_span[k];
+        uint32_t want=RL(k)*((f->type==FX_SPRING?40u:64u)+(uint32_t)f->rate)/191u,now=f->rev_span[k];
 #else
-        uint32_t want=(uint32_t)REV_LEN[k]*(64u+(uint32_t)f->rate)/191u,now=f->rev_span[k];
+        uint32_t want=RL(k)*(64u+(uint32_t)f->rate)/191u,now=f->rev_span[k];
 #endif
+#if TESS_FX_FULL
+        now=first?want:now+FX_KS<want?now+FX_KS:now>want+FX_KS?now-FX_KS:want;   /* (the same glide in time) */
+#else
         now=first?want:now<want?now+1u:now>want?now-1u:now;
+#endif
         f->rev_span[k]=(uint16_t)now;done&=now==want;
     }
     return (int)done;
@@ -454,6 +506,20 @@ static void fx_reverb_setup(fx_state_t *f)
         float x=6.907755f*(float)f->rev_span[k]*(1000.0f*FX_REV_DIV)/((float)FS*decay);
         f->rev_gain[k]=(int32_t)(65536.0f*(1.0f-x*0.5f)/(1.0f+x*0.5f));
     }
+#if TESS_FX_FULL
+    {                                                   /* (the lines' damping, CHAR's TONE, as the FM-1's at FS/8: a
+                                                         * pole 1 - (1 - a)^(1/4) at FS/2, Q8 in comb[0]; comb is ROOM's) */
+#if TESS_SPRING
+        int32_t tone=f->type==FX_SPRING?156+f->character*80/127:166+f->character*80/127;
+#else
+        int32_t tone=166+f->character*80/127;
+#endif
+        float rest=1.0f-(float)tone*(1.0f/256.0f),y=1.0f;
+        for(uint32_t pass=0;pass<2u;pass++){y=1.0f;for(uint32_t i=0;i<8u;i++)y=0.5f*(y+rest/y);rest=y;}   /* (Newton's
+                                                         * square root, twice: the fourth root) */
+        f->comb[0]=(uint16_t)(256.0f*(1.0f-rest)+0.5f);
+    }
+#endif
 }
 static inline __attribute__((always_inline)) int32_t fx_reverb_mul(int32_t x,uint32_t k)
 {
@@ -501,7 +567,7 @@ static inline __attribute__((always_inline)) int32_t fx_reverb_ap(fx_state_t *f,
     uint32_t pos=f->rev_ap[k];int32_t delayed=mem[off+pos];
     int32_t y=delayed-fx_reverb_mul(x,42598u); /* g = 0.65 */
     mem[off+pos]=(int16_t)fx_limit(x+fx_reverb_mul(y,42598u),-32767,32767);
-    if(++pos>=REV_AP_LEN[k])pos=0;f->rev_ap[k]=(uint16_t)pos;
+    if(++pos>=RAL(k))pos=0;f->rev_ap[k]=(uint16_t)pos;
     return y;
 }
 /* Two running sums and eighth-rate differences implement a fifteen-tap
@@ -533,27 +599,30 @@ static __attribute__((noinline,section(".dsp_text"))) void fx_reverb(fx_state_t 
     const uint32_t spring=f->type==FX_SPRING;
     if(spring)tone=156+f->character*80/127;
 #endif
+#if TESS_FX_FULL
+    tone=f->comb[0];                                    /* (fx_reverb_setup: the same damping at FS/2) */
+#endif
     for(uint32_t i=0;i<n;i++){
         int32_t mono=fx_div_pow2(fx_left[i]+fx_right[i],1);
         a=(int32_t)((uint32_t)a+(uint32_t)mono);b=(int32_t)((uint32_t)b+(uint32_t)a);
         if(!phase){
             uint32_t comb=(uint32_t)b-(uint32_t)previous;previous=b;
-            int32_t input=fx_div_pow2((int32_t)(comb-(uint32_t)difference),6);difference=(int32_t)comb;
+            int32_t input=fx_div_pow2((int32_t)(comb-(uint32_t)difference),2u*FX_KSH);difference=(int32_t)comb;
             low=fx_div_pow2(low+7*input,3);input=low;
             /* Cheap rate-conversion compensation restores upper-mid body
              * without increasing the bass return or allocating another filter. */
             int32_t previous_input=f->damp[2];f->damp[2]=input;
             input+=fx_div_pow2(input-previous_input,2);
             int32_t v[8],x;uint32_t off=0;
-            f->rev_dc+=((float)input-f->rev_dc)*0.006f;
+            f->rev_dc+=((float)input-f->rev_dc)*(0.006f/(float)FX_KS);
             x=fx_limit(fx_div_pow2((int32_t)((float)input-f->rev_dc),2),-16000,16000);
-            off=1610u;
-            for(uint32_t k=0;k<4u;k++){x=fx_reverb_ap(f,mem,k,x,off);off+=REV_AP_LEN[k];}
+            off=1610u*FX_KS;
+            for(uint32_t k=0;k<4u;k++){x=fx_reverb_ap(f,mem,k,x,off);off+=RAL(k);}
 #if TESS_SPRING
             if(spring){
                 uint32_t at=SPR_AP_OFF,count=f->pos++;
                 for(uint32_t k=0;k<7u;k++){
-                    uint32_t len=SPR_AP_LEN[k],p=count%len;int32_t delayed=mem[at+p];
+                    uint32_t len=SPR_AP_LEN[k]*FX_KS,p=count%len;int32_t delayed=mem[at+p];
                     int32_t y=delayed-fx_reverb_mul(x,47186u);   /* g = 0.72 */
                     mem[at+p]=(int16_t)fx_limit(x+fx_reverb_mul(y,47186u),-32767,32767);
                     x=y;at+=len;
@@ -563,16 +632,16 @@ static __attribute__((noinline,section(".dsp_text"))) void fx_reverb(fx_state_t 
             off=0;int32_t sum=0;
             for(uint32_t k=0;k<8u;k++){
                 uint32_t pos=f->rev_pos[k];
-                int32_t read=(int32_t)(pos+REV_LEN[k]-f->rev_span[k])-(drift[k]>>10);
-                if(read<0)read+=REV_LEN[k];else if(read>=REV_LEN[k])read-=REV_LEN[k];
-                uint32_t prev=read?read-1u:REV_LEN[k]-1u;
+                int32_t read=(int32_t)(pos+RL(k)-f->rev_span[k])-(drift[k]>>10);
+                if(read<0)read+=RL(k);else if(read>=(int32_t)RL(k))read-=RL(k);
+                uint32_t prev=read?read-1u:RL(k)-1u;
                 int32_t y=mem[off+(uint32_t)read];
                 y+=fx_div_pow2((mem[off+prev]-y)*(drift[k]&1023),10);
                 /* Remove sub-bass on each round trip so a long tail cannot
                  * accumulate one booming low mode and duck the dry mix. */
-                f->rev_bass[k]=fx_div_pow2(63*f->rev_bass[k]+y,6);y-=f->rev_bass[k];
+                f->rev_bass[k]=fx_div_pow2(((1<<(6u+FX_KSL))-1)*f->rev_bass[k]+y,6u+FX_KSL);y-=f->rev_bass[k];
                 f->rev_damp[k]=fx_div_pow2(f->rev_damp[k]*256+(y-f->rev_damp[k])*tone,8);
-                v[k]=f->rev_damp[k];sum+=v[k];off+=REV_LEN[k];
+                v[k]=f->rev_damp[k];sum+=v[k];off+=RL(k);
             }
             int32_t l=fx_div_pow2(v[0]-v[1]+v[2]-v[3],1),r=fx_div_pow2(v[4]-v[5]+v[6]-v[7],1);
             /* Householder H = I - 2 uu': for eight equal weights, subtract
@@ -583,19 +652,19 @@ static __attribute__((noinline,section(".dsp_text"))) void fx_reverb(fx_state_t 
             for(uint32_t k=0;k<8u;k++){
                 int32_t feedback=fx_reverb_mul(v[k]-shared,(uint32_t)f->rev_gain[k]);
                 mem[off+f->rev_pos[k]]=(int16_t)fx_limit(feedback+((k&1u)?-x:x),-32767,32767);
-                if(++f->rev_pos[k]>=REV_LEN[k])f->rev_pos[k]=0;off+=REV_LEN[k];
+                if(++f->rev_pos[k]>=RL(k))f->rev_pos[k]=0;off+=RL(k);
             }
-            off=1768u;
-            l=fx_reverb_ap(f,mem,4,l,off);off+=REV_AP_LEN[4];l=fx_reverb_ap(f,mem,5,l,off);off+=REV_AP_LEN[5];
-            r=fx_reverb_ap(f,mem,6,r,off);off+=REV_AP_LEN[6];r=fx_reverb_ap(f,mem,7,r,off);
+            off=1768u*FX_KS;
+            l=fx_reverb_ap(f,mem,4,l,off);off+=RAL(4);l=fx_reverb_ap(f,mem,5,l,off);off+=RAL(5);
+            r=fx_reverb_ap(f,mem,6,r,off);off+=RAL(6);r=fx_reverb_ap(f,mem,7,r,off);
             /* Round only hot wet peaks; the dry signal remains untouched. */
             f->rev_prev_l=f->rev_l;f->rev_prev_r=f->rev_r;
             f->rev_l=fx_reverb_softclip(fx_div_pow2(l*level,8));f->rev_r=fx_reverb_softclip(fx_div_pow2(r*level,8));
         }
-        int32_t l=f->rev_prev_l+fx_div_pow2((f->rev_l-f->rev_prev_l)*(phase+1u),3);
-        int32_t r=f->rev_prev_r+fx_div_pow2((f->rev_r-f->rev_prev_r)*(phase+1u),3);
+        int32_t l=f->rev_prev_l+fx_div_pow2((f->rev_l-f->rev_prev_l)*(phase+1u),FX_KSH);
+        int32_t r=f->rev_prev_r+fx_div_pow2((f->rev_r-f->rev_prev_r)*(phase+1u),FX_KSH);
         fx_return(target,0,0,i,l,r,&mix);
-        phase=(phase+1u)&7u;
+        phase=(phase+1u)&(FX_KDEC-1u);
     }
     f->mix=mix;f->decim=(uint8_t)phase;f->rev_input=a;f->rev_input2=b;f->echo=previous;f->damp[0]=difference;f->damp[1]=low;
 }
@@ -613,6 +682,27 @@ static inline __attribute__((always_inline)) int32_t fx_filter_input(fx_state_t 
     }
     return f->rev_bass[ch];
 }
+#if TESS_FX_FULL
+/* the 8-track builds: the filter inserts at the full rate, no decimator: the input staged as it is, the wet returned
+ * as it comes (SPIT's clip on each sample) */
+static __attribute__((noinline,section(".dsp_text"))) uint32_t fx_down(fx_state_t *restrict f,uint32_t n)
+{
+    uint32_t channels=f->mono || f->type==FX_WIDTH?1u:2u;
+    memcpy(fx_low_l,fx_left,n*sizeof *fx_low_l);
+    if(channels==2u)memcpy(fx_low_r,fx_right,n*sizeof *fx_low_r);
+    return n;
+}
+static __attribute__((noinline,section(".dsp_text"))) void fx_up(fx_state_t *f,uint32_t n,int32_t target)
+{
+    int32_t mix=f->mix,drive=1+f->character/8;
+    for(uint32_t i=0;i<n;i++){
+        int32_t l=fx_low_l[i],r=f->mono?l:fx_low_r[i];
+        if(f->type==FX_SPIT){l=fx_reverb_softclip(fx_limit(l,-100000,100000)*drive);r=f->mono?l:fx_reverb_softclip(fx_limit(r,-100000,100000)*drive);}
+        fx_return(target,f->type,f->mono,i,l,r,&mix);
+    }
+    f->mix=mix;
+}
+#else
 static __attribute__((noinline,section(".dsp_text"))) uint32_t fx_down(fx_state_t *restrict f,uint32_t n)
 {
     uint32_t count=0,channels=f->mono || f->type==FX_WIDTH?1u:2u;
@@ -650,6 +740,7 @@ static __attribute__((noinline,section(".dsp_text"))) void fx_up(fx_state_t *f,u
     }
     f->decim=(uint8_t)phase;f->mix=mix;
 }
+#endif
 static __attribute__((noinline,section(".dsp_text"))) void fx_copy(fx_state_t *f,uint32_t n)
 {
     uint32_t mono=(f->type<=FX_ECHO && f->type!=FX_WIDTH) || f->type>=FX_FILTER;
@@ -740,7 +831,7 @@ static void fx_slot_prepare(fx_plan_t *plan,uint32_t si,const int16_t *p)
     if(FX_IS_ECHO(f->type))f->rev_input=fx_echo_want(f);   /* (the delay to glide to: fx_time runs from SRAM) */
     int16_t *mem=0;
     if(FX_MEMORY(f->type)){
-        uint32_t bytes=f->type==FX_CHORUS?FX_CHORUS_BYTES:f->type==FX_ROOM?2048u:FX_IS_TANK(f->type)?FX_REVERB_BYTES:fx_ring(f)*2u;
+        uint32_t bytes=f->type==FX_CHORUS?FX_CHORUS_BYTES:f->type==FX_ROOM?2048u*FX_TS:FX_IS_TANK(f->type)?FX_REVERB_BYTES:fx_ring(f)*2u;
         if(!f->failed && !resource[RES_FX0+si].size){
             void *(*volatile allocate)(uint32_t,uint32_t)=fx_memory;mem=allocate(RES_FX0+si,bytes);if(!mem)f->failed=1;
         }else if(resource[RES_FX0+si].size)mem=resource[RES_FX0+si].ptr;
@@ -771,7 +862,7 @@ static __attribute__((noinline,section(".audio_text"),aligned(16))) int fx_slot_
     }else if(FX_IS_TANK(f->type)){
         /* Design the slow drift beside the other block-rate coefficients,
          * keeping sine lookup calls outside the small SRAM sample kernel. */
-        int32_t drift[8];for(uint32_t k=0;k<8u;k++)drift[k]=fx_sine(f->phase*(k+1u)+k*0x23456789u)*f->character/1024;
+        int32_t drift[8];for(uint32_t k=0;k<8u;k++)drift[k]=fx_sine(f->phase*(k+1u)+k*0x23456789u)*f->character/1024*(int32_t)FX_KS;
         f->phase+=n*11380u;void (*volatile setup)(fx_state_t *)=fx_reverb_setup;setup(f);
         void (*volatile run)(fx_state_t *,int16_t *,uint32_t,const int32_t *,int32_t)=fx_reverb;run(f,mem,n,drift,target);
     }else if(f->type>=FX_ECHO){void (*volatile run)(fx_state_t *,int16_t *,uint32_t,int32_t)=fx_time;run(f,mem,n,target);}
