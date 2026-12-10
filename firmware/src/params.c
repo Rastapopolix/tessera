@@ -1316,6 +1316,8 @@ static uint32_t page_id(const page_t *pg, uint32_t slot)
 #else
 #define PG_NOTX 0xFFu
 #endif
+#define PG_ARIV 0x104u                                  /* (ARP SEQ, OCT- held, KNOB 3: the arp's INTERVAL, tessera.ar_iv;
+                                                         * no parameter: pid.c ariv_cell_desc) */
 static uint32_t page_tx(const page_t *pg, uint32_t slot);
 #if TESS_DLANES
 /* SEQ > LANE, LANE+: a drum lane's pages (the lane tessera.dl_sel, ui.lane, picks) */
