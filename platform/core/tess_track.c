@@ -25,13 +25,13 @@
  * A swap moves two tracks whole and renumbers every reference to them, so the piece plays on as before. */
 
 #if CORE_TRACKS > 4
-#define TT_VER 13u                                      /* (2: the qualities and the grid's cells; 3: ATLAS's BANK;
+#define TT_VER 14u                                      /* (2: the qualities and the grid's cells; 3: ATLAS's BANK;
                                                          * 4: FLOURISH's WHERE, WHAT, HEAT; 5: CHORD HIT's chop;
                                                          * 6: the generator's LANE and RANGE; 7: CHORD MOVE BY
                                                          * NOTES' IN and four offsets; 8: BY STEPS' length
                                                          * and 16 offsets; 9: the track's name; 10: its drum-part
                                                          * mutes; 11: its bar moves; 12: the MIDI extras;
-                                                         * 13: KIT FROM) */
+                                                         * 13: KIT FROM; 14: the arp's INTERVAL) */
 #define TT_MORE (GEN_CH_USER_N + 14u + 16u + TESS_TNAME_LEN + 3u + 6u + 1u + TT_MX)   /* (the bytes after the motion) */
 #define TT_HEAD 9u                                       /* "TTK1", version, NTRK, the track, u16 body length */
 #define TT_CORD 9u                                       /* a mod's bytes */
@@ -121,7 +121,7 @@ static const uint8_t TT_RT_HI[sizeof(tess_rt_t)] = {TESS_RT_PORTS, 127, 127, 16,
 #define TT_MX_DL 0u
 #endif
 #if TESS_ARP_X
-#define TT_MX_AR sizeof(tess_arp_t)
+#define TT_MX_AR (sizeof(tess_arp_t) + 1u)                /* (+ its INTERVAL) */
 #else
 #define TT_MX_AR 0u
 #endif
@@ -148,7 +148,8 @@ static void tt_mx_put(uint8_t *o, uint32_t t)
     memcpy(o, tessera.dl[t], TT_MX_DL); o += TT_MX_DL;
 #endif
 #if TESS_ARP_X
-    memcpy(o, &tessera.ar[t], TT_MX_AR); o += TT_MX_AR;
+    memcpy(o, &tessera.ar[t], sizeof tessera.ar[t]); o += sizeof tessera.ar[t];
+    *o++ = tessera.ar_iv[t];
 #endif
 #if TESSERA_MIDI_ONLY
     memcpy(o, tessera.dx[t], sizeof tessera.dx[t]); o += sizeof tessera.dx[t];
@@ -188,6 +189,7 @@ static int tt_mx_ok(const uint8_t *p)
         for (i = 0; i < TESS_AS_N; i++)
             if ((int8_t)p[5u + i] < TESS_AS_REST || (int8_t)p[5u + i] > 24 ||
                 p[5u + TESS_AS_N + i] >> TESS_AS_GSH > TESS_AG_TIE) return 0;
+        if (p[sizeof(tess_arp_t)] > 11u) return 0;        /* (INTERVAL) */
     }
     p += TT_MX_AR;
 #endif
@@ -222,7 +224,8 @@ static void tt_mx_set(const uint8_t *p, uint32_t t)
     memcpy(tessera.dl[t], p, TT_MX_DL); p += TT_MX_DL;
 #endif
 #if TESS_ARP_X
-    memcpy(&tessera.ar[t], p, TT_MX_AR); p += TT_MX_AR;
+    memcpy(&tessera.ar[t], p, sizeof tessera.ar[t]); p += sizeof tessera.ar[t];
+    tessera.ar_iv[t] = *p++;
 #endif
 #if TESSERA_MIDI_ONLY
     memcpy(tessera.dx[t], p, sizeof tessera.dx[t]); p += sizeof tessera.dx[t];

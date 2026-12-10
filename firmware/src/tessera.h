@@ -458,6 +458,9 @@ typedef struct {
 #if TESS_ARP_X
     tess_arp_t       ar[TESSERA_TRACKS];         /* the arp's (above); the record's TSP_ARP */
     uint8_t          ar_sel[TESSERA_TRACKS];     /* the arp step ARP SEQ edits (its STEP), not saved */
+    uint8_t          ar_iv[TESSERA_TRACKS];      /* INTERVAL (ARP SEQ, OCT- held, KNOB 3; Elta Solar's VARIATION): 0 OCT,
+                                                  * else 1..11 semitones: OCT's repeats climb by it (arp_tm.c arp_list);
+                                                  * TSP_ARPIV */
 #endif
 #if TESSERA_MIDI_ONLY
     tess_crow_t      crow;                       /* crow's outputs and inputs (above); TSP_CROW */

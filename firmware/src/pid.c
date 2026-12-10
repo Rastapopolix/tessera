@@ -1452,7 +1452,8 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                "synth slides without starting its envelope again. OFF: RATE's division."),
     X_(TX_AR_OCTM, "ARP OCTAVE MODE", "How the arp goes through its octaves: UP, all the notes an octave at a time, then "
                                       "the next; UP/DN, up and back down; EACH, each note through all its octaves before "
-                                      "the next. ARP+."),
+                                      "the next. ARP+. ARP SEQ with OCT- held, KNOB 3, INTERVAL: OCT, or each repeat "
+                                      "climbs 1 to 11 semitones (7: in fifths) in place of an octave."),
     X_(TX_AR_RESTART, "ARP RESTART", "When the arp's pattern (and its steps) starts again from the top: OFF, only at the "
                                      "first key; CHORD, at each new note or chord; BAR, on each bar line. ARP+."),
     X_(TX_AR_SRC, "ARP FROM", "What the arp plays: KEYS, the notes held (or from MIDI IN); T1 to T8, the notes that track "
@@ -1658,6 +1659,18 @@ const pid_entry_t *pid_find(uint32_t pid)
     return 0;
 }
 
+#if TESS_ARP_X
+/* ARP SEQ, OCT- held, KNOB 3: the arp's INTERVAL (tessera.ar_iv), a page cell, no parameter of its own (params.c
+ * PG_ARIV): OCT, or 1..11 semitones each of OCT's repeats climbs (Elta Solar's VARIATION; arp_tm.c arp_list) */
+static const char *const TX_N_ARIV[] = {"OCT", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"};
+static __attribute__((noinline)) const param_desc_t *ariv_cell_desc(uint32_t slot, int16_t **valp)
+{
+    static const param_desc_t IV = PE("IVL", TX_N_ARIV, 0);
+    tmx_cell[slot & 3u] = (int16_t)(tessera.ar_iv[song.sel % TESSERA_TRACKS] % 12u);
+    *valp = &tmx_cell[slot & 3u];
+    return &IV;
+}
+#endif
 #if TESS_MIDI_FX
 _Static_assert(TXID_CH_RR == TX_CH_RR && TXID_CH_RRN == TX_CH_RRN, "FX > CHANNELS: its ids (params.c)");
 _Static_assert(TXID_SC_A == TX_SC_A && TXID_SC_B == TX_SC_B && TXID_SC_X == TX_SC_X, "SCENES: their ids (params.c)");
@@ -1698,8 +1711,9 @@ static __attribute__((noinline)) uint32_t page_tx(const page_t *pg, uint32_t slo
     if (pg->scope == SC_TMTX && (pg->id[0] == TX_DL_NOTE || pg->id[0] == TX_DL_EUCL) && dx_on())   /* (an extra pad:
                                                          * LANE NOTE CH IN, LANE+ nothing) */
         return pg->id[0] == TX_DL_NOTE && (slot & 3u) < 3u ? ((slot & 3u) == 2u ? TX_DX_IN : pg->id[slot & 3u]) : PG_NOTX;
-    if (pg->scope == SC_TMTX && pg->id[0] == TX_AR_STEP && ar_layer_on())   /* (ARP SEQ, OCT- held: LEN, GATE) */
-        return (slot & 3u) > 1u ? PG_NOTX : (slot & 1u) ? TX_AR_GATE : TX_AR_LEN;
+    if (pg->scope == SC_TMTX && pg->id[0] == TX_AR_STEP && ar_layer_on())   /* (ARP SEQ, OCT- held: LEN, GATE,
+                                                         * INTERVAL) */
+        return (slot & 3u) > 2u ? PG_NOTX : (slot & 3u) == 2u ? PG_ARIV : (slot & 1u) ? TX_AR_GATE : TX_AR_LEN;
     if (pg->graph == GR_ARP && (slot & 3u) == 1u && song.sel < TESSERA_TRACKS && tessera.ar[song.sel].fast)
         return TX_AR_FAST;                              /* (ARP's RATE past 1/32: FAST, ui_input.c edit_param) */
     if (pg->scope == SC_TMTX && pg->id[0] == TX_DL_EUCL && dl_layer_on())   /* (LANE+, OCT- held: COND, NUDGE) */
@@ -1728,11 +1742,13 @@ static __attribute__((noinline)) const param_desc_t *pcs_cell_desc(uint32_t x, u
 static __attribute__((noinline)) void pcs_cell_set(uint32_t x, int32_t v)
 {
     uint32_t tr = song.sel % TESSERA_TRACKS;
+    if (x == PG_ARIV) { tessera.ar_iv[tr] = (uint8_t)clamp(v, 0, 11); return; }   /* (the arp's INTERVAL) */
     if (x == PG_PCSTEP) tessera.pcs_sel[tr] = (uint8_t)(clamp(v, 1, TESS_PCS_N) - 1);
     else tessera.pcs[tr].prog[tessera.pcs_sel[tr] % TESS_PCS_N] = (uint8_t)clamp(v, 0, 128);
 }
 static __attribute__((noinline)) const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **valp)
 {
+    if (x == PG_ARIV) return ariv_cell_desc(slot, valp);   /* (the arp's INTERVAL) */
     if (x == PG_CRSET) { *valp = &tmx_cell[slot & 3u]; return crow_set_desc(*valp); }   /* (ui_input.c edit_param) */
     if (x == PG_PCSTEP || x == PG_PCPROG) return pcs_cell_desc(x, slot, valp);   /* (PC SEQ's STEP and its PROG) */
     tmx_cell[slot & 3u] = (int16_t)tessera_param_get(song.sel % TESSERA_TRACKS, x);
@@ -1753,8 +1769,9 @@ static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_des
                                                          * ARP SEQ, ARP's FAST as Tessera MIDI's) */
 {
 #if TESS_ARP_X
-    if (pg->scope == SC_TMTX && pg->id[0] == TX_AR_STEP && ar_layer_on())   /* (ARP SEQ, OCT- held: LEN, GATE) */
-        return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_AR_GATE : TX_AR_LEN;
+    if (pg->scope == SC_TMTX && pg->id[0] == TX_AR_STEP && ar_layer_on())   /* (ARP SEQ, OCT- held: LEN, GATE,
+                                                         * INTERVAL) */
+        return (slot & 3u) > 2u ? 0xFFu : (slot & 3u) == 2u ? PG_ARIV : (slot & 1u) ? TX_AR_GATE : TX_AR_LEN;
     if (pg->graph == GR_ARP && (slot & 3u) == 1u && song.sel < TESSERA_TRACKS && tessera.ar[song.sel].fast)
         return TX_AR_FAST;                              /* (ARP's RATE past 1/32: FAST, ui_input.c edit_param) */
 #endif
@@ -1762,6 +1779,9 @@ static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_des
 }
 static const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **valp)
 {
+#if TESS_ARP_X
+    if (x == PG_ARIV) return ariv_cell_desc(slot, valp);   /* (the arp's INTERVAL) */
+#endif
     tmx_cell[slot & 3u] = (int16_t)tessera_param_get(song.sel % TESSERA_TRACKS, x);
     *valp = &tmx_cell[slot & 3u];
     return &TX_DESC[x];
