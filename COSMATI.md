@@ -482,7 +482,8 @@ explains sources and destinations. In Cosmati:
   plays. The grid also works with ENTRIES at 0, so you can arrange by hand. With FORM OFF, A's column holds for the whole
   piece. A track's number is dim while it is out and blinks before a change. With every cell AUTO the piece plays exactly
   as it did before. The grid is saved in the project (in a part the FM-1 skips: it opens there with plain ENTRIES).
-- **PERF:** four MACROs; click a MACRO's row to open or make its mod ([above](#lists-sheets-and-pictures)).
+- **PERF:** four MACROs; click a MACRO's row to open or make its mod ([above](#lists-sheets-and-pictures)). The **XY pad** at
+  the right plays MACRO 1 across and MACRO 2 up: click to put the point there, drag to move both at once.
 
 ## Dub tools
 

@@ -2369,6 +2369,26 @@ static void mo_pic_piece(void)
 /* PERF: a row a MACRO: its number, its level as a bar, and how many mods it drives (none: dim) */
 static void mo_pic_perf(void)
 {
+#if TESS_HAS_POINTER
+    /* (Cosmati: the rows shorter, an XY pad at the right, MACRO 1 across and MACRO 2 up: a click puts the point
+     * there, a drag moves both, as ATLAS's map: tess_core.c TESS_ZONE_POINT 0x1000, row bit 2 the MACROs) */
+    {
+        int32_t px = 81 + 35 * tessera.macro[0] / 100, py = 89 - 35 * tessera.macro[1] / 100, i;
+        mo_box(80, 53, 38, 38, MO_INK);
+        for (i = 1; i < 4; i++) {
+            mo_dash(81, 53 + i * 9, 36, MO_DIM);
+            for (int32_t y = 54; y < 90; y += 2) mo_px(80 + i * 9, y, MO_DIM);
+        }
+        mo_vl(px, 54, 36, MO_DIM);
+        mo_hl(81, py, 36, MO_DIM);
+        mo_disc(px, py, 2, MO_INK);
+        mo_text("X1 Y2", 84, 94, MO_DIM);
+        if (!cv_under) {
+            uz_begin(UZ_G_PIC);
+            uz_add(UZ_G_PIC, UZ_POINT, 80, 53, 38, 38, EN_K1, EN_K2, 0x1000 | 4, "MCR1 / MCR2", "");
+        }
+    }
+#endif
     for (uint32_t k = 0; k < 4u; k++) {
         int32_t y = 54 + (int32_t)k * 11;
         uint32_t n = 0, i;
@@ -2376,16 +2396,20 @@ static void mo_pic_perf(void)
                                                                      * MODS shows for mod 1's amount) */
         for (i = 0; i < CORD_LIVE; i++) n += cord_get(i)->src == CS_MACRO1 + k;
         mo_inv(m, 3, y);
+#if TESS_HAS_POINTER
+        fmt_int(b, (int32_t)n);
+        mo_hl(30, y + 3, 34, MO_DIM);                   /* (the bar shorter, the count a digit: the pad's room) */
+        mo_fill(30, y + 2, 34 * tessera.macro[k] / 100, 3, MO_INK);
+        mo_text(n ? b : "-", 68, y, n ? MO_INK : MO_DIM);
+        str_cpy(b + str_len(b), n == 1u ? " MOD" : " MODS", 6);
+        if (!cv_under)                                  /* (zones: a row, a click its mod in MODS, ui_modsc.c) */
+            uz_add(UZ_G_PIC, UZ_CELL, 2, y - 1, 74, 10, -1, -1, 0, m, n ? b : "NO MOD");
+#else
         mo_hl(30, y + 3, 46, MO_DIM);
         mo_fill(30, y + 2, 46 * tessera.macro[k] / 100, 3, MO_INK);
         fmt_int(b, (int32_t)n);
         str_cpy(b + str_len(b), n == 1u ? " MOD" : " MODS", 6);
         mo_text(n ? b : "NO MOD", 82, y, n ? MO_INK : MO_DIM);
-#if TESS_HAS_POINTER
-        if (!cv_under) {                                /* (zones: a row, a click its mod in MODS, ui_modsc.c) */
-            if (!k) uz_begin(UZ_G_PIC);
-            uz_add(UZ_G_PIC, UZ_CELL, 2, y - 1, 116, 10, -1, -1, 0, m, n ? b : "NO MOD");
-        }
 #endif
     }
 }

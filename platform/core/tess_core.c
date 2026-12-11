@@ -836,6 +836,14 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
     case TESS_ZONE_POINT:                             /* a picture's marker: left-right one knob, up-down another */
         if ((z->row & 0x1000) && action == TESS_ZA_SET) {   /* (a map: the place clicked, n = across << 11 | down,
                                                        * each 0..1000 of its knob's range) */
+            if (z->row & 4) {                         /* (row bit 2: PERF's XY pad, MACRO 1 across, MACRO 2 up: the
+                                                       * MACROs have no parameter of their own to place) */
+                uint32_t x = n >> 11, y = n & 2047;
+                tessera_param_set(0, TX_MACRO1, (int32_t)((x > 1000u ? 1000u : x) + 5u) / 10);
+                tessera_param_set(0, TX_MACRO1 + 1, (int32_t)(1000u - (y > 1000u ? 1000u : y) + 5u) / 10);
+                ui.force = 1;
+                break;
+            }
             zone_place(z->role, n >> 11);
             zone_place(z->vrole, (z->row & 2) ? n & 2047 : 1000 - (n & 2047));
             ui.force = 1;
