@@ -60,6 +60,72 @@ static uint32_t breaths(breath_t *b, uint32_t n, uint32_t limit)
 
 static uint8_t rec[TSP_MAX];
 
+#if TESSERA_MIDI_ONLY
+/* REFRESH (midi_out.c mo_refresh_tick): a held note struck again at the start of every N bars, as its off then its on at
+ * the last velocity; not in a bar the track struck a note, not between, not with REFRESH OFF, not stopped, not a drum
+ * track; saved in TSP_REFRESH only when set */
+static uint32_t rf_seen(uint32_t note, uint32_t *off, uint32_t *vel)   /* ons of note waiting or sent since the mark */
+{
+    uint32_t i, ons = 0;
+    *off = 0, *vel = 0;
+    for (i = 0; i < mfx_n; i++)
+        if (!(mfx_q[i].ch & 0xF0u) && mfx_q[i].note == note) { if (mfx_q[i].vel) ons++, *vel = mfx_q[i].vel; else (*off)++; }
+    for (; mo_r != mo_w; mo_r++) {
+        uint32_t e = midi_out_q[mo_r % MQ], st = e >> 8 & 0xF0u;
+        if ((e >> 16 & 0x7Fu) != note) continue;
+        if (st == 0x90u && e >> 24) ons++, *vel = e >> 24;
+        else if (st == 0x80u || st == 0x90u) (*off)++;
+    }
+    mfx_n = 0;                                          /* (each looked at once) */
+    return ons;
+}
+static void refresh_test(void)
+{
+    uint32_t k, off, vel, len;
+    for (k = 0; k < TESSERA_TRACKS && (drum_track(&trk[k]) || tessera.mode[k] == TESS_ENG_GRIDS); k++) {}
+    const track_t *t = &trk[k];
+    uint32_t n = 60u + (uint32_t)((int32_t)tessera.midi_tr[k] + song.g[G_KTRN]);
+    song.playing = 1;
+    tessera.refresh[k] = 2;                             /* (2 BARS) */
+    bar_n = 0;
+    mo_refresh_tick();
+    mfx_n = 0, mo_r = mo_w;
+    midi_out_note(t, 60, 90);
+    rf_seen(n, &off, &vel);
+    bar_n = 0; mo_refresh_tick();
+    bcheck("REFRESH: nothing in the bar the note was struck", rf_seen(n, &off, &vel) == 0u && !off);
+    bar_n = 1; mo_refresh_tick();
+    bcheck("  nothing at bar 2 (every 2 bars)", rf_seen(n, &off, &vel) == 0u && !off);
+    memset(mfx_gone, 0, sizeof mfx_gone);
+    bar_n = 2; mo_refresh_tick();
+    {                                                   /* (the off goes at once, the on after the track's lead) */
+        uint32_t gone = mfx_gone[0][k][n >> 5] >> (n & 31u) & 1u, o = rf_seen(n, &off, &vel);
+        bcheck("  bar 3: struck again, its off then its on, at 90", o == 1u && gone && vel == 90u);
+    }
+    bar_n = 3; mo_refresh_tick();
+    bcheck("  once a bar at most (bar 4: nothing)", rf_seen(n, &off, &vel) == 0u);
+    tessera.refresh[k] = 0;
+    bar_n = 4; mo_refresh_tick();
+    bcheck("  REFRESH OFF: nothing", rf_seen(n, &off, &vel) == 0u);
+    tessera.refresh[k] = 1;
+    song.playing = 0;
+    bar_n = 5; mo_refresh_tick();
+    bcheck("  stopped: nothing", rf_seen(n, &off, &vel) == 0u);
+    song.playing = 1;
+    midi_out_note(t, 60, 0);
+    mfx_n = 0, mo_r = mo_w;
+    tessera.refresh[k] = 3;
+    len = rt_pack();
+    memcpy(rec, proj_wire_u.raw, len);
+    tessera.refresh[k] = 0;
+    bcheck("  saved: 4 BARS read back", len && !rt_load(rec, len) && tsp_seen.at[TSP_REFRESH] && tessera.refresh[k] == 3u);
+    tessera.refresh[k] = 0;
+    len = rt_pack();
+    memcpy(rec, proj_wire_u.raw, len);
+    bcheck("  none set: no part", len && !rt_load(rec, len) && !tsp_seen.at[TSP_REFRESH]);
+}
+#endif
+
 int main(void)
 {
     breath_t a[4], b[4];
@@ -149,8 +215,9 @@ int main(void)
         uint32_t i, n = 0;
         cord_clear();
         hold(B_OCTUP);
-        bcheck("OCT+ held: the MAKE BED sheet, Bed, Amount, Style", pop.on == POP_SHEET && pop.n == 3u &&
-               !strcmp(pop.rows[0].label, "Bed") && !strcmp(pop.rows[2].label, "Style"));
+        bcheck("OCT+ held: the MAKE BED sheet, Bed, Amount, Style, Refresh (the selected track)", pop.on == POP_SHEET &&
+               pop.n == 4u && !strcmp(pop.rows[0].label, "Bed") && !strcmp(pop.rows[2].label, "Style") &&
+               !strncmp(pop.rows[3].label, "Refresh T", 9u));
         pop.rows[0].turn(1);
         pop.rows[0].turn(1);
         pop.rows[0].value(b);
@@ -163,10 +230,15 @@ int main(void)
         pop.rows[0].turn(-1), pop.rows[0].turn(-1);
         for (i = 0, n = 0; i < CORD_LIVE; i++) n += cord_get(i)->src != 0;
         bcheck("  Bed OFF: no mods left", n == 0u);
+        pop.rows[3].turn(1), pop.rows[3].turn(1);
+        pop.rows[3].value(b);
+        bcheck("  Refresh: 2 BARS on the selected track", !strcmp(b, "2 BARS") && tessera.refresh[song.sel % 8u] == 2u);
         pop_close();
         tessera.bre_len = 0;
+        tessera.refresh[song.sel % 8u] = 0;
         frame();
     }
+    refresh_test();
 #endif
 
     tessera.bre_len = 4; tessera.bre_in = 27; tessera.bre_hold = 61; tessera.bre_depth = TESS_BR_ENERGY;

@@ -645,10 +645,40 @@ static void mo_roll_tick(uint32_t n);                   /* (ROLL, below) */
 #elif TESS_OXI
 static void oxi_roll_tick(uint32_t n);                  /* (ROLL, below) */
 #endif
+#if TESSERA_MIDI_ONLY && TESS_BREATH
+/* REFRESH (tessera.refresh): at the start of every 1..16 bars, a track's held notes struck again, each its off then its
+ * on at once (a note played again while it sounds, as midi_out_note does it: on MIDI a new on before the old off of the
+ * same note would end with that off), at the track's last on's velocity. Not a track that struck a note this bar (the
+ * downbeat's own: the sequencer runs first, mix_block), nor a drum track (its note maps), nor a MICRO one (its bend) */
+static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel);
+static uint8_t mo_rvel[NTRK];                           /* each track's last on's velocity (midi_out_note) */
+static uint16_t mo_ron_bar[NTRK];                       /* and the bar it was in */
+static void mo_refresh_tick(void)
+{
+    static const uint8_t BARS[TESS_RF_N] = {0, 1, 2, 4, 8, 16};
+    static uint32_t bar = 0xFFFFFFFFu;
+    uint32_t k, w, b, r;
+    if (!song.playing) { bar = 0xFFFFFFFFu; return; }
+    if (bar_n == bar) return;
+    bar = bar_n;
+    for (k = 0; k < TESSERA_TRACKS; k++) {
+        const track_t *t = &trk[k];
+        r = tessera.refresh[k];
+        if (!r || r >= TESS_RF_N || bar % BARS[r] || mo_ron_bar[k] == (uint16_t)bar || drum_track(t) ||
+            tessera.mode[k] == TESS_ENG_GRIDS || micro_active(t) || micro_chrom(t)) continue;
+        for (w = 0; w < 4u; w++)
+            for (b = midi_out_held[k][w]; b; b &= b - 1u)
+                midi_out_note(t, w * 32u + (uint32_t)__builtin_ctz(b), mo_rvel[k] ? mo_rvel[k] : 100u);
+    }
+}
+#endif
 static void mfx_tick(uint32_t n)
 {
     uint32_t k, i, j;
 #if TESSERA_MIDI_ONLY
+#if TESS_BREATH
+    mo_refresh_tick();                                  /* (REFRESH: after the sequencer's notes of the block) */
+#endif
     if (mo_owed_n | mo_owed_ano) mo_owed_drain();      /* (the offs owed first) */
     mo_roll_tick(n);
 #else
@@ -1165,6 +1195,9 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
     mo_md_want[0][1] = mo_md_want[1][1] = 0;
     mo_bend_want = 0;
     mo_dl_ms = 0;
+#if TESS_BREATH
+    mo_rvel[k] = (uint8_t)(vel > 127u ? 127u : vel), mo_ron_bar[k] = (uint16_t)bar_n;   /* (REFRESH's) */
+#endif
 #elif TESS_MIDI_FX
     ch = mo_route(t, k, note, vel, ch);           /* (an EXT track's SPLIT, VEL LAYER, CHANNELS: its off follows, MO_CH) */
     mo_nch[k][note] = (uint8_t)ch;
