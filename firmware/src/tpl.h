@@ -15,7 +15,10 @@
 /* a template's roles: which of its controls is the gear's cutoff, resonance, level, send (its space: reverb or delay),
  * attack, decay, so a feature wanting "the brightness" of the gear finds it (HOME's knobs from a template, a fade by
  * filter, BREATHE). Each the control's index + 1, 0 none */
-enum { TPL_R_CUTOFF, TPL_R_RESO, TPL_R_LEVEL, TPL_R_SEND, TPL_R_ATTACK, TPL_R_DECAY, TPL_ROLES };
+/* a template's roles: the control that is the device's cutoff, resonance, level, effect send, attack, decay; then the
+ * four it puts on HOME's knobs (a knob left at its default: HOME1 else CUTOFF, HOME2 else RESO, ..: params.c tmk_what) */
+enum { TPL_R_CUTOFF, TPL_R_RESO, TPL_R_LEVEL, TPL_R_SEND, TPL_R_ATTACK, TPL_R_DECAY, TPL_R_HOME1, TPL_R_HOME2, TPL_R_HOME3,
+       TPL_R_HOME4, TPL_ROLES };
 enum { TPL_CC, TPL_CC14, TPL_NRPN };                /* a parameter's message (tpl_param_t.msg bits 14..15) */
 #define TPL_TYPE(msg) ((uint32_t)(msg) >> 14)
 #define TPL_NUM(msg) ((uint32_t)(msg) & 0x3FFFu)    /* CC 0..127; CC14 its MSB's 0..31 (the LSB's: +32); NRPN 0..16383 */

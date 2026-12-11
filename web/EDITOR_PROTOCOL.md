@@ -963,7 +963,7 @@ written to flash, so the transport keeps playing.
 ### Device templates (command 77, Tessera MIDI)
 
 A Tessera MIDI build appends `44 02 slots params pads roles` to INFO (tag D, version 2: 8 slots, 40 parameters, 12 pads,
-6 roles; firmware before the roles sent `44 01 slots params pads`, version 1, and takes no roles).
+10 roles; firmware before the roles sent `44 01 slots params pads`, version 1, and takes no roles).
 A device template describes another instrument, as OXI One's instrument definitions do: a name, up to 40 of its
 controls (a short name and a CC, a 14-bit CC or an NRPN number) and the notes and channels of its drum pads (the
 drum lanes 1..8, then the extra pads X1..X4). The editor builds them (its device library from midi.guide, or a
@@ -987,12 +987,14 @@ write failed. PUT and ERASE write flash: they stop the transport first, as a use
 - A **pad** is two bytes: note (0 leave the lane's own, 1..127) and channel (0 leave the lane's, 1..16).
 - A **parameter** is its name, then type (0 CC, 1 CC14, 2 NRPN), then its number as two 7-bit bytes, high first:
   a CC 0..127, a CC14 its MSB 0..31 (the LSB is that + 32), an NRPN 0..16383 (MSB × 128 + LSB).
-- **roles** (version 2) are six bytes, in the order CUTOFF, RESO, LEVEL, SEND, ATTACK, DECAY: each the place 1..n of
-  the parameter that does that job on the device, 0 none. Features that need "the filter" or "the level" of a track's
+- **roles** (version 2) are ten bytes (INFO's roles count), in the order CUTOFF, RESO, LEVEL, SEND, ATTACK, DECAY,
+  HOME1, HOME2, HOME3, HOME4: each the place 1..n of the parameter that does that job on the device, 0 none. HOMEn is
+  the control HOME's knob n takes on a track with this template while that knob is at its default (none: CUTOFF,
+  RESO, ATTACK, DECAY in turn; none of those either: CC 74, 71, 73, 72); an NRPN control can't go on a knob. Features that need "the filter" or "the level" of a track's
   gear (HOME's knobs, ENTRIES' filter fade, BREATHE) take it from here. A PUT may leave them out (an older editor):
   the template has no roles; a role past n refuses the PUT. GET always sends them on version 2.
 - A whole PUT (40 parameters) is under 450 bytes: one frame.
-- The flash record is TPL2 (8 × 360 B: each template's 354 B, then its roles). TPL2 firmware reads an older TPL1
+- The flash record is TPL2 (8 × 364 B: each template's 354 B, then its roles). TPL2 firmware reads an older TPL1
   record (8 × 354 B) with no roles; firmware before TPL2 reads a TPL2 record as empty, so going back to it loses the
   templates (send them again).
 

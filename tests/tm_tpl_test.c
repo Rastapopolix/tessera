@@ -35,19 +35,20 @@ static int role_tests(uint8_t *f)
     int bad = 0, ok;
     m = put_frame(f, 6, "Shruthi", 3, TPL_CC, 14);
     f[m++] = 1; f[m++] = 2; f[m++] = 0; f[m++] = 3; f[m++] = 0; f[m++] = 0;   /* CUTOFF, RESO, -, SEND, -, - */
+    f[m++] = 3; f[m++] = 0; f[m++] = 0; f[m++] = 1;                         /* HOME 1 the SEND, HOME 4 the CUTOFF */
     n = request(ED_TEMPLATE, f, m);
-    bad += check("roles: PUT with six roles after the parameters", n > 7u && args(n)[1] == 0u);
+    bad += check("roles: PUT with the ten roles (six jobs, four HOME knobs) after the parameters", n > 7u && args(n)[1] == 0u);
     q[0] = 1; q[1] = 6;
     n = request(ED_TEMPLATE, q, 2);
     r = args(n);
     ok = n > 7u && r[1] == 0u;
     {
         const uint8_t *e = r + n - 5u - 1u - TPL_ROLES;   /* (the reply's data ends with the roles, then F7) */
-        ok &= e[0] == 1u && e[1] == 2u && e[2] == 0u && e[3] == 3u && e[4] == 0u && e[5] == 0u;
+        ok &= e[0] == 1u && e[1] == 2u && e[2] == 0u && e[3] == 3u && e[4] == 0u && e[5] == 0u && e[6] == 3u && e[9] == 1u;
     }
     bad += check("roles: GET sends them back after the parameters", ok);
     m = put_frame(f, 6, "Shruthi", 3, TPL_CC, 14);
-    f[m++] = 4; f[m++] = 0; f[m++] = 0; f[m++] = 0; f[m++] = 0; f[m++] = 0;   /* (control 4 of 3) */
+    for (k = 0; k < TPL_ROLES; k++) f[m++] = k == TPL_R_HOME2 ? 4 : 0;   /* (control 4 of 3) */
     bad += check("roles: a role past n refused", args(request(ED_TEMPLATE, f, m))[1] == 1u);
     m = put_frame(f, 7, "Old ed", 2, TPL_CC, 20);
     bad += check("roles: an older editor's PUT (no roles) taken", args(request(ED_TEMPLATE, f, m))[1] == 0u);
@@ -62,7 +63,8 @@ static int role_tests(uint8_t *f)
         const tpl_param_t *c = tpl_role(2, TPL_R_CUTOFF), *s = tpl_role(2, TPL_R_SEND);
         bad += check("roles: tpl_role finds the track's template's CUTOFF and SEND",
                      c && c->msg == (TPL_CC << 14 | 14u) && s && s->msg == (TPL_CC << 14 | 16u) &&
-                         !tpl_role(2, TPL_R_LEVEL) && !tpl_role(2, TPL_ROLES) && !tpl_role(1, TPL_R_CUTOFF));
+                         !tpl_role(2, TPL_R_LEVEL) && !tpl_role(2, TPL_ROLES) && !tpl_role(1, TPL_R_CUTOFF) &&
+                         tpl_role(2, TPL_R_HOME1) == s && !tpl_role(2, TPL_R_HOME2));
     }
     tpl_track_set(2, 0);
     /* an older record: TPL1, 354 B a template: read as TPL2 with no roles, every slot in its place */
@@ -187,7 +189,7 @@ int main(void)
     for (i = 5; i + 4 < n; i++)
         if (host_wire[i] == 0x44u && host_wire[i + 1] == 2u && host_wire[i + 2] == TPL_SLOTS && host_wire[i + 3] == TPL_PARAMS &&
             host_wire[i + 4] == TPL_PADS && i + 5 < n && host_wire[i + 5] == TPL_ROLES) tagged = 1;
-    bad += check("INFO carries tag 0x44 version 2: 8 slots, 40 parameters, 12 pads, 6 roles", tagged);
+    bad += check("INFO carries tag 0x44 version 2: 8 slots, 40 parameters, 12 pads, 10 roles", tagged);
     q[0] = 0;
     n = request(ED_TEMPLATE, q, 1);
     r = args(n);

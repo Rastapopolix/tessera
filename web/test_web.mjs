@@ -162,8 +162,8 @@ async function editorTessMidi() {
   ok(prefs && !(prefs.state.caps & 8) && !prefs.slots && E.devicePresetRows(info, [], prefs).length === 0,
     "Tessera MIDI: preferences read with no user bank (UP_LIST unanswered: the connect stalled)");
   /* the device templates, command 77 (editor_tpl.c, tests/tm_tpl_test.c) */
-  ok(info.tpl && info.tpl.ver === 2 && info.tpl.slots === 8 && info.tpl.params === 40 && info.tpl.pads === 12 && info.tpl.roles === 6,
-    "Tessera MIDI: INFO tag 0x44 version 2 (8 templates of 40 parameters, 12 pads, 6 roles)");
+  ok(info.tpl && info.tpl.ver === 2 && info.tpl.slots === 8 && info.tpl.params === 40 && info.tpl.pads === 12 && info.tpl.roles === 10,
+    "Tessera MIDI: INFO tag 0x44 version 2 (8 templates of 40 parameters, 12 pads, 10 roles: 6 jobs, 4 HOME knobs)");
   const T = E.CMD.TEMPLATE, tp = async (r) => E.parse[T](await rq(r)), js0 = JSON.stringify;
   const pads = Array.from({ length: 12 }, (_, i) => ({ note: 36 + i, ch: i < 8 ? 10 : 0 }));
   const t = { name: "RYTM", pads, params: [{ name: "CUTOFF", type: 0, num: 74 }, { name: "PITCH", type: 2, num: 16300 }, { name: "FINE", type: 1, num: 31 }] };
@@ -172,10 +172,10 @@ async function editorTessMidi() {
   r = await tp(E.req.tpl(1, 2));
   ok(!r.rc && r.name === "RYTM" && r.pads[11].note === 47 && r.pads[0].ch === 10 && r.params.length === 3 && r.params[1].num === 16300 &&
      r.params[2].type === 1 && r.params[0].name === "CUTOFF", "templates: get it back as sent");
-  ok(js0(r.roles) === js0([0, 0, 0, 0, 0, 0]), "templates: sent with no roles (an older editor's PUT): none back");
-  r = await tp(E.req.tplPut(2, { ...t, roles: [1, 0, 0, 0, 0, 0] }));
-  ok(!r.rc && js0((await tp(E.req.tpl(1, 2))).roles) === js0([1, 0, 0, 0, 0, 0]), "templates: CUTOFF's role sent and got back");
-  ok((await tp(E.req.tplPut(2, { ...t, roles: [4, 0, 0, 0, 0, 0] }))).rc === 1, "templates: a role past the controls refused");
+  ok(js0(r.roles) === js0(Array(10).fill(0)), "templates: sent with no roles (an older editor's PUT): none back");
+  r = await tp(E.req.tplPut(2, { ...t, roles: [1, 0, 0, 0, 0, 0, 3, 0, 0, 0] }));
+  ok(!r.rc && js0((await tp(E.req.tpl(1, 2))).roles) === js0([1, 0, 0, 0, 0, 0, 3, 0, 0, 0]), "templates: CUTOFF's role and HOME 1 sent and got back");
+  ok((await tp(E.req.tplPut(2, { ...t, roles: [4, 0, 0, 0, 0, 0, 0, 0, 0, 0] }))).rc === 1, "templates: a role past the controls refused");
   r = await tp(E.req.tplPut(1, { ...t, name: "TOO LONG!" }));
   ok(r.rc === 1, "templates: a 9-character name refused");
   r = await tp(E.req.tplPut(1, { ...t, params: [{ name: "X", type: 0, num: 128 }] }));
@@ -206,7 +206,8 @@ async function editorTessMidi() {
      roleOf("Amp Attack") === "ATTACK" && roleOf("Amp Decay") === "DECAY" && !roleOf("Filter Env Attack") && !roleOf("Osc 1 Level") && !roleOf("LFO Reso Depth"),
      "templates: roles guessed (CUTOFF RESO LEVEL SEND ATTACK DECAY), a filter envelope's attack and an oscillator's level left out");
   g.forEach((p) => { p.on = p.full !== "Resonance"; });
-  ok(js0(E.tplRoleBytes(g)) === js0([2, 0, 6, 7, 4, 5]), "templates: the roles as places among the ticked controls (an unticked control's dropped)");
+  g[8].home = 2;
+  ok(js0(E.tplRoleBytes(g)) === js0([2, 0, 6, 7, 4, 5, 0, 8, 0, 0]), "templates: the roles as places among the ticked controls (an unticked control's dropped), then HOME's");
   const sid = E.tplFromDevice(lib.devices.find((d) => /Shruthi/i.test(d.d)) || rytm);
   ok(sid.params.some((p) => p.role === 1), "templates: a library synth gets its cutoff's role");
   const ep40 = E.tplFromDevice(lib.devices.find((d) => d.d === "EP-40 Riddim"));
