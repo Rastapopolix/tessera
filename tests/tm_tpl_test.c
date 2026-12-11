@@ -139,6 +139,8 @@ static int role_tests(uint8_t *f)
                          !tpl_role(2, TPL_R_LEVEL) && !tpl_role(2, TPL_ROLES) && !tpl_role(1, TPL_R_CUTOFF) &&
                          tpl_role(2, TPL_R_HOME1) == s && !tpl_role(2, TPL_R_HOME2));
     }
+    bad += check("roles: ENTRIES FADE CC CUTOFF's CC: SHRUTHI's CC 14 on track 3, CC 74 with no template",
+                 tpl_cut_cc(2) == 14u && tpl_cut_cc(1) == 74u);
     {                                                 /* HOME's knobs at their default take the template's */
         int16_t was = trk[2].p[P_HK1];
         ok = tmk_what(&trk[2], 0) == 16u && tmk_what(&trk[2], 1) == 15u && tmk_what(&trk[2], 2) == 73u &&

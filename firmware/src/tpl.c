@@ -88,6 +88,7 @@ static struct {
     char    name[TPL_NAME];
     uint8_t note[TPL_PADS], ch[TPL_PADS];
     uint8_t home[4];                                /* HOME's knobs at their default: the CC (a 14-bit one's MSB), 0 none */
+    uint8_t cut;                                    /* its CUTOFF as a CC, the same way (ENTRIES FADE CC CUTOFF), 0 none */
 } tpl_cache[TPL_SLOTS];
 static uint8_t tpl_cache_ok;                        /* tpl_cache is read: at boot, again at once after a PUT or ERASE */
 static uint8_t tpl_sel[TESSERA_TRACKS];             /* the slot a track's TEMPLATE was turned to (not saved): its value
@@ -140,15 +141,19 @@ static int tpl_put(uint32_t k, const tpl_t *t)
 
 /* the CC HOME's knob k takes from template t: its HOMEk control, else its CUTOFF, RESO, ATTACK, DECAY in turn; a CC,
  * or a 14-bit CC by its MSB (coarse, as a knob set to that CC moves it); 0 none (an NRPN, CC 0 or past 119) */
-static uint8_t tpl_home_of(const tpl_t *t, uint32_t k)
+static uint8_t tpl_cc_of(const tpl_t *t, uint32_t i) /* control i (1..n) as a CC, a 14-bit one by its MSB; 0 none (an
+                                                         * NRPN, CC 0 or past 119) */
 {
-    static const uint8_t ROLE[4] = {TPL_R_CUTOFF, TPL_R_RESO, TPL_R_ATTACK, TPL_R_DECAY};
-    uint32_t i = t->role[TPL_R_HOME1 + (k & 3u)] ? t->role[TPL_R_HOME1 + (k & 3u)] : t->role[ROLE[k & 3u]];
     uint32_t ty, cc;
     if (!i || i > t->n) return 0;
     ty = (uint32_t)t->p[i - 1u].msg >> 14;
     cc = t->p[i - 1u].msg & 0x3FFFu;
     return (uint8_t)(ty <= TPL_CC14 && cc >= 1u && cc <= 119u ? cc : 0u);
+}
+static uint8_t tpl_home_of(const tpl_t *t, uint32_t k)
+{
+    static const uint8_t ROLE[4] = {TPL_R_CUTOFF, TPL_R_RESO, TPL_R_ATTACK, TPL_R_DECAY};
+    return tpl_cc_of(t, t->role[TPL_R_HOME1 + (k & 3u)] ? t->role[TPL_R_HOME1 + (k & 3u)] : t->role[ROLE[k & 3u]]);
 }
 static void tpl_cache_read(void)                    /* each slot's name, pads and HOME CCs into tpl_cache (boot, after a
                                                      * PUT) */
@@ -168,6 +173,7 @@ static void tpl_cache_read(void)                    /* each slot's name, pads an
             memcpy(tpl_cache[k].note, r->t[k].note, TPL_PADS);
             memcpy(tpl_cache[k].ch, r->t[k].ch, TPL_PADS);
             for (uint32_t j = 0; j < 4u; j++) tpl_cache[k].home[j] = tpl_home_of(&r->t[k], j);
+            tpl_cache[k].cut = tpl_cc_of(&r->t[k], r->t[k].role[TPL_R_CUTOFF]);
         }
     tpl_cache_ok = 1;
 }
@@ -243,6 +249,11 @@ static uint32_t tpl_home_cc(uint32_t tr, uint32_t k)
 {
     int32_t v = tpl_track(tr);
     return v > 0 ? tpl_cache[v - 1].home[k & 3u] : 0u;
+}
+static uint32_t tpl_cut_cc(uint32_t tr)
+{
+    int32_t v = tpl_track(tr);
+    return v > 0 && tpl_cache[v - 1].cut ? tpl_cache[v - 1].cut : 74u;
 }
 static void tpl_tracks_loaded(void) { memset(tpl_sel, 0, sizeof tpl_sel); }   /* a project loaded: the names decide */
 /* track tr's device template's control for role (TPL_R_*): 0 no template, or none has that role */

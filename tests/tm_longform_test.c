@@ -190,6 +190,19 @@ static void fade_test(void)
     }
     entry_gain[2] = 32768;
     CHECK(mix_run(11, ch) == 127u, "  in again: CC 11 127");
+    tessera_param_set(0, TX_ET_FCC, FCC_CUT);           /* CUTOFF: CC 74 (no template), up to HOME's knob 1 there */
+    cord_mix_resend();
+    mo_r = mo_w;
+    CHECK(mix_run(74, ch) == 999u, "CUTOFF: a track ENTRIES hasn't moved: its filter left alone");
+    t->p[P_HV1] = (int16_t)(100u ^ TMK_XOR);            /* (HOME knob 1, CC 74 by default, at 100) */
+    entry_gain[2] = 16384;
+    CHECK(mix_run(74, ch) == 50u, "  fading: CC 74 half of HOME knob 1's 100");
+    entry_gain[2] = 32768;
+    CHECK(mix_run(74, ch) == 100u, "  in: open to HOME knob 1's 100");
+    t->p[P_HK1] = 20;                                   /* (knob 1 on another CC: all the way) */
+    entry_gain[2] = 16384;
+    CHECK(mix_run(74, ch) == 64u, "  no HOME knob on CC 74: half of all the way");
+    t->p[P_HK1] = 0;
     midi_out_seq = 0;
     tessera.lf[LF_FCC] = 0;
 }
