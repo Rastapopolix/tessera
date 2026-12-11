@@ -13,6 +13,9 @@ app when you install it, so your DAW doesn't list it twice).
 
 *EXPANDED: the FM-1's screen and, beside it, TRACKS with all eight tracks (the latest beta, playing STILL TIDE).*
 
+No DAW to hand? [Try Cosmati in your browser](https://rastapopolix.github.io/tessera/webapp/cosmati/): the same window
+and sound, nothing to install.
+
 <!-- downloads: the site's plugin page shows its download block here (web/make_manual.py) -->
 
 **The plugin is in public beta.** Download it from the
@@ -122,7 +125,9 @@ and value shown large in a box under the screen:
 - **NOTES** (a STEP track's steps): click a step to put a note there at the pitch under the mouse (in key when the
   track quantises); click the same step at another height for a chord (up to 4 notes). Drag a note up or down to
   change its pitch (it steps over its chord's other notes); hold SHIFT (or Shift) while dragging to move the whole
-  chord. Right-click a note to remove it (a chord's tick: that note). The wheel on a note moves it too.
+  chord. Double-click a note for a chord in key on it (again: its 7th; again: the note alone). Drag across from a
+  note to paint copies of it; right-drag across to erase. Right-click a note to remove it (a chord's tick: that note),
+  above a step's notes to clear the step. The wheel on a note moves it too.
 - **MODS:** the wheel scrolls the 32 mods; click a mod's row to pick it, drag up or down on it to change its amount,
   double-click it for its type (+-, +, GATE, HOLD, as OK). Click a mod's source or destination for its list: it stays
   open until you click one (the wheel scrolls it), or click away.
@@ -182,8 +187,8 @@ click it, or press **Esc** to let go.
   starts in MOSAIC, a colour for each track (track 1 yellow, 2 blue, 3 pink, 4 green; 5-8 lighter).
 - **INK:** the screen's ink, the same 13 choices as MENU > COLOR (nine inks, then MOSAIC, SUNSET, OCEAN and NEON,
   which colour each track). Hover over a swatch to see its name.
-- **MODE:** FM-1 (the FM-1's panel) or EXPANDED (a wider window with every track on screen at once: see
-  [EXPANDED: all eight tracks at once](#expanded-all-eight-tracks-at-once)).
+- **MODE:** FM-1 (the FM-1's panel), WIDE or TALL (EXPANDED: every track on screen at once, in a wide window or a
+  squarer one: see [EXPANDED: all eight tracks at once](#expanded-all-eight-tracks-at-once)).
 - **SIZE:** the window at 100, 150 or 200%; in EXPANDED 100 or 125% (a larger EXPANDED window would not fit a
   1080p screen).
 - **FM-1 USB:** OFF or ON. With it on, an FM-1 on USB plays the plugin (see
@@ -279,6 +284,10 @@ with its own project.
 A `.tsp` from the plugin opens on the FM-1 too. Tracks on the plugin-only sounds play a stand-in there (see
 [Sounds only the plugin has](#sounds-only-the-plugin-has)).
 
+The FM-1 plays tracks 1 to 4 only. To take others there, right-click **SAVE** (or pick SAVE FOR FM-1 in the Ctrl+K
+palette) and choose which four tracks become the FM-1's 1 to 4: Cosmati writes a copy with them moved there, every mod
+and link renumbered as a track move does, and leaves the open project as it is.
+
 On Linux the file dialogs need `zenity` or `kdialog`.
 
 **MENU (HOME held)** is the FM-1's, less the rows for the device itself: KNOBS (the values are always dials, which
@@ -302,11 +311,16 @@ FM-1 skips, so the FM-1 still opens the file as its four tracks).
 
 ## EXPANDED: all eight tracks at once
 
-A new Cosmati opens in EXPANDED when your screen has room for it (about 1600 pixels across, more on a scaled
-Windows screen), and in FM-1 mode on a smaller screen such as a 13" laptop's. Once you pick a MODE yourself, every
-new window opens in that one. In EXPANDED the window is wider (1500 x 624 at 100%) and a second screen,
-**TRACKS**, sits beside the FM-1's. The FM-1's screen and all its pages stay exactly as they are; the knobs and
-buttons move to the right of TRACKS and the 27 keys stretch across the window.
+A new Cosmati opens in EXPANDED when your screen has room for it: WIDE on a screen about 1600 pixels across, TALL on
+one about 1220 across (more on a scaled Windows screen), and FM-1 mode on a smaller screen such as a 13" laptop's.
+Once you pick a MODE yourself, every new window opens in that one. In EXPANDED a second screen, **TRACKS**, sits
+beside the FM-1's. The FM-1's screen and all its pages stay exactly as they are.
+
+- **WIDE** (1500 x 624 at 100%): KNOB 1-4 and the section buttons move to the right of TRACKS and the 27 keys
+  stretch across the window.
+- **TALL** (1120 x 760 at 100%), for a squarer monitor: the top is as WIDE's; under the two screens a band holds
+  KNOB 1-4 with A, MORPH and B under them at the left and the section buttons at the right; the keys, a little
+  shorter, run along the bottom.
 
 TRACKS shows every track on a row of its own: its number, what it plays (PLCK, BASS, DRUM ..), the engine, the
 pattern, the 16 steps of the bar the track is in (a hit is a block; the box is the step playing, each track at its
@@ -345,7 +359,8 @@ DAW project saves them: the cords in the Tessera project, and ROUT, DRUM's chann
 
 - **Track outputs:** besides the main stereo mix, Cosmati has eight more outputs, TRACK 1 to TRACK 8, each track on
   its own, as the FM-1's USB stems are: after the track's level, before pan and the bus effects. Route them to their
-  own mixer channels in the DAW to process each track apart.
+  own mixer channels in the DAW to process each track apart. Each output carries its track's name, "T1 BASS" or the
+  name you gave the track; hosts that read CLAP's port names (Bitwig, REAPER) update it as the sound or name changes.
 - **MIDI out:** every track's notes, each on its own channel (GLO > MIDI OUT; by default channels 1 to 8, whatever
   ROUT is set to, so the DAW's routing holds), so Tessera's generators can play other instruments. NOTES OUT starts
   at ALL in the plugin (the generators' notes too). MENU can set it to KEYS or OFF. In a DAW only notes go out (the
@@ -421,6 +436,19 @@ a SID kit plays the 909, so a project still opens and plays there.
 
 FX's **SYNC ECHO** repeats on a note value (1/32 to 1/1, triplets and dotted) at the DAW's tempo. The plugin's echo
 holds about 3 s, so a 1/2 or a 1/1 rings as set; on the FM-1 it holds 371 ms and a longer value halves until it fits.
+
+## Spring and the dub sirens
+
+FX's **SPRING** (after SYNC ECHO) is a dub spring tank: REVERB's eight lines made shorter and run through a chain of
+short allpasses first, so a hit comes back with a spring's metallic chirp and flutter. **SIZE** sets the springs'
+length, **DECAY** how long they ring (about 1 to 3.5 s). It is Cosmati's and Andamento's: the FM-1, and Cosmati before
+it, play a project's SPRING as SYNC ECHO.
+
+Three sounds are dub sirens, under FX in the browser: SID's **DUB SIREN** (a pulse wailing on a triangle LFO at 2 Hz)
+and **PULL UP** (a saw rising on a saw LFO, from the bottom at each press), and PHASE's **WAIL SIREN** (a slower wail).
+Each loads with the track's LFO on pitch, starting its sweep at each note, and puts SYNC ECHO in FX 1 and SPRING in
+FX 2 where those slots are OFF (FX already set on the track are kept). Hold a key for the siren; let go and the echo
+and spring carry it.
 
 ## How much CPU it takes
 
