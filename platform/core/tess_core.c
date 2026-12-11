@@ -1758,7 +1758,8 @@ void tess_core_pattern(uint32_t bank)
 #endif
 }
 #if TESS_KIT_USER
-_Static_assert(TESS_PAD_TUNE == KPAD_TUNE && TESS_PAD_REV == KPAD_REV, "tess_core.h's pad settings are eng_drum.c's");
+_Static_assert(TESS_PAD_TUNE == KPAD_TUNE && TESS_PAD_REV == KPAD_REV && TESS_PAD_MODE == KPAD_MODE &&
+               TESS_PAD_LAYERS == KPAD_LAYERS && TESS_PAD_CYCLE == KPAD_CYCLE, "tess_core.h's pad settings are eng_drum.c's");
 #endif
 uint32_t tess_core_pad(uint32_t tr, uint32_t pad, const int16_t *data, uint32_t len, const char *name)
 {
@@ -1769,8 +1770,9 @@ uint32_t tess_core_pad(uint32_t tr, uint32_t pad, const int16_t *data, uint32_t 
     kplay[tr][pad].on = 0;                              /* (the sample may be going: nothing reads it from here) */
     kpad[tr][pad].data = len ? data : 0;
     kpad[tr][pad].len = data ? len : 0u;
-    if (!kpad[tr][pad].len)                             /* (EMPTY: no file either) */
-        kpad[tr][pad].ref[0] = 0, kpad[tr][pad].fsize = kpad[tr][pad].fhash = 0;
+    if (!kpad[tr][pad].len)                             /* (EMPTY: no file either, nor layers) */
+        kpad[tr][pad].ref[0] = 0, kpad[tr][pad].fsize = kpad[tr][pad].fhash = 0,
+        memset(kpad[tr][pad].ly, 0, sizeof kpad[tr][pad].ly);
     str_cpy(kpad[tr][pad].name, name && len ? name : "", sizeof kpad[tr][pad].name);
     return 0;
 #else
@@ -1794,7 +1796,9 @@ int32_t tess_core_pad_get(uint32_t tr, uint32_t pad, uint32_t which)
     case TESS_PAD_VEL: return p->vel;
     case TESS_PAD_CHOKE: return p->choke;
     case TESS_PAD_REV: return p->rev;
+    case TESS_PAD_MODE: return p->mode;
     case TESS_PAD_LEN: return (int32_t)p->len;
+    case TESS_PAD_NLAYER: return (int32_t)kpad_layers(p);
     default: return 0;
     }
 #else
@@ -1818,6 +1822,7 @@ uint32_t tess_core_pad_set(uint32_t tr, uint32_t pad, uint32_t which, int32_t v)
     case TESS_PAD_VEL: p->vel = (uint8_t)clamp(v, 0, 127); break;
     case TESS_PAD_CHOKE: p->choke = (uint8_t)clamp(v, 0, 2); break;
     case TESS_PAD_REV: p->rev = (uint8_t)clamp(v, 0, 1); break;
+    case TESS_PAD_MODE: p->mode = (uint8_t)clamp(v, 0, 1), p->rr = 0; break;
     default: return 1;
     }
     return 0;
@@ -1857,6 +1862,60 @@ uint32_t tess_core_pad_ref(uint32_t tr, uint32_t pad, char *path, uint32_t cap, 
     return kpad[tr][pad].ref[0] != 0;
 #else
     (void)tr, (void)pad, (void)size, (void)hash;
+    if (path && cap) path[0] = 0;
+    return 0;
+#endif
+}
+uint32_t tess_core_pad_layer(uint32_t tr, uint32_t pad, uint32_t layer, const int16_t *data, uint32_t len)
+{
+#if TESS_KIT_USER
+    if (tr >= NTRK || pad >= DV_NLANE || !layer || layer >= KPAD_LAYERS)
+        return 1;
+    kpads_init();
+    kplay[tr][pad].on = 0;                              /* (a hit may be playing it: nothing reads it from here) */
+    kpad[tr][pad].ly[layer - 1u].data = len ? data : 0;
+    kpad[tr][pad].ly[layer - 1u].len = data ? len : 0u;
+    if (!kpad[tr][pad].ly[layer - 1u].len)
+        kpad[tr][pad].ly[layer - 1u].ref[0] = 0, kpad[tr][pad].ly[layer - 1u].fsize = kpad[tr][pad].ly[layer - 1u].fhash = 0;
+    kpad[tr][pad].rr = 0;
+    return 0;
+#else
+    (void)tr, (void)pad, (void)layer, (void)data, (void)len;
+    return 1;
+#endif
+}
+uint32_t tess_core_pad_layer_ref_set(uint32_t tr, uint32_t pad, uint32_t layer, const char *path, uint32_t size, uint32_t hash)
+{
+#if TESS_KIT_USER
+    size_t n = path ? strlen(path) : 0;
+    if (!layer) return tess_core_pad_ref_set(tr, pad, path, size, hash);
+    if (tr >= NTRK || pad >= DV_NLANE || layer >= KPAD_LAYERS || n >= KPAD_REF)
+        return 1;
+    kpads_init();
+    memcpy(kpad[tr][pad].ly[layer - 1u].ref, path ? path : "", n);
+    kpad[tr][pad].ly[layer - 1u].ref[n] = 0;
+    kpad[tr][pad].ly[layer - 1u].fsize = size, kpad[tr][pad].ly[layer - 1u].fhash = hash;
+    return 0;
+#else
+    (void)tr, (void)pad, (void)layer, (void)path, (void)size, (void)hash;
+    return 1;
+#endif
+}
+uint32_t tess_core_pad_layer_ref(uint32_t tr, uint32_t pad, uint32_t layer, char *path, uint32_t cap, uint32_t *size,
+                                 uint32_t *hash)
+{
+#if TESS_KIT_USER
+    if (!layer) return tess_core_pad_ref(tr, pad, path, cap, size, hash);
+    if (path && cap) path[0] = 0;
+    if (tr >= NTRK || pad >= DV_NLANE || layer >= KPAD_LAYERS)
+        return 0;
+    kpads_init();
+    if (path && cap) str_cpy(path, kpad[tr][pad].ly[layer - 1u].ref, cap);
+    if (size) *size = kpad[tr][pad].ly[layer - 1u].fsize;
+    if (hash) *hash = kpad[tr][pad].ly[layer - 1u].fhash;
+    return kpad[tr][pad].ly[layer - 1u].ref[0] != 0;
+#else
+    (void)tr, (void)pad, (void)layer, (void)size, (void)hash;
     if (path && cap) path[0] = 0;
     return 0;
 #endif

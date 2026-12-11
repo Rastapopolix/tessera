@@ -602,6 +602,7 @@ static uint32_t tsp_tess_ver(void)
 #define TSP_XTRK 0xC0u                                  /* (tracks 5..8: TSP_KEEP's first, ROADMAP's claim) */
 #if TESS_KIT_USER
 #define TSP_SMPL 0xC1u                                  /* (KIT USER's pads: their settings, where their files are) */
+#define TSP_SLAYR 0xC2u                                 /* (samples 6: KIT USER pads' MODE, layers 2..4's files) */
 #endif
 static void xtrk_put(tsp_w_t *w);                       /* (tracks 5..8: the end of this file) */
 static int xtrk_read(const uint8_t *p, uint32_t len, int apply);
@@ -1396,6 +1397,21 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
                 tsp_end(&w);
             }
         }
+        {   /* samples 6: the pads' MODE and layers (eng_drum.c kslay_entry): only those with something; none: no part.
+             * Older builds keep it as it is (the kept range) and play the first file */
+            uint8_t e[KSLAY_ENTRY];
+            uint32_t i, n;
+            for (i = n = 0; i < NTRK * DV_NLANE; i++) n += kslay_entry(i, e) != 0;
+            if (n) {
+                tsp_begin(&w, TSP_SLAYR, 1);
+                tsp_byte(&w, 1); tsp_byte(&w, n);
+                for (i = 0; i < NTRK * DV_NLANE; i++) {
+                    uint32_t k = kslay_entry(i, e);
+                    if (k) tsp_bytes(&w, e, k);
+                }
+                tsp_end(&w);
+            }
+        }
 #endif
     }
     motion_unguard(f);
@@ -1421,7 +1437,7 @@ static uint32_t tsp_kept(uint8_t *raw, uint32_t len, uint32_t *n, int move)
         uint32_t size = 4u + tsp_u16_at(raw + pos + 2u), j;
         if (pos + 4u > len - 4u || pos + size > len - 4u) return 0;
 #if CORE_TRACKS > 4 && TESS_KIT_USER
-        if (raw[pos] >= TSP_KEEP && raw[pos] != TSP_XTRK && raw[pos] != TSP_SMPL) {   /* (this build's own: afresh) */
+        if (raw[pos] >= TSP_KEEP && raw[pos] != TSP_XTRK && raw[pos] != TSP_SMPL && raw[pos] != TSP_SLAYR) {   /* (this build's own: afresh) */
 #elif CORE_TRACKS > 4
         if (raw[pos] >= TSP_KEEP && raw[pos] != TSP_XTRK) {   /* (XTRK: this build's own, written afresh) */
 #else
@@ -2069,6 +2085,12 @@ static void tsp_restore(const uint8_t *raw)
         }
         if (!(at && kpads_read(raw + at, len, 0) && kpads_read(raw + at, len, 1)))
             kpads_clear();
+        for (i = 0, pos = TSP_HEAD, at = 0; i < n; i++) {   /* (samples 6: the layers and MODE, over those pads) */
+            uint32_t plen = tsp_u16_at(raw + pos + 2u);
+            if (raw[pos] == TSP_SLAYR && raw[pos + 1u] == 1u) at = pos + 4u, len = plen;
+            pos += 4u + plen;
+        }
+        if (at && kslay_read(raw + at, len, 0)) kslay_read(raw + at, len, 1);
         kpads_loads++;
     }
 #endif

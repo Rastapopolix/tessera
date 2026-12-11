@@ -310,9 +310,11 @@ void tess_core_view(tess_view_t *v);
  * hit already playing it stops first. 0 done, 1 refused */
 uint32_t tess_core_pad(uint32_t tr, uint32_t pad, const int16_t *data, uint32_t len, const char *name);
 /* a pad's setting (TESS_PAD_*): its value, or set it (clamped; TUNE -24..24, LEVEL DECAY VEL 0..127, START 0..100,
- * CHOKE 0 OFF 1 A 2 B, REVERSE 0..1); pad_get also: TESS_PAD_LEN its samples (0 EMPTY) */
+ * CHOKE 0 OFF 1 A 2 B, REVERSE 0..1, MODE 0 VELOCITY 1 CYCLE); pad_get also: TESS_PAD_LEN its samples (0 EMPTY),
+ * TESS_PAD_NLAYER the layers it plays (0..TESS_PAD_LAYERS: the first and the ones after it with a sample, in a row) */
 enum { TESS_PAD_TUNE, TESS_PAD_LEVEL, TESS_PAD_DECAY, TESS_PAD_START, TESS_PAD_VEL, TESS_PAD_CHOKE, TESS_PAD_REV,
-       TESS_PAD_LEN };
+       TESS_PAD_MODE, TESS_PAD_LEN, TESS_PAD_NLAYER };
+enum { TESS_PAD_VELOCITY, TESS_PAD_CYCLE, TESS_PAD_LAYERS = 4 };
 int32_t tess_core_pad_get(uint32_t tr, uint32_t pad, uint32_t which);
 uint32_t tess_core_pad_set(uint32_t tr, uint32_t pad, uint32_t which, int32_t v);
 /* track tr a DRUM track playing KIT USER (its engine changed to DRUM first when it is not one; its pads kept): 0 done,
@@ -327,6 +329,14 @@ enum { TESS_PAD_REF = 112 };
 uint32_t tess_core_pad_ref_set(uint32_t tr, uint32_t pad, const char *path, uint32_t size, uint32_t hash);
 uint32_t tess_core_pad_ref(uint32_t tr, uint32_t pad, char *path, uint32_t cap, uint32_t *size, uint32_t *hash);
 uint32_t tess_core_pads_loaded(void);
+/* samples 6: a pad's layers 2..4 (layer 1..3; 0 is tess_core_pad's sample): a sample (as tess_core_pad's: the front
+ * end's, 0 / len 0 none) and where its file is (as pad_ref_set / pad_ref; layer 0: those). MODE plays them: VELOCITY
+ * the hit's velocity in equal bands, the first the softest; CYCLE each hit the next, in order. A pad set EMPTY loses its
+ * layers too. 0 done, 1 refused (no such pad or layer) */
+uint32_t tess_core_pad_layer(uint32_t tr, uint32_t pad, uint32_t layer, const int16_t *data, uint32_t len);
+uint32_t tess_core_pad_layer_ref_set(uint32_t tr, uint32_t pad, uint32_t layer, const char *path, uint32_t size, uint32_t hash);
+uint32_t tess_core_pad_layer_ref(uint32_t tr, uint32_t pad, uint32_t layer, char *path, uint32_t cap, uint32_t *size,
+                                 uint32_t *hash);
 /* the DRUM grid's lane (0 KICK .. 7 BELL) under (x, y), in screen pixels, while the selected track's grid is on the
  * screen (NOTES of a DRUM track); -1 elsewhere. For a front end's drop of a sample on a lane */
 int32_t tess_core_lane_at(int32_t x, int32_t y);
