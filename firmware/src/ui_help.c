@@ -55,6 +55,9 @@ enum {
 #if TESS_STAGES
     HP_STAGES,                                          /* MOD > STAGES' knobs (cord.c stg_at) */
 #endif
+#if TESS_BREATH
+    HP_BREATH,                                          /* MOD > BREATH's knobs (cord.c br_src) */
+#endif
     HP_ALL
 };
 #if MELODEE_HELP_PACKED
@@ -212,6 +215,14 @@ static const help_t HELP_PAGE[HP_ALL] = {
                             "stage shown, 4 its VALUE, 0 to 127; turned below 0, SKIP: the stage is passed over. Route "
                             "it in MODS from the source STAGES."),
 #endif
+#if TESS_BREATH
+    H_(HP_BREATH, "BREATH", "A mod source that breathes: each breath LEN 4 to 64 bars long, give or take a quarter, "
+                            "rising over IN percent of it and falling slower over the rest, now and then held at the "
+                            "top (HOLD: how often). No two breaths alike, the same each time the piece plays. DEPTH: "
+                            "FIXED, ENERGY (deeper as the piece builds) or PIECE (quiet at its start and end). Route it "
+                            "in MODS from the source BREATH, to a track's level and filter, for a bed that ebbs and "
+                            "flows."),
+#endif
 #if TESSERA_MIDI_ONLY
     H_(HP_TM_KNOB, "HOME KNOB", "What this knob plays on HOME, for the selected track (saved with the project): CC 1 "
                                 "to 119 on the track's channel, GEN A to C (the generator's own knobs), GATE, or the "
@@ -241,9 +252,8 @@ static const help_t HELP_PAGE[HP_ALL] = {
                               "4 CLOCK 1/8. Only MODE and FROM change. Turn back to -- for the outputs as they were; "
                               "let OCT- go to keep them."),
     H_(HP_TN_OUT, "TUNER OUT", "The crow output AUTO, TRIM and STRETCH are for (CROW's OUT): a PITCH output patched "
-                               "to the oscillator's 1 V/oct. While TUNER is open, crow's input 1 hears the "
-                               "oscillator's output and the page shows its note, cents and Hz (MENU's A4, the "
-                               "project's TUNE); left, input 1 does what CROW IN says again."),
+                               "to the oscillator's 1 V/oct. Patch the oscillator's output to crow's input 1: while "
+                               "TUNER is open, input 1 listens to it; left, input 1 does what CROW IN says again."),
     H_(HP_TN_AUTO, "TUNER AUTO", "Turn right: crow plays the output at 0, 1 and 2 V, hears the oscillator, and sets "
                                  "TRIM and STRETCH so its notes land in tune (in the oscillator's own octave); then "
                                  "checks the REF note and two octaves up. About 8 seconds: the page shows BEFORE and "
@@ -791,6 +801,12 @@ static void help_find(uint32_t k)
 #if TESS_STAGES
     else if (pg->graph == GR_STAGES) {
         help_hp(HP_STAGES);
+        return;
+    }
+#endif
+#if TESS_BREATH
+    else if (pg->graph == GR_BREATH) {
+        help_hp(HP_BREATH);
         return;
     }
 #endif

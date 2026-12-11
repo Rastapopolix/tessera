@@ -249,6 +249,12 @@ enum { TESS_AR_OFF, TESS_AR_CHORD, TESS_AR_BAR };   /* RESTART (saved: append on
 #define TESS_STG_SKIP 0xFFu                         /* a stage left out (VALUE all the way left) */
 #define TESS_STG_EVN 7u                             /* EVERY: 1/16 1/8 1/4 1/2 1 BAR 2 BAR 4 BAR (sixteenths: 1 << i) */
 #endif
+#if TESS_BREATH
+#define TESS_BR_LENS 6u                             /* BREATH's LEN: OFF, 4 8 16 32 64 bars */
+#define TESS_BR_IN0 20u                             /* IN: 20..50 % of a breath rising */
+#define TESS_BR_IN1 50u
+enum { TESS_BR_FIXED, TESS_BR_ENERGY, TESS_BR_PIECE, TESS_BR_DEPTHS };   /* DEPTH (saved: append only) */
+#endif
 typedef struct {
     uint8_t fast;         /* 0 RATE's, else 1..TESS_AF_N: a rate in Hz, whatever the tempo */
     uint8_t octm;         /* OCT's order, TESS_AO_*: octave after octave, up and back, each note through its octaves */
@@ -643,6 +649,11 @@ typedef struct {
      * (left out: the stages close up); stg_sel the one KNOB 3 shows (not saved) */
     uint8_t          stg_n, stg_every, stg_sel;
     uint8_t          stg_val[TESS_STG_N];
+#endif
+#if TESS_BREATH
+    /* BREATH (MODS > BREATH; cord.c br_src, the mod source CS_BREATH; TSP_BREATH), the project's: br_len LEN's index
+     * (0 OFF), bre_in IN's %, bre_hold HOLD's %, bre_depth DEPTH (TESS_BR_*) */
+    uint8_t          bre_len, bre_in, bre_hold, bre_depth;
 #endif
 } tessera_state_t;
 enum { TESS_IN_LR, TESS_IN_L, TESS_IN_R, TESS_IN_SRCS };

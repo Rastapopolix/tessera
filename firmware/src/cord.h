@@ -237,6 +237,9 @@ enum {
     CS_STAGES = 50,               /* (Tessera MIDI, Cosmati, the Daisy) MODS > STAGES, the project's, 0..1: the stage playing
                                    * (cord.c stg_src); 49 claimed (SIDE TRIG) */
 #endif
+#if TESS_BREATH
+    CS_BREATH = 51,               /* (the 8-track builds) MODS > BREATH, the project's, 0..1: an uneven breath (cord.c br_src) */
+#endif
     CS_N
 };
 #if TESS_MPE && TESS_LFO_SLOPE

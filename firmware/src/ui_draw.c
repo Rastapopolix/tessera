@@ -1083,6 +1083,23 @@ static void draw_columns_(void)
         return;
     }
 #endif
+#if TESS_BREATH
+    if (cur_page()->graph == GR_BREATH) {                /* BREATH (cord.c br_src): LEN, IN, HOLD, DEPTH */
+        static const char *const LEN[TESS_BR_LENS] = {"OFF", "4 BAR", "8 BAR", "16 BAR", "32 BAR", "64 BAR"};
+        static const char *const DEP[TESS_BR_DEPTHS] = {"FIXED", "ENERGY", "PIECE"};
+        uint32_t n = tessera.bre_len % TESS_BR_LENS;
+        char w1[8], w2[8];
+        fmt_int(w1, tessera.bre_in);
+        fmt_int(w2, tessera.bre_hold);
+        draw_column(0, "LEN", LEN[n], "", VAL(0u), (int32_t)n * 1000 / (TESS_BR_LENS - 1u), ICON_AUTO);
+        draw_column(1, "IN", w1, "%", n ? VAL(1u) : T_DIM,
+                    ((int32_t)tessera.bre_in - (int32_t)TESS_BR_IN0) * 1000 / (int32_t)(TESS_BR_IN1 - TESS_BR_IN0), ICON_AUTO);
+        draw_column(2, "HOLD", w2, "%", n ? VAL(2u) : T_DIM, (int32_t)tessera.bre_hold * 10, ICON_AUTO);
+        draw_column(3, "DEPTH", DEP[tessera.bre_depth % TESS_BR_DEPTHS], "", n ? VAL(3u) : T_DIM,
+                    (int32_t)(tessera.bre_depth % TESS_BR_DEPTHS) * 500, ICON_AUTO);
+        return;
+    }
+#endif
 #if TESS_STAGES
     if (cur_page()->graph == GR_STAGES) {                /* STAGES (cord.c): how many, EVERY, the stage shown, its value */
         static const char *const EV[TESS_STG_EVN] = {"1/16", "1/8", "1/4", "1/2", "1 BAR", "2 BAR", "4 BAR"};

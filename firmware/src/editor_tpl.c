@@ -6,8 +6,9 @@
  * - . _ / # +; a..z upper-cased). A pad is note (0 leave, 1..127), channel (0 leave, 1..16); a parameter is its name,
  * type (0 CC, 1 CC14, 2 NRPN), number high 7 bits, low 7 bits.
  *   op 0 list:  -                              -> slots, params max, pads, per slot: used, n, name
- *   op 1 get:   slot                           -> slot, n, name, TPL_PADS x pad, n x parameter
- *   op 2 put:   slot, n, name, TPL_PADS x pad, n x parameter -> slot (the transport stops: a flash write)
+ *   op 1 get:   slot                           -> slot, n, name, TPL_PADS x pad, n x parameter, TPL_ROLES x role
+ *   op 2 put:   slot, n, name, TPL_PADS x pad, n x parameter [, TPL_ROLES x role] -> slot (the transport stops: a
+ *               flash write; a role is the control's index + 1, 0 none; an older editor sends none: no roles)
  *   op 3 erase: slot                           -> slot */
 #if TESSERA_MIDI_ONLY
 #define ED_TEMPLATE 77u
@@ -36,6 +37,8 @@ static int ed_tpl_put(const uint8_t *a, uint32_t na, tpl_t *t)   /* op 2's argum
     for (i = 0; i < t->n; i++, at += 3u)
         if (!ed_tpl_str(a, na, &at, t->p[i].name, TPL_PNAME) || at + 3u > na || a[at] > TPL_NRPN) return 0;
         else t->p[i].msg = (uint16_t)(a[at] << 14 | a[at + 1u] << 7 | a[at + 2u]);
+    if (at + TPL_ROLES == na)                       /* (the roles: an editor that knows them) */
+        for (i = 0; i < TPL_ROLES; i++) t->role[i] = a[at++];
     return at == na && tpl_ok(t);
 }
 static int ed_tpl_handle(uint32_t cmd, const uint8_t *a, uint32_t na)
@@ -72,6 +75,7 @@ static int ed_tpl_handle(uint32_t cmd, const uint8_t *a, uint32_t na)
             ed_str(tpl_buf.p[i].name, TPL_PNAME);
             ed_b(TPL_TYPE(tpl_buf.p[i].msg)); ed_b(TPL_NUM(tpl_buf.p[i].msg) >> 7); ed_b(TPL_NUM(tpl_buf.p[i].msg) & 127u);
         }
+        for (i = 0; i < TPL_ROLES; i++) ed_b(tpl_buf.role[i]);
     }
     return 1;
 }

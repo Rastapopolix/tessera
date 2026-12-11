@@ -1388,6 +1388,26 @@ static void edit_param(uint32_t slot, int32_t steps)
         return;
     }
 #endif
+#if TESS_BREATH
+    if (pg->graph == GR_BREATH) {                   /* BREATH: LEN (OFF 4..64 bars), IN %, HOLD %, DEPTH */
+        int32_t d = steps > 0 ? 1 : steps < 0 ? -1 : 0, v;
+        if (slot == 0u) {
+            v = (int32_t)tessera.bre_len + d;
+            tessera.bre_len = (uint8_t)(v < 0 ? 0 : v >= (int32_t)TESS_BR_LENS ? TESS_BR_LENS - 1u : v);
+        } else if (slot == 1u) {
+            v = (int32_t)tessera.bre_in + accel(EN_K1 + slot, steps, 30);
+            tessera.bre_in = (uint8_t)(v < (int32_t)TESS_BR_IN0 ? TESS_BR_IN0 : v > (int32_t)TESS_BR_IN1 ? TESS_BR_IN1 : v);
+        } else if (slot == 2u) {
+            v = (int32_t)tessera.bre_hold + accel(EN_K1 + slot, steps, 100);
+            tessera.bre_hold = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v);
+        } else if (slot == 3u) {
+            v = (int32_t)tessera.bre_depth + d;
+            tessera.bre_depth = (uint8_t)(v < 0 ? 0 : v >= (int32_t)TESS_BR_DEPTHS ? TESS_BR_DEPTHS - 1u : v);
+        }
+        ui.force = 1;
+        return;
+    }
+#endif
 #if TESS_STAGES
     if (pg->graph == GR_STAGES) {                   /* STAGES: OFF 3..8, EVERY, the stage shown, its value (SKIP below 0) */
         int32_t d = steps > 0 ? 1 : steps < 0 ? -1 : 0, v;
@@ -2232,7 +2252,7 @@ static int tess_knob(const page_t *pg, uint32_t k)
     uint8_t g = pg->graph;
     return g == GR_EVOLVE || g == GR_FORM || g == GR_TWEAK || g == GR_TWEAK2 || g == GR_ORGANIC || g == GR_MATRIX ||
            g == GR_TIMING || g == GR_ENERGY || g == GR_MIDICH || g == GR_CHAIN || g == GR_ENTRIES || g == GR_PIECE ||
-           (CORE_TRACKS > 4 && g == GR_MOVES) || (TESS_INPUT && g == GR_INPUT) || (TESS_STAGES && g == GR_STAGES) ||
+           (CORE_TRACKS > 4 && g == GR_MOVES) || (TESS_INPUT && g == GR_INPUT) || (TESS_STAGES && g == GR_STAGES) || (TESS_BREATH && g == GR_BREATH) ||
            g == GR_LAND || g == GR_PERF || g == GR_KEYLINK || (g == GR_NOTELEN && k < 3u) ||
 #if TESS_CH_NOTES
            g == GR_CHCARDS || g == GR_CHSTEPS ||

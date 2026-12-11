@@ -25,6 +25,81 @@ static uint32_t put_frame(uint8_t *f, uint32_t slot, const char *name, uint32_t 
     }
     return at;
 }
+/* the roles (TPL2): sent after the parameters, back from GET, checked against n, none from an older editor; a TPL1
+ * record from older firmware read as TPL2 with no roles; tpl_role on a track */
+static int role_tests(uint8_t *f)
+{
+    uint8_t q[2], raw[sizeof(tpl_rec_t)];
+    uint32_t n, m, k;
+    const uint8_t *r;
+    int bad = 0, ok;
+    m = put_frame(f, 6, "Shruthi", 3, TPL_CC, 14);
+    f[m++] = 1; f[m++] = 2; f[m++] = 0; f[m++] = 3; f[m++] = 0; f[m++] = 0;   /* CUTOFF, RESO, -, SEND, -, - */
+    f[m++] = 3; f[m++] = 0; f[m++] = 0; f[m++] = 1;                         /* HOME 1 the SEND, HOME 4 the CUTOFF */
+    n = request(ED_TEMPLATE, f, m);
+    bad += check("roles: PUT with the ten roles (six jobs, four HOME knobs) after the parameters", n > 7u && args(n)[1] == 0u);
+    q[0] = 1; q[1] = 6;
+    n = request(ED_TEMPLATE, q, 2);
+    r = args(n);
+    ok = n > 7u && r[1] == 0u;
+    {
+        const uint8_t *e = r + n - 5u - 1u - TPL_ROLES;   /* (the reply's data ends with the roles, then F7) */
+        ok &= e[0] == 1u && e[1] == 2u && e[2] == 0u && e[3] == 3u && e[4] == 0u && e[5] == 0u && e[6] == 3u && e[9] == 1u;
+    }
+    bad += check("roles: GET sends them back after the parameters", ok);
+    m = put_frame(f, 6, "Shruthi", 3, TPL_CC, 14);
+    for (k = 0; k < TPL_ROLES; k++) f[m++] = k == TPL_R_HOME2 ? 4 : 0;   /* (control 4 of 3) */
+    bad += check("roles: a role past n refused", args(request(ED_TEMPLATE, f, m))[1] == 1u);
+    m = put_frame(f, 7, "Old ed", 2, TPL_CC, 20);
+    bad += check("roles: an older editor's PUT (no roles) taken", args(request(ED_TEMPLATE, f, m))[1] == 0u);
+    q[1] = 7;
+    n = request(ED_TEMPLATE, q, 2);
+    r = args(n);
+    ok = n > 7u && r[1] == 0u;
+    for (k = 0; ok && k < TPL_ROLES; k++) ok &= r[n - 5u - 1u - TPL_ROLES + k] == 0u;
+    bad += check("roles: .. and it has none", ok);
+    tpl_track_set(2, 7);                              /* SHRUTHI on track 3 */
+    {
+        const tpl_param_t *c = tpl_role(2, TPL_R_CUTOFF), *s = tpl_role(2, TPL_R_SEND);
+        bad += check("roles: tpl_role finds the track's template's CUTOFF and SEND",
+                     c && c->msg == (TPL_CC << 14 | 14u) && s && s->msg == (TPL_CC << 14 | 16u) &&
+                         !tpl_role(2, TPL_R_LEVEL) && !tpl_role(2, TPL_ROLES) && !tpl_role(1, TPL_R_CUTOFF) &&
+                         tpl_role(2, TPL_R_HOME1) == s && !tpl_role(2, TPL_R_HOME2));
+    }
+    {                                                 /* HOME's knobs at their default take the template's */
+        int16_t was = trk[2].p[P_HK1];
+        ok = tmk_what(&trk[2], 0) == 16u && tmk_what(&trk[2], 1) == 15u && tmk_what(&trk[2], 2) == 73u &&
+             tmk_what(&trk[2], 3) == 14u && tmk_what(&trk[1], 0) == 74u && tmk_what(&trk[1], 3) == 72u;
+        trk[2].p[P_HK1] = 20;
+        ok &= tmk_what(&trk[2], 0) == 20u;
+        trk[2].p[P_HK1] = was;
+        bad += check("roles: HOME's knobs: HOME1 the SEND (CC 16), 2 the RESO, 3 none (73), 4 HOME4; a knob set keeps "
+                     "its own; a track with none: 74 .. 72", ok);
+    }
+    tpl_track_set(2, 0);
+    /* an older record: TPL1, 354 B a template: read as TPL2 with no roles, every slot in its place */
+    memset(raw, 0xEE, sizeof raw);
+    {
+        uint32_t magic = TPL1_MAGIC;
+        memcpy(raw, &magic, 4);
+    }
+    for (k = 0; k < TPL_SLOTS; k++) memset(raw + 4u + k * TPL1_SIZE, (int)(0x10u + k), TPL1_SIZE);
+    ok = tpl_rec_fix(raw, (int)(4u + TPL_SLOTS * TPL1_SIZE));
+    {
+        const tpl_rec_t *rec = (const tpl_rec_t *)(const void *)raw;
+        ok &= rec->magic == TPL_MAGIC;
+        for (k = 0; ok && k < TPL_SLOTS; k++) {
+            const uint8_t *t = raw + TPL_AT(k);
+            ok &= t[0] == 0x10u + k && t[TPL1_SIZE - 1u] == 0x10u + k;
+            for (uint32_t j = 0; j < TPL_ROLES; j++) ok &= t[TPL1_SIZE + j] == 0u;
+        }
+    }
+    bad += check("roles: a TPL1 record upgraded in place, slots in TPL2's places, no roles", ok);
+    bad += check("roles: a TPL2 record kept; a short one or another magic refused",
+                 tpl_rec_fix(raw, (int)sizeof(tpl_rec_t)) && !tpl_rec_fix(raw, (int)sizeof(tpl_rec_t) - 1) &&
+                     !tpl_rec_fix(raw, 3) && !tpl_rec_fix(raw, -1));
+    return bad;
+}
 static uint32_t pack(void)
 {
     project_capture(&proj_scratch);
@@ -122,9 +197,9 @@ int main(void)
     reset();
     n = request(ED_INFO, 0, 0);
     for (i = 5; i + 4 < n; i++)
-        if (host_wire[i] == 0x44u && host_wire[i + 1] == 1u && host_wire[i + 2] == TPL_SLOTS && host_wire[i + 3] == TPL_PARAMS &&
-            host_wire[i + 4] == TPL_PADS) tagged = 1;
-    bad += check("INFO carries tag 0x44: 8 slots, 40 parameters, 12 pads", tagged);
+        if (host_wire[i] == 0x44u && host_wire[i + 1] == 2u && host_wire[i + 2] == TPL_SLOTS && host_wire[i + 3] == TPL_PARAMS &&
+            host_wire[i + 4] == TPL_PADS && i + 5 < n && host_wire[i + 5] == TPL_ROLES) tagged = 1;
+    bad += check("INFO carries tag 0x44 version 2: 8 slots, 40 parameters, 12 pads, 10 roles", tagged);
     q[0] = 0;
     n = request(ED_TEMPLATE, q, 1);
     r = args(n);
@@ -190,6 +265,7 @@ int main(void)
     q[0] = 9;
     bad += check("an unknown op: rc 1", args(request(ED_TEMPLATE, q, 2))[1] == 1u);
     bad += track_tests(f);
+    bad += role_tests(f);
     printf("%s\n", bad ? "TM TEMPLATE TEST FAILED" : "tm template test passed");
     return bad != 0;
 }

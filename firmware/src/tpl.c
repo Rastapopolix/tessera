@@ -4,7 +4,8 @@
  * sets of another instrument's controls, each up to TPL_PARAMS of them (a 6-letter name and a CC, a 14-bit CC or an
  * NRPN number), and the notes and channels of its drum pads (lanes 1..8, then X1..X4). The web editor builds them
  * (its library from midi.guide, or a user's .oxiindef or CSV file) and sends them by command 77 (editor_tpl.c). They
- * are the device's, not a project's: flash object OBJ_TPL (storage.c), "TPL1" and the TPL_SLOTS templates, read one
+ * are the device's, not a project's: flash object OBJ_TPL (storage.c), "TPL2" and the TPL_SLOTS templates (an older
+ * "TPL1" record, templates without roles, is read too and written back as TPL2: tpl_rec_fix), read one
  * template at a time (st_load_at); RAM holds their names and drum pads (tpl_cache) and the one template being drawn
  * (tpl_buf). Nothing else writes the object. The types and what the rest calls: tpl.h */
 #if TESSERA_MIDI_ONLY
@@ -37,6 +38,26 @@ static int tpl_name_fix(char *s, uint32_t n)
     return end != 0u;
 }
 
+/* the record as loaded (len bytes at raw, room for a whole tpl_rec_t): a TPL2 one as it is, a TPL1 one (the templates
+ * without roles, 354 B each) spread out to TPL2's places with no roles; 1 good */
+static int tpl_rec_fix(uint8_t *raw, int len)
+{
+    uint32_t magic, k;
+    if (len < 4) return 0;
+    memcpy(&magic, raw, 4);
+    if (magic == TPL_MAGIC) return len == (int)sizeof(tpl_rec_t);
+    if (magic != TPL1_MAGIC || len != (int)(4u + TPL_SLOTS * TPL1_SIZE)) return 0;
+    for (k = TPL_SLOTS; k-- > 0;) {                  /* (from the last: each moves up, over nothing still to move;
+                                                     * byte by byte from its end: no memmove in libc.c) */
+        uint8_t *to = raw + TPL_AT(k), *from = raw + 4u + k * TPL1_SIZE;
+        for (uint32_t i = TPL1_SIZE; i-- > 0;) to[i] = from[i];
+        memset(to + TPL1_SIZE, 0, TPL_ROLES);
+    }
+    magic = TPL_MAGIC;
+    memcpy(raw, &magic, 4);
+    return 1;
+}
+
 /* a template as the editor sent it: in range, names fixed (tpl_name_fix); 1 good */
 static int tpl_ok(tpl_t *t)
 {
@@ -49,6 +70,8 @@ static int tpl_ok(tpl_t *t)
         if (!tpl_name_fix(t->p[i].name, TPL_PNAME) || ty > TPL_NRPN || (ty == TPL_CC && k > 127u) ||
             (ty == TPL_CC14 && k > 31u)) return 0;
     }
+    for (i = 0; i < TPL_ROLES; i++)
+        if (t->role[i] > t->n) return 0;
     for (; i < TPL_PARAMS; i++) {
         memset(t->p[i].name, 0, TPL_PNAME);
         t->p[i].msg = 0;
@@ -64,6 +87,7 @@ static uint8_t tpl_buf_at;                          /* the slot + 1 whose templa
 static struct {
     char    name[TPL_NAME];
     uint8_t note[TPL_PADS], ch[TPL_PADS];
+    uint8_t home[4];                                /* HOME's knobs at their default: the CC (a 14-bit one's MSB), 0 none */
 } tpl_cache[TPL_SLOTS];
 static uint8_t tpl_cache_ok;                        /* tpl_cache is read: at boot, again at once after a PUT or ERASE */
 static uint8_t tpl_sel[TESSERA_TRACKS];             /* the slot a track's TEMPLATE was turned to (not saved): its value
@@ -75,8 +99,11 @@ static int tpl_get(uint32_t k, tpl_t *t)
     if (k >= TPL_SLOTS) return -1;
 #if MELODEE_FLASH
     uint32_t magic = 0;
-    if (st_load_at(OBJ_TPL, 0, &magic, sizeof magic) || magic != TPL_MAGIC ||
-        st_load_at(OBJ_TPL, TPL_AT(k), t, sizeof *t))
+    if (st_load_at(OBJ_TPL, 0, &magic, sizeof magic)) return -1;
+    if (magic == TPL1_MAGIC) {                      /* (an older record: no roles) */
+        if (st_load_at(OBJ_TPL, 4u + k * TPL1_SIZE, t, TPL1_SIZE)) return -1;
+        memset(t->role, 0, TPL_ROLES);
+    } else if (magic != TPL_MAGIC || st_load_at(OBJ_TPL, TPL_AT(k), t, sizeof *t))
         return -1;
 #else
     if (tpl_ram.magic != TPL_MAGIC) return -1;
@@ -90,8 +117,8 @@ static int tpl_put(uint32_t k, const tpl_t *t)
 {
     if (k >= TPL_SLOTS) return 1;
 #if MELODEE_FLASH
-    tpl_rec_t *r = (tpl_rec_t *)(void *)proj_wire_borrow();   /* (the record, then saved whole) */
-    if (st_load(OBJ_TPL, r, sizeof *r) != (int)sizeof *r || r->magic != TPL_MAGIC) {
+    tpl_rec_t *r = (tpl_rec_t *)(void *)proj_wire_borrow();   /* (the record, then saved whole: TPL2) */
+    if (!tpl_rec_fix((uint8_t *)r, st_load(OBJ_TPL, r, sizeof *r))) {
         memset(r, 0, sizeof *r);
         r->magic = TPL_MAGIC;
     }
@@ -111,12 +138,25 @@ static int tpl_put(uint32_t k, const tpl_t *t)
     return 0;
 }
 
-static void tpl_cache_read(void)                    /* each slot's name and pads into tpl_cache (boot, after a PUT) */
+/* the CC HOME's knob k takes from template t: its HOMEk control, else its CUTOFF, RESO, ATTACK, DECAY in turn; a CC,
+ * or a 14-bit CC by its MSB (coarse, as a knob set to that CC moves it); 0 none (an NRPN, CC 0 or past 119) */
+static uint8_t tpl_home_of(const tpl_t *t, uint32_t k)
+{
+    static const uint8_t ROLE[4] = {TPL_R_CUTOFF, TPL_R_RESO, TPL_R_ATTACK, TPL_R_DECAY};
+    uint32_t i = t->role[TPL_R_HOME1 + (k & 3u)] ? t->role[TPL_R_HOME1 + (k & 3u)] : t->role[ROLE[k & 3u]];
+    uint32_t ty, cc;
+    if (!i || i > t->n) return 0;
+    ty = (uint32_t)t->p[i - 1u].msg >> 14;
+    cc = t->p[i - 1u].msg & 0x3FFFu;
+    return (uint8_t)(ty <= TPL_CC14 && cc >= 1u && cc <= 119u ? cc : 0u);
+}
+static void tpl_cache_read(void)                    /* each slot's name, pads and HOME CCs into tpl_cache (boot, after a
+                                                     * PUT) */
 {
     uint32_t k;
 #if MELODEE_FLASH
     tpl_rec_t *r = (tpl_rec_t *)(void *)proj_wire_borrow();   /* (the record read once, its CRC checked once) */
-    int ok = st_load(OBJ_TPL, r, sizeof *r) == (int)sizeof *r && r->magic == TPL_MAGIC;
+    int ok = tpl_rec_fix((uint8_t *)r, st_load(OBJ_TPL, r, sizeof *r));
 #else
     const tpl_rec_t *r = &tpl_ram;
     int ok = r->magic == TPL_MAGIC;
@@ -127,6 +167,7 @@ static void tpl_cache_read(void)                    /* each slot's name and pads
             memcpy(tpl_cache[k].name, r->t[k].name, TPL_NAME);
             memcpy(tpl_cache[k].note, r->t[k].note, TPL_PADS);
             memcpy(tpl_cache[k].ch, r->t[k].ch, TPL_PADS);
+            for (uint32_t j = 0; j < 4u; j++) tpl_cache[k].home[j] = tpl_home_of(&r->t[k], j);
         }
     tpl_cache_ok = 1;
 }
@@ -196,5 +237,19 @@ static int tmk_tpl_name(char *b, uint32_t cc)
             }
     return 0;
 }
+/* the CC HOME's knob k takes on track tr while the knob is at its default (params.c tmk_what): 0 none (no template on
+ * the track, or it gives none). From RAM: scene_tick asks it of every track */
+static uint32_t tpl_home_cc(uint32_t tr, uint32_t k)
+{
+    int32_t v = tpl_track(tr);
+    return v > 0 ? tpl_cache[v - 1].home[k & 3u] : 0u;
+}
 static void tpl_tracks_loaded(void) { memset(tpl_sel, 0, sizeof tpl_sel); }   /* a project loaded: the names decide */
+/* track tr's device template's control for role (TPL_R_*): 0 no template, or none has that role */
+static const tpl_param_t *tpl_role(uint32_t tr, uint32_t role)
+{
+    int32_t v = tpl_track(tr);
+    const tpl_t *t = v > 0 && role < TPL_ROLES ? tpl_params((uint32_t)v - 1u) : 0;
+    return t && t->role[role] && t->role[role] <= t->n ? &t->p[t->role[role] - 1u] : 0;
+}
 #endif

@@ -614,16 +614,22 @@ enum { TMK_GENA = 120, TMK_GENB, TMK_GENC, TMK_GATE, TMK_XFADE, TMK_MAX = TMK_XF
 #define F_RTVEL (F_ECHOMS + 12)          /* ROUTE's VEL AT: OFF, the velocity, GEN at 128 (tessera.h TESS_RT_GEN) */
 static const char *tpl_name(uint32_t k);  /* tpl.c: slot k's name, NUL padded to 8, all NUL empty */
 static int tmk_tpl_name(char *b, uint32_t cc);   /* tpl.c: the selected track's template's name for CC cc, 1 there */
+static uint32_t tpl_home_cc(uint32_t tr, uint32_t k);   /* tpl.c: knob k's CC from track tr's template, 0 none */
 static uint32_t crow_src_kind(void);     /* crow.c: 0 none, 1 a track, 2 a mod, 3 a division, 4 RESET's when */
 static const uint8_t TMK_ASG[4] = {P_HK1, P_HK2, P_HK3, P_HK4};
 static const uint8_t TMK_VAL[4] = {P_HV1, P_HV2, P_HV3, P_HV4};
 static int16_t tmk_cell[4];
 static uint8_t *sc_xfade(void);                         /* scene.c: XFADE (tessera.sc_x) */
+/* knob k's job on track t: its own, else (at the default) the track's device template's HOME control (tpl.c
+ * tpl_home_cc: its HOMEk, else its CUTOFF, RESO, ATTACK, DECAY), else CC 74, 71, 73, 72 */
 static uint32_t tmk_what(const track_t *t, uint32_t k)
 {
     static const uint8_t DEF[4] = {74, 71, 73, 72};
     int32_t v = clamp(t->p[TMK_ASG[k & 3u]], 0, TMK_MAX);
-    return v ? (uint32_t)v : DEF[k & 3u];
+    uint32_t c;
+    if (v) return (uint32_t)v;
+    c = tpl_home_cc((uint32_t)(t - trk) % NTRK, k);
+    return c ? c : DEF[k & 3u];
 }
 static uint32_t tmk_value(const track_t *t, uint32_t k) { return ((uint32_t)t->p[TMK_VAL[k & 3u]] & 127u) ^ TMK_XOR; }
 static void tmk_words(char *b, uint32_t what)       /* "CC74" (or its template name), "GEN A", "GATE", "XFADE" */
@@ -987,7 +993,7 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_ROLL, GR_BROWSE,
        GR_CORDS, GR_TWEAK2, GR_ORGANIC, GR_MATRIX, GR_NOTELEN, GR_TIMING, GR_ENERGY, GR_MIDICH, GR_KEYLINK, GR_CHAIN, GR_ENTRIES, GR_PIECE, GR_LAND, GR_PERF,
        GR_SETTINGS,
        GR_CHCARDS, GR_CHSTEPS,
-       GR_MOVES, GR_INPUT, GR_STAGES }; /* NOTES shares GR_ROLL for steps and recorded events; GR_MOVES: an 8-track build's bar moves */
+       GR_MOVES, GR_INPUT, GR_STAGES, GR_BREATH }; /* NOTES shares GR_ROLL for steps and recorded events; GR_MOVES: an 8-track build's bar moves */
 
 typedef struct {
     const char *title;
@@ -1030,6 +1036,10 @@ static const page_t PAGES[] = {
 #if TESS_STAGES
     {"STAGES", FAM_LFO, SC_GLOBAL, GR_STAGES, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: MODS > STAGES' 3..8 values, a stage
                                                                          * EVERY so long (cord.c stg_at) */
+#endif
+#if TESS_BREATH
+    {"BREATH", FAM_LFO, SC_GLOBAL, GR_BREATH, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: MODS > BREATH's LEN, IN, HOLD, DEPTH
+                                                                         * (cord.c br_src) */
 #endif
 #if TESSERA_MIDI_ONLY
     {"LFO CC", FAM_LFO, SC_TRACK, GR_NONE, {P_LCC, P_LDEPTH, P_LBASE, P_MSMOOTH}},
@@ -1190,8 +1200,8 @@ static const page_t PAGES[] = {
     {"CROW IN", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CR_IN1, TXID_CR_IN2, 0xFF, 0xFF}},   /* its inputs (crow.c) */
     {"CROW II", FAM_GLO, SC_TMTX, GR_NONE, {TXID_II, TXID_II, 0xFF, 0xFF}},   /* JF / W/ on its ii bus: the track's TO,
                                                          * the project's NOTES (crow.c; pid.c page_tx) */
-    {"TUNER", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* OUT, AUTO, TRIM, STRETCH: crow's input 1 as a
-                                                         * tuner, an output tuned (crow.c tn; ui_input.c tm_tuner_knob) */
+    {"TUNER", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* OUT, AUTO, TRIM, STRETCH: an output tuned by
+                                                         * crow's input 1 (crow.c tn; ui_input.c tm_tuner_knob) */
     {"LOOPBACK", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the timing measured, MIDI OUT into MIDI IN
                                                                          * (midi_out.c lb_*, ui_mono.c mo_pic_loop) */
 #endif
