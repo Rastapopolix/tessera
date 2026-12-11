@@ -241,9 +241,8 @@ static const help_t HELP_PAGE[HP_ALL] = {
                               "4 CLOCK 1/8. Only MODE and FROM change. Turn back to -- for the outputs as they were; "
                               "let OCT- go to keep them."),
     H_(HP_TN_OUT, "TUNER OUT", "The crow output AUTO, TRIM and STRETCH are for (CROW's OUT): a PITCH output patched "
-                               "to the oscillator's 1 V/oct. While TUNER is open, crow's input 1 hears the "
-                               "oscillator's output and the page shows its note, cents and Hz (MENU's A4, the "
-                               "project's TUNE); left, input 1 does what CROW IN says again."),
+                               "to the oscillator's 1 V/oct. Patch the oscillator's output to crow's input 1: while "
+                               "TUNER is open, input 1 listens to it; left, input 1 does what CROW IN says again."),
     H_(HP_TN_AUTO, "TUNER AUTO", "Turn right: crow plays the output at 0, 1 and 2 V, hears the oscillator, and sets "
                                  "TRIM and STRETCH so its notes land in tune (in the oscillator's own octave); then "
                                  "checks the REF note and two octaves up. About 8 seconds: the page shows BEFORE and "

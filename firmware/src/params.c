@@ -1190,8 +1190,8 @@ static const page_t PAGES[] = {
     {"CROW IN", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CR_IN1, TXID_CR_IN2, 0xFF, 0xFF}},   /* its inputs (crow.c) */
     {"CROW II", FAM_GLO, SC_TMTX, GR_NONE, {TXID_II, TXID_II, 0xFF, 0xFF}},   /* JF / W/ on its ii bus: the track's TO,
                                                          * the project's NOTES (crow.c; pid.c page_tx) */
-    {"TUNER", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* OUT, AUTO, TRIM, STRETCH: crow's input 1 as a
-                                                         * tuner, an output tuned (crow.c tn; ui_input.c tm_tuner_knob) */
+    {"TUNER", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* OUT, AUTO, TRIM, STRETCH: an output tuned by
+                                                         * crow's input 1 (crow.c tn; ui_input.c tm_tuner_knob) */
     {"LOOPBACK", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the timing measured, MIDI OUT into MIDI IN
                                                                          * (midi_out.c lb_*, ui_mono.c mo_pic_loop) */
 #endif
