@@ -254,6 +254,7 @@ enum { TESS_AR_OFF, TESS_AR_CHORD, TESS_AR_BAR };   /* RESTART (saved: append on
 #define TESS_BR_IN0 20u                             /* IN: 20..50 % of a breath rising */
 #define TESS_BR_IN1 50u
 enum { TESS_BR_FIXED, TESS_BR_ENERGY, TESS_BR_PIECE, TESS_BR_DEPTHS };   /* DEPTH (saved: append only) */
+#define TESS_RF_N 6u                                /* REFRESH (Tessera MIDI): OFF, 1 2 4 8 16 bars (saved: append only) */
 #endif
 typedef struct {
     uint8_t fast;         /* 0 RATE's, else 1..TESS_AF_N: a rate in Hz, whatever the tempo */
@@ -654,6 +655,11 @@ typedef struct {
     /* BREATH (MODS > BREATH; cord.c br_src, the mod source CS_BREATH; TSP_BREATH), the project's: br_len LEN's index
      * (0 OFF), bre_in IN's %, bre_hold HOLD's %, bre_depth DEPTH (TESS_BR_*) */
     uint8_t          bre_len, bre_in, bre_hold, bre_depth;
+#if TESSERA_MIDI_ONLY
+    /* REFRESH (MODS > BREATH's sheet, the selected track's; midi_out.c mo_refresh_tick; TSP_REFRESH), each track's: its
+     * held notes struck again every 1..16 bars (TESS_RF_N), so a sample or a patch that fades keeps going */
+    uint8_t          refresh[TESSERA_TRACKS];
+#endif
 #endif
 } tessera_state_t;
 enum { TESS_IN_LR, TESS_IN_L, TESS_IN_R, TESS_IN_SRCS };

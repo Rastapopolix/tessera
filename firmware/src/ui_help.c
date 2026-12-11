@@ -223,7 +223,8 @@ static const help_t HELP_PAGE[HP_ALL] = {
                             "FIXED, ENERGY (deeper as the piece builds) or PIECE (quiet at its start and end). Route it "
                             "in MODS from the source BREATH, to a track's level and filter, for a bed that ebbs and "
                             "flows. OCT+ held: MAKE BED, the mods written for you: Bed (a track), Amount, Style "
-                            "AMBIENT or DUB."),
+                            "AMBIENT or DUB; and Refresh, the selected track's held notes struck again every 1 to "
+                            "16 bars, so a sample or a fading patch keeps going."),
 #else
     H_(HP_BREATH, "BREATH", "A mod source that breathes: each breath LEN 4 to 64 bars long, give or take a quarter, "
                             "rising over IN percent of it and falling slower over the rest, now and then held at the "

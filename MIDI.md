@@ -336,6 +336,13 @@ afresh rather than adding more, and leaves your own mods alone. If BREATH's LEN 
 mod sets its CC while it runs, so the bed's level and cutoff replace the synth's own setting of them. Bed, Amount and
 Style aren't saved (the mods are): the sheet reads the bed back from the mods. Cosmati has BREATH but not MAKE BED.
 
+The sheet's last row, **Refresh Tn**, is the selected track's: OFF, or every 1, 2, 4, 8 or 16 BARS its held notes
+are struck again at the start of the bar, at the velocity of its last note. A sampled pad or chord that doesn't loop,
+or a patch that fades while the key is held, keeps going under a long CHORD hold or a tied step. Each note is struck
+again as its note-off then its note-on at once (a new note-on before the old note-off would be ended by that off on
+most synths). A bar where the track already played a note isn't struck again, and drum tracks and MICRO tracks are
+left alone. Saved with the project; older firmware and Cosmati play the notes held as before.
+
 New in the save: older firmware skips a project's BREATH (part 90) and plays it without it, and drops a mod from
 BREATH. Older Tessera MIDI and Cosmati betas may not open a project that has one.
 

@@ -432,7 +432,7 @@ static void sr_tracks(const char *lb, uint32_t x)        /* "Sound T1" .. "Sound
 #if TESS_GENRE
 /* the genre tools' sheet rows that are no parameter (no ids left): GROOVE's AMOUNT (TEMPO), HAT ROLLS (an ATLAS track's
  * GEN), the MIDI ECHO's CC, its value, its change a repeat and LOUD (ECHO); saved in TSP_GENRE2 */
-enum { SR_GAMT = 0xFF00u, SR_HROLL, SR_ECC, SR_EOPEN, SR_ESTEP, SR_ELOUD, SR_GWAGE, SR_BED, SR_BAMT, SR_BSTY };   /* (SR_GWAGE: GROW's AGE, in its
+enum { SR_GAMT = 0xFF00u, SR_HROLL, SR_ECC, SR_EOPEN, SR_ESTEP, SR_ELOUD, SR_GWAGE, SR_BED, SR_BAMT, SR_BSTY, SR_REFR };   /* (SR_GWAGE: GROW's AGE, in its
                                                          * record's bytes: tessera.c tess_put_cells) */
 #if TESS_GENRE2
 static const char *const SR_HR_N[TESS_HR_LEVELS] = {"OFF", "SOME", "MORE", "LOTS"};
@@ -463,6 +463,14 @@ static int sr_x_v(char *b, uint32_t k)                  /* 1: row k is one of th
         return 1;
     case SR_BAMT: fmt_int(b, bed_amt); str_cpy(b + str_len(b), "%", 2); return 1;
     case SR_BSTY: str_cpy(b, bed_dub ? "DUB" : "AMBIENT", 12); return 1;
+    case SR_REFR: {                                     /* OFF, "1 BAR", "16 BARS" (midi_out.c mo_refresh_tick) */
+        static const uint8_t BARS[TESS_RF_N] = {0, 1, 2, 4, 8, 16};
+        uint32_t r = tessera.refresh[tr] % TESS_RF_N;
+        if (!r) { str_cpy(b, "OFF", 12); return 1; }
+        fmt_int(b, BARS[r]);
+        str_cpy(b + str_len(b), r == 1u ? " BAR" : " BARS", 12 - str_len(b));
+        return 1;
+    }
 #endif
 #if TESS_GROW
     case SR_GWAGE: {                                    /* OFF, or "EVERY 2": a generation more each 2 times through */
@@ -497,6 +505,7 @@ static int sr_x_turn(uint32_t k, int32_t s)            /* 1: row k is one of the
     case SR_ELOUD: tessera.e_loud[tr] ^= 1u; return 1;
 #endif
 #if TESS_BREATH && TESSERA_MIDI_ONLY
+    case SR_REFR: tessera.refresh[tr] = (uint8_t)clamp((int32_t)tessera.refresh[tr] + d, 0, TESS_RF_N - 1); return 1;
     case SR_BED: case SR_BAMT: case SR_BSTY: {          /* (each turn writes the bed again: its mods, as now) */
         uint32_t was = bed_tr, n;
         char m[24];
@@ -1041,6 +1050,8 @@ static void page_sheet_open(void)
         sr_add("Bed", SR_BED, 0);
         sr_add("Amount", SR_BAMT, 0);
         sr_add("Style", SR_BSTY, 0);
+        sr_add("Refresh T1", SR_REFR, song.sel % TESSERA_TRACKS);   /* (the selected track's held notes, struck again) */
+        sr.lb[sr.n - 1u][9] = (char)('1' + song.sel % TESSERA_TRACKS);
         sheet_open("Breath", "make bed", SHEET_SR, sr.n);
         break;
 #endif
