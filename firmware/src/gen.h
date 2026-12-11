@@ -251,7 +251,8 @@ typedef struct {
  * wrap round three octaves. Notes in a branch are the generator's second part (ROUTE's VEL AT GEN). The plant is
  * never stored: it is rewritten as it is read, a level a generation (GEN_GW_GMAX + 1 places). MUTATE turns some of
  * the + and - round (FLIP, a bit for each of eight in turn); ROLL picks FLIP from the seed. Saved as TURING and a
- * mark, as CELLS is (tessera.c tess_put_cells) */
+ * mark, as CELLS is (tessera.c tess_put_cells). AGE (the GEN sheet, OFF by default) lets the plant grow as it plays: a
+ * generation more each 1, 2, 4 or 8 times through, up to 5, then a seedling at GEN again */
 #define GEN_GROW GEN_CELLS
 #if GEN_GROW
 #define GEN_GW_PLANTS 8u      /* PLANT: gen.c GEN_GW_PLANT */
@@ -260,6 +261,7 @@ typedef struct {
 #define GEN_GW_RANGE 21u      /* the notes: three octaves of degrees, wrapping */
 #define GEN_GW_HOME 7u        /* .. starting an octave up */
 #define GEN_GW_BR 8u          /* the branches kept (deeper ones go back to the deepest kept) */
+#define GEN_GW_AGES 5u        /* AGE: OFF, or a generation more after 1, 2, 4 or 8 times through */
 typedef struct {
     uint8_t  plant;       /* 0..7 */
     uint8_t  gens;        /* 1..5: the rewrites */
@@ -276,6 +278,9 @@ typedef struct {
     uint8_t  lit;         /* the last step: 1 + its branch depth when it played, 0 a rest (the picture's, the role's) */
     uint16_t n;           /* the steps (F and G) since the start */
     uint32_t rs;          /* r and !'s stream */
+    uint8_t  age;         /* AGE: 0 OFF, 1..4: grows a generation after 1, 2, 4, 8 times through (the sheet's) */
+    uint8_t  grown;       /* .. the generations grown past GEN since PLAY (GEN + grown <= 5; at 5, round to GEN) */
+    uint8_t  thru;        /* .. the times through since the last one */
 } gen_grow_t;
 #endif
 

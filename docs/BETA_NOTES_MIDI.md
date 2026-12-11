@@ -294,6 +294,10 @@ the steps, what you expected and what happened).
   - **ANSWER**: its ECHOes, a dub send for the answers.
   - The others (EUCLID, GRIDS, QUAD, CONSTELLATION, CHORD) send nothing there yet. A note played on the keys always goes to the track's channel.
 
+## New in tm24: GROW ages
+- GROW's sheet (OCT+ held on GEN): **Age**. OFF by default; EVERY 1, 2, 4 or 8: after that many times through, the plant grows a generation (up to 5, then a seedling at GEN again), so it starts as a short motif and becomes its own longer, branching phrase over the minutes. GEN shows the growth (2>4). PLAY starts it from GEN again.
+- Projects: tm23 does not open a project with a GROW track whose Age is on; earlier builds play that track as TURING.
+
 ## Good to know
 - No hub needed for one device with its own power (batteries or its own supply): with USB HOST on, a USB-C to USB-C cable straight from the FM-1 works. Tried with an EP-40 and with a second FM-1 running another firmware as a USB MIDI device. A device powered by its USB port, or more than one device, still needs a powered hub.
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.

@@ -1619,7 +1619,14 @@ static void draw_columns_(void)
                 str_cpy(v1, tessera_grow_name(g->plant), sizeof v1);
                 draw_column(1, "PLANT", v1, "", VAL(1u), (int32_t)(g->plant % GEN_GW_PLANTS) * 1000 / (GEN_GW_PLANTS - 1),
                             ICON_AUTO);
-                col_int(2, PID_NONE, "GEN", (int32_t)g->gens, "", ((int32_t)g->gens - 1) * 1000 / (GEN_GW_GMAX - 1));
+                if (g->grown) {                                 /* (AGE: GEN, then the rewrites it has grown to, "2>4") */
+                    char v2[6];
+                    fmt_int(v2, (int32_t)g->gens);
+                    v2[1] = '>';
+                    fmt_int(v2 + 2, (int32_t)gen_gw_gens(g));
+                    draw_column(2, "GEN", v2, "", VAL(2u), ((int32_t)gen_gw_gens(g) - 1) * 1000 / (GEN_GW_GMAX - 1), ICON_AUTO);
+                } else
+                    col_int(2, PID_NONE, "GEN", (int32_t)g->gens, "", ((int32_t)g->gens - 1) * 1000 / (GEN_GW_GMAX - 1));
                 col_int(3, PID_NONE, "ANGLE", (int32_t)g->ang, "", ((int32_t)g->ang - 1) * 1000 / (GEN_GW_AMAX - 1));
 #endif
             } else if (m == TESS_ENG_CHORD) {

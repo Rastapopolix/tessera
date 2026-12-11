@@ -228,6 +228,12 @@ AT to **GEN** and they go out on VEL CH, so the trunk and its branches can play 
 the plant's turns round from the seed (seed 0: the plant as written); MUTATE turns some round; PLAY starts from the
 beginning. The picture draws the plant as it grows, the part played so far brighter.
 
+Hold OCT+ on GEN for GROW's sheet: **Age** lets the plant grow as it plays. OFF by default; **EVERY 1**, **2**, **4** or
+**8**: after that many times through, it grows a generation, so a short motif becomes its own longer, branching phrase
+over the minutes. GEN shows where it started and where it has got to (2>4). Past 5 it starts again as a seedling at
+GEN. PLAY, a new PLANT or GEN, or a new Age starts it from GEN again. Older Tessera MIDI test builds (tm23) do not open a
+project with a GROW track whose Age is on.
+
 ## SCENES: a crossfader
 
 **GLO > SCENES**: KNOB 1 picks scene **A**, KNOB 2 scene **B** (1 to 8), KNOB 3 is **XFADE**. A scene holds every

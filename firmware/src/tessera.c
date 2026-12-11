@@ -2847,7 +2847,7 @@ uint32_t tessera_sig(uint32_t tr)
     case TESS_ENG_GROW: { const tessera_grow_t *a = &tessera.grow[tr];
         h = (h ^ (a->plant | a->gens << 4 | a->ang << 8 | (uint32_t)a->flip << 12 | (uint32_t)a->deg << 20 |
                   (uint32_t)a->lit << 26)) * 16777619u;
-        h = (h ^ a->n) * 16777619u;
+        h = (h ^ a->n ^ (uint32_t)a->age << 16 ^ (uint32_t)a->grown << 20) * 16777619u;
         break; }
 #endif
     case TESS_ENG_CHORD: { const tessera_chord_t *a = &tessera.chord[tr];
@@ -3142,7 +3142,7 @@ static uint8_t *tess_put_v9(uint8_t *o, const tessera_series_t *s)
 /* CELLS (Tessera MIDI's) in the 4 bytes the old CELLS had (version 9's part, written 0 by other builds): bit 7 the
  * mark (the track plays CELLS: its MODE byte says TURING, so older firmware plays TURING), RULE + 1 (0: the default)
  * | SPAN << 4 (0: the default); DENS (0: the default); the first row, 16 bits (0: the seed's).
- * GROW: both marks (bits 7 and 6), PLANT | GEN << 3 (0: the default); ANGLE (0: the default); FLIP; 0. A GROW
+ * GROW: both marks (bits 7 and 6), PLANT | GEN << 3 (0: the default); ANGLE (0: the default); FLIP; AGE (0 OFF). A GROW
  * track keeps no CELLS settings (they come back as the defaults) */
 #define TESS_CL_MARK 0x80u
 #define TESS_GW_MARK 0x40u
@@ -3155,7 +3155,7 @@ static void tess_put_cells(uint8_t *o, uint32_t tr)
         o[0] = (uint8_t)(TESS_CL_MARK | TESS_GW_MARK | (f->plant & 7u) | (f->gens & 7u) << 3);
         o[1] = f->ang;
         o[2] = f->flip;
-        o[3] = 0;
+        o[3] = f->age;                                   /* (AGE: 0 OFF; tm23 refuses a track with one) */
         return;
     }
 #endif
@@ -3167,7 +3167,7 @@ static int tess_cells_ok(const uint8_t *b)
 {
 #if TESS_GROW
     if ((b[0] & (TESS_CL_MARK | TESS_GW_MARK)) == (TESS_CL_MARK | TESS_GW_MARK))
-        return (b[0] >> 3 & 7u) <= GEN_GW_GMAX && b[1] <= GEN_GW_AMAX && !b[3];
+        return (b[0] >> 3 & 7u) <= GEN_GW_GMAX && b[1] <= GEN_GW_AMAX && b[3] < GEN_GW_AGES;
 #endif
     return (b[0] & 15u) <= GEN_CL_RULES && !(b[0] & 0x40u) && b[1] <= 100u;
 }
@@ -3181,6 +3181,7 @@ static void tess_get_cells(const uint8_t *b, uint32_t tr)
         f->gens = (uint8_t)((b[0] >> 3 & 7u) ? b[0] >> 3 & 7u : 2u);
         f->ang = (uint8_t)(b[1] ? b[1] : 1u);
         f->flip = b[2];
+        f->age = b[3];
         c->rule = TESS_CL_RULE0, c->span = TESS_CL_SPAN0, c->dens = GEN_CL_DENS;
         gen_cells_fill(c, tessera.seed[tr]);
         gen_cells_start(c);
@@ -3188,7 +3189,7 @@ static void tess_get_cells(const uint8_t *b, uint32_t tr)
         gen_grow_start(f);
         return;
     }
-    f->plant = 0, f->gens = 2, f->ang = 1;               /* (not a GROW track: its defaults, FLIP from the seed) */
+    f->plant = 0, f->gens = 2, f->ang = 1, f->age = 0;               /* (not a GROW track: its defaults, FLIP from the seed) */
     gen_grow_fill(f, tessera.seed[tr]);
     gen_grow_start(f);
 #endif

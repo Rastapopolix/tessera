@@ -432,7 +432,8 @@ static void sr_tracks(const char *lb, uint32_t x)        /* "Sound T1" .. "Sound
 #if TESS_GENRE
 /* the genre tools' sheet rows that are no parameter (no ids left): GROOVE's AMOUNT (TEMPO), HAT ROLLS (an ATLAS track's
  * GEN), the MIDI ECHO's CC, its value, its change a repeat and LOUD (ECHO); saved in TSP_GENRE2 */
-enum { SR_GAMT = 0xFF00u, SR_HROLL, SR_ECC, SR_EOPEN, SR_ESTEP, SR_ELOUD };
+enum { SR_GAMT = 0xFF00u, SR_HROLL, SR_ECC, SR_EOPEN, SR_ESTEP, SR_ELOUD, SR_GWAGE };   /* (SR_GWAGE: GROW's AGE, in its
+                                                         * record's bytes: tessera.c tess_put_cells) */
 static const char *const SR_HR_N[TESS_HR_LEVELS] = {"OFF", "SOME", "MORE", "LOTS"};
 static int sr_x_v(char *b, uint32_t k)                  /* 1: row k is one of them, b its value */
 {
@@ -449,6 +450,15 @@ static int sr_x_v(char *b, uint32_t k)                  /* 1: row k is one of th
     case SR_EOPEN: v = tessera.ecc_open[tr]; break;
     case SR_ESTEP: v = tessera.ecc_step[tr]; break;
     case SR_ELOUD: str_cpy(b, tessera.e_loud[tr] ? "LOUD" : "ALL", 12); return 1;
+#if TESS_GROW
+    case SR_GWAGE: {                                    /* OFF, or "EVERY 2": a generation more each 2 times through */
+        uint32_t a = tessera.grow[tr].age;
+        if (!a || a >= GEN_GW_AGES) { str_cpy(b, "OFF", 12); return 1; }
+        str_cpy(b, "EVERY ", 12);
+        fmt_int(b + 6, (int32_t)(1u << (a - 1u)));
+        return 1;
+    }
+#endif
     default: return 0;
     }
     if (sr.pid[k] == SR_ESTEP && v > 0) b++[0] = '+';
@@ -468,6 +478,12 @@ static int sr_x_turn(uint32_t k, int32_t s)            /* 1: row k is one of the
     case SR_EOPEN: tessera.ecc_open[tr] = (uint8_t)clamp((int32_t)tessera.ecc_open[tr] + s, 0, 127); return 1;
     case SR_ESTEP: tessera.ecc_step[tr] = (int8_t)clamp((int32_t)tessera.ecc_step[tr] + d, -32, 32); return 1;
     case SR_ELOUD: tessera.e_loud[tr] ^= 1u; return 1;
+#if TESS_GROW
+    case SR_GWAGE:                                      /* (a new AGE: from GEN again, the grown generations gone) */
+        tessera.grow[tr].age = (uint8_t)clamp((int32_t)tessera.grow[tr].age + d, 0, GEN_GW_AGES - 1);
+        tessera.grow[tr].grown = 0, tessera.grow[tr].thru = 0;
+        return 1;
+#endif
     default: return 0;
     }
 }
@@ -548,6 +564,9 @@ static uint32_t gen_sheet_rows(void)
         sr_add("Hat rolls", SR_HROLL, tr);              /* (tessera.c tess_hat_roll) */
 #endif
     }
+#if TESS_GROW && TESS_GENRE
+    else if (m == TESS_ENG_GROW) sr_add("Age", SR_GWAGE, tr);   /* (the plant grows as it plays) */
+#endif
     else if (m == TESS_ENG_ANSWER) {                    /* (REPLY: SPACE and CHORD; BEND: TIME and BREAK in their */
         if (tessera_answer(tr)->mode == TESS_AN_BEND) { /* rows; MODE the third in both) */
             sr_add("Time", PID_TESS(TX_AN_TIME), tr);
