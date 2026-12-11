@@ -186,7 +186,10 @@ templates**, which shows once Tessera MIDI is connected. Pick one on a track wit
 NOTE and CH (and X1 to X4's), so a Rytm or an EP-40 plays its own sounds at once; a pad the template leaves at 0 keeps
 the lane's. On MODS, a CC mod on that track shows the template's control by name (CUTOFF in place of CC 74), and
 OCT- + KNOB 3 steps through the template's controls, its CC, 14-bit CC or NRPN set at once. A HOME knob on one of its CCs shows the name too, on HOME and on EDIT > HOME KNOBS (a 14-bit control's by its first CC,
-which the knob moves coarsely: the Digitone's FLTRFR on CC 23). The project saves the
+which the knob moves coarsely: the Digitone's FLTRFR on CC 23). A template can also say which of its controls is the
+gear's **CUTOFF**, **RESO**, **LEVEL**, effect **SEND**, **ATTACK** and **DECAY** (the editor's role column, guessed from
+the names; a JSON file can give a control a `"role"`), so features that reach for "the filter" of a track's gear find
+it. Firmware from before the roles reads these templates as empty: send them again after going back to it. The project saves the
 template's name; the notes are saved in the lanes, so the project plays the same on an FM-1 without the template,
 which then shows NONE.
 

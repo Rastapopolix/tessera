@@ -752,7 +752,8 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_b(0x54); ed_b(1); ed_b(TUNE_SLOTS); ed_b(TUNE_DEGREES);   /* user tunings: command 80 (editor_tune.c) */
 #if TESSERA_MIDI_ONLY
         ed_b(0x58); ed_b(1); ed_b(TX_COUNT >> 7); ed_b(TX_COUNT & 127u);   /* Tessera MIDI: TX settings by scope 2.. (ed_tx) */
-        ed_b(0x44); ed_b(1); ed_b(TPL_SLOTS); ed_b(TPL_PARAMS); ed_b(TPL_PADS);   /* device templates: command 77 */
+        ed_b(0x44); ed_b(2); ed_b(TPL_SLOTS); ed_b(TPL_PARAMS); ed_b(TPL_PADS); ed_b(TPL_ROLES);   /* device templates:
+                                                     * command 77; version 2: the roles (GET sends them, PUT takes them) */
 #endif
         break;
     case ED_GET:

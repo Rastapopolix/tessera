@@ -37,7 +37,7 @@ const E = vm.runInNewContext(proto + `
 ;({ frame, unframe, parse, req, Link, parseWav, resample, normalize, takeSample, autoTrim, zoomView, rootFromName, buildSlot, makeMockDevice, CMD, SMP,
    UP, bank, nativeBank, capturePatch, auditionPatch, startWatch, libraryFile, readLibraryFile, paramKeys, patternFromSteps, stepsFromPattern, upName,
    mixer, parseNotes, parseHits, hitsText, gridFromSteps, LANE_NOTE, LANE_OF, readDevicePreferences, devicePresetRows, engineOrder, ENGINE_ORDER, aliasOf, fmtValue, FM6,
-   FM4, fromDigital, nativeImportTargets, scaleRows, SCALE_INFO, parseScala, tuneName, tuneValid, TUNE, tplShort, tplName, tplFromGuide, tplFromFile, tplFromDevice, STATS, statsFields, findDevicePorts, probeFm1, writesDevice, otherEditor, MidiRec, smfBytes, readSmf, smfSources, smfToSteps })`,
+   FM4, fromDigital, nativeImportTargets, scaleRows, SCALE_INFO, parseScala, tuneName, tuneValid, TUNE, tplShort, tplName, tplFromGuide, tplFromFile, tplFromDevice, tplGuessRoles, tplRoleBytes, TPL_ROLES, STATS, statsFields, findDevicePorts, probeFm1, writesDevice, otherEditor, MidiRec, smfBytes, readSmf, smfSources, smfToSteps })`,
 { setTimeout, clearTimeout, setInterval, clearInterval, console, Date: TestDate });
 
 {
@@ -162,8 +162,9 @@ async function editorTessMidi() {
   ok(prefs && !(prefs.state.caps & 8) && !prefs.slots && E.devicePresetRows(info, [], prefs).length === 0,
     "Tessera MIDI: preferences read with no user bank (UP_LIST unanswered: the connect stalled)");
   /* the device templates, command 77 (editor_tpl.c, tests/tm_tpl_test.c) */
-  ok(info.tpl && info.tpl.slots === 8 && info.tpl.params === 40 && info.tpl.pads === 12, "Tessera MIDI: INFO tag 0x44 (8 templates of 40 parameters, 12 pads)");
-  const T = E.CMD.TEMPLATE, tp = async (r) => E.parse[T](await rq(r));
+  ok(info.tpl && info.tpl.ver === 2 && info.tpl.slots === 8 && info.tpl.params === 40 && info.tpl.pads === 12 && info.tpl.roles === 10,
+    "Tessera MIDI: INFO tag 0x44 version 2 (8 templates of 40 parameters, 12 pads, 10 roles: 6 jobs, 4 HOME knobs)");
+  const T = E.CMD.TEMPLATE, tp = async (r) => E.parse[T](await rq(r)), js0 = JSON.stringify;
   const pads = Array.from({ length: 12 }, (_, i) => ({ note: 36 + i, ch: i < 8 ? 10 : 0 }));
   const t = { name: "RYTM", pads, params: [{ name: "CUTOFF", type: 0, num: 74 }, { name: "PITCH", type: 2, num: 16300 }, { name: "FINE", type: 1, num: 31 }] };
   let r = await tp(E.req.tplPut(2, t));
@@ -171,6 +172,10 @@ async function editorTessMidi() {
   r = await tp(E.req.tpl(1, 2));
   ok(!r.rc && r.name === "RYTM" && r.pads[11].note === 47 && r.pads[0].ch === 10 && r.params.length === 3 && r.params[1].num === 16300 &&
      r.params[2].type === 1 && r.params[0].name === "CUTOFF", "templates: get it back as sent");
+  ok(js0(r.roles) === js0(Array(10).fill(0)), "templates: sent with no roles (an older editor's PUT): none back");
+  r = await tp(E.req.tplPut(2, { ...t, roles: [1, 0, 0, 0, 0, 0, 3, 0, 0, 0] }));
+  ok(!r.rc && js0((await tp(E.req.tpl(1, 2))).roles) === js0([1, 0, 0, 0, 0, 0, 3, 0, 0, 0]), "templates: CUTOFF's role and HOME 1 sent and got back");
+  ok((await tp(E.req.tplPut(2, { ...t, roles: [4, 0, 0, 0, 0, 0, 0, 0, 0, 0] }))).rc === 1, "templates: a role past the controls refused");
   r = await tp(E.req.tplPut(1, { ...t, name: "TOO LONG!" }));
   ok(r.rc === 1, "templates: a 9-character name refused");
   r = await tp(E.req.tplPut(1, { ...t, params: [{ name: "X", type: 0, num: 128 }] }));
@@ -190,8 +195,21 @@ async function editorTessMidi() {
      "templates: a library control: CC14 where the fine part is cc + 32, CC, else NRPN; CC 120.. none");
   const lib = JSON.parse(readFileSync(new URL("./midi_guide.json", import.meta.url), "utf8"));
   const rytm = lib.devices.find((d) => d.d === "Analog Rytm MKII"), dr = E.tplFromDevice(rytm);
-  ok(lib.license.includes("CC BY-SA 4.0") && dr.name === "ANLGRYTM" && dr.pads.length === 12 && dr.pads[0].ch === 1 && dr.params.length > 40 && !dr.params.some((p) => p.on),
-     "templates: the library (CC BY-SA 4.0): Analog Rytm MKII, its 12 drum sounds into the pads, nothing ticked");
+  ok(lib.license.includes("CC BY-SA 4.0") && dr.name === "ANLGRYTM" && dr.pads.length === 12 && dr.pads[0].ch === 1 && dr.params.length > 40 &&
+     dr.params.filter((p) => p.on).length === dr.params.filter((p) => p.role).length,
+     "templates: the library (CC BY-SA 4.0): Analog Rytm MKII, its 12 drum sounds into the pads, only the roles' controls ticked");
+  /* roles guessed from the names: an amp envelope's before a filter's, the GM number breaking a tie */
+  const g = E.tplGuessRoles([["Filter Env Attack", 20], ["Filter Frequency", 74], ["Resonance", 71], ["LFO Reso Depth", 30], ["Amp Attack", 73],
+    ["Amp Decay", 75], ["Volume", 7], ["Reverb Send", 91], ["Osc 1 Level", 40]].map(([full, num]) => ({ full, name: "X", type: 0, num })));
+  const roleOf = (nm) => E.TPL_ROLES[(g.find((p) => p.full === nm).role | 0) - 1];
+  ok(roleOf("Filter Frequency") === "CUTOFF" && roleOf("Resonance") === "RESO" && roleOf("Volume") === "LEVEL" && roleOf("Reverb Send") === "SEND" &&
+     roleOf("Amp Attack") === "ATTACK" && roleOf("Amp Decay") === "DECAY" && !roleOf("Filter Env Attack") && !roleOf("Osc 1 Level") && !roleOf("LFO Reso Depth"),
+     "templates: roles guessed (CUTOFF RESO LEVEL SEND ATTACK DECAY), a filter envelope's attack and an oscillator's level left out");
+  g.forEach((p) => { p.on = p.full !== "Resonance"; });
+  g[8].home = 2;
+  ok(js0(E.tplRoleBytes(g)) === js0([2, 0, 6, 7, 4, 5, 0, 8, 0, 0]), "templates: the roles as places among the ticked controls (an unticked control's dropped), then HOME's");
+  const sid = E.tplFromDevice(lib.devices.find((d) => /Shruthi/i.test(d.d)) || rytm);
+  ok(sid.params.some((p) => p.role === 1), "templates: a library synth gets its cutoff's role");
   const ep40 = E.tplFromDevice(lib.devices.find((d) => d.d === "EP-40 Riddim"));
   ok(ep40.pads.length === 12 && ep40.pads.every((p) => p.ch === 0 && p.note >= 36 && p.note <= 47) && new Set(ep40.pads.map((p) => p.note)).size === 12 &&
      js(ep40.pads.slice(0, 8).map((p) => p.note)) === js([36, 38, 39, 42, 46, 45, 37, 40]),
@@ -203,6 +221,9 @@ async function editorTessMidi() {
   ok(trig.pads.length === 2 && trig.pads[1].note === 38 && trig.pads[0].ch === 10 && trig.pads[0].label === "Kick", "templates: a .triggers.csv into the pads");
   const oxi = E.tplFromFile("my.oxiindef", JSON.stringify({ name: "Moog Sub", params: [{ name: "Cutoff", shortName: "CUT", type: "CC7", cc: 19 },
     { name: "Fine", type: "CC14", cc: 3 }, { name: "Glide", type: "NRPN", msb: 1, lsb: 5 }] }));
+  const oxr = E.tplFromFile("r.json", JSON.stringify({ name: "R", params: [{ name: "Cutoff", cc: 19 }, { name: "Bright", cc: 20, role: "cutoff" },
+    { name: "Q", cc: 21, role: "Resonance" }] }));
+  ok(oxr.params[1].role === 1 && oxr.params[2].role === 2 && !oxr.params[0].role, "templates: a JSON file's own roles taken, none guessed over them");
   ok(oxi.name === "MOOG SUB" && oxi.params.length === 3 && oxi.params[0].name === "CUT" && oxi.params[1].type === 1 && oxi.params[2].type === 2 && oxi.params[2].num === 133 && oxi.params.every((p) => p.on),
      "templates: an instrument definition (JSON, read loosely): CC7, CC14, NRPN by msb/lsb");
   let bad = false; try { E.tplFromFile("x.json", "{}"); } catch { bad = true; }
