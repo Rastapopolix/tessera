@@ -962,7 +962,8 @@ written to flash, so the transport keeps playing.
 
 ### Device templates (command 77, Tessera MIDI)
 
-A Tessera MIDI build appends `44 01 slots params pads` to INFO (tag D, version 1: 8 slots, 40 parameters, 12 pads).
+A Tessera MIDI build appends `44 02 slots params pads roles` to INFO (tag D, version 2: 8 slots, 40 parameters, 12 pads,
+6 roles; firmware before the roles sent `44 01 slots params pads`, version 1, and takes no roles).
 A device template describes another instrument, as OXI One's instrument definitions do: a name, up to 40 of its
 controls (a short name and a CC, a 14-bit CC or an NRPN number) and the notes and channels of its drum pads (the
 drum lanes 1..8, then the extra pads X1..X4). The editor builds them (its device library from midi.guide, or a
@@ -976,8 +977,8 @@ write failed. PUT and ERASE write flash: they stop the transport first, as a use
 | op | request args | reply data (rc 0) |
 | --- | --- | --- |
 | 0 list | — | slots, params max, pads, then per slot: used (0/1), n, name string ("" empty) |
-| 1 get | slot 0..7 | slot, n, name string, 12 × pad, n × parameter |
-| 2 put | slot 0..7, n 0..40, name string, 12 × pad, n × parameter | slot |
+| 1 get | slot 0..7 | slot, n, name string, 12 × pad, n × parameter, roles (version 2) |
+| 2 put | slot 0..7, n 0..40, name string, 12 × pad, n × parameter[, roles] | slot |
 | 3 erase | slot 0..7 | slot |
 
 - A **name** is a 0-ended string: a template's 1..8 characters, a parameter's 1..6, from a track name's set
@@ -986,7 +987,14 @@ write failed. PUT and ERASE write flash: they stop the transport first, as a use
 - A **pad** is two bytes: note (0 leave the lane's own, 1..127) and channel (0 leave the lane's, 1..16).
 - A **parameter** is its name, then type (0 CC, 1 CC14, 2 NRPN), then its number as two 7-bit bytes, high first:
   a CC 0..127, a CC14 its MSB 0..31 (the LSB is that + 32), an NRPN 0..16383 (MSB × 128 + LSB).
+- **roles** (version 2) are six bytes, in the order CUTOFF, RESO, LEVEL, SEND, ATTACK, DECAY: each the place 1..n of
+  the parameter that does that job on the device, 0 none. Features that need "the filter" or "the level" of a track's
+  gear (HOME's knobs, ENTRIES' filter fade, BREATHE) take it from here. A PUT may leave them out (an older editor):
+  the template has no roles; a role past n refuses the PUT. GET always sends them on version 2.
 - A whole PUT (40 parameters) is under 450 bytes: one frame.
+- The flash record is TPL2 (8 × 360 B: each template's 354 B, then its roles). TPL2 firmware reads an older TPL1
+  record (8 × 354 B) with no roles; firmware before TPL2 reads a TPL2 record as empty, so going back to it loses the
+  templates (send them again).
 
 ### Prophet native programs (engine 19)
 
