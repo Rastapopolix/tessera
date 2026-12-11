@@ -81,4 +81,25 @@ std::array<int, LANES> assign(const std::vector<std::string> &files);
 // name order, one each (as assign). A lane's files past LAYERS are left out
 enum { LAYERS = 4 };
 std::array<std::vector<int>, LANES> assign_layers(const std::vector<std::string> &files);
+
+// samples 5, the SAMPLES browser: the sample folder's library. Its kits (its folders, each holding audio files, at any
+// depth; a folder of folders shows the ones inside, "DUB/KIT A") and its loose audio files, kits first, each in name
+// order (any case); at most MAX_LIST of each. A kit's name is its path under the folder, '/' between
+struct Entry
+{
+    std::string path;   // the folder or the file, whole
+    std::string name;   // what the list shows: a kit's path under the folder, a file's name without its extension
+    bool kit = false;
+    int files = 0;      // a kit's audio files (its own, not its folders')
+};
+enum { MAX_LIST = 500, MAX_DEPTH = 4 };
+std::vector<Entry> library(const std::string &folder);
+// a kit's files (expand's: its own audio files, sorted by name), as Entries
+std::vector<Entry> kit_files(const std::string &dir);
+// FIND: the audio files anywhere in folder whose name (stem) holds every word of text (any case; words split at
+// spaces), name order, at most max; each file's name is its stem, and its kit (the folder it is in, under folder) is
+// kept in Entry::path's parent
+std::vector<Entry> find_files(const std::string &folder, const std::string &text, size_t max = 200);
+// the kit a file is in, as the list says it (its folder's path under folder, '/' between), "" at the folder's top
+std::string kit_of(const std::string &file, const std::string &folder);
 }

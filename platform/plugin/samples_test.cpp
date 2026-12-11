@@ -275,6 +275,37 @@ int main()
         CHECK(fs::equivalent(fs::u8path(find("/nowhere/KICK.WAV", s2, kit.u8string())), kit / "2" / "KICK.WAV"),
               "find in the kit folder: by name and size");
     }
+    {   // samples 5: the SAMPLES browser's library: kits (folders with audio, at any depth, hidden ones left out), loose
+        // files after them, each in name order; a kit's files; FIND by words anywhere
+        const fs::path lib = dir / "browse";
+        fs::remove_all(lib);
+        auto touch = [](const fs::path &p) { fs::create_directories(p.parent_path()); std::ofstream(p) << "x"; };
+        touch(lib / "zeta.wav"), touch(lib / "Alpha.aif"), touch(lib / "readme.txt");
+        touch(lib / "DUB" / "KICK.WAV"), touch(lib / "DUB" / "snare 2.wav"), touch(lib / "DUB" / "info.txt");
+        touch(lib / "808" / "BD.wav");
+        touch(lib / "Packs" / "House" / "kick.wav");   // (Packs holds no audio itself: only "Packs/House" shows)
+        touch(lib / ".hidden" / "kick.wav");
+        std::vector<Entry> l = library(lib.u8string());
+        CHECK(l.size() == 5, "library: 3 kits + 2 files (%d)", (int)l.size());
+        if (l.size() == 5)
+        {
+            CHECK(l[0].kit && l[0].name == "808" && l[0].files == 1, "library: 808 first (%s)", l[0].name.c_str());
+            CHECK(l[1].kit && l[1].name == "DUB" && l[1].files == 2, "library: DUB, 2 files (%d)", l[1].files);
+            CHECK(l[2].kit && l[2].name == "Packs/House", "library: a kit in a folder of folders (%s)", l[2].name.c_str());
+            CHECK(!l[3].kit && l[3].name == "Alpha" && !l[4].kit && l[4].name == "zeta", "library: files after, any case");
+        }
+        std::vector<Entry> k = kit_files((lib / "DUB").u8string());
+        CHECK(k.size() == 2 && k[0].name == "KICK" && k[1].name == "snare 2", "kit_files: its audio, by name");
+        std::vector<Entry> f = find_files(lib.u8string(), "KICK");
+        CHECK(f.size() == 2, "find: KICK in DUB and Packs/House, not .hidden (%d)", (int)f.size());
+        CHECK(find_files(lib.u8string(), "snare 2").size() == 1 && find_files(lib.u8string(), "sn 2").size() == 1,
+              "find: every word");
+        CHECK(find_files(lib.u8string(), "").empty() && find_files(lib.u8string(), "tom").empty(), "find: nothing");
+        CHECK(kit_of((lib / "Packs" / "House" / "kick.wav").u8string(), lib.u8string()) == "Packs/House" &&
+                  kit_of((lib / "zeta.wav").u8string(), lib.u8string()).empty(),
+              "kit_of: the folder under the library, none at its top");
+        CHECK(library((dir / "nowhere").u8string()).empty() && library("").empty(), "library: no folder, none");
+    }
     fs::remove_all(dir);
     std::printf(fails ? "samples test: %d FAILED\n" : "samples test: ok\n", fails);
     return fails ? 1 : 0;

@@ -18,6 +18,7 @@ extern "C" {
 
 namespace
 {
+extern bool menu_web;   // (online Cosmati: below, with TESSERA's menu)
 // ---- colours (web/sim/index.html SHELLS; the LED levels mixed as shellVars does, in linear light)
 struct Rgb { double r, g, b; };
 Rgb hex(uint32_t c)
@@ -446,6 +447,11 @@ void Panel::draw(uint32_t *px, const tess_view_t &v, const tess_tracks_t *t2)
         draw_pal(px);
         return;
     }
+    if (smp_open)   // the SAMPLES browser over everything
+    {
+        draw_samples(px);
+        return;
+    }
     if (map_open)   // the page map over everything
     {
         draw_map(px);
@@ -857,6 +863,20 @@ void Panel::merge_held()
 // buttons on the number row in the panel's order, [ ] OCT
 bool Panel::text(uint32_t ch)
 {
+    if (smp_open && ch)   // the SAMPLES browser (samples 5): its line FINDs; Enter does the lit row, Esc shuts it,
+    {                     // Backspace with nothing typed: up a level
+        if (ch == TESS_TEXT_OK) smp_go(smp_sel);
+        else if (ch == TESS_TEXT_CANCEL) smp_close();
+        else if (ch == TESS_TEXT_BACK || ch == TESS_TEXT_DELETE)
+        {
+            if (!smp_text.empty()) smp_text.pop_back(), smp_sel = smp_top = 0, smp_list();
+            else if (!smp_dir.empty()) smp_go(0);
+        }
+        else if (ch >= 32 && ch < 127 && smp_text.size() < 24)
+            smp_text += (char)std::toupper((int)ch), smp_sel = smp_top = 0, smp_heard = -1, smp_list();
+        input.changed = true;
+        return true;
+    }
     if (pal_open && ch)   // the command palette (J6): its line; Enter does the lit row, Esc shuts it
     {
         if (ch == TESS_TEXT_OK) pal_go(pal_sel);
@@ -951,6 +971,19 @@ bool Panel::key(int code, bool down)
         return true;
     }
     if (pal_open) return true;   // (the palette open: no key plays)
+    if (smp_open && (code == 0x01 || code == 0x1C || code == KEY_UP || code == KEY_DOWN || code == KEY_PGUP ||
+                     code == KEY_PGDN || code == KEY_LEFT || code == KEY_RIGHT))   // the SAMPLES browser: Up / Down a
+    {                                                                              // row, heard; Left up, Right in
+        if (!down) return true;
+        if (code == 0x01) smp_close();
+        else if (code == 0x1C) smp_go(smp_sel);
+        else if (code == KEY_LEFT) { if (!smp_dir.empty() && smp_text.empty()) smp_go(0); }
+        else if (code == KEY_RIGHT) { if (smp_sel < (int)smp_rows.size() && smp_rows[(size_t)smp_sel].what == SR_KIT) smp_go(smp_sel); }
+        else smp_lit(smp_sel + (code == KEY_UP ? -1 : code == KEY_DOWN ? 1 : code == KEY_PGUP ? -10 : 10), true);
+        input.changed = true;
+        return true;
+    }
+    if (smp_open) return true;   // (the browser open: no key plays)
     if (code == 0x01 && map_open)    // Esc: the page map shut
     {
         if (down) map_open = false;
@@ -1123,6 +1156,12 @@ bool Panel::shortcut(char c)
         open_browser(track_now);
         return true;
     }
+    if (c == 'b')   // Ctrl+Shift+B: the SAMPLES browser (user samples, step 5), again: shut
+    {
+        if (entry_on || !native() || menu_web) return false;
+        samples_toggle();
+        return true;
+    }
     if (c == 'K')   // Ctrl+K: the command palette (Cosmati audit J6), again: shut
     {
         if (entry_on) return false;
@@ -1196,6 +1235,23 @@ bool Panel::down(int x, int y)
         }
         else if (what == -2 || what == -3 || !inside)
             props_close(what == -2);
+        input.changed = true;
+        return true;
+    }
+    if (smp_open)   // the SAMPLES browser: a file lit and heard (twice: loaded), a kit opened, BACK / LOAD done;
+    {               // anywhere else shuts it
+        drag = NONE;
+        int row = -1;
+        for (const PalRect &r : smp_rects)
+            if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) row = r.row;
+        if (row < 0) smp_close();
+        else if (smp_rows[(size_t)row].what != SR_FILE) smp_go(row);
+        else
+        {
+            double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+            if (row == smp_click_row && now - smp_click_t < 0.4) smp_go(row), smp_click_row = -1;
+            else smp_heard = -1, smp_lit(row, true), smp_click_row = row, smp_click_t = now;
+        }
         input.changed = true;
         return true;
     }
@@ -1569,6 +1625,13 @@ bool Panel::move(int x, int y)
     {
         for (const PropsHit &h : props_hits)
             if (h.what >= 0 && x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) props_sel = h.what;
+        last_x = x, last_y = y;
+        return false;
+    }
+    if (smp_open)   // the SAMPLES browser: the row under the mouse lit (heard only by a click or the keys)
+    {
+        for (const PalRect &r : smp_rects)
+            if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) smp_sel = r.row;
         last_x = x, last_y = y;
         return false;
     }
@@ -1967,6 +2030,11 @@ bool Panel::wheel(int x, int y, int notches)
         for (const PropsHit &h : props_hits)
             if (h.what >= 0 && x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) props_sel = h.what;
         props_step(notches);
+        return true;
+    }
+    if (smp_open)   // the SAMPLES browser: the lit row a notch (not heard: a scroll)
+    {
+        smp_lit(smp_sel - notches, false);
         return true;
     }
     if (pal_open)   // the command palette: the lit row a notch (up: the one before)
@@ -2528,6 +2596,7 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
         {
             seg("FOLDER...", false, true);
             seg("EMBED", embed_on_, true);
+            seg("BROWSE", smp_open, true);
         }
         else if (r == ROW_MANUAL)   // a click opens the Cosmati manual's web page
             c.ptext(right - Canvas::ptext_w("OPENS A WEB PAGE", 2), y + 8, "OPENS A WEB PAGE", 2, T_DIM);
@@ -2920,8 +2989,14 @@ bool Panel::menu_click(int x, int y)
     }
     if (r == ROW_SAMPLES)   // FOLDER... (the right): the window's folder picker (FILE_FOLDER); EMBED: on or off
     {
-        int f_l = SEG_RIGHT - seg_w("FOLDER..."), e_r = f_l - 4, e_l = e_r - seg_w("EMBED");
-        if (x >= f_l && x < SEG_RIGHT)
+        int f_l = SEG_RIGHT - seg_w("FOLDER..."), e_r = f_l - 4, e_l = e_r - seg_w("EMBED"), b_r = e_l - 4,
+            b_l = b_r - seg_w("BROWSE");
+        if (x >= b_l && x < b_r)   // (BROWSE: the SAMPLES browser, samples 5)
+        {
+            menu_open = false;
+            samples_toggle();
+        }
+        else if (x >= f_l && x < SEG_RIGHT)
         {
             file_req = FILE_FOLDER;
             menu_open = false;
@@ -3068,7 +3143,7 @@ void Panel::scale(const uint32_t *px, uint32_t *out, int w, int h, int pct)
 
 int Panel::crisp_rects(int pct, Crisp r[2]) const
 {
-    if (pct <= 100 || pct % 100 == 0 || menu_open || pal_open || map_open || props_on || ctx_kind || drop_on || entry_on)
+    if (pct <= 100 || pct % 100 == 0 || menu_open || pal_open || smp_open || map_open || props_on || ctx_kind || drop_on || entry_on)
         return 0;
     const int k = 2 * pct / 100;   // (a screen pixel k / 2 window pixels: 125 % 1, 150 % 1.5, 175 % 1.5)
     int n = 0;
@@ -4080,6 +4155,7 @@ void Panel::pal_build()
     pal_all.push_back({b, "ACTION", PAL_TRACKREQ, TR_RENAME, 0});
     if (map_has()) pal_all.push_back({"PAGE MAP", "CTRL+M", PAL_MAP, 0, 0});
     if (native()) pal_all.push_back({"SOUND BROWSER", "CTRL+B", PAL_BROWSER, 0, 0});
+    if (native() && !menu_web) pal_all.push_back({"SAMPLE BROWSER", "CTRL+SHIFT+B", PAL_SAMPLES, 0, 0});
     pal_all.push_back({"OPEN PROJECT", "FILE", PAL_FILE, FILE_OPEN, 0});
     pal_all.push_back({"SAVE PROJECT", "FILE", PAL_FILE, FILE_SAVE, 0});
     pal_all.push_back({"SAVE MIDI CLIP", "FILE", PAL_FILE, FILE_MIDI, 0});
@@ -4142,6 +4218,7 @@ void Panel::pal_go(int row)
     case PAL_TRACKREQ: track_req = {it.a, track_now}; break;
     case PAL_MAP: map_toggle(); break;
     case PAL_BROWSER: open_browser(track_now); break;
+    case PAL_SAMPLES: samples_toggle(); break;
     case PAL_FILE:
         if (it.a == FILE_SAVE_FM1) fm1_card_open();   // (its card first: which four)
         else file_req = it.a;
@@ -4194,5 +4271,139 @@ void Panel::draw_pal(uint32_t *px)
         pal_rects.push_back({x + 6, ry, w - 12, PAL_LH, r});
     }
     const char *hint = n > PAL_ROWS ? "UP DOWN  ENTER: GO  ESC: CLOSE  (MORE: KEEP TYPING)" : "UP DOWN  ENTER: GO  ESC: CLOSE";
+    c.ptext(x + 14, y + h - 26, hint, 2, DIM);
+}
+
+// ---- the SAMPLES browser (user samples, step 5): the palette's card, the sample folder's kits and files
+void Panel::samples_toggle()
+{
+    if (smp_open)
+    {
+        smp_close();
+        return;
+    }
+    smp_open = true;
+    pal_open = drop_on = map_open = false, ctx_kind = 0;
+    smp_dir.clear(), smp_text.clear(), smp_rows.clear();
+    smp_sel = smp_top = 0, smp_heard = smp_click_row = -1;
+    smp_list();
+}
+void Panel::smp_close()
+{
+    smp_open = false;
+    smp_req = {SMP_STOP, "", track_now};
+    input.changed = true;
+}
+// the rows the window found: BACK and LOAD THE KIT first in a kit (nothing typed), then its items; the lit row kept
+// when it is still there
+void Panel::samples_show(const std::vector<SmpItem> &items, const std::string &folder)
+{
+    const std::string was = smp_sel >= 0 && smp_sel < (int)smp_rows.size() ? smp_rows[(size_t)smp_sel].path : "";
+    smp_folder_ = folder;
+    smp_rows.clear();
+    if (!smp_dir.empty() && smp_text.empty())
+    {
+        char b[40];
+        std::snprintf(b, sizeof b, "LOAD THE KIT ONTO T%d", track_now + 1);
+        smp_rows.push_back({"< BACK", "", "", SR_UP});
+        smp_rows.push_back({b, "KIT", smp_dir, SR_LOADKIT});
+    }
+    for (const SmpItem &it : items)
+    {
+        std::string l = it.label;
+        for (char &ch : l) ch = (char)std::toupper((unsigned char)ch);
+        std::string k = it.kind;
+        for (char &ch : k) ch = (char)std::toupper((unsigned char)ch);
+        smp_rows.push_back({l, k, it.path, it.kit ? SR_KIT : SR_FILE});
+    }
+    int at = 0;
+    for (int i = 0; i < (int)smp_rows.size(); i++)
+        if (!was.empty() && smp_rows[(size_t)i].path == was && smp_rows[(size_t)i].what != SR_LOADKIT) at = i;
+    smp_sel = smp_rows.empty() ? 0 : at;
+    if (smp_sel < smp_top || smp_sel >= smp_top + PAL_ROWS) smp_top = smp_sel;
+}
+// a row lit (the arrows, a click, the wheel); a file's heard when hear and it was not the last one heard
+void Panel::smp_lit(int row, bool hear)
+{
+    const int n = (int)smp_rows.size();
+    if (!n) return;
+    smp_sel = row < 0 ? 0 : row >= n ? n - 1 : row;
+    if (hear && smp_rows[(size_t)smp_sel].what == SR_FILE && smp_heard != smp_sel)
+        smp_req = {SMP_HEAR, smp_rows[(size_t)smp_sel].path, track_now}, smp_heard = smp_sel;
+    input.changed = true;
+}
+void Panel::smp_go(int row)
+{
+    if (row < 0 || row >= (int)smp_rows.size()) return;
+    const SmpRow r = smp_rows[(size_t)row];
+    input.changed = true;
+    if (r.what == SR_UP)   // (up a level: the folder's top, the kit lit)
+    {
+        smp_dir.clear(), smp_heard = -1;
+        smp_list();
+    }
+    else if (r.what == SR_KIT)
+    {
+        smp_dir = r.path, smp_text.clear(), smp_heard = -1;
+        smp_sel = smp_top = 0;
+        smp_list();
+    }
+    else if (r.what == SR_FILE)   // (the card stays: the next file)
+        smp_req = {SMP_LOAD, r.path, track_now};
+    else if (r.what == SR_LOADKIT)
+    {
+        smp_req = {SMP_LOAD, r.path, track_now};
+        smp_open = false;
+    }
+}
+// the card: SAMPLES and where (the folder's name, the kit's), the line typed, the rows (ten), the keys
+void Panel::draw_samples(uint32_t *px)
+{
+    Canvas c{px, width(), height()};
+    const uint32_t YEL = ink_hot, WORD = ink_word, DIM = ink_dim, BLACK = ink_card;
+    const int n = (int)smp_rows.size(), shown = n < PAL_ROWS ? (n ? n : 1) : PAL_ROWS;
+    if (smp_sel < smp_top) smp_top = smp_sel;
+    if (smp_sel >= smp_top + PAL_ROWS) smp_top = smp_sel - PAL_ROWS + 1;
+    const int w = PAL_W + 80, h = PAL_HEAD + shown * PAL_LH + 40, x = (width() - w) / 2, y = 60;
+    c.box(x, y, w, h, BLACK);
+    c.box(x, y, w, 2, YEL), c.box(x, y + h - 2, w, 2, YEL);
+    c.box(x, y, 2, h, YEL), c.box(x + w - 2, y, 2, h, YEL);
+    std::string where = smp_dir.empty() ? smp_folder_ : smp_dir;
+    {
+        size_t s = where.find_last_of("/\\");
+        if (s != std::string::npos && s + 1 < where.size()) where = where.substr(s + 1);
+        for (char &ch : where) ch = (char)std::toupper((unsigned char)ch);
+        if (where.size() > 30) where = where.substr(0, 30);
+    }
+    char head[64];
+    std::snprintf(head, sizeof head, "SAMPLES FOR T%d: %s", track_now + 1, where.c_str());
+    c.ptext(x + 14, y + 12, head, 2, YEL);
+    const int fx = x + 14, fy = y + 30, fw = w - 28, fh = 22;
+    c.box(fx, fy, fw, 1, DIM), c.box(fx, fy + fh - 1, fw, 1, DIM), c.box(fx, fy, 1, fh, DIM), c.box(fx + fw - 1, fy, 1, fh, DIM);
+    c.ptext(fx + 6, fy + 4, smp_text.c_str(), 2, WORD);
+    const int tx = fx + 6 + (smp_text.empty() ? -2 : Canvas::ptext_w(smp_text.c_str(), 2));
+    c.box(tx + 4, fy + 4, 2, 14, YEL);
+    if (smp_text.empty()) c.ptext(fx + 14, fy + 4, "TYPE TO FIND A SAMPLE IN THE FOLDER", 2, DIM);
+    smp_rects.clear();
+    if (!n)
+        c.ptext(x + 14, y + PAL_HEAD + 6,
+                !smp_text.empty() ? "NOTHING BY THAT NAME"
+                : smp_folder_.empty() ? "NO SAMPLE FOLDER: TESSERA > SAMPLES > FOLDER..."
+                                      : "NO WAV OR AIFF HERE: TESSERA > SAMPLES > FOLDER...", 2, DIM);
+    for (int r = smp_top; r < n && r < smp_top + PAL_ROWS; r++)
+    {
+        const SmpRow &it = smp_rows[(size_t)r];
+        const int ry = y + PAL_HEAD + (r - smp_top) * PAL_LH;
+        const bool lit = r == smp_sel;
+        if (lit) c.box(x + 6, ry, w - 12, PAL_LH - 2, YEL);
+        const int kw = it.kind.empty() ? 0 : Canvas::ptext_w(it.kind.c_str(), 2);
+        std::string l = (it.what == SR_KIT ? "> " : "") + it.label;   // (a kit: a way in)
+        while (l.size() > 4 && Canvas::ptext_w(l.c_str(), 2) > w - 48 - kw) l.pop_back();
+        c.ptext(x + 14, ry + 6, l.c_str(), 2, lit ? BLACK : WORD);
+        if (kw) c.ptext(x + w - 14 - kw, ry + 6, it.kind.c_str(), 2, lit ? BLACK : DIM);
+        smp_rects.push_back({x + 6, ry, w - 12, PAL_LH, r});
+    }
+    const char *hint = smp_dir.empty() || !smp_text.empty() ? "UP DOWN: HEAR  ENTER: LOAD / OPEN  ESC: CLOSE"
+                                                            : "UP DOWN: HEAR  ENTER: LOAD  LEFT: BACK  ESC: CLOSE";
     c.ptext(x + 14, y + h - 26, hint, 2, DIM);
 }

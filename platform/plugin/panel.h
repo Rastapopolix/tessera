@@ -532,7 +532,8 @@ class Panel
     // the browser's FIND with it (the sounds). Up / Down or the mouse light a row, Enter or a click does it; Esc, Ctrl+K
     // again or a click outside closes it
     struct PalItem { std::string label, kind; int what, a, b; };
-    enum { PAL_DICE, PAL_MUTATE, PAL_PUTBACK, PAL_TRACKREQ, PAL_MAP, PAL_BROWSER, PAL_FILE, PAL_TRACK, PAL_PAGE, PAL_FIND };
+    enum { PAL_DICE, PAL_MUTATE, PAL_PUTBACK, PAL_TRACKREQ, PAL_MAP, PAL_BROWSER, PAL_FILE, PAL_TRACK, PAL_PAGE, PAL_FIND,
+           PAL_SAMPLES };
     bool pal_open = false;
     std::string pal_text;
     int pal_sel = 0, pal_top = 0;
@@ -546,6 +547,54 @@ class Panel
     void pal_filter();
     void pal_go(int row);           // (pal_hit's row done, the palette shut)
     void draw_pal(uint32_t *px);
+    // the SAMPLES browser (user samples, step 5): a card as the palette's over the panel, the sample folder's library
+    // (samples::library: its kits, then its loose files); a kit opened shows BACK, LOAD THE KIT ONTO Tn and its files.
+    // What is typed FINDs files anywhere in the folder. A file lit by the arrows or a click is heard (an audition,
+    // SMP_HEAR); Enter or a double-click loads it (SMP_LOAD: onto the lane its name says, else KICK, as a drop) and the
+    // card stays for the next; a kit's LOAD loads the folder (a kit, by name, as a dropped folder) and shuts it. Left or
+    // Backspace (nothing typed) up a level, Right into a kit; Esc or a click outside shuts it (SMP_STOP)
+    struct SmpRow { std::string label, kind, path; int what; };
+    enum { SR_UP, SR_KIT, SR_FILE, SR_LOADKIT };
+    bool smp_open = false;
+    std::string smp_folder_, smp_dir, smp_text;   // (the library as the window said it; the kit open, "" none; FIND)
+    int smp_sel = 0, smp_top = 0, smp_heard = -1, smp_click_row = -1;
+    bool smp_list_due = false;
+    double smp_click_t = 0;
+    std::vector<SmpRow> smp_rows;
+    std::vector<PalRect> smp_rects;
+    void smp_list() { smp_list_due = true; input.changed = true; }   // (the rows asked for again)
+    void smp_go(int row);           // (a row done: up, into a kit, a file or the kit loaded)
+    void smp_lit(int row, bool hear);
+    void smp_close();
+    void draw_samples(uint32_t *px);
+  public:
+    enum { SMP_NONE, SMP_LOAD, SMP_HEAR, SMP_STOP };
+    struct SmpRequest { int what = SMP_NONE; std::string path; int track = 0; };
+    SmpRequest take_samples_request() { SmpRequest r = smp_req; smp_req = SmpRequest{}; return r; }
+    /* the listing (the panel reads no files): asked for (take_samples_list: the kit open, "" the folder's top; what is
+     * typed, "" none: false when nothing is asked), the window answers with samples_show (the GuiLink's samples_list:
+     * a kit's path, a file's whole path; label as shown; kind the right column: a kit's files, a file's lane or kit) */
+    struct SmpItem { std::string path, label, kind; bool kit = false; };
+    bool take_samples_list(std::string &dir, std::string &find)
+    {
+        if (!smp_list_due) return false;
+        smp_list_due = false, dir = smp_dir, find = smp_text;
+        return true;
+    }
+    void samples_show(const std::vector<SmpItem> &items, const std::string &folder);
+    void samples_toggle();          // (Ctrl+Shift+B, the palette's SAMPLE BROWSER, TESSERA's menu SAMPLES > BROWSE)
+    bool samples_shown() const { return smp_open; }
+    // (tests) the rows shown now as "LABEL|KIND", the lit one, the kit open
+    std::vector<std::string> samples_rows() const
+    {
+        std::vector<std::string> r;
+        if (smp_open)
+            for (const SmpRow &s : smp_rows) r.push_back(s.label + "|" + s.kind);
+        return r;
+    }
+    int samples_lit() const { return smp_open ? smp_sel : -1; }
+  private:
+    SmpRequest smp_req;
   public:
     void pal_toggle();
     bool pal_shown() const { return pal_open; }

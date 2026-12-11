@@ -108,7 +108,7 @@ reaching everything the mouse can touch. It comes in two layouts:
 | **LISTEN** and **SPLIT** | A MIDI channel whose notes steer Cosmati ([below](#a-midi-keyboard-that-steers-the-piece-listen)). |
 | **TRACK** | The selected track's COPY, PASTE ONTO, PASTE SOUND ONTO, MOVE UP and MOVE DOWN. |
 | **OUTPUTS** | Track outputs as STEREO or MONO pairs ([below](#track-outputs-and-midi-out)). |
-| **SAMPLES** | **EMBED** the drum samples' audio in the DAW project, and the sample **FOLDER...** ([Your own drum samples](#your-own-drum-samples)). |
+| **SAMPLES** | **BROWSE** the sample folder (Ctrl+Shift+B), **EMBED** the drum samples' audio in the DAW project, and the sample **FOLDER...** ([Your own drum samples](#your-own-drum-samples)). |
 | **ABOUT** | The plugin's version. |
 
 Esc or a click outside closes it. These are your settings, not the project's: Cosmati remembers the skin, ink, mode and
@@ -361,7 +361,14 @@ notes all play them. A pad with no sample (EMPTY) plays the 808's lane, so a hal
   on another computer.
 - **SAVE** also copies the samples into a folder beside the project, `MYSONG.samples`, so the two can be zipped and sent;
   OPEN looks there as well.
-- **SAMPLES** in the menu: **EMBED** (keep the audio in the DAW project, on by default) and **FOLDER...** (the sample folder).
+- **The SAMPLES browser** (**Ctrl+Shift+B**, **SAMPLES > BROWSE** in the menu, or SAMPLE BROWSER in Ctrl+K): the sample
+  folder's kits (its folders with WAV or AIFF files in them, also inside folders of folders) and then its loose files.
+  The arrows or a click on a file play it to you (over the music, quieter); **Enter** or a double-click loads it onto the
+  selected track, on the lane the right column says (its name's lane, else KICK), and the browser stays open for the next.
+  A kit opens with **Right** or Enter: **LOAD THE KIT ONTO T..** loads the whole folder as a dropped one; **Left** or
+  Backspace goes back. Type to find a sample anywhere in the folder (every word you type, in its name). Esc closes it.
+- **SAMPLES** in the menu: **BROWSE** (the browser), **EMBED** (keep the audio in the DAW project, on by default) and
+  **FOLDER...** (the sample folder).
 - **FIND MISSING...** at the end of a track's right-click menu, when its pads' files weren't found: pick a folder to look in.
 
 - **KIT FROM** (a DRUM track's SOUND sheet: hold OK on a SOUND page): **OWN**, or **T1 to T8**, another DRUM

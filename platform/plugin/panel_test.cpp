@@ -2332,6 +2332,61 @@ int main(int argc, char **argv)
                 CHECK(r.size() == 1 && r[0] == "FIND SOUNDS: QQZZ", "J6: nothing by that name: FIND only (%zu)", r.size());
                 CHECK(q.shortcut('K') && !q.pal_shown(), "J6: Ctrl+K again shuts it");
             }
+            {   // samples 5: Ctrl+Shift+B the SAMPLES browser: the rows asked of the window, kits first; a file lit is heard,
+                // Enter loads it (the card stays), a kit opens with BACK and LOAD; typing FINDs; Esc shuts it, the hearing too
+                auto type = [&](const char *t) { for (; *t; t++) q.text((uint32_t)(unsigned char)*t); };
+                std::string dir, find;
+                CHECK(q.shortcut('b') && q.samples_shown(), "S5: Ctrl+Shift+B opens the SAMPLES browser");
+                CHECK(q.take_samples_list(dir, find) && dir.empty() && find.empty(), "S5: the folder's top asked for");
+                q.samples_show({{"/lib/DUB", "DUB", "8 FILES", true}, {"/lib/808", "808", "3 FILES", true},
+                                {"/lib/kick 1.wav", "kick 1", "TO KICK", false}}, "/lib");
+                std::vector<std::string> r = q.samples_rows();
+                CHECK(r.size() == 3 && r[0] == "DUB|8 FILES" && r[2] == "KICK 1|TO KICK", "S5: kits, then files (%zu)", r.size());
+                frames(1);
+                if (!out.empty()) ppm(out + "/41_samples.ppm", px);
+                q.key(Panel::KEY_DOWN, true), q.key(Panel::KEY_DOWN, false);
+                q.key(Panel::KEY_DOWN, true), q.key(Panel::KEY_DOWN, false);
+                Panel::SmpRequest h = q.take_samples_request();
+                CHECK(q.samples_lit() == 2 && h.what == Panel::SMP_HEAR && h.path == "/lib/kick 1.wav",
+                      "S5: Down to a file: heard (%d %d)", q.samples_lit(), h.what);
+                q.key(Panel::KEY_UP, true), q.key(Panel::KEY_UP, false);
+                CHECK(q.take_samples_request().what == Panel::SMP_NONE, "S5: a kit lit: nothing heard");
+                q.key(Panel::KEY_DOWN, true), q.key(Panel::KEY_DOWN, false);
+                q.take_samples_request();
+                CHECK(q.key(0x1C, true) && q.samples_shown(), "S5: Enter on a file: the card stays");
+                h = q.take_samples_request();
+                CHECK(h.what == Panel::SMP_LOAD && h.path == "/lib/kick 1.wav", "S5: Enter loads the file (%d)", h.what);
+                q.key(Panel::KEY_UP, true), q.key(Panel::KEY_UP, false);
+                q.key(Panel::KEY_UP, true), q.key(Panel::KEY_UP, false);
+                q.key(Panel::KEY_RIGHT, true), q.key(Panel::KEY_RIGHT, false);
+                CHECK(q.take_samples_list(dir, find) && dir == "/lib/DUB", "S5: Right opens the kit (%s)", dir.c_str());
+                q.samples_show({{"/lib/DUB/KICK.WAV", "KICK", "TO KICK", false}, {"/lib/DUB/SD.WAV", "SD", "TO SNARE", false}}, "/lib");
+                r = q.samples_rows();
+                CHECK(r.size() == 4 && r[0] == "< BACK|" && r[1].rfind("LOAD THE KIT ONTO T", 0) == 0 && r[3] == "SD|TO SNARE",
+                      "S5: in a kit: BACK, LOAD, its files (%zu)", r.size());
+                frames(1);
+                if (!out.empty()) ppm(out + "/41b_samples_kit.ppm", px);
+                q.key(Panel::KEY_DOWN, true), q.key(Panel::KEY_DOWN, false);
+                CHECK(q.samples_lit() == 1 && q.key(0x1C, true) && !q.samples_shown(), "S5: LOAD THE KIT shuts the card");
+                h = q.take_samples_request();
+                CHECK(h.what == Panel::SMP_LOAD && h.path == "/lib/DUB", "S5: the kit loaded as a folder (%s)", h.path.c_str());
+                q.shortcut('b');
+                q.take_samples_list(dir, find);
+                type("snare");
+                CHECK(q.take_samples_list(dir, find) && find == "SNARE", "S5: typed: FIND asked (%s)", find.c_str());
+                q.samples_show({{"/lib/DUB/SD.WAV", "snare 2", "DUB", false}}, "/lib");
+                r = q.samples_rows();
+                CHECK(r.size() == 1 && r[0] == "SNARE 2|DUB", "S5: FIND's rows: no BACK, the kit on the right (%zu)", r.size());
+                q.text(TESS_TEXT_CANCEL);
+                CHECK(!q.samples_shown() && q.take_samples_request().what == Panel::SMP_STOP, "S5: Esc shuts it, the hearing stops");
+                q.shortcut('b');
+                q.take_samples_list(dir, find);
+                q.samples_show({}, "");
+                frames(1);
+                if (!out.empty()) ppm(out + "/41c_samples_none.ppm", px);
+                CHECK(q.samples_rows().empty() && q.shortcut('b') && !q.samples_shown(), "S5: no folder: none; Ctrl+Shift+B again shuts it");
+                q.take_samples_request();
+            }
             {   // the map's keys (G11 x G12): the first arrow lights the shown page, Up the one above it, Enter goes there
                 const int was = v.map_at;
                 CHECK(q.shortcut('M') && q.map_shown(), "Ctrl+M: the map again");

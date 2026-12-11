@@ -519,4 +519,109 @@ int save_kit(const std::vector<KitFile> &files, const std::string &dir, const st
     }
     return n;
 }
+
+// ---- samples 5: the SAMPLES browser's library
+namespace
+{
+bool name_less(const samples::Entry &a, const samples::Entry &b)
+{
+    std::string x = lower(a.name), y = lower(b.name);
+    return x != y ? x < y : a.path < b.path;
+}
+// the audio files in dir itself (not its folders')
+int audio_in(const fs::path &dir)
+{
+    std::error_code ec;
+    int n = 0;
+    for (auto it = fs::directory_iterator(dir, fs::directory_options::skip_permission_denied, ec);
+         !ec && it != fs::directory_iterator(); it.increment(ec))
+        if (it->is_regular_file(ec) && is_audio(it->path().u8string())) n++;
+    return n;
+}
+std::string rel_name(const fs::path &p, const fs::path &root)
+{
+    std::error_code ec;
+    fs::path r = fs::relative(p, root, ec);
+    return ec || r.empty() ? p.filename().u8string() : r.generic_u8string();
+}
+}
+
+std::string kit_of(const std::string &file, const std::string &folder)
+{
+    const fs::path dir = fs::u8path(file).parent_path();
+    std::error_code ec;
+    if (folder.empty() || fs::equivalent(dir, fs::u8path(folder), ec)) return "";
+    fs::path r = fs::relative(dir, fs::u8path(folder), ec);
+    const std::string s = ec || r.empty() ? dir.filename().u8string() : r.generic_u8string();
+    return s.rfind("..", 0) == 0 ? dir.filename().u8string() : s;   // (outside the folder: its own name)
+}
+
+std::vector<samples::Entry> library(const std::string &folder)
+{
+    std::vector<samples::Entry> kits, files;
+    std::error_code ec;
+    const fs::path root = fs::u8path(folder);
+    if (folder.empty() || !fs::is_directory(root, ec)) return {};
+    for (auto it = fs::directory_iterator(root, fs::directory_options::skip_permission_denied, ec);
+         !ec && it != fs::directory_iterator(); it.increment(ec))
+        if (it->is_regular_file(ec) && is_audio(it->path().u8string()) && files.size() < MAX_LIST)
+            files.push_back({it->path().u8string(), stem(it->path().u8string()), false, 0});
+    for (auto it = fs::recursive_directory_iterator(root, fs::directory_options::skip_permission_denied, ec);
+         !ec && it != fs::recursive_directory_iterator() && kits.size() < MAX_LIST; it.increment(ec))
+    {
+        if (it.depth() >= MAX_DEPTH - 1) it.disable_recursion_pending();
+        if (!it->is_directory(ec)) continue;
+        const std::string nm = it->path().filename().u8string();
+        if (!nm.empty() && nm[0] == '.') { it.disable_recursion_pending(); continue; }   // (hidden folders: none)
+        const int n = audio_in(it->path());
+        if (n) kits.push_back({it->path().u8string(), rel_name(it->path(), root), true, n});
+    }
+    std::sort(kits.begin(), kits.end(), name_less);
+    std::sort(files.begin(), files.end(), name_less);
+    kits.insert(kits.end(), files.begin(), files.end());
+    return kits;
+}
+
+std::vector<samples::Entry> kit_files(const std::string &dir)
+{
+    std::vector<samples::Entry> out;
+    for (const std::string &f : expand({dir}))
+        if (out.size() < MAX_LIST) out.push_back({f, stem(f), false, 0});
+    return out;
+}
+
+std::vector<samples::Entry> find_files(const std::string &folder, const std::string &text, size_t max)
+{
+    std::vector<std::string> words;
+    {
+        std::string w;
+        for (char c : lower(text) + " ")
+            if (c == ' ') { if (!w.empty()) words.push_back(w), w.clear(); }
+            else w += c;
+    }
+    std::vector<samples::Entry> out;
+    std::error_code ec;
+    const fs::path root = fs::u8path(folder);
+    if (folder.empty() || words.empty() || !fs::is_directory(root, ec)) return out;
+    size_t seen = 0;   // (at most so many files looked at, as find's)
+    for (auto it = fs::recursive_directory_iterator(root, fs::directory_options::skip_permission_denied, ec);
+         !ec && it != fs::recursive_directory_iterator() && seen < 50000; it.increment(ec), seen++)
+    {
+        if (it->is_directory(ec))
+        {
+            const std::string nm = it->path().filename().u8string();
+            if ((!nm.empty() && nm[0] == '.') || it.depth() >= MAX_DEPTH - 1) it.disable_recursion_pending();
+            continue;
+        }
+        const std::string p = it->path().u8string();
+        if (!is_audio(p)) continue;
+        const std::string s = lower(stem(p));
+        bool ok = true;
+        for (const std::string &w : words) ok = ok && s.find(w) != std::string::npos;
+        if (ok) out.push_back({p, stem(p), false, 0});
+    }
+    std::sort(out.begin(), out.end(), name_less);
+    if (out.size() > max) out.resize(max);
+    return out;
+}
 }

@@ -32,6 +32,7 @@ Top row, the notes: HOME, SCALE, GEN, SHAPE, PIECE. Bottom row, the sound: SOUND
 | Sideways scroll | Previous / next page, stopping at the ends |
 | **Ctrl+M** | The page map: click any page |
 | **Ctrl+B** | The sound browser (the selected track); a track's right-click: SOUNDS... |
+| **Ctrl+Shift+B** | The SAMPLES browser: the sample folder's kits and files, heard with the arrows, Enter loads |
 | **Shift+Left / Right** | Previous / next section |
 | **Up / Down** | Rows of a list (else SELECT) |
 | **Shift+Up / Down** | Previous / next track |
