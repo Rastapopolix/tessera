@@ -216,12 +216,22 @@ static const help_t HELP_PAGE[HP_ALL] = {
                             "it in MODS from the source STAGES."),
 #endif
 #if TESS_BREATH
+#if TESSERA_MIDI_ONLY
+    H_(HP_BREATH, "BREATH", "A mod source that breathes: each breath LEN 4 to 64 bars long, give or take a quarter, "
+                            "rising over IN percent of it and falling slower over the rest, now and then held at the "
+                            "top (HOLD: how often). No two breaths alike, the same each time the piece plays. DEPTH: "
+                            "FIXED, ENERGY (deeper as the piece builds) or PIECE (quiet at its start and end). Route it "
+                            "in MODS from the source BREATH, to a track's level and filter, for a bed that ebbs and "
+                            "flows. OCT+ held: MAKE BED, the mods written for you: Bed (a track), Amount, Style "
+                            "AMBIENT or DUB."),
+#else
     H_(HP_BREATH, "BREATH", "A mod source that breathes: each breath LEN 4 to 64 bars long, give or take a quarter, "
                             "rising over IN percent of it and falling slower over the rest, now and then held at the "
                             "top (HOLD: how often). No two breaths alike, the same each time the piece plays. DEPTH: "
                             "FIXED, ENERGY (deeper as the piece builds) or PIECE (quiet at its start and end). Route it "
                             "in MODS from the source BREATH, to a track's level and filter, for a bed that ebbs and "
                             "flows."),
+#endif
 #endif
 #if TESSERA_MIDI_ONLY
     H_(HP_TM_KNOB, "HOME KNOB", "What this knob plays on HOME, for the selected track (saved with the project): CC 1 "

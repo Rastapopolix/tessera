@@ -27,6 +27,79 @@ static uint32_t put_frame(uint8_t *f, uint32_t slot, const char *name, uint32_t 
 }
 /* the roles (TPL2): sent after the parameters, back from GET, checked against n, none from an older editor; a TPL1
  * record from older firmware read as TPL2 with no roles; tpl_role on a track */
+#if TESS_BREATH
+/* MAKE BED (tpl.c bed_put): the mods onto a track's gear, rewritten not piled up, DUB's KICK pump, read back, moved to a
+ * track with a template (its CUTOFF and SEND; LEVEL none: CC 7), a user's own mod left alone, OFF, no free mod */
+static uint32_t bed_count(uint32_t tr, uint32_t *lvl, uint32_t *cut, uint32_t *snd)
+{
+    uint32_t i, n = 0;
+    *lvl = *cut = *snd = CORD_MAX;
+    bed_aim(tr);
+    for (i = 0; i < CORD_LIVE; i++)
+        if (bed_mine(i, tr)) {
+            n++;
+            if (cord_cc_n14(i) == bed_to.n[BED_LVL]) *lvl = i;
+            else if (cord_cc_n14(i) == bed_to.n[BED_CUT]) *cut = i;
+            else *snd = i;
+        }
+    return n;
+}
+static int bed_tests(void)
+{
+    uint32_t l, c, sd, i, n;
+    int bad = 0, ok;
+    const cord_t *p;
+    cord_clear();
+    tessera.bre_len = 0;
+    bed_tr = 1, bed_amt = 50, bed_dub = 0;
+    n = bed_put(0);
+    ok = n == 2u && bed_count(0, &l, &c, &sd) == 2u && l < CORD_MAX && c < CORD_MAX && sd == CORD_MAX;
+    p = ok ? cord_get(l) : 0;
+    ok = ok && p->src == CS_BREATH && p->dst == CD_CC && p->amount == 50 && p->offset == 50 && cord_cc_n14(l) == 7u &&
+         cord_cc_n14(c) == 74u && cord_get(c)->amount == 25 && cord_get(c)->offset == 38 && tessera.bre_len == 3u;
+    bad += check("bed: T1, no template: BREATH onto CC 7 (50..100 %) and CC 74 (38..63 %), no send; LEN to 16 bars", ok);
+    bed_amt = 80;
+    n = bed_put(1);
+    ok = n == 2u && bed_count(0, &l, &c, &sd) == 2u && cord_get(l)->amount == 80 && cord_get(l)->offset == 20;
+    bad += check("bed: Amount 80: written again, not piled up (two mods, CC 7 from 20 %)", ok);
+    bed_dub = 1;
+    n = bed_put(1);
+    ok = n == 2u && bed_count(0, &l, &c, &sd) == 2u && cord_get(l)->src == CS_KICK && cord_get(l)->amount == -40 &&
+         cord_get(l)->offset == 100 && cord_get(c)->amount == 60;
+    bad += check("bed: DUB: KICK ducks CC 7 by 40 %, BREATH on CC 74 by 60 %", ok);
+    bed_tr = 0, bed_dub = 0;
+    bed_read();
+    bad += check("bed: read back from the mods: T1, DUB", bed_tr == 1u && bed_dub == 1u);
+    {                                                   /* (a user's own BREATH mod onto track 3's CC 20) */
+        cord_t u = {0};
+        u.src = CS_BREATH, u.dst = CD_CC, u.dst_trk = 2, u.amount = 30;
+        for (i = 0; cord_get(i)->src || cord_get(i)->dst; i++) {}
+        (void)cord_set(i, &u);
+        cord_cc_set(i, 20u);
+    }
+    bed_dub = 0, bed_amt = 40, bed_tr = 3;
+    n = bed_put(1);
+    ok = n == 3u && bed_count(0, &l, &c, &sd) == 0u && bed_count(2, &l, &c, &sd) == 3u && cord_cc_n14(l) == 7u &&
+         cord_cc_n14(c) == 14u && cord_cc_n14(sd) == 16u && cord_get(sd)->amount == 10;
+    bad += check("bed: moved to T3 (SHRUTHI): T1's gone; LEVEL CC 7, its CUTOFF CC 14, its SEND CC 16 (0..10 %)", ok);
+    bed_tr = 0;
+    n = bed_put(3);
+    for (ok = 1, i = 0, l = 0; i < CORD_LIVE; i++)
+        if (cord_get(i)->src) l++, ok &= cord_get(i)->dst_trk == 2 && cord_cc_n14(i) == 20u;
+    bad += check("bed: OFF: its mods gone, the user's own BREATH mod onto CC 20 kept", !n && l == 1u && ok);
+    {                                                   /* (every mod in use: the bed writes nothing) */
+        cord_t u = {0};
+        u.src = CS_LFO, u.dst = CD_CC, u.amount = 10;
+        for (i = 0; i < CORD_LIVE; i++)
+            if (!cord_get(i)->src) (void)cord_set(i, &u);
+        bed_tr = 2;
+        bad += check("bed: no free mod: none written", bed_put(0) == 0u);
+        bed_tr = 0;
+    }
+    cord_clear();
+    return bad;
+}
+#endif
 static int role_tests(uint8_t *f)
 {
     uint8_t q[2], raw[sizeof(tpl_rec_t)];
@@ -76,6 +149,9 @@ static int role_tests(uint8_t *f)
         bad += check("roles: HOME's knobs: HOME1 the SEND (CC 16), 2 the RESO, 3 none (73), 4 HOME4; a knob set keeps "
                      "its own; a track with none: 74 .. 72", ok);
     }
+#if TESS_BREATH
+    bad += bed_tests();
+#endif
     tpl_track_set(2, 0);
     /* an older record: TPL1, 354 B a template: read as TPL2 with no roles, every slot in its place */
     memset(raw, 0xEE, sizeof raw);

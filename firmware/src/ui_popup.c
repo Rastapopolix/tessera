@@ -432,7 +432,7 @@ static void sr_tracks(const char *lb, uint32_t x)        /* "Sound T1" .. "Sound
 #if TESS_GENRE
 /* the genre tools' sheet rows that are no parameter (no ids left): GROOVE's AMOUNT (TEMPO), HAT ROLLS (an ATLAS track's
  * GEN), the MIDI ECHO's CC, its value, its change a repeat and LOUD (ECHO); saved in TSP_GENRE2 */
-enum { SR_GAMT = 0xFF00u, SR_HROLL, SR_ECC, SR_EOPEN, SR_ESTEP, SR_ELOUD, SR_GWAGE };   /* (SR_GWAGE: GROW's AGE, in its
+enum { SR_GAMT = 0xFF00u, SR_HROLL, SR_ECC, SR_EOPEN, SR_ESTEP, SR_ELOUD, SR_GWAGE, SR_BED, SR_BAMT, SR_BSTY };   /* (SR_GWAGE: GROW's AGE, in its
                                                          * record's bytes: tessera.c tess_put_cells) */
 #if TESS_GENRE2
 static const char *const SR_HR_N[TESS_HR_LEVELS] = {"OFF", "SOME", "MORE", "LOTS"};
@@ -455,6 +455,14 @@ static int sr_x_v(char *b, uint32_t k)                  /* 1: row k is one of th
     case SR_EOPEN: v = tessera.ecc_open[tr]; break;
     case SR_ESTEP: v = tessera.ecc_step[tr]; break;
     case SR_ELOUD: str_cpy(b, tessera.e_loud[tr] ? "LOUD" : "ALL", 12); return 1;
+#endif
+#if TESS_BREATH && TESSERA_MIDI_ONLY
+    case SR_BED:                                        /* (MODS > BREATH's MAKE BED: tpl.c bed_put) */
+        if (!bed_tr) { str_cpy(b, "OFF", 12); return 1; }
+        b[0] = 'T', b[1] = (char)('0' + bed_tr), b[2] = 0;
+        return 1;
+    case SR_BAMT: fmt_int(b, bed_amt); str_cpy(b + str_len(b), "%", 2); return 1;
+    case SR_BSTY: str_cpy(b, bed_dub ? "DUB" : "AMBIENT", 12); return 1;
 #endif
 #if TESS_GROW
     case SR_GWAGE: {                                    /* OFF, or "EVERY 2": a generation more each 2 times through */
@@ -487,6 +495,25 @@ static int sr_x_turn(uint32_t k, int32_t s)            /* 1: row k is one of the
     case SR_EOPEN: tessera.ecc_open[tr] = (uint8_t)clamp((int32_t)tessera.ecc_open[tr] + s, 0, 127); return 1;
     case SR_ESTEP: tessera.ecc_step[tr] = (int8_t)clamp((int32_t)tessera.ecc_step[tr] + d, -32, 32); return 1;
     case SR_ELOUD: tessera.e_loud[tr] ^= 1u; return 1;
+#endif
+#if TESS_BREATH && TESSERA_MIDI_ONLY
+    case SR_BED: case SR_BAMT: case SR_BSTY: {          /* (each turn writes the bed again: its mods, as now) */
+        uint32_t was = bed_tr, n;
+        char m[24];
+        if (sr.pid[k] == SR_BED) bed_tr = (uint8_t)clamp((int32_t)bed_tr + d, 0, TESSERA_TRACKS);
+        else if (sr.pid[k] == SR_BAMT) bed_amt = (uint8_t)clamp((int32_t)bed_amt + s, 0, 100);
+        else bed_dub ^= 1u;
+        n = bed_put(was);
+        if (!bed_tr) str_cpy(m, "NO BED", sizeof m);
+        else if (!n) str_cpy(m, "NO FREE MOD", sizeof m);
+        else {
+            str_cpy(m, "BED: ", sizeof m);
+            fmt_int(m + 5, (int32_t)n);
+            str_cpy(m + str_len(m), n == 1u ? " MOD" : " MODS", sizeof m - str_len(m));
+        }
+        ui_message(m);
+        return 1;
+    }
 #endif
 #if TESS_GROW
     case SR_GWAGE:                                      /* (a new AGE: from GEN again, the grown generations gone) */
@@ -866,6 +893,10 @@ static uint32_t page_sheet(void)
         return 3;                                       /* (GEN: only STEP and ARP's pattern page; a generator's is PATTERN) */
     if (cur_page()->graph == GR_STEPS)
         return gen_sheet_rows() ? 6u : 0u;              /* (a generator's GEN: its layer's fourth setting, CHORD's three, ANSWER's three) */
+#if TESS_BREATH && TESSERA_MIDI_ONLY
+    if (cur_page()->graph == GR_BREATH)
+        return 18;                                      /* (BREATH: MAKE BED, tpl.c) */
+#endif
 #if TESS_GENRE2 && defined(G_GROOVE)
     if (cur_page()->scope == SC_GLOBAL && cur_page()->id[3] == G_GROOVE)
         return 16;                                      /* (TEMPO: GROOVE's AMOUNT; ECHO CC and LOUD have no sheet in
@@ -1001,6 +1032,16 @@ static void page_sheet_open(void)
         sr.n = 0;
         sr_add("Groove amount", SR_GAMT, 0);
         sheet_open("Tempo", "groove", SHEET_SR, sr.n);
+        break;
+#endif
+#if TESS_BREATH && TESSERA_MIDI_ONLY
+    case 18:                                            /* (BREATH: MAKE BED; Bed and Style read back from the mods) */
+        bed_read();
+        sr.n = 0;
+        sr_add("Bed", SR_BED, 0);
+        sr_add("Amount", SR_BAMT, 0);
+        sr_add("Style", SR_BSTY, 0);
+        sheet_open("Breath", "make bed", SHEET_SR, sr.n);
         break;
 #endif
     default:
