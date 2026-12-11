@@ -156,14 +156,31 @@ def raw():
     return bytes(out)
 
 
+def grids():
+    """Grids' own map (gen_grids.h GEN_GRIDS_NODE, 25 x 96 bytes): packed with the banks, Tessera MIDI keeps no other copy"""
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "firmware", "src", "gen_grids.h")
+    with open(src) as f:
+        text = f.read()
+    body = re.sub(r"/\*.*?\*/", "", text[text.index("GEN_GRIDS_NODE[25]"):], flags=re.S)
+    body = body[body.index("{"):]
+    vals = bytes(int(v) for v in re.findall(r"\b\d+\b", body))
+    assert len(vals) == 25 * 96, "gen_grids.h: GEN_GRIDS_NODE is not 25 x 96"
+    return vals
+
+
+def packed_raw():
+    """what the packed copy unpacks to: the banks, then Grids' own map"""
+    return raw() + grids()
+
+
 def packed_header(data):
     rows = ["/* SPDX-License-Identifier: GPL-3.0-only",
             " * Copyright (C) 2026 Theo Dainis */",
             "/* ATLAS's genre banks packed for Tessera MIDI's flash (gen.c unpacks them once into RAM), made by",
-            " * tools/gen_atlas_banks.py: edit that, not this. GEN_ATLAS_BANK's bytes (gen_atlas_banks.h) as raw LZMA1, as",
+            " * tools/gen_atlas_banks.py: edit that, not this. GEN_ATLAS_BANK's bytes (gen_atlas_banks.h) and then Grids' own map (gen_grids.h GEN_GRIDS_NODE) as raw LZMA1, as",
             " * boot_lzma.h decodes it (lc 1, lp 1, pb 1, the end marker) */",
             "#ifndef GEN_ATLAS_PACKED_H", "#define GEN_ATLAS_PACKED_H", "",
-            f"#define GEN_ATLAS_RAW {len(raw())}u",
+            f"#define GEN_ATLAS_RAW {len(packed_raw())}u",
             f"static const uint8_t GEN_ATLAS_PACKED[{len(data)}] = {{"]
     for i in range(0, len(data), 24):
         rows.append("    " + ",".join(str(b) for b in data[i:i + 24]) + ",")
@@ -213,20 +230,20 @@ def main():
                 sys.exit("gen_atlas_banks.h is not tools/gen_atlas_banks.py's: run it")
         with open(ppath) as f:
             try:
-                same = lzma.decompress(packed_bytes(f.read()), format=lzma.FORMAT_RAW, filters=FILTERS) == raw()
+                same = lzma.decompress(packed_bytes(f.read()), format=lzma.FORMAT_RAW, filters=FILTERS) == packed_raw()
             except lzma.LZMAError:
                 same = False
             if not same:
                 sys.exit("gen_atlas_packed.h does not unpack to tools/gen_atlas_banks.py's banks: run it")
         return
-    data = lzma.compress(raw(), format=lzma.FORMAT_RAW, filters=FILTERS)
-    if lzma.decompress(data, format=lzma.FORMAT_RAW, filters=FILTERS) != raw():
+    data = lzma.compress(packed_raw(), format=lzma.FORMAT_RAW, filters=FILTERS)
+    if lzma.decompress(data, format=lzma.FORMAT_RAW, filters=FILTERS) != packed_raw():
         sys.exit("gen_atlas_banks: the packed banks' round trip failed")
     with open(path, "w") as f:
         f.write(text)
     with open(ppath, "w") as f:
         f.write(packed_header(data))
-    print(f"gen_atlas_banks: {len(BANKS)} banks, {len(raw())} B -> {os.path.normpath(path)}; packed {len(data)} B -> "
+    print(f"gen_atlas_banks: {len(BANKS)} banks + Grids, {len(packed_raw())} B -> {os.path.normpath(path)}; packed {len(data)} B -> "
           f"{os.path.normpath(ppath)}")
 
 
