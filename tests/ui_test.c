@@ -4642,8 +4642,9 @@ static int test_product_ux(void)
         const uint32_t r0 = (uint32_t)TESSERA_MIDI_ONLY + (TESSERA_TRACKS > 4 ? 1u : 0u);
         for (i = 0; i < 3u + r0; i++) turn(EN_K1, 1);   /* (a row a detent) */
         turn(EN_K2, 1);
-        ok &= pop.on == POP_SHEET && pop.n == 4u + r0 && str_eq(pop.rows[3u + r0].label, "Order T4") &&
-              tessera.et_order[3] == 1u;
+        const uint32_t rl = TESS_ET_REL ? 4u : 0u;     /* (after them, an 8-track build's Relate T1..T4) */
+        ok &= pop.on == POP_SHEET && pop.n == 4u + r0 + rl && str_eq(pop.rows[3u + r0].label, "Order T4") &&
+              (!rl || str_eq(pop.rows[4u + r0].label, "Relate T1")) && tessera.et_order[3] == 1u;
     }
     pop_close();
     frame();

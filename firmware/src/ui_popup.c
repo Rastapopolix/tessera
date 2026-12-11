@@ -432,7 +432,7 @@ static void sr_tracks(const char *lb, uint32_t x)        /* "Sound T1" .. "Sound
 #if TESS_GENRE
 /* the genre tools' sheet rows that are no parameter (no ids left): GROOVE's AMOUNT (TEMPO), HAT ROLLS (an ATLAS track's
  * GEN), the MIDI ECHO's CC, its value, its change a repeat and LOUD (ECHO); saved in TSP_GENRE2 */
-enum { SR_GAMT = 0xFF00u, SR_HROLL, SR_ECC, SR_EOPEN, SR_ESTEP, SR_ELOUD, SR_GWAGE, SR_BED, SR_BAMT, SR_BSTY, SR_REFR };   /* (SR_GWAGE: GROW's AGE, in its
+enum { SR_GAMT = 0xFF00u, SR_HROLL, SR_ECC, SR_EOPEN, SR_ESTEP, SR_ELOUD, SR_GWAGE, SR_BED, SR_BAMT, SR_BSTY, SR_REFR, SR_EREL };   /* (SR_GWAGE: GROW's AGE, in its
                                                          * record's bytes: tessera.c tess_put_cells) */
 #if TESS_GENRE2
 static const char *const SR_HR_N[TESS_HR_LEVELS] = {"OFF", "SOME", "MORE", "LOTS"};
@@ -469,6 +469,15 @@ static int sr_x_v(char *b, uint32_t k)                  /* 1: row k is one of th
         if (!r) { str_cpy(b, "OFF", 12); return 1; }
         fmt_int(b, BARS[r]);
         str_cpy(b + str_len(b), r == 1u ? " BAR" : " BARS", 12 - str_len(b));
+        return 1;
+    }
+#endif
+#if TESS_ET_REL
+    case SR_EREL: {                                     /* OFF, "SWAP T3", "WITH T3" (entries.c et_rel) */
+        uint32_t r = tessera.et_rel[tr];
+        if (!r || r >= TESS_ER_N) { str_cpy(b, "OFF", 12); return 1; }
+        str_cpy(b, r <= TESSERA_TRACKS ? "SWAP T1" : "WITH T1", 12);
+        b[6] = (char)('1' + (r - 1u) % TESSERA_TRACKS);
         return 1;
     }
 #endif
@@ -521,6 +530,15 @@ static int sr_x_turn(uint32_t k, int32_t s)            /* 1: row k is one of the
             str_cpy(m + str_len(m), n == 1u ? " MOD" : " MODS", sizeof m - str_len(m));
         }
         ui_message(m);
+        return 1;
+    }
+#endif
+#if TESS_ET_REL
+    case SR_EREL: {                                     /* (a track's own number passed over) */
+        int32_t r = clamp((int32_t)tessera.et_rel[tr] + d, 0, (int32_t)TESS_ER_N - 1);
+        if (r && (uint32_t)(r - 1) % TESSERA_TRACKS == tr) r = clamp(r + d, 0, (int32_t)TESS_ER_N - 1);
+        if (r && (uint32_t)(r - 1) % TESSERA_TRACKS == tr) r -= d;   /* (at an end: back) */
+        tessera.et_rel[tr] = (uint8_t)r;
         return 1;
     }
 #endif
@@ -988,7 +1006,14 @@ static void page_sheet_open(void)
         sr_add("Throw", PID_TESS(TX_ET_THROW), 0);     /* (a cut exit's last step to the echo: entries.c) */
 #endif
         sr_tracks("Order T1", TX_ET_ORDER);
-        sheet_open("Entries", TESSERA_MIDI_ONLY ? "fade CC, throw, order" : TESSERA_TRACKS > 4 ? "throw, order" : "order",
+#if TESS_ET_REL
+        for (uint32_t k = UI_BASE; k < UI_BASE + UI_NT; k++) {   /* (each track's RELATE, the bank's: SWAP or WITH
+                                                         * another) */
+            sr_add("Relate T1", SR_EREL, k);
+            sr.lb[sr.n - 1u][8] = (char)('1' + k);
+        }
+#endif
+        sheet_open("Entries", TESSERA_MIDI_ONLY ? "fade, throw, relate" : TESSERA_TRACKS > 4 ? "throw, relate" : "order",
                    SHEET_SR, sr.n);
         break;
     case 9:
