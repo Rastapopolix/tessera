@@ -298,6 +298,10 @@ the steps, what you expected and what happened).
 - GROW's sheet (OCT+ held on GEN): **Age**. OFF by default; EVERY 1, 2, 4 or 8: after that many times through, the plant grows a generation (up to 5, then a seedling at GEN again), so it starts as a short motif and becomes its own longer, branching phrase over the minutes. GEN shows the growth (2>4). PLAY starts it from GEN again.
 - Projects: tm23 does not open a project with a GROW track whose Age is on; earlier builds play that track as TURING.
 
+## Editor: an EP-40 Riddim template
+- The editor's device library (Projects > Device templates) has the **EP-40 Riddim**: its drum pads are group A's twelve, so on a drum track (FX > PROGRAM, DEVICE) the kick, snare, clap and hats land on the pads General MIDI's notes do (kick on ".", snare on "enter", clap on "1", closed hat on "4", tom on "7", open hat on "8", rim on "0"), the bell on "2", and X1 to X4 on "3", "5", "6" and "9". Groups B to D stay free for pitched sounds, such as a supertone given its own MIDI channel in the EP-40's sound edit, on a track of their own. Its controls: vibrato (CC 1), FX knobs X and Y (CC 12, 13), sustain (CC 64).
+- For a drum track, use it rather than the EP-133 template, whose four pads are groups A to D and put the snare, clap and closed hat on groups B to D.
+
 ## Good to know
 - No hub needed for one device with its own power (batteries or its own supply): with USB HOST on, a USB-C to USB-C cable straight from the FM-1 works. Tried with an EP-40 and with a second FM-1 running another firmware as a USB MIDI device. A device powered by its USB port, or more than one device, still needs a powered hub.
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.

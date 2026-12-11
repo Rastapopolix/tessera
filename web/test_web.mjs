@@ -192,6 +192,10 @@ async function editorTessMidi() {
   const rytm = lib.devices.find((d) => d.d === "Analog Rytm MKII"), dr = E.tplFromDevice(rytm);
   ok(lib.license.includes("CC BY-SA 4.0") && dr.name === "ANLGRYTM" && dr.pads.length === 12 && dr.pads[0].ch === 1 && dr.params.length > 40 && !dr.params.some((p) => p.on),
      "templates: the library (CC BY-SA 4.0): Analog Rytm MKII, its 12 drum sounds into the pads, nothing ticked");
+  const ep40 = E.tplFromDevice(lib.devices.find((d) => d.d === "EP-40 Riddim"));
+  ok(ep40.pads.length === 12 && ep40.pads.every((p) => p.ch === 0 && p.note >= 36 && p.note <= 47) && new Set(ep40.pads.map((p) => p.note)).size === 12 &&
+     js(ep40.pads.slice(0, 8).map((p) => p.note)) === js([36, 38, 39, 42, 46, 45, 37, 40]),
+     "templates: the EP-40 Riddim (added by Tessera): its 12 pads all in group A, the lanes on GM's pads, the bell off group B");
   const csv = E.tplFromFile("x.csv", "manufacturer,device,section,parameter_name,cc_msb,cc_lsb,nrpn_msb,nrpn_lsb\nAcme,Box 1,F,\"Filter: Cutoff, hi\",74,,,\nAcme,Box 1,F,Res,,,1,2\n");
   ok(csv.name === "BOX 1" && csv.params.length === 2 && csv.params[0].num === 74 && csv.params[1].type === 2 && csv.params[1].num === 130,
      "templates: a midi.guide CSV file (quoted commas, an NRPN)");

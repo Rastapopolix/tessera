@@ -23,7 +23,26 @@ from pathlib import Path
 
 LICENSE = "CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/"
 SOURCE = "midi.guide by Pencil Research and contributors, https://midi.guide (github.com/pencilresearch/midi)"
-CHANGES = "Converted to JSON by Tessera's tools/gen_midi_guide.py: names and MIDI numbers only."
+CHANGES = ("Converted to JSON by Tessera's tools/gen_midi_guide.py: names and MIDI numbers only. Devices midi.guide "
+           "lacks added by Tessera from their makers' manuals: Teenage Engineering EP-40 Riddim.")
+
+# Devices midi.guide lacks, from their makers' manuals (a midi.guide entry of the same maker and name wins). The
+# drum sounds go into a drum track's lanes in order: BD SD CP CH OH TM RS CB, then X1..X4 (firmware/src/tpl.c).
+# EP-40 Riddim (teenage.engineering/guides/ep-40, 14.2 midi note map, 14.3 cc map): group A's twelve pads are notes
+# 36..47 (36 ".", 37 "0", 38 "enter", 39..47 "1".."9"), groups B..D 48..83, on the unit's channel; a pad with a MIDI
+# channel of its own (sound edit) plays chromatically on it. All twelve drum sounds stay in group A, on the pads
+# General MIDI's notes land on (kick 36, snare 38, clap 39, closed hat 42, open hat 46, tom 45, rim 37), the bell on
+# "2" (GM's 56 would be group B), so B..D keep their own channels for pitched sounds. (midi.guide's EP-133 entry
+# lists the four groups as four sounds, which put a drum track's snare, clap and hat on groups B..D.)
+EXTRAS = [
+    {"m": "Teenage Engineering", "d": "EP-40 Riddim",
+     "p": [["Bank select", 0, 32, -1], ["Vibrato", 1, -1, -1], ["FX knob X", 12, -1, -1], ["FX knob Y", 13, -1, -1],
+           ["Sustain pedal", 64, -1, -1]],
+     "t": [["A pad . (kick)", 0, 36], ["A pad enter (snare)", 0, 38], ["A pad 1 (clap)", 0, 39],
+           ["A pad 4 (closed hat)", 0, 42], ["A pad 8 (open hat)", 0, 46], ["A pad 7 (tom)", 0, 45],
+           ["A pad 0 (rim)", 0, 37], ["A pad 2 (bell)", 0, 40], ["A pad 3", 0, 41], ["A pad 5", 0, 43],
+           ["A pad 6", 0, 44], ["A pad 9", 0, 47]]},
+]
 
 
 def num(s, lo, hi):
@@ -87,6 +106,11 @@ def build(src):
             d["t"] = sounds(path)
         else:
             d["p"] = controls(path)
+    have = {(d["m"].lower(), d["d"].lower()) for d in devs.values()}
+    for d in EXTRAS:
+        if (d["m"].lower(), d["d"].lower()) not in have:
+            devs[("", d["m"] + "/" + d["d"])] = {"m": d["m"], "d": d["d"], "p": [list(p) for p in d["p"]],
+                                                  "t": [list(t) for t in d["t"]]}
     lib = [d for _, d in sorted(devs.items(), key=lambda kv: (kv[1]["m"].lower(), kv[1]["d"].lower()))
            if d["p"] or d["t"]]
     try:
