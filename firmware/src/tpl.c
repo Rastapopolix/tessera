@@ -47,9 +47,11 @@ static int tpl_rec_fix(uint8_t *raw, int len)
     memcpy(&magic, raw, 4);
     if (magic == TPL_MAGIC) return len == (int)sizeof(tpl_rec_t);
     if (magic != TPL1_MAGIC || len != (int)(4u + TPL_SLOTS * TPL1_SIZE)) return 0;
-    for (k = TPL_SLOTS; k-- > 0;) {                  /* (from the last: each moves up, over nothing still to move) */
-        memmove(raw + TPL_AT(k), raw + 4u + k * TPL1_SIZE, TPL1_SIZE);
-        memset(raw + TPL_AT(k) + TPL1_SIZE, 0, TPL_ROLES);
+    for (k = TPL_SLOTS; k-- > 0;) {                  /* (from the last: each moves up, over nothing still to move;
+                                                     * byte by byte from its end: no memmove in libc.c) */
+        uint8_t *to = raw + TPL_AT(k), *from = raw + 4u + k * TPL1_SIZE;
+        for (uint32_t i = TPL1_SIZE; i-- > 0;) to[i] = from[i];
+        memset(to + TPL1_SIZE, 0, TPL_ROLES);
     }
     magic = TPL_MAGIC;
     memcpy(raw, &magic, 4);
