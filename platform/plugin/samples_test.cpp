@@ -177,6 +177,16 @@ int main()
     auto is = [&](int lane, const char *s) { return k[(size_t)lane] >= 0 && stem(files[(size_t)k[(size_t)lane]]) == s; };
     CHECK(is(0, "BD 808") && is(1, "snare_02") && is(3, "CH") && is(4, "Open Hat") && is(2, "aaa") && is(5, "zap") && k[6] < 0 && k[7] < 0,
           "a kit: named to their lanes, the rest (aaa, zap) to CLAP and TOM in name order");
+    {   // samples 6: a kit's layers: every file a lane's name says goes to it, in name order (at most 4); the rest fill
+        // the empty lanes one each
+        std::vector<std::string> kl = {"a/kick_1.wav", "a/kick_2.wav", "a/kick_3.wav", "a/kick_4.wav", "a/kick_5.wav",
+                                       "a/snare.wav", "a/zap.wav", "a/zip.wav"};
+        auto L = assign_layers(kl);
+        CHECK(L[0].size() == 4 && L[0][0] == 0 && L[0][3] == 3, "layers: kick_1..4 on KICK in order, kick_5 left out (%zu)", L[0].size());
+        CHECK(L[1].size() == 1 && L[1][0] == 5, "layers: one snare, one layer");
+        CHECK(L[2].size() == 1 && L[2][0] == 6 && L[3].size() == 1 && L[3][0] == 7 && L[4].empty(),
+              "layers: zap, zip fill CLAP and HAT C, one each");
+    }
     files = expand({(dir / "sub/Kick.wav").u8string(), (dir / "notes.txt").u8string(), (dir / "sub/Kick.wav").u8string()});
     CHECK(files.size() == 1, "files: the audio ones, once (%zu)", files.size());
     {   // samples 2a: a pad's file as kept (ref_of) and found again (find); load's size and hash
@@ -211,6 +221,13 @@ int main()
                   out[2].track == 5 && out[0].rate == 44100 && *out[0].data == *a && *out[1].data == *c && out[0].data == out[2].data,
               "TSMP: back as packed, the shared sample shared");
         CHECK(pack_embedded(in, 20).empty(), "TSMP: past the cap, none");
+        {   // samples 6: a layer's audio kept with its layer (the lane byte's high bits)
+            std::vector<Embedded> li = {{2, 7, 44100, a, 3}, {2, 7, 44100, c, 0}}, lo;
+            std::vector<uint8_t> lb = pack_embedded(li, EMBED_MAX);
+            CHECK(unpack_embedded(lb.data(), lb.size(), lo) && lo.size() == 2 && lo[0].lane == 7 && lo[0].layer == 3 &&
+                      lo[1].layer == 0 && *lo[0].data == *a,
+                  "TSMP: layers back with their lane");
+        }
         CHECK(pack_embedded({}, EMBED_MAX).empty(), "TSMP: no pads, none");
         blob.pop_back();
         CHECK(!unpack_embedded(blob.data(), blob.size(), out) && out.empty(), "TSMP: cut short, refused");

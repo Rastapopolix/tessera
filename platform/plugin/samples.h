@@ -44,7 +44,8 @@ size_t cached();   // (tests) the decoded files kept now
 // the pads' audio kept in the DAW's state (samples 2b, its TSMP part): each pad (track, lane) and its sample at the
 // core's rate; a sample on several pads written once. pack: the part's body ("" when there is none or it would pass
 // cap bytes); unpack: false when the bytes are not one
-struct Embedded { int track = 0, lane = 0; uint32_t rate = 0; Data data; };
+struct Embedded { int track = 0, lane = 0; uint32_t rate = 0; Data data; int layer = 0; };   // (layer: samples 6,
+// 0..3, kept in the pad's lane byte's high bits: an older Cosmati refuses a TSMP with layers and finds the files)
 std::vector<uint8_t> pack_embedded(const std::vector<Embedded> &pads, size_t cap);
 bool unpack_embedded(const uint8_t *b, size_t n, std::vector<Embedded> &pads);
 enum : size_t { EMBED_MAX = 32u << 20 };   // (a project's embedded audio at most: 32 MB, else paths only)
@@ -75,6 +76,11 @@ std::vector<std::string> expand(const std::vector<std::string> &paths);
 // a kit: for each lane, the index into files of the one it gets (by name, the first in name order; then the files no
 // name placed fill the empty lanes in name order), -1 none
 std::array<int, LANES> assign(const std::vector<std::string> &files);
+// samples 6: a kit with layers: for each lane the files it gets, in order (its layers: up to LAYERS, the first the
+// softest): every file whose name says that lane, in name order; then the files no name placed fill the empty lanes in
+// name order, one each (as assign). A lane's files past LAYERS are left out
+enum { LAYERS = 4 };
+std::array<std::vector<int>, LANES> assign_layers(const std::vector<std::string> &files);
 
 // samples 5, the SAMPLES browser: the sample folder's library. Its kits (its folders, each holding audio files, at any
 // depth; a folder of folders shows the ones inside, "DUB/KIT A") and its loose audio files, kits first, each in name

@@ -2621,6 +2621,66 @@ static void kit_user()   // samples step 1a: DRUM's KIT USER: a pad with a sampl
         }
         CHECK(!part, "2a: nothing on the pads: no part");
     }
+    // samples 6: a pad's layers: MODE VELOCITY picks by the hit's velocity (the first the softest), CYCLE each hit the
+    // next in order; saved (TSP_SLAYR 0xC2: MODE and the layers' paths); EMPTY loses them
+    {
+        tess_core_param_set(0x6F, (uint32_t)dt, 7);
+        static int16_t blip[2205];   // (a short sine: gone before the next hit is heard)
+        for (int k = 0; k < 2205; k++) blip[k] = (int16_t)(20000.0 * std::sin(k * 2.0 * 3.14159265 * 220.0 / 44100.0));
+        tess_core_pad((uint32_t)dt, 0, zero, 4410, "SOFT");   // (the soft layer silent, the hard one a sine)
+        CHECK(!tess_core_pad_layer((uint32_t)dt, 0, 1, blip, 2205) && tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_NLAYER) == 2,
+              "6: two layers (%d)", tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_NLAYER));
+        CHECK(tess_core_pad_layer((uint32_t)dt, 0, 4, sine, 44100) == 1 && tess_core_pad_layer((uint32_t)dt, 0, 0, sine, 9) == 1,
+              "6: layer 0 and 4 refused");
+        float hard = kick();
+        CHECK(hard > 0.05f, "6: VELOCITY: a key's hit (velocity 64 up) plays the second layer (%.3f)", hard);
+        CHECK(!tess_core_pad_set((uint32_t)dt, 0, TESS_PAD_MODE, TESS_PAD_CYCLE) &&
+                  tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_MODE) == TESS_PAD_CYCLE, "6: MODE CYCLE");
+        float c1 = kick(), c2 = kick(), c3 = kick();
+        CHECK(c1 < 0.001f && c2 > 0.05f && c3 < 0.001f, "6: CYCLE: first, second, first (%.4f %.3f %.4f)", c1, c2, c3);
+        tess_core_pad_layer((uint32_t)dt, 0, 3, sine, 44100);   // (a gap at layer 3: only the first two play)
+        CHECK(tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_NLAYER) == 2, "6: layers in a row only");
+        tess_core_pad_layer((uint32_t)dt, 0, 3, nullptr, 0);
+        CHECK(!tess_core_pad_layer_ref_set((uint32_t)dt, 0, 1, "DUBKIT/KICK_2.WAV", 4321, 0x11223344u), "6: layer 2's path set");
+        tess_core_pad_ref_set((uint32_t)dt, 0, "DUBKIT/KICK_1.WAV", 1234, 0x55667788u);
+        static uint8_t rec[40000];
+        uint32_t n = tess_core_save(rec, sizeof rec);
+        bool part = false;
+        for (uint32_t pos = 12, i = 0, parts = rec[8] | rec[9] << 8; i < parts && pos + 4 <= n; i++)
+        {
+            part = part || (rec[pos] == 0xC2 && rec[pos + 1] == 1);
+            pos += 4u + (rec[pos + 2] | rec[pos + 3] << 8);
+        }
+        CHECK(n && part, "6: the record holds TSP_SLAYR (0xC2)");
+        tess_core_project_new();
+        run(20);
+        CHECK(n && !tess_core_load(rec, n), "6: loaded back");
+        run(20);
+        char path[TESS_PAD_REF];
+        uint32_t sz = 0, h = 0;
+        CHECK(tess_core_pad_layer_ref((uint32_t)dt, 0, 1, path, sizeof path, &sz, &h) && !std::strcmp(path, "DUBKIT/KICK_2.WAV") &&
+                  sz == 4321 && h == 0x11223344u,
+              "6: layer 2's path, size, hash back (%s %u %08X)", path, sz, h);
+        CHECK(tess_core_pad_layer_ref((uint32_t)dt, 0, 0, path, sizeof path, nullptr, nullptr) && !std::strcmp(path, "DUBKIT/KICK_1.WAV"),
+              "6: layer 0's ref is the pad's (%s)", path);
+        CHECK(!tess_core_pad_layer_ref((uint32_t)dt, 0, 2, path, sizeof path, nullptr, nullptr), "6: no layer 3");
+        CHECK(tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_MODE) == TESS_PAD_CYCLE && tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_NLAYER) == 0,
+              "6: MODE CYCLE back, no sample held yet");
+        tess_core_pad((uint32_t)dt, 0, sine, 44100, "S");
+        tess_core_pad_layer((uint32_t)dt, 0, 1, sine, 44100);
+        tess_core_pad((uint32_t)dt, 0, nullptr, 0, nullptr);
+        CHECK(!tess_core_pad_layer_ref((uint32_t)dt, 0, 1, path, sizeof path, nullptr, nullptr) &&
+                  tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_NLAYER) == 0, "6: EMPTY: the layers gone too");
+        tess_core_pad_set((uint32_t)dt, 0, TESS_PAD_MODE, TESS_PAD_VELOCITY);
+        n = tess_core_save(rec, sizeof rec);
+        part = false;
+        for (uint32_t pos = 12, i = 0, parts = rec[8] | rec[9] << 8; i < parts && pos + 4 <= n; i++)
+        {
+            part = part || rec[pos] == 0xC2;
+            pos += 4u + (rec[pos + 2] | rec[pos + 3] << 8);
+        }
+        CHECK(!part, "6: no layers, MODE VELOCITY: no part");
+    }
     tess_core_param_set(0x6F, (uint32_t)dt, 4);
     run(20);
 }

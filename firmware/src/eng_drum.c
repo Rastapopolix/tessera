@@ -59,9 +59,17 @@ typedef struct {
     uint8_t rev;                 /* 1: played backwards */
     uint32_t fsize, fhash;       /* (the file's: its size and a short hash, to find it again; the front end's) */
     char ref[112];               /* (where the file is: a path, the front end's; "" none. Saved: TSP_SMPL) */
+    /* samples 6: up to three more files a pad (layers 2..4 in order: ly[0] is layer 2), the front end's as the first;
+     * MODE picks among the layers held (the first and the ones after it with a sample, in a row): VELOCITY the hit's
+     * velocity in equal bands, the first the softest; CYCLE each hit the next, in order (rr, not saved). Saved:
+     * TSP_SLAYR */
+    struct { const int16_t *data; uint32_t len, fsize, fhash; char ref[112]; } ly[3];
+    uint8_t mode;                /* KPAD_VELOCITY, KPAD_CYCLE */
+    uint8_t rr;                  /* (CYCLE: the next layer) */
 } kpad_t;
-enum { KPAD_REF = 112 };
-enum { KPAD_TUNE, KPAD_LEVEL, KPAD_DECAY, KPAD_START, KPAD_VEL, KPAD_CHOKE, KPAD_REV, KPAD_NSET };
+enum { KPAD_REF = 112, KPAD_LAYERS = 4 };
+enum { KPAD_VELOCITY, KPAD_CYCLE };
+enum { KPAD_TUNE, KPAD_LEVEL, KPAD_DECAY, KPAD_START, KPAD_VEL, KPAD_CHOKE, KPAD_REV, KPAD_MODE, KPAD_NSET };
 typedef struct {
     const int16_t *d;            /* the sample this hit plays (the pad's when struck) */
     uint32_t len, pos, frac;     /* (pos: the sample now; frac Q16 past it) */
@@ -96,6 +104,14 @@ static void kpads_clear(void)                           /* every pad EMPTY, its 
 {
     kpads_ready = 0;
     kpads_init();
+}
+/* the layers pad p holds: the first and the ones after it with a sample, in a row (0: EMPTY) */
+static uint32_t kpad_layers(const kpad_t *p)
+{
+    uint32_t n = 0;
+    if (!p->data || !p->len) return 0;
+    for (n = 1; n < KPAD_LAYERS && p->ly[n - 1u].data && p->ly[n - 1u].len; n++) {}
+    return n;
 }
 /* the project's pads (TSP_SMPL, project_tsp.c): pad i (track i / 8, lane i % 8) as an entry, e: its length, 0 when it
  * holds nothing to keep (no file, the lane's default settings). An entry: track, lane, TUNE (int8) LEVEL DECAY START
@@ -144,6 +160,57 @@ static int kpads_read(const uint8_t *p, uint32_t len, int apply)
         for (n = 0; n < 4u; n++) k->fsize |= (uint32_t)e[9u + n] << (8u * n), k->fhash |= (uint32_t)e[13u + n] << (8u * n);
         memcpy(k->ref, e + 18, e[17]);
         k->ref[e[17]] = 0;
+    }
+    return pos == len;
+}
+/* samples 6, the project's layers (TSP_SLAYR, project_tsp.c, after TSP_SMPL): pad i as an entry, e: its length, 0 when
+ * it has nothing to keep (MODE VELOCITY, no layer's file). An entry: track, lane, MODE, n (the layers 2.. written, 0..3:
+ * to the last with a file), then each: its file's size and hash (u32 each), its path's length, the path (no NUL). Its
+ * samples come from the front end, as the first's */
+enum { KSLAY_ENTRY = 4u + 3u * (9u + KPAD_REF) };
+static uint32_t kslay_entry(uint32_t i, uint8_t *e)
+{
+    const uint32_t t = i / DV_NLANE, l = i % DV_NLANE;
+    const kpad_t *p;
+    uint32_t n, j, k, pos = 4;
+    kpads_init();
+    p = &kpad[t][l];
+    for (n = 3; n && !p->ly[n - 1u].ref[0]; n--) {}
+    if (!n && p->mode == KPAD_VELOCITY) return 0;
+    e[0] = (uint8_t)t, e[1] = (uint8_t)l, e[2] = p->mode, e[3] = (uint8_t)n;
+    for (j = 0; j < n; j++) {
+        for (k = 0; k < 4u; k++)
+            e[pos + k] = (uint8_t)(p->ly[j].fsize >> (8u * k)), e[pos + 4u + k] = (uint8_t)(p->ly[j].fhash >> (8u * k));
+        for (k = 0; k < KPAD_REF - 1u && p->ly[j].ref[k]; k++) e[pos + 9u + k] = (uint8_t)p->ly[j].ref[k];
+        e[pos + 8u] = (uint8_t)k;
+        pos += 9u + k;
+    }
+    return pos;
+}
+/* a TSP_SLAYR part's body: 1 a good one; apply: each pad's MODE and layers' paths as it says (the pads it names; the
+ * rest as kpads_read left them), no sample held */
+static int kslay_read(const uint8_t *p, uint32_t len, int apply)
+{
+    uint32_t pos = 2, i, j, k;
+    if (len < 2u || p[0] != 1u) return 0;
+    for (i = 0; i < p[1]; i++) {
+        const uint8_t *e = p + pos;
+        kpad_t *q;
+        if (pos + 4u > len || e[0] >= NTRK || e[1] >= DV_NLANE || e[2] > KPAD_CYCLE || e[3] > 3u) return 0;
+        q = &kpad[e[0]][e[1]];
+        if (apply) q->mode = e[2], q->rr = 0;
+        pos += 4u;
+        for (j = 0; j < e[3]; j++) {
+            const uint8_t *f = p + pos;
+            if (pos + 9u > len || f[8] >= KPAD_REF || pos + 9u + f[8] > len) return 0;
+            if (apply) {
+                q->ly[j].fsize = q->ly[j].fhash = 0;
+                for (k = 0; k < 4u; k++) q->ly[j].fsize |= (uint32_t)f[k] << (8u * k), q->ly[j].fhash |= (uint32_t)f[4u + k] << (8u * k);
+                memcpy(q->ly[j].ref, f + 9, f[8]);
+                q->ly[j].ref[f[8]] = 0;
+            }
+            pos += 9u + f[8];
+        }
     }
     return pos == len;
 }
@@ -365,20 +432,28 @@ static int drum_live(const drum_lane_t *L) { return L->r.on; }
  * (LEVEL, VEL against the hit's velocity), fade (DECAY, the kit's DECY); its choke group's other pads cut short */
 static void kpad_hit(const track_t *t, uint32_t lane, uint32_t vel)
 {
-    uint32_t tr = (uint32_t)(t - trk) % NTRK, l, start;
-    const kpad_t *p;
+    uint32_t tr = (uint32_t)(t - trk) % NTRK, l, start, nl, at = 0, len;
+    kpad_t *p;
+    const int16_t *d;
     kplay_t *k = &kplay[tr][lane];
     kpads_init();
     p = &kpad[tr][lane];
+    nl = kpad_layers(p);                                 /* (samples 6: the layer this hit plays) */
+    if (nl > 1u) {
+        if (p->mode == KPAD_CYCLE) at = p->rr % nl, p->rr = (uint8_t)((at + 1u) % nl);
+        else at = (vel > 127u ? 127u : vel) * nl / 128u;
+    }
+    d = at ? p->ly[at - 1u].data : p->data;
+    len = at ? p->ly[at - 1u].len : p->len;
     float st = (float)p->tune + (float)(t->p[P_E1] - 64) * 12.0f / 64.0f + (float)drum_event_pitch;
     int32_t vlev = (int32_t)vel * 32767 / 127, g;
     if (p->choke)
         for (l = 0; l < DV_NLANE; l++)
             if (l != lane && kpad[tr][l].choke == p->choke && kplay[tr][l].on && !kplay[tr][l].cut)
                 kplay[tr][l].cut = 64;
-    start = (uint32_t)((uint64_t)p->len * p->start / 100u);
-    k->d = p->data, k->len = p->len, k->rev = p->rev, k->frac = 0, k->cut = 0;
-    k->pos = p->rev ? p->len - 1u - start : start;
+    start = (uint32_t)((uint64_t)len * p->start / 100u);
+    k->d = d, k->len = len, k->rev = p->rev, k->frac = 0, k->cut = 0;
+    k->pos = p->rev ? len - 1u - start : start;
     k->step = (uint32_t)(fm_exp2f(st / 12.0f) * 65536.0f);
     if (k->step < 1024u) k->step = 1024u;
     if (k->step > 65536u * 8u) k->step = 65536u * 8u;

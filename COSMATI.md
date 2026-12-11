@@ -344,6 +344,10 @@ notes all play them. A pad with no sample (EMPTY) plays the 808's lane, so a hal
     (kick, snare, hat ..), else KICK;
   - **several files or a folder:** a kit, each file to the lane its name names (kick/bd, snare/sd, clap/cp, closed/chh,
     open/ohh, tom, rim/rs/stick, bell/cb/perc). A track that wasn't DRUM becomes DRUM with KIT USER.
+- **Layers (up to four files a pad):** in a kit folder, every file whose name says the same lane goes to that pad, in
+  name order: `kick_1.wav` to `kick_4.wav` give KICK four layers (name them 1 to 4, softest first). The pad's card then
+  has **LAYERS**: **VELOCITY** (soft hits play the first, hard hits the last, in equal steps of velocity) or **CYCLE** (each
+  hit the next, in order, round and round). One file dropped on a pad replaces all its layers.
 - **A pad's card:** right-click a lane's name (left of the cells) on the GRID: TUNE (-24 to +24), LEVEL, DECAY (END at
   127), START (into the sample), VELOCITY (how much the hit's velocity sets the level), CHOKE (OFF, A or B: a hit cuts its
   group's other pads; the hats start in A) and REVERSE. OK sets them, CANCEL drops them. The title names the sample,
