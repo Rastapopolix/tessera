@@ -377,6 +377,7 @@ static void up_boot(void)                      /* persist_boot: the banks from f
  * written), 3 no flash (kept in RAM) */
 static int up_put(uint32_t k, const up_rec_t *r)
 {
+    if (TESSERA_MIDI_ONLY) return 2;                    /* (Tessera MIDI: no user presets; their flash is the projects') */
     up_bank_t *bk;
 #if MELODEE_FLASH
     up_rec_t old;
