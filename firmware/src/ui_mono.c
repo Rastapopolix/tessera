@@ -1723,7 +1723,7 @@ static void mo_pic_grow(const gen_grow_t *g)
         gen_grow_t w = *g;
         int32_t x = 0, y = 0, a = 3072, t = p->turn, sp = 0, d;
         uint32_t c, seg = 0;
-        gen_grow_start(&w);
+        gen_gw_walk(&w);                                /* (as grown so far: AGE's generations kept) */
         while (seg < 600u && (c = gen_gw_sym(&w)) != 0u) {
             switch (c) {
             case 'F': case 'G': {

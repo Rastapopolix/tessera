@@ -167,6 +167,82 @@ static void gen_alone_test(void)
     }
 }
 
+static void age_test(void)                                   /* AGE: the plant grows as it plays */
+{
+    gen_grow_t g;
+    uint32_t i, k, len[8], n = 0, ok = 1;
+    memset(&g, 0, sizeof g);
+    g.plant = 0, g.gens = 1, g.ang = 1, g.age = 1;           /* WEED from GEN 1, a generation more each time through */
+    gen_grow_start(&g);
+    for (i = 0, k = 0, n = 0; k < 7u && i < 5000u; i++) {   /* each read-through's length: 5, 25, 125, 625, 3125, 5 */
+        gen_out_t o;
+        gen_grow_tick(&g, &o);
+        if (g.n == 1u) {                                     /* (a read-through's first step) */
+            if (k) len[k - 1u] = i - n;
+            n = i, k++;
+        }
+    }
+    CHECK(len[0] == 5u && len[1] == 25u && len[2] == 125u && len[3] == 625u && len[4] == 3125u,
+          "AGE EVERY 1: GEN 1 grows each time through, 5 25 125 625 3125 steps (%u %u %u %u %u)",
+          len[0], len[1], len[2], len[3], len[4]);
+    CHECK(len[5] == 5u, "  past 5: a seedling at GEN 1 again (%u)", len[5]);
+    n = 0;
+    memset(&g, 0, sizeof g);
+    g.plant = 0, g.gens = 2, g.ang = 1, g.age = 3;           /* EVERY 4: four times through at GEN 2, then GEN 3 */
+    gen_grow_start(&g);
+    for (i = 0; i < 4u * 25u; i++) {
+        gen_out_t o;
+        gen_grow_tick(&g, &o);
+        ok &= gen_gw_gens(&g) == 2u;
+    }
+    {
+        gen_out_t o;
+        gen_grow_tick(&g, &o);
+    }
+    CHECK(ok && gen_gw_gens(&g) == 3u && g.grown == 1u, "AGE EVERY 4: four times at GEN 2, then GEN 3");
+    gen_grow_start(&g);
+    CHECK(g.grown == 0u && gen_gw_gens(&g) == 2u, "  from the start (PLAY): GEN 2 again");
+    memset(&g, 0, sizeof g);
+    g.plant = 0, g.gens = 2, g.ang = 1;                       /* AGE OFF: GEN 2 for ever */
+    gen_grow_start(&g);
+    for (i = 0, ok = 1; i < 500u; i++) {
+        gen_out_t o;
+        gen_grow_tick(&g, &o);
+        ok &= gen_gw_gens(&g) == 2u;
+        n += g.n == 1u;
+    }
+    CHECK(ok && n == 20u, "AGE OFF: the plant stays at GEN (20 times through in 500 steps)");
+    {
+        gen_grow_t h, k2;
+        gen_sec_t s;
+        memset(&h, 0, sizeof h);
+        memset(&k2, 0, sizeof k2);
+        h.plant = 3, h.gens = 2, h.ang = 4, h.age = 4;
+        memset(&s, 0, sizeof s);
+        gen_grow_save(&h, &s);
+        gen_grow_load(&k2, &s);
+        CHECK(k2.ang == 4u && k2.age == 4u, "a section keeps ANGLE and AGE");
+    }
+}
+
+static void sheet_test(void)                                 /* the GEN sheet's Age row */
+{
+    uint32_t k;
+    char b[16];
+    tessera_reset();
+    song.sel = 1;
+    tessera_param_set(1, TX_MODE, TESS_ENG_GROW);
+    CHECK(gen_sheet_rows() >= 1u && str_eq(sr.lb[0], "Age"), "GROW's GEN sheet: Age");
+    sr_v(b, 0);
+    CHECK(str_eq(b, "OFF"), "  OFF by default");
+    for (k = 0; k < 3u; k++) sr_turn(0, 1);
+    sr_v(b, 0);
+    CHECK(str_eq(b, "EVERY 4") && tessera.grow[1].age == 3u, "  three clicks: EVERY 4 (%s)", b);
+    for (k = 0; k < 9u; k++) sr_turn(0, 1);
+    sr_v(b, 0);
+    CHECK(str_eq(b, "EVERY 8"), "  at most EVERY 8");
+}
+
 static void track_test(void)
 {
     uint32_t n;
@@ -190,14 +266,15 @@ static void track_test(void)
     tessera_knob(1, -1);
     tessera_knob(1, -1);
     tessera.grow[2].flip = 0x3Cu;
+    tessera.grow[2].age = 2u;
     {
         tessera_grow_t keep = tessera.grow[2];
         n = pack();
         tessera_reset();
         CHECK(!load(proj_wire_u.raw, n) && tessera.mode[2] == TESS_ENG_GROW, "saved and read back: GROW");
         CHECK(tessera.grow[2].plant == keep.plant && tessera.grow[2].gens == keep.gens &&
-              tessera.grow[2].ang == keep.ang && tessera.grow[2].flip == keep.flip && tessera.grow[2].n == 0u,
-              "  its PLANT, GEN, ANGLE and FLIP, from the start");
+              tessera.grow[2].ang == keep.ang && tessera.grow[2].flip == keep.flip && tessera.grow[2].n == 0u &&
+              tessera.grow[2].age == 2u, "  its PLANT, GEN, ANGLE, FLIP and AGE, from the start");
     }
     project_capture(&proj_scratch);                          /* the MODE byte as older firmware reads it */
     tessera_param_set(3, TX_MODE, TESS_ENG_CELLS);
@@ -272,6 +349,11 @@ static void picture_test(void)                               /* the GEN page: it
         snprintf(name, sizeof name, "grow_%s", tessera_grow_name(P[i][0]));
         shot(name);
     }
+    tessera.grow[0].plant = 0, tessera.grow[0].gens = 2, tessera.grow[0].age = 1;   /* (AGE: grown to 3, "2>3") */
+    gen_grow_start(&tessera.grow[0]);
+    tessera.grow[0].grown = 1;
+    gen_gw_walk(&tessera.grow[0]);
+    shot("grow_age");
 }
 
 int main(void)
@@ -279,6 +361,8 @@ int main(void)
     ui_power_on();
     picture_test();
     gen_alone_test();
+    age_test();
+    sheet_test();
     track_test();
     role_test();
     pattern_test();

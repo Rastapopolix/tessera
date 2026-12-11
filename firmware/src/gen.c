@@ -1100,8 +1100,8 @@ static const gen_gw_plant_t GEN_GW_PLANT[GEN_GW_PLANTS] = {   /* (turn: 4096 a c
     {'F', 0, "F", "F+F-F-F+F", "", 1024},
 };
 static const char GEN_GW_NAME[GEN_GW_PLANTS][5] = {"WEED", "BUSH", "FERN", "TWIG", "STAR", "VINE", "WILD", "KOCH"};
-/* Grow from the start (PLAY, a new section, the plant read through): the axiom, the note home */
-static void gen_grow_start(gen_grow_t *g)
+/* Grow's walk from the start (the plant read through, its picture): the axiom, the note home */
+static void gen_gw_walk(gen_grow_t *g)
 {
     g->lvl = 0;
     g->rule[0] = 0;
@@ -1114,6 +1114,28 @@ static void gen_grow_start(gen_grow_t *g)
     g->n = 0;
     g->rs = gen_stream(g->flip * 131u + g->plant * 7u + 5u);
 }
+/* Grow from the start (PLAY, a new section, a new PLANT or GEN): the walk, and AGE's growth from GEN again */
+static void gen_grow_start(gen_grow_t *g)
+{
+    g->grown = 0;
+    g->thru = 0;
+    gen_gw_walk(g);
+}
+/* the rewrites now: GEN and what AGE has grown, 1..5 */
+static uint32_t gen_gw_gens(const gen_grow_t *g)
+{
+    uint32_t n = (g->gens >= 1u && g->gens <= GEN_GW_GMAX ? g->gens : 1u) + g->grown;
+    return n < GEN_GW_GMAX ? n : GEN_GW_GMAX;
+}
+/* read through: AGE's count; due, a generation more (at 5: a seedling at GEN again). Then from the start */
+static void gen_gw_through(gen_grow_t *g)
+{
+    if (g->age && g->age < GEN_GW_AGES && ++g->thru >= 1u << (g->age - 1u)) {
+        g->thru = 0;
+        g->grown = (uint8_t)(gen_gw_gens(g) < GEN_GW_GMAX ? g->grown + 1u : 0u);
+    }
+    gen_gw_walk(g);
+}
 /* Grow from a seed (ROLL): FLIP (seed 0: none, the plant as it is) */
 static void gen_grow_fill(gen_grow_t *g, uint32_t seed)
 {
@@ -1124,7 +1146,7 @@ static void gen_grow_fill(gen_grow_t *g, uint32_t seed)
 static uint32_t gen_gw_sym(gen_grow_t *g)
 {
     const gen_gw_plant_t *p = &GEN_GW_PLANT[g->plant % GEN_GW_PLANTS];
-    uint32_t gens = g->gens >= 1u && g->gens <= GEN_GW_GMAX ? g->gens : 1u;
+    uint32_t gens = gen_gw_gens(g);
     for (;;) {
         uint32_t l = g->lvl, r = g->rule[l], c;
         const char *s = r == 1u ? p->sa : r == 2u ? p->sb : p->ax;
@@ -1183,7 +1205,7 @@ static void gen_grow_tick(gen_grow_t *g, gen_out_t *out)
     for (i = 0; i < 96u; i++) {                         /* (every plant moves forward well before: a guard) */
         c = gen_gw_sym(g);
         if (!c) {
-            gen_grow_start(g);
+            gen_gw_through(g);
             if (++wraps > 1u) return;
             continue;
         }
@@ -1210,7 +1232,7 @@ static void gen_grow_save(const gen_grow_t *g, gen_sec_t *s)
 {
     s->reg = g->flip;
     s->p0 = (uint8_t)(g->plant | g->gens << 4);
-    s->p1 = g->ang;
+    s->p1 = (uint8_t)(g->ang | g->age << 4);
 }
 static void gen_grow_load(gen_grow_t *g, const gen_sec_t *s)
 {
@@ -1218,7 +1240,8 @@ static void gen_grow_load(gen_grow_t *g, const gen_sec_t *s)
     g->flip = (uint8_t)s->reg;
     g->plant = (uint8_t)(s->p0 & 7u);
     g->gens = (uint8_t)(gn >= 1u && gn <= GEN_GW_GMAX ? gn : 2u);
-    g->ang = (uint8_t)(s->p1 >= 1u && s->p1 <= GEN_GW_AMAX ? s->p1 : 1u);
+    g->ang = (uint8_t)((s->p1 & 15u) >= 1u && (s->p1 & 15u) <= GEN_GW_AMAX ? s->p1 & 15u : 1u);
+    g->age = (uint8_t)((s->p1 >> 4) < GEN_GW_AGES ? s->p1 >> 4 : 0u);
 }
 #endif
 
@@ -1576,11 +1599,11 @@ static void gen_cells_pull(gen_cells_t *g, const gen_cells_t *h, uint32_t amt, u
 }
 #endif
 #if GEN_GROW
-/* Grow: home's plant, GEN, ANGLE and FLIP again, from the start */
+/* Grow: home's plant, GEN, ANGLE, FLIP and AGE again, from the start */
 static void gen_grow_pull(gen_grow_t *g, const gen_grow_t *h, uint32_t amt, uint32_t *rnd)
 {
     (void)amt; (void)rnd;
-    g->plant = h->plant, g->gens = h->gens, g->ang = h->ang, g->flip = h->flip;
+    g->plant = h->plant, g->gens = h->gens, g->ang = h->ang, g->flip = h->flip, g->age = h->age;
     gen_grow_start(g);
 }
 #endif
