@@ -100,6 +100,8 @@ enum { TESS_AN_REPLY, TESS_AN_BEND, TESS_AN_MODES };   /* TX_AN_MODE: REPLY wait
  * (cord.c); saved in TSP_GENRE, which the FM-1 and older firmware skip */
 #ifndef TESS_GENRE
 #define TESS_GENRE TESS_PHRASE_LONG
+#define TESS_ET_REL TESS_GENRE                        /* ENTRIES' RELATE (entries.c et_rel): the 8-track builds' */
+#define TESS_ER_N (1u + 2u * TESSERA_TRACKS)        /* RELATE's values: OFF, SWAP T1..T8, WITH T1..T8 */
 #endif
 /* BUILD (CHAIN's sheet): INTO OFF, A, B, C or NEW (any new letter); BARS 1, 2, 4 (the default), 8, 16; CUT on the
  * build's last bar: OFF, KICK (the kicks of the drum and ATLAS tracks), BASS (the BASS role's tracks), BOTH */
@@ -660,6 +662,12 @@ typedef struct {
      * held notes struck again every 1..16 bars (TESS_RF_N), so a sample or a patch that fades keeps going */
     uint8_t          refresh[TESSERA_TRACKS];
 #endif
+#endif
+#if TESS_ET_REL
+    /* RELATE (ENTRIES' sheet, each track's; entries.c et_rel; TSP_EREL): 0 OFF, 1..8 SWAP T1..T8 (the track in while
+     * that one is out, out while it plays: call and response on the phrase lines), 9..16 WITH T1..T8 (in and out
+     * with it). A related track is the relation's, not ENTRIES' rules' */
+    uint8_t          et_rel[TESSERA_TRACKS];
 #endif
 } tessera_state_t;
 enum { TESS_IN_LR, TESS_IN_L, TESS_IN_R, TESS_IN_SRCS };
