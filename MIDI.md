@@ -271,12 +271,12 @@ For the dance genres and hip-hop, on top of the long form above. Each is off unt
 | .. **Build into**, **Build bars**, **Build roll**, **Build cut** | **BUILD** into a section: over the last 1, 2, 4, 8 or 16 bars before the CHAIN moves into A, B or C (or NEW: any new letter), the ROLL track's hits roll x2, then x4, then x8; the mod source **BUILD** rises from 0 to 1 (onto a filter CC, a LEVEL, ENERGY ..); on the build's last bar CUT takes out the kicks (the drum and ATLAS tracks'), the BASS tracks, or both. Everything comes back on the one. Needs the CHAIN's FORM on |
 | TWEAK, OCT- held, KNOB 3: FOLLOW RHYTHM **NOKICK**, **AFTER** | Following an ATLAS track: NOKICK plays the track's own hits but never on a kick (a house bass between the kicks); AFTER plays only the step after each kick (a rolling techno bass). Older firmware plays them as OWN |
 | MODS source **KICK** | 1 on each ATLAS kick (any track's, unmuted), falling to 0 over an eighth note. Onto CC 7 or a filter CC with a negative AMOUNT: the sidechain pump, on gear with no sidechain input. Comes last in the list, with BUILD |
-| GEN on an ATLAS track, OCT+ held: **Hat rolls** | **SOME**, **MORE**, **LOTS**: now and then a hat rolls within its step, 2 hits (MORE up to 3, LOTS up to 4 on a bar's last beat), twice as often on the bar's last beat, as trap and DnB hats do. The same SEED plays the same rolls |
-| SEQ > TEMPO, KNOB 4: GROOVE **SHUF16**, **2STEP**, **JUNGLE** | Three more feels: 16ths swung, garage's heavy 16th swing, and a break's ghost notes soft and a touch late. OCT+ held: **Groove amount**, 0 to 100 % of any GROOVE's delays and accents. Older firmware plays these three as GROOVE OFF |
-| GEN on a CHORD track: HIT **STAB** | Dub techno's chord stabs: a two-bar figure of 16ths off the beat (the "and" of 1, 2 and 4, and one more on beat 3), the bar's first stab louder. At 1/8 steps it plays as OFFBEAT. Older firmware plays it as OFFBEAT |
-| FX > ECHO, OCT+ held: **Echo CC**, **CC at the note**, **CC an echo**, **Echo on** | The MIDI ECHO's tail closes like a dub delay: with Echo CC set (say your synth's filter cutoff), each note sends the CC at its value (100 to start) and every echo moves it by CC an echo (-16 to start), so the repeats get darker. Echo on **LOUD**: only notes of velocity 110 and up echo, so an accented step is thrown into the echo and the rest stay dry |
 
-New in the save: a project with any of these keeps them in parts older firmware skips (TSP_GENRE, TSP_GENRE2), and a mod from KICK or
+Hat rolls, GROOVE SHUF16, 2STEP and JUNGLE with its amount, CHORD HIT STAB and the MIDI ECHO's CC and LOUD are in
+Cosmati only (they left Tessera MIDI to make room). A Cosmati project that uses them opens here without them:
+GROOVE OFF in their place, STAB as OFFBEAT; saving it here drops them.
+
+New in the save: a project with any of these keeps them in a part older firmware skips (TSP_GENRE), and a mod from KICK or
 BUILD is kept apart from Tessera Synth, which plays without it. Older Tessera MIDI and Cosmati betas that don't know KICK
 or BUILD may not open a project with such a mod.
 
@@ -284,8 +284,8 @@ or BUILD may not open a project with such a mod.
 > CHAIN's sheet pick TECHNO, OCT+, then Its feel, OCT+. Set Build roll to the drums' track and give the lead's filter
 > CC a mod from BUILD. Press PLAY.
 >
-> **Dub techno:** a CHORD track on HIT STAB, its MIDI ECHO at 4 repeats of a dotted 1/8 with FADE 25, Echo CC on the
-> synth's cutoff, CC an echo -12. An ATLAS track on the TECHNO bank with Hat rolls SOME. Pick DUB TECHNO on CHAIN's sheet.
+> **Dub techno:** a CHORD track on HIT OFFBEAT, its MIDI ECHO at 4 repeats of a dotted 1/8 with FADE 25, and an LFO CC
+> slowly on the synth's cutoff. An ATLAS track on the TECHNO bank. Pick DUB TECHNO on CHAIN's sheet.
 
 ### STAGES: a stepped mod source
 

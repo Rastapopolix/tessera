@@ -502,6 +502,15 @@ static int param_master_fx(uint32_t id){return id>=G_MFXTYPE && id<=G_MFX3CHAR;}
 #define P_MCLKN P_FM4_REL        /* CLOCK: the clock, run and reset as notes on the track's channel (TMC_*) */
 enum { TMC_OFF, TMC_4, TMC_8, TMC_16, TMC_32, TMC_PPQN, TMC_N };
 #endif
+#ifndef TESS_GENRE2                     /* genre tools 6 and 8 (tessera.h: HAT ROLLS, GROOVE's AMOUNT and SHUF16, 2STEP, JUNGLE,
+                                         * CHORD HIT STAB, ECHO CC and LOUD): Cosmati and the Daisy; out of Tessera MIDI for
+                                         * its flash (Theo 2026-12-12), which skips their part (TSP_GENRE2) */
+#if defined(CORE_TRACKS) && CORE_TRACKS > 4 && !TESSERA_MIDI_ONLY
+#define TESS_GENRE2 1
+#else
+#define TESS_GENRE2 0
+#endif
+#endif
 #ifndef TESS_STAGES
 #define TESS_STAGES (TESS_MIDI_FX && TESS_LFORM)   /* MODS > STAGES (cord.c stg_src): a stepped mod source on its own clock
                                          * (Elta Solar's 5-step sequencer); Tessera MIDI, Cosmati, the Daisy */

@@ -4,14 +4,15 @@
  * again every 16), the genre FORMs and their feel (entries.c dub_form_apply, dub_feel_apply), BUILD into a letter (its
  * roll, its cut, the BUILD mod source, only before the letter asked for), FOLLOW RHYTHM NOKICK and AFTER, the KICK mod
  * source, CHAIN's sheet and the MODS list, and TSP_GENRE saved and read back. Genre tools 6 and 8: GROOVE SHUF16 / 2STEP /
- * JUNGLE and its AMOUNT, HAT ROLLS, CHORD HIT STAB, the MIDI ECHO's CC a repeat and LOUD, their sheets, TSP_GENRE2. Built
- * as Tessera MIDI */
+ * JUNGLE and its AMOUNT, HAT ROLLS, CHORD HIT STAB, the MIDI ECHO's CC a repeat and LOUD, their sheets, TSP_GENRE2: Cosmati
+ * and the Daisy only since 2026-12-12 (TESS_GENRE2: out of Tessera MIDI for its flash). Built as Tessera MIDI (tools
+ * 1-4, and 6 and 8 gone) and as Cosmati (tools 6 and 8) */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 #include <stdio.h>
 
-#if !TESSERA_MIDI_ONLY || !TESS_GENRE
-#error "tm_genre_test.c: build as Tessera MIDI (TESSERA_MIDI_ONLY=1, CORE_TRACKS=8)"
+#if !TESS_GENRE || (!TESSERA_MIDI_ONLY && !TESS_GENRE2)
+#error "tm_genre_test.c: build as Tessera MIDI (TESSERA_MIDI_ONLY=1, CORE_TRACKS=8) or as Cosmati"
 #endif
 
 static int fails;
@@ -43,6 +44,7 @@ static void at(uint32_t bar, uint32_t beat, uint32_t pos)   /* the song's place:
     bar_n = bar, beat_n = beat, beat_pos = pos;
 }
 
+#if TESSERA_MIDI_ONLY
 static void phrase_test(void)
 {
     tessera_reset();
@@ -236,6 +238,29 @@ static void save_test(void)
     CHECK(tessera.bd_bars == TESS_BD_BARS0 && !tessera.bd_into, "a new project: BUILD OFF, 4 bars");
 }
 
+/* genre tools 6 and 8 out of Tessera MIDI (2026-12-12): GROOVE ends at ACCNT, CHORD HIT at BUBBLE, a section's STAB (a
+ * chop's BEAT) reads as OFFBEAT, TEMPO has no sheet, and nothing goes into TSP_GENRE2 */
+static void g2_out_test(void)
+{
+    gen_chord_t g = {0};
+    gen_sec_t sec = {0};
+    uint32_t n;
+    tessera_reset();
+    CHECK(GP[G_GROOVE].max == 8 && !strcmp(GP[G_GROOVE].names[8], "ACCNT"), "no genre tools 6+8: GROOVE ends at ACCNT");
+    CHECK(GEN_CH_HITS == 6u && TX_DESC[TX_CH_HIT].max == (int32_t)GEN_CH_BUBBLE, "  CHORD HIT ends at BUBBLE (no STAB)");
+    sec.p0 = (uint8_t)(GEN_CH_BEAT << 5 | 1u << 7);    /* (Cosmati's snapshot of a STAB chord) */
+    gen_chord_load(&g, &sec);
+    CHECK(g.hit == GEN_CH_OFF, "  a section's STAB (a chop's BEAT) plays as OFFBEAT (%u)", g.hit);
+    go_title("TEMPO");
+    frame();
+    hold(B_OCTUP);
+    CHECK(pop.on != POP_SHEET, "  TEMPO: no Groove amount sheet");
+    pop_close();
+    n = pack();
+    CHECK(!load(proj_wire_u.raw, n) && !tsp_seen.at[TSP_GENRE2], "  nothing saved in TSP_GENRE2");
+}
+#endif
+#if TESS_GENRE2
 static void groove_test(void)
 {
     const param_desc_t *d = global_desc(G_GROOVE);
@@ -356,21 +381,7 @@ static void sheets2_test(void)
     CHECK(!strcmp(b, "100%"), "  100%% (%s)", b);
     pop.rows[0].turn(-30);
     CHECK(tessera.grv_amt == 70u, "  turned: 70");
-    pop_close();
-    go_title("ECHO");
-    frame();
-    hold(B_OCTUP);
-    CHECK(pop.on == POP_SHEET && pop.n == 4u && !strcmp(pop.rows[0].label, "Echo CC") && !strcmp(pop.rows[3].label, "Echo on"),
-          "ECHO's sheet: Echo CC .. Echo on");
-    pop.rows[0].turn(1);
-    pop.rows[0].value(b);
-    CHECK(!strcmp(b, "CC 1") && tessera.ecc[song.sel % 8u] == 1u, "  Echo CC turned: CC 1 (%s)", b);
-    pop.rows[2].value(b);
-    CHECK(!strcmp(b, "-16"), "  CC an echo: -16 (%s)", b);
-    pop.rows[3].turn(1);
-    pop.rows[3].value(b);
-    CHECK(!strcmp(b, "LOUD"), "  Echo on: LOUD (%s)", b);
-    pop_close();
+    pop_close();                                        /* (ECHO CC and LOUD: no sheet; Tessera MIDI's ECHO page had it) */
 }
 static void save2_test(void)
 {
@@ -398,10 +409,12 @@ static void save2_test(void)
     tessera_reset();
     CHECK(tessera.grv_amt == 100u && !tessera.ecc[1] && tessera.ecc_open[1] == TESS_ECC_OPEN0, "a new project: 100 %%, no ECHO CC");
 }
+#endif
 
 int main(void)
 {
     ui_power_on();
+#if TESSERA_MIDI_ONLY
     phrase_test();
     forms_test();
     sheet_test();
@@ -409,12 +422,16 @@ int main(void)
     follow_test();
     kick_test();
     save_test();
+    g2_out_test();
+#endif
+#if TESS_GENRE2
     groove_test();
     hat_test();
     stab_test();
     echo_test();
     sheets2_test();
     save2_test();
+#endif
     printf("%s\n", fails ? "TM GENRE TEST FAILED" : "tm genre test: ok");
     return fails != 0;
 }

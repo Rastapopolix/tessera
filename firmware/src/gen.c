@@ -1358,10 +1358,12 @@ static void gen_chord_tick(gen_chord_t *g, const gen_clock_t *clk, gen_out_t *ou
         out->gate = (uint8_t)(in % off == (off + 1u) / 2u || (beat >= 4u && in % beat == beat / 2u + 1u));
     else if (g->hit == GEN_CH_BUBBLE)                   /* (every 16th but the beat's; 8th steps: the "and") */
         out->gate = (uint8_t)(beat >= 4u ? in % beat != 0u : in % off == (off + 1u) / 2u);
+#if TESS_GENRE2
     else if (g->hit == GEN_CH_STAB)                     /* (two bars of 16ths from the chord's start: the "and" of 1, 2
                                                          * and 4 in both, bar 1 the "a" of 3, bar 2 its "e"; other
                                                          * steps: OFF BEAT's) */
         out->gate = (uint8_t)(beat == 4u ? (0x42444844u >> (g->n % (8u * beat))) & 1u : in % off == (off + 1u) / 2u);
+#endif
 #endif
     else out->gate = (uint8_t)(!in || g->hit == GEN_CH_STEP || (g->hit == GEN_CH_BEAT && !(in % beat)));
     g->hold = (uint16_t)(g->hit == GEN_CH_HOLD ? len : g->hit == GEN_CH_BEAT ? (len - in < beat ? len - in : beat) : 0u);
@@ -1376,9 +1378,12 @@ static void gen_chord_tick(gen_chord_t *g, const gen_clock_t *clk, gen_out_t *ou
     }
     out->note = (uint8_t)deg;
 #if TESS_CHOPS
+#if TESS_GENRE2
     if (g->hit == GEN_CH_STAB)                          /* (the bar's first stab leads) */
         out->vel = (uint8_t)(beat == 4u && g->n % (4u * beat) == 2u ? 104u : 84u);
-    else if (g->hit >= GEN_CH_DOUBLE)                   /* (the "and" leads; the chop's others softer) */
+    else
+#endif
+    if (g->hit >= GEN_CH_DOUBLE)                   /* (the "and" leads; the chop's others softer) */
         out->vel = (uint8_t)(in % off == (off + 1u) / 2u ? 100u : g->hit == GEN_CH_DOUBLE ? 78u : 70u);
     else
 #endif
@@ -1477,7 +1482,8 @@ static void gen_chord_load(gen_chord_t *g, const gen_sec_t *s)
 {
     uint32_t p = s->p0 & 7u, h = (s->p0 >> 5) & 3u;
     if (TESS_CHOPS && (s->p0 >> 7)) h = h == GEN_CH_OFF ? GEN_CH_DOUBLE : h == GEN_CH_STEP ? GEN_CH_BUBBLE :
-                                        h == GEN_CH_BEAT ? GEN_CH_STAB : h;   /* (a chop) */
+                                        h == GEN_CH_BEAT ? (TESS_GENRE2 ? GEN_CH_STAB : GEN_CH_OFF) : h;   /* (a chop;
+                                                         * STAB without the genre tools 8: OFFBEAT, as older firmware) */
     for (uint32_t i = 0; i < GEN_CH_WALK_N; i++) g->walk[i] = (uint8_t)(((s->reg >> (3u * i)) & 7u) % 7u);
     g->rot = (uint8_t)((s->reg >> 12) & 7u);
     g->prog = (uint8_t)(p < GEN_CH_PROGS ? p : GEN_CH_POP);
