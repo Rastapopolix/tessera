@@ -614,16 +614,22 @@ enum { TMK_GENA = 120, TMK_GENB, TMK_GENC, TMK_GATE, TMK_XFADE, TMK_MAX = TMK_XF
 #define F_RTVEL (F_ECHOMS + 12)          /* ROUTE's VEL AT: OFF, the velocity, GEN at 128 (tessera.h TESS_RT_GEN) */
 static const char *tpl_name(uint32_t k);  /* tpl.c: slot k's name, NUL padded to 8, all NUL empty */
 static int tmk_tpl_name(char *b, uint32_t cc);   /* tpl.c: the selected track's template's name for CC cc, 1 there */
+static uint32_t tpl_home_cc(uint32_t tr, uint32_t k);   /* tpl.c: knob k's CC from track tr's template, 0 none */
 static uint32_t crow_src_kind(void);     /* crow.c: 0 none, 1 a track, 2 a mod, 3 a division, 4 RESET's when */
 static const uint8_t TMK_ASG[4] = {P_HK1, P_HK2, P_HK3, P_HK4};
 static const uint8_t TMK_VAL[4] = {P_HV1, P_HV2, P_HV3, P_HV4};
 static int16_t tmk_cell[4];
 static uint8_t *sc_xfade(void);                         /* scene.c: XFADE (tessera.sc_x) */
+/* knob k's job on track t: its own, else (at the default) the track's device template's HOME control (tpl.c
+ * tpl_home_cc: its HOMEk, else its CUTOFF, RESO, ATTACK, DECAY), else CC 74, 71, 73, 72 */
 static uint32_t tmk_what(const track_t *t, uint32_t k)
 {
     static const uint8_t DEF[4] = {74, 71, 73, 72};
     int32_t v = clamp(t->p[TMK_ASG[k & 3u]], 0, TMK_MAX);
-    return v ? (uint32_t)v : DEF[k & 3u];
+    uint32_t c;
+    if (v) return (uint32_t)v;
+    c = tpl_home_cc((uint32_t)(t - trk) % NTRK, k);
+    return c ? c : DEF[k & 3u];
 }
 static uint32_t tmk_value(const track_t *t, uint32_t k) { return ((uint32_t)t->p[TMK_VAL[k & 3u]] & 127u) ^ TMK_XOR; }
 static void tmk_words(char *b, uint32_t what)       /* "CC74" (or its template name), "GEN A", "GATE", "XFADE" */

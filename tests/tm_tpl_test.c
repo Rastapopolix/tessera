@@ -66,6 +66,16 @@ static int role_tests(uint8_t *f)
                          !tpl_role(2, TPL_R_LEVEL) && !tpl_role(2, TPL_ROLES) && !tpl_role(1, TPL_R_CUTOFF) &&
                          tpl_role(2, TPL_R_HOME1) == s && !tpl_role(2, TPL_R_HOME2));
     }
+    {                                                 /* HOME's knobs at their default take the template's */
+        int16_t was = trk[2].p[P_HK1];
+        ok = tmk_what(&trk[2], 0) == 16u && tmk_what(&trk[2], 1) == 15u && tmk_what(&trk[2], 2) == 73u &&
+             tmk_what(&trk[2], 3) == 14u && tmk_what(&trk[1], 0) == 74u && tmk_what(&trk[1], 3) == 72u;
+        trk[2].p[P_HK1] = 20;
+        ok &= tmk_what(&trk[2], 0) == 20u;
+        trk[2].p[P_HK1] = was;
+        bad += check("roles: HOME's knobs: HOME1 the SEND (CC 16), 2 the RESO, 3 none (73), 4 HOME4; a knob set keeps "
+                     "its own; a track with none: 74 .. 72", ok);
+    }
     tpl_track_set(2, 0);
     /* an older record: TPL1, 354 B a template: read as TPL2 with no roles, every slot in its place */
     memset(raw, 0xEE, sizeof raw);

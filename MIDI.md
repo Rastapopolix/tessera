@@ -189,7 +189,9 @@ OCT- + KNOB 3 steps through the template's controls, its CC, 14-bit CC or NRPN s
 which the knob moves coarsely: the Digitone's FLTRFR on CC 23). A template can also say which of its controls is the
 gear's **CUTOFF**, **RESO**, **LEVEL**, effect **SEND**, **ATTACK** and **DECAY** (the editor's role column, guessed from
 the names; a JSON file can give a control a `"role"`), so features that reach for "the filter" of a track's gear find
-it. Firmware from before the roles reads these templates as empty: send them again after going back to it. The project saves the
+it. The editor's **HOME** column picks the four controls a track's HOME knobs take when you pick that DEVICE (K1 to K4;
+without a pick a knob takes CUTOFF, RESO, ATTACK and DECAY in turn): only knobs left at their default follow the
+template, so a knob you set on EDIT > HOME KNOBS stays yours, and an NRPN control can't go on a knob. Firmware from before the roles reads these templates as empty: send them again after going back to it. The project saves the
 template's name; the notes are saved in the lanes, so the project plays the same on an FM-1 without the template,
 which then shows NONE.
 
