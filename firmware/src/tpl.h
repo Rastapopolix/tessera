@@ -9,7 +9,13 @@
 #define TPL_PADS (TESS_DL_N + TESS_DX_N)            /* the drum lanes, then the extra pads X1..X4 */
 #define TPL_NAME 8u                                 /* a template's name, 0-padded */
 #define TPL_PNAME 6u                                /* a parameter's name, 0-padded */
-#define TPL_MAGIC 0x314C5054u                       /* "TPL1" */
+#define TPL_MAGIC 0x324C5054u                       /* "TPL2": with the roles (TPL1, without, is read too) */
+#define TPL1_MAGIC 0x314C5054u                      /* "TPL1": the templates before the roles, 354 B each */
+#define TPL1_SIZE 354u
+/* a template's roles: which of its controls is the gear's cutoff, resonance, level, send (its space: reverb or delay),
+ * attack, decay, so a feature wanting "the brightness" of the gear finds it (HOME's knobs from a template, a fade by
+ * filter, BREATHE). Each the control's index + 1, 0 none */
+enum { TPL_R_CUTOFF, TPL_R_RESO, TPL_R_LEVEL, TPL_R_SEND, TPL_R_ATTACK, TPL_R_DECAY, TPL_ROLES };
 enum { TPL_CC, TPL_CC14, TPL_NRPN };                /* a parameter's message (tpl_param_t.msg bits 14..15) */
 #define TPL_TYPE(msg) ((uint32_t)(msg) >> 14)
 #define TPL_NUM(msg) ((uint32_t)(msg) & 0x3FFFu)    /* CC 0..127; CC14 its MSB's 0..31 (the LSB's: +32); NRPN 0..16383 */
@@ -23,8 +29,10 @@ typedef struct {
     uint8_t     note[TPL_PADS];                     /* 0 leave the pad's (AUTO), else 1..127 */
     uint8_t     ch[TPL_PADS];                       /* 0 leave the pad's (the track's), else 1..16 */
     tpl_param_t p[TPL_PARAMS];
+    uint8_t     role[TPL_ROLES];                    /* TPL_R_*: the control's index + 1, 0 none (TPL2) */
 } tpl_t;
-_Static_assert(sizeof(tpl_param_t) == 8u && sizeof(tpl_t) == 354u, "the device templates' record layout is stored");
+_Static_assert(sizeof(tpl_param_t) == 8u && sizeof(tpl_t) == TPL1_SIZE + TPL_ROLES,
+               "the device templates' record layout is stored: TPL1's, then the roles");
 _Static_assert(TPL_PADS == 12u, "a template's pads: the drum lanes, then X1..X4");
 
 static int32_t tpl_track(uint32_t tr);                   /* a track's DEVICE (TX_TPL): 0 NONE, else the slot + 1 */
@@ -34,4 +42,5 @@ static const tpl_t *tpl_params(uint32_t k);              /* slot k's template (i
 static void tpl_tracks_loaded(void);                     /* a project loaded */
 static void tpl_cache_read(void);                        /* the templates' names and pads into RAM (boot, a PUT) */
 static int tpl_name_fix(char *s, uint32_t n);            /* a name of at most n, upper-cased in place: 1 good */
+static const tpl_param_t *tpl_role(uint32_t tr, uint32_t role);   /* track tr's template's control for a role, 0 none */
 #endif
