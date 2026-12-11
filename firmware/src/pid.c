@@ -11,6 +11,9 @@ static const char *const TX_N_MODE[] = {"STEP", "TURING", "EUCLID", "MARKOV", "M
 #if TESS_CELLS
                                         "CELLS",   /* (Tessera MIDI's: tessera.h TESS_ENG_CELLS) */
 #endif
+#if TESS_GROW
+                                        "GROW",   /* (Tessera MIDI's: tessera.h TESS_ENG_GROW) */
+#endif
 };
 static const char *const TX_N_QDIR[] = {"FWD", "BACK", "PEND", "RAND", "HOLD"};
 static const char *const TX_N_DIV[] = {"OFF", "/1", "/2", "/3", "/4", "/5", "/6", "/7", "/8", "/9", "/10", "/11", "/12",
@@ -430,7 +433,7 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_RT_SPLO] = PD("LO", F_RTNOTE, 0, 127, 0),
     [TX_RT_SPHI] = PD("HI", F_RTNOTE, 0, 127, 127),
     [TX_RT_SPCH] = PE("SPLIT", TX_N_RTCH, 0),
-    [TX_RT_VLAT] = PD("VEL AT", F_DLOFF, 0, 127, 0),
+    [TX_RT_VLAT] = PD("VEL AT", F_RTVEL, 0, TESS_RT_GEN, 0),
     [TX_RT_VLCH] = PE("VEL CH", TX_N_RTCH, 0),
     [TX_RT_PROG] = PD("PROG", F_DLOFF, 0, 128, 0),
     [TX_RT_BANKM] = PD("BANK", F_RTBANK, 0, 128, 0),
@@ -847,7 +850,18 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
         "CHAIN: one send through all three effects in a row; SPLIT: a send to each effect of its own."),
     G_(G_BUDGET, PID_F_DEVICE, "VOICE BUDGET",
        "How much sound work the FM-1 shares out between the tracks; lower leaves more headroom, higher allows more voices."),
-#if TESS_CELLS
+#if TESS_GROW
+    X_(TX_MODE, "GENERATOR MODE", "SEQ and ARP show the pages of the MODE only. STEP plays the track's own steps; ARP the "
+                                  "keys held, as an arpeggio; CHORD plays a progression's chords in the track's scale "
+                                  "(QNT CHRD: the other tracks follow them); TURING, EUCLID, MARKOV and MORPH make its notes; "
+                                  "ATLAS plays kick, snare, hat and toms (best on a DRUM track); BOUNCE plays where a ball "
+                                  "hits the walls of its box; AWAKE adds two loops of its own lengths; POLY steps four notes on four rhythms; "
+                                  "QUAD plays the track's row of a four by four grid the tracks share; CONSTL (CONSTELLATION) "
+                                  "plays the stars of a passing sky as they cross a ship's crosshair; SERIES plays Per Norgard's infinity "
+                                  "series; CELLS plays a row of cells that lives by a rule, a new generation each time "
+                                  "round; GROW plays a plant as it grows, its branches going up and down from the trunk; "
+                                  "ANSWER answers what you play on its keys."),
+#elif TESS_CELLS
     X_(TX_MODE, "GENERATOR MODE", "SEQ and ARP show the pages of the MODE only. STEP plays the track's own steps; ARP the "
                                   "keys held, as an arpeggio; CHORD plays a progression's chords in the track's scale "
                                   "(QNT CHRD: the other tracks follow them); TURING, EUCLID, MARKOV and MORPH make its notes; "
@@ -1497,7 +1511,8 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                     "the track's: a bass on one synth and chords on another from one part. OFF: no split. "
                                     "FX > ROUTE."),
     X_(TX_RT_VLAT, "VELOCITY LAYER", "Notes played this hard or harder (1 to 127) go out on VEL CH instead: a second sound "
-                                     "for the loud notes. Over the SPLIT. OFF: none. FX > ROUTE, OCT- held."),
+                                     "for the loud notes. Past 127, GEN: the generator's second part instead (TURING's "
+                                     "changed notes, SERIES' half-speed line). Over the SPLIT. OFF: none. FX > ROUTE, OCT- held."),
     X_(TX_RT_VLCH, "VELOCITY LAYER CHANNEL", "The channel of the VELOCITY LAYER's notes. OFF: none. FX > ROUTE, OCT- held."),
     X_(TX_RT_PROG, "PROGRAM", "A Program Change (1 to 128) the track sends on its channel when the project loads and when "
                               "set, after its BANK: the sound or pattern the gear should play. OFF: none. FX > PROGRAM."),

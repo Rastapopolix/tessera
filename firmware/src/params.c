@@ -611,6 +611,7 @@ enum { TMK_GENA = 120, TMK_GENB, TMK_GENC, TMK_GATE, TMK_XFADE, TMK_MAX = TMK_XF
 #define F_CRSLEW (F_ECHOMS + 9)          /* .. its SLEW: OFF, else SMOOTH's times */
 #define F_TPL (F_ECHOMS + 10)            /* PROGRAM's DEVICE: NONE, else a device template's name (tpl.c) */
 #define F_PCPROG (F_ECHOMS + 11)         /* PC SEQ's PROG: AUTO, else the program */
+#define F_RTVEL (F_ECHOMS + 12)          /* ROUTE's VEL AT: OFF, the velocity, GEN at 128 (tessera.h TESS_RT_GEN) */
 static const char *tpl_name(uint32_t k);  /* tpl.c: slot k's name, NUL padded to 8, all NUL empty */
 static int tmk_tpl_name(char *b, uint32_t cc);   /* tpl.c: the selected track's template's name for CC cc, 1 there */
 static uint32_t crow_src_kind(void);     /* crow.c: 0 none, 1 a track, 2 a mod, 3 a division, 4 RESET's when */
@@ -645,6 +646,7 @@ static void tmk_words(char *b, uint32_t what)       /* "CC74" (or its template n
 #endif
 #define F_RTNOTE (F_ECHOMS + 6)          /* SPLIT LO / HI: the note */
 #define F_RTBANK (F_ECHOMS + 7)          /* BANK: OFF, else the value - 1 (0..127) */
+#define F_RTVEL (F_ECHOMS + 12)          /* VEL AT: OFF, the velocity, GEN */
 #if TESS_ARP_X
 #define F_ARNOTE (F_ECHOMS + 5)          /* an arp step's NOTE: REST, else semitones (as Tessera MIDI's) */
 #endif
@@ -692,6 +694,8 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         return;
     }
     if (d->fmt == F_DXIN && !v) { str_cpy(val, "OFF", 8); fmt_named = 1; return; }
+    if (d->fmt == F_RTVEL && (!v || v == 128)) { str_cpy(val, v ? "GEN" : "OFF", 8); fmt_named = 1; return; }
+    if (d->fmt == F_RTVEL) { fmt_int(val, v); return; }
     if ((d->fmt == F_DLNOTE || d->fmt == F_DLLEN || d->fmt == F_DLOFF || d->fmt == F_PCPROG) && !v) {   /* (a drum
                                                          * lane's NOTE 0: the DRUM MAP's; LEN 0: the track's; EUCL 0: the
                                                          * grid; PC SEQ's PROG 0: PROGRAM + the step) */
@@ -749,7 +753,8 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         return;
     }
 #endif
-    if (d->fmt == F_DLOFF || d->fmt == F_RTBANK) {    /* (an EXT track's routing, as Tessera MIDI's above) */
+    if (d->fmt == F_RTVEL && v == 128) { str_cpy(val, "GEN", 8); fmt_named = 1; return; }
+    if (d->fmt == F_DLOFF || d->fmt == F_RTBANK || d->fmt == F_RTVEL) {   /* (an EXT track's routing, as Tessera MIDI's above) */
         if (!v) { str_cpy(val, "OFF", 8); fmt_named = 1; return; }
         fmt_int(val, d->fmt == F_RTBANK ? v - 1 : v);
         return;
