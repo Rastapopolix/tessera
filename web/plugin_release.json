@@ -1,9 +1,9 @@
 {
-  "tag": "plugin-v0.1-beta16",
-  "version": "0.1-beta16",
+  "tag": "plugin-v0.1-beta17",
+  "version": "0.1-beta17",
   "files": {
-    "windows": "Cosmati-0.1-beta16-windows.zip",
-    "macos": "Cosmati-0.1-beta16-macos.zip",
-    "linux": "Cosmati-0.1-beta16-linux.tar.gz"
+    "windows": "Cosmati-0.1-beta17-windows.zip",
+    "macos": "Cosmati-0.1-beta17-macos.zip",
+    "linux": "Cosmati-0.1-beta17-linux.tar.gz"
   }
 }
