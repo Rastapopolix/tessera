@@ -20,7 +20,7 @@ static const char *const TX_N_DIV[] = {"OFF", "/1", "/2", "/3", "/4", "/5", "/6"
                                          "/13", "/14", "/15", "/16"};   /* (every n steps: no unit, "st" read as semitones) */
 static const char *const TX_N_EVERY[] = {"OFF", "1", "2", "4", "8", "16"};
 static const char *const TX_N_SCFOL[] = {"OFF", "ARC", "FORM", "1 BAR", "2 BAR", "4 BAR", "8 BAR"};   /* (SCENES FOLLOW: scene.c) */
-static const char *const TX_N_ETFCC[] = {"OFF", "CC 7", "CC 11"};   /* (ENTRIES FADE CC: cord.c cord_mix_tick) */
+static const char *const TX_N_ETFCC[] = {"OFF", "CC 7", "CC 11", "CUTOFF"};   /* (ENTRIES FADE CC: cord.c cord_mix_tick) */
 #if TESS_CH_RHY   /* (gen.h) */
 static const char *const TX_N_CHRHY[] = {"EVEN", "2-1-1", "1-1-2", "3-1", "PUSH"};   /* (CHORD RHYTHM: halves of BARS;
                                                      * gen.c gen_chord_slot) */
@@ -1607,7 +1607,9 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
 #if TESSERA_MIDI_ONLY
     XP_(TX_ET_FCC, "ENTRIES FADE CC", "How a track's ENTRIES FADE reaches the gear. OFF: by the notes' velocity. CC 7: "
                                       "its MIXER LEVEL sent lower and higher as it fades (a held pad or drone fades too). "
-                                      "CC 11: an expression CC from 0 to 127, LEVEL left alone. GLO > ENTRIES, OCT+ held."),
+                                      "CC 11: an expression CC from 0 to 127, LEVEL left alone. CUTOFF: the filter "
+                                      "opens as a track comes in and closes as it goes (the track's DEVICE's CUTOFF, else "
+                                      "CC 74), up to its HOME knob's value on that CC. GLO > ENTRIES, OCT+ held."),
 #endif
 #if TESS_FLOURISH                                    /* (an 8-track build's, as TESSERA_TRACKS > 4) */
     XP_(TX_ET_THROW, "ENTRIES THROW", "ON: when ENTRIES cuts a track out on a phrase line (STYLE CUT, a grid OUT, or a "

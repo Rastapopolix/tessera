@@ -46,6 +46,7 @@ static void tpl_tracks_loaded(void);                     /* a project loaded */
 static void tpl_cache_read(void);                        /* the templates' names and pads into RAM (boot, a PUT) */
 static int tpl_name_fix(char *s, uint32_t n);            /* a name of at most n, upper-cased in place: 1 good */
 static const tpl_param_t *tpl_role(uint32_t tr, uint32_t role);   /* track tr's template's control for a role, 0 none */
+static uint32_t tpl_cut_cc(uint32_t tr);                /* track tr's CUTOFF as a CC (its template's, else 74; from RAM) */
 #if TESS_BREATH
 static uint8_t bed_tr, bed_amt, bed_dub;                /* MAKE BED, MODS > BREATH's sheet (tpl.c; ui_popup.c comes first) */
 static void bed_read(void);

@@ -1313,7 +1313,11 @@ static __attribute__((noinline)) void cord_tempo_tick(void)
  * (cord_mix_resend), so the gear plays at the project's levels; not at boot (the gear's own levels stand until PLAY
  * or a turn). Not with MIDI OUT OFF or the track's channel OFF (owed until it is on); a muted track still sends them
  * (MUTE stops its notes). ENTRIES FADE CC (tessera.lf[LF_FCC]): CC 7, LEVEL times the track's Entries level (mix.c
- * entry_gain), so a fade reaches a held note; CC 11, that level alone as an expression CC (0..127) */
+ * entry_gain), so a fade reaches a held note; CC 11, that level alone as an expression CC (0..127); CUTOFF, the
+ * track's filter (tpl.c tpl_cut_cc) opened by it up to the track's HOME knob on that CC (none: all the way), only for
+ * a track ENTRIES has moved since PLAY or the load (cord_fmoved), so the filters of the tracks it leaves alone stay
+ * where their gear has them */
+static uint8_t cord_fmoved;
 static int16_t cord_mix_was[NTRK][3];                  /* the values last sent (or seen at boot), -1: none yet, -2: owed */
 static void cord_mix_resend(void)                       /* (seq.c midi_out_start, project.c project_load) */
 {
@@ -1321,6 +1325,7 @@ static void cord_mix_resend(void)                       /* (seq.c midi_out_start
     for (k = 0; k < NTRK; k++)
         if (cord_mix_was[k][0] != -1) cord_mix_was[k][0] = cord_mix_was[k][1] = cord_mix_was[k][2] = -2;   /* (before boot's
                                                          * look: no) */
+    cord_fmoved = 0;
 }
 static void cord_mix_tick(void)
 {
@@ -1333,17 +1338,24 @@ static void cord_mix_tick(void)
     if (settings_midi_out == MIDI_OUT_OFF) return;
     for (k = 0; k < NTRK; k++) {
         const track_t *t = &trk[k];
-        uint32_t ch = midi_out_channel(t), fcc = tessera.lf[LF_FCC], n = fcc == FCC_11 ? 3u : 2u;
-        int32_t v[3], g = k < TESSERA_TRACKS ? entry_gain[k] : 32768;
+        uint32_t ch = midi_out_channel(t), fcc = tessera.lf[LF_FCC], n = fcc >= FCC_11 ? 3u : 2u, cc2 = 11u, q;
+        int32_t v[3], g = k < TESSERA_TRACKS ? entry_gain[k] : 32768, top = 127;
         v[0] = clamp(t->p[P_LEVEL], 0, 127);
         if (fcc == FCC_7) v[0] = (v[0] * g + 16384) >> 15;
         v[1] = clamp(t->p[P_PAN] + 64, 0, 127);
-        v[2] = (127 * g + 16384) >> 15;
+        if (fcc == FCC_CUT) {                           /* (CUTOFF: a track ENTRIES moved, up to its HOME knob there) */
+            if (g < 32768) cord_fmoved |= (uint8_t)(1u << k);
+            if (!(cord_fmoved >> k & 1u)) n = 2u;
+            cc2 = tpl_cut_cc(k);
+            for (q = 0; q < 4u; q++)
+                if (tmk_what(t, q) == cc2) { top = (int32_t)tmk_value(t, q); break; }
+        }
+        v[2] = (top * g + 16384) >> 15;
         for (j = 0; j < n; j++) {
             if (cord_mix_was[k][j] == -1) { cord_mix_was[k][j] = (int16_t)v[j]; continue; }   /* (boot: as it is) */
             if (v[j] == cord_mix_was[k][j] || ch == MIDI_OUT_NONE) continue;
             cord_mix_was[k][j] = (int16_t)v[j];
-            midi_out_event(0x0Bu | mo_port(k) << 4 | (0xB0u | ch) << 8 | (j == 2u ? 11u : j ? 10u : 7u) << 16 | (uint32_t)v[j] << 24);
+            midi_out_event(0x0Bu | mo_port(k) << 4 | (0xB0u | ch) << 8 | (j == 2u ? cc2 : j ? 10u : 7u) << 16 | (uint32_t)v[j] << 24);
             return;                                     /* (one CC a block: a project load's 16 go out over 16) */
         }
     }

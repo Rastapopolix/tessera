@@ -1098,7 +1098,7 @@ enum { TESS_RR_OFF, TESS_RR_CHORD, TESS_RR_ROUND };   /* TX_CH_RR (saved: append
  * Tessera MIDI's) */
 enum { LF_SCF, LF_FCC, LF_N = 4 };
 enum { SCF_OFF, SCF_ARC, SCF_FORM, SCF_G1, SCF_G2, SCF_G4, SCF_G8, SCF_N };   /* TX_SC_FOLLOW (saved: append only) */
-enum { FCC_OFF, FCC_7, FCC_11, FCC_N };                                       /* TX_ET_FCC (saved: append only) */
+enum { FCC_OFF, FCC_7, FCC_11, FCC_CUT, FCC_N };   /* (FCC_CUT: the track's CUTOFF, cord.c cord_mix_tick) */                                       /* TX_ET_FCC (saved: append only) */
 #if TESS_MIDI_FX
 _Static_assert(TX_SC_FOLLOW == 0xF6, "parameter ids are stored: never renumbered");
 #endif
