@@ -440,12 +440,13 @@ CROW 1.
 > **JF RUN**, and ENERGY's **ARC** at 50: the chords change colour as the piece swells and thins. More in the
 > [recipes](RECIPES.md#tessera-midi-crow-just-friends-and-w).
 
-### TUNER: tune an oscillator, and AUTO-tune an output
+### TUNER: AUTO-tune an output
 
-**TUNER** (MIDI SETUP, after CROW II): patch an oscillator's output into crow's **input 1**. The page shows its note,
-how many cents off it is (a needle; a block in the middle when within 3 cents) and its Hz, at MENU's A4 and the
-project's TUNE. Input 1 is the tuner's only while the page is open; leave it and input 1 does what CROW IN says
-again. Opening TUNER takes crow over, as setting an output does (crow's own script stops).
+**TUNER** (MIDI SETUP, after CROW II) tunes a crow PITCH output to the oscillator it plays. It is not a tuner you
+watch: it shows no note or needle (use your oscillator's or your rack's tuner for that). Patch the oscillator's
+output into crow's **input 1**; the page says **SIGNAL ON IN 1** once crow hears it. Input 1 listens only while the
+page is open; leave it and input 1 does what CROW IN says again. Opening TUNER takes crow over, as setting an output
+does (crow's own script stops).
 
 **AUTO** tunes a PITCH output to the oscillator it plays:
 
@@ -461,9 +462,7 @@ again. Opening TUNER takes crow over, as setting an output does (crow's own scri
   that the oscillator is not being modulated.
 - TRIM and STRETCH can also be turned by hand (KNOBs 3 and 4) and are saved with the project. An older Tessera MIDI
   build plays the outputs untuned.
-- crow smooths what it hears, so its own reading takes about half a second to settle on a new note; TUNER shows
-  where it is heading, so the needle lands in about 0.2 s. While TUNER is open, outputs on LFO, ENV or MOD send a
-  quarter as often, to leave crow time to listen.
+- While TUNER is open, outputs on LFO, ENV or MOD send a quarter as often, to leave crow time to listen.
 - **CROW BUSY**: crow fell behind (its event queue was full), so readings come late. Set outputs you don't need
   for now to OFF while you tune.
 - crow 3 or later; crow can measure a frequency on input 1 only.

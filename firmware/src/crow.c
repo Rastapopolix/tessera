@@ -617,16 +617,14 @@ static void cr_notes(void)
  * through them (its slope: the oscillator's tenths of a cent a volt). TRIM moves the REF note onto the scale's note
  * (the nearest one: the oscillator's octave stays its own), STRETCH makes its octaves 1 V. Then the REF note and two
  * octaves up through the new tuning, heard: AFTER, the worse; BEFORE the same for the old tuning, from the line. A
- * failure, or the page left, puts the old tuning back.
- * Shown, a reading is crow's slewed one (ftrack.c: two one-pole slews of 0.013 a block, ~0.5 s to settle a step):
- * while it moves, the value it is heading for instead (tn_ahead), so the needle follows a new note in ~0.2 s. crow's
+ * failure, or the page left, puts the old tuning back. Tessera MIDI has AUTO only: no note, needle or Hz shown (the
+ * live tuner, 2026-12-12: an oscillator's owner has one), only AUTO's step, its result or what to patch. crow's
  * event queue (lib/events.c, 40) full ("event queue full!"): TUNER says CROW BUSY a while */
 #define TN_EDGES 1500000u                               /* (crow's blocks a second, mHz) */
 #define TN_BLK(ms) ((ms) * (FS / 100u) / (CTL * 10u))   /* (ms in audio blocks) */
 #define TN_SET TN_BLK(700u)
 #define TN_READ TN_BLK(900u)
 #define TN_EVERY "0.1"                                 /* (crow's freq every 0.1 s: 150 of its blocks) */
-#define TN_RHO 0.1405f                                  /* (each slew over 150 blocks: 0.987^150) */
 #define TN_MIN 6u
 #define TN_SPREAD 200                                   /* (20 cents) */
 #define TN_IN 0xFEu                                     /* (cr.was.in[0]: freq asked) */
@@ -642,9 +640,6 @@ static struct {
     uint8_t seen, st, why, step, out, n;
     uint16_t t;
     int32_t p, sum, lo, hi, pt[5], a, b, before, after; /* the pitch now (-1: none); AUTO's */
-    uint32_t hz10;                                      /* the frequency now, tenths of a Hz */
-    float h[2];                                         /* the two readings before (tn_ahead) */
-    uint8_t nh;                                         /* how many of them follow on, 0..2 */
     volatile uint16_t busy;                             /* blocks CROW BUSY still shows (crow's event queue full) */
     int16_t was[2];                                     /* the output's TRIM, STRETCH before AUTO */
 } tn TM_POOL;
@@ -668,13 +663,6 @@ static int32_t tn_lgf(uint32_t mhz)                     /* log2 of the frequency
     if (!k) return tn_lg(mhz);                          /* (an edge or more every block: as it is) */
     return 2 * tn_lg(TN_EDGES) - tn_lg(k * TN_EDGES + (TN_EDGES - mhz * k) * (k + 1u));   /* (the gap k + the share of
                                                          * k + 1 that gives this mean: f = 1500 / gap) */
-}
-static uint32_t tn_hz10(uint32_t mhz)                  /* the frequency crow heard (its bias undone), tenths of a Hz */
-{
-    uint32_t k = mhz ? TN_EDGES / mhz : 0u;
-    if (!k) return (mhz + 50u) / 100u;
-    return (uint32_t)(2.25e10f / (float)(k * TN_EDGES + (TN_EDGES - mhz * k) * (k + 1u)) + 0.5f);   /* (1500 Hz
-                                                         * squared over the gap, as tn_lgf) */
 }
 static int32_t tn_pitch(uint32_t mhz)                   /* mHz as a pitch (-1: none, under 8 Hz or past 4 kHz) */
 {
@@ -702,18 +690,6 @@ static void tn_end(uint32_t st, uint32_t why)           /* AUTO over: DONE, or F
     cr.sent[tn.out] = CR_NONE;                          /* (the next note sent whatever it is) */
     cr.nev[tn.out] = 0;
 }
-/* the frequency crow's reading m is heading for (mHz), from the two before it (tn.h): its two slews in a row, a
- * step in held, e = (A + B k) rho^k from the end, so m - 2 rho m1 + rho^2 m0 = (1 - rho)^2 x the end. Only while the
- * three move one way, as a slewed reading does (a jump in it, or noise: as it is); within 0.25 % (4 cents): m as it
- * is (settled; the guess's noise left out) */
-static uint32_t tn_ahead(uint32_t m)
-{
-    float x, d1 = tn.h[1] - tn.h[0], d2 = (float)m - tn.h[1];
-    if (tn.nh < 2u || !(d1 * d2 > 0.0f)) return m;
-    x = ((float)m - 2.0f * TN_RHO * tn.h[1] + TN_RHO * TN_RHO * tn.h[0]) / ((1.0f - TN_RHO) * (1.0f - TN_RHO));
-    if (x < 8000.0f || x > 4000000.0f || (x < (float)m * 1.0025f && x > (float)m * 0.9975f)) return m;
-    return (uint32_t)x;
-}
 /* each block (crow_tick), the tuner on: the reading in; AUTO's next step */
 static void tn_tick(void)
 {
@@ -722,13 +698,8 @@ static void tn_tick(void)
     if (tn.busy) tn.busy--;
     if (rd != tn.seen) {
         int32_t p = tn_pitch(mhz);
-        uint32_t m = mhz;
-        if ((uint8_t)(rd - tn.seen) != 1u || p < 0) tn.nh = 0;   /* (one missed, or none: start again) */
-        else if (tn.st != TN_RUN) m = tn_ahead(mhz);    /* (AUTO counts crow's own) */
-        tn.h[0] = tn.h[1], tn.h[1] = (float)mhz, tn.nh = (uint8_t)(tn.nh < 2u ? tn.nh + 1u : 2u);
         tn.seen = rd;
-        tn.p = m == mhz ? p : tn_pitch(m);
-        tn.hz10 = tn_hz10(m);
+        tn.p = p;
         if (tn.st == TN_RUN && tn.t >= TN_SET && p >= 0) {   /* (settled: counted) */
             tn.sum += p, tn.n++;
             if (tn.n == 1u || p < tn.lo) tn.lo = p;
@@ -786,33 +757,9 @@ static void tn_cents(char *b, int32_t v, int sign)     /* tenths of a cent: "+3.
     fmt_int(d, v < 1000 ? v / 10 : v / 100);
     if (v < 1000) d += str_len(d), *d++ = '.', *d++ = (char)('0' + v % 10), *d = 0;
 }
-static void tn_note(char *b, int32_t n)                 /* note n's name, "A4" (b: 6 bytes) */
+/* what TUNER says (the picture and the reader): AUTO's step, its result or why it failed, else what to patch */
+static void crow_tuner_say(char *b, uint32_t size)
 {
-    str_cpy(b, N_NOTE[n % 12], 3);
-    fmt_int(b + str_len(b), n / 12 - 1);
-}
-/* the tuner's lines, as the picture and the reader have them: 0 the note and cents, 1 the Hz, 2 AUTO or what to do */
-static int crow_tuner_line(uint32_t r, char *b, uint32_t size)
-{
-    int32_t p = tn.p, n;
-    b[0] = 0;
-    if (r == 0u) {
-        if (p < 0 || !uh_crow) return 0;
-        n = (p + 500) / 1000;
-        tn_note(b, n);
-        str_cpy(b + str_len(b), " ", size - str_len(b));
-        tn_cents(b + str_len(b), p - n * 1000, 1);
-        str_cpy(b + str_len(b), " CENTS", size - str_len(b));
-        return 1;
-    }
-    if (r == 1u) {
-        if (p < 0 || !uh_crow) return 0;
-        char t[4] = {'.', (char)('0' + tn.hz10 % 10u), 0, 0};   /* ("440.2 HZ") */
-        fmt_int(b, (int32_t)(tn.hz10 / 10u));
-        str_cpy(b + str_len(b), t, size - str_len(b));
-        str_cpy(b + str_len(b), " HZ", size - str_len(b));
-        return 1;
-    }
     if (tn.st == TN_RUN) {                              /* "AUTO 2 OF 5" */
         str_cpy(b, "AUTO ", size);
         fmt_int(b + str_len(b), tn.step + 1);
@@ -825,8 +772,7 @@ static int crow_tuner_line(uint32_t r, char *b, uint32_t size)
     } else if (tn.st == TN_FAIL)
         str_cpy(b, TN_WHY[tn.why % NELEM(TN_WHY)], size);
     else
-        str_cpy(b, !uh_crow ? "NO CROW" : tn.busy ? "CROW BUSY" : p < 0 ? "OSCILLATOR TO IN 1" : "", size);
-    return b[0] != 0;
+        str_cpy(b, !uh_crow ? "NO CROW" : tn.busy ? "CROW BUSY" : tn.p < 0 ? "OSCILLATOR TO IN 1" : "SIGNAL ON IN 1", size);
 }
 
 /* each audio block (tm_mod_tick): crow's settings when they changed, then each output's values due */
@@ -864,7 +810,7 @@ static void crow_tick(void)
     if (tune && cr.was.in[0] != TN_IN) {               /* (TUNER: input 1 crow's freq; left, CROW IN's again below) */
         char b[32];
         if (cr_line(b, cr_s(b, "input[1].mode('freq'," TN_EVERY ")")))
-            cr.was.in[0] = TN_IN, cr.in_mv[0] = 0, cr.in_hi[0] = 0, tn.mhz = 0, tn.p = -1, tn.nh = 0;
+            cr.was.in[0] = TN_IN, cr.in_mv[0] = 0, cr.in_hi[0] = 0, tn.mhz = 0, tn.p = -1;
     }
     for (o = tune ? 1u : 0u; o < 2u; o++)
         if (s->in[o] != cr.was.in[o] && cr_conf_in(o)) cr.was.in[o] = s->in[o];

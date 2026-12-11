@@ -3172,30 +3172,15 @@ static int mon_line(uint32_t i, char *b)
     if ((s & 0xF0u) != 0x80u && d2) { str_cpy(b + str_len(b), " ", 2); fmt_int(b + str_len(b), (int32_t)d2); }
     return 1;
 }
-/* MIDI SETUP > TUNER (crow.c tn): the note heard on crow's input 1 and its cents off, a needle over -50 .. 50 cents
- * (in tune, within 3: a block at the middle), its Hz; under them AUTO's step or result, or what to patch */
+/* MIDI SETUP > TUNER (crow.c tn): AUTO only. The output it tunes and its TRIM and STRETCH are the columns; here what it
+ * is doing, what it found or what to patch */
 static void mo_pic_tuner(void)
 {
     char b[28];
-    int32_t c, x, i;
     crow_tuner_keep();
-    for (i = -50; i <= 50; i += 25)                     /* the scale: a tick each 25 cents, the middle's longer */
-        mo_fill(60 + i, i ? 70 : 66, 1, i ? 6 : 14, MO_DIM);
-    mo_fill(10, 76, 101, 1, MO_DIM);
-    if (crow_tuner_line(0, b, sizeof b)) {
-        int32_t n = (tn.p + 500) / 1000;
-        c = tn.p - n * 1000;                            /* (tenths of a cent) */
-        tn_note(b, n);
-        mo_text(b, 2, 54, MO_INK);
-        tn_cents(b, c, 1);
-        str_cpy(b + str_len(b), "ct", 3);
-        mo_textr(b, 118, 54, MO_INK);
-        x = 60 + c / 10;
-        if (c >= -30 && c <= 30) mo_fill(57, 65, 7, 16, MO_INK);   /* (in tune) */
-        else mo_fill(x - 1, 64, 3, 18, MO_INK);
-        if (crow_tuner_line(1, b, sizeof b)) mo_text(b, 2, 86, MO_INK);
-    }
-    if (crow_tuner_line(2, b, sizeof b)) mo_text(b, 2, 98, tn.st == TN_DONE || tn.st == TN_FAIL ? MO_INK : MO_DIM);
+    crow_tuner_say(b, sizeof b);
+    mo_text("AUTO TUNE", 2, 62, MO_DIM);
+    mo_text(b, 2, 80, tn.st == TN_DONE || tn.st == TN_FAIL ? MO_INK : MO_DIM);
 }
 /* MONITOR: the newest event at the top; none yet: what it waits for. Drawn, it keeps watching */
 /* FX > DEVICES: each port, DEV 1..4, its device: playing (its name, ink), away (its VID:PID, kept for it), none */
@@ -4251,11 +4236,11 @@ static uint32_t mo_signature(void)
     if (cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "LOOPBACK"))   /* (5 a second: the figures, and the
                                                          * page drawn keeps LOOPBACK measuring, mo_pic_loop) */
         h = (h ^ fm1_ms / 200u ^ lb.n[0] << 8 ^ lb.n[1] << 20) * 16777619u;
-    if (tm_tuner_page()) {                              /* (TUNER: crow's input 1 kept a tuner while it shows; the
-                                                         * pitch to a half cent, AUTO's step, 4 a second) */
+    if (tm_tuner_page()) {                              /* (TUNER: crow's input 1 kept a tuner while it shows; a signal
+                                                         * or none, AUTO's step, 4 a second) */
         crow_tuner_keep();
-        h = (h ^ fm1_ms / 250u ^ (uint32_t)(tn.p / 5) << 8 ^ (uint32_t)tn.st << 26 ^ (uint32_t)tn.step << 28 ^
-             (uint32_t)uh_crow << 31) * 16777619u;
+        h = (h ^ fm1_ms / 250u ^ (uint32_t)(tn.p < 0) << 8 ^ (uint32_t)tn.busy << 9 ^ (uint32_t)tn.st << 26 ^
+             (uint32_t)tn.step << 28 ^ (uint32_t)uh_crow << 31) * 16777619u;
     }
     if (cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "MONITOR"))   /* (each new event, and twice a second:
                                                          * the page drawn keeps MONITOR watching, mo_pic_mon) */
