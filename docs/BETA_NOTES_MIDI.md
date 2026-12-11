@@ -272,13 +272,26 @@ the steps, what you expected and what happened).
 - Projects: older builds play a CELLS track as TURING.
 
 ## New in tm23: VEL AT GEN
-- FX > ROUTE, OCT- held: turn VEL AT past 127 to **GEN** and the generator's second part goes out on VEL CH instead of the velocity's loud notes, so one generator can play two sounds. On **TURING** that is the notes a flipped bit has just changed (for the steps the new bit is in the note, LENGTH steps at most 8): the loop on one synth, its mutations on another. On **SERIES** it is every second step, the same melody inside it at half speed, now heard on a sound of its own. Other generators send nothing there yet.
+- FX > ROUTE, OCT- held: turn VEL AT past 127 to **GEN** and the generator's second part goes out on VEL CH instead of the velocity's loud notes, so one generator plays two sounds:
+  - **TURING**: the notes a flipped bit has just changed (for the steps the new bit is in the note, LENGTH steps at most 8): the loop on one synth, its mutations on another.
+  - **SERIES**: every second step, the same melody inside it at half speed.
+  - **GROW**: its branches (below).
+  - Other generators send nothing there yet.
 - Projects: older Tessera MIDI builds read VEL AT GEN as OFF (the track's notes all on its channel).
 
 ## New in tm23: GROW
 - MODE **GROW** (after jaseknighter's Flora for norns): a plant grown by L-system rules and played as it grows. F plays, G rests, + and - move the note, [ and ] branch off and come back. KNOB 1 PLANT (WEED, BUSH, FERN, TWIG, STAR, VINE, WILD, KOCH), 2 GEN (1 to 5 rewrites: each makes the phrase several times longer, the same shape inside itself), 3 ANGLE (scale degrees a turn). The picture draws the plant.
 - With ROUTE's VEL AT on **GEN**, GROW's branch notes go out on VEL CH: the trunk on one sound, the branches on another.
 - Projects: older builds play a GROW track as TURING.
+
+## New in tm24: VEL AT GEN for more generators
+- ROUTE's VEL AT **GEN** (OCT- held) now has a second part on more generators:
+  - **MARKOV**: its leaps, a fourth or wider from the last note. With LOCK up (EVOLVE), the fresh notes instead, the loop on the track's channel; **MORPH** the same under LOCK.
+  - **AWAKE**: the steps loop B lifts.
+  - **POLY**: the notes rhythm 1 isn't in (the first rhythm on, when 1 is OFF).
+  - **BOUNCE**: the hits ball 1 isn't in. **FALL**: the bass leaves, note by note.
+  - **ANSWER**: its ECHOes, a dub send for the answers.
+  - The others (EUCLID, GRIDS, QUAD, CONSTELLATION, CELLS, CHORD) send nothing there yet. A note played on the keys always goes to the track's channel.
 
 ## Good to know
 - No hub needed for one device with its own power (batteries or its own supply): with USB HOST on, a USB-C to USB-C cable straight from the FM-1 works. Tried with an EP-40 and with a second FM-1 running another firmware as a USB MIDI device. A device powered by its USB port, or more than one device, still needs a powered hub.

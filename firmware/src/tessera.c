@@ -1004,6 +1004,22 @@ static int32_t tess_flourish(const track_t *t, uint32_t tr)
     return ev->step_cnt > spb - win ? (int32_t)ev->flourish : 0;
 }
 
+#if TESS_MIDI_FX
+/* ROUTE's VEL AT GEN (midi_out.c mo_vlayer): which of this step's notes are the generator's second part, a bit each
+ * (TESS_RL_ALL: all of them): bit 0 the note, bits 1 and 2 the step's other notes (gen_out_t more[0], more[1]).
+ * TURING: a note with a bit flipped since its last time round (the flipped bit is in the note's eight bits for LENGTH
+ * steps, at most 8); SERIES: an even step, the melody inside it at half speed; MARKOV: a leap (TESS_RL_LEAP semitones
+ * or more from its last note); MARKOV and MORPH under LOCK (EVOLVE): the steps that play fresh, not the loop; AWAKE:
+ * the steps B lifts; POLY: the steps rhythm 1 isn't in; BOUNCE: the steps ball 1 doesn't hit; FALL: the bass leaves;
+ * ANSWER: its ECHOes. tess_rl_age: TURING's steps left; tess_rl_prev: MARKOV's last note (0: none yet) */
+#define TESS_RL_ALL 7u
+#define TESS_RL_LEAP 5u                                 /* (a fourth or wider) */
+#define TESS_RL_DO(x) x
+static uint8_t tess_rl_now[TESSERA_TRACKS] TM_POOL, tess_rl_age[TESSERA_TRACKS] TM_POOL, tess_rl_prev[TESSERA_TRACKS] TM_POOL;
+#else
+#define TESS_RL_DO(x)
+#endif
+
 /* Markov / Morph: LOCK% of steps replay the section's base phrase, the rest play fresh (not remembered). LOCK 0
  * plays fresh every pass and writes each pass over the phrase, so HOLD (and LOCK turned up) repeats the last one */
 static void tessera_phrase_apply(uint32_t tr, uint8_t *note, uint8_t *vel, int *trig)
@@ -1021,6 +1037,11 @@ static void tessera_phrase_apply(uint32_t tr, uint8_t *note, uint8_t *vel, int *
         *trig = (b >> 7) & 1;
         *note = b & 0x7Fu;
         *vel = (uint8_t)(64u + ((sc->vel[pos >> 1] >> sh) & 0xFu) * 4u + 2u);
+#if TESS_MIDI_FX
+        tess_rl_now[tr] = 0;                                /* (the loop: VEL AT GEN's first part) */
+    } else {
+        tess_rl_now[tr] = TESS_RL_ALL;                      /* (a fresh step under LOCK: the second) */
+#endif
     }
 }
 
@@ -1934,12 +1955,6 @@ static void tess_chord_play(track_t *t, uint32_t tr, uint32_t gate)
         tess_cap(t, t->seq_notes[i], vel, t->seq_off);
 }
 
-#if TESS_MIDI_FX
-/* ROUTE's VEL AT GEN (midi_out.c mo_layer): this step's note is the generator's second part (1). TURING: a note with a
- * bit flipped since its last time round (the flipped bit is in the note's eight bits for LENGTH steps, at most 8);
- * SERIES: an even step of the series, the melody inside it at half speed. tess_rl_age: TURING's steps left */
-static uint8_t tess_rl_now[TESSERA_TRACKS] TM_POOL, tess_rl_age[TESSERA_TRACKS] TM_POOL;
-#endif
 static void tess_clock_step_body(track_t *t, uint32_t tr)
 {
     tess_seed_fresh(tr);                                    /* before EVOLVE captures the phrase's start */
@@ -1981,7 +1996,7 @@ static void tess_clock_step_body(track_t *t, uint32_t tr)
             tessera.turing[tr].reg = g.reg;
 #if TESS_MIDI_FX
             if ((g.reg & 1u) != back) tess_rl_age[tr] = (uint8_t)(len < 8u ? len : 8u);   /* (flipped) */
-            tess_rl_now[tr] = tess_rl_age[tr] != 0;
+            tess_rl_now[tr] = tess_rl_age[tr] ? TESS_RL_ALL : 0u;
             if (tess_rl_age[tr]) tess_rl_age[tr]--;
         } else {
             tess_rl_age[tr] = 0;
@@ -1995,6 +2010,13 @@ static void tess_clock_step_body(track_t *t, uint32_t tr)
     case TESS_ENG_MARKOV:
         if (!sd_markov(t, tr, &out))                    /* (a SOURCE: its chain instead) */
             gen_markov_tick(&tessera.markov[tr], &clk, &tessera.rnd[tr], &out);
+#if TESS_MIDI_FX
+        if (out.gate) {                                 /* (a leap from the last note it played) */
+            uint32_t p = tess_rl_prev[tr];
+            if (p && (out.note > p ? out.note - p : p - out.note) >= TESS_RL_LEAP) tess_rl_now[tr] = TESS_RL_ALL;
+            tess_rl_prev[tr] = out.note;
+        }
+#endif
         break;
     case TESS_ENG_MORPH:
         if (!sd_morph(t, tr, &out))                     /* (a SOURCE: A it, B a variation) */
@@ -2010,13 +2032,35 @@ static void tess_clock_step_body(track_t *t, uint32_t tr)
         tess_grids_play(t, tr, &out);
         return;
     }
-    case TESS_ENG_BOUNCE:
+    case TESS_ENG_BOUNCE: {
+#if TESS_MIDI_FX
+        gen_bounce_t *g = &tessera.bounce[tr];
+        uint32_t d0 = g->dir & 3u;                      /* (ball 1's way: a wall turns it, a hit) */
+#endif
         gen_bounce_tick(&tessera.bounce[tr], &clk, &tessera.rnd[tr], &out);
+#if TESS_MIDI_FX
+        if (g->balls == GEN_BOUNCE_FALL) tess_rl_now[tr] = (uint8_t)gen_fall_bass;   /* (FALL: the bass leaves) */
+        else if (out.gate && (g->dir & 3u) == d0) tess_rl_now[tr] = TESS_RL_ALL;    /* (ball 1 not among them) */
+#endif
         break;
+    }
     case TESS_ENG_AWAKE:
+#if TESS_MIDI_FX
+    {   const gen_awake_t *g = &tessera.awake[tr];     /* (B's step, as gen_awake_tick reads it: a lift) */
+        uint32_t lb = g->len_b >= 1u && g->len_b <= 16u ? g->len_b : 16u;
+        if (gen_awake_b(g, g->pos_b % lb)) tess_rl_now[tr] = TESS_RL_ALL;
+    }
+#endif
         gen_awake_tick(&tessera.awake[tr], &clk, &tessera.rnd[tr], &out);
         break;
     case TESS_ENG_POLY:
+#if TESS_MIDI_FX
+    {   const gen_poly_t *g = &tessera.poly[tr];       /* (the first rhythm on: on this step, as gen_poly_tick counts) */
+        uint32_t i = 0;
+        while (i < 3u && !(g->div[i] && g->div[i] <= 16u)) i++;
+        if (!(g->div[i] && g->div[i] <= 16u && g->tick % g->div[i] == 0u)) tess_rl_now[tr] = TESS_RL_ALL;
+    }
+#endif
         gen_poly_tick(&tessera.poly[tr], &clk, &tessera.rnd[tr], &out);
         break;
     case TESS_ENG_QUAD:
@@ -2030,7 +2074,7 @@ static void tess_clock_step_body(track_t *t, uint32_t tr)
     case TESS_ENG_SERIES: {
 #if TESS_MIDI_FX
         const gen_series_t *g = &tessera.series[tr];   /* (the step as gen_series_tick reads it: an even one) */
-        tess_rl_now[tr] = !((g->start + (g->loop ? g->n % g->loop : g->n)) & 1u);
+        tess_rl_now[tr] = (g->start + (g->loop ? g->n % g->loop : g->n)) & 1u ? 0u : TESS_RL_ALL;
 #endif
         gen_series_tick(&tessera.series[tr], &out);
         break;
@@ -2044,7 +2088,7 @@ static void tess_clock_step_body(track_t *t, uint32_t tr)
     case TESS_ENG_GROW:
         gen_grow_tick(&tessera.grow[tr], &out);
 #if TESS_MIDI_FX
-        tess_rl_now[tr] = tessera.grow[tr].lit > 1u;   /* (VEL AT GEN: the branches' notes) */
+        tess_rl_now[tr] = tessera.grow[tr].lit > 1u;   /* (VEL AT GEN: the branches' notes; one note, bit 0) */
 #endif
         break;
 #endif
@@ -2116,12 +2160,15 @@ static void tess_clock_step_body(track_t *t, uint32_t tr)
 
         uint8_t more[2];                                   /* (the step's other notes, as played: Bounce's balls, */
         uint32_t more_n = 0;                               /*  CHORD TRUE's; none the same as the first) */
+        TESS_RL_DO(uint32_t more_r = 0);                   /* (VEL AT GEN: more[]'s marks, a bit each) */
         for (uint32_t i = 0; i < out.more_n && i < 2u; i++) {
             int32_t m = tess_snap_gen(t, tr, (int32_t)tess_fit_range(tr, out.more[i]) + tess_key(t, tr) + tess_flourish(t, tr)) +
                         tess_trn(t, tr) + tw2->shift;
             m = m < 0 ? 0 : m > 127 ? 127 : m;
             m = tess_fit_lane(t, tr, m);
-            if (m != final_note) more[more_n++] = (uint8_t)m;
+            if (m == final_note) continue;
+            TESS_RL_DO(more_r |= (uint32_t)(tess_rl_now[tr] >> (1u + i) & 1u) << more_n);
+            more[more_n++] = (uint8_t)m;
         }
         uint32_t to = tess_branch(tr);
         if (to != tr) {                                    /* BRANCH: the hit plays on track to's voice instead */
@@ -2134,8 +2181,8 @@ static void tess_clock_step_body(track_t *t, uint32_t tr)
             return;
         }
 #if TESS_MIDI_FX
-        midi_out_role(tr, (uint32_t)final_note, tess_rl_now[tr]);   /* (ROUTE's VEL AT GEN) */
-        for (uint32_t i = 0; i < more_n; i++) midi_out_role(tr, more[i], tess_rl_now[tr]);
+        midi_out_role(tr, (uint32_t)final_note, tess_rl_now[tr] & 1u);   /* (ROUTE's VEL AT GEN) */
+        for (uint32_t i = 0; i < more_n; i++) midi_out_role(tr, more[i], more_r >> i & 1u);
 #endif
         tessera.hit[tr] = 1;
         if (tessera.nl_mode[tr] != NL_STEP) {             /* NOTE LENGTH: held by note_len.c, not the step's GATE */
