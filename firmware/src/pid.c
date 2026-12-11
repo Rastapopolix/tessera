@@ -1514,7 +1514,8 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                      "for the loud notes. Past 127, GEN: the generator's second part instead: TURING's "
                                      "changed notes, SERIES' half-speed line, MARKOV's leaps (under LOCK, with MORPH: the "
                                      "fresh notes), AWAKE's lifts, POLY's other rhythms, BOUNCE's other balls, FALL's bass "
-                                     "leaves, ANSWER's echoes, GROW's branches. Over the SPLIT. OFF: none. FX > ROUTE, OCT- held."),
+                                     "leaves, ANSWER's echoes, CELLS' newborn cells, GROW's branches. Over the SPLIT. "
+                                     "OFF: none. FX > ROUTE, OCT- held."),
     X_(TX_RT_VLCH, "VELOCITY LAYER CHANNEL", "The channel of the VELOCITY LAYER's notes. OFF: none. FX > ROUTE, OCT- held."),
     X_(TX_RT_PROG, "PROGRAM", "A Program Change (1 to 128) the track sends on its channel when the project loads and when "
                               "set, after its BANK: the sound or pattern the gear should play. OFF: none. FX > PROGRAM."),

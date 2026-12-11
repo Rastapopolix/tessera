@@ -155,6 +155,27 @@ static void track_test(void)
           tessera.cells[4].dens == GEN_CL_DENS && tessera.cells[4].row0, "a record without CELLS: the defaults");
 }
 
+static void role_test(void)                                  /* VEL AT GEN: the newborn cells */
+{
+    uint32_t i, born = 0, bad = 0, notes = 0;
+    tessera_reset();
+    tessera_param_set(0, TX_MODE, TESS_ENG_CELLS);
+    tessera.cells[0].rule = 4u, tessera.cells[0].row0 = 0x0100u;   /* (RULE 90 from one cell: rows that change) */
+    gen_cells_start(&tessera.cells[0]);
+    for (i = 0; i < 4u * GEN_CL_W; i++) {
+        const gen_cells_t *g = &tessera.cells[0];
+        uint32_t p, nb;
+        tess_clock_step_body(&trk[0], 0);
+        if (!g->lit) continue;
+        notes++;
+        p = (g->pos + GEN_CL_W - 1u) % GEN_CL_W;
+        nb = g->gen && !(g->hist[0] >> p & 1u);
+        born += nb;
+        bad += (tess_rl_now[0] != 0u) != nb;
+    }
+    CHECK(notes && born && born < notes && !bad, "VEL AT GEN: the newborn cells marked, the rest not (%u of %u)", born, notes);
+}
+
 static void pattern_test(void)
 {
     tessera_reset();
@@ -178,6 +199,7 @@ int main(void)
     ui_power_on();
     gen_alone_test();
     track_test();
+    role_test();
     pattern_test();
     printf(fails ? "tm cells test: %d failed\n" : "tm cells test: ok\n", fails);
     return fails != 0;

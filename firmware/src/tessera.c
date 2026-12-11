@@ -2080,9 +2080,18 @@ static void tess_clock_step_body(track_t *t, uint32_t tr)
         break;
     }
 #if TESS_CELLS
-    case TESS_ENG_CELLS:
+    case TESS_ENG_CELLS: {
+        const gen_cells_t *g = &tessera.cells[tr];
         gen_cells_tick(&tessera.cells[tr], &out, &tessera.rnd[tr]);
+#if TESS_MIDI_FX
+        if (g->lit && g->gen && !(g->hist[0] >> ((g->pos + GEN_CL_W - 1u) % GEN_CL_W) & 1u))
+            tess_rl_now[tr] = TESS_RL_ALL;               /* (VEL AT GEN: a newborn cell, dead the generation before;
+                                                         * none on a row just sown) */
+#else
+        (void)g;
+#endif
         break;
+    }
 #endif
 #if TESS_GROW
     case TESS_ENG_GROW:
