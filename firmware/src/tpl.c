@@ -252,4 +252,97 @@ static const tpl_param_t *tpl_role(uint32_t tr, uint32_t role)
     const tpl_t *t = v > 0 && role < TPL_ROLES ? tpl_params((uint32_t)v - 1u) : 0;
     return t && t->role[role] && t->role[role] <= t->n ? &t->p[t->role[role] - 1u] : 0;
 }
+#if TESS_BREATH
+/* MAKE BED (MODS > BREATH, OCT+ held: Bed, Amount, Style; docs: BREATHE 3b): turning Bed onto a track writes the mods
+ * that make it breathe, onto the track's gear (its device template's LEVEL, CUTOFF and SEND controls; none: CC 7, CC
+ * 74, no send), as ordinary mods in free slots; turning it to OFF, another track, or a new Amount or Style takes out
+ * the ones it wrote first (a BREATH mod, or a KICK mod turning down, to one of those controls on that track). Each CC
+ * mod sends on its own (cord.c cord_cc_tick: two onto one CC would fight), so DUB gives the level to the KICK pump and
+ * the breath to the filter and the send:
+ *              AMBIENT                     DUB
+ *   LEVEL      BREATH, 100 - A .. 100 %    KICK, 100 % ducked A/2 on each kick
+ *   CUTOFF     BREATH, A/2 around 50 %     BREATH, 3A/4 around 50 %
+ *   SEND       BREATH, 0 .. A/4            BREATH, 0 .. A/2
+ * Bed, Amount and Style are the sheet's only (not saved): the mods are the record, and the sheet reads Bed and Style
+ * back from them (bed_read) */
+enum { BED_LVL, BED_CUT, BED_SEND, BED_N };
+static uint8_t bed_tr, bed_amt = 50, bed_dub;           /* the sheet's: 0 OFF, else the track + 1; Amount %; Style */
+static struct { uint8_t ok[BED_N], ty[BED_N]; uint16_t n[BED_N]; } bed_to;   /* where each goes on the track bed_aim
+                                                         * read (TPL_CC .. TPL_NRPN are CCT_CC .. CCT_NRPN) */
+_Static_assert(TPL_CC == CCT_CC && TPL_CC14 == CCT_CC14 && TPL_NRPN == CCT_NRPN, "a template's message is a CC mod's TYPE");
+static void bed_aim(uint32_t tr)
+{
+    static const uint8_t ROLE[BED_N] = {TPL_R_LEVEL, TPL_R_CUTOFF, TPL_R_SEND}, DEF[BED_N] = {7, 74, 0};
+    for (uint32_t j = 0; j < BED_N; j++) {
+        const tpl_param_t *p = tpl_role(tr, ROLE[j]);
+        bed_to.ty[j] = (uint8_t)(p ? (uint32_t)p->msg >> 14 : CCT_CC);
+        bed_to.n[j] = (uint16_t)(p ? p->msg & 0x3FFFu : DEF[j]);
+        bed_to.ok[j] = (uint8_t)(p || DEF[j]);
+    }
+}
+static int bed_mine(uint32_t i, uint32_t tr)            /* cords[i] one the bed wrote on track tr (bed_aim(tr) first): 1 */
+{
+    const cord_t *c = &cords[i];
+    if (c->dst != CD_CC || c->dst_trk != tr || !(c->src == CS_BREATH || (c->src == CS_KICK && c->amount < 0))) return 0;
+    for (uint32_t j = 0; j < BED_N; j++)
+        if (bed_to.ok[j] && cord_cct[i] == bed_to.ty[j] && cord_cc_n14(i) == bed_to.n[j]) return 1;
+    return 0;
+}
+static void bed_read(void)                              /* the sheet opened: Bed and Style from the mods there */
+{
+    uint32_t i, tr;
+    bed_tr = 0;
+    for (tr = 0; tr < TESSERA_TRACKS && !bed_tr; tr++) {
+        bed_aim(tr);
+        for (i = 0; i < CORD_LIVE; i++)
+            if (bed_mine(i, tr)) {
+                if (!bed_tr) bed_dub = 0;
+                bed_tr = (uint8_t)(tr + 1u);
+                if (cords[i].src == CS_KICK) bed_dub = 1;
+            }
+    }
+}
+static uint32_t bed_put(uint32_t was)                   /* the bed off track was (1..8; 0 none), then onto bed_tr: how
+                                                         * many mods it wrote */
+{
+    static const cord_t none;
+    int8_t row[BED_N][3];                               /* (source BREATH / KICK, AMOUNT, OFFSET) */
+    uint32_t i, j, put = 0, tr, a = bed_amt;
+    if (was) {
+        bed_aim(was - 1u);
+        for (i = 0; i < CORD_LIVE; i++)
+            if (bed_mine(i, was - 1u)) {
+                (void)cord_set(i, &none);
+                cord_cct[i] = cord_cch[i] = cord_cnm[i] = 0;
+                cord_cc_set(i, 1u);
+            }
+    }
+    if (!bed_tr) return 0;
+    tr = bed_tr - 1u;
+    if (!tessera.bre_len) tessera.bre_len = 3;          /* (BREATH OFF: 16 bars, so it breathes) */
+    bed_aim(tr);
+    row[BED_LVL][0] = (int8_t)(bed_dub ? CS_KICK : CS_BREATH);
+    row[BED_LVL][1] = (int8_t)(bed_dub ? -(int32_t)(a / 2u) : (int32_t)a);
+    row[BED_LVL][2] = (int8_t)(bed_dub ? 100 : 100 - (int32_t)a);
+    row[BED_CUT][0] = (int8_t)CS_BREATH;
+    row[BED_CUT][1] = (int8_t)(bed_dub ? a * 3u / 4u : a / 2u);
+    row[BED_CUT][2] = (int8_t)(50 - row[BED_CUT][1] / 2);
+    row[BED_SEND][0] = (int8_t)CS_BREATH;
+    row[BED_SEND][1] = (int8_t)(bed_dub ? a / 2u : a / 4u);
+    row[BED_SEND][2] = 0;
+    for (j = 0, i = 0; j < BED_N; j++) {
+        cord_t c = {0};
+        if (!bed_to.ok[j]) continue;
+        while (i < CORD_LIVE && (cords[i].src || cords[i].dst || cords[i].amount || cords[i].offset)) i++;
+        if (i >= CORD_LIVE) break;                      /* (no free mod left: what fits) */
+        c.src = (uint8_t)row[j][0], c.dst = CD_CC, c.dst_trk = (uint8_t)tr, c.amount = row[j][1], c.offset = row[j][2];
+        if (!cord_set(i, &c)) continue;
+        cord_cct[i] = bed_to.ty[j], cord_cch[i] = 0;
+        cord_cc_set14(i, bed_to.n[j]);
+        cord_cc_sm[i] = -1;
+        put++;
+    }
+    return put;
+}
+#endif
 #endif

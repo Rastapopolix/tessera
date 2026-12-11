@@ -315,6 +315,27 @@ KNOB 4 **DEPTH**: FIXED; ENERGY, so it breathes deeper as the piece builds; or P
 and deepest in the middle. Pick the source **BREATH** in MODS and send it to a track's level (CC 7) and, at less depth,
 its filter: the screen draws the breath playing and where it has got to.
 
+**MAKE BED** does that patching for you. Hold **OCT+** on MOD > BREATH for its sheet:
+
+| Row | Values | What it does |
+|---|---|---|
+| **Bed** | OFF, T1..T8 | The track that breathes. Turning it onto a track writes the mods; OFF takes them out again |
+| **Amount** | 0..100 % (50) | How deep |
+| **Style** | AMBIENT, DUB | Which mods (below) |
+
+| The track's | AMBIENT | DUB |
+|---|---|---|
+| LEVEL | BREATH: from 100 − Amount % up to full | KICK: full, ducked by half the Amount on each kick |
+| CUTOFF | BREATH: half the Amount, around the middle | BREATH: three quarters of the Amount, around the middle |
+| SEND | BREATH: up to a quarter of the Amount | BREATH: up to half the Amount |
+
+The mods go to the track's gear: its DEVICE template's LEVEL, CUTOFF and SEND controls (as the editor's role column
+picks them; a CC, a 14-bit CC or an NRPN), or without a template CC 7 and CC 74, and no send. They are ordinary mods in
+free MODS slots, so you can change or delete them afterwards; turning Bed, Amount or Style again writes the bed's mods
+afresh rather than adding more, and leaves your own mods alone. If BREATH's LEN is OFF it is set to 16 bars. Each CC
+mod sets its CC while it runs, so the bed's level and cutoff replace the synth's own setting of them. Bed, Amount and
+Style aren't saved (the mods are): the sheet reads the bed back from the mods. Cosmati has BREATH but not MAKE BED.
+
 New in the save: older firmware skips a project's BREATH (part 90) and plays it without it, and drops a mod from
 BREATH. Older Tessera MIDI and Cosmati betas may not open a project that has one.
 

@@ -143,6 +143,31 @@ int main(void)
     kn(0, -9);
     bcheck("KNOB 1 left: OFF", tessera.bre_len == 0u);
     frame();
+#if TESSERA_MIDI_ONLY
+    {                                                   /* MAKE BED: OCT+ held, its sheet; Bed onto T2 writes the mods */
+        char b[16];
+        uint32_t i, n = 0;
+        cord_clear();
+        hold(B_OCTUP);
+        bcheck("OCT+ held: the MAKE BED sheet, Bed, Amount, Style", pop.on == POP_SHEET && pop.n == 3u &&
+               !strcmp(pop.rows[0].label, "Bed") && !strcmp(pop.rows[2].label, "Style"));
+        pop.rows[0].turn(1);
+        pop.rows[0].turn(1);
+        pop.rows[0].value(b);
+        for (i = 0; i < CORD_LIVE; i++) n += cord_get(i)->src == CS_BREATH && cord_get(i)->dst_trk == 1;
+        bcheck("  Bed to T2: two mods onto T2, BREATH on (16 bars)", !strcmp(b, "T2") && n == 2u && tessera.bre_len == 3u);
+        pop.rows[2].turn(1);
+        pop.rows[2].value(b);
+        for (i = 0, n = 0; i < CORD_LIVE; i++) n += cord_get(i)->src == CS_KICK;
+        bcheck("  Style DUB: the level from KICK", !strcmp(b, "DUB") && n == 1u);
+        pop.rows[0].turn(-1), pop.rows[0].turn(-1);
+        for (i = 0, n = 0; i < CORD_LIVE; i++) n += cord_get(i)->src != 0;
+        bcheck("  Bed OFF: no mods left", n == 0u);
+        pop_close();
+        tessera.bre_len = 0;
+        frame();
+    }
+#endif
 
     tessera.bre_len = 4; tessera.bre_in = 27; tessera.bre_hold = 61; tessera.bre_depth = TESS_BR_ENERGY;
     len = rt_pack();
