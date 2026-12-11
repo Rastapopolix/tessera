@@ -514,7 +514,7 @@ opens such a project and plays it without them.
   sheet their feel (tempo, GROOVE, SWING, ATLAS bank, MOVES style); BUILD into a section (a roll, the BUILD mod source, the
   kick or bass cut on its last bar); FOLLOW RHYTHM NOKICK and AFTER; and the KICK mod source, a pump from the ATLAS kicks.
   Also: an ATLAS track's Hat rolls (its GEN sheet), GROOVE SHUF16, 2STEP and JUNGLE with a Groove amount (TEMPO's
-  sheet), and CHORD HIT STAB, dub techno's stabs. The MIDI ECHO's CC a repeat and LOUD are Tessera MIDI's.
+  sheet), and CHORD HIT STAB, dub techno's stabs. The MIDI ECHO's CC a repeat and LOUD have no page here (Tessera MIDI had them on its ECHO page until 2026-12-12); a project that has them keeps them.
 - **STAGES** (MOD > STAGES, as in [Tessera MIDI](MIDI.md#stages-a-stepped-mod-source)): a stepped mod source of 3 to 8
   values, one stage EVERY 1/16 to 4 bars from PLAY, a stage turned below 0 SKIPped. Pick STAGES as a mod's source.
 - **Part mutes per FORM letter:** right-click an ATLAS or drum track's cell in the ENTRIES grid for AUTO and each part

@@ -451,7 +451,7 @@ static void mfx_on_at(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel, uint
 #endif
     step = ti < 8u ? beat_samples() * TIME24[ti] / 24u : mfx_ms(MFX_MS[ti - 8u]);
     mfx_late[k][note & 127u] = mfx_late_ms(late);
-#if TESS_GENRE
+#if TESS_GENRE2
     if (k < TESSERA_TRACKS && tessera.e_loud[k] && vel < TESS_LOUD && !(DUB_FL_THROW >> k & 1u))
         r = 0;                                          /* (ECHO on LOUD: a soft note goes out alone; an accented step is
                                                          * thrown) */

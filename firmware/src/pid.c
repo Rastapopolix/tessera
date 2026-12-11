@@ -63,7 +63,10 @@ static const char *const TX_N_CHPROG[] = {"POP", "50S", "2-5-1", "CIRCLE", "TWO"
 static const char *const TX_N_CHBARS[] = {"1/2", "1", "2", "4"};
 static const char *const TX_N_CHHIT[] = {"HOLD", "BEAT", "STEP", "OFFBEAT"
 #if TESS_CHOPS
-                                         , "DOUBLE", "BUBBLE", "STAB"   /* (the chops and STAB: an 8-track build's) */
+                                         , "DOUBLE", "BUBBLE"   /* (the chops: an 8-track build's) */
+#if TESS_GENRE2
+                                         , "STAB"   /* (genre tools 8: not Tessera MIDI) */
+#endif
 #endif
                                         };   /* (GEN_CH_*) */
 _Static_assert(sizeof TX_N_CHHIT / sizeof TX_N_CHHIT[0] == GEN_CH_HITS, "CHORD HIT: a name a value");
@@ -792,7 +795,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                    "it by hand too. SETUP > KEY TRNS."),
 #endif
 #if TESS_OXI
-#if TESS_GENRE
+#if TESS_GENRE2
     G_(G_GROOVE, 0, "GROOVE", "A feel over every track's sequenced notes, a 16-step template of small delays and "
                               "accents from PLAY: LAID (2 and 4 behind), DRAG, SHUF8 (eighths swung), DILLA, SAMBA, "
                               "SKANK (the offbeat late), HUMAN, ACCNT (accents, velocity only), SHUF16 (16ths swung), "
@@ -1018,7 +1021,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                  "down to the scale; letting OCT- go ends it). SCL CHORD's CHRD and VOIC shape the "
                                  "chords (CHRD OFF: triads); they are on the GEN sheet, OCT on OCT- held, KNOB 4."),
     X_(TX_CH_BARS, "CHORD BARS", "How long each chord lasts: half a bar, 1, 2 or 4 bars."),
-#if TESS_GENRE
+#if TESS_GENRE2
     X_(TX_CH_HIT, "CHORD HIT", "How the chord plays: HOLD once, held to the next chord; BEAT struck again every beat; "
                                "STEP every step, for the step's GATE; OFFBEAT a short stab on the off-beats, the \"and\" halfway between "
                                "the beats (reggae's skank), for the step's GATE: at 1/8 an eighth at most, at 1/16 a "

@@ -924,6 +924,8 @@ if core && [ $TABLES = 1 ]; then
         tm_keytrn_cosmati:tm_keytrn_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Cosmati's STAGES (the plugin's build): the same source, page and save" \
         tm_stages_cosmati:tm_stages_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's genre tools 6 and 8 (the plugin's build; out of Tessera MIDI): hat rolls, GROOVE SHUF16 / 2STEP / JUNGLE and its amount, STAB, ECHO CC, TSP_GENRE2" \
+        tm_genre_cosmati:tm_genre_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Cosmati's BREATH (the plugin's build): the same source, page and save" \
         tm_breath_cosmati:tm_breath_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Cosmati's ROLL (the plugin's build): GLO + F5 / G5 repeat the selected track's last step" \

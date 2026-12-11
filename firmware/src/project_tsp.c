@@ -320,7 +320,7 @@ _Static_assert(TSP_ABANK == 52 && TESSERA_TRACKS <= 255u, "the parts' numbers ar
 _Static_assert(TSP_FLOUR == 53 && 3u * TESSERA_TRACKS <= 255u, "the parts' numbers are stored: never renumbered");
 #endif
 #if TESS_CHOPS
-_Static_assert(TSP_CHOP == 54 && GEN_CH_HITS == 7u, "the parts' numbers are stored: never renumbered");
+_Static_assert(TSP_CHOP == 54 && GEN_CH_HITS == 6u + TESS_GENRE2, "the parts' numbers are stored: never renumbered");
 #endif
 #if TESS_CH_NOTES
 _Static_assert(TSP_CHOFS == 59 && TSP_CHSTEP == 60 && (2u + TESS_CH_SLEN) * TESSERA_TRACKS <= 255u, "the parts' numbers are stored: never renumbered");
@@ -1322,6 +1322,7 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
                 tsp_end(&w);
             }
         }
+#if TESS_GENRE2
         {                                               /* (genre tools 6 and 8: only when one is set) */
             uint32_t any = TESS_GRV_NOW() > TESS_GRV_OLD || tessera.grv_amt != 100u;
             for (t = 0; t < TESSERA_TRACKS; t++)
@@ -1339,6 +1340,7 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
                 tsp_end(&w);
             }
         }
+#endif
 #endif
 #if TESS_INPUT
         for (t = 0; t < TESSERA_TRACKS; t++)           /* (INPUT: only when one track takes it) */
@@ -1588,7 +1590,9 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
     {TSP_INPUT, 127u, TESS_IN_SRCS - 1u, 8u, TSP_INPUT_LEN},
 #endif
 #if TESS_GENRE
+#if TESS_GENRE2
     {TSP_GENRE2, 255u, 255u, 0, TSP_GENRE2_LEN},   /* (any byte: each clamped as read) */
+#endif
 #if TESS_STAGES
     {TSP_STAGES, 255u, 255u, 0, TSP_STAGES_LEN},   /* (any byte: each clamped as read) */
 #endif
@@ -2325,6 +2329,7 @@ static void tsp_restore(const uint8_t *raw)
         for (t = 0; g && t < TESSERA_TRACKS; t++)
             if (g[5u + t]) tessera.follow_rhy[t] = (uint8_t)(TESS_FR_KICK + g[5u + t]);
     }
+#if TESS_GENRE2                                          /* (Tessera MIDI: skipped, and lost when it saves the project) */
     {                                                   /* (genre tools 6 and 8; none saved: as a new project has them) */
         const uint8_t *g = tsp_seen.at[TSP_GENRE2] ? raw + tsp_seen.at[TSP_GENRE2] : 0;
         tess_g2_default();
@@ -2341,6 +2346,7 @@ static void tsp_restore(const uint8_t *raw)
             }
         }
     }
+#endif
 #endif
 #if TESS_INPUT
     {                                                   /* (INPUT; none saved: OFF) */

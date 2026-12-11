@@ -103,7 +103,7 @@ enum { TESS_AN_REPLY, TESS_AN_BEND, TESS_AN_MODES };   /* TX_AN_MODE: REPLY wait
 #endif
 /* BUILD (CHAIN's sheet): INTO OFF, A, B, C or NEW (any new letter); BARS 1, 2, 4 (the default), 8, 16; CUT on the
  * build's last bar: OFF, KICK (the kicks of the drum and ATLAS tracks), BASS (the BASS role's tracks), BOTH */
-/* genre tools 6 and 8 (TESS_GENRE): HAT ROLLS on an ATLAS track (tessera.c tess_hat_roll: OFF, SOME, MORE, LOTS), GROOVE's
+/* genre tools 6 and 8 (TESS_GENRE2, core.h: not Tessera MIDI): HAT ROLLS on an ATLAS track (tessera.c tess_hat_roll: OFF, SOME, MORE, LOTS), GROOVE's
  * AMOUNT and its 16th templates past ACCNT (seq_sub.c GROOVES), CHORD HIT STAB (gen.c) and the MIDI ECHO's CC per repeat
  * and LOUD (midi_out.c mfx_on_at: only notes of velocity TESS_LOUD and up echo, a step's throw); saved in TSP_GENRE2 */
 #define TESS_HR_LEVELS 4u
@@ -627,6 +627,7 @@ typedef struct {
     uint8_t          k_aft;                      /* FOLLOW RHYTHM AFTER: a bit a track, its source kicked last step */
     uint32_t         kick_at;                    /* KICK (the mod source): when an ATLAS kick last played (cord.c
                                                  * kick_pos), 0xFFFFFFFF none since PLAY */
+#if TESS_GENRE2
     uint8_t          grv_amt;                    /* GROOVE's AMOUNT, % of the template (100: as it is) */
     uint8_t          hat_roll[TESSERA_TRACKS];   /* HAT ROLLS (TESS_HR_LEVELS) */
     uint8_t          ecc[TESSERA_TRACKS];        /* MIDI ECHO's CC (0 OFF), the dry note's value, the change a repeat */
@@ -636,6 +637,7 @@ typedef struct {
     uint32_t         ecc_at[TESSERA_TRACKS];     /* ECHO CC, not saved: the dry note's place it last went out for, + 1
                                                  * (a chord's notes share one; a field here, not a static of
                                                  * midi_out.c: new .bss there moved the RAM and cost the UI's code KBs) */
+#endif
 #endif
 #if TESS_INPUT
     uint8_t          in_lvl[TESSERA_TRACKS];     /* FX > INPUT: the audio input into the track at this level (0 OFF) */

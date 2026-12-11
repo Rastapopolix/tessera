@@ -304,7 +304,7 @@ enum { GEN_CH_HOLD, GEN_CH_BEAT, GEN_CH_STEP, GEN_CH_OFF, GEN_CH_DOUBLE, GEN_CH_
 #define TESS_CHOPS 0
 #endif
 #endif
-#define GEN_CH_HITS (TESS_CHOPS ? 7u : 4u)
+#define GEN_CH_HITS (TESS_CHOPS ? 6u + TESS_GENRE2 : 4u)   /* (STAB: TESS_GENRE2, core.h) */
 #if TESS_CHOPS
 #define GEN_CH_SAVED(h) ((h) == GEN_CH_DOUBLE || (h) == GEN_CH_STAB ? GEN_CH_OFF : (h) == GEN_CH_BUBBLE ? GEN_CH_STEP : (h))   /* (the 2 bits) */
 #define GEN_CH_CHOP(h) ((uint32_t)((h) >= GEN_CH_DOUBLE))   /* (a chop: a section's bit 7) */
