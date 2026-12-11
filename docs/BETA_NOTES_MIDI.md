@@ -290,8 +290,9 @@ the steps, what you expected and what happened).
   - **AWAKE**: the steps loop B lifts.
   - **POLY**: the notes rhythm 1 isn't in (the first rhythm on, when 1 is OFF).
   - **BOUNCE**: the hits ball 1 isn't in. **FALL**: the bass leaves, note by note.
+  - **CELLS**: the newborn cells, alive now and dead the generation before (none on a row just sown).
   - **ANSWER**: its ECHOes, a dub send for the answers.
-  - The others (EUCLID, GRIDS, QUAD, CONSTELLATION, CELLS, CHORD) send nothing there yet. A note played on the keys always goes to the track's channel.
+  - The others (EUCLID, GRIDS, QUAD, CONSTELLATION, CHORD) send nothing there yet. A note played on the keys always goes to the track's channel.
 
 ## Good to know
 - No hub needed for one device with its own power (batteries or its own supply): with USB HOST on, a USB-C to USB-C cable straight from the FM-1 works. Tried with an EP-40 and with a second FM-1 running another firmware as a USB MIDI device. A device powered by its USB port, or more than one device, still needs a powered hub.
