@@ -303,6 +303,12 @@ class Panel
         row("VELOCITY", TESS_PAD_VEL, 0, 127, num);
         row("CHOKE", TESS_PAD_CHOKE, 0, 2, [](int32_t v) { return std::string(v == 1 ? "A" : v == 2 ? "B" : "OFF"); });
         row("REVERSE", TESS_PAD_REV, 0, 1, [](int32_t v) { return std::string(v ? "ON" : "OFF"); });
+        const int32_t nl = core.pad_get((uint32_t)track, (uint32_t)pad, TESS_PAD_NLAYER);
+        if (nl > 1)   // (samples 6: a pad with layers: which one a hit plays)
+        {
+            row("LAYERS", TESS_PAD_MODE, 0, 1, [](int32_t v) { return std::string(v ? "CYCLE" : "VELOCITY"); });
+            title += " (" + std::to_string(nl) + " LAYERS)";
+        }
         return true;
     }
     template <class Core>

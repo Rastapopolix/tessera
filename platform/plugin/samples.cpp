@@ -323,7 +323,7 @@ std::vector<uint8_t> pack_embedded(const std::vector<Embedded> &pads, size_t cap
     size_t i = 0;
     for (const Embedded &e : pads)
         if (e.data)
-            b.push_back((uint8_t)e.track), b.push_back((uint8_t)e.lane), b.push_back((uint8_t)idx[i]),
+            b.push_back((uint8_t)e.track), b.push_back((uint8_t)(e.lane | e.layer << 4)), b.push_back((uint8_t)idx[i]),
                 b.push_back((uint8_t)(idx[i] >> 8)), i++;
     return b;
 }
@@ -354,8 +354,8 @@ bool unpack_embedded(const uint8_t *b, size_t n, std::vector<Embedded> &pads)
     for (size_t k = 0; k < np; k++, p += 4)
     {
         const size_t i = b[p + 2] | (size_t)b[p + 3] << 8;
-        if (i >= smp.size() || b[p] >= 8 || b[p + 1] >= LANES) { pads.clear(); return false; }
-        pads.push_back({b[p], b[p + 1], smp[i].first, smp[i].second});
+        if (i >= smp.size() || b[p] >= 8 || (b[p + 1] & 15) >= LANES || b[p + 1] >> 4 >= LAYERS) { pads.clear(); return false; }
+        pads.push_back({b[p], b[p + 1] & 15, smp[i].first, smp[i].second, b[p + 1] >> 4});
     }
     return true;
 }
@@ -431,6 +431,25 @@ std::array<int, LANES> assign(const std::vector<std::string> &files)
         {
             while (next < files.size() && used[next]) next++;
             if (next < files.size()) got[(size_t)l] = (int)next, used[next] = true;
+        }
+    return got;
+}
+std::array<std::vector<int>, LANES> assign_layers(const std::vector<std::string> &files)
+{
+    std::array<std::vector<int>, LANES> got;
+    std::vector<bool> used(files.size(), false);
+    for (size_t i = 0; i < files.size(); i++)
+    {
+        int l = lane_of(files[i]);
+        if (l >= 0 && got[(size_t)l].size() < LAYERS) got[(size_t)l].push_back((int)i), used[i] = true;
+        else if (l >= 0) used[i] = true;   // (a lane full: left out, not moved to another)
+    }
+    size_t next = 0;
+    for (int l = 0; l < LANES; l++)
+        if (got[(size_t)l].empty())
+        {
+            while (next < files.size() && used[next]) next++;
+            if (next < files.size()) got[(size_t)l].push_back((int)next), used[next] = true;
         }
     return got;
 }

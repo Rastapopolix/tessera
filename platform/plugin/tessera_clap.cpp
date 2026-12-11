@@ -476,12 +476,26 @@ struct Tessera : GuiLink
     /* user samples (step 1b): the pads' data this instance's core plays (core_lock: set with tess_core_pad, let go
      * after it), loaded by a thread of their own, one drop at a time */
     samples::Data pad_data[8][samples::LANES];
-    struct PadsUndo   // (UNDO SAMPLES, core_lock: the last drop's track as it was: its sound, its pads)
+    /* samples 6: each pad's layers 2..4 (tess_core_pad_layer 1..3), as pad_data is the first's. held: a layer's data
+     * (0 pad_data's); pad_put: a layer given to the core (0: tess_core_pad with the name; none: EMPTY, the first's) and
+     * kept in held's place. Both under core_lock */
+    samples::Data pad_lay[8][samples::LANES][TESS_PAD_LAYERS - 1];
+    samples::Data &held(int t, int l, int ly) { return ly ? pad_lay[t][l][ly - 1] : pad_data[t][l]; }
+    void pad_put(int t, int l, int ly, const samples::Data &d, const std::string &name)
+    {
+        const int16_t *p = d ? d->data() : nullptr;
+        const uint32_t n = d ? (uint32_t)d->size() : 0u;
+        if (ly) core->pad_layer((uint32_t)t, (uint32_t)l, (uint32_t)ly, p, n);
+        else core->pad((uint32_t)t, (uint32_t)l, p, n, name.c_str());
+        held(t, l, ly) = d;
+    }
+    struct PadsUndo   // (UNDO SAMPLES, core_lock: the last drop's track as it was: its sound, its pads and their layers)
     {
         int track = -1;
         std::vector<uint8_t> sound;
-        samples::Data data[samples::LANES];
-        std::string name[samples::LANES];
+        samples::Data data[samples::LANES][TESS_PAD_LAYERS];
+        std::string name[samples::LANES], ref[samples::LANES][TESS_PAD_LAYERS];
+        uint32_t size[samples::LANES][TESS_PAD_LAYERS] = {}, hash[samples::LANES][TESS_PAD_LAYERS] = {};
         int32_t set[samples::LANES][TESS_PAD_LEN];
     } pads_undo;
     int samples_undo() override
@@ -499,7 +513,7 @@ struct Tessera : GuiLink
      * process): on the main thread their files are found again (samples::find, the sample folder) and loaded */
     uint32_t pads_seen = 0;   // (core_lock: the core's pads_loaded as last seen)
     uint32_t pads_done = ~0u;   // (core_lock: the pads_loaded relink_pads last answered)
-    samples::Data embedded[8][samples::LANES];   // (core_lock: samples 2b, the DAW state's audio, till relink_pads)
+    samples::Data embedded[8][samples::LANES][TESS_PAD_LAYERS];   // (core_lock: samples 2b, the DAW state's audio, till relink_pads)
     std::atomic<bool> pads_relink{false};
     void relink_pads();
     /* G15 (Cosmati audit): the track outputs named for what each plays ("T1 PAD", "T4 DRUM", a track's own name), as
@@ -604,11 +618,12 @@ std::string Tessera::save_file(const std::string &path)
         char ref[TESS_PAD_REF];
         for (int t = 0; t < tracks; t++)
             for (int l = 0; l < samples::LANES; l++)
-            {
-                uint32_t size = 0;
-                if (pad_data[t][l] && core->pad_ref((uint32_t)t, (uint32_t)l, ref, sizeof ref, &size, nullptr))
-                    kit.push_back({ref, size, pad_data[t][l], core->rate()});
-            }
+                for (int ly = 0; ly < TESS_PAD_LAYERS; ly++)   // (samples 6: every layer's file)
+                {
+                    uint32_t size = 0;
+                    if (held(t, l, ly) && core->pad_layer_ref((uint32_t)t, (uint32_t)l, (uint32_t)ly, ref, sizeof ref, &size, nullptr))
+                        kit.push_back({ref, size, held(t, l, ly), core->rate()});
+                }
         kit_from = samples::kit_dir(path);
     }
     if (kit.empty()) return said;
@@ -901,37 +916,40 @@ std::string Tessera::drop_samples(int track, int sx, int sy, const std::vector<s
 
 void Tessera::load_pads(int track, int lane, const std::vector<std::string> &files, uint32_t rate)
 {
-    std::array<int, samples::LANES> to;
-    to.fill(-1);
+    std::array<std::vector<int>, samples::LANES> to;   // (each lane's files: its layers, in order)
     if (files.size() == 1)   // one file: the lane it was dropped on, else the one its name says, else KICK
     {
         int l = lane >= 0 ? lane : samples::lane_of(files[0]);
-        to[(size_t)(l < 0 ? 0 : l)] = 0;
+        to[(size_t)(l < 0 ? 0 : l)] = {0};
     }
-    else   // a kit: by name (samples.h assign)
-        to = samples::assign(files);
-    samples::Data got[samples::LANES];
-    uint32_t fsize[samples::LANES] = {}, fhash[samples::LANES] = {};
+    else   // a kit: by name, a lane's files its layers (samples.h assign_layers)
+        to = samples::assign_layers(files);
+    struct Got { samples::Data d; uint32_t size = 0, hash = 0; int file = -1; };
+    std::vector<Got> got[samples::LANES];   // (the layers read, in order; one that could not be read left out)
     const std::string folder = sample_folder();
-    std::string err, bad;
+    std::string err;
     int n = 0, failed = 0;
     for (int l = 0; l < samples::LANES; l++)
-        if (to[(size_t)l] >= 0)
+    {
+        for (int f : to[(size_t)l])
         {
+            Got g;
             std::string e;
-            got[l] = samples::load(files[(size_t)to[(size_t)l]], rate, e, &fsize[l], &fhash[l]);
-            if (got[l]) n++;
+            g.d = samples::load(files[(size_t)f], rate, e, &g.size, &g.hash), g.file = f;
+            if (g.d) got[l].push_back(g);
             else failed++, err = e;
         }
+        n += !got[l].empty();
+    }
     if (!n)
     {
         toast(err.empty() ? "NO SAMPLE LOADED" : err);
         return;
     }
-    samples::Data old[samples::LANES];
+    samples::Data old[samples::LANES][TESS_PAD_LAYERS];
     {
         std::lock_guard<std::mutex> g(core_lock);
-        {   // (UNDO SAMPLES: the track's sound and pads as they are now)
+        {   // (UNDO SAMPLES: the track's sound and pads as they are now, every layer)
             PadsUndo &u = pads_undo;
             u.sound.resize(core->tsp_max());
             uint32_t len = core->track_copy((uint32_t)track, u.sound.data(), (uint32_t)u.sound.size());
@@ -939,32 +957,46 @@ void Tessera::load_pads(int track, int lane, const std::vector<std::string> &fil
             u.track = len ? track : -1;
             for (int l = 0; l < samples::LANES; l++)
             {
-                u.data[l] = pad_data[track][l], u.name[l] = pad_name[track][l];
+                u.name[l] = pad_name[track][l];
+                for (int ly = 0; ly < TESS_PAD_LAYERS; ly++)
+                {
+                    char ref[TESS_PAD_REF];
+                    u.data[l][ly] = held(track, l, ly);
+                    u.ref[l][ly] = core->pad_layer_ref((uint32_t)track, (uint32_t)l, (uint32_t)ly, ref, sizeof ref,
+                                                       &u.size[l][ly], &u.hash[l][ly]) ? ref : "";
+                }
                 for (int w = 0; w < TESS_PAD_LEN; w++) u.set[l][w] = core->pad_get((uint32_t)track, (uint32_t)l, (uint32_t)w);
             }
         }
         core->kit_user((uint32_t)track);   // (a DRUM track playing KIT USER: made one when it is not)
         for (int l = 0; l < samples::LANES; l++)
-            if (got[l])
+            if (!got[l].empty())
             {
-                const std::string name = upper(samples::stem(files[(size_t)to[(size_t)l]])).substr(0, 15);
-                core->pad((uint32_t)track, (uint32_t)l, got[l]->data(), (uint32_t)got[l]->size(), name.c_str());
-                core->pad_ref_set((uint32_t)track, (uint32_t)l,   // (saved with the project: TSP_SMPL)
-                                  samples::ref_of(files[(size_t)to[(size_t)l]], folder, TESS_PAD_REF).c_str(), fsize[l], fhash[l]);
-                old[l] = std::move(pad_data[track][l]);
-                pad_data[track][l] = got[l];
+                const std::string name = upper(samples::stem(files[(size_t)got[l][0].file])).substr(0, 15);
                 pad_name[track][l] = name;
+                for (int ly = 0; ly < TESS_PAD_LAYERS; ly++)   // (the layers read; the rest none: a drop replaces them)
+                {
+                    const Got *e = ly < (int)got[l].size() ? &got[l][(size_t)ly] : nullptr;
+                    old[l][ly] = std::move(held(track, l, ly));
+                    pad_put(track, l, ly, e ? e->d : nullptr, name);
+                    if (e)   // (saved with the project: TSP_SMPL, layers 2..4 TSP_SLAYR)
+                        core->pad_layer_ref_set((uint32_t)track, (uint32_t)l, (uint32_t)ly,
+                                                samples::ref_of(files[(size_t)e->file], folder, TESS_PAD_REF).c_str(),
+                                                e->size, e->hash);
+                }
             }
     }   // (old: let go here, the core no longer reads it)
+    auto layers = [&](int l) { return got[l].size() > 1 ? " x" + std::to_string(got[l].size()) : std::string(); };
     std::string msg;
     if (n == 1)
         for (int l = 0; l < samples::LANES; l++)
-            if (got[l]) msg = std::string(samples::lane_name(l)) + ": " + upper(samples::stem(files[(size_t)to[(size_t)l]]));
+            if (!got[l].empty())
+                msg = std::string(samples::lane_name(l)) + ": " + upper(samples::stem(files[(size_t)got[l][0].file])) + layers(l);
     if (n > 1)
     {
         msg = std::to_string(n) + " PADS:";
         for (int l = 0; l < samples::LANES; l++)
-            if (got[l]) msg += std::string(" ") + samples::lane_name(l);
+            if (!got[l].empty()) msg += std::string(" ") + samples::lane_name(l) + layers(l);
     }
     if (failed) msg += " (" + std::to_string(failed) + " NOT READ: " + err + ")";
     toast("T" + std::to_string(track + 1) + " " + msg + " (UNDO: ITS MENU)");
@@ -988,14 +1020,15 @@ uint32_t Tessera::samples_missing()
     char ref[TESS_PAD_REF];
     for (int t = 0; t < tracks; t++)
         for (int l = 0; l < samples::LANES; l++)
-            if (!pad_data[t][l] && core->pad_ref((uint32_t)t, (uint32_t)l, ref, sizeof ref, nullptr, nullptr))
-                m |= 1u << t;
+            for (int ly = 0; ly < TESS_PAD_LAYERS; ly++)
+                if (!held(t, l, ly) && core->pad_layer_ref((uint32_t)t, (uint32_t)l, (uint32_t)ly, ref, sizeof ref, nullptr, nullptr))
+                    m |= 1u << t;
     return m;
 }
 
 std::string Tessera::find_missing(const std::string &folder)
 {
-    struct Want { int t, l; std::string ref; uint32_t size; };
+    struct Want { int t, l, ly; std::string ref; uint32_t size; };
     std::vector<Want> want;
     uint32_t gen, rate;
     {
@@ -1005,11 +1038,12 @@ std::string Tessera::find_missing(const std::string &folder)
         char ref[TESS_PAD_REF];
         for (int t = 0; t < tracks; t++)
             for (int l = 0; l < samples::LANES; l++)
-            {
-                uint32_t size = 0;
-                if (!pad_data[t][l] && core->pad_ref((uint32_t)t, (uint32_t)l, ref, sizeof ref, &size, nullptr))
-                    want.push_back({t, l, ref, size});
-            }
+                for (int ly = 0; ly < TESS_PAD_LAYERS; ly++)
+                {
+                    uint32_t size = 0;
+                    if (!held(t, l, ly) && core->pad_layer_ref((uint32_t)t, (uint32_t)l, (uint32_t)ly, ref, sizeof ref, &size, nullptr))
+                        want.push_back({t, l, ly, ref, size});
+                }
     }
     if (want.empty()) return "NO PADS MISSING";
     const std::string home = sample_folder();   // (the paths kept: relative to the sample folder when in it)
@@ -1023,9 +1057,10 @@ std::string Tessera::find_missing(const std::string &folder)
         std::lock_guard<std::mutex> g(core_lock);
         if (core->pads_loaded() != gen) return "";   // (another project since: its own relink follows)
         const std::string name = upper(samples::stem(path)).substr(0, 15);
-        core->pad((uint32_t)w.t, (uint32_t)w.l, d->data(), (uint32_t)d->size(), name.c_str());
-        core->pad_ref_set((uint32_t)w.t, (uint32_t)w.l, samples::ref_of(path, home, TESS_PAD_REF).c_str(), size, hash);
-        pad_data[w.t][w.l] = d, pad_name[w.t][w.l] = name;
+        pad_put(w.t, w.l, w.ly, d, name);
+        core->pad_layer_ref_set((uint32_t)w.t, (uint32_t)w.l, (uint32_t)w.ly, samples::ref_of(path, home, TESS_PAD_REF).c_str(),
+                                size, hash);
+        if (!w.ly) pad_name[w.t][w.l] = name;
         found++;
     }
     const int lost = (int)want.size() - found;
@@ -1064,11 +1099,11 @@ void Tessera::embed_set(bool on)
 
 void Tessera::relink_pads()
 {
-    struct Want { int t, l; std::string ref; uint32_t size; };
+    struct Want { int t, l, ly; std::string ref; uint32_t size; };
     std::vector<Want> want;
     std::string kit;   // (samples 2d: the opened .tsp's kit folder)
-    samples::Data emb[8][samples::LANES];   // (the DAW state's audio: it wins over the files)
-    samples::Data let_go[8][samples::LANES];
+    samples::Data emb[8][samples::LANES][TESS_PAD_LAYERS];   // (the DAW state's audio: it wins over the files)
+    samples::Data let_go[8][samples::LANES][TESS_PAD_LAYERS];
     uint32_t gen, rate;
     {
         std::lock_guard<std::mutex> g(core_lock);
@@ -1077,17 +1112,21 @@ void Tessera::relink_pads()
         kit = kit_from;
         pads_done = gen;
         for (int t = 0; t < 8; t++)
-            for (int l = 0; l < samples::LANES; l++) emb[t][l] = std::move(embedded[t][l]);
+            for (int l = 0; l < samples::LANES; l++)
+                for (int ly = 0; ly < TESS_PAD_LAYERS; ly++) emb[t][l][ly] = std::move(embedded[t][l][ly]);
         const int tracks = (int)core->tracks() < 8 ? (int)core->tracks() : 8;
         for (int t = 0; t < 8; t++)
             for (int l = 0; l < samples::LANES; l++)
             {
-                let_go[t][l] = std::move(pad_data[t][l]);   // (the core holds none of them since the load)
                 pad_name[t][l].clear();
-                char ref[TESS_PAD_REF];
-                uint32_t size = 0;
-                if (t < tracks && core->pad_ref((uint32_t)t, (uint32_t)l, ref, sizeof ref, &size, nullptr))
-                    want.push_back({t, l, ref, size});
+                for (int ly = 0; ly < TESS_PAD_LAYERS; ly++)   // (samples 6: every layer's file)
+                {
+                    let_go[t][l][ly] = std::move(held(t, l, ly));   // (the core holds none of them since the load)
+                    char ref[TESS_PAD_REF];
+                    uint32_t size = 0;
+                    if (t < tracks && core->pad_layer_ref((uint32_t)t, (uint32_t)l, (uint32_t)ly, ref, sizeof ref, &size, nullptr))
+                        want.push_back({t, l, ly, ref, size});
+                }
             }
         pads_undo = PadsUndo{};   // (UNDO SAMPLES: a drop's undo no longer fits the loaded project)
     }
@@ -1098,7 +1137,7 @@ void Tessera::relink_pads()
     int kept = 0;
     for (const Want &w : want)
     {
-        samples::Data d = emb[w.t][w.l];
+        samples::Data d = emb[w.t][w.l][w.ly];
         std::string path = d ? w.ref : samples::find(w.ref, w.size, folder), err;
         if (!d && path.empty() && !kit.empty())   // (then MYSONG.samples: its size, else its name alone, as SAVE put it)
         {
@@ -1115,8 +1154,8 @@ void Tessera::relink_pads()
         std::lock_guard<std::mutex> g(core_lock);
         if (core->pads_loaded() != gen) return;   // (another project since: its own relink follows)
         const std::string name = upper(samples::stem(path)).substr(0, 15);
-        core->pad((uint32_t)w.t, (uint32_t)w.l, d->data(), (uint32_t)d->size(), name.c_str());
-        pad_data[w.t][w.l] = d, pad_name[w.t][w.l] = name;
+        pad_put(w.t, w.l, w.ly, d, name);
+        if (!w.ly) pad_name[w.t][w.l] = name;
         found++;
     }
     const int lost = (int)want.size() - found;
@@ -1133,8 +1172,11 @@ void Tessera::pads_clear()
     std::lock_guard<std::mutex> g(core_lock);
     for (uint32_t tr = 0; tr < 8; tr++)
         for (uint32_t l = 0; l < samples::LANES; l++)
+        {
             if (pad_data[tr][l])
-                core->pad(tr, l, nullptr, 0, ""), pad_data[tr][l].reset(), pad_name[tr][l].clear();
+                core->pad(tr, l, nullptr, 0, ""), pad_data[tr][l].reset(), pad_name[tr][l].clear();   // (its layers too)
+            for (auto &d : pad_lay[tr][l]) d.reset();
+        }
 }
 
 // TRACK's copy: one for every Cosmati in this process (a track copied in one pastes into another; the copies are the
@@ -1149,7 +1191,7 @@ std::string Tessera::track_do(int what, int track)
 {
     char said[64];
     const char *undo = nullptr;
-    samples::Data let_go[samples::LANES];   // (UNDO SAMPLES: the drop's samples, let go after the lock)
+    samples::Data let_go[samples::LANES][TESS_PAD_LAYERS];   // (UNDO SAMPLES: the drop's samples, let go after the lock)
     {
         std::lock_guard<std::mutex> g(core_lock);
         int n = (int)core->tracks();
@@ -1169,12 +1211,15 @@ std::string Tessera::track_do(int what, int track)
                 return "COULD NOT UNDO";
             for (int l = 0; l < samples::LANES; l++)
             {
-                const samples::Data &d = u.data[l];
-                core->pad((uint32_t)track, (uint32_t)l, d ? d->data() : nullptr, d ? (uint32_t)d->size() : 0u,
-                          u.name[l].c_str());
+                for (int ly = 0; ly < TESS_PAD_LAYERS; ly++)   // (every layer and where its file is, as before)
+                {
+                    let_go[l][ly] = std::move(held(track, l, ly));
+                    pad_put(track, l, ly, u.data[l][ly], u.name[l]);
+                    if (u.data[l][ly])
+                        core->pad_layer_ref_set((uint32_t)track, (uint32_t)l, (uint32_t)ly, u.ref[l][ly].c_str(),
+                                                u.size[l][ly], u.hash[l][ly]);
+                }
                 for (int w = 0; w < TESS_PAD_LEN; w++) core->pad_set((uint32_t)track, (uint32_t)l, (uint32_t)w, u.set[l][w]);
-                let_go[l] = std::move(pad_data[track][l]);
-                pad_data[track][l] = std::move(u.data[l]);
                 pad_name[track][l] = u.name[l];
             }
             u = PadsUndo{};
@@ -2449,8 +2494,9 @@ bool st_save(const clap_plugin_t *p, const clap_ostream_t *s)
                 std::vector<samples::Embedded> pe;
                 for (int tr = 0; tr < 8; tr++)
                     for (int l = 0; l < samples::LANES; l++)
-                        if (t->pad_data[tr][l] && t->core->pad_ref((uint32_t)tr, (uint32_t)l, nullptr, 0, nullptr, nullptr))
-                            pe.push_back({tr, l, t->core->rate(), t->pad_data[tr][l]});
+                        for (int ly = 0; ly < TESS_PAD_LAYERS; ly++)   // (samples 6: every layer's audio)
+                            if (t->held(tr, l, ly) && t->core->pad_layer_ref((uint32_t)tr, (uint32_t)l, (uint32_t)ly, nullptr, 0, nullptr, nullptr))
+                                pe.push_back({tr, l, t->core->rate(), t->held(tr, l, ly), ly});
                 std::vector<uint8_t> sm = samples::pack_embedded(pe, samples::EMBED_MAX);
                 if (!pe.empty() && sm.empty())
                     t->toast("SAMPLES OVER 32 MB: THE DAW PROJECT KEEPS THEIR PATHS ONLY");
@@ -2502,7 +2548,8 @@ bool st_load(const clap_plugin_t *p, const clap_istream_t *s)
     {
         std::lock_guard<std::mutex> g(t->core_lock);
         for (auto &row : t->embedded)   // (samples 2b: the pads' audio, the very last part when there is any)
-            for (auto &d : row) d.reset();
+            for (auto &pad : row)
+                for (auto &d : pad) d.reset();
         if (len >= 8 && !std::memcmp(&b[len - 4], "TSMP", 4))
         {
             uint32_t n = b[len - 8] | (uint32_t)b[len - 7] << 8 | (uint32_t)b[len - 6] << 16 | (uint32_t)b[len - 5] << 24;
@@ -2510,7 +2557,7 @@ bool st_load(const clap_plugin_t *p, const clap_istream_t *s)
             if ((uint64_t)n + 8 > len || !samples::unpack_embedded(b.data() + len - 8 - n, n, pe))
                 return false;   // (not a state this build wrote)
             for (const samples::Embedded &e : pe)
-                if (e.rate == t->core->rate()) t->embedded[e.track][e.lane] = e.data;
+                if (e.rate == t->core->rate()) t->embedded[e.track][e.lane][e.layer] = e.data;
             len -= n + 8;
         }
         bool ab = false;   // (A / B: the last part, once stored)
