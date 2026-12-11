@@ -220,6 +220,9 @@ static const char *const CORD_SRC_NAME[CS_N] = {"--", "LFO", "ENV", "VEL", "KEY"
 #if TESS_STAGES
                                                 [CS_STAGES] = "STAGES",
 #endif
+#if TESS_BREATH
+                                                [CS_BREATH] = "BREATH",
+#endif
                                                 };   /* (TIDE by speed: CS_TORPOR 1, CS_INERTIA 2, CS_APATHY 3) */
 const char *cord_src_name(uint32_t code) { return code < CS_N ? CORD_SRC_NAME[code] : 0; }
 
@@ -488,11 +491,67 @@ static int32_t stg_src(void)
     return i < TESS_STG_N ? (int32_t)tessera.stg_val[i] * 32767 / 127 : 0;
 }
 #endif
+#if TESS_BREATH
+/* BREATH (MODS > BREATH; docs: BREATHE): an uneven breath from PLAY. Each breath is LEN bars -25..+23 %, its top 70..100 %,
+ * a held top a quarter of LEN long at HOLD's chance; it rises over IN % of its length and falls over the rest, eased at
+ * both ends. Each breath's dice come from track 1's SEED, so a piece breathes the same when played again. DEPTH: as
+ * drawn, times ENERGY, or times a hump over the PIECE (quiet at its start and end; no PIECE running: as drawn).
+ * Stopped, LEN OFF: 0. Time in sixteenths x 16 (BR_U) */
+#define BR_U 16u
+static const uint8_t BR_BARS[TESS_BR_LENS] = {0, 4, 8, 16, 32, 64};
+static struct { uint32_t i, at, len, hold, key; uint32_t peak; } br = {0, 0, 0, 0, 0xFFFFFFFFu, 0};
+static void br_set(uint32_t i, uint32_t at)             /* breath i, starting at at: its length, held top, peak */
+{
+    uint32_t x = (uint32_t)tessera.seed[0] * 0x9E3779B1u ^ (i + 1u) * 0x85EBCA77u ^ (uint32_t)tessera.bre_len * 0xC2B2AE3Du;
+    uint32_t base = (uint32_t)BR_BARS[tessera.bre_len % TESS_BR_LENS] * 16u * BR_U;
+    x ^= x >> 15, x *= 0x2C1B3C6Du, x ^= x >> 12, x *= 0x297A2D39u, x ^= x >> 15;
+    br.i = i, br.at = at;
+    br.len = base / 64u * (48u + (x & 31u));
+    br.hold = (x >> 5) % 100u < tessera.bre_hold ? base / 4u : 0u;
+    br.peak = 22937u + ((x >> 12) & 1023u) * 9830u / 1023u;
+}
+static uint32_t br_ease(uint32_t x)                     /* 0..32767 -> 0..32767, slow at both ends (smoothstep) */
+{
+    uint32_t x2 = x * x >> 15;
+    return x2 * (98304u - 2u * x) >> 16;
+}
+static uint32_t br_shape(uint32_t t)                    /* the breath now at t into it: 0..32767 times its peak */
+{
+    uint32_t in = tessera.bre_in < TESS_BR_IN0 ? TESS_BR_IN0 : tessera.bre_in > TESS_BR_IN1 ? TESS_BR_IN1 : tessera.bre_in;
+    uint32_t rise = br.len / 100u * in, fall = br.len - rise, v;
+    if (!rise || !fall) return 0;
+    if (t < rise) v = br_ease(t * 32767u / rise);
+    else if (t < rise + br.hold) v = 32767u;
+    else v = t - rise - br.hold >= fall ? 0u : 32767u - br_ease((t - rise - br.hold) * 32767u / fall);
+    return v * br.peak >> 15;
+}
+static uint32_t br_now(void)                            /* where PLAY has got to, BR_U a sixteenth; the breath there */
+{
+    uint32_t beat = seq_beat_samples(), pos = (bar_n * 4u + beat_n) * 4u * BR_U + (beat ? beat_pos % beat * 4u * BR_U / beat : 0u);
+    uint32_t key = tessera.bre_len | (uint32_t)tessera.bre_hold << 8 | (uint32_t)tessera.seed[0] << 16;
+    if (key != br.key || pos < br.at) br.key = key, br_set(0, 0);
+    while (br.len && pos >= br.at + br.len + br.hold) br_set(br.i + 1u, br.at + br.len + br.hold);
+    return pos - br.at;
+}
+static int32_t br_src(void)
+{
+    uint32_t v, x, left;
+    if (!song.playing || !tessera.bre_len || tessera.bre_len >= TESS_BR_LENS) return 0;
+    v = br_shape(br_now());
+    if (tessera.bre_depth == TESS_BR_ENERGY) v = v * (uint32_t)energy_now() >> 15;
+    else if (tessera.bre_depth == TESS_BR_PIECE && tessera_piece_get(&x, &left) && x < 65536u)
+        v = v * ((x >> 1) * (32768u - (x >> 1)) >> 13) >> 15;   /* (4p(1 - p): 0 at the ends, 1 halfway) */
+    return (int32_t)(v > 32767u ? 32767u : v);
+}
+#endif
 static int32_t cord_src(uint32_t s, uint32_t tr)
 {
     const track_t *t = &trk[tr % NTRK];
 #if TESS_STAGES
     if (s == CS_STAGES) return stg_src();
+#endif
+#if TESS_BREATH
+    if (s == CS_BREATH) return br_src();
 #endif
 #if TESSERA_MIDI_ONLY
     if (s == CS_CROW1 || s == CS_CROW2) return crow_src(s - CS_CROW1);
@@ -617,10 +676,13 @@ _Static_assert(CS_BUSC == 36 && CS_BUSD == 37 && CD_BUS_C == 132 && CD_BUS_D == 
 _Static_assert(CS_KICK == 47 && CS_BUILD == 48, "cord codes are saved: never renumbered (KICK, BUILD the list's last: ui_cords.c)");
 #endif
 #if TESS_HIT
-_Static_assert(CS_HIT == 49 && CS_N == 50 + TESS_STAGES, "cord codes are saved: never renumbered (HIT before STAGES, the list's last: ui_cords.c)");
+_Static_assert(CS_HIT == 49 && CS_N == 50 + TESS_STAGES + TESS_BREATH, "cord codes are saved: never renumbered (HIT before STAGES, the list's last: ui_cords.c)");
 #endif
 #if TESS_STAGES
-_Static_assert(CS_STAGES == 50 && CS_N == 51, "cord codes are saved: never renumbered (STAGES the list's very last: ui_cords.c)");
+_Static_assert(CS_STAGES == 50 && CS_N == 51 + TESS_BREATH, "cord codes are saved: never renumbered (STAGES the list's last but BREATH: ui_cords.c)");
+#endif
+#if TESS_BREATH
+_Static_assert(CS_BREATH == 51 && CS_N == 52, "cord codes are saved: never renumbered (BREATH the list's very last: ui_cords.c)");
 #endif
 #if TESS_SIDE
 _Static_assert(CS_SIDE == 46 && TESS_LF_SRC && CS_PIECE == 45, "cord codes are saved: never renumbered (SIDE follows PIECE: ui_cords.c)");

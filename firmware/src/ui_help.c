@@ -55,6 +55,9 @@ enum {
 #if TESS_STAGES
     HP_STAGES,                                          /* MOD > STAGES' knobs (cord.c stg_at) */
 #endif
+#if TESS_BREATH
+    HP_BREATH,                                          /* MOD > BREATH's knobs (cord.c br_src) */
+#endif
     HP_ALL
 };
 #if MELODEE_HELP_PACKED
@@ -211,6 +214,14 @@ static const help_t HELP_PAGE[HP_ALL] = {
                             "counted from PLAY, then round again. KNOB 1 how many stages (OFF: none), 2 EVERY, 3 the "
                             "stage shown, 4 its VALUE, 0 to 127; turned below 0, SKIP: the stage is passed over. Route "
                             "it in MODS from the source STAGES."),
+#endif
+#if TESS_BREATH
+    H_(HP_BREATH, "BREATH", "A mod source that breathes: each breath LEN 4 to 64 bars long, give or take a quarter, "
+                            "rising over IN percent of it and falling slower over the rest, now and then held at the "
+                            "top (HOLD: how often). No two breaths alike, the same each time the piece plays. DEPTH: "
+                            "FIXED, ENERGY (deeper as the piece builds) or PIECE (quiet at its start and end). Route it "
+                            "in MODS from the source BREATH, to a track's level and filter, for a bed that ebbs and "
+                            "flows."),
 #endif
 #if TESSERA_MIDI_ONLY
     H_(HP_TM_KNOB, "HOME KNOB", "What this knob plays on HOME, for the selected track (saved with the project): CC 1 "
@@ -791,6 +802,12 @@ static void help_find(uint32_t k)
 #if TESS_STAGES
     else if (pg->graph == GR_STAGES) {
         help_hp(HP_STAGES);
+        return;
+    }
+#endif
+#if TESS_BREATH
+    else if (pg->graph == GR_BREATH) {
+        help_hp(HP_BREATH);
         return;
     }
 #endif

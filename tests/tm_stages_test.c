@@ -79,7 +79,7 @@ int main(void)
         cord_t c = {0};
         uint32_t tr = 0;
         c.src = CS_STAGES;
-        scheck("MODS' list: STAGES its last", cu_src_of(&c) == CU_NSRC - 1u && cu_src_at(CU_NSRC - 1u, &tr) == CS_STAGES);
+        scheck("MODS' list: STAGES its last (but BREATH)", cu_src_of(&c) == CU_NSRC - 1u - TESS_BREATH && cu_src_at(CU_NSRC - 1u - TESS_BREATH, &tr) == CS_STAGES);
     }
     k = stg_page();
     scheck("a STAGES page in MOD's family", k < NPAGES && str_eq(PAGES[k].title, "STAGES") && PAGES[k].fam == FAM_LFO);

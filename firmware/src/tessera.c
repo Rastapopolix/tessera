@@ -202,6 +202,10 @@ void tessera_init(void)
     tessera.stg_every = 2;                              /* (STAGES: OFF, a stage a beat, rising 0..127) */
     for (uint32_t i = 0; i < TESS_STG_N; i++) tessera.stg_val[i] = (uint8_t)(i * 127u / (TESS_STG_N - 1u));
 #endif
+#if TESS_BREATH
+    tessera.bre_in = 35;                                 /* (BREATH: OFF; in over 35 %, a held top 20 % of the time) */
+    tessera.bre_hold = 20;
+#endif
     memset(tessera.fc_rep, 1, sizeof tessera.fc_rep);
     tessera.et_dwell = 2;                               /* (Entries: off, 2 phrases, FADE over 2 bars, roles AUTO) */
     tessera.et_style = 1;

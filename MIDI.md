@@ -303,6 +303,21 @@ CC that steps every bar, a TRANSPOSE that walks through a 4-bar progression, a L
 New in the save: older firmware skips a project's STAGES (TSP_STAGES) and plays it without it. Tessera Synth plays a
 project with a STAGES mod without that mod. Older Tessera MIDI and Cosmati betas may not open a project that has one.
 
+### BREATH: a mod source that breathes
+
+**MOD > BREATH** (after STAGES) is a slow rise and fall for the whole project, for a pad, a drone or a dub-techno
+chord bed that should ebb and flow rather than wobble like an LFO. KNOB 1 **LEN**: how long one breath lasts (OFF, 4, 8,
+16, 32 or 64 bars, from PLAY). Each breath is a little longer or shorter than that (up to a quarter either way) and
+peaks a little higher or lower, so no two are alike, but the piece breathes the same way each time you play it (the
+breaths come from track 1's SEED). KNOB 2 **IN**: how much of a breath is spent rising (20 to 50 %; it falls more
+slowly over the rest). KNOB 3 **HOLD**: how often a breath holds at the top for a quarter of LEN before it falls.
+KNOB 4 **DEPTH**: FIXED; ENERGY, so it breathes deeper as the piece builds; or PIECE, quiet at the PIECE's start and end
+and deepest in the middle. Pick the source **BREATH** in MODS and send it to a track's level (CC 7) and, at less depth,
+its filter: the screen draws the breath playing and where it has got to.
+
+New in the save: older firmware skips a project's BREATH (part 90) and plays it without it, and drops a mod from
+BREATH. Older Tessera MIDI and Cosmati betas may not open a project that has one.
+
 ## crow, Just Friends and W/
 
 > **In short:** plug a monome **crow** into the USB host and Tessera MIDI's tracks come out as control voltages:

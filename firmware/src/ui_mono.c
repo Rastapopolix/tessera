@@ -2159,6 +2159,34 @@ static void mo_pic_input(void)
     if (!side_rate) mo_text("NO INPUT", 36, 70, MO_DIM);
 }
 #endif
+#if TESS_BREATH
+/* BREATH: the breath playing drawn across the screen (its held top flat), where it is now a line; stopped or OFF: a
+ * typical breath, dim */
+static void mo_pic_breath(void)
+{
+    uint32_t now = 0, span, i;
+    int32_t y0 = 100, h = 40, py = -1;
+    int on = song.playing && tessera.bre_len && tessera.bre_len < TESS_BR_LENS;
+    if (on) now = br_now();
+    else {
+        uint8_t l = tessera.bre_len;
+        tessera.bre_len = (uint8_t)(l ? l : 3u);   /* (16 bars: a shape to show) */
+        br.key = 0xFFFFFFFFu, br_set(0, 0);
+        br.peak = 32767u, br.hold = tessera.bre_hold >= 50u ? br.len / 5u : 0u;
+        tessera.bre_len = l;
+        br.key = 0xFFFFFFFFu;                         /* (drawn afresh when it plays) */
+    }
+    span = br.len + br.hold;
+    mo_hl(2, y0, 116, MO_DIM);
+    for (i = 0; span && i < 112u; i++) {
+        int32_t y = y0 - (int32_t)(br_shape(i * (span / 112u)) * (uint32_t)h >> 15);
+        if (py >= 0 && py != y) mo_vl(4 + (int32_t)i, py < y ? py : y, (py < y ? y - py : py - y) + 1, on ? MO_INK : MO_DIM);
+        else mo_fill(4 + (int32_t)i, y, 1, 1, on ? MO_INK : MO_DIM);
+        py = y;
+    }
+    if (on && span) mo_vl(4 + (int32_t)(now / (span / 112u + 1u)), y0 - h - 4, h + 8, MO_INK);
+}
+#endif
 #if TESS_STAGES
 /* STAGES: a bar per stage as high as its value (a SKIP one a dot), the stage playing filled, the one shown underlined */
 static void mo_pic_stages(void)
@@ -3859,6 +3887,9 @@ static void mo_picture(void)
 #endif
 #if TESS_STAGES
     case GR_STAGES: mo_pic_stages(); return;
+#endif
+#if TESS_BREATH
+    case GR_BREATH: mo_pic_breath(); return;
 #endif
     case GR_NOTELEN: mo_pic_notelen(t); return;
     case GR_TIMING: mo_pic_timing(t); return;
