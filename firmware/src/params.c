@@ -987,7 +987,7 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_ROLL, GR_BROWSE,
        GR_CORDS, GR_TWEAK2, GR_ORGANIC, GR_MATRIX, GR_NOTELEN, GR_TIMING, GR_ENERGY, GR_MIDICH, GR_KEYLINK, GR_CHAIN, GR_ENTRIES, GR_PIECE, GR_LAND, GR_PERF,
        GR_SETTINGS,
        GR_CHCARDS, GR_CHSTEPS,
-       GR_MOVES, GR_INPUT, GR_STAGES }; /* NOTES shares GR_ROLL for steps and recorded events; GR_MOVES: an 8-track build's bar moves */
+       GR_MOVES, GR_INPUT, GR_STAGES, GR_BREATH }; /* NOTES shares GR_ROLL for steps and recorded events; GR_MOVES: an 8-track build's bar moves */
 
 typedef struct {
     const char *title;
@@ -1030,6 +1030,10 @@ static const page_t PAGES[] = {
 #if TESS_STAGES
     {"STAGES", FAM_LFO, SC_GLOBAL, GR_STAGES, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: MODS > STAGES' 3..8 values, a stage
                                                                          * EVERY so long (cord.c stg_at) */
+#endif
+#if TESS_BREATH
+    {"BREATH", FAM_LFO, SC_GLOBAL, GR_BREATH, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: MODS > BREATH's LEN, IN, HOLD, DEPTH
+                                                                         * (cord.c br_src) */
 #endif
 #if TESSERA_MIDI_ONLY
     {"LFO CC", FAM_LFO, SC_TRACK, GR_NONE, {P_LCC, P_LDEPTH, P_LBASE, P_MSMOOTH}},

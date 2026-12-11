@@ -81,7 +81,7 @@ int main(void)
         cord_t c = {0};
         uint32_t tr = 0;
         c.src = CS_HIT;
-        hcheck("MODS' list: HIT its last but STAGES, named", cu_src_of(&c) == CU_NSRC - 1u - TESS_STAGES && cu_src_at(CU_NSRC - 1u - TESS_STAGES, &tr) == CS_HIT &&
+        hcheck("MODS' list: HIT its last but STAGES, named", cu_src_of(&c) == CU_NSRC - 1u - TESS_STAGES - TESS_BREATH && cu_src_at(CU_NSRC - 1u - TESS_STAGES - TESS_BREATH, &tr) == CS_HIT &&
                                                      !strcmp(cord_src_name(CS_HIT), "HIT"));
         uint8_t p[6] = {CS_HIT, 0, 0, 0, 0, 0};
         hcheck("a HIT cord: kept out of TSP_CORDS (the FM-1 doesn't know it)", xt_cord_out(p) == 1u);
