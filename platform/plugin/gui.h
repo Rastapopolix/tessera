@@ -126,6 +126,16 @@ struct GuiLink
         (void)track, (void)sx, (void)sy, (void)paths;
         return "NO SAMPLES IN THIS BUILD";
     }
+    /* samples 5, the SAMPLES browser (Panel::samples_toggle): the rows for the kit dir ("" the sample folder's top) or,
+     * find not empty, the files anywhere in the folder FIND keeps (Panel::SmpItem), and the folder; audition: a file
+     * heard now on the main output (path "" stops it); its load goes as a drop (drop_samples) */
+    virtual std::vector<Panel::SmpItem> samples_list(const std::string &dir, const std::string &find, std::string &folder)
+    {
+        (void)dir, (void)find;
+        folder.clear();
+        return {};
+    }
+    virtual std::string audition(const std::string &path) { (void)path; return ""; }
     /* a toast (Cosmati audit G9): what happened out of the window's view since its last tick (empty: nothing) */
     virtual std::string take_toast() { return ""; }
     /* KEYS (TESSERA's menu): whether the computer keyboard plays Tessera, the same for every window (a setting) */
@@ -316,6 +326,25 @@ inline void gui_gen_tick(Panel &panel, GuiLink *link)
     }
     panel.set_snaps(link->snap_state());
     panel.set_samples_undo(link->samples_undo());
+    {   // the SAMPLES browser (samples 5): its rows asked for, a file heard, loaded (as a drop), or the hearing stopped
+        std::string dir, find, folder;
+        if (panel.take_samples_list(dir, find))
+        {
+            std::vector<Panel::SmpItem> items = link->samples_list(dir, find, folder);
+            panel.samples_show(items, folder);
+        }
+        Panel::SmpRequest q = panel.take_samples_request();
+        if (q.what == Panel::SMP_HEAR || q.what == Panel::SMP_STOP)
+        {
+            std::string said = link->audition(q.what == Panel::SMP_HEAR ? q.path : "");
+            if (!said.empty()) panel.note(said);
+        }
+        else if (q.what == Panel::SMP_LOAD)
+        {
+            link->audition("");
+            panel.note(link->drop_samples(q.track, -1, -1, {q.path}));
+        }
+    }
     panel.set_samples_missing(link->samples_missing());
     if (int e = panel.take_embed_request(); e >= 0)   // (SAMPLES' EMBED)
         link->embed_set(e == 1);

@@ -442,7 +442,7 @@ bool v_key(id self, NSEvent *e, bool down)
         char c = m == NSEventModifierFlagCommand && e.keyCode == 15  ? (shift ? 'r' : 'R')   // (DICE, MUTATE)
                  : m == NSEventModifierFlagCommand && e.keyCode == 8 ? 'C'
                  : m == NSEventModifierFlagCommand && e.keyCode == 46 ? 'M'   // (the page map)
-                 : m == NSEventModifierFlagCommand && e.keyCode == 11 ? 'B'   // (the sound browser)
+                 : m == NSEventModifierFlagCommand && e.keyCode == 11 ? (shift ? 'b' : 'B')   // (the sound browser; SAMPLES)
                  : m == NSEventModifierFlagCommand && e.keyCode == 40 ? 'K'   // (the command palette)
                  : m == NSEventModifierFlagCommand && e.keyCode == 9 ? (shift ? 'v' : 'V')
                  : m == NSEventModifierFlagOption && e.keyCode == 126 ? '^'

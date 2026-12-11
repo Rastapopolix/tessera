@@ -521,6 +521,20 @@ struct Tessera : GuiLink
     std::string sample_folder_now() override { return sample_folder(); }
     bool embed_on() override;
     void embed_set(bool on) override;
+    /* samples 5, the SAMPLES browser: its rows (samples::library, kit_files, find_files), and a file heard: decoded on
+     * hear_loader (the shared cache), then played once on the main output at -6 dB, over the music (hear_mix, on the
+     * audio thread, which only try_locks hear_lock: a block passed over while a new one is set). hear_hold keeps the
+     * data alive; hear_gen drops a decode overtaken by the next ask */
+    std::vector<Panel::SmpItem> samples_list(const std::string &dir, const std::string &find, std::string &folder) override;
+    std::string audition(const std::string &path) override;
+    void hear_mix(float *l, float *r, uint32_t n);
+    void hear_set(samples::Data d);
+    std::mutex hear_lock;
+    samples::Data hear_hold;
+    const int16_t *hear_data = nullptr;
+    uint32_t hear_len = 0, hear_pos = 0;
+    std::thread hear_loader;
+    std::atomic<uint32_t> hear_gen{0};
 };
 
 Tessera *self(const clap_plugin_t *p) { return static_cast<Tessera *>(p->plugin_data); }
@@ -970,6 +984,84 @@ void Tessera::load_pads(int track, int lane, const std::vector<std::string> &fil
     toast("T" + std::to_string(track + 1) + " " + msg + " (UNDO: ITS MENU)");
 }
 
+std::vector<Panel::SmpItem> Tessera::samples_list(const std::string &dir, const std::string &find, std::string &folder)
+{
+    folder = sample_folder();
+    std::vector<Panel::SmpItem> out;
+    auto lane = [](const std::string &f) {   // (where a file alone goes, as load_pads: its name's lane, else KICK)
+        int l = samples::lane_of(f);
+        return std::string("TO ") + samples::lane_name(l < 0 ? 0 : l);
+    };
+    if (!find.empty())
+        for (const samples::Entry &e : samples::find_files(folder, find))
+        {
+            const std::string k = samples::kit_of(e.path, folder);
+            out.push_back({e.path, e.name, k.empty() ? lane(e.path) : k, false});
+        }
+    else if (!dir.empty())
+        for (const samples::Entry &e : samples::kit_files(dir))
+            out.push_back({e.path, e.name, lane(e.path), false});
+    else
+        for (const samples::Entry &e : samples::library(folder))
+            out.push_back({e.path, e.name, e.kit ? std::to_string(e.files) + (e.files == 1 ? " FILE" : " FILES") : lane(e.path), e.kit});
+    return out;
+}
+
+void Tessera::hear_set(samples::Data d)
+{
+    samples::Data old;
+    {
+        std::lock_guard<std::mutex> g(hear_lock);
+        old = std::move(hear_hold);
+        hear_hold = std::move(d);
+        hear_data = hear_hold ? hear_hold->data() : nullptr;
+        hear_len = hear_hold ? (uint32_t)hear_hold->size() : 0;
+        hear_pos = 0;
+    }   // (old let go here: the audio thread no longer reads it)
+}
+
+std::string Tessera::audition(const std::string &path)
+{
+    const uint32_t gen = ++hear_gen;
+    if (hear_loader.joinable())
+        hear_loader.join();
+    if (path.empty())
+    {
+        hear_set(nullptr);
+        return "";
+    }
+    uint32_t rate;
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        rate = core->rate();
+    }
+    hear_loader = std::thread([this, path, rate, gen] {
+        std::string err;
+        samples::Data d = samples::load(path, rate, err);
+        if (hear_gen.load() != gen) return;   // (overtaken: the next one asked is heard)
+        if (!d) toast(err.empty() ? "NOT READ" : err);
+        hear_set(d);
+    });
+    return "";
+}
+
+// on the audio thread: the file heard added to the main output, once, at -6 dB; its end a 5 ms fade
+void Tessera::hear_mix(float *l, float *r, uint32_t n)
+{
+    std::unique_lock<std::mutex> g(hear_lock, std::try_to_lock);
+    if (!g.owns_lock() || !hear_data || !l || hear_pos >= hear_len)
+        return;
+    const uint32_t fade = (uint32_t)(rate * 0.005) + 1u;
+    for (uint32_t i = 0; i < n && hear_pos < hear_len; i++, hear_pos++)
+    {
+        const uint32_t left = hear_len - hear_pos;
+        float v = hear_data[hear_pos] * (0.5f / 32768.0f);
+        if (left < fade) v *= (float)left / (float)fade;
+        l[i] += v;
+        if (r) r[i] += v;
+    }
+}
+
 std::string Tessera::sample_folder()
 {
     std::string f = projfile::setting_get("sample_folder");
@@ -1130,6 +1222,10 @@ void Tessera::pads_clear()
 {
     if (loader.joinable())
         loader.join();
+    hear_gen++;
+    if (hear_loader.joinable())
+        hear_loader.join();
+    hear_set(nullptr);
     std::lock_guard<std::mutex> g(core_lock);
     for (uint32_t tr = 0; tr < 8; tr++)
         for (uint32_t l = 0; l < samples::LANES; l++)
@@ -2232,6 +2328,7 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
     }
     if (done < n)
         t->render(out, done, n - done);
+    t->hear_mix(out[0], out[1], n);   // (samples 5: a file the SAMPLES browser plays)
     for (uint32_t port = 0; port < proc->audio_outputs_count && port < 1 + NSTEMS; port++)   // (mono into stereo)
     {
         const clap_audio_buffer_t &b = proc->audio_outputs[port];
