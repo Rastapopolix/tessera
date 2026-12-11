@@ -14,6 +14,32 @@ It's a beta: expect some rough edges. Found a problem? Open an issue:
 <https://github.com/Rastapopolix/tessera/issues> (the plugin's version, your DAW and its version, your system, the
 steps, what you expected and what happened).
 
+## New in beta 17
+- **New effects:** **SPRING**, a dub spring tank; **PITCH ECHO** (each repeat shifted -12 to +12 semitones) and
+  **REVERSE** (the echo played backwards); **RING**, a ring modulator (FREQ, SHAPE), and **CRUSH** (HOLD, BITS). Plain
+  ECHO's TIME goes on to 2.9 s. Three dub siren sounds under FX in the browser: DUB SIREN, PULL UP and WAIL SIREN.
+- **Brighter effects:** PHASER, WIDTH, FORMANT, SPIT and TAPE run at the full rate, ECHO, SYNC ECHO, ROOM, REVERB and
+  SPRING's tank at half (the FM-1 runs them at a quarter and an eighth): the same settings, the highs kept.
+- **Audio in:** **FX > INPUT** puts the plugin's sidechain input through the selected track (its FX, LEVEL, PAN and
+  sends; it mutes with the track). The mod sources **SIDE** (the sidechain's level, for ducking) and **HIT** (a gate on
+  each hit: onto a track's CLOCK, tap a table and the generator plays along).
+- **More mods:** **STAGES** (MOD > STAGES), a stepped source of 3 to 8 values; the **XY pad** on PERF plays MACRO 1
+  across and MACRO 2 up.
+- **Genre tools** (from Tessera MIDI): PHRASE 32 and 64, the genre FORMs (TECHNO, HOUSE, DUB TECHNO, DNB, BREAKS, GARAGE,
+  ELECTRO, HIP-HOP) and their feel, BUILD into a section, FOLLOW RHYTHM NOKICK and AFTER, the KICK mod source, Hat rolls,
+  GROOVE SHUF16, 2STEP and JUNGLE with a Groove amount, and CHORD HIT STAB. Also KEY TRNS **RUN HELD** (the tracks play
+  only while a key is held) and the arp's **INTERVAL** (OCT's repeats climb 1 to 11 semitones).
+- **Drums:** **KIT FROM** (a DRUM track's SOUND sheet) plays this track's hits on another DRUM track's kit: several
+  generators on one kit, the hats still choking.
+- **Editing with the mouse:** on NOTES, double-click a note for a chord in key (again for the 7th), drag from a note to
+  paint copies, right-drag to erase or set velocity, right-click above the notes to clear a step. SCALES: click a family
+  or scale, double-click for OK. HOME again on HOME switches tracks 1-4 and 5-8.
+- **Tracks and the DAW:** **RENAME...** a track (its right-click menu, the Ctrl+K palette, or double-click its name);
+  track outputs are named after their tracks; **SAVE FOR FM-1** picks which four tracks the FM-1 gets as its 1 to 4.
+- **The window:** EXPANDED comes as **WIDE** or **TALL** (1120 x 760, for a squarer monitor), and the screens stay crisp
+  at in-between sizes (125 %, 150 % ..).
+- Projects that use any of these open on older betas and the FM-1 without them (new effects play as an older type).
+
 ## New in beta 16
 - **More from Tessera MIDI:** SCENES FOLLOW (XFADE follows the PIECE shape or the FORM), the SECTION, PHRASE and PIECE
   mod sources, Roll the form on PIECE, a step's PRE / !PRE and Random note, TIMING SHAPE SWELL and FADE, GROOVE (SEQ >
