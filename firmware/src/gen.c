@@ -1080,6 +1080,144 @@ static void gen_cells_load(gen_cells_t *g, const gen_sec_t *s)
 }
 #endif
 
+#if GEN_GROW
+/* Grow's plants: the axiom, up to two rules (the letter and what it becomes), the picture's turn (4096 a circle).
+ * WEED, BUSH, FERN and VINE after The Algorithmic Beauty of Plants (Prusinkiewicz, Lindenmayer) 1.24; TWIG Flora's
+ * example (ABOP 1.24 d), STAR Flora's other; KOCH a quadratic Koch curve; WILD r and ! */
+typedef struct { char a, b; const char *ax, *sa, *sb; uint16_t turn; } gen_gw_plant_t;
+static const gen_gw_plant_t GEN_GW_PLANT[GEN_GW_PLANTS] = {   /* (turn: 4096 a circle) */
+    {'F', 0, "F", "F[+F]F[-F]F", "", 292},
+    {'F', 0, "F", "FF-[-F+F+F]+[+F-F-F]", "", 256},
+    {'X', 'F', "X", "F+[[X]-X]-F[-FX]+X", "FF", 284},
+    {'F', 'G', "F", "G[+F]G[-F]+F", "GG", 341},
+    {'F', 0, "F++F++F++F++F", "F++F++F|F-F++F", "", 410},
+    {'X', 'F', "X", "F[+X][-X]FX", "FF", 292},
+    {'F', 0, "F", "F[+rF]F[-!F]rF", "", 228},
+    {'F', 0, "F", "F+F-F-F+F", "", 1024},
+};
+static const char GEN_GW_NAME[GEN_GW_PLANTS][5] = {"WEED", "BUSH", "FERN", "TWIG", "STAR", "VINE", "WILD", "KOCH"};
+/* Grow from the start (PLAY, a new section, the plant read through): the axiom, the note home */
+static void gen_grow_start(gen_grow_t *g)
+{
+    g->lvl = 0;
+    g->rule[0] = 0;
+    g->pos[0] = 0;
+    g->deg = GEN_GW_HOME;
+    g->dir = 0;
+    g->pm = 0;
+    g->sp = 0;
+    g->lit = 0;
+    g->n = 0;
+    g->rs = gen_stream(g->flip * 131u + g->plant * 7u + 5u);
+}
+/* Grow from a seed (ROLL): FLIP (seed 0: none, the plant as it is) */
+static void gen_grow_fill(gen_grow_t *g, uint32_t seed)
+{
+    g->flip = (uint8_t)(seed ? gen_stream(seed * 59u + 3u) : 0u);
+}
+/* the plant's next symbol, rewriting as it goes (a letter with a rule, short of GEN, opens the level above); 0: read
+ * through */
+static uint32_t gen_gw_sym(gen_grow_t *g)
+{
+    const gen_gw_plant_t *p = &GEN_GW_PLANT[g->plant % GEN_GW_PLANTS];
+    uint32_t gens = g->gens >= 1u && g->gens <= GEN_GW_GMAX ? g->gens : 1u;
+    for (;;) {
+        uint32_t l = g->lvl, r = g->rule[l], c;
+        const char *s = r == 1u ? p->sa : r == 2u ? p->sb : p->ax;
+        c = (uint8_t)s[g->pos[l]];
+        if (!c) {
+            if (!l) return 0;
+            g->lvl--;
+            continue;
+        }
+        g->pos[l]++;
+        r = l < gens ? (c == (uint8_t)p->a ? 1u : p->b && c == (uint8_t)p->b ? 2u : 0u) : 0u;
+        if (!r) return c;
+        g->lvl = (uint8_t)(l + 1u);
+        g->rule[l + 1u] = (uint8_t)r;
+        g->pos[l + 1u] = 0;
+    }
+}
+static void gen_gw_move(gen_grow_t *g, int32_t d)     /* the note d degrees on, round the three octaves */
+{
+    int32_t v = ((int32_t)g->deg + d) % (int32_t)GEN_GW_RANGE;
+    g->deg = (uint8_t)(v < 0 ? v + (int32_t)GEN_GW_RANGE : v);
+}
+/* a symbol that does not move forward: the note's turns and branches. r and !: the stream's -1..1, -2..2 */
+static void gen_gw_do(gen_grow_t *g, uint32_t c)
+{
+    int32_t d;
+    switch (c) {
+    case '+': case '-':
+        d = g->ang >= 1u && g->ang <= GEN_GW_AMAX ? g->ang : 1;
+        if ((c == '-') ^ g->dir ^ (g->flip >> (g->pm & 7u) & 1u)) d = -d;
+        g->pm++;
+        gen_gw_move(g, d);
+        break;
+    case '[':
+        if (g->sp < GEN_GW_BR) g->bk[g->sp] = (uint8_t)(g->deg | g->dir << 7);
+        if (g->sp < 255u) g->sp++;
+        break;
+    case ']':
+        if (!g->sp) break;                              /* (a ] with no [: nothing to go back to) */
+        g->sp--;
+        if (g->sp < GEN_GW_BR) g->deg = g->bk[g->sp] & 127u, g->dir = g->bk[g->sp] >> 7;
+        else g->deg = g->bk[GEN_GW_BR - 1u] & 127u, g->dir = g->bk[GEN_GW_BR - 1u] >> 7;
+        break;
+    case '|': g->dir ^= 1u; break;
+    case 'r': gen_gw_move(g, (int32_t)gen_rnd(&g->rs, 3u) - 1); break;
+    case '!': gen_gw_move(g, (int32_t)gen_rnd(&g->rs, 5u) - 2); break;
+    default: break;
+    }
+}
+/* Grow: a step a symbol that moves forward (F plays, G rests), the turns and branches before it read on the way; read
+ * through, from the start again. Louder on the trunk, softer a branch deeper. The CV: the note's degree */
+static void gen_grow_tick(gen_grow_t *g, gen_out_t *out)
+{
+    uint32_t i, wraps = 0, c;
+    g->lit = 0;
+    for (i = 0; i < 96u; i++) {                         /* (every plant moves forward well before: a guard) */
+        c = gen_gw_sym(g);
+        if (!c) {
+            gen_grow_start(g);
+            if (++wraps > 1u) return;
+            continue;
+        }
+        if (c == 'F' || c == 'G') {
+            g->n++;
+            if (c == 'G') return;
+            g->lit = (uint8_t)(1u + (g->sp < 4u ? g->sp : 4u));
+            out->note = (uint8_t)(48u + 12u * (g->deg / 7u) + GEN_SCALE_MIN[g->deg % 7u]);
+            out->vel = (uint8_t)(108u - 12u * (g->lit - 1u));
+            out->gate = 1;
+            out->cv = (int16_t)(g->deg * 32767u / (GEN_GW_RANGE - 1u));
+            return;
+        }
+        gen_gw_do(g, c);
+    }
+}
+/* Grow: each FLIP bit turned over at AMOUNT / 4 % (the next time through the plant, its turns differ) */
+static void gen_grow_mutate(gen_grow_t *g, uint32_t amt, uint32_t *rnd)
+{
+    for (uint32_t i = 0; i < 8u; i++)
+        if (gen_rnd(rnd, 400u) < amt) g->flip ^= (uint8_t)(1u << i);
+}
+static void gen_grow_save(const gen_grow_t *g, gen_sec_t *s)
+{
+    s->reg = g->flip;
+    s->p0 = (uint8_t)(g->plant | g->gens << 4);
+    s->p1 = g->ang;
+}
+static void gen_grow_load(gen_grow_t *g, const gen_sec_t *s)
+{
+    uint32_t gn = s->p0 >> 4 & 7u;
+    g->flip = (uint8_t)s->reg;
+    g->plant = (uint8_t)(s->p0 & 7u);
+    g->gens = (uint8_t)(gn >= 1u && gn <= GEN_GW_GMAX ? gn : 2u);
+    g->ang = (uint8_t)(s->p1 >= 1u && s->p1 <= GEN_GW_AMAX ? s->p1 : 1u);
+}
+#endif
+
 /* Chord pad: the progressions as degrees of the scale (0 = the tonic): POP I V vi IV, 50S I vi IV V, 251 ii V I I,
  * CIRCLE the scale's fifths down (I IV vii iii vi ii V), TWO I IV, DRONE I alone; WALK the seed's (gen_chord_fill),
  * USER the keys' (its own length) */
@@ -1431,6 +1569,15 @@ static void gen_cells_pull(gen_cells_t *g, const gen_cells_t *h, uint32_t amt, u
     g->rule = h->rule;
     g->row = g->row0;
     g->gen = 0;
+}
+#endif
+#if GEN_GROW
+/* Grow: home's plant, GEN, ANGLE and FLIP again, from the start */
+static void gen_grow_pull(gen_grow_t *g, const gen_grow_t *h, uint32_t amt, uint32_t *rnd)
+{
+    (void)amt; (void)rnd;
+    g->plant = h->plant, g->gens = h->gens, g->ang = h->ang, g->flip = h->flip;
+    gen_grow_start(g);
 }
 #endif
 /* Chord pad: WALK one of its chords that differs from home's put back; home's ROT again */

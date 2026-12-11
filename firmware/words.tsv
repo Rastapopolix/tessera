@@ -113,6 +113,8 @@ SIM	simulator
 # pages and knobs
 CUT #	cutoff #
 DENS	density
+PLNT	plant
+ANGL	angle
 LENGTH LEN	length
 SOURCE INT	source internal
 1 STEP	1 step

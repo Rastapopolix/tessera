@@ -31,6 +31,9 @@ enum {
 #if TESS_CELLS
     HP_CL_RULE, HP_CL_DENS, HP_CL_SPAN,                 /* GEN in CELLS: KNOB 2..4 (no ids: tessera.c tess_knob_body) */
 #endif
+#if TESS_GROW
+    HP_GW_PLANT, HP_GW_GEN, HP_GW_ANGLE,                /* GEN in GROW: KNOB 2..4 (likewise) */
+#endif
 #endif
     HP_FMOP,                                            /* FM6's operator pages: FP_R1 .. FP_OP from here */
     HP_FMVOICE = HP_FMOP + FP_OP + 1,                   /* .. the voice's: FP_PR1 .. FP_TRNSP */
@@ -260,6 +263,15 @@ static const help_t HELP_PAGE[HP_ALL] = {
                                  "out or stops changing is sown again."),
     H_(HP_CL_SPAN, "CELLS SPAN", "How many octaves of the scale the notes spread over. A cell crowded by live "
                                  "neighbours plays higher and louder than one alone."),
+#endif
+#if TESS_GROW
+    H_(HP_GW_PLANT, "GROW PLANT", "The plant that grows: its rules, rewritten GEN times, then read a step at a "
+                                   "time. WEED, BUSH, FERN and VINE branch; TWIG rests between; STAR and KOCH wind "
+                                   "with no branches; WILD wanders. A new plant starts from its seed."),
+    H_(HP_GW_GEN, "GROW GEN", "How many times the rules are rewritten: each more makes the plant several times "
+                               "longer before it comes round, the same shape inside itself."),
+    H_(HP_GW_ANGLE, "GROW ANGLE", "How many degrees of the scale each turn moves the note. Branch notes are "
+                                   "softer, and ROUTE's VEL AT GEN sends them to a channel of their own."),
 #endif
     H_(HP_CLK_CCIN, "MIDI CC IN", "ON: CCs and NRPNs coming in set the tracks' parameters. OFF: they move nothing, for a "
                                   "sequencer that sends CCs to other gear on the same channels. Bend, mod wheel, "
@@ -806,6 +818,12 @@ static void help_find(uint32_t k)
 #if TESS_CELLS
         if (tessera.mode[tr] == TESS_ENG_CELLS && k) {  /* (RULE, DENS, SPAN: no ids of their own) */
             help_hp(HP_CL_RULE + k - 1u);
+            return;
+        }
+#endif
+#if TESS_GROW
+        if (tessera.mode[tr] == TESS_ENG_GROW && k) {  /* (PLANT, GEN, ANGLE: likewise) */
+            help_hp(HP_GW_PLANT + k - 1u);
             return;
         }
 #endif

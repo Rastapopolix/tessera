@@ -243,6 +243,42 @@ typedef struct {
 } gen_cells_t;
 #endif
 
+/* 15. Grow (Tessera MIDI's; after jaseknighter's Flora for norns, an L-system sequencer: written anew here): a plant
+ * grown by rewriting, GEN times, from one of GEN_GW_PLANTS built-in rule sets (PLANT; no rule editing), and read
+ * as it grows, a step a symbol that moves forward: F plays the note, G rests; + and - move the note ANGLE degrees of
+ * the scale up and down, [ keeps it and ] goes back to it (a branch), | turns the plant round (+ and - swap), r and !
+ * nudge it at random (from a stream that starts again with the plant: each time through is the same). The notes
+ * wrap round three octaves. Notes in a branch are the generator's second part (ROUTE's VEL AT GEN). The plant is
+ * never stored: it is rewritten as it is read, a level a generation (GEN_GW_GMAX + 1 places). MUTATE turns some of
+ * the + and - round (FLIP, a bit for each of eight in turn); ROLL picks FLIP from the seed. Saved as TURING and a
+ * mark, as CELLS is (tessera.c tess_put_cells) */
+#define GEN_GROW GEN_CELLS
+#if GEN_GROW
+#define GEN_GW_PLANTS 8u      /* PLANT: gen.c GEN_GW_PLANT */
+#define GEN_GW_GMAX 5u        /* GEN: 1..5 rewrites */
+#define GEN_GW_AMAX 4u        /* ANGLE: 1..4 degrees a turn */
+#define GEN_GW_RANGE 21u      /* the notes: three octaves of degrees, wrapping */
+#define GEN_GW_HOME 7u        /* .. starting an octave up */
+#define GEN_GW_BR 8u          /* the branches kept (deeper ones go back to the deepest kept) */
+typedef struct {
+    uint8_t  plant;       /* 0..7 */
+    uint8_t  gens;        /* 1..5: the rewrites */
+    uint8_t  ang;         /* 1..4: the degrees a + or - moves */
+    uint8_t  flip;        /* MUTATE's / ROLL's: + and - turned round, a bit for each of eight in turn */
+    uint8_t  lvl;         /* the walk: the generation being read, */
+    uint8_t  rule[GEN_GW_GMAX + 1u];   /* .. each level's string (0 the axiom, 1, 2 the rules), */
+    uint8_t  pos[GEN_GW_GMAX + 1u];    /* .. and the place in it */
+    uint8_t  deg;         /* the note: a degree 0..20 */
+    uint8_t  dir;         /* 1: turned round (|) */
+    uint8_t  pm;          /* the + and - read since the start (FLIP's bit) */
+    uint8_t  sp;          /* the branches open */
+    uint8_t  bk[GEN_GW_BR];   /* .. each one's note | dir << 7 */
+    uint8_t  lit;         /* the last step: 1 + its branch depth when it played, 0 a rest (the picture's, the role's) */
+    uint16_t n;           /* the steps (F and G) since the start */
+    uint32_t rs;          /* r and !'s stream */
+} gen_grow_t;
+#endif
+
 /* 12. Chord pad: one chord at a time on a degree of the track's scale, from a progression, BARS long (tessera.c builds
  * its tones with the track's SCL CHORD: CHRD, VOIC). HIT: held for the chord, struck every beat, every step, or
  * short on the off-beats (OFF BEAT). WALK is

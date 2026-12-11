@@ -61,6 +61,9 @@ static void tess_seed_apply(uint32_t tr)
 #if TESS_CELLS
     gen_cells_fill(&tessera.cells[tr], sd);
 #endif
+#if TESS_GROW
+    gen_grow_fill(&tessera.grow[tr], sd);
+#endif
     gen_chord_fill(&tessera.chord[tr], sd);
     gen_bounce_serve(&tessera.bounce[tr], sd);
 }
@@ -278,6 +281,12 @@ void tessera_init(void)
         gen_cells_fill(&tessera.cells[i], 0u);
         gen_cells_start(&tessera.cells[i]);
 #endif
+#if TESS_GROW
+        tessera.grow[i].gens = 2;                       /* 15. Grow: WEED, two rewrites, a degree a turn */
+        tessera.grow[i].ang = 1;
+        gen_grow_fill(&tessera.grow[i], 0u);
+        gen_grow_start(&tessera.grow[i]);
+#endif
         tessera.chord[i].bars = 1;                      /* 12. Chord: POP, a chord a bar, held; USER POP's chords */
         tess_chord_user_pop(&tessera.chord[i]);
         gen_bounce_serve(&tessera.bounce[i], 0u);
@@ -367,6 +376,9 @@ void tessera_stop_all(void)
         tess_ph0[i] = tess_run_k[i] = 0;                      /* (the next PLAY's steps from 0) */
         tess_join_due &= (uint8_t)~(1u << i);
         gen_chord_start(&tessera.chord[i]);                   /* (not on EVOLVE's boundaries: the progression goes on) */
+#if TESS_GROW
+        gen_grow_start(&tessera.grow[i]);                   /* (the plant from its axiom; EVOLVE's: read on) */
+#endif
         tess_form_reset(i);
         answer_restart(i);                                    /* (a phrase kept: its answers from the first) */
         if (tessera.seed[i]) {                                /* the next PLAY: the seed's random choices from the top */
@@ -449,6 +461,10 @@ static void tess_realign(uint32_t tr)
     if (!song.playing) gen_cells_start(&tessera.cells[tr]);   /* (stopped: from the first row; playing, the row lives
                                                          * on, from its first cell: EVOLVE's flips heard) */
     else tessera.cells[tr].pos = 0, tessera.cells[tr].run = 0;
+#endif
+#if TESS_GROW
+    if (!song.playing) gen_grow_start(&tessera.grow[tr]);   /* (playing: the plant read on; EVOLVE's flips heard
+                                                         * as it goes, not from the start each time) */
 #endif
     tessera.morph[tr].step_idx = (uint8_t)((tessera.morph[tr].step_idx & 0xF0u) | 0x0Fu);  /* engine pre-increments */
 }
@@ -545,6 +561,9 @@ void tessera_mutate(uint32_t tr)
     case TESS_ENG_SERIES: gen_series_mutate(&tessera.series[tr], amt, &tessera.rnd[tr]); break;
 #if TESS_CELLS
     case TESS_ENG_CELLS:  gen_cells_mutate(&tessera.cells[tr], amt, &tessera.rnd[tr]); break;
+#endif
+#if TESS_GROW
+    case TESS_ENG_GROW:  gen_grow_mutate(&tessera.grow[tr], amt, &tessera.rnd[tr]); break;
 #endif
     case TESS_ENG_CHORD:  gen_chord_mutate(&tessera.chord[tr], amt, &tessera.rnd[tr]); break;
     }
@@ -673,6 +692,9 @@ static void tess_gen_save(uint32_t tr, gen_sec_t *gs, uint8_t *aw)
 #if TESS_CELLS
     case TESS_ENG_CELLS:  gen_cells_save(&tessera.cells[tr], &g); break;
 #endif
+#if TESS_GROW
+    case TESS_ENG_GROW:  gen_grow_save(&tessera.grow[tr], &g); break;
+#endif
     case TESS_ENG_CHORD:  gen_chord_save(&tessera.chord[tr], &g); break;
     }
     *gs = g;
@@ -708,6 +730,9 @@ static void tess_gv_pull(uint32_t tr, uint32_t amt)
     TESS_GV_PULL(TESS_ENG_SERIES, series)
 #if TESS_CELLS
     TESS_GV_PULL(TESS_ENG_CELLS, cells)
+#endif
+#if TESS_GROW
+    TESS_GV_PULL(TESS_ENG_GROW, grow)
 #endif
     TESS_GV_PULL(TESS_ENG_CHORD, chord)
     case TESS_ENG_AWAKE: {
@@ -783,6 +808,12 @@ static void tess_load_sec(uint32_t tr)
     case TESS_ENG_CELLS:                                     /* (a section begins from its first row) */
         gen_cells_load(&tessera.cells[tr], &g);
         gen_cells_start(&tessera.cells[tr]);
+        break;
+#endif
+#if TESS_GROW
+    case TESS_ENG_GROW:                                     /* (a section grows its plant from the axiom) */
+        gen_grow_load(&tessera.grow[tr], &g);
+        gen_grow_start(&tessera.grow[tr]);
         break;
 #endif
     case TESS_ENG_CHORD:                                     /* (a section begins its progression from the top) */
@@ -2053,6 +2084,14 @@ static void tess_clock_step_body(track_t *t, uint32_t tr)
         gen_cells_tick(&tessera.cells[tr], &out, &tessera.rnd[tr]);
         break;
 #endif
+#if TESS_GROW
+    case TESS_ENG_GROW:
+        gen_grow_tick(&tessera.grow[tr], &out);
+#if TESS_MIDI_FX
+        tess_rl_now[tr] = tessera.grow[tr].lit > 1u;   /* (VEL AT GEN: the branches' notes; one note, bit 0) */
+#endif
+        break;
+#endif
     case TESS_ENG_ANSWER:
         answer_tick(t, tr, &clk, &out);
         break;
@@ -2444,6 +2483,22 @@ static void tess_knob_body(uint32_t k, int32_t s)
             gen_cells_start(g);
         }
 #endif
+#if TESS_GROW
+    } else if (mode == TESS_ENG_GROW) {                     /* PLANT, GEN, ANGLE, a click each; PLANT or GEN: from the start */
+        tessera_grow_t *g = &tessera.grow[tr];
+        int32_t d = s > 0 ? 1 : -1, v;
+        if (k == 1u) {
+            v = (int32_t)g->plant + d;
+            g->plant = (uint8_t)(v < 0 ? 0 : v > (int32_t)GEN_GW_PLANTS - 1 ? (int32_t)GEN_GW_PLANTS - 1 : v);
+        } else if (k == 2u) {
+            v = (int32_t)g->gens + d;
+            g->gens = (uint8_t)(v < 1 ? 1 : v > (int32_t)GEN_GW_GMAX ? (int32_t)GEN_GW_GMAX : v);
+        } else if (k == 3u) {
+            v = (int32_t)g->ang + d;
+            g->ang = (uint8_t)(v < 1 ? 1 : v > (int32_t)GEN_GW_AMAX ? (int32_t)GEN_GW_AMAX : v);
+        }
+        if (k == 1u || k == 2u) gen_grow_start(g);
+#endif
     } else if (mode == TESS_ENG_CHORD) {                     /* PROG, BARS, HIT: a setting a click */
         const tessera_chord_t *c = &tessera.chord[tr];
         int32_t d = s > 0 ? 1 : -1;
@@ -2779,6 +2834,13 @@ uint32_t tessera_sig(uint32_t tr)
         h = (h ^ (a->row | (uint32_t)a->row0 << 16) ^ (uint32_t)a->gen << 3) * 16777619u;
         break; }
 #endif
+#if TESS_GROW
+    case TESS_ENG_GROW: { const tessera_grow_t *a = &tessera.grow[tr];
+        h = (h ^ (a->plant | a->gens << 4 | a->ang << 8 | (uint32_t)a->flip << 12 | (uint32_t)a->deg << 20 |
+                  (uint32_t)a->lit << 26)) * 16777619u;
+        h = (h ^ a->n) * 16777619u;
+        break; }
+#endif
     case TESS_ENG_CHORD: { const tessera_chord_t *a = &tessera.chord[tr];
         h = (h ^ (a->prog | a->bars << 4 | a->hit << 8 | a->rot << 12 | (uint32_t)a->deg << 16 | (uint32_t)a->idx << 20 |
                   (uint32_t)(a->oct + 2) << 24)) *
@@ -3070,19 +3132,57 @@ static uint8_t *tess_put_v9(uint8_t *o, const tessera_series_t *s)
 #if TESS_CELLS
 /* CELLS (Tessera MIDI's) in the 4 bytes the old CELLS had (version 9's part, written 0 by other builds): bit 7 the
  * mark (the track plays CELLS: its MODE byte says TURING, so older firmware plays TURING), RULE + 1 (0: the default)
- * | SPAN << 4 (0: the default); DENS (0: the default); the first row, 16 bits (0: the seed's) */
+ * | SPAN << 4 (0: the default); DENS (0: the default); the first row, 16 bits (0: the seed's).
+ * GROW: both marks (bits 7 and 6), PLANT | GEN << 3 (0: the default); ANGLE (0: the default); FLIP; 0. A GROW
+ * track keeps no CELLS settings (they come back as the defaults) */
 #define TESS_CL_MARK 0x80u
+#define TESS_GW_MARK 0x40u
 static void tess_put_cells(uint8_t *o, uint32_t tr)
 {
     const tessera_cells_t *c = &tessera.cells[tr];
+#if TESS_GROW
+    if (tessera.mode[tr] == TESS_ENG_GROW) {
+        const tessera_grow_t *f = &tessera.grow[tr];
+        o[0] = (uint8_t)(TESS_CL_MARK | TESS_GW_MARK | (f->plant & 7u) | (f->gens & 7u) << 3);
+        o[1] = f->ang;
+        o[2] = f->flip;
+        o[3] = 0;
+        return;
+    }
+#endif
     o[0] = (uint8_t)((tessera.mode[tr] == TESS_ENG_CELLS ? TESS_CL_MARK : 0u) | (c->rule + 1u) | (c->span & 3u) << 4);
     o[1] = c->dens;
     tess_put16(o + 2, c->row0);
 }
-static int tess_cells_ok(const uint8_t *b) { return (b[0] & 15u) <= GEN_CL_RULES && !(b[0] & 0x40u) && b[1] <= 100u; }
+static int tess_cells_ok(const uint8_t *b)
+{
+#if TESS_GROW
+    if ((b[0] & (TESS_CL_MARK | TESS_GW_MARK)) == (TESS_CL_MARK | TESS_GW_MARK))
+        return (b[0] >> 3 & 7u) <= GEN_GW_GMAX && b[1] <= GEN_GW_AMAX && !b[3];
+#endif
+    return (b[0] & 15u) <= GEN_CL_RULES && !(b[0] & 0x40u) && b[1] <= 100u;
+}
 static void tess_get_cells(const uint8_t *b, uint32_t tr)
 {
     tessera_cells_t *c = &tessera.cells[tr];
+#if TESS_GROW
+    tessera_grow_t *f = &tessera.grow[tr];
+    if ((b[0] & (TESS_CL_MARK | TESS_GW_MARK)) == (TESS_CL_MARK | TESS_GW_MARK)) {
+        f->plant = (uint8_t)(b[0] & 7u);
+        f->gens = (uint8_t)((b[0] >> 3 & 7u) ? b[0] >> 3 & 7u : 2u);
+        f->ang = (uint8_t)(b[1] ? b[1] : 1u);
+        f->flip = b[2];
+        c->rule = TESS_CL_RULE0, c->span = TESS_CL_SPAN0, c->dens = GEN_CL_DENS;
+        gen_cells_fill(c, tessera.seed[tr]);
+        gen_cells_start(c);
+        if (tessera.mode[tr] == TESS_ENG_TURING) tessera.mode[tr] = TESS_ENG_GROW;
+        gen_grow_start(f);
+        return;
+    }
+    f->plant = 0, f->gens = 2, f->ang = 1;               /* (not a GROW track: its defaults, FLIP from the seed) */
+    gen_grow_fill(f, tessera.seed[tr]);
+    gen_grow_start(f);
+#endif
     c->rule = (uint8_t)((b[0] & 15u) ? (b[0] & 15u) - 1u : TESS_CL_RULE0);
     c->span = (uint8_t)((b[0] >> 4 & 3u) ? b[0] >> 4 & 3u : TESS_CL_SPAN0);
     c->dens = (uint8_t)(b[1] ? b[1] : GEN_CL_DENS);
@@ -3091,7 +3191,11 @@ static void tess_get_cells(const uint8_t *b, uint32_t tr)
     if (b[0] & TESS_CL_MARK && tessera.mode[tr] == TESS_ENG_TURING) tessera.mode[tr] = TESS_ENG_CELLS;
     gen_cells_start(c);
 }
+#if TESS_GROW
+#define TESS_PK_MODE(m) ((m) == TESS_ENG_CELLS || (m) == TESS_ENG_GROW ? TESS_ENG_TURING : (m))
+#else
 #define TESS_PK_MODE(m) ((m) == TESS_ENG_CELLS ? TESS_ENG_TURING : (m))
+#endif
 #else
 #define TESS_PK_MODE(m) (m)
 #endif
@@ -4593,6 +4697,10 @@ const gen_constel_t *tessera_constel(uint32_t tr) { return &tessera.constel[tr %
 const gen_series_t *tessera_series(uint32_t tr) { return &tessera.series[tr % TESSERA_TRACKS]; }
 #if TESS_CELLS
 const gen_cells_t *tessera_cells(uint32_t tr) { return &tessera.cells[tr % TESSERA_TRACKS]; }
+#endif
+#if TESS_GROW
+const gen_grow_t *tessera_grow(uint32_t tr) { return &tessera.grow[tr % TESSERA_TRACKS]; }
+const char *tessera_grow_name(uint32_t plant) { return GEN_GW_NAME[plant % GEN_GW_PLANTS]; }
 #endif
 const gen_chord_t *tessera_chord(uint32_t tr) { return &tessera.chord[tr % TESSERA_TRACKS]; }
 const tessera_answer_t *tessera_answer(uint32_t tr) { return &tessera.answer[tr % TESSERA_TRACKS]; }

@@ -37,9 +37,14 @@ enum {
     TESS_ENG_CELLS,       /* Tessera MIDI's: a row of cells living by a rule, a generation each time round (after
                            * Anemoia's TREE). Never saved as itself: TURING and a mark (tessera.c tess_put_v9) */
 #endif
+#if GEN_GROW
+    TESS_ENG_GROW,        /* Tessera MIDI's: an L-system plant read as it grows (after jaseknighter's Flora, norns).
+                           * Never saved as itself: TURING and CELLS' mark with its own (tessera.c tess_put_cells) */
+#endif
     TESS_ENG_COUNT
 };
 #define TESS_CELLS GEN_CELLS
+#define TESS_GROW GEN_GROW
 #define TESS_CL_RULE0 6u                                 /* CELLS' RULE by default: 110 (Anemoia's) */
 #define TESS_CL_SPAN0 2u                                 /* .. its SPAN: two octaves */
 /* CELLS (an elementary automaton, cut 2026-10-20 as too like the others) had 12 in blocks up to version 11: such a
@@ -60,6 +65,9 @@ typedef gen_constel_t tessera_constel_t;
 typedef gen_series_t tessera_series_t;
 #if TESS_CELLS
 typedef gen_cells_t tessera_cells_t;
+#endif
+#if TESS_GROW
+typedef gen_grow_t tessera_grow_t;
 #endif
 typedef gen_chord_t  tessera_chord_t;
 
@@ -343,6 +351,9 @@ typedef struct {
     tessera_series_t series[TESSERA_TRACKS];
 #if TESS_CELLS
     tessera_cells_t  cells[TESSERA_TRACKS];
+#endif
+#if TESS_GROW
+    tessera_grow_t  grow[TESSERA_TRACKS];
 #endif
     tessera_chord_t  chord[TESSERA_TRACKS];
     tessera_answer_t answer[TESSERA_TRACKS];
@@ -1190,6 +1201,10 @@ void tessera_chord_oct_knob(int32_t s);                    /* OCT- held on GEN i
 const gen_series_t *tessera_series(uint32_t tr);
 #if TESS_CELLS
 const gen_cells_t *tessera_cells(uint32_t tr);
+#endif
+#if TESS_GROW
+const gen_grow_t *tessera_grow(uint32_t tr);
+const char *tessera_grow_name(uint32_t plant);         /* PLANT's name, 4 letters */
 #endif
 const tessera_answer_t *tessera_answer(uint32_t tr);
 void tessera_answer_hear(track_t *t, uint32_t note, uint32_t vel);   /* a key / MIDI note on the track, on its step */

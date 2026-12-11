@@ -179,7 +179,7 @@ start=$(date +%s)
 # qmap FILE: the jobs (QSEL) and regress's engines (QENG) for a changed file; returns 1 when no rule covers it.
 G_UI="ui_renders ui_test speak_test layer_screen_test theme_test text_ref_test text_spacing_test msg_len_test"
 G_SEQ="seq_edit_test seq_notes_test pattern_test note_tools_test swing_test split_test follow_test cordclock_test motion_test recording_test lfo_seek_test lfo_seek_test_8"
-G_GEN="gen_test gen_planet_test tessera_test chain_test entries_test planner_test split_test follow_test cordclock_test recipes_test generate_test tm_cells_test"
+G_GEN="gen_test gen_planet_test tessera_test chain_test entries_test planner_test split_test follow_test cordclock_test recipes_test generate_test tm_cells_test tm_grow_test"
 G_STORE="storage_test storage_midi_test persistence_test upgrade_test backup_test demo_projects settings_test upreset_test storage_safety_test
     settings_origin_test preset_boot_reset_test fm6_preset_test tsp_cross"
 G_MIDI="midi_control_test midi_out_test seq_dir_test midi_timing_test midi_scale_test midi_uart_test recording_test"
@@ -944,6 +944,10 @@ if core && [ $TABLES = 1 ]; then
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "CELLS (Tessera MIDI's MODE): rows a generation, crowd to pitch and velocity, knobs, saved as TURING + mark, PAT GEN" \
         tm_cells_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "GROW (Tessera MIDI's MODE): a plant read as it grows, branches marked, knobs, saved as TURING + marks, PAT GEN" \
+        tm_grow_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "GEN: each generator on its own (gen.c alone): ranges, rests, draws per step, determinism, mutation, sections" \

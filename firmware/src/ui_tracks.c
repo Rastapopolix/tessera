@@ -119,6 +119,9 @@ static const char T2_MODE[TESS_ENG_COUNT][5] = {"STEP", "TURN", "EUCL", "MRKV", 
 #if TESS_CELLS
                                                 "CELL",
 #endif
+#if TESS_GROW
+                                                "GROW",
+#endif
 };
 static uint32_t t2_meter(uint32_t k);
 static uint8_t t2_hot[NTRK];                            /* a note's flash: draws left (voice.c t2_note) */
