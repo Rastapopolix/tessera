@@ -74,6 +74,8 @@ jobs:
           cd ../midi && ./build.sh 2>&1 | tee "$GITHUB_WORKSPACE/midi.log"
           python tools/flash_report.py build/melodee.elf --csv "$GITHUB_WORKSPACE/midi_symbols.csv" | tee "$GITHUB_WORKSPACE/midi_flash.md"
           cp build/tessera.fwsc "$GITHUB_WORKSPACE/tessera-midi.fwsc"   # (for trying on an FM-1)
+          cat "$GITHUB_WORKSPACE/midi_flash.md"
+          echo "----- midi_symbols.csv"; cat "$GITHUB_WORKSPACE/midi_symbols.csv"; echo "----- end midi_symbols.csv"
       - name: Build the base branch (dual core)
         if: github.event_name == 'pull_request'
         continue-on-error: true                  # (for comparison: a broken base must not fail this PR)
