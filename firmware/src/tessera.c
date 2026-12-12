@@ -622,11 +622,12 @@ static int32_t tess_trn(const track_t *t, uint32_t tr)   /* (P_TRANS, the CHAIN'
 }
 #if TESS_GEN_FIT
 /* RANGE: a generator's note (as it gives it, before the key and the snap) folded by octaves into RANGE octaves from the
- * generator's home note (TURING's and MARKOV's C2, the others' C3), so it keeps its degree */
+ * generator's home note (TURING's and MARKOV's C2, the others' C3), so it keeps its degree. Not QUAD's: it has its
+ * own (TX_QD_RANGE), so a RANGE set under another MODE is left alone */
 static uint32_t tess_fit_range(uint32_t tr, uint32_t note)
 {
     uint32_t r = tessera.gn_range[tr], lo, hi;
-    if (!r || r > TESS_GN_RANGE) return note;
+    if (!r || r > TESS_GN_RANGE || tessera.mode[tr] == TESS_ENG_QUAD) return note;
     lo = tessera.mode[tr] == TESS_ENG_TURING || tessera.mode[tr] == TESS_ENG_MARKOV ? 36u : 48u;
     hi = lo + 12u * r;
     while (note >= hi) note -= 12u;
