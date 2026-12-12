@@ -32,10 +32,11 @@ static void cu_adopt(void)
 #define CU_SPT0 (CS_ENERGY + 1u)                        /* a track's sources (LFO .. OCHD8, then EOC and IN, added later) */
 #endif
 #if TESS_LFO_SLOPE
-#define CU_SPT (CU_SPT0 + 2u)                           /* .. then LFO 90 and LFO X2 */
+#define CU_SPTL (CU_SPT0 + 2u)                          /* .. then LFO 90 and LFO X2 */
 #else
-#define CU_SPT CU_SPT0
+#define CU_SPTL CU_SPT0
 #endif
+#define CU_SPT (CU_SPTL + TESS_HITS)                    /* .. then HITS */
 #define CU_NPRJ0 (CS_EOC - CS_ENERGY)                  /* the project's sources: ENERGY .. BUS B, */
 #define CU_NPRJ1 (CU_NPRJ0 + (TESS_BUS_CD ? 2u : 0u))   /* .. then BUS C, BUS D, */
 #if TESS_LF_SRC
@@ -171,6 +172,9 @@ static uint32_t cu_src_of(const cord_t *c)
 #if TESS_LFO_SLOPE
                                      c->src == CS_LFOQ ? CU_SPT0 : c->src == CS_LFO2X ? CU_SPT0 + 1u :
 #endif
+#if TESS_HITS
+                                     c->src == CS_HITS ? CU_SPTL :
+#endif
                                      cu_tide(c->src) - 1u)
 #if TESS_BUS_CD
                               : c->src >= CS_BUSC && c->src <= CS_BUSD ? 1u + NTRK * CU_SPT + CU_NPRJ0 + (c->src - CS_BUSC)
@@ -221,6 +225,9 @@ static uint32_t cu_src_at(uint32_t v, uint8_t *tr)     /* entry v of KNOB 1's li
     *tr = (uint8_t)((v / CU_SPT + song.sel) % NTRK);  /* (the tracks from the selected one on, as KNOB 3's) */
 #if TESS_MPE
     if (v % CU_SPT == CS_ENERGY + 1u) return CS_SLIDE;
+#endif
+#if TESS_HITS
+    if (v % CU_SPT == CU_SPTL) return CS_HITS;
 #endif
 #if TESS_LFO_SLOPE
     if (v % CU_SPT >= CU_SPT0) return v % CU_SPT == CU_SPT0 ? CS_LFOQ : CS_LFO2X;

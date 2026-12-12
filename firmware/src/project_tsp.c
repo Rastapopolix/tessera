@@ -2509,6 +2509,9 @@ static uint32_t xt_cord_out(const uint8_t *c)
 #if TESS_BREATH
     if (c[0] == CS_BREATH) return 1;                    /* (BREATH: a code the FM-1 doesn't know) */
 #endif
+#if TESS_HITS
+    if (c[0] == CS_HITS) return 1;                      /* (HITS: a code the FM-1 doesn't know) */
+#endif
     return (c[1] & 0x3Fu) >= PROJ_NTRK || c[3] >= PROJ_NTRK;
 }
 

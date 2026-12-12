@@ -630,6 +630,10 @@ typedef struct {
     uint8_t          k_aft;                      /* FOLLOW RHYTHM AFTER: a bit a track, its source kicked last step */
     uint32_t         kick_at;                    /* KICK (the mod source): when an ATLAS kick last played (cord.c
                                                  * kick_pos), 0xFFFFFFFF none since PLAY */
+#if TESS_BREATH
+    uint32_t         hit_at[TESSERA_TRACKS];     /* HITS (the mod source): when each track last played a note (not
+                                                 * muted; tessera_hold_hit), 0xFFFFFFFF none since PLAY */
+#endif
 #if TESS_GENRE2
     uint8_t          grv_amt;                    /* GROOVE's AMOUNT, % of the template (100: as it is) */
     uint8_t          hat_roll[TESSERA_TRACKS];   /* HAT ROLLS (TESS_HR_LEVELS) */

@@ -196,6 +196,9 @@ void tessera_init(void)
 #if TESS_GENRE
     tessera.bd_bars = TESS_BD_BARS0;                    /* (BUILD: OFF, over 4 bars) */
     tessera.kick_at = 0xFFFFFFFFu;
+#if TESS_BREATH
+    memset(tessera.hit_at, 0xFF, sizeof tessera.hit_at);
+#endif
 #endif
 #if TESS_GENRE2
     tess_g2_default();
@@ -375,6 +378,9 @@ void tessera_stop_all(void)
 #if TESS_GENRE
         tessera.k_aft &= (uint8_t)~(1u << i);
         tessera.kick_at = 0xFFFFFFFFu;                        /* (KICK: none since PLAY) */
+#if TESS_BREATH
+        tessera.hit_at[i] = 0xFFFFFFFFu;                      /* (HITS: none since PLAY) */
+#endif
 #endif
         memset(tessera.f_hist[i], 0, sizeof tessera.f_hist[i]);
         tessera.br_in[i] = 0;
@@ -1382,8 +1388,14 @@ static void tess_lead_note(uint32_t tr, int32_t n)
 }
 /* FOLLOW HOLD: track tr has just played a note. Each track that FOLLOWs with HOLD on tr samples its followed note now
  * (the tracks step in index order: a lower source's note is this step's, a higher one's the step before) */
+#if TESS_BREATH
+static uint32_t tess_beat_units(void);
+#endif
 void tessera_hold_hit(uint32_t tr)
 {
+#if TESS_BREATH
+    if (!trk[tr % NTRK].p[P_MUTE]) tessera.hit_at[tr % TESSERA_TRACKS] = tess_beat_units();   /* (HITS: cord.c) */
+#endif
     cord_clock_hit(tr);                                     /* (a CLOCK cord from its GATE: a hit is a step) */
     cord_hold_note(tr);                                     /* (HOLD mods clocked by its notes) */
     tess_live_lead &= (uint8_t)~(1u << tr);                 /* (its own note is the newer one) */
