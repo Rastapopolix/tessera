@@ -139,8 +139,9 @@ static int tpl_put(uint32_t k, const tpl_t *t)
     return 0;
 }
 
-/* the CC HOME's knob k takes from template t: its HOMEk control, else its CUTOFF, RESO, ATTACK, DECAY in turn; a CC,
- * or a 14-bit CC by its MSB (coarse, as a knob set to that CC moves it); 0 none (an NRPN, CC 0 or past 119) */
+/* the CC HOME's knob k takes from template t: its HOMEk control, else its CUTOFF, RESO, ATTACK, DECAY in turn (a knob
+ * still without one: the template's next control, tpl_cache_read); a CC, or a 14-bit CC by its MSB (coarse, as a knob
+ * set to that CC moves it); 0 none (an NRPN, CC 0 or past 119) */
 static uint8_t tpl_cc_of(const tpl_t *t, uint32_t i) /* control i (1..n) as a CC, a 14-bit one by its MSB; 0 none (an
                                                          * NRPN, CC 0 or past 119) */
 {
@@ -172,7 +173,16 @@ static void tpl_cache_read(void)                    /* each slot's name, pads an
             memcpy(tpl_cache[k].name, r->t[k].name, TPL_NAME);
             memcpy(tpl_cache[k].note, r->t[k].note, TPL_PADS);
             memcpy(tpl_cache[k].ch, r->t[k].ch, TPL_PADS);
-            for (uint32_t j = 0; j < 4u; j++) tpl_cache[k].home[j] = tpl_home_of(&r->t[k], j);
+            uint8_t *h = tpl_cache[k].home;
+            uint32_t j, i, c;
+            for (j = 0; j < 4u; j++) h[j] = tpl_home_of(&r->t[k], j);
+            for (i = 1, j = 0; i <= r->t[k].n && j < 4u; i++) {   /* (a knob still without one: the template's
+                                                     * controls in order, a CC not taken yet, no pedal switch 64..69) */
+                while (j < 4u && h[j]) j++;
+                c = tpl_cc_of(&r->t[k], i);
+                if (j < 4u && c && (c < 64u || c > 69u) && c != h[0] && c != h[1] && c != h[2] && c != h[3])
+                    h[j] = (uint8_t)c;
+            }
             tpl_cache[k].cut = tpl_cc_of(&r->t[k], r->t[k].role[TPL_R_CUTOFF]);
         }
     tpl_cache_ok = 1;

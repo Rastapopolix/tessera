@@ -583,11 +583,18 @@ function tplFromGuide([full, cc, lsb, nrpn]) {
 }
 const TPL_TYPES = ["CC", "CC14", "NRPN"];
 const tplBad = () => Object.assign(new Error("no controls"), { key: "dtBadFile" });   /* (said as t(key)) */
-/* a library device -> a draft: its controls (none ticked), its drum sounds into the pads in order */
+/* the controls ticked at first: those with a role; none has one (a device with few controls, as an EP-40), its first
+   four a knob can turn (no CC 0 or bank, no pedal switch 64..69), so HOME's knobs have something (tpl.c) */
+function tplFirstOn(params) {
+  const ps = params.map((p) => ({ ...p, on: !!p.role }));
+  if (!ps.some((p) => p.on)) ps.filter((p) => p.type === 2 || (p.num >= 1 && (p.num < 64 || p.num > 69))).slice(0, 4).forEach((p) => { p.on = true; });
+  return ps;
+}
+/* a library device -> a draft: its controls (those with a role ticked), its drum sounds into the pads in order */
 function tplFromDevice(d) {
   const pads = (d.t || []).slice(0, 12).map(([label, ch, note]) => ({ note: Math.min(127, note), ch, label }));
   return { name: tplShort(d.d.replace(/\bMK ?(II|2|3|III)\b/i, ""), 8), pads,
-    params: tplGuessRoles(d.p.map(tplFromGuide).filter(Boolean).map((p) => ({ ...p, on: false }))).map((p) => ({ ...p, on: !!p.role })) };
+    params: tplFirstOn(tplGuessRoles(d.p.map(tplFromGuide).filter(Boolean).map((p) => ({ ...p, on: false })))) };
 }
 /* a file -> a draft. A midi.guide CSV (controls) or .triggers.csv (drum sounds), or an OXI instrument definition
    (.oxiindef, JSON; read loosely: any object with a name and a CC / CC14 / NRPN number, its type by a "type" word) */
@@ -648,7 +655,7 @@ function tplFromFile(name, text, cur = null) {   /* cur: the draft a .triggers.c
     return tplFromGuide([col(r, "parameter_name"), cc, cc >= 0 ? lsb : -1, nm >= 0 && nl >= 0 ? nm * 128 + nl : -1]);
   }).filter((p) => p && p.full);
   if (!params.length) throw tplBad();
-  return { name: tplName(dname || base, 8), pads: [], params: tplGuessRoles(params.map((p) => ({ ...p, on: false }))).map((p) => ({ ...p, on: !!p.role })) };
+  return { name: tplName(dname || base, 8), pads: [], params: tplFirstOn(tplGuessRoles(params.map((p) => ({ ...p, on: false })))) };
 }
 const TUNE = { SLOTS: 4, DEGREES: 64, NAME: 7, TITLE: 23, PERIOD_MAX: 480000 };
 const u32enc = (n) => [0, 7, 14, 21, 28].map((s) => (n >>> s) & 0x7F);

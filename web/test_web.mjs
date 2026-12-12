@@ -214,6 +214,8 @@ async function editorTessMidi() {
   ok(ep40.pads.length === 12 && ep40.pads.every((p) => p.ch === 0 && p.note >= 36 && p.note <= 47) && new Set(ep40.pads.map((p) => p.note)).size === 12 &&
      js(ep40.pads.slice(0, 8).map((p) => p.note)) === js([36, 38, 39, 42, 46, 45, 37, 40]),
      "templates: the EP-40 Riddim (added by Tessera): its 12 pads all in group A, the lanes on GM's pads, the bell off group B");
+  ok(js(ep40.params.filter((p) => p.on).map((p) => p.num)) === js([1, 12, 13]),
+     "templates: a device with no role guessed (the EP-40): its knob controls ticked for HOME (vibrato, FX X, FX Y; no bank select or sustain pedal)");
   const csv = E.tplFromFile("x.csv", "manufacturer,device,section,parameter_name,cc_msb,cc_lsb,nrpn_msb,nrpn_lsb\nAcme,Box 1,F,\"Filter: Cutoff, hi\",74,,,\nAcme,Box 1,F,Res,,,1,2\n");
   ok(csv.name === "BOX 1" && csv.params.length === 2 && csv.params[0].num === 74 && csv.params[1].type === 2 && csv.params[1].num === 130,
      "templates: a midi.guide CSV file (quoted commas, an NRPN)");
