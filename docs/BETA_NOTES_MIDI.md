@@ -292,7 +292,11 @@ the steps, what you expected and what happened).
   - **BOUNCE**: the hits ball 1 isn't in. **FALL**: the bass leaves, note by note.
   - **CELLS**: the newborn cells, alive now and dead the generation before (none on a row just sown).
   - **ANSWER**: its ECHOes, a dub send for the answers.
-  - The others (EUCLID, GRIDS, QUAD, CONSTELLATION, CHORD) send nothing there yet. A note played on the keys always goes to the track's channel.
+  - **EUCLID**: the hits off the beat, the ones on it on the track's channel.
+  - **QUAD**: a cell that changed since its place last played (a column moving, EVOLVE), the row as it was on the track's channel.
+  - **CONSTELLATION**: FILL ARP's notes and a planet's figure, the stars on the track's channel.
+  - **CHORD**: the notes new to the chord, the ones it keeps from the chord before (and the first chord) on the track's channel: the common tones hold on one sound while the moving voices change on another.
+  - ATLAS, a drum generator, sends nothing there. A note played on the keys always goes to the track's channel.
 
 ## New in tm24: GROW ages
 - GROW's sheet (OCT+ held on GEN): **Age**. OFF by default; EVERY 1, 2, 4 or 8: after that many times through, the plant grows a generation (up to 5, then a seedling at GEN again), so it starts as a short motif and becomes its own longer, branching phrase over the minutes. GEN shows the growth (2>4). PLAY starts it from GEN again.

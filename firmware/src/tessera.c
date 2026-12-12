@@ -1017,11 +1017,15 @@ static int32_t tess_flourish(const track_t *t, uint32_t tr)
  * steps, at most 8); SERIES: an even step, the melody inside it at half speed; MARKOV: a leap (TESS_RL_LEAP semitones
  * or more from its last note); MARKOV and MORPH under LOCK (EVOLVE): the steps that play fresh, not the loop; AWAKE:
  * the steps B lifts; POLY: the steps rhythm 1 isn't in; BOUNCE: the steps ball 1 doesn't hit; FALL: the bass leaves;
- * ANSWER: its ECHOes. tess_rl_age: TURING's steps left; tess_rl_prev: MARKOV's last note (0: none yet) */
+ * ANSWER: its ECHOes; EUCLID: the hits off the beat; QUAD: a cell other than the one its place played last time
+ * (tess_rl_qd: each place's, 0 none yet); CONSTEL: FILL ARP's notes and a planet's figure; CHORD (tess_chord_play): the
+ * notes the chord before did not have, the ones it keeps the first part (the first chord: all the first).
+ * tess_rl_age: TURING's steps left; tess_rl_prev: MARKOV's last note (0: none yet) */
 #define TESS_RL_ALL 7u
 #define TESS_RL_LEAP 5u                                 /* (a fourth or wider) */
 #define TESS_RL_DO(x) x
-static uint8_t tess_rl_now[TESSERA_TRACKS] TM_POOL, tess_rl_age[TESSERA_TRACKS] TM_POOL, tess_rl_prev[TESSERA_TRACKS] TM_POOL;
+static uint8_t tess_rl_now[TESSERA_TRACKS] TM_POOL, tess_rl_age[TESSERA_TRACKS] TM_POOL, tess_rl_prev[TESSERA_TRACKS] TM_POOL,
+               tess_rl_qd[TESSERA_TRACKS][4] TM_POOL;
 #else
 #define TESS_RL_DO(x)
 #endif
@@ -1930,6 +1934,11 @@ static void tess_chord_play(track_t *t, uint32_t tr, uint32_t gate)
         tess_chord_breathe(t, tr);
         return;
     }
+#if TESS_MIDI_FX
+    uint8_t was[CHORD_MAX];                              /* (VEL AT GEN: the chord before's notes) */
+    uint32_t was_n = t->seq_n < CHORD_MAX ? t->seq_n : CHORD_MAX;
+    memcpy(was, t->seq_notes, was_n);
+#endif
     seq_release(t);
     t->seq_n = 0;
     tess_br.out[tr] = 0;
@@ -1943,6 +1952,12 @@ static void tess_chord_play(track_t *t, uint32_t tr, uint32_t gate)
         x = (int32_t)out[i] + 12 * g->oct + tess_trn(t, tr) + tw->shift;
         x = x < 0 ? 0 : x > 127 ? 127 : x;
         if (t->seq_n && t->seq_notes[t->seq_n - 1u] == (uint8_t)x) continue;
+#if TESS_MIDI_FX
+        {   uint32_t k = 0;                              /* (VEL AT GEN: a note the chord before had, the first part) */
+            while (k < was_n && was[k] != (uint8_t)x) k++;
+            midi_out_role(tr, (uint32_t)x, was_n && k == was_n);
+        }
+#endif
         if (!tessera.ch_strum[tr]) trk_note_on(t, (uint32_t)x, vel);   /* (STRUM: seq_strum_strike, below) */
         seq_sub_note(t, (uint32_t)x, vel);
         t->seq_notes[t->seq_n++] = (uint8_t)x;
@@ -2012,6 +2027,11 @@ static void tess_clock_step_body(track_t *t, uint32_t tr)
     case TESS_ENG_EUCLID:
         gen_euclid_tick(&tessera.euclid[tr], &clk, &tessera.rnd[tr], &out);
         sd_euclid(t, tr, &out);                         /* (a SOURCE: its notes) */
+#if TESS_MIDI_FX
+        {   uint32_t beat = clk.steps_per_bar >= 4u ? clk.steps_per_bar / 4u : 1u;   /* (off the beat: the second) */
+            if (out.gate && clk.pos % beat) tess_rl_now[tr] = TESS_RL_ALL;
+        }
+#endif
         break;
     case TESS_ENG_MARKOV:
         if (!sd_markov(t, tr, &out))                    /* (a SOURCE: its chain instead) */
@@ -2072,10 +2092,23 @@ static void tess_clock_step_body(track_t *t, uint32_t tr)
     case TESS_ENG_QUAD:
         tess_quad_cols(tr);
         gen_quad_tick(&tessera.quad[tr], &clk, &tessera.rnd[tr], &out);
+#if TESS_MIDI_FX
+        if (out.gate && tessera.quad[tr].pos < 4u) {    /* (a cell its place did not play last time: the second) */
+            uint8_t *w = &tess_rl_qd[tr][tessera.quad[tr].pos], c = tessera.quad[tr].cell[tessera.quad[tr].pos];
+            if (*w && *w != c) tess_rl_now[tr] = TESS_RL_ALL;
+            *w = c;
+        }
+#endif
         break;
     case TESS_ENG_CONSTEL:
         tessera.constel[tr].keep = tessera.hold ? 100u : tessera.evolve[tr].lock;   /* (HOLD: its loop, as LOCK 100) */
         gen_constel_tick(&tessera.constel[tr], &clk, &tessera.rnd[tr], &out);
+#if TESS_MIDI_FX
+        if (tessera.constel[tr].filled) tess_rl_now[tr] = TESS_RL_ALL;   /* (FILL ARP's, and a planet's figure: the second) */
+#if GEN_CS_PLANET
+        if (tessera.constel[tr].fly & 8u) tess_rl_now[tr] = TESS_RL_ALL;
+#endif
+#endif
         break;
     case TESS_ENG_SERIES: {
 #if TESS_MIDI_FX
