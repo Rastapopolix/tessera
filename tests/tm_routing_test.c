@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Tessera MIDI's routing (B5, midi_out.c, form_chain.c): every new setting 0 leaves MIDI OUT as it was; PORT puts the
  * track's devices in the events' cable bits (notes, offs, ENV CC, CLOCK NOTES, the mixer's CCs; the clock its own;
- * what is owed to all); SPLIT and VEL LAYER (and their offs), VEL AT GEN (TURING's and SERIES' second part); PROGRAM with its BANK at load and when set (after the
+ * what is owed to all); SPLIT and VEL LAYER (and their offs), VEL AT GEN (each generator's second part); PROGRAM with its BANK at load and when set (after the
  * knob rests), PROGRAM A, B, C on the FORM's sections; saved (TSP_ROUTE); the pages ROUTE and PROGRAM and their OCT-
  * layers. Built as Tessera MIDI by tests/run_tests.sh */
 #define UI_TEST_NO_MAIN 1
@@ -518,10 +518,71 @@ static void roles(void)
     tess_clock_step_body(&trk[0], 0);
     CHECK(tess_rl_now[0] == 1u && tessera.hit[0] && (mo_role[0][tessera.last_note[0] >> 5] >> (tessera.last_note[0] & 31u) & 1u),
           "  an echo: marked, and its note to MIDI OUT so (%u)", tess_rl_now[0]);
-    /* none of the others */
+    /* EUCLID: the hits off the beat (16 steps a bar: 3 in 4) */
     tessera.mode[0] = TESS_ENG_EUCLID;
-    tess_clock_step_body(&trk[0], 0);
-    CHECK(!tess_rl_now[0], "EUCLID: none marked");
+    tessera.euclid[0].steps = 16; tessera.euclid[0].pulses = 16; tessera.euclid[0].rot = 0;
+    on = rl_steps(64);
+    CHECK(on == 48u, "EUCLID, every step a hit: those off the beat marked (%u of 64)", on);
+    tessera.euclid[0].pulses = 4;
+    on = rl_steps(64);
+    CHECK(on == 0u, "  four on the beats: none (%u)", on);
+    /* QUAD: a cell other than its place played last time */
+    tessera.mode[0] = TESS_ENG_QUAD;
+    memcpy(tessera.quad[0].cell, (const uint8_t[4]){1, 3, 5, 8}, 4);
+    tessera.quad[0].dir = GEN_QD_FWD; tessera.quad[0].prob = 100; tessera.quad[0].link = 0;
+    memset(tess_rl_qd, 0, sizeof tess_rl_qd);
+    on = rl_steps(8);
+    CHECK(on == 0u, "QUAD: the row as it was, none marked (%u of 8)", on);
+    tessera.quad[0].cell[1] = 6;
+    on = rl_steps(4);
+    k = rl_steps(4);
+    CHECK(on == 1u && k == 0u, "  a cell changed: marked the next time round, then not (%u, %u)", on, k);
+    /* CONSTEL: FILL ARP's notes, not the stars' */
+    tessera.mode[0] = TESS_ENG_CONSTEL;
+    {   gen_constel_t *c = &tessera.constel[0];
+        c->dens = 0; c->fill = GEN_CS_FILL_ARP; c->arp_n = 2; c->arp[0] = 3; c->arp[1] = 9;
+        memset(c->loop, 0, sizeof c->loop);
+#if GEN_CS_PLANET
+        c->planet = 0;
+#endif
+        tessera.evolve[0].lock = 0;
+        for (i = 0, on = 0, hits = 0; i < 16u; i++) {
+            tessera.hit[0] = 0;
+            tess_clock_step_body(&trk[0], 0);
+            on += tess_rl_now[0] != 0; hits += tessera.hit[0];
+        }
+        CHECK(on == 16u && hits == 16u, "CONSTEL: no stars, FILL ARP playing: all marked (%u of %u hits)", on, hits);
+        c->fill = GEN_CS_FILL_OFF; c->dens = 100; c->size = 7; c->autop = 0; c->y = 7;
+        for (i = 0, on = 0, hits = 0; i < 32u; i++) {
+            tessera.hit[0] = 0;
+            tess_clock_step_body(&trk[0], 0);
+            on += tess_rl_now[0] != 0; hits += tessera.hit[0];
+        }
+        CHECK(on == 0u && hits > 8u, "  the stars caught: none marked (%u, %u hits)", on, hits);
+    }
+    /* CHORD: the notes the chord before did not have; its common tones (and the first chord) the first part */
+    tessera.mode[0] = TESS_ENG_CHORD;
+    {   uint8_t prev[8];
+        uint32_t prev_n = 0, strikes = 0, marked = 0;
+        trk[0].seq_n = 0;
+        memset(mo_role, 0, sizeof mo_role);
+        for (i = 0, bad = 0; i < 256u; i++) {
+            tessera.hit[0] = 0;
+            tess_clock_step_body(&trk[0], 0);
+            if (!tessera.hit[0]) continue;
+            for (k = 0; k < trk[0].seq_n; k++) {
+                uint32_t nt = trk[0].seq_notes[k], j = 0, role = mo_role[0][nt >> 5] >> (nt & 31u) & 1u;
+                while (j < prev_n && prev[j] != nt) j++;
+                bad += role != (prev_n && j == prev_n);
+                marked += role;
+            }
+            prev_n = trk[0].seq_n < 8u ? trk[0].seq_n : 8u;
+            memcpy(prev, trk[0].seq_notes, prev_n);
+            strikes++;
+        }
+        CHECK(!bad && strikes > 4u && marked > 0u, "CHORD: a note new to the chord marked, the ones kept not (%u wrong, %u marked, %u strikes)",
+              bad, marked, strikes);
+    }
     tessera.mode[0] = TESS_ENG_OFF;
     memset(mo_role, 0, sizeof mo_role);
 }
