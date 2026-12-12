@@ -96,6 +96,9 @@ static uint8_t settings_host_no;                        /* (1: HOST ASK OFF; ui_
 static uint32_t settings_devs[UH_DEVS];                 /* as last saved (project.c glo_poll: uh_mid changed) */
 #endif
 #endif
+/* BOOT LAST (params.c settings_boot_last), the device's: favorites.factory[1] (DIGITAL's, retired) byte 2 BOOTLAST_TAG;
+ * any other byte OFF. ext.boot holds the slot it follows, so older firmware boots that slot */
+#define BOOTLAST_TAG 0xB7u
 /* Retired DIGITAL row, outside all live preset/settings bits. Kept by older
  * Melodee builds along with the other favorites; no layout or magic change. */
 static const uint8_t SETTINGS_OWNER[4] = {'M', 'D', 'S', 1};
@@ -128,6 +131,7 @@ static int settings_import(persist_t *p, int n)
     if (p->ext.boot > 4u)
         p->ext.boot = 0;
     settings_boot = (uint8_t)p->ext.boot;
+    settings_boot_last = p->favorites.factory[1][2] == BOOTLAST_TAG;
     if (p->ext.drumch > 17u)
         p->ext.drumch = 0;
     settings_drumch = (uint8_t)(p->ext.drumch == 17u || p->ext.drumch > 16u ? 0u : p->ext.drumch);   /* (0 or 17: OFF,
@@ -309,6 +313,7 @@ static void settings_export(persist_t *p)
 #endif
     p->ext.usb_off=(p->ext.usb_off&3u)|(settings_budget!=VOICE_BUDGET_DEFAULT?WORK_BUDGET_TAG|((uint32_t)settings_budget<<8):0u);
     p->ext.boot = settings_boot;
+    p->favorites.factory[1][2] = settings_boot_last ? BOOTLAST_TAG : 0u;
     p->ext.drumch = settings_drumch;                  /* (OFF 0; 10 now written as 10, so older firmware reads it too) */
     p->ext.lights = settings_lights == LIGHTS_MID ? 0u : settings_lights + 1u;
     p->ext.spare[1] = tuning_a4 == A4_DEFAULT ? 0u : A4_TAG | (uint32_t)tuning_a4;

@@ -5965,6 +5965,35 @@ static int test_boot_template(void)
         bad += check("BOOT and CLK TUNE MIDI ROUT kept with the settings, restored at power-on", ok &&
                      song.g[G_TUNE] == 7 && song.g[G_ROUTE] == 4);
     }
+    {   /* BOOT LAST: the slot last saved to or loaded boots; older firmware reads ext.boot, that slot */
+        persist_t p = {0};
+        const uint32_t k = 1;                            /* (PROJECT's knobs: SLOT, BOOT, LOAD, SAVE) */
+        settings_boot = 0; settings_boot_last = 0;
+        song.g[G_SLOT] = 2;
+        go_title("PROJECT");
+        for (i = 0; i < 6u; i++) edit_param(k, 1);
+        param_format(&GP[G_BOOT], pid_get(PID_GLOBAL(G_BOOT), 0), v, &u);
+        bad += check("BOOT past D: LAST, from SLOT (B)", settings_boot_last && settings_boot == 2u && str_eq(v, "LAST"));
+        trk[1].p[P_LEVEL] = 41;
+        project_save(3);                                 /* D */
+        bad += check("  a save to D: BOOT follows to D", settings_boot_last && settings_boot == 4u);
+        project_load(1);
+        bad += check("  a load of B: back to B", settings_boot == 2u && trk[1].p[P_LEVEL] == 30);
+        trk[1].p[P_LEVEL] = 99;
+        project_boot();
+        bad += check("  power-on: B, the last loaded", trk[1].p[P_LEVEL] == 30 && proj_cur == 1u);
+        p.magic = PERSIST_MAGIC; p.panel = panel;
+        settings_export(&p);
+        ok = p.ext.boot == 2u && p.favorites.factory[1][2] == BOOTLAST_TAG;
+        settings_boot = 0; settings_boot_last = 0;
+        ok &= settings_import(&p, sizeof p) == 1 && settings_boot_last && settings_boot == 2u;
+        bad += check("  kept with the settings: ext.boot the slot (older firmware boots it), LAST tagged apart", ok);
+        sheet_do("Boot");
+        bad += check("  the sheet's Boot on a slot: BOOT that slot, LAST off", !settings_boot_last);
+        edit_param(k, -1);
+        edit_param(k, 1);
+        settings_boot_last = 0;
+    }
     settings_boot = 0;
     memset(&tmpl, 0, sizeof tmpl);
     memset(proj_bank_len, 0, sizeof proj_bank_len);

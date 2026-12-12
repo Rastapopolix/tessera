@@ -816,7 +816,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
         "Which MIDI channels reach which tracks: four channels to the four tracks, or every channel to the "
         "selected track (SEL). MIDI OUT sends each track on the same channels (SEL: 1 to 4)."),
     G_(G_SLOT, PID_F_ACTION, "PROJECT SLOT", "The project slot LOAD and SAVE use."),
-    G_(G_BOOT, PID_F_DEVICE, "BOOT PROJECT", "The project loaded when the FM-1 starts; OFF starts a new one."),
+    G_(G_BOOT, PID_F_DEVICE, "BOOT PROJECT", "The project loaded when the FM-1 starts; OFF starts a new one, LAST loads the one last saved or loaded."),
     G_(G_LOAD, PID_F_ACTION, "PROJECT LOAD", "Loads the project in the slot."),
     G_(G_SAVE, PID_F_ACTION, "PROJECT SAVE", "Saves the project to the slot."),
     G_(G_ENGSEL, PID_F_ACTION, "ENGINE", "The selected track's sound engine."),
@@ -1840,7 +1840,7 @@ int32_t pid_get(uint32_t pid, uint32_t tr)
     if (!pid_find(pid)) return 0;
     if (pid >= PID_TESS(0)) return tessera_param_get(tr, pid - PID_TESS(0));
     if (pid == PID_GLOBAL(G_A4)) return tuning_a4;          /* (the device's own: settings_persist.c) */
-    if (pid == PID_GLOBAL(G_BOOT)) return settings_boot;
+    if (pid == PID_GLOBAL(G_BOOT)) return settings_boot_last ? (int32_t)BOOT_LAST : settings_boot;
     if (pid == PID_GLOBAL(G_DRUMCH)) return settings_drumch;
     if (pid >= PID_GLOBAL(0)) return song.g[pid - PID_GLOBAL(0)];
     return trk[tr % NTRK].p[pid];
