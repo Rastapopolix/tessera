@@ -220,6 +220,7 @@ enum {
 #else
 #define TESS_KICK_SRC 0
 #endif
+#define TESS_HITS TESS_BREATH                           /* (HITS, a track's pump: the 8-track builds') */
 #if TESS_SIDE
     CS_SIDE = 46,                 /* (TESS_SIDE: Cosmati, the Daisy) the audio input's level, the project's, 0..1: an envelope
                                    * follower (cord.c cord_side_feed: quick up, ~150 ms down) on the plugin's sidechain */
@@ -240,16 +241,25 @@ enum {
 #if TESS_BREATH
     CS_BREATH = 51,               /* (the 8-track builds) MODS > BREATH, the project's, 0..1: an uneven breath (cord.c br_src) */
 #endif
+#if TESS_HITS
+    CS_HITS = 52,                 /* (the 8-track builds) a track's, 0..1: 1 on each of its notes (not muted), falling to 0
+                                   * over an eighth, as KICK: a pump from any track (cord.c cord_pump) */
+#endif
     CS_N
 };
-#if TESS_MPE && TESS_LFO_SLOPE
-#define CS_PROJECT(s) ((s) >= CS_ENERGY && (s) != CS_EOC && (s) != CS_IN && (s) != CS_SLIDE && (s) != CS_LFOQ && (s) != CS_LFO2X)
-#elif TESS_LFO_SLOPE
-#define CS_PROJECT(s) ((s) >= CS_ENERGY && (s) != CS_EOC && (s) != CS_IN && (s) != CS_LFOQ && (s) != CS_LFO2X)
-#elif TESS_MPE
-#define CS_PROJECT(s) ((s) >= CS_ENERGY && (s) != CS_EOC && (s) != CS_IN && (s) != CS_SLIDE)
+#if TESS_HITS
+#define CS_TRK_LATE(s) ((s) == CS_HITS)                 /* (a track's source numbered after the project's) */
 #else
-#define CS_PROJECT(s) ((s) >= CS_ENERGY && (s) != CS_EOC && (s) != CS_IN)
+#define CS_TRK_LATE(s) 0
+#endif
+#if TESS_MPE && TESS_LFO_SLOPE
+#define CS_PROJECT(s) ((s) >= CS_ENERGY && !CS_TRK_LATE(s) && (s) != CS_EOC && (s) != CS_IN && (s) != CS_SLIDE && (s) != CS_LFOQ && (s) != CS_LFO2X)
+#elif TESS_LFO_SLOPE
+#define CS_PROJECT(s) ((s) >= CS_ENERGY && !CS_TRK_LATE(s) && (s) != CS_EOC && (s) != CS_IN && (s) != CS_LFOQ && (s) != CS_LFO2X)
+#elif TESS_MPE
+#define CS_PROJECT(s) ((s) >= CS_ENERGY && !CS_TRK_LATE(s) && (s) != CS_EOC && (s) != CS_IN && (s) != CS_SLIDE)
+#else
+#define CS_PROJECT(s) ((s) >= CS_ENERGY && !CS_TRK_LATE(s) && (s) != CS_EOC && (s) != CS_IN)
 #endif   /* the project's sources (no track), not a track's */
 
 typedef struct {                  /* one cord, as saved (6 bytes: uni rides in src_trk's top two bits) */

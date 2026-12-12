@@ -216,6 +216,37 @@ static void kick_test(void)
         uint8_t raw[6] = {CS_KICK, 0, CD_CUTOFF, 0, 50, 0};
         CHECK(xt_cord_out(raw), "  a cord from KICK kept from the FM-1 (XTRK)");
     }
+#if TESS_HITS
+    /* HITS: KICK's pump from any track's notes, the cord's track's (not muted) */
+    song.playing = 1;
+    at(2, 1, 0);
+    memset(tessera.hit_at, 0xFF, sizeof tessera.hit_at);
+    CHECK(!cord_src(CS_HITS, 2), "HITS: 0 before any note");
+    tessera_hold_hit(2);
+    CHECK(cord_src(CS_HITS, 2) == 32767 && !cord_src(CS_HITS, 1), "  1 on T3's note, from T3 only");
+    at(2, 1, MIDI_BEAT_UNITS / 4u);
+    CHECK(cord_src(CS_HITS, 2) > 8000 && cord_src(CS_HITS, 2) < 8400, "  a quarter of the way down a 16th later (%d)",
+          (int)cord_src(CS_HITS, 2));
+    at(2, 1, MIDI_BEAT_UNITS / 2u);
+    CHECK(!cord_src(CS_HITS, 2), "  0 an eighth later");
+    trk[2].p[P_MUTE] = 1;
+    tessera_hold_hit(2);
+    CHECK(!cord_src(CS_HITS, 2), "  T3 muted: no pump");
+    trk[2].p[P_MUTE] = 0;
+    song.playing = 0;
+    CHECK(!strcmp(cord_src_name(CS_HITS), "HITS") && !CS_PROJECT(CS_HITS) && CS_PROJECT(CS_BREATH), "  named, a track's");
+    c.src = CS_HITS; c.src_trk = 5;
+    {   uint32_t v = cu_src_of(&c);
+        CHECK(cu_src_at(v, &tr) == CS_HITS && tr == 5u, "  MODS' list: T6's HITS, the last of T6's (%u)", v);
+        c.src = CS_IN;
+        CHECK(cu_src_of(&c) + 1u + TESS_LFO_SLOPE * 2u == v, "  after T6's IN, LFO 90 and X2");
+    }
+    c.src_trk = 0;
+    {
+        uint8_t raw[6] = {CS_HITS, 2, CD_CC, 1, -50, 0};
+        CHECK(xt_cord_out(raw), "  a cord from HITS kept from the FM-1 (XTRK)");
+    }
+#endif
 }
 
 static void save_test(void)

@@ -301,6 +301,10 @@ the steps, what you expected and what happened).
 ## New in tm24: BOOT LAST
 - SAVE > PROJECT, KNOB 2 **BOOT** past D: **LAST**. Power-on loads the project you last saved or loaded (an empty slot: a new project, as OFF). A slot's own **Boot** on its sheet turns LAST off. Older builds boot that slot as a fixed BOOT. (Tessera MIDI only: the Synth build has no flash left for it.)
 
+## New in tm24: HITS, a pump from any track
+- MODS has a new source on every track, **HITS** (after the track's IN and LFOs). It is 1 on each of that track's notes, falling to 0 over an eighth note, KICK's shape from any track. Send T2's HITS to a pad's level (CC 7) with a negative AMOUNT and the pad ducks on the snare, or let a chord stab pump the bass.
+- Projects: older builds drop a mod from HITS.
+
 ## New in tm24: GROW ages
 - GROW's sheet (OCT+ held on GEN): **Age**. OFF by default; EVERY 1, 2, 4 or 8: after that many times through, the plant grows a generation (up to 5, then a seedling at GEN again), so it starts as a short motif and becomes its own longer, branching phrase over the minutes. GEN shows the growth (2>4). PLAY starts it from GEN again.
 - Projects: tm23 does not open a project with a GROW track whose Age is on; earlier builds play that track as TURING.

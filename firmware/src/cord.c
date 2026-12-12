@@ -223,6 +223,9 @@ static const char *const CORD_SRC_NAME[CS_N] = {"--", "LFO", "ENV", "VEL", "KEY"
 #if TESS_BREATH
                                                 [CS_BREATH] = "BREATH",
 #endif
+#if TESS_HITS
+                                                [CS_HITS] = "HITS",
+#endif
                                                 };   /* (TIDE by speed: CS_TORPOR 1, CS_INERTIA 2, CS_APATHY 3) */
 const char *cord_src_name(uint32_t code) { return code < CS_N ? CORD_SRC_NAME[code] : 0; }
 
@@ -544,6 +547,16 @@ static int32_t br_src(void)
     return (int32_t)(v > 32767u ? 32767u : v);
 }
 #endif
+#if TESS_KICK_SRC || TESS_HITS
+/* KICK and HITS: 1 on the hit at `at` (tess_beat_units; 0xFFFFFFFF none), down to 0 over an eighth, as (1 - x)^2 */
+static int32_t cord_pump(uint32_t at)
+{
+    uint32_t dt = tess_beat_units() - at, f;
+    if (!song.playing || at == 0xFFFFFFFFu || dt >= MIDI_BEAT_UNITS / 2u) return 0;
+    f = (MIDI_BEAT_UNITS / 2u - dt) * 32767u / (MIDI_BEAT_UNITS / 2u);
+    return (int32_t)(f * f / 32767u);
+}
+#endif
 static int32_t cord_src(uint32_t s, uint32_t tr)
 {
     const track_t *t = &trk[tr % NTRK];
@@ -566,12 +579,10 @@ static int32_t cord_src(uint32_t s, uint32_t tr)
 #endif
 #endif
 #if TESS_KICK_SRC
-    if (s == CS_KICK) {                                 /* (1 on the kick, down to 0 over an eighth, as (1 - x)^2) */
-        uint32_t dt = tess_beat_units() - tessera.kick_at, f;
-        if (!song.playing || tessera.kick_at == 0xFFFFFFFFu || dt >= MIDI_BEAT_UNITS / 2u) return 0;
-        f = (MIDI_BEAT_UNITS / 2u - dt) * 32767u / (MIDI_BEAT_UNITS / 2u);
-        return (int32_t)(f * f / 32767u);
-    }
+    if (s == CS_KICK) return cord_pump(tessera.kick_at);
+#if TESS_HITS
+    if (s == CS_HITS) return cord_pump(tessera.hit_at[tr % TESSERA_TRACKS]);
+#endif
     if (s == CS_BUILD) return entries_build_src();
 #endif
 #if TESS_MIDI_FX
@@ -676,13 +687,16 @@ _Static_assert(CS_BUSC == 36 && CS_BUSD == 37 && CD_BUS_C == 132 && CD_BUS_D == 
 _Static_assert(CS_KICK == 47 && CS_BUILD == 48, "cord codes are saved: never renumbered (KICK, BUILD the list's last: ui_cords.c)");
 #endif
 #if TESS_HIT
-_Static_assert(CS_HIT == 49 && CS_N == 50 + TESS_STAGES + TESS_BREATH, "cord codes are saved: never renumbered (HIT before STAGES, the list's last: ui_cords.c)");
+_Static_assert(CS_HIT == 49 && CS_N == 50 + TESS_STAGES + TESS_BREATH + TESS_HITS, "cord codes are saved: never renumbered (HIT before STAGES, the list's last: ui_cords.c)");
 #endif
 #if TESS_STAGES
-_Static_assert(CS_STAGES == 50 && CS_N == 51 + TESS_BREATH, "cord codes are saved: never renumbered (STAGES the list's last but BREATH: ui_cords.c)");
+_Static_assert(CS_STAGES == 50 && CS_N == 51 + TESS_BREATH + TESS_HITS, "cord codes are saved: never renumbered (STAGES the list's last but BREATH: ui_cords.c)");
 #endif
 #if TESS_BREATH
-_Static_assert(CS_BREATH == 51 && CS_N == 52, "cord codes are saved: never renumbered (BREATH the list's very last: ui_cords.c)");
+_Static_assert(CS_BREATH == 51 && CS_N == 52 + TESS_HITS, "cord codes are saved: never renumbered (BREATH the project's very last: ui_cords.c)");
+#endif
+#if TESS_HITS
+_Static_assert(CS_HITS == 52 && CS_N == 53, "cord codes are saved: never renumbered (HITS a track's, the last of each track's: ui_cords.c)");
 #endif
 #if TESS_SIDE
 _Static_assert(CS_SIDE == 46 && TESS_LF_SRC && CS_PIECE == 45, "cord codes are saved: never renumbered (SIDE follows PIECE: ui_cords.c)");
