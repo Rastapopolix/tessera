@@ -80,6 +80,7 @@ Everything else (generators, FORM, ENTRIES, PIECE, ENERGY, harmony, MODS) works 
 | **MIXER** | LEVEL goes out as CC 7 and PAN as CC 10 when you move them |
 | **GLO** | MIXER, PERF, **SCENES**, ENTRIES, MOVES, CHAIN, PIECE, LANDSCAPE |
 | **SAVE** | PROJECT; hold SAVE to quick-save |
+| PROJECT, KNOB 2 **BOOT** past D: **LAST** | Power-on loads the project you last saved or loaded (an empty slot, or SLOT on the template: a new project, as OFF). A slot's own **Boot** on its sheet sets a fixed slot and turns LAST off. Older Tessera MIDI firmware boots that last slot as a fixed BOOT |
 | PROJECT, OCT+ on the project's own slot | **Reload** in place of Load: the project back as you last saved it, after live changes (they are lost). Stopped: at once; playing: on the next bar line, and it plays on from the top. Reload again before the line calls it off |
 | **MODS** | Only the destinations that do something over MIDI; ENV and LFO work as sources |
 | **MENU** | NOTES OUT, CLOCK OUT, CLOCK TO and MIDI CC IN are on MIDI SETUP > CLOCK; no NOTE PREVIEW (it plays no MIDI) |
