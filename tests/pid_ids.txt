@@ -100,7 +100,7 @@
 0x10d DRUM MIDI CHANNEL        global device 0..16 def 0
 0x10e MIDI ROUTING             global 0..4 def 0
 0x110 PROJECT SLOT             global action 1..5 def 1
-0x111 BOOT PROJECT             global device 0..5 def 0
+0x111 BOOT PROJECT             global device 0..4 def 0
 0x112 PROJECT LOAD             global action 0..1 def 0
 0x113 PROJECT SAVE             global action 0..1 def 0
 0x114 ENGINE                   global action 0..21 def 0

@@ -307,12 +307,16 @@ static uint32_t proj_pack(const project_t *p, int *lost)
 /* the music as it is now -> slot, named `name` (0: the current name; "" none); 0 saved, nonzero refused or failed.
  * The current name becomes the saved one */
 /* BOOT LAST (params.c settings_boot_last): the slot just saved to or loaded becomes BOOT's */
+#if BOOT_LAST_ON
 static void boot_last_follow(uint32_t slot)
 {
     if (!settings_boot_last || settings_boot == slot + 1u) return;
     settings_boot = (uint8_t)(slot + 1u);
     settings_save();
 }
+#else
+#define boot_last_follow(slot) ((void)0)
+#endif
 static int project_save_as(uint32_t slot, const char *name)
 {
     project_t *p = &proj_scratch;

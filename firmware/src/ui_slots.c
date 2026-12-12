@@ -105,7 +105,9 @@ static void sl_boot_v(char *b) { str_cpy(b, settings_boot == song.g[G_SLOT] ? "O
 static void sl_boot(void)
 {
     settings_boot = (uint8_t)(settings_boot == song.g[G_SLOT] ? 0 : song.g[G_SLOT]);
+#if BOOT_LAST_ON
     settings_boot_last = 0;                             /* (a slot of its own: BOOT LAST off) */
+#endif
     settings_save();
     ui.force = 1;
 }

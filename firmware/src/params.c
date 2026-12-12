@@ -91,7 +91,12 @@ static const char *const N_ROUTE[] = {"CH1-4", "SEL", "CH5-8", "CH9-12", "CH13-1
 static const char *const N_NOTE[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const char *const N_DASH[] = {"--"};
 static const char *const N_GO[] = {"--", "GO"};
-static const char *const N_BOOT[] = {"OFF", "A", "B", "C", "D", "LAST"};   /* (LAST: settings_boot_last) */
+#define BOOT_LAST_ON TESSERA_MIDI_ONLY                /* (BOOT LAST: Tessera MIDI's; the Synth build has no flash for it) */
+static const char *const N_BOOT[] = {"OFF", "A", "B", "C", "D"
+#if BOOT_LAST_ON
+                                     , "LAST"           /* (settings_boot_last) */
+#endif
+                                     };
 static const char *const N_DRUMCH[] = {"OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14",
                                        "15", "16"};
 /* GLO > MIDI IN KNOB 2, DRUM: the MIDI channel that plays the first DRUM track within ROUT (none: normal
@@ -105,7 +110,11 @@ static int16_t drumch_cell;
 static uint8_t settings_boot;
 /* BOOT LAST: settings_boot follows the slot last saved to or loaded (project.c boot_last_follow), so power-on loads it;
  * kept in favorites.factory[1] byte 2 (settings_persist.c BOOTLAST_TAG). Older firmware reads settings_boot, the slot */
+#if BOOT_LAST_ON
 static uint8_t settings_boot_last;
+#else
+#define settings_boot_last 0u
+#endif
 #define BOOT_LAST 5u                                    /* (BOOT's value for it) */
 static int16_t settings_budget = VOICE_BUDGET_DEFAULT;
 /* Device recording preferences: defaults preserve existing behavior. */

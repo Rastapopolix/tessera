@@ -1609,7 +1609,9 @@ static void edit_param(uint32_t slot, int32_t steps)
     }
 #endif
     if (pg->scope == SC_GLOBAL && pg->id[slot] == G_BOOT) {   /* BOOT: the device's (settings), saved */
+#if BOOT_LAST_ON
         settings_boot_last = v == (int32_t)BOOT_LAST;
+#endif
         settings_boot = (uint8_t)(!settings_boot_last ? v : song.g[G_SLOT] >= 1 && song.g[G_SLOT] <= 4 ? song.g[G_SLOT] : 0);
                                                         /* (LAST: from SLOT, the music's; an empty one, or the
                                                          * template, boots as OFF till a save or a load) */
