@@ -445,7 +445,7 @@
       <div id="dt-edit" hidden>
         <p class="bar"><label><span data-t="dtName"></span> <input id="dt-name" maxlength="8" size="9" spellcheck="false"></label>
           <input id="dt-filter" type="search" size="16"> <span id="dt-count" class="dim" aria-live="polite"></span></p>
-        <div id="dt-params" style="max-height:320px;overflow:auto;display:grid;grid-template-columns:auto auto 1fr auto;gap:2px 8px;align-items:center"></div>
+        <div id="dt-params" style="max-height:320px;overflow:auto;display:grid;grid-template-columns:auto auto 1fr auto auto auto;gap:2px 8px;align-items:center"></div>
         <h3 data-t="dtPads"></h3>
         <div id="dt-pads" style="display:grid;grid-template-columns:repeat(4,auto auto auto);gap:2px 8px;align-items:center;justify-content:start"></div>
         <p class="bar"><select id="dt-slot" aria-label="Slot"></select><button id="dt-send" data-t="dtSend" data-ic="symbol_download"></button>
@@ -533,7 +533,36 @@ const UP = { NAME_MAX: 12, PAT: 16, LIST_MAX: 16 };
    else a ratio n/d or n; the last pitch is the period. -> the device's table: every degree folded into the period,
    sorted, a repeat dropped, in hundredths of a cent rounded as tools/gen_scales.py does. A .kbm keyboard map is not
    read: the device's ROOT and TRN place degree 0 */
-const TPL = { SLOTS: 8, PARAMS: 40, PADS: 12, NAME: 8, PNAME: 6 };   /* device templates, command 77 (Tessera MIDI: tpl.c) */
+const TPL = { SLOTS: 8, PARAMS: 40, PADS: 12, NAME: 8, PNAME: 6, ROLES: 10 };   /* device templates, command 77 (Tessera MIDI: tpl.c) */
+/* a template's roles (tpl.h TPL_R_*): which control is the device's cutoff, resonance, level, effect send, attack and
+   decay, for the features that reach for one (HOME's knobs, ENTRIES' filter fade, BREATHE). Guessed from the controls'
+   names, the GM numbers breaking a tie (74 71 7 91 73 75) and an amp envelope's before a filter's */
+const TPL_ROLES = ["CUTOFF", "RESO", "LEVEL", "SEND", "ATTACK", "DECAY"];
+const TPL_ROLE_RE = [/cut ?off|filter.*freq|freq.*filter|\bvcf\b(?!.*(env|attack|decay|reso))|brightness/i,
+  /reson|\bres\b|emphasis|\bq\b/i, /^(main |master |track |output |amp |vca |part )?(volume|vol|level|gain)$|^volume\b/i,
+  /reverb|\bsend\b|fx ?(send|amount|level|1)|delay (send|level|amount)/i, /attack|\batk\b/i, /decay|\bdec\b/i];
+const TPL_ROLE_GM = [74, 71, 7, 91, 73, 75];
+function tplGuessRoles(params) {
+  const taken = new Set();
+  TPL_ROLES.forEach((_, r) => {
+    let best = null, top = 0;
+    params.forEach((p) => {
+      if (p.role || taken.has(p) || !TPL_ROLE_RE[r].test(p.full)) return;
+      let sc = 2 + (p.type === 0 && p.num === TPL_ROLE_GM[r]) + (r >= 4 && /amp|vca|\bae?g\b|env(elope)? ?2|volume/i.test(p.full)) -
+        (r >= 4 && /filter|vcf|pitch|mod/i.test(p.full)) - (r === 1 && /(env|lfo|mod)/i.test(p.full));
+      if (sc > top) { top = sc; best = p; }
+    });
+    if (best) { best.role = r + 1; taken.add(best); }
+  });
+  return params;
+}
+/* a draft's roles as the device takes them: each its control's place among the ticked ones, 1..n, 0 none: the six
+   jobs, then HOME's four knobs (p.home 1..4; a knob with none takes CUTOFF, RESO, ATTACK, DECAY on the device) */
+function tplRoleBytes(params) {
+  const on = params.filter((p) => p.on).slice(0, TPL.PARAMS);
+  return [...TPL_ROLES.map((_, r) => on.findIndex((p) => p.role === r + 1) + 1),
+    ...[1, 2, 3, 4].map((k) => on.findIndex((p) => p.home === k) + 1)];
+}
 const TPL_CH = /[^A-Z0-9 \-._\/#+]/g;                 /* (a track name's characters, firmware tess_tname_ch) */
 function tplName(s, n) { return String(s ?? "").toUpperCase().replace(TPL_CH, "").replace(/^ +/, "").slice(0, n).replace(/ +$/, ""); }
 /* a control's 6 letters: the part after a section ("Filter: Cutoff" -> CUTOFF); too long, its vowels after the first
@@ -557,7 +586,8 @@ const tplBad = () => Object.assign(new Error("no controls"), { key: "dtBadFile" 
 /* a library device -> a draft: its controls (none ticked), its drum sounds into the pads in order */
 function tplFromDevice(d) {
   const pads = (d.t || []).slice(0, 12).map(([label, ch, note]) => ({ note: Math.min(127, note), ch, label }));
-  return { name: tplShort(d.d.replace(/\bMK ?(II|2|3|III)\b/i, ""), 8), pads, params: d.p.map(tplFromGuide).filter(Boolean).map((p) => ({ ...p, on: false })) };
+  return { name: tplShort(d.d.replace(/\bMK ?(II|2|3|III)\b/i, ""), 8), pads,
+    params: tplGuessRoles(d.p.map(tplFromGuide).filter(Boolean).map((p) => ({ ...p, on: false }))).map((p) => ({ ...p, on: !!p.role })) };
 }
 /* a file -> a draft. A midi.guide CSV (controls) or .triggers.csv (drum sounds), or an OXI instrument definition
    (.oxiindef, JSON; read loosely: any object with a name and a CC / CC14 / NRPN number, its type by a "type" word) */
@@ -572,20 +602,23 @@ function tplFromFile(name, text, cur = null) {   /* cur: the draft a .triggers.c
       const n = (k) => (typeof o[k] === "number" || /^\d+$/.test(o[k] ?? "") ? +o[k] : null);
       const cc = n("cc") ?? n("ccNumber") ?? n("cc_msb") ?? n("msb") ?? n("number") ?? n("num") ?? n("control");
       const lsb = n("lsb") ?? n("cc_lsb"), nrpn = n("nrpn") ?? n("nrpnNumber") ?? n("param");
+      const role = TPL_ROLES.indexOf(String(o.role ?? "").toUpperCase().replace(/^RESONANCE$/, "RESO").replace(/^VOLUME$/, "LEVEL")) + 1;
       if (typeof nm === "string" && (cc != null || nrpn != null)) {
-        const full = String(o.name ?? nm);
+        const full = String(o.name ?? nm), at = params.length;
         if (ty.includes("NRPN") || (cc == null && nrpn != null)) {
           const v = nrpn ?? (lsb != null ? cc * 128 + lsb : cc);
           if (v >= 0 && v <= 16383) params.push({ full, name: tplName(nm, 6) || tplShort(full), type: 2, num: v });
         } else if (ty.includes("14") && cc >= 1 && cc <= 31) params.push({ full, name: tplName(nm, 6) || tplShort(full), type: 1, num: cc });
         else if (cc >= 0 && cc <= 119) params.push({ full, name: tplName(nm, 6) || tplShort(full), type: 0, num: cc });
+        if (role && params.length > at && !params.some((p) => p.role === role)) params[at].role = role;
       }
       Object.values(o).forEach(walk);
     };
     const j = JSON.parse(text);
     walk(j);
     if (!params.length) throw tplBad();
-    return { name: tplName(j.name ?? j.instrument ?? base, 8), pads: [], params: params.slice(0, 200).map((p, i) => ({ ...p, on: i < 40 })) };
+    const ps = params.slice(0, 200).map((p, i) => ({ ...p, on: i < 40 }));   /* (the file's own roles, else guessed) */
+    return { name: tplName(j.name ?? j.instrument ?? base, 8), pads: [], params: ps.some((p) => p.role) ? ps : tplGuessRoles(ps) };
   }
   const lines = text.split(/\r?\n/).filter((l) => l.trim()), cells = (l) => {
     const out = []; let cur = "", q = false;
@@ -615,7 +648,7 @@ function tplFromFile(name, text, cur = null) {   /* cur: the draft a .triggers.c
     return tplFromGuide([col(r, "parameter_name"), cc, cc >= 0 ? lsb : -1, nm >= 0 && nl >= 0 ? nm * 128 + nl : -1]);
   }).filter((p) => p && p.full);
   if (!params.length) throw tplBad();
-  return { name: tplName(dname || base, 8), pads: [], params: params.map((p) => ({ ...p, on: false })) };
+  return { name: tplName(dname || base, 8), pads: [], params: tplGuessRoles(params.map((p) => ({ ...p, on: false }))).map((p) => ({ ...p, on: !!p.role })) };
 }
 const TUNE = { SLOTS: 4, DEGREES: 64, NAME: 7, TITLE: 23, PERIOD_MAX: 480000 };
 const u32enc = (n) => [0, 7, 14, 21, 28].map((s) => (n >>> s) & 0x7F);
@@ -748,6 +781,7 @@ const parse = {
         o.name = r.s();
         o.pads = Array.from({ length: TPL.PADS }, () => ({ note: r.b(), ch: r.b() }));
         o.params = Array.from({ length: n }, () => { const name = r.s(), type = r.b(); return { name, type, num: r.b() << 7 | r.b() }; });
+        o.roles = r.i < a.length ? Array.from(a.slice(r.i)) : null;   /* (TPL2 firmware: the jobs, then HOME's knobs) */
       }
     }
     return o;
@@ -791,8 +825,8 @@ const parse = {
        the FM6 or native user pools its INFO still names */
     o.tx = tp >= 0 && trailer[tp + 4] === 0x58 && trailer[tp + 5] === 1 ? { count: trailer[tp + 6] << 7 | trailer[tp + 7] } : null;
     if (o.tx) { o.fm6 = null; o.native = null; }
-    o.tpl = o.tx && trailer[tp + 8] === 0x44 && trailer[tp + 9] === 1 ?   /* (right after it: the device templates, command 77) */
-      { slots: trailer[tp + 10], params: trailer[tp + 11], pads: trailer[tp + 12] } : null;
+    o.tpl = o.tx && trailer[tp + 8] === 0x44 && (trailer[tp + 9] === 1 || trailer[tp + 9] === 2) ?   /* (right after it: the device templates, command 77; 2: with roles) */
+      { ver: trailer[tp + 9], slots: trailer[tp + 10], params: trailer[tp + 11], pads: trailer[tp + 12], roles: trailer[tp + 9] >= 2 ? trailer[tp + 13] : 0 } : null;
     return o;
   },
   [CMD.UI_STATE](a) {
@@ -960,9 +994,10 @@ const req = {
   native: (engine,op,index,...args) => [CMD.NATIVE,[engine,op,index,...args]],
   tune: (op, ...args) => [CMD.TUNE, [op, ...args]],
   tpl: (op, ...args) => [CMD.TEMPLATE, [op, ...args]],
-  /* t: { name, pads: 12 x { note, ch }, params: [{ name, type 0 CC / 1 CC14 / 2 NRPN, num }] } (names as the device takes them) */
+  /* t: { name, pads: 12 x { note, ch }, params: [{ name, type 0 CC / 1 CC14 / 2 NRPN, num }], roles? 6 x 0..n } (names as
+     the device takes them; roles only to TPL2 firmware, INFO tag 0x44 version 2) */
   tplPut: (slot, t) => [CMD.TEMPLATE, [2, slot, t.params.length, ...strEnc(t.name), ...t.pads.flatMap((p) => [p.note, p.ch]),
-    ...t.params.flatMap((p) => [...strEnc(p.name), p.type, p.num >> 7, p.num & 127])]],
+    ...t.params.flatMap((p) => [...strEnc(p.name), p.type, p.num >> 7, p.num & 127]), ...(t.roles || [])]],
   tunePut: (slot, t) => [CMD.TUNE, [2, slot, t.pitch.length, ...strEnc(t.name), ...strEnc(t.title), ...t.pitch.flatMap(u32enc)]],
   uiState: () => [CMD.UI_STATE, []],
   uiSet: (id, value) => [CMD.UI_SET, [id, value]],
@@ -2589,7 +2624,9 @@ function makeMockDevice(opt = {}) {
               t.params.push({ name: r[0], type, num });
               at = r[1] + 3;
             }
-            if (!rc && at !== a.length) rc = 1;
+            t.roles = Array(TPL.ROLES).fill(0);
+            if (!rc && a.length === at + TPL.ROLES) { t.roles = a.slice(at); rc = t.roles.some((x) => x > n); }   /* (an older editor sends none) */
+            else if (!rc && at !== a.length) rc = 1;
           }
         } else rc = 1;
         if (!rc && op === 2) st.tpls[k] = t;
@@ -2600,7 +2637,7 @@ function makeMockDevice(opt = {}) {
         else {
           b(k);
           if (op === 1) { const x = st.tpls[k]; b(x.params.length); s(x.name); x.pads.forEach((p) => { b(p.note); b(p.ch); });
-            x.params.forEach((p) => { s(p.name); b(p.type); b(p.num >> 7); b(p.num & 127); }); }
+            x.params.forEach((p) => { s(p.name); b(p.type); b(p.num >> 7); b(p.num & 127); }); x.roles.forEach(b); }
         }
         break;
       }
@@ -2630,7 +2667,7 @@ function makeMockDevice(opt = {}) {
         if (!opt.legacy && !opt.v3 && !opt.v5) {
           b(0);
           if (st.uiCaps) { [0x55,1,st.uiCaps,0x4d,2,64,1,0x42,1,3,0x50,1,8,16].forEach(b); if (!opt.noFm6) [0x46,1,FM6.FACTORY_PK.length,FM6_BANK,0x35,1,0,16,17,18,20,0,1,0x4e,1,64,0,0,1,0x54,1,TUNE.SLOTS,TUNE.DEGREES].forEach(b);
-            if (opt.tm && !opt.noFm6) [0x58, 1, TX_COUNT >> 7, TX_COUNT & 127, 0x44, 1, TPL.SLOTS, TPL.PARAMS, TPL.PADS].forEach(b); }
+            if (opt.tm && !opt.noFm6) [0x58, 1, TX_COUNT >> 7, TX_COUNT & 127, 0x44, 2, TPL.SLOTS, TPL.PARAMS, TPL.PADS, TPL.ROLES].forEach(b); }
         }
         break;
       case CMD.GET: case CMD.SET: {
@@ -3528,7 +3565,7 @@ const TEXT = {
     mixer: "ミキサー", mixHelp: "本体の MIXER ページと同じ 4 トラック。フェーダーはレベル。パンはどのトラックも選択を変えずに書き込みます。REC は本体での録音待機の表示です。",
     level: "レベル", pan: "パン", mute: "ミュート", rec: "REC", selectTrack: "選択", selectedTrack: "選択中",
     projHelp: "プロジェクトは本体の状態をまとめて保存します: 4 トラックの音色とパターン、曲の並び順、選択中のトラック、グローバル設定。",
-    dtTitle: "機器テンプレート (Tessera MIDI)", dtHelp: "OXI One のインストゥルメント定義のように、FM-1 に機材を教えます: ライブラリから機器を選び (または OXI の .oxiindef か midi.guide の CSV を読み込み)、コントロールを最大 40 個チェックし、名前を 6 文字に縮め、ドラムパッドを設定して 8 スロットのどれかに送ります。本体では FX > PROGRAM、DEVICE。", dtSearch: "機器を検索", dtImport: "ファイルを読み込む", dtName: "名前", dtPick: "コントロール: 40 個中 {n} 個をチェック", dtFilter: "絞り込み", dtPads: "ドラムパッド (ノート、チャンネル。0 はレーンの値のまま)", dtSend: "スロットへ送る", dtEdit: "編集", dtCredit: "機器ライブラリ: Pencil Research と協力者による midi.guide、CC BY-SA 4.0。", dtRefused: "本体がテンプレートを拒否しました。", dtEraseConfirm: "機器テンプレート {n} を消去しますか?", dtBadFile: "ファイルにコントロールが見つかりません。",
+    dtTitle: "機器テンプレート (Tessera MIDI)", dtHelp: "OXI One のインストゥルメント定義のように、FM-1 に機材を教えます: ライブラリから機器を選び (または OXI の .oxiindef か midi.guide の CSV を読み込み)、コントロールを最大 40 個チェックし、名前を 6 文字に縮め、ドラムパッドを設定して 8 スロットのどれかに送ります。本体では FX > PROGRAM、DEVICE。", dtSearch: "機器を検索", dtImport: "ファイルを読み込む", dtName: "名前", dtPick: "コントロール: 40 個中 {n} 個をチェック", dtFilter: "絞り込み", dtPads: "ドラムパッド (ノート、チャンネル。0 はレーンの値のまま)", dtSend: "スロットへ送る", dtEdit: "編集", dtCredit: "機器ライブラリ: Pencil Research と協力者による midi.guide、CC BY-SA 4.0。", dtRefused: "本体がテンプレートを拒否しました。", dtRole: "役割", dtHome: "HOME のノブ", dtEraseConfirm: "機器テンプレート {n} を消去しますか?", dtBadFile: "ファイルにコントロールが見つかりません。",
     tuneTitle: "ユーザー調律 (Scala)", tuneHelp: "Scala の .scl ファイルを読み込み、4 つのスロットに送ります。調律はプロジェクトと一緒に保存されます。本体の SCL > SCALES の USER で選ぶか、ここで再生します。ROOT が 0 度の音です (.kbm は使いません)。",
     tuneLoad: ".scl を読み込む", tunePlay: "使う", tuneOff: "調律オフ (SCL の音階)", tuneNotes: "音", tuneFolded: "周期内に折り返し・重複を除去", tuneRefused: "本体がこの調律を受け付けませんでした",
     tuneReplace: "USR{n} の {old} を置き換えますか？", tuneClearConfirm: "USR{n} を消去しますか？",
@@ -3657,7 +3694,7 @@ const TEXT = {
     mixer: "Mixer", mixHelp: "The four tracks of the device's MIXER page. The fader is the level. Pan is written to any track without changing the selection. REC shows a track armed for live recording on the device.",
     level: "Level", pan: "Pan", mute: "Mute", rec: "REC", selectTrack: "Select", selectedTrack: "Selected",
     projHelp: "A project keeps the sounds and patterns of all four tracks, the song chain, the selected track and the global settings.",
-    dtTitle: "Device templates (Tessera MIDI)", dtHelp: "Tell the FM-1 about your gear, as OXI One's instrument definitions do: pick a device from the library (or import an OXI .oxiindef or a midi.guide CSV file), tick up to 40 of its controls, shorten their names to 6 letters, set the drum pads, and send it to one of 8 slots. On the device: FX > PROGRAM, DEVICE.", dtSearch: "Search devices", dtImport: "Import file", dtName: "Name", dtPick: "Controls: {n} of 40 ticked", dtFilter: "Filter", dtPads: "Drum pads (note, channel; 0 keeps the lane's)", dtSend: "Send to slot", dtEdit: "Edit", dtCredit: "Device library: midi.guide by Pencil Research and contributors, CC BY-SA 4.0.", dtRefused: "The device refused the template.", dtEraseConfirm: "Erase device template {n}?", dtBadFile: "No controls found in that file.",
+    dtTitle: "Device templates (Tessera MIDI)", dtHelp: "Tell the FM-1 about your gear, as OXI One's instrument definitions do: pick a device from the library (or import an OXI .oxiindef or a midi.guide CSV file), tick up to 40 of its controls, shorten their names to 6 letters, set the drum pads, and send it to one of 8 slots. On the device: FX > PROGRAM, DEVICE.", dtSearch: "Search devices", dtImport: "Import file", dtName: "Name", dtPick: "Controls: {n} of 40 ticked", dtFilter: "Filter", dtPads: "Drum pads (note, channel; 0 keeps the lane's)", dtSend: "Send to slot", dtEdit: "Edit", dtCredit: "Device library: midi.guide by Pencil Research and contributors, CC BY-SA 4.0.", dtRefused: "The device refused the template.", dtRole: "Role", dtHome: "HOME knob", dtEraseConfirm: "Erase device template {n}?", dtBadFile: "No controls found in that file.",
     tuneTitle: "Tunings (Scala)", tuneHelp: "Read a Scala .scl file and send it to one of four slots. The tunings are saved with the project. Pick one on the device (SCL > SCALES, USER) or play it from here. ROOT is degree 0; .kbm maps are not used.",
     tuneLoad: "Load .scl", tunePlay: "Play", tuneOff: "Tuning off (SCL's scale)", tuneNotes: "notes", tuneFolded: "folded into the period, repeats dropped", tuneRefused: "The FM-1 refused this tuning",
     tuneReplace: "Replace {old} in USR{n}?", tuneClearConfirm: "Erase USR{n}?",
@@ -3938,7 +3975,7 @@ const TEXT = {
     selectTrack: "Seleccionar",
     selectedTrack: "Seleccionada",
     projHelp: "Un proyecto guarda los sonidos y patrones de las cuatro pistas, la cadena de la canción, la pista seleccionada y los ajustes globales.",
-    dtTitle: "Plantillas de aparatos (Tessera MIDI)", dtHelp: "Describe tu equipo al FM-1, como las definiciones de instrumento de OXI One: elige un aparato de la biblioteca (o importa un .oxiindef de OXI o un CSV de midi.guide), marca hasta 40 de sus controles, acorta sus nombres a 6 letras, ajusta los pads de batería y envíalo a una de 8 ranuras. En el aparato: FX > PROGRAM, DEVICE.", dtSearch: "Buscar aparatos", dtImport: "Importar archivo", dtName: "Nombre", dtPick: "Controles: {n} de 40 marcados", dtFilter: "Filtrar", dtPads: "Pads de batería (nota, canal; 0 deja el del carril)", dtSend: "Enviar a la ranura", dtEdit: "Editar", dtCredit: "Biblioteca de aparatos: midi.guide de Pencil Research y colaboradores, CC BY-SA 4.0.", dtRefused: "El aparato rechazó la plantilla.", dtEraseConfirm: "¿Borrar la plantilla {n}?", dtBadFile: "No se encontraron controles en ese archivo.",
+    dtTitle: "Plantillas de aparatos (Tessera MIDI)", dtHelp: "Describe tu equipo al FM-1, como las definiciones de instrumento de OXI One: elige un aparato de la biblioteca (o importa un .oxiindef de OXI o un CSV de midi.guide), marca hasta 40 de sus controles, acorta sus nombres a 6 letras, ajusta los pads de batería y envíalo a una de 8 ranuras. En el aparato: FX > PROGRAM, DEVICE.", dtSearch: "Buscar aparatos", dtImport: "Importar archivo", dtName: "Nombre", dtPick: "Controles: {n} de 40 marcados", dtFilter: "Filtrar", dtPads: "Pads de batería (nota, canal; 0 deja el del carril)", dtSend: "Enviar a la ranura", dtEdit: "Editar", dtCredit: "Biblioteca de aparatos: midi.guide de Pencil Research y colaboradores, CC BY-SA 4.0.", dtRefused: "El aparato rechazó la plantilla.", dtRole: "Función", dtHome: "Perilla HOME", dtEraseConfirm: "¿Borrar la plantilla {n}?", dtBadFile: "No se encontraron controles en ese archivo.",
     tuneTitle: "Afinaciones (Scala)",
     tuneHelp: "Lee un archivo Scala .scl y envíalo a una de cuatro ranuras. Las afinaciones se guardan con el proyecto. Elige una en el aparato (SCL > SCALES, USER) o tócala desde aquí. ROOT es el grado 0; los mapas .kbm no se usan.",
     tuneLoad: "Cargar .scl",
@@ -4271,7 +4308,7 @@ const TEXT = {
     selectTrack: "Seleziona",
     selectedTrack: "Selezionata",
     projHelp: "Un progetto conserva i suoni e i pattern di tutte e quattro le tracce, la catena del brano, la traccia selezionata e le impostazioni globali.",
-    dtTitle: "Modelli di dispositivo (Tessera MIDI)", dtHelp: "Descrivi la tua strumentazione all'FM-1, come le definizioni di strumento di OXI One: scegli un dispositivo dalla libreria (o importa un .oxiindef di OXI o un CSV di midi.guide), spunta fino a 40 controlli, accorcia i nomi a 6 lettere, imposta i pad di batteria e invialo a uno degli 8 slot. Sul dispositivo: FX > PROGRAM, DEVICE.", dtSearch: "Cerca dispositivi", dtImport: "Importa file", dtName: "Nome", dtPick: "Controlli: {n} di 40 spuntati", dtFilter: "Filtra", dtPads: "Pad di batteria (nota, canale; 0 lascia quello della corsia)", dtSend: "Invia allo slot", dtEdit: "Modifica", dtCredit: "Libreria dei dispositivi: midi.guide di Pencil Research e collaboratori, CC BY-SA 4.0.", dtRefused: "Il dispositivo ha rifiutato il modello.", dtEraseConfirm: "Cancellare il modello {n}?", dtBadFile: "Nessun controllo trovato nel file.",
+    dtTitle: "Modelli di dispositivo (Tessera MIDI)", dtHelp: "Descrivi la tua strumentazione all'FM-1, come le definizioni di strumento di OXI One: scegli un dispositivo dalla libreria (o importa un .oxiindef di OXI o un CSV di midi.guide), spunta fino a 40 controlli, accorcia i nomi a 6 lettere, imposta i pad di batteria e invialo a uno degli 8 slot. Sul dispositivo: FX > PROGRAM, DEVICE.", dtSearch: "Cerca dispositivi", dtImport: "Importa file", dtName: "Nome", dtPick: "Controlli: {n} di 40 spuntati", dtFilter: "Filtra", dtPads: "Pad di batteria (nota, canale; 0 lascia quello della corsia)", dtSend: "Invia allo slot", dtEdit: "Modifica", dtCredit: "Libreria dei dispositivi: midi.guide di Pencil Research e collaboratori, CC BY-SA 4.0.", dtRefused: "Il dispositivo ha rifiutato il modello.", dtRole: "Ruolo", dtHome: "Manopola HOME", dtEraseConfirm: "Cancellare il modello {n}?", dtBadFile: "Nessun controllo trovato nel file.",
     tuneTitle: "Accordature (Scala)",
     tuneHelp: "Leggi un file Scala .scl e invialo a uno dei quattro slot. Le accordature si salvano con il progetto. Scegline una sul dispositivo (SCL > SCALES, USER) o suonala da qui. ROOT è il grado 0; le mappe .kbm non vengono usate.",
     tuneLoad: "Carica .scl",
@@ -4604,7 +4641,7 @@ const TEXT = {
     selectTrack: "Auswählen",
     selectedTrack: "Ausgewählt",
     projHelp: "Ein Projekt behält die Sounds und Patterns aller vier Spuren, die Song-Kette, die ausgewählte Spur und die globalen Einstellungen.",
-    dtTitle: "Gerätevorlagen (Tessera MIDI)", dtHelp: "Beschreibe dem FM-1 deine Geräte, wie die Instrumentdefinitionen des OXI One: wähle ein Gerät aus der Bibliothek (oder importiere eine OXI-.oxiindef- oder midi.guide-CSV-Datei), hake bis zu 40 Regler an, kürze die Namen auf 6 Buchstaben, stelle die Drum-Pads ein und sende sie in einen von 8 Plätzen. Am Gerät: FX > PROGRAM, DEVICE.", dtSearch: "Geräte suchen", dtImport: "Datei importieren", dtName: "Name", dtPick: "Regler: {n} von 40 angehakt", dtFilter: "Filtern", dtPads: "Drum-Pads (Note, Kanal; 0 behält die der Spur)", dtSend: "In Platz senden", dtEdit: "Bearbeiten", dtCredit: "Gerätebibliothek: midi.guide von Pencil Research und Mitwirkenden, CC BY-SA 4.0.", dtRefused: "Das Gerät hat die Vorlage abgelehnt.", dtEraseConfirm: "Gerätevorlage {n} löschen?", dtBadFile: "In der Datei wurden keine Regler gefunden.",
+    dtTitle: "Gerätevorlagen (Tessera MIDI)", dtHelp: "Beschreibe dem FM-1 deine Geräte, wie die Instrumentdefinitionen des OXI One: wähle ein Gerät aus der Bibliothek (oder importiere eine OXI-.oxiindef- oder midi.guide-CSV-Datei), hake bis zu 40 Regler an, kürze die Namen auf 6 Buchstaben, stelle die Drum-Pads ein und sende sie in einen von 8 Plätzen. Am Gerät: FX > PROGRAM, DEVICE.", dtSearch: "Geräte suchen", dtImport: "Datei importieren", dtName: "Name", dtPick: "Regler: {n} von 40 angehakt", dtFilter: "Filtern", dtPads: "Drum-Pads (Note, Kanal; 0 behält die der Spur)", dtSend: "In Platz senden", dtEdit: "Bearbeiten", dtCredit: "Gerätebibliothek: midi.guide von Pencil Research und Mitwirkenden, CC BY-SA 4.0.", dtRefused: "Das Gerät hat die Vorlage abgelehnt.", dtRole: "Rolle", dtHome: "HOME-Regler", dtEraseConfirm: "Gerätevorlage {n} löschen?", dtBadFile: "In der Datei wurden keine Regler gefunden.",
     tuneTitle: "Stimmungen (Scala)",
     tuneHelp: "Lies eine Scala-.scl-Datei und sende sie an einen von vier Slots. Die Stimmungen werden mit dem Projekt gespeichert. Wähle eine am Gerät (SCL > SCALES, USER) oder spiele sie von hier. ROOT ist Stufe 0; .kbm-Zuordnungen werden nicht verwendet.",
     tuneLoad: ".scl laden",
@@ -4937,7 +4974,7 @@ const TEXT = {
     selectTrack: "Sélectionner",
     selectedTrack: "Sélectionnée",
     projHelp: "Un projet garde les sons et motifs des quatre pistes, la chaîne du morceau, la piste sélectionnée et les réglages globaux.",
-    dtTitle: "Modèles d'appareils (Tessera MIDI)", dtHelp: "Décrivez votre matériel au FM-1, comme les définitions d'instrument de l'OXI One : choisissez un appareil dans la bibliothèque (ou importez un .oxiindef d'OXI ou un CSV de midi.guide), cochez jusqu'à 40 de ses contrôles, raccourcissez leurs noms à 6 lettres, réglez les pads de batterie et envoyez-le dans l'un des 8 emplacements. Sur l'appareil : FX > PROGRAM, DEVICE.", dtSearch: "Chercher un appareil", dtImport: "Importer un fichier", dtName: "Nom", dtPick: "Contrôles : {n} sur 40 cochés", dtFilter: "Filtrer", dtPads: "Pads de batterie (note, canal ; 0 garde ceux de la piste)", dtSend: "Envoyer dans l'emplacement", dtEdit: "Modifier", dtCredit: "Bibliothèque d'appareils : midi.guide de Pencil Research et contributeurs, CC BY-SA 4.0.", dtRefused: "L'appareil a refusé le modèle.", dtEraseConfirm: "Effacer le modèle {n} ?", dtBadFile: "Aucun contrôle trouvé dans ce fichier.",
+    dtTitle: "Modèles d'appareils (Tessera MIDI)", dtHelp: "Décrivez votre matériel au FM-1, comme les définitions d'instrument de l'OXI One : choisissez un appareil dans la bibliothèque (ou importez un .oxiindef d'OXI ou un CSV de midi.guide), cochez jusqu'à 40 de ses contrôles, raccourcissez leurs noms à 6 lettres, réglez les pads de batterie et envoyez-le dans l'un des 8 emplacements. Sur l'appareil : FX > PROGRAM, DEVICE.", dtSearch: "Chercher un appareil", dtImport: "Importer un fichier", dtName: "Nom", dtPick: "Contrôles : {n} sur 40 cochés", dtFilter: "Filtrer", dtPads: "Pads de batterie (note, canal ; 0 garde ceux de la piste)", dtSend: "Envoyer dans l'emplacement", dtEdit: "Modifier", dtCredit: "Bibliothèque d'appareils : midi.guide de Pencil Research et contributeurs, CC BY-SA 4.0.", dtRefused: "L'appareil a refusé le modèle.", dtRole: "Rôle", dtHome: "Bouton HOME", dtEraseConfirm: "Effacer le modèle {n} ?", dtBadFile: "Aucun contrôle trouvé dans ce fichier.",
     tuneTitle: "Accordages (Scala)",
     tuneHelp: "Lisez un fichier Scala .scl et envoyez-le dans l'un des quatre emplacements. Les accordages sont enregistrés avec le projet. Choisissez-en un sur l'appareil (SCL > SCALES, USER) ou jouez-le d'ici. ROOT est le degré 0 ; les tables .kbm ne sont pas utilisées.",
     tuneLoad: "Charger .scl",
@@ -5270,7 +5307,7 @@ const TEXT = {
     selectTrack: "Selecionar",
     selectedTrack: "Selecionada",
     projHelp: "Um projeto guarda os sons e padrões das quatro faixas, a cadeia da música, a faixa selecionada e os ajustes globais.",
-    dtTitle: "Modelos de aparelho (Tessera MIDI)", dtHelp: "Descreva seu equipamento ao FM-1, como as definições de instrumento do OXI One: escolha um aparelho na biblioteca (ou importe um .oxiindef do OXI ou um CSV do midi.guide), marque até 40 de seus controles, encurte os nomes para 6 letras, ajuste os pads de bateria e envie para um de 8 slots. No aparelho: FX > PROGRAM, DEVICE.", dtSearch: "Buscar aparelhos", dtImport: "Importar arquivo", dtName: "Nome", dtPick: "Controles: {n} de 40 marcados", dtFilter: "Filtrar", dtPads: "Pads de bateria (nota, canal; 0 mantém os da trilha)", dtSend: "Enviar para o slot", dtEdit: "Editar", dtCredit: "Biblioteca de aparelhos: midi.guide da Pencil Research e colaboradores, CC BY-SA 4.0.", dtRefused: "O aparelho recusou o modelo.", dtEraseConfirm: "Apagar o modelo {n}?", dtBadFile: "Nenhum controle encontrado nesse arquivo.",
+    dtTitle: "Modelos de aparelho (Tessera MIDI)", dtHelp: "Descreva seu equipamento ao FM-1, como as definições de instrumento do OXI One: escolha um aparelho na biblioteca (ou importe um .oxiindef do OXI ou um CSV do midi.guide), marque até 40 de seus controles, encurte os nomes para 6 letras, ajuste os pads de bateria e envie para um de 8 slots. No aparelho: FX > PROGRAM, DEVICE.", dtSearch: "Buscar aparelhos", dtImport: "Importar arquivo", dtName: "Nome", dtPick: "Controles: {n} de 40 marcados", dtFilter: "Filtrar", dtPads: "Pads de bateria (nota, canal; 0 mantém os da trilha)", dtSend: "Enviar para o slot", dtEdit: "Editar", dtCredit: "Biblioteca de aparelhos: midi.guide da Pencil Research e colaboradores, CC BY-SA 4.0.", dtRefused: "O aparelho recusou o modelo.", dtRole: "Função", dtHome: "Botão HOME", dtEraseConfirm: "Apagar o modelo {n}?", dtBadFile: "Nenhum controle encontrado nesse arquivo.",
     tuneTitle: "Afinações (Scala)",
     tuneHelp: "Leia um arquivo Scala .scl e envie-o para um de quatro slots. As afinações são salvas com o projeto. Escolha uma no aparelho (SCL > SCALES, USER) ou toque daqui. ROOT é o grau 0; mapas .kbm não são usados.",
     tuneLoad: "Carregar .scl",
@@ -5603,7 +5640,7 @@ const TEXT = {
     selectTrack: "선택",
     selectedTrack: "선택됨",
     projHelp: "프로젝트는 네 트랙의 사운드와 패턴, 송 체인, 선택한 트랙, 전역 설정을 담습니다.",
-    dtTitle: "장비 템플릿 (Tessera MIDI)", dtHelp: "OXI One의 악기 정의처럼 FM-1에 장비를 알려 줍니다: 라이브러리에서 장비를 고르고(또는 OXI .oxiindef나 midi.guide CSV 파일을 가져오고), 컨트롤을 최대 40개 체크하고, 이름을 6글자로 줄이고, 드럼 패드를 정한 뒤 8개 슬롯 중 하나로 보냅니다. 장비에서: FX > PROGRAM, DEVICE.", dtSearch: "장비 검색", dtImport: "파일 가져오기", dtName: "이름", dtPick: "컨트롤: 40개 중 {n}개 체크", dtFilter: "필터", dtPads: "드럼 패드(노트, 채널; 0이면 레인 값 유지)", dtSend: "슬롯으로 보내기", dtEdit: "편집", dtCredit: "장비 라이브러리: Pencil Research와 기여자들의 midi.guide, CC BY-SA 4.0.", dtRefused: "장비가 템플릿을 거부했습니다.", dtEraseConfirm: "장비 템플릿 {n}을(를) 지울까요?", dtBadFile: "파일에서 컨트롤을 찾지 못했습니다.",
+    dtTitle: "장비 템플릿 (Tessera MIDI)", dtHelp: "OXI One의 악기 정의처럼 FM-1에 장비를 알려 줍니다: 라이브러리에서 장비를 고르고(또는 OXI .oxiindef나 midi.guide CSV 파일을 가져오고), 컨트롤을 최대 40개 체크하고, 이름을 6글자로 줄이고, 드럼 패드를 정한 뒤 8개 슬롯 중 하나로 보냅니다. 장비에서: FX > PROGRAM, DEVICE.", dtSearch: "장비 검색", dtImport: "파일 가져오기", dtName: "이름", dtPick: "컨트롤: 40개 중 {n}개 체크", dtFilter: "필터", dtPads: "드럼 패드(노트, 채널; 0이면 레인 값 유지)", dtSend: "슬롯으로 보내기", dtEdit: "편집", dtCredit: "장비 라이브러리: Pencil Research와 기여자들의 midi.guide, CC BY-SA 4.0.", dtRefused: "장비가 템플릿을 거부했습니다.", dtRole: "역할", dtHome: "HOME 노브", dtEraseConfirm: "장비 템플릿 {n}을(를) 지울까요?", dtBadFile: "파일에서 컨트롤을 찾지 못했습니다.",
     tuneTitle: "조율(Scala)",
     tuneHelp: "Scala .scl 파일을 읽어 네 슬롯 중 하나로 보내세요. 조율은 프로젝트와 함께 저장됩니다. 기기에서 고르거나(SCL > SCALES, USER) 여기서 연주하세요. ROOT는 0도이며 .kbm 매핑은 쓰지 않습니다.",
     tuneLoad: ".scl 불러오기",
@@ -6829,7 +6866,8 @@ function renderTemplates() {
     el("button", { disabled: !x.used, onclick: () => op(async () => {
       const r = parse[CMD.TEMPLATE](await rq(req.tpl(1, x.slot)));
       if (r.rc) throw new Error(t("dtRefused"));
-      tplEdit({ name: r.name, pads: r.pads, params: r.params.map((p) => ({ ...p, full: `${TPL_TYPES[p.type]} ${p.num}`, on: true })) }, x.slot);
+      tplEdit({ name: r.name, pads: r.pads, params: r.params.map((p, i) => ({ ...p, full: `${TPL_TYPES[p.type]} ${p.num}`, on: true,
+        role: (r.roles || []).slice(0, TPL_ROLES.length).indexOf(i + 1) + 1, home: (r.roles || []).slice(TPL_ROLES.length).indexOf(i + 1) + 1 })) }, x.slot);
     }) }, t("dtEdit")),
     el("button", { ic: "symbol_trash", disabled: !x.used, onclick: () => op(async () => {
       if (!confirm(t("dtEraseConfirm").replace("{n}", x.slot + 1))) return;
@@ -6863,7 +6901,15 @@ function tplRenderParams() {
     el("input", { value: p.name, maxlength: 6, size: 7, spellcheck: "false", "aria-label": p.full,
       onchange: (e) => { p.name = tplName(e.target.value, 6) || p.name; e.target.value = p.name; } }),
     el("span", { text: p.full }),
-    el("span", { class: "dim", text: `${TPL_TYPES[p.type]} ${p.num}` })]));
+    el("span", { class: "dim", text: `${TPL_TYPES[p.type]} ${p.num}` }),
+    el("select", { "aria-label": `${t("dtRole")}: ${p.full}`, title: t("dtRole"), hidden: !(dev?.info?.tpl?.roles),
+      onchange: (e) => { const v = +e.target.value; dr.params.forEach((q) => { if (v && q.role === v) q.role = 0; });
+        p.role = v; if (v && !p.on && n < TPL.PARAMS) p.on = true; tplRenderParams(); } },
+      ...["–", ...TPL_ROLES].map((nm, v) => el("option", { value: v, text: nm, selected: (p.role | 0) === v }))),
+    el("select", { "aria-label": `${t("dtHome")}: ${p.full}`, title: t("dtHome"), hidden: !(dev?.info?.tpl?.roles >= TPL.ROLES),
+      onchange: (e) => { const v = +e.target.value; dr.params.forEach((q) => { if (v && q.home === v) q.home = 0; });
+        p.home = v; if (v && !p.on && n < TPL.PARAMS) p.on = true; tplRenderParams(); } },
+      ...["–", "K1", "K2", "K3", "K4"].map((nm, v) => el("option", { value: v, text: nm, selected: (p.home | 0) === v })))]));
 }
 $("dt-search").addEventListener("focus", () => op(tplLibrary));
 $("dt-search").addEventListener("change", () => op(async () => {
@@ -6886,7 +6932,8 @@ $("dt-send").addEventListener("click", () => op(async () => {
   const dr = tplDraft, slot = +$("dt-slot").value;
   if (!dr || !dev?.tpls) return;
   const name = tplName($("dt-name").value, 8) || "DEVICE";
-  const tp = { name, pads: dr.pads.map((p) => ({ note: p.note | 0, ch: p.ch | 0 })), params: dr.params.filter((p) => p.on).slice(0, 40) };
+  const tp = { name, pads: dr.pads.map((p) => ({ note: p.note | 0, ch: p.ch | 0 })), params: dr.params.filter((p) => p.on).slice(0, 40),
+    roles: dev.info.tpl?.roles ? tplRoleBytes(dr.params) : null };
   const r = parse[CMD.TEMPLATE](await rq(req.tplPut(slot, tp)));
   if (r.rc) throw new Error(t("dtRefused"));
   await readTemplates();

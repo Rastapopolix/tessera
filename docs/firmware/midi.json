@@ -1,9 +1,9 @@
 {
-  "version": "3.7.7-tm23",
+  "version": "3.7.7-tm24",
   "product": "FM-1_837",
   "branch": "develop",
-  "commit": "898af6b3252a42d461563833d6e41a9af0be2f70",
-  "builtAt": "2026-12-11T00:28:48Z",
+  "commit": "a161ab05f154d13fb341903e8bcff75fa00b5357",
+  "builtAt": "2026-12-12T08:14:57Z",
   "pkg": {
     "dual": "../../firmware/tessera-midi.fwsc",
     "single": "../../firmware/tessera-midi-1core.fwsc"
@@ -403,7 +403,11 @@
     [
       "New in tm23: VEL AT GEN",
       [
-        "FX > ROUTE, OCT- held: turn VEL AT past 127 to GEN and the generator's second part goes out on VEL CH instead of the velocity's loud notes, so one generator can play two sounds. On TURING that is the notes a flipped bit has just changed (for the steps the new bit is in the note, LENGTH steps at most 8): the loop on one synth, its mutations on another. On SERIES it is every second step, the same melody inside it at half speed, now heard on a sound of its own. Other generators send nothing there yet.",
+        "FX > ROUTE, OCT- held: turn VEL AT past 127 to GEN and the generator's second part goes out on VEL CH instead of the velocity's loud notes, so one generator plays two sounds:",
+        "TURING: the notes a flipped bit has just changed (for the steps the new bit is in the note, LENGTH steps at most 8): the loop on one synth, its mutations on another.",
+        "SERIES: every second step, the same melody inside it at half speed.",
+        "GROW: its branches (below).",
+        "Other generators send nothing there yet.",
         "Projects: older Tessera MIDI builds read VEL AT GEN as OFF (the track's notes all on its channel)."
       ]
     ],
@@ -413,6 +417,61 @@
         "MODE GROW (after jaseknighter's Flora for norns): a plant grown by L-system rules and played as it grows. F plays, G rests, + and - move the note, [ and ] branch off and come back. KNOB 1 PLANT (WEED, BUSH, FERN, TWIG, STAR, VINE, WILD, KOCH), 2 GEN (1 to 5 rewrites: each makes the phrase several times longer, the same shape inside itself), 3 ANGLE (scale degrees a turn). The picture draws the plant.",
         "With ROUTE's VEL AT on GEN, GROW's branch notes go out on VEL CH: the trunk on one sound, the branches on another.",
         "Projects: older builds play a GROW track as TURING."
+      ]
+    ],
+    [
+      "New in tm24: VEL AT GEN for more generators",
+      [
+        "ROUTE's VEL AT GEN (OCT- held) now has a second part on more generators:",
+        "MARKOV: its leaps, a fourth or wider from the last note. With LOCK up (EVOLVE), the fresh notes instead, the loop on the track's channel; MORPH the same under LOCK.",
+        "AWAKE: the steps loop B lifts.",
+        "POLY: the notes rhythm 1 isn't in (the first rhythm on, when 1 is OFF).",
+        "BOUNCE: the hits ball 1 isn't in. FALL: the bass leaves, note by note.",
+        "CELLS: the newborn cells, alive now and dead the generation before (none on a row just sown).",
+        "ANSWER: its ECHOes, a dub send for the answers.",
+        "EUCLID: the hits off the beat, the ones on it on the track's channel.",
+        "QUAD: a cell that changed since its place last played (a column moving, EVOLVE), the row as it was on the track's channel.",
+        "CONSTELLATION: FILL ARP's notes and a planet's figure, the stars on the track's channel.",
+        "CHORD: the notes new to the chord, the ones it keeps from the chord before (and the first chord) on the track's channel: the common tones hold on one sound while the moving voices change on another.",
+        "ATLAS, a drum generator, sends nothing there. A note played on the keys always goes to the track's channel."
+      ]
+    ],
+    [
+      "New in tm24: BOOT LAST",
+      [
+        "SAVE > PROJECT, KNOB 2 BOOT past D: LAST. Power-on loads the project you last saved or loaded (an empty slot: a new project, as OFF). A slot's own Boot on its sheet turns LAST off. Older builds boot that slot as a fixed BOOT. (Tessera MIDI only: the Synth build has no flash left for it.)"
+      ]
+    ],
+    [
+      "New in tm24: Make room, Fill gaps, Keep out",
+      [
+        "A generator's GEN sheet (OCT+ held) has three rows at the end, each OFF or a track:",
+        "Make room: this track thins out as that one gets busy, and fills back in as it goes quiet (a lead stepping back when the drums fill).",
+        "Fill gaps: it plays only where that track rests (hats around the bass, a counter-melody in the lead's gaps).",
+        "Keep out (not CHORD): its notes stay off a unison or a second with the notes that track holds (a pad and a lead that don't mud each other).",
+        "Projects: older builds ignore them."
+      ]
+    ],
+    [
+      "New in tm24: HITS, a pump from any track",
+      [
+        "MODS has a new source on every track, HITS (after the track's IN and LFOs). It is 1 on each of that track's notes, falling to 0 over an eighth note, KICK's shape from any track. Send T2's HITS to a pad's level (CC 7) with a negative AMOUNT and the pad ducks on the snare, or let a chord stab pump the bass.",
+        "And BUSY after it: how many of the last bar's sixteenths the track played (all 16: full), eased from bar to bar. T1's BUSY onto a pad's filter CC with a negative AMOUNT darkens the pad as the drums get busier.",
+        "Projects: older builds drop a mod from HITS or BUSY."
+      ]
+    ],
+    [
+      "New in tm24: GROW ages",
+      [
+        "GROW's sheet (OCT+ held on GEN): Age. OFF by default; EVERY 1, 2, 4 or 8: after that many times through, the plant grows a generation (up to 5, then a seedling at GEN again), so it starts as a short motif and becomes its own longer, branching phrase over the minutes. GEN shows the growth (2>4). PLAY starts it from GEN again.",
+        "Projects: tm23 does not open a project with a GROW track whose Age is on; earlier builds play that track as TURING."
+      ]
+    ],
+    [
+      "Editor: an EP-40 Riddim template",
+      [
+        "The editor's device library (Projects > Device templates) has the EP-40 Riddim: its drum pads are group A's twelve, so on a drum track (FX > PROGRAM, DEVICE) the kick, snare, clap and hats land on the pads General MIDI's notes do (kick on \".\", snare on \"enter\", clap on \"1\", closed hat on \"4\", tom on \"7\", open hat on \"8\", rim on \"0\"), the bell on \"2\", and X1 to X4 on \"3\", \"5\", \"6\" and \"9\". Groups B to D stay free for pitched sounds, such as a supertone given its own MIDI channel in the EP-40's sound edit, on a track of their own. Its controls: vibrato (CC 1), FX knobs X and Y (CC 12, 13), sustain (CC 64).",
+        "For a drum track, use it rather than the EP-133 template, whose four pads are groups A to D and put the snare, clap and closed hat on groups B to D."
       ]
     ],
     [
