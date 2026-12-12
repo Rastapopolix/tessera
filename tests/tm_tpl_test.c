@@ -151,6 +151,23 @@ static int role_tests(uint8_t *f)
         bad += check("roles: HOME's knobs: HOME1 the SEND (CC 16), 2 the RESO, 3 none (73), 4 HOME4; a knob set keeps "
                      "its own; a track with none: 74 .. 72", ok);
     }
+    {                                                 /* (no roles: an EP-40-like template in slot 4: CC 12, the
+                                                       * sustain pedal 64, CC 13, CC 1) */
+        static const uint8_t cc[4] = {12, 64, 13, 1};
+        uint32_t at;
+        m = put_frame(f, 4, "EP40", 0, TPL_CC, 0);
+        f[2] = 4;
+        for (at = m, k = 0; k < 4u; k++) {
+            f[at++] = 'X'; f[at++] = 0;
+            f[at++] = TPL_CC; f[at++] = 0; f[at++] = cc[k];
+        }
+        bad += check("roles: a template with no roles taken (EP40)", args(request(ED_TEMPLATE, f, at))[1] == 0u);
+    }
+    tpl_track_set(2, 5);
+    bad += check("roles: a template with no roles: HOME's knobs its controls in order (CC 12, 13, 1; the sustain pedal "
+                 "skipped), the fourth 72", tmk_what(&trk[2], 0) == 12u && tmk_what(&trk[2], 1) == 13u &&
+                 tmk_what(&trk[2], 2) == 1u && tmk_what(&trk[2], 3) == 72u);
+    tpl_track_set(2, 7);
 #if TESS_BREATH
     bad += bed_tests();
 #endif

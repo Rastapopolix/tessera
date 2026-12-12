@@ -634,7 +634,7 @@ static const uint8_t TMK_VAL[4] = {P_HV1, P_HV2, P_HV3, P_HV4};
 static int16_t tmk_cell[4];
 static uint8_t *sc_xfade(void);                         /* scene.c: XFADE (tessera.sc_x) */
 /* knob k's job on track t: its own, else (at the default) the track's device template's HOME control (tpl.c
- * tpl_home_cc: its HOMEk, else its CUTOFF, RESO, ATTACK, DECAY), else CC 74, 71, 73, 72 */
+ * tpl_home_cc: its HOMEk, else its CUTOFF, RESO, ATTACK, DECAY, else its next control), else CC 74, 71, 73, 72 */
 static uint32_t tmk_what(const track_t *t, uint32_t k)
 {
     static const uint8_t DEF[4] = {74, 71, 73, 72};
