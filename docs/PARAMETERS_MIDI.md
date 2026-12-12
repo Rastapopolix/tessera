@@ -138,7 +138,7 @@ Every setting of Tessera MIDI, the build for driving other gear (no sound of its
 | 0x10D | DRUM MIDI CHANNEL | OFF, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 | OFF | The MIDI channel the first drum track listens to and sends on (MIDI OUT). OFF (the default): it follows ROUT like the other tracks. 10 is General MIDI's drum channel. (The device's, not the project's.) |
 | 0x10E | MIDI ROUTING | CH1-8, SEL, CH5-12, CH9-16, CH13-16 | CH1-8 | Which MIDI channels reach which tracks: four channels to the four tracks, or every channel to the selected track (SEL). MIDI OUT sends each track on the same channels (SEL: 1 to 4). |
 | 0x110 | PROJECT SLOT | (a button) |  | The project slot LOAD and SAVE use. |
-| 0x111 | BOOT PROJECT | OFF, A, B, C, D, LAST | OFF | The project loaded when the FM-1 starts; OFF starts a new one, LAST loads the one last saved or loaded. (The device's, not the project's.) |
+| 0x111 | BOOT PROJECT | OFF, A, B, C, D, LAST | OFF | The project loaded when the FM-1 starts; OFF starts a new one. (The device's, not the project's.) |
 | 0x112 | PROJECT LOAD | (a button) |  | Loads the project in the slot. |
 | 0x113 | PROJECT SAVE | (a button) |  | Saves the project to the slot. |
 | 0x114 | ENGINE | (a button) |  | The selected track's sound engine. |
