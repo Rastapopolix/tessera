@@ -301,6 +301,13 @@ the steps, what you expected and what happened).
 ## New in tm24: BOOT LAST
 - SAVE > PROJECT, KNOB 2 **BOOT** past D: **LAST**. Power-on loads the project you last saved or loaded (an empty slot: a new project, as OFF). A slot's own **Boot** on its sheet turns LAST off. Older builds boot that slot as a fixed BOOT. (Tessera MIDI only: the Synth build has no flash left for it.)
 
+## New in tm24: Make room, Fill gaps, Keep out
+- A generator's GEN sheet (OCT+ held) has three rows at the end, each OFF or a track:
+  - **Make room**: this track thins out as that one gets busy, and fills back in as it goes quiet (a lead stepping back when the drums fill).
+  - **Fill gaps**: it plays only where that track rests (hats around the bass, a counter-melody in the lead's gaps).
+  - **Keep out** (not CHORD): its notes stay off a unison or a second with the notes that track holds (a pad and a lead that don't mud each other).
+- Projects: older builds ignore them.
+
 ## New in tm24: HITS, a pump from any track
 - MODS has a new source on every track, **HITS** (after the track's IN and LFOs). It is 1 on each of that track's notes, falling to 0 over an eighth note, KICK's shape from any track. Send T2's HITS to a pad's level (CC 7) with a negative AMOUNT and the pad ducks on the snare, or let a chord stab pump the bass.
 - And **BUSY** after it: how many of the last bar's sixteenths the track played (all 16: full), eased from bar to bar. T1's BUSY onto a pad's filter CC with a negative AMOUNT darkens the pad as the drums get busier.
