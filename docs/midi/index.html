@@ -149,7 +149,7 @@ main .downloads p { color: var(--mid); }
   <a class="home" href="../" aria-label="Tessera"><svg viewBox="0 0 78 78" aria-hidden="true"><rect x="4" y="5" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="31" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="53" y="2" width="22" height="22" fill="currentColor"/><rect x="5" y="30" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="30" y="30" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="55" y="31" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="4" y="55" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="31" y="57" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="55" y="55" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/></svg><span class="word">TESSERA</span></a>
   <nav class="products" aria-label="Products"><a class="tab" href="../manual/" title="Tessera Synth: the firmware with its own sounds">SYNTH</a><a class="tab" href="../midi/" title="Tessera MIDI: the firmware as a sequencer for your other gear" aria-current="true">MIDI<span class="beta"> BETA</span></a><a class="tab" href="../cosmati/" title="Cosmati: Tessera as a plugin and standalone app">COSMATI</a></nav>
   <a class="wide" href="../webapp/installer/">INSTALL</a>
-  <a class="wide" href="../webapp/sim/">SIMULATOR</a>
+  <a class="wide" href="../webapp/sim/" title="Tessera on an on-screen FM-1, in your browser">SIMULATOR</a>
   <a class="wide" href="../webapp/editor/">EDITOR</a>
   <button class="theme" id="theme" type="button" aria-label="Light or dark page"></button>
 </div>
@@ -161,7 +161,7 @@ main .downloads p { color: var(--mid); }
   <input id="search-q" type="search" placeholder="Search the Tessera MIDI manual" aria-label="Search the Tessera MIDI manual" autocomplete="off">
   <p class="sr" id="found" aria-live="polite"></p>
   <ol class="results" id="results" hidden></ol>
-  <ol class="toc"><li><a href="#first-steps">First steps</a></li><li><a href="#what-changes-on-the-panel">What changes on the panel</a></li><li><a href="#fx-the-midi-effects-and-the-routing">FX: the MIDI effects and the routing</a></li><li><a href="#midi-setup-devices-clock-and-thru">MIDI SETUP: devices, clock and thru</a></li><li><a href="#drum-tracks-and-lanes">Drum tracks and lanes</a><ol><li><a href="#device-templates">Device templates</a></li></ol></li><li><a href="#chords-and-the-arp">Chords and the arp</a></li><li><a href="#scenes-a-crossfader">SCENES: a crossfader</a></li><li><a href="#the-long-form-over-midi">The long form over MIDI</a></li><li><a href="#crow-just-friends-and-w">crow, Just Friends and W/</a><ol><li><a href="#crow-the-four-outputs">CROW: the four outputs</a></li><li><a href="#crow-in-the-two-inputs">CROW IN: the two inputs</a></li><li><a href="#crow-ii-just-friends-and-w">CROW II: Just Friends and W/</a></li><li><a href="#mods-onto-just-friends-and-w">Mods onto Just Friends and W/</a></li><li><a href="#tuner-tune-an-oscillator-and-auto-tune-an-output">TUNER: tune an oscillator, and AUTO-tune an output</a></li><li><a href="#crow-and-older-firmware">crow and older firmware</a></li></ol></li><li><a href="#projects-and-going-back">Projects and going back</a></li></ol>
+  <ol class="toc"><li><a href="#first-steps">First steps</a></li><li><a href="#what-changes-on-the-panel">What changes on the panel</a></li><li><a href="#fx-the-midi-effects-and-the-routing">FX: the MIDI effects and the routing</a></li><li><a href="#midi-setup-devices-clock-and-thru">MIDI SETUP: devices, clock and thru</a></li><li><a href="#drum-tracks-and-lanes">Drum tracks and lanes</a><ol><li><a href="#device-templates">Device templates</a></li></ol></li><li><a href="#chords-and-the-arp">Chords and the arp</a></li><li><a href="#cells-a-growing-row">CELLS: a growing row</a></li><li><a href="#grow-a-plant-that-grows">GROW: a plant that grows</a></li><li><a href="#scenes-a-crossfader">SCENES: a crossfader</a></li><li><a href="#the-long-form-over-midi">The long form over MIDI</a><ol><li><a href="#genre-tools">Genre tools</a></li><li><a href="#stages-a-stepped-mod-source">STAGES: a stepped mod source</a></li><li><a href="#breath-a-mod-source-that-breathes">BREATH: a mod source that breathes</a></li></ol></li><li><a href="#crow-just-friends-and-w">crow, Just Friends and W/</a><ol><li><a href="#crow-the-four-outputs">CROW: the four outputs</a></li><li><a href="#crow-in-the-two-inputs">CROW IN: the two inputs</a></li><li><a href="#crow-ii-just-friends-and-w">CROW II: Just Friends and W/</a></li><li><a href="#mods-onto-just-friends-and-w">Mods onto Just Friends and W/</a></li><li><a href="#tuner-auto-tune-an-output">TUNER: AUTO-tune an output</a></li><li><a href="#crow-and-older-firmware">crow and older firmware</a></li></ol></li><li><a href="#projects-and-going-back">Projects and going back</a></li></ol>
 </nav>
 <main id="main" tabindex="-1">
 <p class="tag">TESSERA MIDI · FM-1 FIRMWARE FOR YOUR OTHER GEAR · BETA</p>
@@ -197,6 +197,8 @@ ENTRIES across 8 tracks, DROP, and the LFO's SLOPE.</li>
 W/ played over crow's ii bus.</li>
 <li><strong>More long form</strong>: scenes that follow the piece, fades as CCs, the dub FORMs, a set of projects played one after
 another, three mod sources that know where the piece is, and a dice for the whole form (below).</li>
+<li><strong>Genre tools</strong>: genre FORMs with their tempo and groove, 32- and 64-bar phrases, builds into a drop, a bass that
+plays around the kick and a KICK pump (below).</li>
 </ul>
 <p>Not in Tessera MIDI: the sounds (FM6, ORACLE, TRIO, PHYS, DRUM), the effects and sends, PRESETS' sound browser, the
 voice BUDGET, stems over USB, GENERATE, and SysEx sounds (DX7 voices and banks). The chapters about them in the
@@ -217,8 +219,9 @@ its own supply) can also plug straight into the FM-1 with a USB-C to USB-C cable
 an EP-40 and with a second FM-1 running another firmware as a USB MIDI device. A device powered by its USB port
 needs the powered hub. The picture under <a href="#midi-setup-devices-clock-and-thru">MIDI SETUP</a> shows how it all connects.</li>
 <li><strong>Give each track a channel.</strong> Hold <strong>HOME</strong> for the menu, open <strong>MIDI SETUP</strong> and turn SELECT to <strong>MIDI OUT</strong>:
-it lists all 8 tracks with their channel and device, a knob for each track. AUTO puts tracks 1 to 4 on channels 1
-to 4; set each track to its synth's channel (a drum machine is often on 10), or OFF.</li>
+it lists all 8 tracks with their channel and device, with a knob setting each track's channel. AUTO puts tracks
+1 to 8 on channels 1 to 8; set each track to its synth's channel, or OFF. A drum machine is often on 10, which
+AUTO doesn't reach, so set its track by hand.</li>
 <li><strong>Play.</strong> Pick a track with ALGORITHM, press PLAY, and give it a generator as on the standard build (SEQ &gt; GEN,
 MODE TURING). Its notes go out on its channel; MIDI SETUP &gt; <strong>MONITOR</strong> shows them going.</li>
 <li><strong>Clock.</strong> MIDI SETUP &gt; <strong>CLOCK</strong>, CLK on: your gear follows Tessera's tempo, START and STOP included.</li>
@@ -239,7 +242,7 @@ track 1 plays your oscillator. With Just Friends or W/ on crow's ii bus, MIDI SE
 <tbody>
 <tr>
 <td>A track's name</td>
-<td>Its MIDI channel (CH 3, or OFF) where the sound's name was; HOME shows what plays it (STEP, TURING ..) and POLY or MONO</td>
+<td>On HOME, its MIDI channel (CH 3, or OFF) where the sound's name was, and what plays it (STEP, TURING ..) and POLY or MONO. Other pages' headers show no channel: the page number sits at the right</td>
 </tr>
 <tr>
 <td>HOME's panel</td>
@@ -259,7 +262,7 @@ track 1 plays your oscillator. With Just Friends or W/ on crow's ii bus, MIDI SE
 </tr>
 <tr>
 <td><strong>FX</strong></td>
-<td>The MIDI effects and routing, nine pages (below)</td>
+<td>The MIDI effects and routing, ten pages (below)</td>
 </tr>
 <tr>
 <td><strong>MENU &gt; MIDI SETUP</strong></td>
@@ -276,6 +279,14 @@ track 1 plays your oscillator. With Just Friends or W/ on crow's ii bus, MIDI SE
 <tr>
 <td><strong>SAVE</strong></td>
 <td>PROJECT; hold SAVE to quick-save</td>
+</tr>
+<tr>
+<td>PROJECT, KNOB 2 <strong>BOOT</strong> past D: <strong>LAST</strong></td>
+<td>Power-on loads the project you last saved or loaded (an empty slot, or SLOT on the template: a new project, as OFF). A slot's own <strong>Boot</strong> on its sheet sets a fixed slot and turns LAST off. Older Tessera MIDI firmware boots that last slot as a fixed BOOT</td>
+</tr>
+<tr>
+<td>PROJECT, OCT+ on the project's own slot</td>
+<td><strong>Reload</strong> in place of Load: the project back as you last saved it, after live changes (they are lost). Stopped: at once; playing: on the next bar line, and it plays on from the top. Reload again before the line calls it off</td>
 </tr>
 <tr>
 <td><strong>MODS</strong></td>
@@ -371,12 +382,17 @@ PLAY while stopped. On STOP every note ends, then All Notes Off.</p>
 <tr>
 <td><strong>ROUTE</strong></td>
 <td>PORT, SPLIT LOW, HIGH, CH</td>
-<td>PORT sends the track to ALL devices or one; SPLIT sends a note range on its own channel. Hold OCT- for a velocity layer: notes that hard or harder on their own channel</td>
+<td>PORT sends the track to ALL devices or one; SPLIT sends a note range on its own channel. Hold OCT- for a velocity layer: notes that hard or harder on their own channel; VEL AT past 127 is GEN, the generator's second part there instead (TURING's changed notes, SERIES' half-speed line, MARKOV's leaps or, under LOCK, MARKOV's and MORPH's fresh notes, AWAKE's lifts, POLY's other rhythms, BOUNCE's other balls, FALL's bass leaves, ANSWER's echoes, CELLS' newborn cells, GROW's branches, EUCLID's hits off the beat, QUAD's changed cells, CONSTELLATION's FILL ARP and planet notes, CHORD's notes new to the chord: the kept ones stay on the track's channel)</td>
 </tr>
 <tr>
 <td><strong>PROGRAM</strong></td>
 <td>PROGRAM, BANK, SUB, DEVICE</td>
 <td>A Program Change, sent when the project loads and when you set it. Hold OCT- for one per FORM section (A, B, C). DEVICE: the gear on the track, one of your device templates (below)</td>
+</tr>
+<tr>
+<td><strong>PC SEQ</strong></td>
+<td>STEPS, EVERY, STEP, PROG</td>
+<td>A Program Change sequence: 2 to 8 programs in turn, the next one every EVERY notes the track plays (a chord counts once), from PLAY; each sent just before its note, after the BANK. STEP picks a step, PROG sets its program (AUTO: PROGRAM plus the step's place, so 10, 11, 12 ..). One synth that switches patches fast (Digitone, Rytm) sounds like several instruments taking turns. OFF by default. Older firmware opens the project without it</td>
 </tr>
 <tr>
 <td><strong>MODULAR</strong></td>
@@ -410,35 +426,51 @@ stops the question (kept with the device).</li>
 sets what comes in: the port, the drum channel, the routing and the clock.</li>
 <li><strong>CLOCK</strong>: NOTE (NOTES OUT: KEYS, ALL or OFF), CLK (CLOCK OUT: MIDI clock with START and STOP), TO (CLOCK TO: the
 clock to all devices or one) and CC (MIDI CC IN: ON lets CCs and NRPNs set parameters). Kept with the device.</li>
-<li><strong>AUDIO CLK</strong> (a test): clock pulses on the headphone jack while playing, for a Volca's or a Pocket Operator's SYNC
+<li><strong>AUDIO CLK</strong>: clock pulses on the headphone jack while playing, for a Volca's or a Pocket Operator's SYNC
 IN or a modular's clock input. KNOB 1 RATE: OFF, 1/4, PO (two a beat: Volca and Pocket Operator sync), 1/16 or 24
-(24 a beat), on the left channel. KNOB 2 RIGHT: RESET (a pulse on PLAY), CLOCK (as the left) or OFF. KNOB 3 WIDTH:
+(24 a beat), on the left channel. KNOB 2 RIGHT: RESET (a pulse on PLAY, not a gate held while
+playing: on a Pamela's, set the input to RESET, not RUN), CLOCK (as the left) or OFF. KNOB 3 WIDTH:
 1 to 20 ms. KNOB 4 INV: negative pulses. Turn the FM-1's volume all the way up; the output is made for headphones,
-so some inputs may not see the pulses. Not saved: OFF at each start. With crow, its CLOCK and RESET outputs are the
+so some inputs may not see the pulses (a modular's may need it boosted, by a VCA such as Veils). Kept on the FM-1, for
+every project. With crow, its CLOCK and RESET outputs are the
 surer way into a modular.</li>
 <li><strong>THRU</strong>: OFF, TRACK (notes come in through the track that hears them and go out on its channel) or RAW (as they
 came, to the other devices). FROM picks where from, PASS what passes (notes, CCs, bend, all), CH a new channel.</li>
 <li><strong>KEY TRNS</strong>: a keyboard transposes the playing tracks. Set IN to its channel: each note there plays nothing and
 moves every track but the drums by its distance from C4 (D4: up 2), until the next note; C4 puts them back. NOW
-shows the transpose and turns it by hand. IN is kept with the device; NOW starts at 0.</li>
+shows the transpose and turns it by hand. IN is kept with the device; NOW starts at 0. <strong>RUN</strong> (KNOB 3) <strong>HELD</strong>:
+those tracks play only while you hold a key on IN, as a keyboard-run sequencer; they keep their place in time
+while silent, so they come back on the beat, and letting go of the last key ends their notes. The drums play on.
+Saved with the project (older firmware plays the project as FREE).</li>
 <li><strong>MONITOR</strong>: the last six MIDI events in and out. <strong>LOOPBACK</strong>: cable MIDI out back into MIDI in and leave the page
 open to measure the timing.</li>
 <li><strong>The CC map</strong>: on MODS, pick a CC mod and hold OCT-: TYPE (CC, 14-bit CC, NRPN, BEND, PRESSURE), its number and
 channel. To learn one, hold OCT- and move a knob on your gear.</li>
 </ul>
 <h2 id="drum-tracks-and-lanes">Drum tracks and lanes</h2>
-<p>A drum track's 8 lanes (and any track running ATLAS) can each have their own NOTE, channel and NUDGE, CHANCE and
-COND, and their own LEN, DIV, EUCL (with ROT) and RATCH: SEQ &gt; <strong>LANE</strong> and <strong>LANE+</strong> (hold OCT- for COND and
-NUDGE); a black key picks the lane. Extra pads <strong>X1 to X4</strong> (white keys 1 to 4 on LANE) send a step's other notes,
+<p>A drum track's 8 lanes can each have their own NOTE, channel and NUDGE, CHANCE and COND, and their own LEN, DIV, EUCL
+(with ROT) and RATCH: SEQ &gt; <strong>LANE</strong> and <strong>LANE+</strong> (hold OCT- for COND and NUDGE); a black key picks the lane. A track
+running ATLAS has the lanes too: NOTE, channel and NUDGE for its parts, and <strong>EUCL on top of the groove</strong>: a lane with
+EUCL plays its Euclidean hits on ATLAS's steps (its own LEN, DIV, ROT, RATCH, CHANCE and COND; velocity varied by
+ATLAS's HUMAN, untouched by CHAOS, DROP and ENERGY), layered on ATLAS's parts, so a 5-in-16 rim or a 7-in-12 shaker runs
+steady against the moving groove. Pick a lane ATLAS doesn't play (CLAP, OPEN HAT, TOM, RIM or BELL, whichever its fourth
+part isn't) for a part of its own. Extra pads <strong>X1 to X4</strong> (white keys 1 to 4 on LANE) send a step's other notes,
 such as a crash recorded from MIDI IN, for gear with more than 8 pads. All at 0, the grid plays as before.</p>
 <h3 id="device-templates">Device templates</h3>
 <p>Like OXI One's instrument definitions, a <strong>device template</strong> tells Tessera MIDI about a piece of gear: its name, the
 names and numbers of up to 40 of its controls (CC, 14-bit CC or NRPN) and the notes and channels of its drum pads. The
 web editor sends up to 8 of them to the FM-1, which keeps them for every project (they are the device's, not a
-project's). Pick one on a track with FX &gt; PROGRAM, KNOB 4 <strong>DEVICE</strong>: on a drum track its pads go into the lanes'
+project's): use Tessera MIDI's own editor (the installer's Tessera MIDI choice links it), Projects tab, <strong>Device
+templates</strong>, which shows once Tessera MIDI is connected. Pick one on a track with FX &gt; PROGRAM, KNOB 4 <strong>DEVICE</strong>: on a drum track its pads go into the lanes'
 NOTE and CH (and X1 to X4's), so a Rytm or an EP-40 plays its own sounds at once; a pad the template leaves at 0 keeps
 the lane's. On MODS, a CC mod on that track shows the template's control by name (CUTOFF in place of CC 74), and
-OCT- + KNOB 3 steps through the template's controls, its CC, 14-bit CC or NRPN set at once. The project saves the
+OCT- + KNOB 3 steps through the template's controls, its CC, 14-bit CC or NRPN set at once. A HOME knob on one of its CCs shows the name too, on HOME and on EDIT &gt; HOME KNOBS (a 14-bit control's by its first CC,
+which the knob moves coarsely: the Digitone's FLTRFR on CC 23). A template can also say which of its controls is the
+gear's <strong>CUTOFF</strong>, <strong>RESO</strong>, <strong>LEVEL</strong>, effect <strong>SEND</strong>, <strong>ATTACK</strong> and <strong>DECAY</strong> (the editor's role column, guessed from
+the names; a JSON file can give a control a <code>&quot;role&quot;</code>), so features that reach for &quot;the filter&quot; of a track's gear find
+it. The editor's <strong>HOME</strong> column picks the four controls a track's HOME knobs take when you pick that DEVICE (K1 to K4;
+without a pick a knob takes CUTOFF, RESO, ATTACK and DECAY in turn): only knobs left at their default follow the
+template, so a knob you set on EDIT &gt; HOME KNOBS stays yours, and an NRPN control can't go on a knob. Firmware from before the roles reads these templates as empty: send them again after going back to it. The project saves the
 template's name; the notes are saved in the lanes, so the project plays the same on an FM-1 without the template,
 which then shows NONE.</p>
 <h2 id="chords-and-the-arp">Chords and the arp</h2>
@@ -446,7 +478,37 @@ which then shows NONE.</p>
 CHORD adds SPREAD and BASS. The CHORD generator's STEPS page takes a chord type and an inversion per step, and
 <strong>CHORDS</strong> (PROG USER) writes a progression a chord at a time. The arp has a <strong>FAST</strong> rate past 1/32 (10 to 60 notes a
 second), the modes SHUF, CONV, DIVG, THUMB and PINKY, octaves up to 8, <strong>ARP+</strong> (OCT MODE, RESTART, FROM another
-track's notes, LEN) and <strong>ARP SEQ</strong> (16 steps of offsets, rests, ratchets and accents).</p>
+track's notes, LEN) and <strong>ARP SEQ</strong> (16 steps of offsets, rests, ratchets and accents). ARP SEQ with OCT- held,
+KNOB 3, is <strong>INTERVAL</strong>: OCT, or OCT's repeats climb 1 to 11 semitones each in place of an octave (7: in fifths).
+Older firmware plays a project with an INTERVAL in octaves.</p>
+<h2 id="cells-a-growing-row">CELLS: a growing row</h2>
+<p>MODE <strong>CELLS</strong> (after Anemoia's TREE, by HijolGit) is a row of 16 cells, one a step. Each time round the row grows
+a new generation by a cellular rule: each cell lives or dies by itself and its two neighbours. A live cell plays; the
+more live cells around it (two either side), the higher and louder the note, over SPAN octaves of the scale. A row
+that dies out or stops changing is sown again. KNOB 1 <strong>RULE</strong> picks the rule (30, 45, 54, 60, 90, 105, 110, 150,
+184; 110 by default), KNOB 2 <strong>DENS</strong> how full a new row is sown (1 to 100 %), KNOB 3 <strong>SPAN</strong> 1 to 3 octaves. ROLL
+sows a new first row from the seed; PLAY starts from it again; MUTATE turns some cells over. The picture is a tree
+that grows a branch each generation. With ROUTE's VEL AT on <strong>GEN</strong>, the newborn cells (alive now, dead the
+generation before) go out on VEL CH: the steady part of the pattern on one sound, what changes on another.</p>
+<h2 id="grow-a-plant-that-grows">GROW: a plant that grows</h2>
+<p>MODE <strong>GROW</strong> (after jaseknighter's Flora for norns, an L-system sequencer) grows a plant by rewriting: each letter
+of its rules is replaced by the whole rule again, GEN times, and the result is read a step at a time. <strong>F</strong> plays the
+note, <strong>G</strong> rests; <strong>+</strong> and <strong>-</strong> move the note up and down; <strong>[</strong> keeps the note and <strong>]</strong> goes back to it, so a
+branch wanders off and the melody returns to where the branch left the trunk; <strong>|</strong> turns the plant round, so the
+moves after it go the other way; <strong>r</strong> and <strong>!</strong> nudge the note at random, the same nudges each time through. The
+notes wrap round three octaves of the scale. The phrase has the same shape inside itself at every size, and each
+extra GEN makes it several times longer before it comes round.</p>
+<p>KNOB 1 <strong>PLANT</strong> picks one of eight plants: WEED, BUSH, FERN and VINE branch, TWIG rests between its branches, STAR
+and KOCH wind with no branches, WILD wanders. KNOB 2 <strong>GEN</strong> is the number of rewrites (1 to 5). KNOB 3 <strong>ANGLE</strong> is
+how many degrees of the scale each turn moves (1 to 4). Notes in a branch are softer than the trunk's; set ROUTE's VEL
+AT to <strong>GEN</strong> and they go out on VEL CH, so the trunk and its branches can play two instruments. ROLL turns some of
+the plant's turns round from the seed (seed 0: the plant as written); MUTATE turns some round; PLAY starts from the
+beginning. The picture draws the plant as it grows, the part played so far brighter.</p>
+<p>Hold OCT+ on GEN for GROW's sheet: <strong>Age</strong> lets the plant grow as it plays. OFF by default; <strong>EVERY 1</strong>, <strong>2</strong>, <strong>4</strong> or
+<strong>8</strong>: after that many times through, it grows a generation, so a short motif becomes its own longer, branching phrase
+over the minutes. GEN shows where it started and where it has got to (2&gt;4). Past 5 it starts again as a seedling at
+GEN. PLAY, a new PLANT or GEN, or a new Age starts it from GEN again. Older Tessera MIDI test builds (tm23) do not open a
+project with a GROW track whose Age is on.</p>
 <h2 id="scenes-a-crossfader">SCENES: a crossfader</h2>
 <p><strong>GLO &gt; SCENES</strong>: KNOB 1 picks scene <strong>A</strong>, KNOB 2 scene <strong>B</strong> (1 to 8), KNOB 3 is <strong>XFADE</strong>. A scene holds every
 track's HOME knob values, MIXER LEVEL and PAN, and ENV CC's and LFO CC's BASE and DEPTH. XFADE moves each value in a
@@ -469,7 +531,11 @@ project sends nothing until XFADE moves.</p>
 </tr>
 <tr>
 <td>GLO &gt; ENTRIES, OCT+ held: <strong>FADE CC</strong></td>
-<td>How an entry's FADE reaches your gear. OFF: by note velocity. <strong>CC 7</strong>: the track's MIXER LEVEL, scaled by the fade, so held pads and drones fade too. <strong>CC 11</strong>: an expression CC, LEVEL left alone. With a CC the velocity stays as played</td>
+<td>How an entry's FADE reaches your gear. OFF: by note velocity. <strong>CC 7</strong>: the track's MIXER LEVEL, scaled by the fade, so held pads and drones fade too. <strong>CC 11</strong>: an expression CC, LEVEL left alone. <strong>CUTOFF</strong>: the track comes in by its filter opening and goes by it closing, the dub way: its DEVICE's CUTOFF control (the editor's role), else CC 74, opened up to its HOME knob's value when a HOME knob is on that CC (else all the way). Only tracks ENTRIES moves are sent it, so other tracks' filters stay where you left them. With a CC the velocity stays as played</td>
+</tr>
+<tr>
+<td>GLO &gt; ENTRIES, OCT+ held: <strong>Relate T1</strong> to <strong>T8</strong></td>
+<td>Call and response at the arrangement level, each track's (the selected bank's four on the sheet). <strong>SWAP T3</strong>: the track plays while T3 is out (left out by ENTRIES, muted by hand or with nothing to play) and leaves when T3 comes back: a lead that answers the bass, a second drum part that fills when the first drops. <strong>WITH T3</strong>: in and out together with T3 (two tracks that belong together). A related track follows on the phrase line where its track changes, the reply on the line the call ends; ENTRIES' rules leave it alone, and it works with ENTRIES at 0 too (then only the hand's mutes move things). ANCHOR, a track brought in by hand, and the grid's IN, OUT and FADE cells win over it. OFF by default. Older Tessera MIDI firmware ignores it</td>
 </tr>
 <tr>
 <td>GLO &gt; CHAIN, OCT+ held: <strong>Dub form</strong></td>
@@ -497,6 +563,152 @@ project sends nothing until XFADE moves.</p>
 <p><strong>Try this:</strong> store a sparse scene in A and a full one in B, set CHAIN's FORM to ABAC and SCENES FOLLOW to 2 BAR,
 then roll the form on PIECE and let it play.</p>
 </blockquote>
+<h3 id="genre-tools">Genre tools</h3>
+<p>For the dance genres and hip-hop, on top of the long form above. Each is off until you set it.</p>
+<table>
+<thead>
+<tr>
+<th>Where</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GLO &gt; CHAIN, KNOB 2: <strong>PHRASE 32, 64</strong></td>
+<td>Phrases of 32 or 64 bars, as techno, house and DnB count them. MOVES' bars (16 at most) play again every 16 bars. Older firmware and Tessera Synth play such a project in 16-bar phrases</td>
+</tr>
+<tr>
+<td>GLO &gt; CHAIN, OCT+ held: <strong>Form</strong></td>
+<td>After the five dub FORMs: <strong>TECHNO</strong>, <strong>HOUSE</strong>, <strong>DUB TECHNO</strong>, <strong>DNB</strong>, <strong>BREAKS</strong>, <strong>GARAGE</strong>, <strong>ELECTRO</strong> and <strong>HIP-HOP</strong>. OCT+ writes the CHAIN and ENTRIES as the dub FORMs do: A the groove, B the peak (the drop), C the break (TECHNO, HOUSE, DNB: ABCB in 32-bar phrases, the drums and bass out in C; HIP-HOP: a 16-bar verse and an 8-bar hook)</td>
+</tr>
+<tr>
+<td>.. <strong>Its feel</strong></td>
+<td>The FORM picked's tempo (shown), GROOVE, SWING, every ATLAS track's genre BANK, MOVES' STYLE and its BUILD: TECHNO 130 BPM, HOUSE 124 and swung, DNB 174, GARAGE 132 with a heavy shuffle, HIP-HOP 90 with DILLA, the dub FORMs 72 to 80 with SKANK. Red: it overwrites them. Pick the FORM, then the feel, or only one of them</td>
+</tr>
+<tr>
+<td>.. <strong>Build into</strong>, <strong>Build bars</strong>, <strong>Build roll</strong>, <strong>Build cut</strong></td>
+<td><strong>BUILD</strong> into a section: over the last 1, 2, 4, 8 or 16 bars before the CHAIN moves into A, B or C (or NEW: any new letter), the ROLL track's hits roll x2, then x4, then x8; the mod source <strong>BUILD</strong> rises from 0 to 1 (onto a filter CC, a LEVEL, ENERGY ..); on the build's last bar CUT takes out the kicks (the drum and ATLAS tracks'), the BASS tracks, or both. Everything comes back on the one. Needs the CHAIN's FORM on</td>
+</tr>
+<tr>
+<td>TWEAK, OCT- held, KNOB 3: FOLLOW RHYTHM <strong>NOKICK</strong>, <strong>AFTER</strong></td>
+<td>Following an ATLAS track: NOKICK plays the track's own hits but never on a kick (a house bass between the kicks); AFTER plays only the step after each kick (a rolling techno bass). Older firmware plays them as OWN</td>
+</tr>
+<tr>
+<td>MODS source <strong>KICK</strong></td>
+<td>1 on each ATLAS kick (any track's, unmuted), falling to 0 over an eighth note. Onto CC 7 or a filter CC with a negative AMOUNT: the sidechain pump, on gear with no sidechain input. Comes last in the list, with BUILD</td>
+</tr>
+<tr>
+<td>MODS source <strong>HITS</strong> (each track's, after its IN and LFOs)</td>
+<td>KICK's pump from any track: 1 on each of that track's notes (unmuted), falling to 0 over an eighth note. T2 HITS onto a pad's CC 7 with a negative AMOUNT ducks the pad on the snare; a CHORD stab's track pumps the bass. Older Tessera MIDI firmware drops a mod from it</td>
+</tr>
+<tr>
+<td>MODS source <strong>BUSY</strong> (each track's, after its HITS)</td>
+<td>How busy that track has been: how many of the last bar's sixteenths it played (all 16 = full), eased bar to bar (half the way a bar; halving each silent bar). T1 BUSY onto T4's filter CC with a negative AMOUNT: the pad darkens as the drums fill up. Stopped: 0. Older Tessera MIDI firmware drops a mod from it</td>
+</tr>
+<tr>
+<td>GEN, OCT+ held (the generator's sheet): <strong>Make room</strong>, <strong>Fill gaps</strong>, <strong>Keep out</strong>, each OFF or a track</td>
+<td>Tracks that leave each other space, any generator but ATLAS. <strong>Make room T1</strong>: this track thins out as T1 gets busy (up to three quarters of its notes dropped when T1 plays every sixteenth, the same drops on replay) and fills back in as T1 goes quiet: a lead that steps back when the drums fill. <strong>Fill gaps T1</strong>: it plays only on the sixteenths T1 rests (this bar's when T1 is a lower track, else T1's bar before): hats around the bass, a counter-melody in the lead's gaps. <strong>Keep out T1</strong> (not CHORD): a note a unison or a second from one T1 is holding moves a third or so, in the scale, to the first clear one: a pad and a lead that don't mud each other. A muted track counts as resting. Older Tessera MIDI firmware ignores them</td>
+</tr>
+</tbody>
+</table>
+<p>Hat rolls, GROOVE SHUF16, 2STEP and JUNGLE with its amount, CHORD HIT STAB and the MIDI ECHO's CC and LOUD are in
+Cosmati only (they left Tessera MIDI to make room). A Cosmati project that uses them opens here without them:
+GROOVE OFF in their place, STAB as OFFBEAT; saving it here drops them.</p>
+<p>New in the save: a project with any of these keeps them in a part older firmware skips (TSP_GENRE), and a mod from KICK or
+BUILD is kept apart from Tessera Synth, which plays without it. Older Tessera MIDI and Cosmati betas that don't know KICK
+or BUILD may not open a project with such a mod.</p>
+<blockquote>
+<p><strong>Try this:</strong> four tracks: ATLAS drums, a TURING bass FOLLOWing T1 with RHYTHM NOKICK, a CHORD stab, a lead. On
+CHAIN's sheet pick TECHNO, OCT+, then Its feel, OCT+. Set Build roll to the drums' track and give the lead's filter
+CC a mod from BUILD. Press PLAY.</p>
+<p><strong>Dub techno:</strong> a CHORD track on HIT OFFBEAT, its MIDI ECHO at 4 repeats of a dotted 1/8 with FADE 25, and an LFO CC
+slowly on the synth's cutoff. An ATLAS track on the TECHNO bank. Pick DUB TECHNO on CHAIN's sheet.</p>
+</blockquote>
+<h3 id="stages-a-stepped-mod-source">STAGES: a stepped mod source</h3>
+<p><strong>MOD &gt; STAGES</strong> (after ORGANIC) is one stepped voltage for the whole project, like a 5-step sequencer on a modular:
+KNOB 1 sets how many stages play (OFF, 3 to 8), KNOB 2 <strong>EVERY</strong> how long each lasts (1/16, 1/8, 1/4, 1/2, 1, 2 or 4
+bars, counted from PLAY), KNOB 3 the stage shown and KNOB 4 its <strong>VALUE</strong>, 0 to 127. Turn VALUE below 0 for <strong>SKIP</strong>:
+that stage is passed over, so the loop gets shorter. Pick the source <strong>STAGES</strong> in MODS and send it anywhere: a filter
+CC that steps every bar, a TRANSPOSE that walks through a 4-bar progression, a LEVEL. Stopped, it holds the first stage.</p>
+<p>New in the save: older firmware skips a project's STAGES (TSP_STAGES) and plays it without it. Tessera Synth plays a
+project with a STAGES mod without that mod. Older Tessera MIDI and Cosmati betas may not open a project that has one.</p>
+<h3 id="breath-a-mod-source-that-breathes">BREATH: a mod source that breathes</h3>
+<p><strong>MOD &gt; BREATH</strong> (after STAGES) is a slow rise and fall for the whole project, for a pad, a drone or a dub-techno
+chord bed that should ebb and flow rather than wobble like an LFO. KNOB 1 <strong>LEN</strong>: how long one breath lasts (OFF, 4, 8,
+16, 32 or 64 bars, from PLAY). Each breath is a little longer or shorter than that (up to a quarter either way) and
+peaks a little higher or lower, so no two are alike, but the piece breathes the same way each time you play it (the
+breaths come from track 1's SEED). KNOB 2 <strong>IN</strong>: how much of a breath is spent rising (20 to 50 %; it falls more
+slowly over the rest). KNOB 3 <strong>HOLD</strong>: how often a breath holds at the top for a quarter of LEN before it falls.
+KNOB 4 <strong>DEPTH</strong>: FIXED; ENERGY, so it breathes deeper as the piece builds; or PIECE, quiet at the PIECE's start and end
+and deepest in the middle. Pick the source <strong>BREATH</strong> in MODS and send it to a track's level (CC 7) and, at less depth,
+its filter: the screen draws the breath playing and where it has got to.</p>
+<p><strong>MAKE BED</strong> does that patching for you. Hold <strong>OCT+</strong> on MOD &gt; BREATH for its sheet:</p>
+<table>
+<thead>
+<tr>
+<th>Row</th>
+<th>Values</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Bed</strong></td>
+<td>OFF, T1..T8</td>
+<td>The track that breathes. Turning it onto a track writes the mods; OFF takes them out again</td>
+</tr>
+<tr>
+<td><strong>Amount</strong></td>
+<td>0..100 % (50)</td>
+<td>How deep</td>
+</tr>
+<tr>
+<td><strong>Style</strong></td>
+<td>AMBIENT, DUB</td>
+<td>Which mods (below)</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>The track's</th>
+<th>AMBIENT</th>
+<th>DUB</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LEVEL</td>
+<td>BREATH: from 100 − Amount % up to full</td>
+<td>KICK: full, ducked by half the Amount on each kick</td>
+</tr>
+<tr>
+<td>CUTOFF</td>
+<td>BREATH: half the Amount, around the middle</td>
+<td>BREATH: three quarters of the Amount, around the middle</td>
+</tr>
+<tr>
+<td>SEND</td>
+<td>BREATH: up to a quarter of the Amount</td>
+<td>BREATH: up to half the Amount</td>
+</tr>
+</tbody>
+</table>
+<p>The mods go to the track's gear: its DEVICE template's LEVEL, CUTOFF and SEND controls (as the editor's role column
+picks them; a CC, a 14-bit CC or an NRPN), or without a template CC 7 and CC 74, and no send. They are ordinary mods in
+free MODS slots, so you can change or delete them afterwards; turning Bed, Amount or Style again writes the bed's mods
+afresh rather than adding more, and leaves your own mods alone. If BREATH's LEN is OFF it is set to 16 bars. Each CC
+mod sets its CC while it runs, so the bed's level and cutoff replace the synth's own setting of them. Bed, Amount and
+Style aren't saved (the mods are): the sheet reads the bed back from the mods. Cosmati has BREATH but not MAKE BED.</p>
+<p>The sheet's last row, <strong>Refresh Tn</strong>, is the selected track's: OFF, or every 1, 2, 4, 8 or 16 BARS its held notes
+are struck again at the start of the bar, at the velocity of its last note. A sampled pad or chord that doesn't loop,
+or a patch that fades while the key is held, keeps going under a long CHORD hold or a tied step. Each note is struck
+again as its note-off then its note-on at once (a new note-on before the old note-off would be ended by that off on
+most synths). A bar where the track already played a note isn't struck again, and drum tracks and MICRO tracks are
+left alone. Saved with the project; older firmware and Cosmati play the notes held as before.</p>
+<p>New in the save: older firmware skips a project's BREATH (part 90) and plays it without it, and drops a mod from
+BREATH. Older Tessera MIDI and Cosmati betas may not open a project that has one.</p>
 <h2 id="crow-just-friends-and-w">crow, Just Friends and W/</h2>
 <blockquote>
 <p><strong>In short:</strong> plug a monome <strong>crow</strong> into the USB host and Tessera MIDI's tracks come out as control voltages:
@@ -705,7 +917,9 @@ again with the last.</li>
 nothing. Turn JF KIT off and they play again. W/ tracks are not affected.</li>
 <li>STOP and MIDI PANIC let every voice go.</li>
 <li>The track still sends its notes over MIDI on its channel too, and its CROW outputs still play: one track can
-play Just Friends, a MIDI synth and a crow output at once.</li>
+play Just Friends, a MIDI synth and a crow output at once.
+Setting TO from OFF onto JF or W/ says <strong>ALSO MIDI CH 5</strong> (the track's channel) as a reminder; set MIDI OUT's
+CH to OFF if nothing should play there.</li>
 <li>crow passes on at most about 16 ii messages at a time, so Tessera spaces them out: chords and fast lines on several
 tracks are fine, but a note can arrive a little late in a very dense moment.</li>
 </ul>
@@ -759,11 +973,12 @@ CROW 1.</p>
 <strong>JF RUN</strong>, and ENERGY's <strong>ARC</strong> at 50: the chords change colour as the piece swells and thins. More in the
 <a href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#tessera-midi-crow-just-friends-and-w">recipes</a>.</p>
 </blockquote>
-<h3 id="tuner-tune-an-oscillator-and-auto-tune-an-output">TUNER: tune an oscillator, and AUTO-tune an output</h3>
-<p><strong>TUNER</strong> (MIDI SETUP, after CROW II): patch an oscillator's output into crow's <strong>input 1</strong>. The page shows its note,
-how many cents off it is (a needle; a block in the middle when within 3 cents) and its Hz, at MENU's A4 and the
-project's TUNE. Input 1 is the tuner's only while the page is open; leave it and input 1 does what CROW IN says
-again. Opening TUNER takes crow over, as setting an output does (crow's own script stops).</p>
+<h3 id="tuner-auto-tune-an-output">TUNER: AUTO-tune an output</h3>
+<p><strong>TUNER</strong> (MIDI SETUP, after CROW II) tunes a crow PITCH output to the oscillator it plays. It is not a tuner you
+watch: it shows no note or needle (use your oscillator's or your rack's tuner for that). Patch the oscillator's
+output into crow's <strong>input 1</strong>; the page says <strong>SIGNAL ON IN 1</strong> once crow hears it. Input 1 listens only while the
+page is open; leave it and input 1 does what CROW IN says again. Opening TUNER takes crow over, as setting an output
+does (crow's own script stops).</p>
 <p><strong>AUTO</strong> tunes a PITCH output to the oscillator it plays:</p>
 <ol>
 <li>Patch crow's PITCH output (KNOB 1, <strong>OUT</strong>, picks it) to the oscillator's 1 V/oct input, and the oscillator's
@@ -779,6 +994,9 @@ tuning and with the new. About 8 seconds in all.</li>
 that the oscillator is not being modulated.</li>
 <li>TRIM and STRETCH can also be turned by hand (KNOBs 3 and 4) and are saved with the project. An older Tessera MIDI
 build plays the outputs untuned.</li>
+<li>While TUNER is open, outputs on LFO, ENV or MOD send a quarter as often, to leave crow time to listen.</li>
+<li><strong>CROW BUSY</strong>: crow fell behind (its event queue was full), so readings come late. Set outputs you don't need
+for now to OFF while you tune.</li>
 <li>crow 3 or later; crow can measure a frequency on input 1 only.</li>
 </ul>
 <h3 id="crow-and-older-firmware">crow and older firmware</h3>
@@ -802,6 +1020,7 @@ more than about 38 KB opens only in Tessera MIDI.</li>
 drum lanes, MIDI SETUP); its sound pages are hidden.</li>
 <li>A project with a mod onto Just Friends or W/ loses all its mods on a build without them: see
 <a href="#crow-and-older-firmware">crow and older firmware</a>.</li>
+<li>Older firmware plays a CELLS or GROW track as TURING; saved there, it stays TURING.</li>
 <li>Older firmware opens a project that uses the long-form settings above and plays without them: END NEXT plays as
 LOOP, and a mod from SECTION, PHRASE or PIECE shows its source as off.</li>
 </ul>
