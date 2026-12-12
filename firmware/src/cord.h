@@ -244,11 +244,13 @@ enum {
 #if TESS_HITS
     CS_HITS = 52,                 /* (the 8-track builds) a track's, 0..1: 1 on each of its notes (not muted), falling to 0
                                    * over an eighth, as KICK: a pump from any track (cord.c cord_pump) */
+    CS_BUSY = 53,                 /* (the 8-track builds) a track's, 0..1: how many of the last bar's sixteenths it played
+                                   * (16: 1), eased bar to bar (tessera.c tessera_busy) */
 #endif
     CS_N
 };
 #if TESS_HITS
-#define CS_TRK_LATE(s) ((s) == CS_HITS)                 /* (a track's source numbered after the project's) */
+#define CS_TRK_LATE(s) ((s) == CS_HITS || (s) == CS_BUSY)   /* (a track's sources numbered after the project's) */
 #else
 #define CS_TRK_LATE(s) 0
 #endif

@@ -380,6 +380,7 @@ void tessera_stop_all(void)
         tessera.kick_at = 0xFFFFFFFFu;                        /* (KICK: none since PLAY) */
 #if TESS_BREATH
         tessera.hit_at[i] = 0xFFFFFFFFu;                      /* (HITS: none since PLAY) */
+        tessera.rel_now[i] = tessera.rel_last[i] = 0, tessera.rel_bar[i] = (uint16_t)bar_n, tessera.busy[i] = 0;
 #endif
 #endif
         memset(tessera.f_hist[i], 0, sizeof tessera.f_hist[i]);
@@ -1394,11 +1395,38 @@ static void tess_lead_note(uint32_t tr, int32_t n)
  * (the tracks step in index order: a lower source's note is this step's, a higher one's the step before) */
 #if TESS_BREATH
 static uint32_t tess_beat_units(void);
+/* each track's played sixteenths (BUSY; Make room, Fill gaps): tessera.rel_now this bar's, rel_last the bar before's,
+ * a bit a sixteenth (a bar's first at bit 0); busy: rel_last's count (16: 32767) eased, half the way a bar, halved a
+ * bar it was silent. Brought up to date (tess_rel_roll) as a hit or a reader comes; PLAY clears them */
+static uint32_t tess_rel_pos(void)
+{
+    return (beat_n * 4u + beat_pos % MIDI_BEAT_UNITS * 4u / MIDI_BEAT_UNITS) & 31u;
+}
+static void tess_rel_roll(uint32_t tr)
+{
+    uint32_t gap = (uint16_t)(bar_n - tessera.rel_bar[tr]), m, n = 0;
+    if (!gap) return;
+    m = tessera.rel_last[tr] = gap == 1u ? tessera.rel_now[tr] : 0u;
+    tessera.rel_now[tr] = 0;
+    tessera.rel_bar[tr] = (uint16_t)bar_n;
+    for (; m; m &= m - 1u) n++;                       /* (its sixteenths: no popcount in the libgcc) */
+    tessera.busy[tr] = (uint16_t)((tessera.busy[tr] + (n >= 16u ? 32767u : n * 2048u)) / 2u);
+    if (gap > 1u) tessera.busy[tr] = (uint16_t)(tessera.busy[tr] >> (gap > 15u ? 15u : gap - 1u));
+}
+uint32_t tessera_busy(uint32_t tr)
+{
+    tess_rel_roll(tr);
+    return tessera.busy[tr];
+}
 #endif
 void tessera_hold_hit(uint32_t tr)
 {
 #if TESS_BREATH
-    if (!trk[tr % NTRK].p[P_MUTE]) tessera.hit_at[tr % TESSERA_TRACKS] = tess_beat_units();   /* (HITS: cord.c) */
+    if (!trk[tr % NTRK].p[P_MUTE]) {                  /* (HITS: cord.c; BUSY, and the sixteenths) */
+        tessera.hit_at[tr % TESSERA_TRACKS] = tess_beat_units();
+        tess_rel_roll(tr % TESSERA_TRACKS);
+        tessera.rel_now[tr % TESSERA_TRACKS] |= 1u << tess_rel_pos();
+    }
 #endif
     cord_clock_hit(tr);                                     /* (a CLOCK cord from its GATE: a hit is a step) */
     cord_hold_note(tr);                                     /* (HOLD mods clocked by its notes) */
