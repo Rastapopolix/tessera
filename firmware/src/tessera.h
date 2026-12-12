@@ -676,6 +676,12 @@ typedef struct {
      * with it). A related track is the relation's, not ENTRIES' rules' */
     uint8_t          et_rel[TESSERA_TRACKS];
 #endif
+#if TESS_BREATH
+    /* a generator's GEN sheet (tessera.c tess_rel_keep, tess_keep_out; TSP_TRREL), each 0 OFF or 1..8 the track T1..T8:
+     * Make room, the track thins as that one gets busy; Fill gaps, it plays only where that one rests; Keep out, its
+     * notes kept off a unison or a second with that one's */
+    uint8_t          rl_room[TESSERA_TRACKS], rl_gaps[TESSERA_TRACKS], rl_avoid[TESSERA_TRACKS];
+#endif
 } tessera_state_t;
 enum { TESS_IN_LR, TESS_IN_L, TESS_IN_R, TESS_IN_SRCS };
 _Static_assert(__builtin_offsetof(tessera_state_t, ch_sdir) == __builtin_offsetof(tessera_state_t, ch_strum) + TESSERA_TRACKS,

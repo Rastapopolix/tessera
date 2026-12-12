@@ -225,7 +225,7 @@ qmap() {
         firmware/src/gen*.[ch] | firmware/src/tessera.[ch] | firmware/src/pat_gen.c | firmware/src/answer.c | \
             firmware/src/organic.c | firmware/src/vary.c | firmware/src/page_random.c) QSEL="$QSEL $G_GEN" ;;
         firmware/src/form_chain.c) QSEL="$QSEL chain_test chain_test_pc entries_test planner_test" ;;
-        firmware/src/entries.c | firmware/src/energy.c | firmware/src/planner.c) QSEL="$QSEL entries_test planner_test generate_test tm_longform_test tm_formroll_test tm_longform_cosmati tm_formroll_cosmati tm_eparts_test tm_ethrow_test tm_ebars_test tm_genre_test" ;;
+        firmware/src/entries.c | firmware/src/energy.c | firmware/src/planner.c) QSEL="$QSEL entries_test planner_test generate_test tm_longform_test tm_formroll_test tm_longform_cosmati tm_formroll_cosmati tm_eparts_test tm_ethrow_test tm_ebars_test tm_genre_test tm_relate_test" ;;
         firmware/src/scene.c) QSEL="$QSEL tm_scenes_test tm_longform_test tm_longform_cosmati" ;;
         firmware/src/generate.c | tests/generate_test.c) QSEL="$QSEL generate_test" ;;
         firmware/src/storage*.c | firmware/src/project*.c | firmware/src/settings_persist.c | firmware/src/fm6_store.c | \
@@ -884,6 +884,10 @@ if core && [ $TABLES = 1 ]; then
         tm_breath_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Relational tracks (Tessera MIDI): Make room, Fill gaps, Keep out from another track; the GEN sheet; saved" \
+        tm_relate_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Tessera MIDI's CHANGE ON: a pattern waiting starts at the loop's end, on the bar or on the phrase; saved" \
         tm_patq_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
@@ -932,6 +936,8 @@ if core && [ $TABLES = 1 ]; then
         tm_genre_cosmati:tm_genre_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Cosmati's BREATH (the plugin's build): the same source, page and save" \
         tm_breath_cosmati:tm_breath_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's relational tracks (the plugin's build): Make room, Fill gaps, Keep out" \
+        tm_relate_cosmati:tm_relate_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Cosmati's ROLL (the plugin's build): GLO + F5 / G5 repeat the selected track's last step" \
         tm_roll_cosmati:tm_roll_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Tessera MIDI's project video (tools/project_video.py): a .tsp loaded as SLOT A, played, its frames and form log" \

@@ -405,7 +405,8 @@ static const sheet_row_t SHEET_MODS[] = {{"Clear mod", 0, 0, cu_clear, SR_RED}, 
 /* a page's settings past its eight knobs (the key grammar's rule 3, M3) as a sheet's rows: row k is setting sr.pid[k] of
  * track sr.tr[k], its value as its card says it (params.c param_format), KNOB 2 a step a detent (a percent: as turned),
  * OCT+ a step on (ON / OFF: round) */
-#define SR_N 12u                                        /* (MIDI OUT's: SOUND, DRUM MAP, SECTION PC of four tracks) */
+#define SR_N (12u + 4u * TESS_BREATH)                   /* (MIDI OUT's: SOUND, DRUM MAP, SECTION PC of four tracks; +4,
+                                                         * a generator's GEN with Make room, Fill gaps, Keep out) */
 static struct {
     uint16_t pid[SR_N];
     uint8_t tr[SR_N], n;
@@ -432,10 +433,13 @@ static void sr_tracks(const char *lb, uint32_t x)        /* "Sound T1" .. "Sound
 #if TESS_GENRE
 /* the genre tools' sheet rows that are no parameter (no ids left): GROOVE's AMOUNT (TEMPO), HAT ROLLS (an ATLAS track's
  * GEN), the MIDI ECHO's CC, its value, its change a repeat and LOUD (ECHO); saved in TSP_GENRE2 */
-enum { SR_GAMT = 0xFF00u, SR_HROLL, SR_ECC, SR_EOPEN, SR_ESTEP, SR_ELOUD, SR_GWAGE, SR_BED, SR_BAMT, SR_BSTY, SR_REFR, SR_EREL };   /* (SR_GWAGE: GROW's AGE, in its
+enum { SR_GAMT = 0xFF00u, SR_HROLL, SR_ECC, SR_EOPEN, SR_ESTEP, SR_ELOUD, SR_GWAGE, SR_BED, SR_BAMT, SR_BSTY, SR_REFR, SR_EREL, SR_RROOM, SR_RGAPS, SR_RAVOID };   /* (SR_GWAGE: GROW's AGE, in its
                                                          * record's bytes: tessera.c tess_put_cells) */
 #if TESS_GENRE2
 static const char *const SR_HR_N[TESS_HR_LEVELS] = {"OFF", "SOME", "MORE", "LOTS"};
+#endif
+#if TESS_BREATH
+#define SR_RL(k) (sr.pid[k] == SR_RROOM ? tessera.rl_room : sr.pid[k] == SR_RGAPS ? tessera.rl_gaps : tessera.rl_avoid)
 #endif
 static int sr_x_v(char *b, uint32_t k)                  /* 1: row k is one of them, b its value */
 {
@@ -478,6 +482,14 @@ static int sr_x_v(char *b, uint32_t k)                  /* 1: row k is one of th
         if (!r || r >= TESS_ER_N) { str_cpy(b, "OFF", 12); return 1; }
         str_cpy(b, r <= TESSERA_TRACKS ? "SWAP T1" : "WITH T1", 12);
         b[6] = (char)('1' + (r - 1u) % TESSERA_TRACKS);
+        return 1;
+    }
+#endif
+#if TESS_BREATH
+    case SR_RROOM: case SR_RGAPS: case SR_RAVOID: {     /* OFF, or "T3" (tessera.c tess_rel_keep, tess_keep_out) */
+        uint32_t r = SR_RL(k)[tr];
+        if (!r || r > TESSERA_TRACKS) { str_cpy(b, "OFF", 12); return 1; }
+        b[0] = 'T', b[1] = (char)('0' + r), b[2] = 0;
         return 1;
     }
 #endif
@@ -539,6 +551,16 @@ static int sr_x_turn(uint32_t k, int32_t s)            /* 1: row k is one of the
         if (r && (uint32_t)(r - 1) % TESSERA_TRACKS == tr) r = clamp(r + d, 0, (int32_t)TESS_ER_N - 1);
         if (r && (uint32_t)(r - 1) % TESSERA_TRACKS == tr) r -= d;   /* (at an end: back) */
         tessera.et_rel[tr] = (uint8_t)r;
+        return 1;
+    }
+#endif
+#if TESS_BREATH
+    case SR_RROOM: case SR_RGAPS: case SR_RAVOID: {     /* (the track's own number passed over) */
+        uint8_t *a = &SR_RL(k)[tr];
+        int32_t r = clamp((int32_t)*a + d, 0, (int32_t)TESSERA_TRACKS);
+        if (r == (int32_t)tr + 1) r = clamp(r + d, 0, (int32_t)TESSERA_TRACKS);
+        if (r == (int32_t)tr + 1) r -= d;               /* (at an end: back) */
+        *a = (uint8_t)r;
         return 1;
     }
 #endif
@@ -671,6 +693,13 @@ static uint32_t gen_sheet_rows(void)
                                                                               * tessera.c's tick: tess_fit_*) */
         if (drum_track(&trk[tr])) sr_add("Drum lane", PID_TESS(TX_GN_LANE), tr);
         sr_add("Note range", PID_TESS(TX_GN_RANGE), tr);
+    }
+#endif
+#if TESS_BREATH
+    if (m != TESS_ENG_OFF && m != TESS_ENG_GRIDS) {     /* (any generator but ATLAS: what it leaves to another track) */
+        sr_add("Make room", SR_RROOM, tr);
+        sr_add("Fill gaps", SR_RGAPS, tr);
+        if (m != TESS_ENG_CHORD) sr_add("Keep out", SR_RAVOID, tr);
     }
 #endif
     return sr.n;

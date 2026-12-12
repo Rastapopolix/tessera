@@ -169,6 +169,10 @@ enum { TSP_META = 1, TSP_TRACKS, TSP_STEPS, TSP_TIMING, TSP_SONG, TSP_MOTION, TS
        TSP_EREL = 92,                                 /* ENTRIES' RELATE, each track's (tessera.et_rel; only when one is
                                                        * set). Older firmware skips it: the tracks ENTRIES' rules' */
 #endif
+#if TESS_BREATH
+       TSP_TRREL = 93,                                /* a track's Make room, Fill gaps, Keep out (tessera.rl_*: 3 x 8
+                                                       * bytes; only when one is set). Older firmware skips it */
+#endif
        TSP_PARTS };   /* (TSP_SUB: each track's SHAPE; none: EVEN;
                                               * TSP_MIDI: each track's MIDI OUT channel; none: AUTO; TSP_KEY: KEY LINK; none: OWN;
                                               * TSP_SEED: each track's SOURCE, then each one's KEEP; none: OFF, FREE;
@@ -273,23 +277,23 @@ _Static_assert(TSP_ORACLE == 21 && TSP_ENERGY == 22 && TSP_DEV == 23 && TSP_TRAN
                TSP_SECPC == 48 && TSP_CHMOVE == 49,
                "the parts' numbers are stored: never renumbered");
 #if GEN_CS_PLANET
-_Static_assert(TSP_CSPLN == 82 && TSP_PARTS == (TESS_GENRE ? 93 : TESS_INPUT ? 89 : TESS_ARP_X ? 88 : TESS_KIT_FROM ? 85 : 83 + TESSERA_MIDI_ONLY) && TESSERA_TRACKS <= 8u, "the parts' numbers are stored: never renumbered (the highest last)");
+_Static_assert(TSP_CSPLN == 82 && TSP_PARTS == (TESS_GENRE ? 93 + TESS_BREATH : TESS_INPUT ? 89 : TESS_ARP_X ? 88 : TESS_KIT_FROM ? 85 : 83 + TESSERA_MIDI_ONLY) && TESSERA_TRACKS <= 8u, "the parts' numbers are stored: never renumbered (the highest last)");
 #define TSP_CSPLN_LEN 8u                                /* (8 tracks' in every build: the plugin's and the Daisy's cross-load) */
 #endif
 #if TESS_INPUT
-_Static_assert(TSP_INPUT == 88 && TSP_PARTS == (TESS_GENRE ? 93 : 89) && TESSERA_TRACKS <= 8u, "the parts' numbers are stored: never renumbered (the highest last)");
+_Static_assert(TSP_INPUT == 88 && TSP_PARTS == (TESS_GENRE ? 93 + TESS_BREATH : 89) && TESSERA_TRACKS <= 8u, "the parts' numbers are stored: never renumbered (the highest last)");
 #define TSP_INPUT_LEN 16u                               /* (8 tracks' in every build: the plugin's and the Daisy's cross-load) */
 #endif
 #if TESS_STAGES
-_Static_assert(TSP_STAGES == 86 && TSP_PARTS == (TESS_GENRE ? 93 : TESS_INPUT ? 89 : 88) && TESS_ARP_X && TESS_STG_N == 8u, "the parts' numbers are stored: never renumbered (the highest last)");
+_Static_assert(TSP_STAGES == 86 && TSP_PARTS == (TESS_GENRE ? 93 + TESS_BREATH : TESS_INPUT ? 89 : 88) && TESS_ARP_X && TESS_STG_N == 8u, "the parts' numbers are stored: never renumbered (the highest last)");
 #define TSP_STAGES_LEN (2u + TESS_STG_N)
 #endif
 #if TESS_GENRE
 _Static_assert(TSP_GENRE == 85 && TESSERA_TRACKS == 8u, "the parts' numbers are stored: never renumbered (the highest last)");
 #define TSP_GENRE_LEN (5u + 8u)
-_Static_assert(TSP_GENRE2 == 89 && TSP_PARTS == 93, "the parts' numbers are stored: never renumbered");
+_Static_assert(TSP_GENRE2 == 89 && TSP_PARTS == 93 + TESS_BREATH, "the parts' numbers are stored: never renumbered");
 #if TESS_BREATH
-_Static_assert(TSP_BREATH == 90 && TSP_REFRESH == 91 && TSP_PARTS == 93, "the parts' numbers are stored: never renumbered (the highest last)");
+_Static_assert(TSP_BREATH == 90 && TSP_REFRESH == 91 && TSP_PARTS == 93 + TESS_BREATH, "the parts' numbers are stored: never renumbered (the highest last)");
 #define TSP_BREATH_LEN 4u
 #endif
 _Static_assert(TSP_EREL == 92 && TESS_ET_REL, "the parts' numbers are stored: never renumbered (the highest last)");
@@ -300,7 +304,7 @@ _Static_assert(TSP_KFROM == 84 && !TESSERA_MIDI_ONLY && TESSERA_TRACKS <= 8u, "t
 #define TSP_KFROM_LEN 8u                                /* (8 tracks' in every build: the plugin's and the Daisy's cross-load) */
 #endif
 #if TESS_ARP_X
-_Static_assert(TSP_ARPIV == 87 && TSP_PARTS == (TESS_GENRE ? 93 : TESS_INPUT ? 89 : 88) && TESSERA_TRACKS <= 8u, "the parts' numbers are stored: never renumbered (the highest last)");
+_Static_assert(TSP_ARPIV == 87 && TSP_PARTS == (TESS_GENRE ? 93 + TESS_BREATH : TESS_INPUT ? 89 : 88) && TESSERA_TRACKS <= 8u, "the parts' numbers are stored: never renumbered (the highest last)");
 #define TSP_ARPIV_LEN 8u                                /* (8 tracks' in every build: the plugin's and the Daisy's cross-load) */
 #endif
 #if TESS_CH_QUAL
@@ -316,7 +320,7 @@ _Static_assert(TSP_EPART == 75 && sizeof tessera.et_parts == 3u * TESSERA_TRACKS
                "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_DUBX == 76, "the parts' numbers are stored: never renumbered");
 #if TESS_CH_RHY
-_Static_assert(TSP_CHRD == 79 && TSP_PARTS == (TESS_GENRE ? 93 : TESS_INPUT ? 89 : TESS_ARP_X ? 88 : TESS_KIT_FROM ? 85 : GEN_CS_PLANET ? 83 + TESSERA_MIDI_ONLY : 80), "the parts' numbers are stored: never renumbered (the highest last)");
+_Static_assert(TSP_CHRD == 79 && TSP_PARTS == (TESS_GENRE ? 93 + TESS_BREATH : TESS_INPUT ? 89 : TESS_ARP_X ? 88 : TESS_KIT_FROM ? 85 : GEN_CS_PLANET ? 83 + TESSERA_MIDI_ONLY : 80), "the parts' numbers are stored: never renumbered (the highest last)");
 #endif
 _Static_assert(TSP_EBARS == 77 && sizeof tessera.et_bars == 2u * 3u * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 #endif
@@ -348,7 +352,7 @@ _Static_assert(TESS_CH_NOTES, "Tessera MIDI's voices: CHORD's notes");
 _Static_assert(TSP_CROW == 66 && sizeof tessera.crow == 24u, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_CROWII == 80 && sizeof tessera.ii == 12u, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_CRTUNE == 81 && sizeof tessera.crt == 4u * TESS_CR_OUTS, "the parts' numbers are stored: never renumbered");
-_Static_assert(TSP_PCSEQ == 83 && TSP_PARTS == (TESS_GENRE ? 93 : TESS_INPUT ? 89 : TESS_ARP_X ? 88 : 84) && GEN_CS_PLANET, "the parts' numbers are stored: never renumbered (the highest last)");
+_Static_assert(TSP_PCSEQ == 83 && TSP_PARTS == (TESS_GENRE ? 93 + TESS_BREATH : TESS_INPUT ? 89 : TESS_ARP_X ? 88 : 84) && GEN_CS_PLANET, "the parts' numbers are stored: never renumbered (the highest last)");
 _Static_assert(sizeof tessera.pcs == (2u + TESS_PCS_N) * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_DXTRA == 67 && sizeof tessera.dx == 3u * TESS_DX_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
 _Static_assert(TSP_SCENE == 68 && sizeof tessera.sc == 4u * TESS_SC_N * TESSERA_TRACKS, "the parts' numbers are stored: never renumbered");
@@ -1391,6 +1395,18 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
             tsp_end(&w);
         }
 #endif
+#if TESS_BREATH
+        for (t = 0; t < TESSERA_TRACKS && !(tessera.rl_room[t] | tessera.rl_gaps[t] | tessera.rl_avoid[t]); t++) {}
+        if (t < TESSERA_TRACKS) {                       /* (Make room, Fill gaps, Keep out: only when one is set) */
+            tsp_begin(&w, TSP_TRREL, 1);
+            for (t = 0; t < 24u; t++) {
+                uint32_t k = t % 8u;
+                const uint8_t *a = t < 8u ? tessera.rl_room : t < 16u ? tessera.rl_gaps : tessera.rl_avoid;
+                tsp_byte(&w, k < TESSERA_TRACKS ? a[k] : 0u);
+            }
+            tsp_end(&w);
+        }
+#endif
 #if TESS_KIT_FROM
         for (t = 0; t < TESSERA_TRACKS; t++)           /* (KIT FROM: only when one track has one) */
             if (tessera.kit_from[t]) {
@@ -1627,6 +1643,9 @@ static const struct { uint8_t id, a, b; uint8_t at; uint16_t len; } TSP_PLAIN[] 
 #endif
 #if TESS_ET_REL
     {TSP_EREL, 255u, 255u, 0, 8u},                 /* (any byte: each clamped as read) */
+#endif
+#if TESS_BREATH
+    {TSP_TRREL, 255u, 255u, 0, 24u},               /* (any byte: each clamped as read) */
 #endif
     {TSP_GENRE, 255u, 2u, 5u, TSP_GENRE_LEN},   /* (BUILD's four and PHRASE clamped as read; FOLLOW 0..2) */   /* (T1..T8 at most; a track past this build's: OWN) */
 #endif
@@ -2414,6 +2433,16 @@ static void tsp_restore(const uint8_t *raw)
     {                                                   /* (RELATE; none saved: OFF) */
         const uint8_t *g = tsp_seen.at[TSP_EREL] ? raw + tsp_seen.at[TSP_EREL] : 0;
         for (uint32_t t = 0; t < TESSERA_TRACKS; t++) tessera.et_rel[t] = (uint8_t)(g && g[t] < TESS_ER_N ? g[t] : 0u);
+    }
+#endif
+#if TESS_BREATH
+    {                                                   /* (Make room, Fill gaps, Keep out; none saved: OFF) */
+        const uint8_t *g = tsp_seen.at[TSP_TRREL] ? raw + tsp_seen.at[TSP_TRREL] : 0;
+        for (uint32_t t = 0; t < TESSERA_TRACKS; t++) {
+            tessera.rl_room[t] = (uint8_t)(g && g[t] <= TESSERA_TRACKS ? g[t] : 0u);
+            tessera.rl_gaps[t] = (uint8_t)(g && g[8u + t] <= TESSERA_TRACKS ? g[8u + t] : 0u);
+            tessera.rl_avoid[t] = (uint8_t)(g && g[16u + t] <= TESSERA_TRACKS ? g[16u + t] : 0u);
+        }
     }
 #endif
 }

@@ -1418,6 +1418,46 @@ uint32_t tessera_busy(uint32_t tr)
     tess_rel_roll(tr);
     return tessera.busy[tr];
 }
+/* Make room and Fill gaps (tessera.rl_room, rl_gaps: OFF or the track + 1): whether track tr's hit plays. Fill gaps:
+ * not on a sixteenth that track plays (this bar's for a track before tr, already stepped; else the bar before's).
+ * Make room: dropped three quarters of that track's BUSY of the time, drawn from the SEED and the place (the
+ * generator's stream untouched: a piece replays the same) */
+static int tess_rel_keep(uint32_t tr)
+{
+    uint32_t x, pos = tess_rel_pos(), h;
+    if ((x = tessera.rl_gaps[tr]) && --x != tr && x < TESSERA_TRACKS) {
+        tess_rel_roll(x);
+        if ((x < tr ? tessera.rel_now[x] : tessera.rel_last[x]) >> pos & 1u) return 0;
+    }
+    if ((x = tessera.rl_room[tr]) && --x != tr && x < TESSERA_TRACKS) {
+        h = ((uint32_t)tessera.seed[tr] + 1u) * 0x9E3779B1u ^ (bar_n * 32u + pos) * 0x85EBCA6Bu;
+        h ^= h >> 15;
+        if ((h & 32767u) < tessera_busy(x) * 3u / 4u) return 0;
+    }
+    return 1;
+}
+/* Keep out (tessera.rl_avoid): a note a unison or a second (in any octave) from one that track holds (its step's
+ * notes, or one struck within the beat) moves to the first clear of a third or so up, down, a fourth up, down, a fifth
+ * (snapped to the scale); none clear: as it was */
+static int32_t tess_keep_out(const track_t *t, uint32_t tr, int32_t n)
+{
+    static const int8_t TRY[] = {0, 3, -3, 4, -4, 5, -5};
+    uint32_t x = tessera.rl_avoid[tr], i, k, hn = 0;
+    uint8_t h[5];
+    if (!x || --x == tr || x >= TESSERA_TRACKS || trk[x].p[P_MUTE]) return n;
+    for (i = 0; i < trk[x].seq_n && hn < 4u; i++) h[hn++] = trk[x].seq_notes[i];
+    if (tess_beat_units() - tessera.hit_at[x] < MIDI_BEAT_UNITS) h[hn++] = tessera.last_note[x];
+    for (k = 0; k < NELEM(TRY); k++) {
+        int32_t m = k ? tessera_snap_plain(t, n + TRY[k]) : n;
+        if (m < 0 || m > 127) continue;
+        for (i = 0; i < hn; i++) {
+            uint32_t d = (uint32_t)(m - (int32_t)h[i] + 120) % 12u;
+            if (d <= 2u || d >= 10u) break;
+        }
+        if (i == hn) return m;
+    }
+    return n;
+}
 #endif
 void tessera_hold_hit(uint32_t tr)
 {
@@ -2194,7 +2234,11 @@ static void tess_clock_step_body(track_t *t, uint32_t tr)
         }
 #endif
         tessera.cv[tr] = out.cv;
+#if TESS_BREATH
+        tess_chord_play(t, tr, tess_logic(tr, out.gate) && tess_cond(tr) && tess_rel_keep(tr) ? out.vel : 0u);
+#else
         tess_chord_play(t, tr, tess_logic(tr, out.gate) && tess_cond(tr) ? out.vel : 0u);
+#endif
         return;
     }
     uint8_t note = (uint8_t)tess_fit_range(tr, out.note), vel = out.vel;   /* (RANGE: before the key and the snap) */
@@ -2217,6 +2261,9 @@ static void tess_clock_step_body(track_t *t, uint32_t tr)
             vel = (uint8_t)(v < 1 ? 1 : v > 127 ? 127 : v);
         }
         if (should_trigger && !energy_hit(tr, &vel)) should_trigger = 0;   /* ENERGY: a rest, the sparse tide */
+#if TESS_BREATH
+        if (should_trigger && !tess_rel_keep(tr)) should_trigger = 0;      /* (Make room, Fill gaps) */
+#endif
     }
     if (tessera.mode[tr] == TESS_ENG_MARKOV)
         tessera.markov[tr].last_hit = (uint8_t)(should_trigger != 0);   /* after LOCK's replay: what really sounds */
@@ -2244,6 +2291,9 @@ static void tess_clock_step_body(track_t *t, uint32_t tr)
         if (final_note < 0) final_note = 0;
         if (final_note > 127) final_note = 127;
         if (tessera.pl_length) final_note = tess_resolve(t, tr, final_note);   /* (PIECE: the end resolves home) */
+#if TESS_BREATH
+        final_note = tess_keep_out(t, tr, final_note);     /* (Keep out: off the other track's notes) */
+#endif
         final_note = tess_fit_lane(t, tr, final_note);     /* (LANE: last, the drum whatever the pitch) */
 
         uint8_t more[2];                                   /* (the step's other notes, as played: Bounce's balls, */
