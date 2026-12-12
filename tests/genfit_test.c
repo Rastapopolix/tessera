@@ -99,6 +99,14 @@ int main(void)
     CHECK(nlog == nb && !memcmp(base, logn, nb * sizeof base[0]), "ORACLE, LANE CP: no effect on a melodic track");
     play(ENGI_ORACLE, 0, 0);
     CHECK(nlog == nb && !memcmp(base, logn, nb * sizeof base[0]), "RANGE OFF again: as before");
+    {   uint32_t m = tessera.mode[0];                   /* QUAD: its own Range; a RANGE set under another MODE left alone */
+        tessera.gn_range[0] = 1;
+        tessera.mode[0] = TESS_ENG_QUAD;
+        CHECK(tess_fit_range(0, 84) == 84u, "QUAD: RANGE 1 OCT (set under another MODE) not applied (its own Range)");
+        tessera.mode[0] = TESS_ENG_TURING;
+        CHECK(tess_fit_range(0, 84) < 48u, "  TURING: applied (into C2..B2)");
+        tessera.gn_range[0] = 0, tessera.mode[0] = (uint8_t)m;
+    }
 
     /* saved and read back; none: ALL, OFF */
     tessera.gn_lane[5] = 7, tessera.gn_range[5] = 3;

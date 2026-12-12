@@ -692,7 +692,7 @@ static uint32_t gen_sheet_rows(void)
     if (m != TESS_ENG_OFF && m != TESS_ENG_GRIDS && m != TESS_ENG_CHORD) {   /* (any generator whose notes go through
                                                                               * tessera.c's tick: tess_fit_*) */
         if (drum_track(&trk[tr])) sr_add("Drum lane", PID_TESS(TX_GN_LANE), tr);
-        sr_add("Note range", PID_TESS(TX_GN_RANGE), tr);
+        if (m != TESS_ENG_QUAD) sr_add("Note range", PID_TESS(TX_GN_RANGE), tr);   /* (QUAD: its own Range, above) */
     }
 #endif
 #if TESS_BREATH
