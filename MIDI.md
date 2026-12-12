@@ -278,6 +278,7 @@ For the dance genres and hip-hop, on top of the long form above. Each is off unt
 | TWEAK, OCT- held, KNOB 3: FOLLOW RHYTHM **NOKICK**, **AFTER** | Following an ATLAS track: NOKICK plays the track's own hits but never on a kick (a house bass between the kicks); AFTER plays only the step after each kick (a rolling techno bass). Older firmware plays them as OWN |
 | MODS source **KICK** | 1 on each ATLAS kick (any track's, unmuted), falling to 0 over an eighth note. Onto CC 7 or a filter CC with a negative AMOUNT: the sidechain pump, on gear with no sidechain input. Comes last in the list, with BUILD |
 | MODS source **HITS** (each track's, after its IN and LFOs) | KICK's pump from any track: 1 on each of that track's notes (unmuted), falling to 0 over an eighth note. T2 HITS onto a pad's CC 7 with a negative AMOUNT ducks the pad on the snare; a CHORD stab's track pumps the bass. Older Tessera MIDI firmware drops a mod from it |
+| MODS source **BUSY** (each track's, after its HITS) | How busy that track has been: how many of the last bar's sixteenths it played (all 16 = full), eased bar to bar (half the way a bar; halving each silent bar). T1 BUSY onto T4's filter CC with a negative AMOUNT: the pad darkens as the drums fill up. Stopped: 0. Older Tessera MIDI firmware drops a mod from it |
 
 Hat rolls, GROOVE SHUF16, 2STEP and JUNGLE with its amount, CHORD HIT STAB and the MIDI ECHO's CC and LOUD are in
 Cosmati only (they left Tessera MIDI to make room). A Cosmati project that uses them opens here without them:

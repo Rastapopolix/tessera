@@ -633,6 +633,9 @@ typedef struct {
 #if TESS_BREATH
     uint32_t         hit_at[TESSERA_TRACKS];     /* HITS (the mod source): when each track last played a note (not
                                                  * muted; tessera_hold_hit), 0xFFFFFFFF none since PLAY */
+    uint32_t         rel_now[TESSERA_TRACKS], rel_last[TESSERA_TRACKS];   /* each track's played sixteenths, a bit each:
+                                                 * this bar's, the bar before's (tessera.c tess_rel_roll) */
+    uint16_t         rel_bar[TESSERA_TRACKS], busy[TESSERA_TRACKS];   /* rel_now's bar; BUSY: rel_last's count eased */
 #endif
 #if TESS_GENRE2
     uint8_t          grv_amt;                    /* GROOVE's AMOUNT, % of the template (100: as it is) */
@@ -752,6 +755,9 @@ void tessera_evolve_knob(uint32_t k, int32_t s);
 void tessera_ev_layer_knob(uint32_t k, int32_t s);   /* OCT- held on a generator's EVOLVE: KNOB 3 PAT GEN, 4 GRAVITY */
 void tessera_tw_layer_knob(uint32_t k, int32_t s);   /* OCT- held on a generator's TWEAK: KNOB 2 HOW, 3 RHYTHM, 4 HOLD */
 void tessera_hold_hit(uint32_t tr);
+#if TESS_BREATH
+uint32_t tessera_busy(uint32_t tr);                     /* BUSY (cord.c): 0..32767 */
+#endif
 void tessera_follow_key(uint32_t tr, uint32_t note);   /* seq.c: a key on tr, to the tracks that FOLLOW it */
 void tessera_fm_layer_knob(uint32_t k, int32_t s);   /* OCT- held on FORM: KNOB 1 DEVELOP, 2 FOLLOW, 3 SKIP, 4 ROLE */
 void tessera_en_layer_knob(uint32_t k, int32_t s);   /* OCT- held on ENERGY: KNOB 1 the track's DEPTH */

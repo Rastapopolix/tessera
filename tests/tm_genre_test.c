@@ -246,6 +246,37 @@ static void kick_test(void)
         uint8_t raw[6] = {CS_HITS, 2, CD_CC, 1, -50, 0};
         CHECK(xt_cord_out(raw), "  a cord from HITS kept from the FM-1 (XTRK)");
     }
+    /* BUSY: the last bar's sixteenths a track played, eased bar to bar */
+    {   uint32_t b, k, v1, v2, v3;
+        song.playing = 1;
+        at(10, 0, 0);
+        tessera_stop_all();
+        song.playing = 1;
+        CHECK(!cord_src(CS_BUSY, 4), "BUSY: 0 from PLAY");
+        for (b = 10; b < 13u; b++)                       /* (T5: every sixteenth, three bars) */
+            for (k = 0; k < 16u; k++) { at(b, k / 4u, k % 4u * (MIDI_BEAT_UNITS / 4u)); tessera_hold_hit(4); }
+        at(13, 0, 0);
+        v1 = (uint32_t)cord_src(CS_BUSY, 4);
+        CHECK(v1 > 24000u && v1 < 32768u && !cord_src(CS_BUSY, 3), "  every sixteenth for 3 bars: near 1 (%u), from T5 only", v1);
+        for (k = 0; k < 16u; k += 4u) { at(13, k / 4u, 0); tessera_hold_hit(4); }
+        at(14, 0, 0);
+        v2 = (uint32_t)cord_src(CS_BUSY, 4);
+        CHECK(v2 < v1 && v2 > 12000u, "  then 4 a bar: on its way down (%u)", v2);
+        at(17, 0, 0);
+        v3 = (uint32_t)cord_src(CS_BUSY, 4);
+        CHECK(v3 < v2 / 6u, "  then three bars silent: an eighth of it and less (%u)", v3);
+        song.playing = 0;
+        CHECK(!cord_src(CS_BUSY, 4), "  stopped: 0");
+        CHECK(!strcmp(cord_src_name(CS_BUSY), "BUSY") && !CS_PROJECT(CS_BUSY), "  named, a track's");
+        c.src = CS_BUSY; c.src_trk = 5;
+        b = cu_src_of(&c);
+        c.src = CS_HITS;
+        CHECK(cu_src_at(b, &tr) == CS_BUSY && tr == 5u && cu_src_of(&c) + 1u == b, "  MODS' list: T6's BUSY, after its HITS");
+        c.src_trk = 0;
+        {   uint8_t raw[6] = {CS_BUSY, 2, CD_CC, 1, -50, 0};
+            CHECK(xt_cord_out(raw), "  a cord from BUSY kept from the FM-1 (XTRK)");
+        }
+    }
 #endif
 }
 

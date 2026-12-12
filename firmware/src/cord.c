@@ -224,7 +224,7 @@ static const char *const CORD_SRC_NAME[CS_N] = {"--", "LFO", "ENV", "VEL", "KEY"
                                                 [CS_BREATH] = "BREATH",
 #endif
 #if TESS_HITS
-                                                [CS_HITS] = "HITS",
+                                                [CS_HITS] = "HITS", [CS_BUSY] = "BUSY",
 #endif
                                                 };   /* (TIDE by speed: CS_TORPOR 1, CS_INERTIA 2, CS_APATHY 3) */
 const char *cord_src_name(uint32_t code) { return code < CS_N ? CORD_SRC_NAME[code] : 0; }
@@ -582,6 +582,7 @@ static int32_t cord_src(uint32_t s, uint32_t tr)
     if (s == CS_KICK) return cord_pump(tessera.kick_at);
 #if TESS_HITS
     if (s == CS_HITS) return cord_pump(tessera.hit_at[tr % TESSERA_TRACKS]);
+    if (s == CS_BUSY) return song.playing ? (int32_t)tessera_busy(tr % TESSERA_TRACKS) : 0;
 #endif
     if (s == CS_BUILD) return entries_build_src();
 #endif
@@ -687,16 +688,16 @@ _Static_assert(CS_BUSC == 36 && CS_BUSD == 37 && CD_BUS_C == 132 && CD_BUS_D == 
 _Static_assert(CS_KICK == 47 && CS_BUILD == 48, "cord codes are saved: never renumbered (KICK, BUILD the list's last: ui_cords.c)");
 #endif
 #if TESS_HIT
-_Static_assert(CS_HIT == 49 && CS_N == 50 + TESS_STAGES + TESS_BREATH + TESS_HITS, "cord codes are saved: never renumbered (HIT before STAGES, the list's last: ui_cords.c)");
+_Static_assert(CS_HIT == 49 && CS_N == 50 + TESS_STAGES + TESS_BREATH + 2 * TESS_HITS, "cord codes are saved: never renumbered (HIT before STAGES, the list's last: ui_cords.c)");
 #endif
 #if TESS_STAGES
-_Static_assert(CS_STAGES == 50 && CS_N == 51 + TESS_BREATH + TESS_HITS, "cord codes are saved: never renumbered (STAGES the list's last but BREATH: ui_cords.c)");
+_Static_assert(CS_STAGES == 50 && CS_N == 51 + TESS_BREATH + 2 * TESS_HITS, "cord codes are saved: never renumbered (STAGES the list's last but BREATH: ui_cords.c)");
 #endif
 #if TESS_BREATH
-_Static_assert(CS_BREATH == 51 && CS_N == 52 + TESS_HITS, "cord codes are saved: never renumbered (BREATH the project's very last: ui_cords.c)");
+_Static_assert(CS_BREATH == 51 && CS_N == 52 + 2 * TESS_HITS, "cord codes are saved: never renumbered (BREATH the project's very last: ui_cords.c)");
 #endif
 #if TESS_HITS
-_Static_assert(CS_HITS == 52 && CS_N == 53, "cord codes are saved: never renumbered (HITS a track's, the last of each track's: ui_cords.c)");
+_Static_assert(CS_HITS == 52 && CS_BUSY == 53 && CS_N == 54, "cord codes are saved: never renumbered (HITS and BUSY a track's, the last of each track's: ui_cords.c)");
 #endif
 #if TESS_SIDE
 _Static_assert(CS_SIDE == 46 && TESS_LF_SRC && CS_PIECE == 45, "cord codes are saved: never renumbered (SIDE follows PIECE: ui_cords.c)");
