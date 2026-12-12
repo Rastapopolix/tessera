@@ -91,7 +91,12 @@ static const char *const N_ROUTE[] = {"CH1-4", "SEL", "CH5-8", "CH9-12", "CH13-1
 static const char *const N_NOTE[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const char *const N_DASH[] = {"--"};
 static const char *const N_GO[] = {"--", "GO"};
-static const char *const N_BOOT[] = {"OFF", "A", "B", "C", "D"};
+#define BOOT_LAST_ON TESSERA_MIDI_ONLY                /* (BOOT LAST: Tessera MIDI's; the Synth build has no flash for it) */
+static const char *const N_BOOT[] = {"OFF", "A", "B", "C", "D"
+#if BOOT_LAST_ON
+                                     , "LAST"           /* (settings_boot_last) */
+#endif
+                                     };
 static const char *const N_DRUMCH[] = {"OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14",
                                        "15", "16"};
 /* GLO > MIDI IN KNOB 2, DRUM: the MIDI channel that plays the first DRUM track within ROUT (none: normal
@@ -103,6 +108,14 @@ static int16_t drumch_cell;
 /* SAVE > PROJECT KNOB 2, BOOT: the project power-on loads (OFF, A..D; OFF or an empty slot: the template, if one is
  * saved). A device setting kept with the settings (ext.boot), not the project's: the column shows boot_cell */
 static uint8_t settings_boot;
+/* BOOT LAST: settings_boot follows the slot last saved to or loaded (project.c boot_last_follow), so power-on loads it;
+ * kept in favorites.factory[1] byte 2 (settings_persist.c BOOTLAST_TAG). Older firmware reads settings_boot, the slot */
+#if BOOT_LAST_ON
+static uint8_t settings_boot_last;
+#else
+#define settings_boot_last 0u
+#endif
+#define BOOT_LAST 5u                                    /* (BOOT's value for it) */
 static int16_t settings_budget = VOICE_BUDGET_DEFAULT;
 /* Device recording preferences: defaults preserve existing behavior. */
 #include "recording_preferences.h"
@@ -1435,7 +1448,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         return track_desc(TSEL, P_RECQ);
     }
     if (pg->scope == SC_GLOBAL && id == G_BOOT) {
-        boot_cell = settings_boot;                       /* (a copy: ui_input.c edit_param writes it back) */
+        boot_cell = settings_boot_last ? (int16_t)BOOT_LAST : settings_boot;   /* (a copy: ui_input.c edit_param writes it back) */
         *valp = &boot_cell;
         return global_desc(id);
     }

@@ -1840,7 +1840,7 @@ int32_t pid_get(uint32_t pid, uint32_t tr)
     if (!pid_find(pid)) return 0;
     if (pid >= PID_TESS(0)) return tessera_param_get(tr, pid - PID_TESS(0));
     if (pid == PID_GLOBAL(G_A4)) return tuning_a4;          /* (the device's own: settings_persist.c) */
-    if (pid == PID_GLOBAL(G_BOOT)) return settings_boot;
+    if (pid == PID_GLOBAL(G_BOOT)) return settings_boot_last ? (int32_t)BOOT_LAST : settings_boot;
     if (pid == PID_GLOBAL(G_DRUMCH)) return settings_drumch;
     if (pid >= PID_GLOBAL(0)) return song.g[pid - PID_GLOBAL(0)];
     return trk[tr % NTRK].p[pid];

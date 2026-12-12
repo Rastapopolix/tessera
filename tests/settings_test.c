@@ -24,7 +24,7 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 #include "../firmware/src/gfx.c"
 #include "../firmware/src/panel.c"
 static void settings_save(void) {}
-static uint8_t settings_boot, settings_drumch = 0;   /* (params.c) */
+static uint8_t settings_boot, settings_boot_last, settings_drumch = 0;   /* (params.c) */
 enum { MIDI_OUT_KEYS, MIDI_OUT_ALL, MIDI_OUT_OFF, MIDI_OUT_N };
 static uint8_t settings_midi_out, settings_clock_out;     /* (midi_out.c) */
 static uint8_t settings_cc_off;                           /* (midi_cc.c) */

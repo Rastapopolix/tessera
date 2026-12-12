@@ -306,6 +306,17 @@ static uint32_t proj_pack(const project_t *p, int *lost)
 
 /* the music as it is now -> slot, named `name` (0: the current name; "" none); 0 saved, nonzero refused or failed.
  * The current name becomes the saved one */
+/* BOOT LAST (params.c settings_boot_last): the slot just saved to or loaded becomes BOOT's */
+#if BOOT_LAST_ON
+static void boot_last_follow(uint32_t slot)
+{
+    if (!settings_boot_last || settings_boot == slot + 1u) return;
+    settings_boot = (uint8_t)(slot + 1u);
+    settings_save();
+}
+#else
+#define boot_last_follow(slot) ((void)0)
+#endif
 static int project_save_as(uint32_t slot, const char *name)
 {
     project_t *p = &proj_scratch;
@@ -325,6 +336,7 @@ static int project_save_as(uint32_t slot, const char *name)
     if (proj_write_slot(slot, proj_wire_u.raw, len)) { ui_message("SAVE ERROR"); return 2; }
     proj_name_get(proj_name, (const uint8_t *)p->name);
     proj_cur = (uint8_t)(slot & 3u);
+    boot_last_follow(proj_cur);
     ui_message(lost ? "EXTRAS LOST" : MELODEE_FLASH ? "SAVED" : "SAVED (RAM)");
     return 0;
 }
@@ -546,6 +558,7 @@ static void project_load(uint32_t slot)
     if (!project_restore_runtime(&proj_scratch)) {
         tsp_restore(proj_wire_u.raw);                  /* (the other patterns, the generators and the cords) */
         proj_cur = (uint8_t)(slot & 3u);
+        boot_last_follow(proj_cur);
 #if TESSERA_MIDI_ONLY
         cord_mix_resend();                              /* (its LEVEL / PAN out as CC 7 / 10) */
         mo_prog_reload();                               /* (each PROGRAM out again: midi_out.c) */

@@ -18,7 +18,8 @@
  *             (NOW BAR PHRASE, entries.c)
  *   row 0 bytes 2..27 hold all 201 Prophet factory stars, tagged in bytes 28..31;
  *         bytes 0..1 held retired ANALOG's stars.
- *   row 1 bytes 28..31 mark validated Melodee settings (MDS + version 1).
+ *   row 1 bytes 28..31 mark validated Melodee settings (MDS + version 1); 0..1 AUDIO CLK, 2 tagged BOOT LAST, 8..27 the
+ *         USB host's ports, KEY TRNS IN, CHANGE ON and HOST ASK (settings_persist.c).
  * Rows 1 (DIGITAL, retired), 4 (SAMPLE) and 13 (SLICE, built with MELODEE_SLICE) may hold Felucca 1.0's stars; 6, 7, 9 are LEGACY_EXTRAS' engines. Native FM6 slots: row 12 bits 24..87. */
 typedef struct {
     uint8_t factory[16][32]; /* engine 0..15, preset 0..255 */
