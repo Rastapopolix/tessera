@@ -2251,7 +2251,7 @@ static void tsp_restore(const uint8_t *raw)
         const uint8_t *c = tsp_seen.at[TSP_ARP] ? raw + tsp_seen.at[TSP_ARP] : 0;
         uint32_t b;
         for (t = 0; t < TESSERA_TRACKS; t++) {
-            static const uint8_t HI[5] = {TESS_AF_N, TESS_AO_EACH, TESS_AR_BAR, TESSERA_TRACKS, TESS_AS_N};
+            static const uint8_t HI[5] = {TESS_AF_N, TESS_AO_EACH, TESS_AR_BAR, TESS_AR_AUTO, TESS_AS_N};
             tess_arp_t *a = &tessera.ar[t];
             const uint8_t *p = c ? c + t * sizeof *a : 0;
             for (b = 0; b < 5u; b++) (&a->fast)[b] = p && p[b] <= HI[b] ? p[b] : 0u;

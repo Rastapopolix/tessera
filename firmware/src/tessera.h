@@ -239,6 +239,9 @@ typedef struct {
  * 0: the arp plays as ever */
 #define TESS_AS_N 16u                               /* arp steps at most */
 #define TESS_AS_REST (-25)                          /* a step's NOTE: a rest (the arp's notes wait for the next step) */
+#define TESS_AR_AUTO (TESSERA_TRACKS + 1u)          /* FROM's last value, AUTO (arp_tm.c arp_auto): the keys while held, else, playing,
+                                                     * the track's own steps, a CHORD track's chord or the scale's root
+                                                     * triad (older firmware loads it as KEYS) */
 #define TESS_AF_N 9u                                /* FAST's rates: 10 12 15 20 25 30 40 50 60 Hz (seq.c ARP_FAST) */
 enum { TESS_AO_UP, TESS_AO_BOUNCE, TESS_AO_EACH };  /* OCT MODE (saved: append only) */
 enum { TESS_AR_OFF, TESS_AR_CHORD, TESS_AR_BAR };   /* RESTART (saved: append only) */
@@ -262,7 +265,7 @@ typedef struct {
     uint8_t fast;         /* 0 RATE's, else 1..TESS_AF_N: a rate in Hz, whatever the tempo */
     uint8_t octm;         /* OCT's order, TESS_AO_*: octave after octave, up and back, each note through its octaves */
     uint8_t restart;      /* TESS_AR_*: the pattern from its start at the first key only, at each new note, each bar */
-    uint8_t src;          /* 0 the keys and MIDI IN, else 1..8: that track's notes (a CHORD track's chord) */
+    uint8_t src;          /* 0 the keys and MIDI IN, else 1..8: that track's notes (a CHORD track's chord); TESS_AR_AUTO */
     uint8_t len;          /* the arp steps: 0 none, else 1..TESS_AS_N, the arp's notes run through them */
     int8_t  note[TESS_AS_N];   /* a step's offset, -24..+24 semitones, or TESS_AS_REST */
     uint8_t fl[TESS_AS_N];     /* a step's ratchet, accent, gate (TESS_AS_*) */

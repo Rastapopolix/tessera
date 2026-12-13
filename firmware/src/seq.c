@@ -1313,6 +1313,12 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         seq_release(t);
         return;
     }
+#if TESS_ARP_X
+    if (arp_auto_step(t, s)) {                      /* (an ARP track FROM AUTO: its notes are the arp's chord) */
+        seq_release(t);
+        return;
+    }
+#endif
     uint32_t cut;
     int32_t hv = seq_human_vel(trk_index(t), &cut);  /* (TWEAK's HUMAN: the step's velocity and length, seq_sub.c) */
 #define HV(v) (uint8_t)((int32_t)(v) + hv < 1 ? 1 : (int32_t)(v) + hv > 127 ? 127 : (int32_t)(v) + hv)

@@ -515,7 +515,14 @@ static void seqm_set(uint32_t tr, int32_t v)
         tessera_param_set(tr, TX_MODE, v >= 2 ? v - 1 : 0);
     }
     if (v == 1) {
-        if (!trk[tr].p[P_AMODE]) trk[tr].p[P_AMODE] = (int16_t)(arp_last[tr] ? arp_last[tr] : 1u);   /* (UP) */
+        if (!trk[tr].p[P_AMODE]) {
+#if TESS_ARP_X
+            if (!arp_last[tr] && tr < TESSERA_TRACKS && !tessera.ar[tr].src)
+                tessera.ar[tr].src = TESS_AR_AUTO;          /* (ARP picked: it plays by itself; a KEYS set before, on
+                                                             * this track since power-on, is kept) */
+#endif
+            trk[tr].p[P_AMODE] = (int16_t)(arp_last[tr] ? arp_last[tr] : 1u);   /* (UP) */
+        }
     } else if (trk[tr].p[P_AMODE]) {
         arp_last[tr] = (uint8_t)trk[tr].p[P_AMODE];
         trk[tr].p[P_AMODE] = 0;                         /* (seq.c lets its notes go) */
