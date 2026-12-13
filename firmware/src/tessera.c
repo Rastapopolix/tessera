@@ -4004,6 +4004,11 @@ void tessera_reset(void)
     tessera_ensure_init();
     tessera_init();
     cord_reset();                                       /* the cords are the project's too: none */
+#if TESS_ARP_X
+    for (uint32_t t = 0; t < TESSERA_TRACKS; t++)
+        tessera.ar[t].src = TESS_AR_AUTO;               /* (a new project's arp plays by itself; a load sets what was
+                                                         * saved, KEYS for a project from before AUTO) */
+#endif
 #if TESS_DUB
     drop_out = drop_pend = 0;                           /* (DROP and THROW are the performance's, not the project's) */
     dub_throw = dub_throw_fb = 0;
@@ -4530,7 +4535,7 @@ static void tess_param_set_body(uint32_t tr, uint32_t x, int32_t v)
 #endif
 #if TESS_ARP_X
     case TX_AR_FAST: case TX_AR_OCTM: case TX_AR_RESTART: case TX_AR_SRC: case TX_AR_LEN: {
-        static const uint8_t HI[5] = {TESS_AF_N, TESS_AO_EACH, TESS_AR_BAR, TESSERA_TRACKS, TESS_AS_N};
+        static const uint8_t HI[5] = {TESS_AF_N, TESS_AO_EACH, TESS_AR_BAR, TESS_AR_AUTO, TESS_AS_N};
         (&tessera.ar[tr].fast)[x - TX_AR_FAST] = (uint8_t)tess_clampi(v, 0, HI[x - TX_AR_FAST]);
         return;
     }

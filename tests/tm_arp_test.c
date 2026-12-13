@@ -371,6 +371,82 @@ static void from_track(void)
     tessera.ar[0].src = 0; c->p[P_MUTE] = 0; memset(c->step, 0, sizeof c->step);
 }
 
+/* FROM AUTO: with no key held, while playing, the track's own steps (not sounded as steps), else a CHORD track's
+ * chord, else the scale's root triad; keys held take over; stopped, nothing; a new project and ARP picked: AUTO; a
+ * project from before: KEYS; saved */
+static uint32_t seqn_from(uint8_t *out, uint32_t m, uint32_t from)   /* (seqn from block `from` on) */
+{
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < ln; i++) if (is_on(i) && lt[i] >= from) { if (n < m) out[n] = (uint8_t)d1(i); n++; }
+    return n;
+}
+static uint32_t ons_at(uint32_t blk) { uint32_t n = 0; for (uint32_t i = 0; i < ln; i++) n += is_on(i) && lt[i] == blk; return n; }
+static void auto_src(void)
+{
+    track_t *t = &trk[0];
+    uint8_t s[64];
+    static const uint8_t DFA[3] = {62, 65, 69};
+    uint32_t n, i, most = 0;
+    setup();
+    tessera.ar[0].src = TESS_AR_AUTO;
+    t->p[P_SLEN] = 16; t->p[P_SDIV] = 2; t->p[P_SGATE] = 100; t->p[P_ROOT] = 0;
+    t->step[0].n = 3; t->step[0].note[0] = 60; t->step[0].note[1] = 64; t->step[0].note[2] = 67; t->step[0].vel = 100;
+    t->step[0].time = ST_NOTE;
+    run(GCE, 0, 2);
+    n = seqn(s, 64);
+    for (i = 0; i < ln; i++) if (is_on(i) && ons_at(lt[i]) > most) most = ons_at(lt[i]);
+    CHECK(n >= 7u && s[0] == 60 && s[1] == 64 && s[2] == 67 && s[3] == 60 && most == 1u && balanced(),
+          "AUTO: the track's own step chord arpeggiated, never sounded as a chord (%u notes, %u at once)", n, most);
+    run(DFA, 3, 2);
+    n = seqn_from(s, 64, t0);
+    CHECK(n >= 7u && s[0] == 62 && s[1] == 65 && s[2] == 69 && balanced(), "AUTO: keys held take over (%u notes, first %u)", n, s[0]);
+    memset(t->step, 0, sizeof t->step);
+    run(GCE, 0, 2);
+    n = seqn(s, 64);
+    CHECK(n >= 7u && s[0] == 60 && s[1] == 64 && s[2] == 67 && s[3] == 60 && balanced(),
+          "AUTO: no steps, no CHORD track: the scale's root triad (%u notes: %u %u %u)", n, s[0], s[1], s[2]);
+    {   /* a CHORD track (T2, muted): its chord, not the root triad (T1's root D: D F# A) */
+        track_t *c = &trk[1];
+        uint32_t hit = 0, d = 0;
+        t->p[P_ROOT] = 2;
+        tessera_param_set(1, TX_MODE, TESS_ENG_CHORD);
+        c->p[P_MUTE] = 1;
+        run(GCE, 0, 4);
+        n = seqn(s, 64);
+        for (i = 0; i < n && i < 64u; i++) { hit += s[i] % 12u == 0u; d += s[i] % 12u == 2u; }
+        CHECK(n >= 7u && tessera.mode[1] == TESS_ENG_CHORD && hit && balanced(),
+              "AUTO: a CHORD track's chord (%u notes, %u of them C, %u D)", n, hit, d);
+        tessera_param_set(1, TX_MODE, 0); c->p[P_MUTE] = 0; t->p[P_ROOT] = 0;
+    }
+    mo_r = mo_w = 0; mo_blk = 0; ln = 0;
+    blocks(2u * 44100u / CTL);
+    n = seqn(s, 64);
+    CHECK(!n, "AUTO: stopped, nothing sent (%u notes, playing %u, first %u)", n, song.playing, n ? s[0] : 0u);
+    tessera.ar[0].src = 0;
+    run(GCE, 0, 2);
+    CHECK(!seqn(s, 64), "KEYS: no key, nothing (as before)");
+    /* saved, and the defaults */
+    tessera.ar[0].src = TESS_AR_AUTO; tessera.ar[3].src = 0;
+    {
+        uint32_t len = rt_pack();
+        static uint8_t rec[sizeof proj_wire_u.raw];
+        memcpy(rec, proj_wire_u.raw, len);
+        tessera.ar[0].src = 0; tessera.ar[3].src = 5;
+        CHECK(len && !rt_load(rec, len) && tessera.ar[0].src == TESS_AR_AUTO && !tessera.ar[3].src,
+              "AUTO saved and loaded; KEYS kept (%u, %u)", tessera.ar[0].src, tessera.ar[3].src);
+    }
+    tessera_reset();
+    CHECK(tessera.ar[0].src == TESS_AR_AUTO && tessera.ar[7].src == TESS_AR_AUTO, "a new project: FROM AUTO");
+    tessera.ar[2].src = 0; trk[2].p[P_AMODE] = 0; tessera.mode[2] = TESS_ENG_OFF;
+    seqm_set(2, 1);
+    CHECK(trk[2].p[P_AMODE] && tessera.ar[2].src == TESS_AR_AUTO, "ARP picked on a KEYS track: AUTO");
+    tessera.ar[2].src = 0; seqm_set(2, 0); seqm_set(2, 1);
+    CHECK(tessera.ar[2].src == 0u, "..KEYS set since: kept when ARP is picked again");
+    trk[2].p[P_AMODE] = 0;
+    memset(tessera.ar, 0, sizeof tessera.ar);
+    setup();
+}
+
 /* the screen as DT_PPM/<name>.ppm (DT_PPM unset: nothing) */
 static void shot(const char *name)
 {
@@ -517,6 +593,7 @@ int main(void)
     restart();
     steps();
     from_track();
+    auto_src();
     pages();
     saved();
 #endif

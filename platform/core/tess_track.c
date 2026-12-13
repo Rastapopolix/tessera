@@ -183,7 +183,7 @@ static int tt_mx_ok(const uint8_t *p)
 #endif
 #if TESS_ARP_X
     {
-        static const uint8_t HI[5] = {TESS_AF_N, TESS_AO_EACH, TESS_AR_BAR, TESSERA_TRACKS, TESS_AS_N};
+        static const uint8_t HI[5] = {TESS_AF_N, TESS_AO_EACH, TESS_AR_BAR, TESS_AR_AUTO, TESS_AS_N};
         for (i = 0; i < 5u; i++)
             if (p[i] > HI[i]) return 0;
         for (i = 0; i < TESS_AS_N; i++)

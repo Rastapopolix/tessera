@@ -188,7 +188,7 @@ static const char *const TX_N_ARSRC[] = {"KEYS", "T1", "T2", "T3", "T4"
 #if TESSERA_TRACKS > 4
                                          , "T5", "T6", "T7", "T8"
 #endif
-                                         };
+                                         , "AUTO"};                         /* (TESS_AR_AUTO) */
 static const char *const TX_N_ARRAT[] = {"x1", "x2", "x3", "x4"};
 static const char *const TX_N_ARACC[] = {"OFF", "ON"};
 static const char *const TX_N_ARGATE[] = {"AUTO", "10%", "25%", "50%", "75%", "100%", "TIE"};
@@ -522,7 +522,7 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
 };
 #if TESS_ARP_X
 _Static_assert(sizeof TX_N_ARFAST / sizeof TX_N_ARFAST[0] == TESS_AF_N + 1u && sizeof TX_N_ARSRC / sizeof TX_N_ARSRC[0] ==
-               TESSERA_TRACKS + 1u && sizeof TX_N_ARGATE / sizeof TX_N_ARGATE[0] == TESS_AG_TIE + 1u, "the arp's: a name a value");
+               TESS_AR_AUTO + 1u && sizeof TX_N_ARGATE / sizeof TX_N_ARGATE[0] == TESS_AG_TIE + 1u, "the arp's: a name a value");
 #endif
 #if TESS_DLANES
 _Static_assert(sizeof TX_N_DLCOND / sizeof TX_N_DLCOND[0] == SC_COUNT && sizeof TX_N_DLDIV / sizeof TX_N_DLDIV[0] == 11u,
@@ -1490,7 +1490,9 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_AR_RESTART, "ARP RESTART", "When the arp's pattern (and its steps) starts again from the top: OFF, only at the "
                                      "first key; CHORD, at each new note or chord; BAR, on each bar line. ARP+."),
     X_(TX_AR_SRC, "ARP FROM", "What the arp plays: KEYS, the notes held (or from MIDI IN); T1 to T8, the notes that track "
-                              "plays, such as a CHORD track's chord (mute that track to hear only the arp). ARP+."),
+                              "plays, such as a CHORD track's chord (mute that track to hear only the arp); AUTO, the "
+                              "keys while held, else, while playing, the track's own steps, a CHORD track's chord or "
+                              "the scale's root chord. ARP+."),
     X_(TX_AR_LEN, "ARP STEPS LENGTH", "The arp's own sequence, 1 to 16 steps: each arp note takes the next step's offset, "
                                       "ratchet, accent and gate; a rest leaves a gap and the note waits. OFF: none. ARP+, "
                                       "ARP SEQ with OCT- held."),

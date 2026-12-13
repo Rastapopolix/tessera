@@ -206,6 +206,19 @@ track's notes, LEN) and **ARP SEQ** (16 steps of offsets, rests, ratchets and ac
 KNOB 3, is **INTERVAL**: OCT, or OCT's repeats climb 1 to 11 semitones each in place of an octave (7: in fifths).
 Older firmware plays a project with an INTERVAL in octaves.
 
+**The arp plays by itself.** ARP+'s FROM has a last value, **AUTO**, as an Octatrack's arp: pick MODE ARP on GEN and,
+while the transport runs, the track plays an arpeggio with no key held. It plays the first of these it has:
+
+1. the keys held (or MIDI IN), as KEYS does;
+2. the track's own steps on NOTES: each step's notes (up to 4) are the arp's chord until the next step with notes, and
+   are not played as a chord themselves;
+3. the chord of a CHORD track (the first other one);
+4. the root chord of the track's scale (its own triad in a scale of 5 to 7 notes, else major), so it always plays.
+
+Stopped, AUTO plays only the keys held. A new project, and ARP picked on a track whose FROM is KEYS, start on AUTO;
+turn FROM to KEYS to play only what you hold (picking ARP again then keeps KEYS until the FM-1 is switched off). A
+project from before AUTO keeps KEYS, and older firmware reads AUTO as KEYS.
+
 ## CELLS: a growing row
 
 MODE **CELLS** (after Anemoia's TREE, by HijolGit) is a row of 16 cells, one a step. Each time round the row grows
