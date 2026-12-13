@@ -1,9 +1,9 @@
 {
-  "version": "3.7.7-tm24",
+  "version": "3.7.7-tm25",
   "product": "FM-1_837",
   "branch": "develop",
-  "commit": "a161ab05f154d13fb341903e8bcff75fa00b5357",
-  "builtAt": "2026-12-12T08:14:57Z",
+  "commit": "5eb894eef82b50ac9c334b90d586becdbd884cdd",
+  "builtAt": "2026-12-13T09:16:43Z",
   "pkg": {
     "dual": "../../firmware/tessera-midi.fwsc",
     "single": "../../firmware/tessera-midi-1core.fwsc"
@@ -472,6 +472,12 @@
       [
         "The editor's device library (Projects > Device templates) has the EP-40 Riddim: its drum pads are group A's twelve, so on a drum track (FX > PROGRAM, DEVICE) the kick, snare, clap and hats land on the pads General MIDI's notes do (kick on \".\", snare on \"enter\", clap on \"1\", closed hat on \"4\", tom on \"7\", open hat on \"8\", rim on \"0\"), the bell on \"2\", and X1 to X4 on \"3\", \"5\", \"6\" and \"9\". Groups B to D stay free for pitched sounds, such as a supertone given its own MIDI channel in the EP-40's sound edit, on a track of their own. Its controls: vibrato (CC 1), FX knobs X and Y (CC 12, 13), sustain (CC 64).",
         "For a drum track, use it rather than the EP-133 template, whose four pads are groups A to D and put the snare, clap and closed hat on groups B to D."
+      ]
+    ],
+    [
+      "New in tm25: crow's pulses",
+      [
+        "Fixed: crow outputs set to CLOCK, RESET or TRIG gave no pulses at all. The FM-1 set each one low after giving crow its pulse, and on crow setting a voltage replaces the output's action, so every pulse after went to 0 V. Each now gets its pulse back after the 0 V, and again after STOP."
       ]
     ],
     [
