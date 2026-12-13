@@ -324,6 +324,9 @@ the steps, what you expected and what happened).
 ## New in tm25: crow's pulses
 - Fixed: crow outputs set to CLOCK, RESET or TRIG gave no pulses at all. The FM-1 set each one low after giving crow its pulse, and on crow setting a voltage replaces the output's action, so every pulse after went to 0 V. Each now gets its pulse back after the 0 V, and again after STOP.
 
+## New in tm26: a boat on LANDSCAPE
+- LANDSCAPE: while the CHAIN plays, a boatman in a kasa poles a small roofed boat across the water over each section, left to right, so you can see when the next section is coming. Its lantern lights for the section's last bar, then the scene travels to the next shore and the boat sets out again from the left. It counts every phrase of the letter in a row (A twice in a row is one crossing) and follows WANDER's moves.
+
 ## Good to know
 - No hub needed for one device with its own power (batteries or its own supply): with USB HOST on, a USB-C to USB-C cable straight from the FM-1 works. Tried with an EP-40 and with a second FM-1 running another firmware as a USB MIDI device. A device powered by its USB port, or more than one device, still needs a powered hub.
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.

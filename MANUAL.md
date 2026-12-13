@@ -1659,6 +1659,11 @@ A **PIECE** (LENGTH set) moves the moon across the sky, rising at the left as it
 - **The CHAIN:** each section has its own shore. When the form moves on, the new shore comes in from the right, as if
   you were travelling; back to A, you are home. Where two shores meet they run into each other, so a hill carries on
   into the next. When the whole form comes round, a shooting star crosses the sky.
+- **The boat:** while the CHAIN plays, a small boat, a boatman in a kasa poling a roofed wasen, crosses the water
+  from left to right over each section, so you can see how much of it is left. A section is every phrase of its letter
+  in a row (two places of A in a row are one section), with WANDER's and a cue's moves taken into account. Its lantern
+  lights for the section's last bar; then the new shore comes in and the boat sets out again from the left. The far
+  track's rings open behind it, the nearer tracks' in front. Stopped, or with FORM OFF, there is no boat.
 - **A place of its own:** a project with a name gets its own landscape, made from the name: the shape of its hills,
   where its stars are, where the moon rests, and its kind of place. The same name is always the same place; renaming a
   project takes it somewhere else. An unnamed project keeps the old view: one long shore, with nothing on it.
