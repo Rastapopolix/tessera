@@ -5,7 +5,8 @@
  *   the order of the letters and the REPEAT counts, WANDER 0;  the change on the phrase's first step, the same block
  *   for tracks of different DIVs;  FOLLOW / OWN and its default;  an OWN track plays as without the CHAIN;  SKIP holds a
  *   phrase, never two;  WANDER: the same piece from PLAY, A comes back, a new letter only after A, CONTRAST's extra;
- *   OFF with every other CHAIN setting turned: the notes the same as without, block for block. */
+ *   OFF with every other CHAIN setting turned: the notes the same as without, block for block;  LANDSCAPE's boat
+ *   (tessera_section_way): across each section's run of phrases on one letter, its lantern on the run's last bar. */
 #define TESSERA_NOTE_HOOK ct_note
 #define main hostsim_main
 #include "hostsim.c"
@@ -316,6 +317,60 @@ static void test_flourish(void)
     }
 }
 
+/* LANDSCAPE's boat: tessera_section_way through AABACCC (4-bar phrases), WANDER 0 and 60: 0..1024, from near 0 on a
+ * section's first bar to near 1024 at its last; *last exactly on the bar before the letter changes; WANDER 0: never back
+ * within a section; stopped: -1 */
+static void boat_run(uint32_t wander, uint32_t *range_bad, uint32_t *back, uint32_t *lamp_bad, uint32_t *start_bad,
+                     uint32_t *end_bad, uint32_t *changes)
+{
+    uint32_t b, pb = 0xFFFFFFFFu, plet = 9u, plast = 0u, bars = 4u;
+    int32_t pw = -1, endw = -1;
+    power_on(5);
+    gen(0, TESS_ENG_TURING);
+    px(0, TX_FC_FORM, FM_ABAC);
+    px(0, TX_FC_PHRASE, 0);
+    px(0, TX_FC_REP1, 2);
+    px(0, TX_FC_REP4, 3);
+    px(0, TX_FC_WANDER, (int32_t)wander);
+    *range_bad = *back = *lamp_bad = *start_bad = *end_bad = *changes = 0;
+    play();
+    for (b = 0; b < 160u * bar_blocks(); b++) {
+        int last;
+        int32_t w;
+        uint32_t let;
+        block();
+        w = tessera_section_way(&last);
+        let = fc_letter_at(fc_at(bar_n / bars)->pos);
+        if (w < 0 || w > 1024) (*range_bad)++;
+        if (bar_n != pb) {                            /* a new bar */
+            if (plet != 9u && let != plet) {          /* the letter changed on this line */
+                (*changes)++;
+                if (!plast) (*lamp_bad)++;            /* (its last bar had the lantern lit) */
+                if (endw < 1000) (*end_bad)++;
+                if (w > 1024 / 32) (*start_bad)++;    /* (a new crossing from the left) */
+            } else if (plet != 9u && plast) (*lamp_bad)++;   /* (lit, and no change) */
+            pb = bar_n, plet = let;
+        } else if (!wander && w < pw && let == plet) (*back)++;
+        plast = (uint32_t)last, pw = w, endw = w;
+    }
+}
+static void test_boat(void)
+{
+    uint32_t range, back, lamp, start, end, ch;
+    int last;
+    boat_run(0, &range, &back, &lamp, &start, &end, &ch);
+    printf("chain:   boat, WANDER 0: %u changes, %u out of range, %u back, %u lit wrong, %u started late, %u ended early\n",
+           ch, range, back, lamp, start, end);
+    check("boat, WANDER 0: 0..1024, never back in a section, lit on each section's last bar only, ends near 1024",
+          !range && !back && !lamp && !end && !start && ch >= 20u);
+    boat_run(60, &range, &back, &lamp, &start, &end, &ch);
+    printf("chain:   boat, WANDER 60: %u changes, %u lit wrong, %u started late, %u ended early\n", ch, lamp, start, end);
+    check("boat, WANDER 60: the look ahead right: lit exactly before each change, a new crossing from the left",
+          !range && !lamp && !end && !start && ch >= 12u);
+    seq_stop();
+    check("boat, stopped: none", tessera_section_way(&last) == -1 && !last);
+}
+
 static void test_stop_restart(void)
 {
     uint32_t stray;
@@ -527,6 +582,7 @@ int main(void)
     test_wander();
     test_wander_tracks();
     test_flourish();
+    test_boat();
     test_stop_restart();
     test_keys();
     test_long_steps();

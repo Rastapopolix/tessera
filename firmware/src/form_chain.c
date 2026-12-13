@@ -337,6 +337,32 @@ uint32_t tessera_chain_get(uint8_t seq[4], uint32_t *pos, uint32_t *left)
     return n;
 }
 
+/* LANDSCAPE's boat (ui_land.c): how far the project is through its section, the run of phrases on the letter playing
+ * (two places of A in a row: one section), 0..1024; *last: 1 in its last bar. -1: no FORM, or stopped. Behind: the
+ * places before on the same letter, as the FORM plays them (WANDER and a cue go to a letter's first place); ahead: the
+ * phrases fc_step would play, worked out on a copy (the project as it is: a cue stays), 32 at most */
+int32_t tessera_section_way(int *last)
+{
+    uint32_t n = fc_len(), bars = fc_bars(), b = bar_n, p = b / bars, beat = seq_beat_samples(), l, k, i, back, r;
+    fc_st_t s;
+    *last = 0;
+    if (!n || !song.playing || !fchain.ok) return -1;
+    s = fchain.now.p == p + 1u ? fchain.before : fchain.now;
+    for (i = 0; s.p < p && i < 64u; i++) fc_step(&s);
+    if (s.pos >= n) s.pos = 0;
+    l = fc_letter_at(s.pos);
+    r = fc_rep(s.pos);
+    back = r - 1u - (s.left < r ? s.left : r - 1u);
+    for (i = s.pos; i-- > 0u && fc_letter_at(i) == l;) back += fc_rep(i);
+    for (k = 1; k < 32u; k++) {
+        fc_step(&s);
+        if (fc_letter_at(s.pos) != l) break;
+    }
+    *last = k == 1u && b % bars == bars - 1u;
+    b = (back * bars + b % bars) * 4u + beat_n;         /* (beats into the section, then 1/256 of one) */
+    return (int32_t)(((b << 8) + (beat ? beat_pos % beat * 256u / beat : 0u)) / ((back + k) * bars));   /* (x 1024 / 256 / 4) */
+}
+
 /* a setting of the CHAIN page changed (tess_param_set_body): FORM changed, the live phrase is A again for the project
  * and every follower (the per-track FORM's rule); on to OFF, the tracks stay where they are. PHRASE: the phrases
  * counted on its new length from PLAY, the place kept */
