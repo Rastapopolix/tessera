@@ -43,6 +43,17 @@ static uint32_t count(const char *s)                    /* the times s is in wha
     return n;
 }
 static int has(const char *s) { return strstr(txt, s) != 0; }
+/* crow's .volts= is an action too (lua/output.lua: to(v)): output o's pulse action is the last word after its volts */
+static int pulse_kept(uint32_t o)
+{
+    char v[24], a[48];
+    const char *p, *lv = 0, *la = 0;
+    snprintf(v, sizeof v, "output[%u].volts=", o + 1u);
+    snprintf(a, sizeof a, "output[%u].action=pulse(", o + 1u);
+    for (p = txt; (p = strstr(p, v)) != 0; p++) lv = p;
+    for (p = txt; (p = strstr(p, a)) != 0; p++) la = p;
+    return la && (!lv || la > lv);
+}
 
 static void reset(void)
 {
@@ -309,13 +320,22 @@ static void clocks(void)
     reset();
     tessera.crow.o[0] = (tess_crout_t){CR_CLOCK, 2, 0, 0, 0};   /* (1/16) */
     tessera.crow.o[1] = (tess_crout_t){CR_RESET, 0, 0, 0, 0};
-    blocks(4, 1); clear();
+    tessera.crow.o[2] = (tess_crout_t){CR_TRIG, 0, 0, 0, 0};
+    blocks(4, 1);
+    CHECK(pulse_kept(0) && pulse_kept(1) && pulse_kept(2),
+          "set up: CLOCK, RESET and TRIG keep pulse() as crow's action after their 0 V (%d %d %d)", pulse_kept(0),
+          pulse_kept(1), pulse_kept(2));
+    clear();
     transport_req = 1;
     blocks((uint32_t)(FS / CTL), 1);                    /* (a second at 120: two beats, eight sixteenths) */
     CHECK(count("output[1]()\n") >= 8u && count("output[1]()\n") <= 9u && count("output[2]()\n") == 1u,
           "PLAY: CLOCK 1/16 eight pulses in a second at 120 (%u), RESET one (%u)", count("output[1]()\n"),
           count("output[2]()\n"));
+    clear();
     transport_req = 2; blocks(64, 1);
+    CHECK(!has("output[1].volts=") || pulse_kept(0), "  STOP: their 0 V, then pulse() again (%s)", txt);
+    tessera.crow.o[2] = (tess_crout_t){CR_OFF, 0, 0, 0, 0};
+    blocks(4, 1);
 }
 
 /* 7b: CLOCK's divisions on the bar lines (1/2, BAR, 1/8T); RESET's FROM: SECT, PHRASE (FORM's), LOOP, ENTRY */

@@ -830,7 +830,15 @@ static void crow_tick(void)
         int32_t mv = CR_NONE;
         if (tn.st == TN_RUN && o == tn.out) continue;   /* (TUNER's AUTO plays it) */
         if (cr.low >> o & 1u) {                         /* (owed: before anything else) */
+            int pulsed = c->mode == CR_TRIG || c->mode == CR_CLOCK || c->mode == CR_RESET;
+            if (pulsed && cr_room() < 64u) continue;    /* (the low and the action again: room for both) */
             if (!cr_send_volts(o, 0)) continue;
+            if (pulsed) {                               /* (crow's .volts= is an action of its own, to(v): it took
+                                                         * the place of pulse(), and each () after went to 0 V, so
+                                                         * TRIG, CLOCK and RESET gave no pulse; Theo 2026-12-13) */
+                char b[48];
+                cr_line(b, cr_s(cr_out(b, o), ".action=pulse(0.01,5)"));
+            }
             cr.low &= (uint8_t)~(1u << o);
             cr.sent[o] = 0;
         }
