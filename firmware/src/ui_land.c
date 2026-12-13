@@ -334,10 +334,11 @@ static void land_step(void)
     if (sec != land.sec)                                /* a new section: travel there */
         land.from = land.sec, land.sec = (uint8_t)sec, land.tt0 = fm1_ms;
     {                                                   /* the boat: as far across as the section has played; never
-                                                         * back while the section stays (one made longer: it waits) */
+                                                         * back a little while the section stays (one made longer: it
+                                                         * waits), a long way only from the top (LOOP, NEW, PLAY again) */
         int last;
         int32_t w = tessera_section_way(&last);
-        if (w < 0 || sec != land.bsec || w > land.bw) land.bw = (int16_t)(w > 1024 ? 1024 : w);
+        if (w < 0 || sec != land.bsec || w > land.bw || w + 512 < land.bw) land.bw = (int16_t)(w > 1024 ? 1024 : w);
         land.bsec = (uint8_t)sec, land.blit = (uint8_t)last;
     }
     if (n > 1u && song.playing && !pos && land.cpos == n - 1u)   /* the FORM came round: a shooting star */

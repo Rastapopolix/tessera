@@ -158,6 +158,19 @@ static int planner_home(uint32_t p)
     if (home > PL_HOME_MAX) home = PL_HOME_MAX;       /* (a long piece: not a coda of a quarter hour on one section) */
     return p + home >= all;
 }
+/* form_chain.c (LANDSCAPE's boat): the phrase line the planned piece ends on, its first at or past LENGTH, where STOP
+ * (NEXT), LOOP and NEW end it; ~0: ending now (STOP's tails, to the stop); 0: none (no LENGTH, its END FREE plays
+ * on, or over) */
+static uint32_t planner_end_phrase(void)
+{
+    uint32_t bars = fc_bars(), all, p;
+    if (plan.ending && pl_secs()) return 0xFFFFFFFFu;
+    if (!pl_on() || tessera.pl_end == PL_END_FREE) return 0;
+    all = pl_beats() / (bars * 4u);
+    for (p = all ? all - 1u : 0u; p < all + 4u; p++)
+        if (pl_at(p * bars * 4u) >= 65536u) return p;
+    return 0;
+}
 /* form_chain.c: a new section at phrase p departs further near the top: up to +20 CONTRAST */
 static uint32_t planner_contrast(uint32_t p) { return pl_on() ? (uint32_t)pl_shape(pl_phrase_at(p)) * 20u / 32767u : 0u; }
 /* energy.c: a RESTS rest of len blocks, shorter in the shape's upper half, none at its top (the climax plays on) */
