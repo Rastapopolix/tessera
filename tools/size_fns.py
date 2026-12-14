@@ -8,6 +8,7 @@ attribute is an error on variables, so build.py compiles melodee.c to LLVM IR wi
 optimizer, this script adds 'minsize' to those definitions, and the IR is then compiled at -Os
 (without the edit, that round trip is byte-identical to compiling melodee.c directly).
   size_fns.py IN.ll OUT.ll"""
+import os
 import re
 import sys
 from pathlib import Path
@@ -67,11 +68,28 @@ def size_names():
     return names
 
 
+# Tessera MIDI (TESSERA_MIDI_ONLY=1, build.py's environment): no sound, so the sequencer, generators and MIDI out are
+# nearly all the audio block does; built for size too, all but the interrupt and transport paths below and the code
+# placed in RAM (.ram_text, .dsp_text, .audio_text)
+MIDI_KEEP = {"audio.c", "usb.c", "usb_hw.c", "usb_host.c", "usb_audio.c", "usb_audio_stream.c", "midi_uart.c",
+             "midi_clock.c", "ota_hw.c", "storage_hw.c", "audio_worker.h", "audio_batch.h", "boot_lzma.h"}
+
+
+def midi_names():
+    names = set()
+    for f in sorted(SRC.iterdir()):
+        if f.suffix in (".c", ".h") and f.name not in MIDI_KEEP:
+            names.update(n for n in definitions(f.read_text(errors="replace")) if not n.endswith("_irq"))
+    return names
+
+
 def main(src, dst):
     names, hit = size_names(), set()
+    if os.environ.get("TESSERA_MIDI_ONLY") == "1":
+        names |= midi_names()
 
     def mark(m):
-        if m.group(2) not in names:
+        if m.group(2) not in names or re.search(r'section "\.(ram_text|dsp_text|audio_text)', m.group(3)):
             return m.group(0)
         hit.add(m.group(2))
         return m.group(1) + " minsize" + (" cold" if m.group(2) in COLD_NAMES else "") + (" noinline" if m.group(2) in NOINLINE_NAMES else "") + m.group(3)
