@@ -1006,7 +1006,7 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_ROLL, GR_BROWSE,
        GR_CORDS, GR_TWEAK2, GR_ORGANIC, GR_MATRIX, GR_NOTELEN, GR_TIMING, GR_ENERGY, GR_MIDICH, GR_KEYLINK, GR_CHAIN, GR_ENTRIES, GR_PIECE, GR_LAND, GR_PERF,
        GR_SETTINGS,
        GR_CHCARDS, GR_CHSTEPS,
-       GR_MOVES, GR_INPUT, GR_STAGES, GR_BREATH }; /* NOTES shares GR_ROLL for steps and recorded events; GR_MOVES: an 8-track build's bar moves */
+       GR_MOVES, GR_INPUT, GR_STAGES, GR_BREATH, GR_MAP }; /* NOTES shares GR_ROLL for steps and recorded events; GR_MOVES: an 8-track build's bar moves */
 
 typedef struct {
     const char *title;
@@ -1164,6 +1164,10 @@ static const page_t PAGES[] = {
                                                                        * held the REPEATs (form_chain.c) */
     {"PIECE", FAM_GLO, SC_GLOBAL, GR_PIECE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: LENGTH SHAPE PEAK / COUNT END; OCT+ /
                                                                        * OCT- held USER's levels (planner.c) */
+#if TESS_MAP
+    {"MAP", FAM_GLO, SC_GLOBAL, GR_MAP, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera MIDI: the piece worked out from its
+                                                                   * settings, KNOB 1 a cursor (ui_map.c) */
+#endif
     {"LANDSCAPE", FAM_GLO, SC_GLOBAL, GR_LAND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: rain on water, played by the
                                                                          * music (ui_land.c; the Mono look only) */
 #if TESS_MIDI_FX && !TESSERA_MIDI_ONLY

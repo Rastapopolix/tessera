@@ -1285,6 +1285,13 @@ static void edit_param(uint32_t slot, int32_t steps)
         return;
     }
 #endif
+#if TESS_MAP
+    if (pg->graph == GR_MAP) {                      /* MAP: KNOB 1 the cursor, a column a detent (ui_map.c) */
+        map_knob(slot, steps);
+        ui.force = 1;
+        return;
+    }
+#endif
     if (pg->graph == GR_CHAIN) {                    /* CHAIN, the project's: FORM, PHRASE a step a detent, WANDER a
                                                      * percent; OCT+ held: KNOB k place k's REPEAT */
         int layer = chain_layer_on();
@@ -2252,7 +2259,7 @@ static int tess_knob(const page_t *pg, uint32_t k)
     return g == GR_EVOLVE || g == GR_FORM || g == GR_TWEAK || g == GR_TWEAK2 || g == GR_ORGANIC || g == GR_MATRIX ||
            g == GR_TIMING || g == GR_ENERGY || g == GR_MIDICH || g == GR_CHAIN || g == GR_ENTRIES || g == GR_PIECE ||
            (CORE_TRACKS > 4 && g == GR_MOVES) || (TESS_INPUT && g == GR_INPUT) || (TESS_STAGES && g == GR_STAGES) || (TESS_BREATH && g == GR_BREATH) ||
-           g == GR_LAND || g == GR_PERF || g == GR_KEYLINK || (g == GR_NOTELEN && k < 3u) ||
+           g == GR_LAND || g == GR_PERF || g == GR_KEYLINK || (TESS_MAP && g == GR_MAP && k == 0u) || (g == GR_NOTELEN && k < 3u) ||
 #if TESS_CH_NOTES
            g == GR_CHCARDS || g == GR_CHSTEPS ||
 #endif
