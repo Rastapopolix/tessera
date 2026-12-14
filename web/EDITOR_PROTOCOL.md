@@ -998,6 +998,40 @@ write failed. PUT and ERASE write flash: they stop the transport first, as a use
   record (8 × 354 B) with no roles; firmware before TPL2 reads a TPL2 record as empty, so going back to it loses the
   templates (send them again).
 
+### The piece map (command 81, Tessera MIDI)
+
+A Tessera MIDI build appends `4C 01 cols` to INFO (tag L, version 1, 100 columns at most). Command 81 returns the piece
+GLO > MAP draws (`entries.c tessera_map_at`). The device works it out from PLAY with the settings as they are now:
+the CHAIN's letters, the tracks ENTRIES takes out (its rules, the arrangement grid, RELATE), and the PIECE's planned
+energy. While playing, it also returns the phrase playing and the next phrase line where something changes. Working
+the map out moves nothing live; while stopped, the device sets the plan's clock and the CHAIN's seed as PLAY would.
+A planned piece (a LENGTH set) is all its phrases. FREE is 32 phrases from PLAY, and the window grows while playing.
+The editor reads it a page at a time: up to 100 columns from any phrase, each column `per` phrases. Each request
+plays the piece from PLAY again up to the page, so a phrase's data is the same whichever page it is read on. The
+Synth build has no command 81 and no tag L.
+
+Request `81 first_lo first_hi per`: the first phrase (14 bits, LSB first), and phrases per column (1..127; 0: as
+many as fill 100 columns, the device page's own). Reply `81 rc` and, for rc 0 (rc 1: a request that is not 3 bytes):
+
+| Field | Bytes | |
+| --- | --- | --- |
+| n | u32 | phrases in the piece (or the FREE window) |
+| now | u32 | the phrase playing, 0xFFFFFFFF stopped |
+| next_p | u32 | while playing: the next phrase line where the letter or the tracks out change (0xFFFFFFFF none) |
+| first | 2 | the first column's first phrase (LSB first) |
+| per, cols, bars | 3 | phrases per column, columns in this reply, bars per phrase |
+| planned, moves | 2 | 1: a LENGTH is set; 1: Entries moves tracks (ENTRIES, the grid or RELATE) |
+| tracks | 1 | 8 |
+| used, anchors, muted, next_in, next_out | 5 × 2 | track masks, bits 0..6 then bit 7: tracks with something to play, the ANCHORs, those muted by hand, the tracks coming in and going out at next_p |
+| next_let | 1 | the letter at next_p (0 A, 1 B, 2 C, 3 FORM OFF) |
+| phrase ms | u32 | a phrase's length in ms at the tempo now |
+| roles | tracks | each track's ENTRIES ROLE as Entries takes it from PLAY: 0 AUTO, 1 BASS, 2 RHYTHM, 3 HARMONY, 4 MELODY, 5 ANCHOR, 6 TURNS (AUTO's tracks: the role it guessed) |
+| columns | cols × 4 | letter (0 A, 1 B, 2 C, 3 FORM OFF; + 64 where a section begins in the column), the tracks out through the whole column (2 bytes, as the masks), the planned energy 0..127 (0 none planned) |
+
+The column's letter is its first phrase's. A reply is at most 452 bytes. Nothing is written, so the transport keeps
+playing. What the map can't foresee: AUTO's guesses follow what has been heard (while playing it uses the live
+guesses), and a hand's mutes count as they are when asked.
+
 ### Prophet native programs (engine 19)
 
 INFO adds the capability bytes `35 01 13 10 11 12 14 00 01` (hex): tag 0x35,
