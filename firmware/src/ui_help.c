@@ -58,6 +58,9 @@ enum {
 #if TESS_BREATH
     HP_BREATH,                                          /* MOD > BREATH's knobs (cord.c br_src) */
 #endif
+#if TESS_MAP
+    HP_MAP_CUR,                                         /* GLO > MAP's KNOB 1 (ui_map.c) */
+#endif
     HP_ALL
 };
 #if MELODEE_HELP_PACKED
@@ -202,6 +205,10 @@ static const help_t HELP_PAGE[HP_ALL] = {
                                  "from the project's SEEDs (the same seeds, the same moves). They replace what was "
                                  "there; edit them with the keys after. Turn left: the moves from before the last DRAW "
                                  "back."),
+#endif
+#if TESS_MAP
+    H_(HP_MAP_CUR, "MAP CURSOR", "A phrase of the piece to look at: the foot says its number, its section, when it "
+                                 "plays from PLAY and the tracks out there. It hides 4 seconds after the knob rests."),
 #endif
 #if TESS_INPUT
     H_(HP_INPUT, "INPUT", "The audio input into the selected track, before its FX: heard through its inserts, LEVEL, "
@@ -757,6 +764,13 @@ static void help_find(uint32_t k)
             help.pid = (uint16_t)PID_TESS(k == 3u ? TX_ET_FADE : k == 2u ? TX_ET_STYLE : k ? TX_ET_DWELL : TX_ET_AMOUNT);
         return;
     }
+#if TESS_MAP
+    if (pg->graph == GR_MAP) {                         /* (KNOB 1 the cursor; the rest nothing) */
+        if (k == 0u) help_hp(HP_MAP_CUR);
+        else help_unused(k);
+        return;
+    }
+#endif
 #if TESSERA_TRACKS > 4
     if (pg->graph == GR_MOVES) {                       /* (KNOB 1 the section shown, 2 MOVES, 3 STYLE, 4 DRAW) */
         if (k == 0u) help_hp(HP_MV_LETTER);
