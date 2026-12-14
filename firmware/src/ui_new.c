@@ -138,7 +138,7 @@ static void new_input(uint32_t oct, int home_tap)
 /* the scale in a word or two: "Natural minor" -> "Minor" (big: "minor", after the root) */
 static void new_scale_word(char *b, uint32_t n, int small)
 {
-    const char *t = SCALE_TITLE[nw.scale % SCALE_TOTAL];
+    const char *t = scale_title(nw.scale);
     if (!memcmp(t, "Natural ", 8))
         t += 8;
     str_cpy(b, t, n);
