@@ -149,7 +149,7 @@ async function editorTessMidi() {
   const link = new E.Link((d) => out.send(d), { timeout: 500 }); inp.onmidimessage = (e) => link.receive(e.data);
   const rq = (r, o) => link.request(r, o);
   const info = E.parse[E.CMD.INFO](await rq(E.req.info()));
-  ok(info.tx && info.tx.count === 246 && !info.fm6 && !info.native, "Tessera MIDI: INFO tag 0x58 (246 TX settings), no FM6 or native pools");
+  ok(info.tx && info.tx.count === 256 && !info.fm6 && !info.native, "Tessera MIDI: INFO tag 0x58 (256 TX settings), no FM6 or native pools");
   const gate = E.parse[E.CMD.DESC](await rq(E.req.desc(3, 0xF5 - 128)));
   ok(gate.scope === 3 && gate.label === "GATE" && gate.names.join() === "PLAY,TRIG,HELD", "Tessera MIDI: DESC of MODULAR GATE by scope 3");
   const set = E.parse[E.CMD.SET](await rq(E.req.set(3, 0xF5 - 128, 9)));
@@ -233,26 +233,44 @@ async function editorTessMidi() {
   /* the piece map, command 81 (editor_map.c, tests/tm_edmap_test.c): the mock's piece (a 4-bar phrase at 120) */
   ok(info.map && info.map.cols === 100, "Tessera MIDI: INFO tag 0x4C version 1 (the piece map, 100 columns)");
   const mp = E.parse[E.CMD.MAP](await rq(E.req.map(0, 1)));
-  ok(!mp.rc && mp.n === 24 && mp.now === -1 && mp.nextP === -1 && mp.cols.length === 24 && mp.bars === 4 && mp.planned && mp.moves &&
+  ok(!mp.rc && mp.n === 23 && mp.now === -1 && mp.nextP === -1 && mp.cols.length === 23 && mp.bars === 4 && mp.planned && mp.moves &&
      mp.phraseMs === 8000 && mp.anchors === 0xC0 && mp.roles[6] === 5 && mp.cols[4].let === 1 && mp.cols[4].start && !mp.cols[3].start,
-     "piece map: a page of single phrases: 24, stopped, B from phrase 5, the ANCHORs T7 T8");
-  const pg = E.parse[E.CMD.MAP](await rq(E.req.map(10, 4)));
-  ok(!pg.rc && pg.first === 10 && pg.per === 4 && pg.cols.length === 4 && pg.cols[0].let === 0 && pg.cols[1].start &&
-     pg.cols[0].out === (mp.cols[10].out & mp.cols[11].out & mp.cols[12].out & mp.cols[13].out),
-     "piece map: from phrase 11, 4 a column: a section's start inside one, the tracks out through all four");
+     "piece map: a page of single phrases: 23 (3 minutes), stopped, B from phrase 5, the ANCHORs T7 T8");
+  const pg = E.parse[E.CMD.MAP](await rq(E.req.map(9, 4)));
+  ok(!pg.rc && pg.first === 9 && pg.per === 4 && pg.cols.length === 4 && pg.cols[0].let === 0 && pg.cols[0].start && pg.cols[1].let === 2 &&
+     pg.cols[0].out === (mp.cols[9].out & mp.cols[10].out & mp.cols[11].out & mp.cols[12].out),
+     "piece map: from phrase 10, 4 a column: C's start inside the first, the tracks out through all four");
   ok(E.parse[E.CMD.MAP](await rq(E.req.map(0, 1).slice(0, 1).concat([[0, 0]]))).rc === 1, "piece map: a 2-byte request: rc 1");
   ok(!E.writesDevice(E.req.map(0, 1)), "piece map: a read (allowed while the editor only reads)");
   let asked = 0;
   const whole = await E.mapRead((r, o) => { asked++; return rq(r, o); }), few = await E.mapRead((r, o) => rq(r, o), 10);
-  ok(whole.cols.length === 24 && whole.per === 1 && asked === 1 && few.per === 3 && few.cols.length === 8 && few.n === 24,
+  ok(whole.cols.length === 23 && whole.per === 1 && asked === 1 && few.per === 3 && few.cols.length === 8 && few.n === 23,
      "piece map: read whole in one page; at most 10 columns: 3 phrases a column, 8 columns in pages");
   const view = E.mapView(whole);
-  ok(view.sections.map((x) => "ABC"[x.let] + (x.to - x.from)).join(" ") === "A4 B4 A4 C4 A4 B2 A2" && view.total === 192000 &&
-     view.marks.length === 3 && view.marks[0].col === 7.5, "piece map: the sections A4 B4 A4 C4 A4 B2 A2, 3:12 with a mark each minute");
-  const t6 = view.tracks[5], t7 = view.tracks[6];
-  ok(t6.role === 4 && t6.runs.map((x) => (x.on ? "+" : "-") + (x.to - x.from)).join("") === "-7+15-2" && t7.anchor && !t7.moves,
-     "piece map: T6 (the arp, MELODY) in from the lull's last phrase to the last B; T7 the ANCHOR throughout");
+  ok(view.sections.map((x) => "ABC"[x.let] + (x.to - x.from)).join(" ") === "A4 B4 A4 C4 A4 B3" && view.total === 184000 &&
+     view.marks.length === 3 && view.marks[0].col === 7.5, "piece map: the sections A4 B4 A4 C4 A4 B3, 3:04 with a mark each minute");
+  const t1 = view.tracks[0], t6 = view.tracks[5], t7 = view.tracks[6], isOut = (tr, p) => !!(whole.cols[p].out >> tr & 1);
+  ok(t6.role === 4 && [0, 1, 2, 21, 22].every((p) => isOut(5, p)) && t7.anchor && !t7.moves &&
+     whole.cols.every((c, p) => c.let !== 1 || isOut(0, p)),
+     "piece map: T6 (MELODY) out for the intro and the last two phrases; T7 the ANCHOR throughout; T1 out in every B (the grid)");
   ok(E.mapTime(192000) === "3:12" && E.mapTime(3723000) === "1:02:03", "piece map: times as m:ss, h:mm:ss");
+  /* composing on the map: command 82, any track's TX settings (INFO tag 0x57) */
+  ok(info.map.edit, "Tessera MIDI: INFO tag 0x57 version 1 (any track's settings, command 82)");
+  const role3 = E.parse[E.CMD.TXT](await rq(E.req.txt(2, 0x7F)));
+  ok(!role3.rc && role3.track === 2 && role3.value === 3, "82: T3's ROLE read (HARMONY), whichever track is selected");
+  ok(E.writesDevice(E.req.txt(2, 0x7F, 5)) && !E.writesDevice(E.req.txt(2, 0x7F)) && !E.writesDevice(E.req.txtAll([0x72])),
+     "82: a set writes; a read and a read of all tracks do not");
+  const setA = E.parse[E.CMD.TXT](await rq(E.req.txt(2, 0xCC, 2)));      /* T3 OUT in every A (the grid) */
+  const all = E.parse[E.CMD.TXT](await rq(E.req.txtAll([0xCC, 0x72])));
+  const m3 = E.parse[E.CMD.MAP](await rq(E.req.map(0, 1)));
+  ok(!setA.rc && setA.value === 2 && all.values[0][2] === 2 && all.values[0][0] === 0 && all.values[1].every((x) => x === 2) &&
+     m3.cols.every((c) => c.let !== 0 || (c.out >> 2 & 1)), "82: T3's A cell set OUT, read back with all tracks; the map has T3 out in every A");
+  const setF = E.parse[E.CMD.TXT](await rq(E.req.txt(5, 0x72, 4)));      /* FORM AABA: the project's, from any track */
+  const all2 = E.parse[E.CMD.TXT](await rq(E.req.txtAll([0x72])));
+  ok(!setF.rc && all2.values[0].every((x) => x === 4), "82: FORM set from T6 is the project's: AABA on every track");
+  ok(E.parse[E.CMD.TXT](await rq(E.req.txt(9, 0x72))).rc === 1 && E.parse[E.CMD.TXT](await rq(E.req.txtAll(Array(33).fill(0x72)))).rc === 1,
+     "82: track 10 or 33 settings at once: rc 1");
+  await rq(E.req.txt(2, 0xCC, 0)); await rq(E.req.txt(0, 0x72, 2));
   {
     const m2 = E.makeMockDevice({ tm: true }), i2 = [...m2.access.inputs.values()][0], o2 = [...m2.access.outputs.values()][0];
     const l2 = new E.Link((d) => o2.send(d), { timeout: 500 }); i2.onmidimessage = (e) => l2.receive(e.data);
