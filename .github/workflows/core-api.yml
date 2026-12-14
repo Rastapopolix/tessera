@@ -62,17 +62,17 @@ jobs:
         run: sh tests/core_tracks.sh build/core_tracks
       - name: The host UI test on the shared include lists
         run: |
-          clang -w -Ibuild/gen -Ifirmware/src -Itests -DMELODEE_USB_AUDIO=1 -DMELODEE_LOOK=0 tests/ui_test.c -o ui_test -lm   # (as run_tests.sh)
+          clang -w -Ibuild/gen -Ifirmware/src -Itests -DMELODEE_USB_AUDIO=1 tests/ui_test.c -o ui_test -lm   # (as run_tests.sh)
           ./ui_test > ui_test.log 2>&1 || { tail -40 ui_test.log; exit 1; }
           tail -3 ui_test.log
       - name: The host UI test at 8 tracks (CORE_TRACKS=8, the panel on the selected track's bank)
         run: |
-          clang -w -Ibuild/gen -Ifirmware/src -Itests -DMELODEE_USB_AUDIO=1 -DMELODEE_LOOK=0 -DCORE_TRACKS=8 tests/ui_test.c -o ui_test8 -lm
+          clang -w -Ibuild/gen -Ifirmware/src -Itests -DMELODEE_USB_AUDIO=1 -DCORE_TRACKS=8 tests/ui_test.c -o ui_test8 -lm
           ./ui_test8 > ui_test8.log 2>&1 || { tail -40 ui_test8.log; exit 1; }
           tail -3 ui_test8.log
       - name: The pages at 8 tracks show the selected track's bank (Mono, CORE_TRACKS=8)
         run: |
-          clang -w -Ibuild/gen -Ifirmware/src -Itests -DMELODEE_USB_AUDIO=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 tests/bank_pages_test.c -o bank_pages_test -lm
+          clang -w -Ibuild/gen -Ifirmware/src -Itests -DMELODEE_USB_AUDIO=1 -DCORE_TRACKS=8 tests/bank_pages_test.c -o bank_pages_test -lm
           ./bank_pages_test > bank_pages.log 2>&1 || { tail -40 bank_pages.log; exit 1; }
           tail -1 bank_pages.log
       - name: Summary
