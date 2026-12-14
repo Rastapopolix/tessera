@@ -77,6 +77,14 @@
   input[type=range] { width: 100%; height: 24px; margin: 0; accent-color: var(--gold); }
   input[type=checkbox] { accent-color: var(--gold); margin: 3px; width: 18px; height: 18px; }
   button { min-height: 26px; }
+  /* a finger or a phone's width: 36 px targets, sliders a row taller, bigger boxes; the rows keep their order */
+  @media (pointer: coarse), (max-width: 600px) {
+    button, select, input[type=text], input[type=number] { min-height: 36px; }
+    input[type=range] { height: 34px; }
+    input[type=checkbox] { width: 24px; height: 24px; }
+    .row { min-height: 38px; }
+    .tabs button { padding: 10px 10px 8px; }
+  }
   .bar { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0 0 8px; }
   .dim { color: var(--dim); }
   #status { min-height: 1.4em; }
