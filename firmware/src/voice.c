@@ -793,7 +793,7 @@ static void land_note(const track_t *t, uint32_t note, uint32_t vel);   /* land_
 #if TESS_OXI && !TESSERA_MIDI_ONLY
 static int oxi_note_on(track_t *t, uint32_t note, uint32_t *vel);   /* midi_out.c: SWELL, GROOVE, ROLL (0: held back) */
 #endif
-#if TESS_SCR_COUNT > 1 && MELODEE_LOOK
+#if TESS_SCR_COUNT > 1
 static volatile uint8_t t2_note[NTRK];                 /* a note started on track k since TRACKS last looked (ui_tracks.c) */
 #endif
 #if TESS_OXI
@@ -805,7 +805,7 @@ static void trk_note_on(track_t *t,uint32_t note,uint32_t vel)
     if (vel && krun_shut(t, note))
         return;
 #endif
-#if TESS_SCR_COUNT > 1 && MELODEE_LOOK
+#if TESS_SCR_COUNT > 1
     if (vel && !t->p[P_MUTE])
         t2_note[(uint32_t)(t - trk) % NTRK] = 1;
 #endif

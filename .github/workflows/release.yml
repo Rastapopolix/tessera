@@ -74,15 +74,15 @@ jobs:
       - name: Build both release variants
         run: |
           mkdir -p build/release-assets
-          MELODEE_LOOK=1 ./build.sh --release "$V" 2>&1 | tee dual.log   # 3.0: the Mono look only
+          ./build.sh --release "$V" 2>&1 | tee dual.log
           cp "build/tessera-$V.fwsc" build/release-assets/
-          MELODEE_DUAL_CORE=0 MELODEE_LOOK=1 ./build.sh --release "$V" 2>&1 | tee single.log
+          MELODEE_DUAL_CORE=0 ./build.sh --release "$V" 2>&1 | tee single.log
           cp "build/tessera-$V-1core.fwsc" build/release-assets/
       - name: Build both Tessera MIDI variants
         run: |
-          TESSERA_MIDI_ONLY=1 MELODEE_LOOK=1 ./build.sh --release "$V" 2>&1 | tee midi-dual.log   # (3.8: the build for other gear)
+          TESSERA_MIDI_ONLY=1 ./build.sh --release "$V" 2>&1 | tee midi-dual.log   # (3.8: the build for other gear)
           cp "build/tessera-$V.fwsc" "build/release-assets/tessera-midi-$V.fwsc"
-          TESSERA_MIDI_ONLY=1 MELODEE_DUAL_CORE=0 MELODEE_LOOK=1 ./build.sh --release "$V" 2>&1 | tee midi-single.log
+          TESSERA_MIDI_ONLY=1 MELODEE_DUAL_CORE=0 ./build.sh --release "$V" 2>&1 | tee midi-single.log
           cp "build/tessera-$V-1core.fwsc" "build/release-assets/tessera-midi-$V-1core.fwsc"
       - name: Check the packages as the site does, checksums
         run: |

@@ -616,7 +616,7 @@ static void help_find(uint32_t k)
     if (pg->scope == SC_TRK) {                          /* MIXER: KNOB k track k's LEVEL, OCT- held its PAN */
         help.pid = (uint16_t)PID_TRACK(oct_dn_only() ? P_PAN : P_LEVEL);
         help_tr = k;
-#if TESS_SCR_COUNT > 1 && MELODEE_LOOK
+#if TESS_SCR_COUNT > 1
         if (mix_inspect())                              /* (the inspector: the selected track's LEVEL, PAN, SENDs) */
             help.pid = (uint16_t)PID_TRACK(MIX_ID[k & 3u]), help_tr = song.sel;
 #endif
@@ -938,17 +938,10 @@ static void help_value(const pid_entry_t *e, char *val, uint32_t size)
 #define HELP_H 214
 #define HELP_TW 204                                     /* (the text's width) */
 #define HELP_FONT (&AF_M)
-#if MELODEE_LOOK                                        /* (Mono: the 5 x 7 font, 17 characters a line, 9 cells apart) */
 #define HELP_T0 30
 #define HELP_T1 190
 #define HELP_LH 18u
 #define HELP_TEXT_W(f, s) (mo_tw(s) * 2)
-#else
-#define HELP_T0 34                                      /* (the text's first line, its last above HELP_T1) */
-#define HELP_T1 188
-#define HELP_LH (AF_M.h + 2u)                           /* (a line's height) */
-#define HELP_TEXT_W(f, s) text_w(f, s)
-#endif
 #define HELP_ROWS ((HELP_T1 - HELP_T0) / HELP_LH)       /* (the lines the card shows) */
 
 /* text's words wrapped to lines of HELP_TW px in font f: each line's start and length (at most max of them); returns
@@ -1058,12 +1051,7 @@ static void help_draw(void)
         return;
     help.card = 0;
     help_value(e, val, sizeof val);
-#if MELODEE_LOOK
     mo_help(e ? e->name : help.name, val, help_text());
-    return;
-#endif
-    help_strip(0, 124, e ? e->name : help.name, val, help_text());
-    help_strip(124, HELP_H - 124, e ? e->name : help.name, val, help_text());
 }
 #else                                                   /* the accessible build: ARP held + a knob turns it as ever */
 static int help_knob(uint32_t k, int32_t s) { (void)k; (void)s; return 0; }

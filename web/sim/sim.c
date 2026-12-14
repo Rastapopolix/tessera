@@ -46,7 +46,6 @@ static char web_ink_buf[16];
 EXPORT char *web_ink_name(void) { return web_ink_buf; }
 EXPORT uint32_t web_ink(uint32_t n)
 {
-#if MELODEE_LOOK
     uint32_t i;
     for (i = 0; i < NPALETTES && n < sizeof web_ink_buf; i++)
         if (strlen(UI_PALETTES[i].name) == n && !memcmp(UI_PALETTES[i].name, web_ink_buf, n)) {
@@ -55,9 +54,6 @@ EXPORT uint32_t web_ink(uint32_t n)
             ui.force = 1;
             return 1;
         }
-#else
-    (void)n;
-#endif
     return 0;
 }
 

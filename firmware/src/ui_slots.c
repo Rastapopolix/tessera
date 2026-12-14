@@ -192,17 +192,13 @@ static void slot_draw(void)
           up_gen * 7919u + library_engine() * 104729u + bulk.on * 19u + bulk.anchor * 23u + bulk.end * 29u + sx_import.count * 37u;
     for (r = slv.first; r < slv.first + vis; r++)
         sig = str_hash(sig + (uint32_t)slot_row(k, r, tag, nm), nm);
-#if MELODEE_LOOK
     sound_name(TSEL, nm);
     sig = str_hash(sig + TSEL->eng_req * 3u, nm);       /* (the sound under the rows) */
-#endif
     if (!ui.force && sig == slv.sig)
         return;
     slv.sig = sig;
-#if MELODEE_LOOK
     mo_slot_sound();
     mo_foot_line();
-#endif
     UZ(uz_list_set(EN_K1, -1, (int32_t)cur, (int32_t)slv.first, 1));   /* (zones: KNOB 1 the slot, OCT+ its sheet) */
     UZ(uz_begin(UZ_G_LIST));
     for (r = slv.first, y = SL_Y0; r < slv.first + vis; r++) {
@@ -220,11 +216,9 @@ static void slot_draw(void)
             slot_detail(k, r, used, d);
             if(sx_import.count){fmt_int(d,sx_import.count);str_cpy(d+str_len(d)," incoming patches",20);}
             else if(bulk_has(r))str_cpy(d,"Selected",24);
-#if MELODEE_LOOK
             mo_slot_card(tag, used ? nm : "Empty", used, d, boot == r + 1u, y);
             y += SL_CARD;
             continue;
-#endif
             cv_text_on(16 + text_w(&AF_M, tag) + 8, 28, &AF_X, d, T_MID, T_LIFT);
             if (boot == r + 1u) {
                 cv_rrect(186, 10, 40, 18, 5, T_SURF, T_LIFT);
@@ -233,7 +227,6 @@ static void slot_draw(void)
             cv_blit(0, (uint32_t)y);
             y += SL_CARD;
         } else {
-#if MELODEE_LOOK
             {
                 int32_t span = (int32_t)(PV_SOUND_Y - 2 - SL_Y0), th = n > vis ? span * (int32_t)vis / (int32_t)n : 0;
                 mo_slot_row(tag, nm, used, boot == r + 1u, k != SK_PROJECT && bulk_has(r), y,
@@ -241,7 +234,6 @@ static void slot_draw(void)
             }
             y += SL_ROW;
             continue;
-#endif
             cv_begin(240, SL_ROW, T_BG);
             if(k!=SK_PROJECT && bulk_has(r))cv_rect(6,3,3,SL_ROW-6,T_THEME);
             cv_text_on(16, 5, &AF_S, tag, used ? T_MID : T_DIM, T_BG);

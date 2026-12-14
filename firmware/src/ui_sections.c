@@ -155,43 +155,6 @@ static void sec_short(uint32_t i, char *b, uint32_t n)   /* .. in words ("Flt en
     menu_words(b, c, n);
 }
 
-/* tabs under the header: name[cur] filled, its neighbours; as many as fit around it (sig: what they show) */
-static void tabs_draw(const char *const *name, uint32_t n, uint32_t cur, uint32_t sig)
-{
-    static uint32_t drawn;
-    uint32_t k, first;
-    int32_t x, w;
-    if (!ui.force && sig == drawn)
-        return;
-    drawn = sig;
-    for (first = cur; first > 0u; first--) {           /* from the furthest back that still lets cur fit */
-        for (x = 6, k = first - 1u; k <= cur; k++)
-            x += text_w(&AF_X, name[k]) + 15;
-        if (x > 236)
-            break;
-    }
-    cv_begin(240, SEC_TAB_H, T_BG);
-    for (x = 6, k = first; k < n; k++) {
-        int on = k == cur, far = (k > cur ? k - cur : cur - k) > 2u;
-        w = text_w(&AF_X, name[k]) + 12;
-        if (x + w > 236)
-            break;
-        if (on)
-            cv_rrect(x, 0, w, 16, 5, T_THEME, T_BG), cv_rrect(x + 1, 1, w - 2, 14, 4, ux_mix(T_BG, T_THEME, 22), T_THEME);
-        cv_text_c(x + w / 2, 3, &AF_X, name[k], on ? T_THEME : far ? T_DIM : T_MID, on ? ux_mix(T_BG, T_THEME, 22) : T_BG);
-        x += w + 3;
-    }
-    cv_blit(0, H_HEAD);
-}
-/* an engine's sections as the tabs */
-static void sec_tabs(void)
-{
-    uint32_t cur;
-    sec_build();
-    cur = sec_of(ui.page);
-    tabs_draw(sec.name, sec.n, cur, cur * 7u + sec.n * 131u + sec.eng * 1031u + ux.gen * 977u + ux.pal * 31u + song.sel);
-}
-
 /* ---------------------------------------------------------- the map --- */
 static uint32_t smap_pages(uint32_t r, uint8_t *pg)     /* section r's pages (an operator's: the operator pages) */
 {
@@ -259,8 +222,7 @@ static void smap_input(int32_t k1, int32_t k2, uint32_t oct)
 /* a row a section (its name), a tile a page; the cursor lifted, outlined; the page open a dot in its tile */
 static void smap_draw(void)
 {
-    uint32_t r, sig, cur = sec_of(ui.page);
-    int32_t rh, top, h = 240 - H_HEAD;
+    uint32_t sig, cur = sec_of(ui.page);
     if (ui.force)
         lcd_fill(0, H_HEAD, 240, 240 - H_HEAD, T_BG);
     draw_head();
@@ -269,62 +231,5 @@ static void smap_draw(void)
     if (!ui.force && sig == smap.sig)
         return;
     smap.sig = sig;
-#if MELODEE_LOOK
     mo_smap(cur);
-    return;
-#endif
-    {   /* (the operators' rows: their pages named once, a row above OP1) */
-        uint32_t extra = 0;
-        for (r = 0; r < sec.n; r++)
-            extra |= sec.op[r] != 0u;
-        rh = sec.n ? (h - 8) / (int32_t)(sec.n + extra) : 20;
-    }
-    if (rh > 24) rh = 24;
-    for (top = 0; top < h; ) {                          /* in slices between rows */
-        int32_t sh = h - top <= 124 ? h - top : 4 + (top + 124 - 4) / rh * rh - top;
-        cv_begin(240, (uint32_t)sh, T_BG);
-        cv_oy = -top;
-        for (r = 0; r < sec.n; r++) {
-            uint8_t pg[8];
-            uint32_t n = smap_pages(r, pg), c, ops_above = 0;
-            int32_t y, w;
-            for (c = 0; c < r; c++)
-                ops_above |= sec.op[c] != 0u;
-            y = 4 + (int32_t)(r + (sec.op[r] || ops_above)) * rh;
-            w = n ? (178 - (int32_t)(n - 1u) * 3) / (int32_t)n : 0;
-            if (sec.op[r] == 1u && y - rh + rh > top && y - rh < top + sh)   /* the operators' pages, named */
-                for (c = 0; c < n; c++) {
-                    char b[16];
-                    sec_short(pg[c], b, sizeof b);
-                    cv_free_text(56 + (int32_t)c * (w + 3), y - rh + (rh - 12) / 2, &AF_X, b, T_MID, T_BG, w);
-                }
-            if (y + rh <= top || y >= top + sh)
-                continue;
-            cv_text_on(10, y + (rh - 12) / 2, &AF_X, sec.name[r], r == cur ? T_THEME : T_MID, T_BG);
-            for (c = 0; c < n; c++) {
-                int32_t x = 56 + (int32_t)c * (w + 3);
-                int on = r == smap.row && c == smap.col, here = pg[c] == ui.page && r == cur;
-                uint16_t bg = on ? T_LIFT : T_PANEL;
-                char b[16];
-                if (on) {
-                    cv_rrect(x, y, w, rh - 3, 5, T_THEME, T_BG);
-                    cv_rrect(x + 1, y + 1, w - 2, rh - 5, 4, bg, T_THEME);
-                } else {
-                    cv_rrect(x, y, w, rh - 3, 5, bg, T_BG);
-                }
-                if (sec.op[r]) b[0] = 0;                /* (an operator's tile: its column says it) */
-                else sec_short(pg[c], b, sizeof b);
-                {   /* its name centred (the page open: a dot before it) */
-                    int32_t lx = x + (here ? 11 : 4), room = w - (here ? 15 : 8), tw = text_w(&AF_X, b);
-                    if (here)
-                        cv_disc(x + 6, y + (rh - 3) / 2, 4, T_THEME, 0);
-                    cv_free_text(lx + (tw < room ? (room - tw) / 2 : 0), y + (rh - 15) / 2, &AF_X, b, on ? T_TEXT : T_SEC,
-                                 bg, room);
-                }
-            }
-        }
-        cv_oy = 0;
-        cv_blit(0, (uint32_t)(H_HEAD + top));
-        top += sh;
-    }
 }

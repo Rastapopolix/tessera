@@ -12,7 +12,7 @@ case "$1" in --*|"") ;; *) READER=$1; shift ;; esac
 OUT=${OUT:-build/speak}                                   # (Tessera MIDI: OUT=build/speak_tm SPEAK_FLAGS="<the TM flags>")
 mkdir -p $OUT
 python3 tools/gen_words.py firmware/words.tsv $OUT/words $OUT/ann_words.h >/dev/null
-${CC:-cc} -O1 -w -Ibuild/gen -Ifirmware/src -Itests -DMELODEE_USB_AUDIO=1 -DMELODEE_LOOK=1 -DMELODEE_ACCESS=1 \
+${CC:-cc} -O1 -w -Ibuild/gen -Ifirmware/src -Itests -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=1 \
     $SPEAK_FLAGS -o $OUT/speak_test tests/speak_test.c -lm
 $OUT/speak_test dump $OUT/dump.tsv
 grep -hoE 'ui_(message|say)\("[^"]*"(, *"[^"]*")?' firmware/src/*.c |

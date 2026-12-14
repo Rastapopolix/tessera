@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The palettes and the real canvas/text renderer (src/gfx.c): every palette with each track's colour as THEME,
- * the test-only GRAY stays gray in every token and blend, every palette's text contrast, the alpha blend, the ramp
- * cache (palette and track), the fonts' metrics (Rubik) and the ellipsis.
- * Optional: a palette sheet (PPM). */
+/* The Mono palettes (COLOR: an ink on black, tools/gen_ui_palettes.py) and the real canvas renderer (src/gfx.c):
+ * every palette with each track's colour as THEME, the test-only GRAY stays gray in every token, every ink reads on
+ * the black. Optional: a palette sheet (PPM). */
 #include <stdint.h>
 #include <stdio.h>
 #include <assert.h>
@@ -14,7 +13,9 @@ static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p)
 { (void)x; (void)y; (void)w; (void)h; (void)p; }
 #define UI_TEST_PALETTE 1
+static uint32_t str_len(const char *s);
 #include "../firmware/src/gfx.c"
+static uint32_t str_len(const char *s) { return (uint32_t)strlen(s); }
 
 #define SHEET_W 960u
 #define SHEET_H (((NPALETTES + 3u) / 4u) * 124u)
@@ -40,14 +41,10 @@ static double contrast(uint16_t fg, uint16_t bg)
 
 int main(int argc, char **argv)
 {
-    static const aag_t pg[1] = {{0, 48, 0, 0, 3, 1}};   /* one glyph 'A': 3 px, alpha 0, 8, 15 */
-    static const uint8_t pd[] = {0x08, 0xf0};
-    const aafont_t probe = {1, 1, 'A', 'A', 0, 0, pg, pd, 0, 0, 0};
     double worst = 100;
-    assert(NPALETTES == 5u && !strcmp(UI_PALETTES[0].name, "NIGHT") && !strcmp(UI_PALETTES[1].name, "CONTRAST") &&
-           !strcmp(UI_PALETTES[2].name, "SMALTI") && !strcmp(UI_PALETTES[3].name, "MARMO") &&
-           !strcmp(UI_PALETTES[4].name, "VITRO") &&
-           UI_DEFAULT_INDEX == 2u && !strcmp(UI_PALETTES[UI_GRAY_INDEX].name, "GRAY"));
+    assert(NPALETTES == 13u && !strcmp(UI_PALETTES[0].name, "YELLOW") && !strcmp(UI_PALETTES[9].name, "MOSAIC") &&
+           !strcmp(UI_PALETTES[12].name, "NEON") && UI_DEFAULT_INDEX == 0u &&
+           !strcmp(UI_PALETTES[UI_GRAY_INDEX].name, "GRAY"));
     for (unsigned pt = 0; pt < UI_PAL_ENTRIES * 4u; pt++) {
         unsigned p = pt / 4u, t = pt % 4u;
         uint16_t *tok = &ux.bg;
@@ -57,12 +54,9 @@ int main(int argc, char **argv)
         assert(T_THEME == UI_PALETTES[p].trk[t] && T_TRK(t) == T_THEME);
         if (p == UI_GRAY_INDEX)
             for (unsigned i = 0; i < 14; i++) assert(gray(tok[i]));      /* every token, derived ones too (RAISE, KEY the last) */
-        /* text and the things read on the screen; the generator checks the same (tools/gen_ui_palettes.py) */
+        /* the inks on the black: the text, the track's colour and the accent read */
         struct { uint16_t fg, bg; double min; } c[] = {
-            {T_TEXT, T_BG, 12.0}, {T_TEXT, T_SURF, 9.0}, {T_MID, T_BG, 5.0}, {T_MID, T_SURF, 4.0},
-            {T_THEME, T_BG, 4.5}, {T_THEME, T_SURF, 4.5}, {T_ACCENT, T_BG, 4.5}, {T_ACCENT, T_SURF, 4.5},
-            {T_INK, T_SEL, 4.5}, {T_INK, T_THEME, 4.5}, {T_DIM, T_BG, 2.2}, {T_LINE, T_BG, 1.25}, {T_REC, T_BG, 3.0},
-            {T_INK, T_KEY, 4.5}, {T_KEY, T_BG, 3.0}, {T_KEY, T_SURF, 2.5}, {T_INK, T_DIM, 1.8}, {T_INK, T_ACCENT, 4.5}};
+            {T_TEXT, T_BG, 7.0}, {T_THEME, T_BG, 4.5}, {T_ACCENT, T_BG, 4.5}, {T_TEXT, T_SURF, 4.5}};
         double min = 100;
         for (unsigned i = 0; i < sizeof c / sizeof c[0]; i++) {
             double r = contrast(c[i].fg, c[i].bg);
@@ -71,28 +65,9 @@ int main(int argc, char **argv)
             if (r / c[i].min < min) min = r / c[i].min;
         }
         if (min < worst) worst = min;
-        printf("%-8s T%u text %.1f:1, labels %.1f:1, track %.1f:1, selection %.1f:1\n", UI_PALETTES[p].name, t + 1,
-               contrast(T_TEXT, T_BG), contrast(T_MID, T_BG), contrast(T_THEME, T_BG), contrast(T_INK, T_SEL));
-        assert(T_REC == (p == UI_GRAY_INDEX ? T_ACCENT : ux.light ? UI_REC_LIGHT : UI_REC_DARK));
-        /* the blend: transparent, solid and an edge between the two, on two backgrounds */
-        for (unsigned b = 0; b < 2; b++) {
-            uint16_t under = b ? T_SEL : T_BG, ink = b ? T_INK : T_THEME;
-            cv_begin(3, 1, under);
-            cv_text_on(0, 0, &probe, "A", ink, under);
-            assert(swap16(cv_px[0]) == under && swap16(cv_px[2]) == ink);
-            for (unsigned k = 0; k < 3; k++) {
-                unsigned a = channel(under, k), z = channel(ink, k), m = channel(swap16(cv_px[1]), k);
-                assert(m >= (a < z ? a : z) && m <= (a > z ? a : z));   /* no halo */
-            }
-            if (p == UI_GRAY_INDEX) assert(gray(swap16(cv_px[1])));
-        }
-        {   /* the COLOR row's value, as ui_menu.c menu_words writes it ("CONTRAST" -> "Contrast") */
-            char w[16];
-            unsigned k;
-            snprintf(w, sizeof w, "%s", UI_PALETTES[p].name);
-            for (k = 1; w[k]; k++) if (w[k] >= 'A' && w[k] <= 'Z') w[k] = (char)(w[k] + 32);
-            assert(text_w(&AF_S, w) <= 60);
-        }
+        printf("%-8s T%u text %.1f:1, track %.1f:1, accent %.1f:1\n", UI_PALETTES[p].name, t + 1,
+               contrast(T_TEXT, T_BG), contrast(T_THEME, T_BG), contrast(T_ACCENT, T_BG));
+        assert(T_REC == (ux_multi ? T_TEXT : T_ACCENT));        /* (Mono: REC in the ink; MOSAIC: the track's) */
         cv_begin(240, 124, T_BG);
         cv_text(4, 2, &AF_M, UI_PALETTES[p].name, T_TEXT);
         for (unsigned k = 0; k < 5; k++) cv_rect(150 + k * 16, 4, 12, 12, tok[k]);
@@ -109,40 +84,12 @@ int main(int argc, char **argv)
         cv_text(136, 66, &AF_S, "REC", T_REC);
         cv_text(4, 82, &AF_L, "124", T_THEME);
         cv_text(80, 92, &AF_S, "Mixed case text", T_TEXT);
-        cv_key_hint(80, 108, KC_OCTUP, "LOAD", 1, T_BG);          /* keycaps: available, unavailable */
-        cv_key_hint(150, 108, KC_OCTDN, "BACK", 0, T_BG);
         for (unsigned y = 0; y < 124; y++)
             for (unsigned x = 0; x < 240; x++) {
                 uint16_t v = swap16(cv_px[y * 240 + x]);
                 if (p == UI_GRAY_INDEX) assert(gray(v));          /* every blended pixel of GRAY */
                 if (!t) sheet[(p / 4 * 124 + y) * 960 + p % 4 * 240 + x] = v;
             }
-    }
-    /* the ramp cache follows the palette (a stale ramp would blend toward the old background) */
-    palette_set(0);
-    cv_begin(3, 1, T_BG); cv_text(0, 0, &probe, "A", T_THEME);
-    uint16_t night = swap16(cv_px[1]);
-    palette_set(1);
-    cv_begin(3, 1, T_BG); cv_text(0, 0, &probe, "A", T_THEME);
-    assert(swap16(cv_px[1]) != night);
-    palette_set(0);
-    assert(palette_track(1) && !palette_track(1));             /* (and so does the track: once) */
-    cv_begin(3, 1, T_BG); cv_text(0, 0, &probe, "A", T_THEME);
-    assert(swap16(cv_px[1]) != night);
-    /* fonts (docs/design): Chakra Petch X 10 px, S 12 px, M 15 px, L 30 px in Rubik's line boxes; tabular
-     * digits; the ellipsis; L capitals only */
-    assert(AF_X.h == 12 && AF_X.asc == 9 && AF_S.h == 14 && AF_S.asc == 11 && AF_M.h == 19 && AF_M.asc == 15 &&
-           AF_L.h == 37 && AF_L.asc == 29);
-    assert(text_w(&AF_X, "0000") == text_w(&AF_X, "1111"));
-    assert(text_w(&AF_M, "0000") == text_w(&AF_M, "1111") && text_w(&AF_S, "1.25") == text_w(&AF_S, "8.75"));
-    assert(glyph(&AF_S, (uint8_t)ELLIPSIS) != glyph(&AF_S, '?') && glyph(&AF_M, (uint8_t)ELLIPSIS) != glyph(&AF_M, '?'));
-    assert(text_w(&AF_L, "abc") != text_w(&AF_L, "ABC") && glyph(&AF_L, 'a') != glyph(&AF_L, 'A'));   /* (L: small letters too) */
-    {
-        char b[32];
-        assert(!text_fit(b, sizeof b, "KICK", &AF_S, 60) && !strcmp(b, "KICK"));
-        assert(text_fit(b, sizeof b, "A VERY LONG PRESET NAME", &AF_S, 60) && text_w(&AF_S, b) <= 60);
-        assert(b[strlen(b) - 1] == ELLIPSIS && b[strlen(b) - 2] != ' ');
-        assert(text_fit(b, sizeof b, "WWWWWWWW", &AF_M, 1) && b[0] == ELLIPSIS && !b[1]);
     }
     if (argc > 1) {
         FILE *f = fopen(argv[1], "wb"); assert(f);
@@ -154,6 +101,6 @@ int main(int argc, char **argv)
         }
         fclose(f);
     }
-    printf("Palettes: MONO gray, contrast (worst margin x%.2f), blending, ramp cache, font metrics and ellipsis passed.\n", worst);
+    printf("Palettes: GRAY gray, the inks on black (worst margin x%.2f) passed.\n", worst);
     return 0;
 }

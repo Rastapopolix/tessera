@@ -404,7 +404,6 @@ static void nm_title(char *b)
     else
         str_cpy(b + 5, nm.ph, 12);                     /* "PROJECT A" */
 }
-#if MELODEE_LOOK
 /* Mono: what it names and the count; the name twice the size (the cursor's letter inverted, at the end a bar where the
  * next one goes, an empty name its placeholder dim), a line under it; the characters around the cursor's (its own
  * framed, twice the size); ABC / 123, the one typing inverted; BACK (OCT-) outlined, SAVE (OCT+) filled (outlined
@@ -470,101 +469,14 @@ static void mo_naming(uint32_t empty, uint32_t n)
         cv_blit(0, s ? 120u : 18u);
     }
 }
-#endif
 /* NAME (docs/design: mock/r6_pages NAME): what it names and the count; the name large (the cursor's letter on the
  * track's colour; at the end a bar where the next one goes), a line under it; the characters around the cursor's
  * (KNOB 2 turns through them: the cursor's in a ring); ABC / 123 (what the white keys type, D#); the keys: OCT-
  * back, OCT+ Save (or Rename; dim while it cannot write) */
 static void nm_draw_name(void)
 {
-    char b[24], c[2] = {0, 0};
-    uint32_t i, empty = nm.len == 0u, first = 0, n = empty ? str_len(nm.ph) : nm.len;
-    const aafont_t *f = name_limit() <= NM_LEN ? &AF_L : &AF_M;
-    int32_t x, w = 0;
-#if MELODEE_LOOK
+    uint32_t empty = nm.len == 0u, n = empty ? str_len(nm.ph) : nm.len;
     mo_naming(empty, n);
-    return;
-#endif
-    cv_begin(240, 18, T_BG);                            /* "Save U07", "7 / 12" */
-    nm_title(b);
-    for (i = 1, x = 0; b[i]; i++) {                     /* "SAVE PROJECT C" -> "Save project C"; U07 kept */
-        uint32_t e = i, alpha = 1;
-        if (b[i - 1] != ' ' || b[i] == ' ')
-            continue;
-        while (b[e] && b[e] != ' ') alpha &= b[e] >= 'A' && b[e] <= 'Z', e++;
-        if (alpha && e - i > 2u)
-            for (; i < e; i++) b[i] = (char)(b[i] + 32);
-    }
-    for (i = 1; b[i] && b[i] != ' '; i++)
-        if (b[i] >= 'A' && b[i] <= 'Z') b[i] = (char)(b[i] + 32);
-    cv_text_on(10, 3, &AF_X, b, T_MID, T_BG);
-    fmt_int(b, nm.len);
-    str_cpy(b + str_len(b), " / ", 4);
-    fmt_int(b + str_len(b), (int32_t)name_limit());
-    cv_text_r(230, 3, &AF_X, b, nm.len >= name_limit() ? T_THEME : T_MID, T_BG);
-    cv_blit(0, 26);
-    for (i = nm.cur; i > 0u; i--) {                     /* (the window: the cursor's letter in the 210 px) */
-        c[0] = i - 1u < n ? (empty ? nm.ph[i - 1u] : nm.s[i - 1u]) : ' ';
-        w += text_w(f, c) + 2;
-        if (w > 204) { first = i; break; }
-    }
-    cv_begin(240, 52, T_BG);
-    for (i = first, x = 12; i <= n && i <= nm.cur + 12u && x < 228; i++) {
-        int on = !empty && i == nm.cur && i < n;
-        c[0] = i < n ? (empty ? nm.ph[i] : nm.s[i]) : 0;
-        if (!c[0]) {                                    /* at the end: where the next one goes */
-            if (i == nm.cur)
-                cv_rrect(x + 1, f == &AF_L ? 8 : 18, 3, f == &AF_L ? 32 : 18, 1, T_THEME, T_BG);
-            break;
-        }
-        w = text_w(f, c);
-        if (on)
-            cv_rrect(x - 1, f == &AF_L ? 6 : 16, w + 2, f == &AF_L ? 36 : 20, 4, T_THEME, T_BG);
-        cv_text_on(x, f == &AF_L ? 6 : 17, f, c, on ? T_INK : empty ? T_DIM : T_TEXT, on ? T_THEME : T_BG);
-        x += w + 2;
-    }
-    cv_rect(10, 48, 220, 1, T_LINE);
-    cv_blit(0, 46);
-    {                                                   /* the characters around the cursor's */
-        uint32_t at = 0, len = sizeof NM_SET - 1u;
-        int32_t d;
-        char ch = !empty && nm.cur < nm.len ? nm.s[nm.cur] : ' ';
-        while (at < len && NM_SET[at] != ch) at++;
-        if (at >= len) at = 0;
-        cv_begin(240, 30, T_BG);
-        for (d = -4; d <= 4; d++) {
-            uint32_t j = (uint32_t)(((int32_t)at + d + (int32_t)len) % (int32_t)len);
-            int32_t cx = 120 + d * 24;
-            c[0] = NM_SET[j];
-            if (!d) {
-                cv_rrect(cx - 13, 1, 26, 28, 6, T_THEME, T_BG);
-                cv_rrect(cx - 11, 3, 22, 24, 5, T_LIFT, T_THEME);
-            }
-            if (c[0] == ' ')
-                cv_disc(cx, 15, 3, d ? T_DIM : T_TEXT, 0);
-            else if (!d)
-                cv_text_c(cx, 6, &AF_M, c, T_TEXT, T_LIFT);
-            else
-                cv_text_c(cx, 9, &AF_S, c, d == 1 || d == -1 ? T_SEC : d == 2 || d == -2 ? T_MID : T_DIM, T_BG);
-        }
-        cv_blit(0, 114);
-    }
-    cv_begin(240, 18, T_BG);                            /* ABC / 123 */
-    cv_text_c(104, 3, &AF_X, "ABC", nm.num ? T_MID : T_THEME, T_BG);
-    cv_text_c(136, 3, &AF_X, "123", nm.num ? T_THEME : T_MID, T_BG);
-    cv_blit(0, 156);
-    {                                                   /* the keys */
-        int ok = !transport_busy();
-        const char *go = nm.kind == NK_USER_SAVE || nm.kind == NK_PROJ_SAVE ? "Save" : "Rename";
-        int32_t gw = text_w(&AF_S, go) + 30;
-        cv_begin(240, 24, T_BG);
-        cv_rrect(6, 2, 40, 20, 5, T_SURF, T_BG);
-        cv_icon_mid(20, 12, 12, ICON_X_UNDO, T_MID, T_SURF);
-        cv_rrect(234 - gw, 2, gw, 20, 5, ok ? T_THEME : T_SURF, T_BG);
-        cv_icon_mid(234 - gw + 8, 12, 12, ICON_X_CHECK, ok ? T_INK : T_DIM, ok ? T_THEME : T_SURF);
-        cv_text_on(234 - gw + 22, 4, &AF_S, go, ok ? T_INK : T_DIM, ok ? T_THEME : T_SURF);
-        cv_blit(0, 212);
-    }
 }
 static void name_draw(void)
 {

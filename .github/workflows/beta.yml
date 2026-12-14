@@ -71,9 +71,9 @@ jobs:
       - name: Build both variants
         run: |
           mkdir -p "$RUNNER_TEMP/pkgs"
-          MELODEE_LOOK=1 ./build.sh --release "$V" 2>&1 | tee dual.log
+          ./build.sh --release "$V" 2>&1 | tee dual.log
           cp "build/tessera-$V.fwsc" "$RUNNER_TEMP/pkgs"/
-          MELODEE_DUAL_CORE=0 MELODEE_LOOK=1 ./build.sh --release "$V" 2>&1 | tee single.log
+          MELODEE_DUAL_CORE=0 ./build.sh --release "$V" 2>&1 | tee single.log
           cp "build/tessera-$V-1core.fwsc" "$RUNNER_TEMP/pkgs"/
           (cd "$RUNNER_TEMP/pkgs" && sha256sum *.fwsc | tee SHA256SUMS)
           {

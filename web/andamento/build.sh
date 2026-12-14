@@ -13,7 +13,7 @@ GEN=$OUT/gen
 mkdir -p "$GEN"
 # the generated headers as tools/build.py makes them (without the JieLi toolchain), then the tables at the Seed's
 # 48 kHz in a folder of their own (platform/daisy/Makefile does the same)
-[ -f build/gen/ui_fonts.h ] || python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
+[ -f build/gen/ui_palettes.h ] || python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
 cp build/gen/*.h "$GEN/"
 MELODEE_FS=48000 python3 tools/gen_tables.py "$GEN/melodee_tables.h"
 python3 tools/gen_909_tables.py "$GEN/x0x_drum_tables.h"
@@ -31,7 +31,7 @@ command -v emcc >/dev/null 2>&1 || PATH="${EMSDK:-$HOME/emsdk}/upstream/emscript
 command -v emcc >/dev/null 2>&1 || { echo "emcc not found: install Emscripten (emsdk)"; exit 1; }
 # as web/sim/build.sh: no fused multiply-adds, a 1 MiB stack, no file system; the device's engine set; no screen
 # reader (Andamento's UI does not speak yet)
-emcc -O2 -ffp-contract=off -w -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_LOOK=1 -DMELODEE_FM6=1 -DMELODEE_PHYS=1 \
+emcc -O2 -ffp-contract=off -w -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_FM6=1 -DMELODEE_PHYS=1 \
     "-DMELODEE_VERSION=\"andamento web\"" -I"$GEN" -Ifirmware/src -Itests \
     --no-entry -sSTANDALONE_WASM -sSTACK_SIZE=1048576 -sINITIAL_MEMORY=33554432 -sFILESYSTEM=0 \
     -o "$OUT/andamento.wasm" web/andamento/sim.c

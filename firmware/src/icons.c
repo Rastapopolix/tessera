@@ -13,53 +13,7 @@
 /* the circled numeral of track k (filled: the selected one), 12 or 16 px: tracks have no colours */
 static uint32_t trk_icon(uint32_t k, int filled) { return (filled ? ICON_X_TRK1 : ICON_X_TRK1_O) + k % UI_NT; }
 
-/* icon id at size 12, 16 or 24 px (24: the header battery and USB; one missing: its 12 px cell),
- * fg on bg; returns its width */
-static int32_t cv_icon_on(int32_t x, int32_t y, uint32_t size, uint32_t id, uint16_t fg, uint16_t bg)
-{
-#if MELODEE_LOOK                                        /* the Mono look has no icons (the host lint names any asked for) */
-    (void)fg, (void)bg;
-    if (id < ICON_COUNT)
-        GFX_HOOK_TEXT(x, y + cv_oy, x + (int32_t)size, y + cv_oy + (int32_t)size, "icon", 4u);
-    return 0;
-#endif
-    const uint8_t *idx = size == 24u ? AI24_IDX : size == 16u ? AI16_IDX : AI12_IDX;
-    const uint8_t *dat = size == 24u ? AI24_DATA : size == 16u ? AI16_DATA : AI12_DATA;
-    if (id >= ICON_COUNT)
-        return 0;
-    if (idx[id] == 0xFFu) {
-        if (size == 12u || AI12_IDX[id] == 0xFFu)
-            return 0;
-        size = 12u;
-        idx = AI12_IDX;
-        dat = AI12_DATA;
-    }
-    cv_alpha(x, y, size, size, dat + (uint32_t)idx[id] * (size * size / 2u), ramp(fg, bg));
-    GFX_HOOK_TEXT(x, y + cv_oy, x + (int32_t)size, y + cv_oy + (int32_t)size, "icon", 4u | (cv_dim || cv_under ? 16u : 0u));
-    return (int32_t)size;
-}
 /* the same, its ink centred on row cy (header icons: each glyph sits differently in its cell) */
-static int32_t cv_icon_mid(int32_t x, int32_t cy, uint32_t size, uint32_t id, uint16_t fg, uint16_t bg)
-{
-#if MELODEE_LOOK
-    return cv_icon_on(x, cy, size, id, fg, bg);
-#endif
-    const uint8_t *idx = size == 24u ? AI24_IDX : size == 16u ? AI16_IDX : AI12_IDX;
-    const uint8_t *dat = size == 24u ? AI24_DATA : size == 16u ? AI16_DATA : AI12_DATA;
-    int32_t top = -1, bot = 0, r, k;
-    if (id < ICON_COUNT && idx[id] != 0xFFu) {
-        const uint8_t *c = dat + (uint32_t)idx[id] * (size * size / 2u);
-        for (r = 0; r < (int32_t)size; r++)
-            for (k = 0; k < (int32_t)size / 2; k++)
-                if (c[r * (int32_t)size / 2 + k]) {
-                    if (top < 0) top = r;
-                    bot = r;
-                    break;
-                }
-    }
-    if (top < 0) { top = 0; bot = (int32_t)size - 1; }
-    return cv_icon_on(x, cy - (top + bot + 1) / 2, size, id, fg, bg);
-}
 #define ICON_NONE 0xFFu                   /* no icon (empty column) */
 #define ICON_AUTO 0xFEu                   /* draw_column: look the label up */
 #define ICON_GAP 2                        /* px between the icon and the label */
@@ -197,68 +151,7 @@ static uint32_t param_icon(const param_desc_t *d, int32_t v)
     return icon_for_label(d->label);
 }
 
-/* the MOD page: the icon of a source, of a destination (an engine parameter: its own) */
-static uint32_t mod_src_icon(int32_t s)
-{
-    static const uint8_t I[MS_N] = {ICON_MOD, ICON_LFO_WAVE, ICON_ENV, ICON_ACCENT, ICON_KEYTRACK, ICON_PROB,
-                                    ICON_MOD, ICON_MIDI, ICON_LEVEL};
-    return I[clamp(s, 0, MS_N - 1)];
-}
-static uint32_t mod_dst_icon(const track_t *t, int32_t d)
-{
-    static const uint8_t I[MD_E1] = {ICON_MOD, ICON_PITCH, ICON_CUTOFF, ICON_SHAPE, ICON_LEVEL, ICON_PAN, ICON_NONE,
-                                     ICON_NONE, ICON_NONE, ICON_NONE, ICON_RATE, ICON_VIBRATO};
-    uint32_t id;
-    d = clamp(d, 0, MD_N - 1);
-    if (d < MD_E1)
-        return I[d];
-    id = P_E0 + (uint32_t)(d - MD_E1);
-    return param_icon(track_desc(t, id), t->p[id]);
-}
-
-/* engine name (ENGINES[]->name) -> icon */
-static uint32_t engine_icon(const char *name)
-{
-    static const icon_map_t M[] = {
-        {"PHASE", ICON_PHASE},
-#if MELODEE_SID
-        {"SID", ICON_BITS},
-#endif
-        {"SAMPLE", ICON_SAMPLE}, {"VOICE", ICON_MOUTH}, {"TRIO", ICON_TRIO}, {"WHEEL", ICON_DRAWBAR},
-        {"SLICE", ICON_SLICE},
-        {"GRAIN", ICON_GRAIN},
-        {"PHYS", ICON_PHYS},
-        {"DRUM", ICON_DRUM},
-        {"NOISE", ICON_NOISE},
-        {"FM6", ICON_MOD},                    /* (symbol_modular: six operators patched; a glyph of its own wanted) */
-    };
-    uint32_t i;
-    for (i = 0; i < sizeof M / sizeof M[0]; i++)
-        if (str_eq(name, M[i].label))
-            return M[i].icon;
-    return ICON_GENERIC;
-}
-
-/* MOTION: the knob and its trace; recording into it (REC armed on the selected track, playing): its REC form */
-static uint32_t motion_icon(void) { return rec_on(TSEL) ? ICON_X_MOTION_REC : ICON_X_MOTION; }
-
-/* the icon beside a page's title in the footer (the pages that have one of their own; else ICON_NONE) */
-static uint32_t page_icon(const page_t *pg)
-{
-    switch (pg->graph) {
-    case GR_TRK: return ICON_X_MIXER;         /* MIXER (GLO): vertical faders */
-    case GR_SONG: return ICON_X_SONG;         /* SONG: the disc */
-    case GR_MOTION: return motion_icon();
-    default: return ICON_NONE;
-    }
-}
-
 #else
 static uint32_t icon_for_label(const char *l) { (void)l; return ICON_NONE; }
 static uint32_t param_icon(const param_desc_t *d, int32_t v) { (void)d; (void)v; return ICON_NONE; }
-static uint32_t engine_icon(const char *name) { (void)name; return ICON_NONE; }
-static uint32_t mod_src_icon(int32_t s) { (void)s; return ICON_NONE; }
-static uint32_t mod_dst_icon(const track_t *t, int32_t d) { (void)t; (void)d; return ICON_NONE; }
-static uint32_t motion_icon(void) { return ICON_NONE; }
-static uint32_t page_icon(const page_t *pg) { (void)pg; return ICON_NONE; }
 #endif

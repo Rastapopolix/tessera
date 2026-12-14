@@ -13,7 +13,7 @@
  * pattern, 8 steps, level; Andamento's dial screen). With TESS_HAS_POINTER it leaves zones (a row, M, S, the level)
  * that tess_core_tracks_do acts on. Without TESS_SCR_COUNT > 1 nothing here is built: the FM-1's image is unchanged.
  * Included by core_ui_sources.h after ui_layer.c */
-#if TESS_SCR_COUNT > 1 && MELODEE_LOOK
+#if TESS_SCR_COUNT > 1
 #define T2_W_MAX 480
 #define T2_H_MAX 240
 #define T2_ZONES 72                                     /* (MIXER: 8 strips of eight; the rows: 8 of five, the header's

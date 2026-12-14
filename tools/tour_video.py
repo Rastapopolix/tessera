@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Theo Dainis (melodee-tess)
 """The 3.3 narrated tour's clips, 16:9, from the firmware's own audio and screens.
 
-  build/host/demo_projects tour build/tour          (tests/demo_projects.c, built with -DMELODEE_LOOK=1)
+  build/host/demo_projects tour build/tour          (tests/demo_projects.c, built with)
   python3 tools/tour_video.py build/tour OUTDIR      (needs Pillow and imageio-ffmpeg, or ffmpeg on the PATH)
   python3 tools/tour_video.py demo build/tour INTRO OUT.mp4
                                                      (the captioned demo for the project page, 1080 x 1080, music only;

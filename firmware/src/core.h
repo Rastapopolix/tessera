@@ -237,15 +237,7 @@ static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with th
 #ifndef MELODEE_ACCESS
 #define MELODEE_ACCESS 0         /* 1 (the device build, tools/build.py): the screen reader, no help cards (pid.h) */
 #endif
-#ifndef MELODEE_LOOK
-#define MELODEE_LOOK 1           /* 1: Mono (ui_mono.c), what ships and the host tests build; 0: the detailed look,
-                                  * no longer kept up (2026-10-31; branch detailed-look) */
-#endif
-#if MELODEE_LOOK
-#define LOOK(d, m) (m)           /* the look's own of two (a string the 5 x 7 face fits, a position) */
-#else
-#define LOOK(d, m) (d)
-#endif
+/* (the UI has one look, Mono (ui_mono.c); the detailed look's last state is the branch detailed-look) */
 #ifndef MELODEE_PLAITS
 #define MELODEE_PLAITS 0         /* MACRO (eng_macro.c): Plaits' synthesis, C++ (macro_glue.cc, third_party/mi); never on the
                                   * FM-1, on in the plugin and the Daisy (Andamento CORE_MIGRATION step 5) */
