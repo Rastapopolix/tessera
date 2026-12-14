@@ -1032,6 +1032,26 @@ The column's letter is its first phrase's. A reply is at most 452 bytes. Nothing
 playing. What the map can't foresee: AUTO's guesses follow what has been heard (while playing it uses the live
 guesses), and a hand's mutes count as they are when asked.
 
+### Any track's Tessera settings (command 82, Tessera MIDI)
+
+For composing on the map, a Tessera MIDI build appends `57 01` (tag W, version 1) right after tag L. Command 82 reads
+and writes Tessera's settings (`TX_*`, as GET and SET do with scope 2 and up) on any track, not only the selected one.
+Settings the project keeps once (the CHAIN, ENTRIES, PIECE and ENERGY settings) read the same on every track, and
+writing one on any track sets it for the project. The names, ranges and choices come from DESC with scope 2.
+
+| Request | Reply |
+| --- | --- |
+| `82 track scope id` (track 0..7) | `82 rc track scope id v14` |
+| `82 track scope id v14` (a set: clamped to the setting's range, as `pid_set`) | `82 rc track scope id v14`, the value now |
+| `82 127 n (scope id) × n` (n 1..32) | `82 rc 127 n`, then for each setting its value on tracks 1..8 (v14 each) |
+
+rc is 0, or 1 for a track out of range, a setting the build doesn't have, or a malformed request. The editor's Map tab
+reads the CHAIN, ENTRIES, PIECE and ENERGY settings with two all-track reads. These are FORM, PHRASE, WANDER, REP1..4,
+KEY B/C, ENTRIES, DWELL, STYLE, FADE, FADE CC, THROW, LENGTH, SHAPE, PEAK, COUNT, END, USER1..8, LEVEL, ARC and RESTS,
+and each track's ROLE, ORDER, the grid's A/B/C cells, CHAIN (FOLLOW/OWN), SKIP and ENERGY DEPTH. With "Edit the FM-1"
+on, it sets them one at a time. A set counts as a write for the editor's read-only mode. Nothing is written to flash,
+so the project keeps the change until it is saved.
+
 ### Prophet native programs (engine 19)
 
 INFO adds the capability bytes `35 01 13 10 11 12 14 00 01` (hex): tag 0x35,
