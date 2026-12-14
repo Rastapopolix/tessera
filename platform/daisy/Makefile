@@ -60,9 +60,9 @@ memcheck: $(BUILD_DIR)/$(TARGET).elf
 
 # the generated headers, as tools/build.py makes them, with the tables at the Daisy's 48 kHz
 GEN_HEADERS = $(GEN)/melodee_tables.h $(GEN)/melodee_fm6.h $(GEN)/pid_help.h $(GEN)/x0x_drum_tables.h $(UI_HEADERS)
-# the FM-1's UI (built in, never run: the shared build, platform/core/core_unit.c): its fonts, icons, keycaps and
+# the FM-1's UI (built in, never run: the shared build, platform/core/core_unit.c): its icons, keycaps and
 # inks, as tools/build.py makes them (needs Pillow with Raqm, and fontTools)
-UI_HEADERS = $(GEN)/ui_fonts.h $(GEN)/ui_icons.h $(GEN)/ui_keycaps.h $(GEN)/ui_palettes.h
+UI_HEADERS = $(GEN)/ui_icons.h $(GEN)/ui_keycaps.h $(GEN)/ui_palettes.h
 $(UI_HEADERS) &: $(TESSERA)/tools/build.py
 	@mkdir -p $(GEN)
 	cd $(TESSERA) && python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
