@@ -1623,7 +1623,7 @@ and the scene itself changes nothing.
 
 | What happens in the music | What you see |
 |---|---|
-| A track plays a note | A drop on the water. **Pitch** sets where it lands, low notes at the left, high at the right. **T1** lands far out, **T4** close by. Louder notes open wider rings, with a second ring inside. In the MOSAIC palette, each track's drops are in its own colour. |
+| A track plays a note | A drop on the water. **Pitch** sets where it lands, low notes at the left, high at the right. **T1** lands far out, **T4** close by. Louder notes open wider rings, with a second ring inside. In the MOSAIC palette, each track's drops are in its own colour. In busy music the rain is thinned so the rings can open: a track makes a drop at most every 0.4 s (a chord, one drop), the water at most about 7 a second, and a track that has been quiet for a second always rains at once. |
 | **ENERGY**'s tide | Moves the clouds: more and lower as it fills, a thin wisp as it falls sparse. |
 | A **rest** | Mist on the water. The moon's reflection fades into it until the notes come back. |
 | The music thins | **Stars** come out, and all of them once nothing has played for a few seconds. |
