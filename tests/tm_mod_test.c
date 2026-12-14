@@ -145,6 +145,12 @@ int main(void)
         open_family(FAM_FX);
         mcheck("  FX from there: an FX page", tm_fx_fam(ui.page) == FAM_FX);
     }
+    {                                                   /* the quarter sine (melodee_tables.h): every point as the
+                                                         * full table's, the LFOs and pictures unchanged */
+        uint32_t i, bad = 0;
+        for (i = 0; i <= 1024u; i++) bad += SINE_PT(i) != (i == 1024u ? SINE[0] : SINE[i]);
+        mcheck("the quarter sine: every point of the full table's", !bad);
+    }
     printf(mfails ? "tm_mod_test FAILED\n" : "tm_mod_test passed\n");
     return mfails != 0;
 }

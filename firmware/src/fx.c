@@ -130,7 +130,7 @@ static inline __attribute__((always_inline)) int32_t fx_div_pow2(int32_t x,uint3
 {return (x+(int32_t)(((uint32_t)x>>31)*((1u<<shift)-1u)))>>shift;}
 static inline __attribute__((always_inline)) int32_t fx_sine(uint32_t phase)
 {
-    uint32_t i=phase>>22;int32_t a=SINE[i],b=SINE[(i+1u)&1023u];
+    uint32_t i=phase>>22;int32_t a=SINE_PT(i),b=SINE_PT((i+1u)&1023u);
     return a+(((b-a)*(int32_t)((phase>>7)&32767u))>>15);
 }
 static void fx_coeff(fx_bq_t *q,uint32_t type,int32_t hz,float resonance,float gain)
