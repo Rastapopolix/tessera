@@ -282,9 +282,13 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"", MC_TEXT},
     {"H\xFCgelton Instruments / OWN WORK", MC_TITLE},
     {"Leo Kuroshita", MC_TEXT},
+#if !TESSERA_MIDI_ONLY                                 /* (Tessera MIDI: no sound, so none of the engines, patches or
+                                                        * samples below are in its image; LICENSING.md lists them all) */
     {"CrispyZebra (PHASE waveforms), synthesized 808: GPL-3.0", MC_TEXT},
+#endif
     {"https://github.com/hugelton", MC_URL},
     {"", MC_TEXT},
+#if !TESSERA_MIDI_ONLY
     {"ZEN-1 AND FUMI-1 / FM6 PATCHES", MC_TITLE},
     {"aceyprime (ZEN-1), cartesive (FuMi-1): their own FM6 voices, SOFT PAD .. KUGO HARP / GPL-3.0", MC_TEXT},
     {"https://github.com/aceyprime/zen-1", MC_URL},
@@ -304,6 +308,7 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"msfa: Apache-2.0, Dexed: GPL-3.0", MC_TEXT},
     {"https://github.com/asb2m10/dexed", MC_URL},
     {"", MC_TEXT},
+#endif
 #if MELODEE_SID || MELODEE_SID_KIT
     {"RESID / SID MODEL", MC_TITLE},
     {"Dag Lem / GPL-2.0-or-later", MC_TEXT},
@@ -316,14 +321,21 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"https://github.com/pichenettes/eurorack", MC_URL},
     {"", MC_TEXT},
 #endif
+    {"GRIDS / ATLAS DRUM MAP", MC_TITLE},              /* (its 25 patterns and their reading: gen_grids.h, gen.c) */
+    {"Emilie Gillet / GPL-3.0", MC_TEXT},
+    {"https://github.com/pichenettes/eurorack", MC_URL},
+    {"", MC_TEXT},
+#if !TESSERA_MIDI_ONLY
     {"RINGS / PHYS PORT", MC_TITLE},
     {"Emilie Gillet / MIT", MC_TEXT},
     {"https://github.com/pichenettes/eurorack", MC_URL},
     {"", MC_TEXT},
+#endif
     {"CHAKRA PETCH / FONT", MC_TITLE},
     {"The Chakra Petch Project Authors", MC_TEXT},
     {"SIL Open Font License 1.1", MC_TEXT},
     {"https://github.com/m4rc1e/Chakra-Petch", MC_URL},
+#if !TESSERA_MIDI_ONLY
     {"", MC_TEXT},
     {"VSCO-2 CE + VCSL / SAMPLES", MC_TITLE},
     {"Versilian Studios / CC0 1.0", MC_TEXT},
@@ -335,6 +347,7 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"https://doi.org/10.1121/1.383940", MC_URL},
     {"Hillenbrand, Getty, Clark and Wheeler (1995)", MC_TEXT},
     {"https://doi.org/10.1121/1.411872", MC_URL},
+#endif
 };
 
 #if MELODEE_LOOK

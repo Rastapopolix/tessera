@@ -19,9 +19,20 @@ static const char *scale_pick_name(uint32_t id)     /* "53EDO", a tuning's own n
     return id < SCALE_TOTAL ? N_SCALE[id] : id >= USCALE_ID ? USCALE_NAME[(id - USCALE_ID) % USCALE_SLOTS] :
                               tune_name(id - SCALE_TOTAL);
 }
+static const char *scale_title(uint32_t id)         /* SCALE_TITLE; an equal division's made from its degrees (scales.h
+                                                     * holds "" for them): "53-tone equal division" */
+{
+    static char b[24];
+    const char *t = SCALE_TITLE[id % SCALE_TOTAL];
+    if (*t)
+        return t;
+    fmt_int(b, (int32_t)SCALE_DEGREES[id % SCALE_TOTAL]);
+    str_cpy(b + str_len(b), "-tone equal division", 21);
+    return b;
+}
 static const char *scale_pick_title(uint32_t id)    /* "53-tone equal division", a tuning's title (else its name) */
 {
-    return id < SCALE_TOTAL ? SCALE_TITLE[id] : id >= USCALE_ID ? USCALE_TITLE[(id - USCALE_ID) % USCALE_SLOTS] :
+    return id < SCALE_TOTAL ? scale_title(id) : id >= USCALE_ID ? USCALE_TITLE[(id - USCALE_ID) % USCALE_SLOTS] :
            tune_title(id - SCALE_TOTAL)[0] ? tune_title(id - SCALE_TOTAL) :
                                                                                    tune_name(id - SCALE_TOTAL);
 }

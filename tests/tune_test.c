@@ -169,9 +169,25 @@ static void project(void)
     verify("loading it empties the slots, TUNING OFF", !tune_used(2) && tune_sel == 0u);
 }
 
+/* the scale titles: an equal division's made on the device from its degrees (scales.h holds "" for them) */
+static void titles(void)
+{
+    uint32_t i, e53 = SCALE_TOTAL, e5 = SCALE_TOTAL, empty = 0;
+    for (i = 0; i < SCALE_TOTAL; i++) {
+        if (!strcmp(N_SCALE[i], "53EDO")) e53 = i;
+        if (!strcmp(N_SCALE[i], "5EDO")) e5 = i;
+        if (!*scale_pick_title(i)) empty++;
+    }
+    verify("an equal division's title made from its degrees: 53EDO, 5EDO", e53 < SCALE_TOTAL && e5 < SCALE_TOTAL &&
+           !strcmp(scale_pick_title(e53), "53-tone equal division") && !strcmp(scale_pick_title(e5), "5-tone equal division"));
+    verify("every other title as the catalogue's, none empty", !empty && !strcmp(scale_pick_title(1), "Major") &&
+           !strcmp(scale_pick_title(SCALE_TOTAL - 1u), "Min'yo"));
+}
+
 int main(void)
 {
     checks();
+    titles();
     pitch();
     picker();
     project();
