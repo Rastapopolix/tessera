@@ -50,7 +50,7 @@ enum { ET_G_AUTO, ET_G_IN, ET_G_OUT, ET_G_FADE };    /* the grid's cells (saved:
 #define ET_G_SECS 3u                                  /* the FORM's letters: A, B, C */
 #endif
 
-static struct {
+typedef struct {
     uint32_t seed;                                    /* the SEEDs' hash, at PLAY */
     uint32_t bar;                                     /* the bar last seen (0xFFFFFFFF: none yet) */
     uint32_t pend_p;                                  /* the phrase the pending changes are for */
@@ -71,7 +71,13 @@ static struct {
     uint8_t pend_fin, pend_fout, pend_gout;           /* the same, the next phrase's */
     uint8_t let, pend_let;                            /* the FORM letter playing (0 A; FORM OFF: A), the next phrase's */
 #endif
-} et;
+} et_state_t;
+/* Entries' state: the live one (et_live, the sequencer's), or a copy the piece map plays forward (tessera_map). The
+ * functions that decide take it as ETS; elsewhere ETS is the live one, and `et` reads whichever is in hand */
+static et_state_t et_live;
+static et_state_t *const ETS = &et_live;
+#define et (*ETS)
+#define ET_LIVE (ETS == &et_live)                    /* (the map's copy: the levels left alone) */
 #if TESSERA_TRACKS > 4
 #define ET_ALTS ((uint32_t)et.alts)
 #else
@@ -113,7 +119,7 @@ static int32_t tess_trn(const track_t *t, uint32_t tr);
 static int32_t tess_key(const track_t *t, uint32_t tr);
 static void mute_tick(void);                          /* (MENU MUTES, below) */
 
-static uint32_t et_hash(uint32_t p, uint32_t salt)    /* a draw: the SEEDs, the phrase, what is drawn */
+static uint32_t et_hash(et_state_t *ETS, uint32_t p, uint32_t salt)    /* a draw: the SEEDs, the phrase, what is drawn */
 {
     uint32_t k = et.seed ^ (p * 0x9E3779B9u) ^ (salt * 0xC2B2AE35u);
     k = (k ^ (k >> 16)) * 0x7FEB352Du;
@@ -124,7 +130,7 @@ static uint32_t et_count(uint32_t m) { uint32_t n = 0; for (; m; m &= m - 1u) n+
 
 /* track tr's register, x16: the notes heard since PLAY; else what its settings say: a generator's middle (C3 and a
  * fifth, its ROOT; ANSWER the keys' C4) and TRN, a STEP pattern its notes' average; 0 none (an empty pattern) */
-static uint32_t et_pitch(uint32_t tr)
+static uint32_t et_pitch(et_state_t *ETS, uint32_t tr)
 {
     const track_t *t = &trk[tr];
     uint32_t i, j, n = 0, sum = 0, len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u;
@@ -160,12 +166,12 @@ static int et_hits(uint32_t tr)
 /* AUTO's guesses, the tracks judged together (et.guess): CHORD or a STEP track of chords HARMONY; hits RHYTHM; the
  * rest by register: below C3 BASS, and the lowest a fifth or more below every other track with notes (a HARMONY's
  * too) BASS; else MELODY. Worked out at PLAY and on each section's line, so a guess holds through a section */
-static void et_guess_all(void)
+static void et_guess_all(et_state_t *ETS)
 {
     uint32_t tr, p[TESSERA_TRACKS], lo = TESSERA_TRACKS, next = 0xFFFFu;
     for (tr = 0; tr < TESSERA_TRACKS; tr++) {
         uint32_t g = tessera.mode[tr] == TESS_ENG_CHORD || et_chords(tr) ? ET_HARMONY : et_hits(tr) ? ET_RHYTHM : ET_MELODY;
-        p[tr] = g == ET_RHYTHM ? 0u : et_pitch(tr);
+        p[tr] = g == ET_RHYTHM ? 0u : et_pitch(ETS, tr);
         if (g == ET_MELODY && p[tr] && p[tr] < 48u * 16u) g = ET_BASS;
         et.guess[tr] = (uint8_t)g;
         if (g == ET_MELODY && p[tr] && (lo == TESSERA_TRACKS || p[tr] < p[lo])) lo = tr;
@@ -176,7 +182,7 @@ static void et_guess_all(void)
     if (next != 0xFFFFu && p[lo] + 7u * 16u <= next) et.guess[lo] = ET_BASS;
 }
 /* track tr's role: as set, or AUTO's guess */
-static uint32_t et_role(uint32_t tr)
+static uint32_t et_role(et_state_t *ETS, uint32_t tr)
 {
     uint32_t r = tessera.et_role[tr];
 #if TESSERA_TRACKS > 4
@@ -188,20 +194,20 @@ static uint32_t et_role(uint32_t tr)
 /* track tr's place in the layering order, ET_RANK_LO..ET_RANK_HI: an ORDER set, 1..4; AUTO, after them by ROLE, 4 +
  * BASS..MELODY (no ORDER set anywhere: the role order, as before ORDER); ANCHOR none (ET_RANK_HI + 1: never moved).
  * Tracks of one place take turns as the draw says */
-static uint32_t et_rank(uint32_t tr)
+static uint32_t et_rank(et_state_t *ETS, uint32_t tr)
 {
-    uint32_t o = tessera.et_order[tr], r = et_role(tr);
+    uint32_t o = tessera.et_order[tr], r = et_role(ETS, tr);
     if (r == ET_ANCHOR) return ET_RANK_HI + 1u;
     return o && o < ET_ORDERS ? o : 4u + r;
 }
-static uint32_t et_mask(uint32_t role)                /* the tracks of a role */
+static uint32_t et_mask(et_state_t *ETS, uint32_t role)                /* the tracks of a role */
 {
     uint32_t tr, m = 0;
     for (tr = 0; tr < TESSERA_TRACKS; tr++)
-        if (et_role(tr) == role) m |= 1u << tr;
+        if (et_role(ETS, tr) == role) m |= 1u << tr;
     return m;
 }
-uint32_t tessera_role(uint32_t tr) { return et_role(tr); }   /* (seq_sub.c's FLOURISH: ET_BASS, ET_RHYTHM, ...) */
+uint32_t tessera_role(uint32_t tr) { return et_role(ETS, tr); }   /* (seq_sub.c's FLOURISH: ET_BASS, ET_RHYTHM, ...) */
 #if TESS_FLOURISH
 _Static_assert(ET_BASS == FL_ROLE_BASS && ET_RHYTHM == FL_ROLE_RHYTHM, "seq_sub.c's FLOURISH reads the roles by number");
 #endif
@@ -316,9 +322,9 @@ int dub_form_apply(uint32_t n)
     d = &DUB_FORMS[n];
     if (!song.playing) {                              /* (stopped: AUTO's guess from the settings as they are now) */
         memset(et.avg, 0, sizeof et.avg);
-        et_guess_all();
+        et_guess_all(ETS);
     }
-    for (tr = 0; tr < TESSERA_TRACKS; tr++) role[tr] = (uint8_t)et_role(tr);
+    for (tr = 0; tr < TESSERA_TRACKS; tr++) role[tr] = (uint8_t)et_role(ETS, tr);
     for (s = 0; s < ET_G_SECS; s++)
         for (tr = 0; tr < TESSERA_TRACKS; tr++) {
             k = role[tr] < ET_ROLES ? role[tr] : 0u;
@@ -408,21 +414,21 @@ int32_t entries_build_src(void) { return (int32_t)bd.prog * 32; }   /* (BUILD, t
 static int bd_cut_note(uint32_t tr, uint32_t note)
 {
     if (!bd.cut) return 0;
-    if ((bd.cut & TESS_BD_CUT_BASS) && et_role(tr) == ET_BASS) return 1;
+    if ((bd.cut & TESS_BD_CUT_BASS) && et_role(ETS, tr) == ET_BASS) return 1;
     return (bd.cut & TESS_BD_CUT_KICK) && et_part_kind(tr) && note == DRUM_LANE_NOTE[0];
 }
 #endif
 /* the grid's DROP column: the spine in (ANCHOR, or BASS and RHYTHM where there is none), every other track out */
 uint32_t dub_drop_column(void)
 {
-    uint32_t keep = et_mask(ET_ANCHOR), tr, g = 0;
-    if (!keep) keep = et_mask(ET_BASS) | et_mask(ET_RHYTHM);
+    uint32_t keep = et_mask(ETS, ET_ANCHOR), tr, g = 0;
+    if (!keep) keep = et_mask(ETS, ET_BASS) | et_mask(ETS, ET_RHYTHM);
     for (tr = 0; tr < TESSERA_TRACKS; tr++) g |= (uint32_t)(keep >> tr & 1u ? ET_G_IN : ET_G_OUT) << (2u * tr);
     return keep ? g : 0u;
 }
 #endif
 /* the tracks with something to play: a generator, or a STEP pattern with a note (or heard since PLAY) */
-static uint32_t et_present(void)
+static uint32_t et_present(et_state_t *ETS)
 {
     uint32_t tr, i, m = et.heard;
     for (tr = 0; tr < TESSERA_TRACKS; tr++) {
@@ -446,9 +452,9 @@ static uint32_t et_hand_muted(void)
  * lower one from PLAY and on every return to A). Both need something to play; else the TURNS track plays on, never moved. An
  * 8-track build's (the plugin: GENERATE's alternates); the FM-1 has four tracks and none of this */
 #if TESSERA_TRACKS > 4
-static uint32_t et_alts(void)
+static uint32_t et_alts(et_state_t *ETS)
 {
-    uint32_t tr, m = 0, pr = et_present();
+    uint32_t tr, m = 0, pr = et_present(ETS);
     for (tr = 4; tr < TESSERA_TRACKS; tr++)
         if (tessera.et_role[tr] == ET_TURNS && (pr >> tr & 1u) && (pr >> (tr - 4u) & 1u)) m |= 1u << tr;
     return m;
@@ -456,7 +462,7 @@ static uint32_t et_alts(void)
 #endif
 /* the tracks out as heard: the rules' (et.out), and of each TURNS pair the one not having its turn */
 #if TESSERA_TRACKS > 4
-static uint32_t et_heard_out(void)
+static uint32_t et_heard_out(et_state_t *ETS)
 {
     uint32_t o = et.out;
     uint32_t tr;
@@ -470,7 +476,7 @@ static uint32_t et_heard_out(void)
     return o;
 }
 #else
-#define et_heard_out() ((uint32_t)et.out)
+#define et_heard_out(ETS) ((uint32_t)et.out)
 #endif
 
 /* RELATE (ENTRIES' sheet, each track's): SWAP Tn, the track in while Tn is out (a hand mute or nothing to play counts
@@ -485,9 +491,9 @@ static uint32_t et_rel_mask(void)                       /* the tracks with a rel
         if ((r = tessera.et_rel[tr]) && r < TESS_ER_N && (r - 1u) % TESSERA_TRACKS != tr) m |= 1u << tr;
     return m;
 }
-static uint32_t et_rel(uint32_t out, uint32_t keep)
+static uint32_t et_rel(et_state_t *ETS, uint32_t out, uint32_t keep)
 {
-    uint32_t pass, tr, r, gone, m = et_rel_mask() & ~keep, idle = et_hand_muted() | ~et_present();
+    uint32_t pass, tr, r, gone, m = et_rel_mask() & ~keep, idle = et_hand_muted() | ~et_present(ETS);
     for (pass = 0; pass < 2u && m; pass++)
         for (tr = 0; tr < TESSERA_TRACKS; tr++) {
             if (!(m >> tr & 1u)) continue;
@@ -503,7 +509,7 @@ static uint32_t et_rel(uint32_t out, uint32_t keep)
 #endif
 
 /* everything in, levels full (PLAY, STOP, ENTRIES 0) */
-static void et_clear(void)
+static void et_clear(et_state_t *ETS)
 {
     uint32_t tr;
     et.out = et.pend_in = et.pend_out = et.lock = 0;
@@ -516,38 +522,43 @@ static void et_clear(void)
     et.pend_p = 0xFFFFFFFFu;
     for (tr = 0; tr < TESSERA_TRACKS; tr++) {
         et.since[tr] = 0;
-        entry_gain[tr] = 32768;
+        if (ET_LIVE) entry_gain[tr] = 32768;
     }
 }
 
 /* seq.c seq_start: from the top, the draws from the project's SEEDs */
-void entries_play(void)
+static void et_start(et_state_t *ETS)                  /* PLAY: the draws from the SEEDs, everything in */
 {
     uint32_t tr, h = 0x454E5452u;
     for (tr = 0; tr < TESSERA_TRACKS; tr++) h = (h ^ tessera.seed[tr]) * 16777619u;
     et.seed = h;
     et.bar = 0xFFFFFFFFu;
+    et_clear(ETS);
+    et_guess_all(ETS);                                /* (AUTO's roles from the settings, for the first section) */
+#if TESSERA_TRACKS > 4
+    et.alts = (uint8_t)et_alts(ETS);
+#endif
+}
+void entries_play(void)
+{
     et.heard = 0;
     memset(et.avg, 0, sizeof et.avg);
-    et_clear();
-    et_guess_all();                                   /* (AUTO's roles from the settings, for the first section) */
-#if TESSERA_TRACKS > 4
-    et.alts = (uint8_t)et_alts();
-#endif
+    et_start(ETS);
 }
 
 /* what the CHAIN does at phrase p: a section begins there; it is a return to A; the next phrase is one, after two
  * phrases or more away (a single phrase away is no breakdown); *let phrase p's letter, *last 1 when the next phrase
  * begins a section, *nlet the next phrase's letter (FORM OFF: A) */
-static void et_chain(uint32_t p, uint32_t *sec, uint32_t *home, uint32_t *home_next, uint32_t *let, uint32_t *last,
-                     uint32_t *nlet)
+static void et_chain(uint32_t p, const fc_st_t *at, uint32_t *sec, uint32_t *home, uint32_t *home_next, uint32_t *let,
+                     uint32_t *last, uint32_t *nlet)
 {
     fc_st_t a, b, c;
     *sec = p % ET_SECTION == 0u;
     *last = (p + 1u) % ET_SECTION == 0u;
     *home = *home_next = *let = *nlet = 0;
     if (!tessera.fc_form || !fc_len() || !p) return;
-    a = *fc_at(p - 1u);                               /* (the phrase playing; the next two worked out on a copy) */
+    a = at ? *at : *fc_at(p - 1u);                    /* (the phrase playing, the map's own or the live one; the next
+                                                       * two worked out on a copy) */
     b = a;
     fc_step(&b);
     c = b;
@@ -561,27 +572,27 @@ static void et_chain(uint32_t p, uint32_t *sec, uint32_t *home, uint32_t *home_n
 }
 
 /* the changes for phrase p, a bar before its line: which tracks go out, which come in */
-static void et_decide(uint32_t p)
+static void et_decide(et_state_t *ETS, uint32_t p, const fc_st_t *at)
 {
     uint32_t sec, home, home_next, tr, i, r, n, h;
-    uint32_t mute = et_hand_muted(), anchor = et_mask(ET_ANCHOR), lock = et.lock;
+    uint32_t mute = et_hand_muted(), anchor = et_mask(ETS, ET_ANCHOR), lock = et.lock;
     uint32_t dwell = tessera.et_dwell < 1u ? 1u : tessera.et_dwell > 8u ? 8u : tessera.et_dwell;
     uint32_t can, ready = 0, play, sup, mel = 0;
     uint32_t go_out = 0, come_in = 0, most, wanted, let, last, nlet, gx = 0, rel;
 #if TESSERA_TRACKS > 4
     uint32_t g_in, g_out, g_fade;
 #endif
-    et_chain(p, &sec, &home, &home_next, &let, &last, &nlet);
-    if (sec) et_guess_all();                          /* (a new section: AUTO looks again, by what it has heard) */
-    sup = et_mask(ET_BASS) | et_mask(ET_HARMONY);
+    et_chain(p, at, &sec, &home, &home_next, &let, &last, &nlet);
+    if (sec) et_guess_all(ETS);                          /* (a new section: AUTO looks again, by what it has heard) */
+    sup = et_mask(ETS, ET_BASS) | et_mask(ETS, ET_HARMONY);
     for (tr = 0; tr < TESSERA_TRACKS; tr++)
-        if (et_rank(tr) == ET_RANK_MEL) mel |= 1u << tr;   /* (the melodies that wait for their ground: AUTO's) */
+        if (et_rank(ETS, tr) == ET_RANK_MEL) mel |= 1u << tr;   /* (the melodies that wait for their ground: AUTO's) */
     if (sec) lock = 0;                                /* (a new section: the hand's tracks are the rules' again) */
 #if TESSERA_TRACKS > 4
-    et.alts = (uint8_t)et_alts();
+    et.alts = (uint8_t)et_alts(ETS);
 #endif
     rel = et_rel_mask();
-    can = et_present() & ~mute & ~anchor & ~lock & ~ET_ALTS & ~rel;   /* (the tracks the rules may move; TURNS:
+    can = et_present(ETS) & ~mute & ~anchor & ~lock & ~ET_ALTS & ~rel;   /* (the tracks the rules may move; TURNS:
                                                        * the pair's lower track stands for both; RELATE's: their own) */
 #if TESSERA_TRACKS > 4
     g_fade = et_cells(let, ET_G_FADE) & ~mute;         /* (the grid: its IN, OUT and FADE cells, out of the rules' */
@@ -592,13 +603,13 @@ static void et_decide(uint32_t p)
 #endif
     for (tr = 0; tr < TESSERA_TRACKS; tr++)
         if ((uint32_t)et.since[tr] + 1u >= dwell) ready |= 1u << tr;
-    play = et_present() & ~mute & ~et.out & ~ET_ALTS;   /* (sounding now, as the rules count) */
+    play = et_present(ETS) & ~mute & ~et.out & ~ET_ALTS;   /* (sounding now, as the rules count) */
 #if TESSERA_TRACKS > 4
     play &= ~g_out;                                   /* (the grid's OUT: as gone) */
 #endif
     most = (et_count(can) * tessera.et_amount + 50u) / 100u;
     if (!(play & anchor) && most >= et_count(can)) most = et_count(can) ? et_count(can) - 1u : 0u;   /* (one plays) */
-    h = et_hash(p, 1u);
+    h = et_hash(ETS, p, 1u);
     if (home && tessera.et_amount > 50u && !pl_on()) {   /* A comes back with everything (planned: the SHAPE says) */
         et.want = 0;
         come_in = et.out & ~mute;
@@ -607,7 +618,7 @@ static void et_decide(uint32_t p)
         if (!keep)                                    /* (none: the one lowest in the layering order plays on) */
             for (r = ET_RANK_LO; r <= ET_RANK_HI && !keep; r++)
                 for (tr = 0; tr < TESSERA_TRACKS && !keep; tr++)
-                    if (((play & can) >> tr & 1u) && et_rank(tr) == r) keep = 1u << tr;
+                    if (((play & can) >> tr & 1u) && et_rank(ETS, tr) == r) keep = 1u << tr;
         go_out = play & can & ~keep;
     } else {
         if (pl_on()) {                                /* a planned piece: as many out as its SHAPE is low */
@@ -627,7 +638,7 @@ static void et_decide(uint32_t p)
             for (r = ET_RANK_LO; r <= ET_RANK_HI && !come_in; r++)
                 for (i = 0; i < TESSERA_TRACKS && !come_in; i++) {
                     tr = (i + h) % TESSERA_TRACKS;
-                    if ((et.out & can & ready) >> tr & 1u && et_rank(tr) == r && (r != ET_RANK_MEL || (play & sup)))
+                    if ((et.out & can & ready) >> tr & 1u && et_rank(ETS, tr) == r && (r != ET_RANK_MEL || (play & sup)))
                         come_in = 1u << tr;
                 }
             if (come_in) n--;
@@ -638,7 +649,7 @@ static void et_decide(uint32_t p)
                 for (i = 0; i < TESSERA_TRACKS && n < wanted && (sec || !go_out); i++) {
                     uint32_t left;
                     tr = (i + (h >> 4)) % TESSERA_TRACKS;
-                    if (!((play & can & ready & ~come_in) >> tr & 1u) || et_rank(tr) != r) continue;
+                    if (!((play & can & ready & ~come_in) >> tr & 1u) || et_rank(ETS, tr) != r) continue;
                     left = (play | come_in) & ~go_out & ~(1u << tr);
                     if (!left) continue;              /* (one always plays) */
                     if ((sup >> tr & 1u) && (left & mel) && !(left & sup)) continue;   /* (a melody keeps its ground) */
@@ -649,7 +660,7 @@ static void et_decide(uint32_t p)
             for (r = ET_RANK_LO; r <= ET_RANK_HI && !come_in; r++)
                 for (i = 0; i < TESSERA_TRACKS && !come_in; i++) {
                     tr = (i + (h >> 12)) % TESSERA_TRACKS;
-                    if (!((et.out & ~mute & ~gx & ~rel & ready) >> tr & 1u) || et_rank(tr) != r) continue;
+                    if (!((et.out & ~mute & ~gx & ~rel & ready) >> tr & 1u) || et_rank(ETS, tr) != r) continue;
                     if (r == ET_RANK_MEL && !(play & sup)) continue;   /* (an AUTO melody over a bass or harmony) */
                     come_in = 1u << tr;
                 }
@@ -659,14 +670,14 @@ static void et_decide(uint32_t p)
         uint32_t after;
         come_in = (come_in | (g_in & et.out)) & ~g_out;
         go_out = (go_out | (g_out & ~et.out) | (et.fout & ~et.out & ~mute & ~g_in)) & ~g_in;
-        after = et_present() & ~mute & ~ET_ALTS & ~((et.out | go_out) & ~come_in);
+        after = et_present(ETS) & ~mute & ~ET_ALTS & ~((et.out | go_out) & ~come_in);
         if (!after && go_out) go_out &= go_out - 1u;   /* (one still plays: the lowest track) */
     }
 #endif
 #if TESS_ET_REL
     if (rel) {                                        /* RELATE: the related tracks as their tracks end up */
-        uint32_t after = (et.out | go_out) & ~come_in, to = et_rel(after, mute | anchor | lock | gx);
-        if (et_present() & ~mute & ~ET_ALTS & ~to) come_in = et.out & ~to, go_out = to & ~et.out;   /* (one plays) */
+        uint32_t after = (et.out | go_out) & ~come_in, to = et_rel(ETS, after, mute | anchor | lock | gx);
+        if (et_present(ETS) & ~mute & ~ET_ALTS & ~to) come_in = et.out & ~to, go_out = to & ~et.out;   /* (one plays) */
     }
 #endif
 #if TESSERA_TRACKS > 4
@@ -686,13 +697,13 @@ static void et_decide(uint32_t p)
     if (sec)                                          /* TURNS: whose turn, each section (A: the lower track's) */
         for (tr = 4; tr < TESSERA_TRACKS; tr++)
             if (!(et.alts >> tr & 1u) || home) et.pend_turn &= (uint8_t)~(1u << tr);
-            else if (et_hash(p, 16u + tr) >> 7 & 1u) et.pend_turn |= (uint8_t)(1u << tr);
+            else if (et_hash(ETS, p, 16u + tr) >> 7 & 1u) et.pend_turn |= (uint8_t)(1u << tr);
             else et.pend_turn &= (uint8_t)~(1u << tr);
 #endif
 }
 
 /* phrase p's line: the decided changes happen */
-static void et_apply(uint32_t p)
+static void et_apply(et_state_t *ETS, uint32_t p)
 {
     uint32_t tr;
     if (et.pend_p == p) {
@@ -702,7 +713,7 @@ static void et_apply(uint32_t p)
         et.fin = et.pend_fin, et.fout = et.pend_fout, et.gout = et.pend_gout;
         et.let = et.pend_let;                         /* (the drum-part mutes: this letter's, from its line) */
         for (tr = 0; tr < TESSERA_TRACKS; tr++)
-            if (et.fin >> tr & 1u) entry_gain[tr] = 0;   /* (a FADE in: from silence) */
+            if (et.fin >> tr & 1u && ET_LIVE) entry_gain[tr] = 0;   /* (a FADE in: from silence) */
 #endif
         if (et.pend_sec) et.lock = 0;
     }
@@ -723,18 +734,18 @@ static void et_apply(uint32_t p)
 /* seq.c seq_advance, each block before the steps: the phrase lines (a bar line falls at a block's end, so the
  * downbeat's steps play after this) and the levels' fades */
 /* a planned piece's start: as many tracks out as its SHAPE is low there, at once (the intro layers in from them) */
-static void et_intro(void)
+static void et_intro(et_state_t *ETS)
 {
-    uint32_t mute = et_hand_muted(), can = et_present() & ~mute & ~et_mask(ET_ANCHOR) & ~ET_ALTS,
-             play = et_present() & ~mute & ~ET_ALTS;
+    uint32_t mute = et_hand_muted(), can = et_present(ETS) & ~mute & ~et_mask(ETS, ET_ANCHOR) & ~ET_ALTS,
+             play = et_present(ETS) & ~mute & ~ET_ALTS;
     uint32_t most = (et_count(can) * tessera.et_amount + 50u) / 100u, want, r, tr, n = 0;
-    if (!(play & et_mask(ET_ANCHOR)) && most >= et_count(can)) most = et_count(can) ? et_count(can) - 1u : 0u;
+    if (!(play & et_mask(ETS, ET_ANCHOR)) && most >= et_count(can)) most = et_count(can) ? et_count(can) - 1u : 0u;
     want = planner_out(0, most);
     for (r = ET_RANK_HI; r >= ET_RANK_LO && n < want; r--)
         for (tr = 0; tr < TESSERA_TRACKS && n < want; tr++)
-            if ((can >> tr & 1u) && et_rank(tr) == r) {
+            if ((can >> tr & 1u) && et_rank(ETS, tr) == r) {
                 et.out |= (uint8_t)(1u << tr);
-                entry_gain[tr] = 0;
+                if (ET_LIVE) entry_gain[tr] = 0;
                 n++;
             }
     et.want = (uint8_t)want;
@@ -742,16 +753,16 @@ static void et_intro(void)
 
 /* PLAY: the grid's A cells for the first phrase (OUT out at once, FADE in from silence) */
 #if TESSERA_TRACKS > 4
-static void et_grid_start(void)
+static void et_grid_start(et_state_t *ETS)
 {
     uint32_t tr, mute = et_hand_muted(), o = et_cells(0, ET_G_OUT) & ~mute;
-    if (!(et_present() & ~mute & ~ET_ALTS & ~(et.out | o))) o &= o - 1u;   /* (one plays) */
+    if (!(et_present(ETS) & ~mute & ~ET_ALTS & ~(et.out | o))) o &= o - 1u;   /* (one plays) */
     et.out |= (uint8_t)o;
     et.gout = (uint8_t)o;
     et.fin = (uint8_t)(et_cells(0, ET_G_FADE) & ~mute);
     et.out &= (uint8_t)~(et_cells(0, ET_G_IN) | et.fin);
     for (tr = 0; tr < TESSERA_TRACKS; tr++)
-        if ((o | et.fin) >> tr & 1u) entry_gain[tr] = 0;
+        if ((o | et.fin) >> tr & 1u && ET_LIVE) entry_gain[tr] = 0;
 }
 #endif
 
@@ -761,6 +772,30 @@ static void entries_all_out(void)
     et.out = (uint8_t)((1u << TESSERA_TRACKS) - 1u);
     et.pend_in = et.pend_out = 0;
     et.final = 1;
+}
+
+/* the first bar's line: a planned piece's intro, the grid's A, RELATE's SWAP tracks out */
+static void et_first(et_state_t *ETS)
+{
+#if TESS_ET_REL
+    uint32_t tr;
+#endif
+    if (pl_on()) et_intro(ETS);
+#if TESSERA_TRACKS > 4
+    if (et_grid_on()) et_grid_start(ETS);
+#endif
+#if TESS_ET_REL
+    if (et_rel_mask()) {                              /* (RELATE: from the start, a SWAP track out till its track goes) */
+        uint32_t mute = et_hand_muted(), to;
+        to = et_rel(ETS, et.out, mute | et_mask(ETS, ET_ANCHOR) | (et_grid_on() ? et_cells(0, ET_G_IN) |
+                                                                   et_cells(0, ET_G_OUT) | et_cells(0, ET_G_FADE) : 0u));
+        if (et_present(ETS) & ~mute & ~ET_ALTS & ~to) {
+            for (tr = 0; tr < TESSERA_TRACKS; tr++)
+                if ((to & ~et.out) >> tr & 1u && ET_LIVE) entry_gain[tr] = 0;
+            et.out = (uint8_t)to;
+        }
+    }
+#endif
 }
 
 void entries_tick(uint32_t n)
@@ -775,7 +810,7 @@ void entries_tick(uint32_t n)
     if (et.final && song.playing) {
         /* (the end: everything fades out, nothing decided) */
     } else if (!song.playing || (!tessera.et_amount && !et_grid_on() && !et_rel_mask())) {
-        if (et.out || et.pend_in || et.pend_out || et.lock || et_heard_out()) {   /* (off or stopped: everything
+        if (et.out || et.pend_in || et.pend_out || et.lock || et_heard_out(ETS)) {   /* (off or stopped: everything
                                                        * back in) */
             et.out = et.pend_in = et.pend_out = et.lock = 0;
 #if TESSERA_TRACKS > 4
@@ -794,37 +829,22 @@ void entries_tick(uint32_t n)
         }
     } else if (b != et.bar) {
         if (et.bar == 0xFFFFFFFFu && !b) {
-            if (pl_on()) et_intro();
-#if TESSERA_TRACKS > 4
-            if (et_grid_on()) et_grid_start();
-#endif
-#if TESS_ET_REL
-            if (et_rel_mask()) {                      /* (RELATE: from the start, a SWAP track out till its track goes) */
-                uint32_t mute = et_hand_muted(), to;
-                to = et_rel(et.out, mute | et_mask(ET_ANCHOR) | (et_grid_on() ? et_cells(0, ET_G_IN) | et_cells(0, ET_G_OUT) |
-                                                                   et_cells(0, ET_G_FADE) : 0u));
-                if (et_present() & ~mute & ~ET_ALTS & ~to) {
-                    for (tr = 0; tr < TESSERA_TRACKS; tr++)
-                        if ((to & ~et.out) >> tr & 1u) entry_gain[tr] = 0;
-                    et.out = (uint8_t)to;
-                }
-            }
-#endif
+            et_first(ETS);
         } else if (et.bar != 0xFFFFFFFFu && b == et.bar + 1u) {
-            if (b % bars == bars - 1u) et_decide(b / bars + 1u);   /* (the phrase coming: decided, warned a bar ahead) */
-            else if (b % bars == 0u) et_apply(b / bars);
+            if (b % bars == bars - 1u) et_decide(ETS, b / bars + 1u, 0);   /* (the phrase coming: decided, warned a bar ahead) */
+            else if (b % bars == 0u) et_apply(ETS, b / bars);
         }
         et.bar = b;
     }
 #if TESSERA_TRACKS > 4
-    if (!et.final) et.out &= (uint8_t)~(et_mask(ET_ANCHOR) & ~et.gout);   /* (an ANCHOR never drops, set so now: back at
+    if (!et.final) et.out &= (uint8_t)~(et_mask(ETS, ET_ANCHOR) & ~et.gout);   /* (an ANCHOR never drops, set so now: back at
                                                        * once; but where the grid has it OUT) */
 #else
-    if (!et.final) et.out &= (uint8_t)~et_mask(ET_ANCHOR);   /* (an ANCHOR never drops, set so now: back at once) */
+    if (!et.final) et.out &= (uint8_t)~et_mask(ETS, ET_ANCHOR);   /* (an ANCHOR never drops, set so now: back at once) */
 #endif
     step = tessera.et_style ? 32768u * n / ((tessera.et_fade ? tessera.et_fade : 1u) * 4u * seq_beat_samples() + 1u) + 1u
                             : 32768u;
-    heard = et_heard_out();
+    heard = et_heard_out(ETS);
 #if TESSERA_TRACKS > 4
     if (song.playing && (et.fin | et.fout)) {          /* the grid's FADEs: the level across the phrase */
         uint32_t bars = fc_bars(), beat = seq_beat_samples(), part;
@@ -911,12 +931,12 @@ int entries_throw(uint32_t tr)
 {
     uint32_t b = 1u << tr;
     if (!tessera.et_throw || !song.playing || tr >= TESSERA_TRACKS || et.final) return 0;
-    if (!(et_heard_out() & b) && et_bar_exit(tr)) return 1;   /* (a bar move takes it out on the next bar's line) */
+    if (!(et_heard_out(ETS) & b) && et_bar_exit(tr)) return 1;   /* (a bar move takes it out on the next bar's line) */
     if (et.pend_p == 0xFFFFFFFFu) return 0;
-    if (!tessera.et_style && (et.pend_out & b) && !(et.pend_in & b) && !(et_heard_out() & b)) return 1;
+    if (!tessera.et_style && (et.pend_out & b) && !(et.pend_in & b) && !(et_heard_out(ETS) & b)) return 1;
     return et_part_kind(tr) &&
            (tessera.et_parts[et.pend_let % ET_G_SECS][tr] & ~tessera.et_parts[et.let % ET_G_SECS][tr]) != 0u &&
-           !(et_heard_out() & b) && !((et.pend_out & ~et.pend_in) & b);
+           !(et_heard_out(ETS) & b) && !((et.pend_out & ~et.pend_in) & b);
 }
 /* ---- the bar moves: bar k of the phrase out for track tr in letter s */
 int entries_bar_out(uint32_t s, uint32_t tr, uint32_t k)
@@ -982,15 +1002,15 @@ static uint32_t mv_role_bars(const mv_rule_t *u, uint32_t s, uint32_t r, uint32_
 void entries_moves_draw(void)
 {
     const mv_rule_t *rules = MV_RULES[tessera.mv_style % MV_STYLES];
-    uint32_t n = entries_moves_bars(), s, r, tr, b, role[TESSERA_TRACKS], m[ET_ROLES], pr = et_present();
+    uint32_t n = entries_moves_bars(), s, r, tr, b, role[TESSERA_TRACKS], m[ET_ROLES], pr = et_present(ETS);
     uint16_t bars[ET_G_SECS][TESSERA_TRACKS];
     if (!song.playing) {                              /* (stopped: AUTO's guess from the settings as they are now) */
         memset(et.avg, 0, sizeof et.avg);
-        et_guess_all();
+        et_guess_all(ETS);
     }
     for (tr = 0; tr < TESSERA_TRACKS; tr++) {
-        role[tr] = et_role(tr);
-        if (role[tr] == ET_TURNS) role[tr] = et_role(tr - 4u);   /* (TURNS: its partner's) */
+        role[tr] = et_role(ETS, tr);
+        if (role[tr] == ET_TURNS) role[tr] = et_role(ETS, tr - 4u);   /* (TURNS: its partner's) */
     }
     memset(bars, 0, sizeof bars);
     for (s = 0; s < ET_G_SECS; s++) {
@@ -1010,7 +1030,7 @@ void entries_moves_draw(void)
             for (tr = 0; tr < TESSERA_TRACKS; tr++)
                 if ((pr >> tr & 1u) && !trk[tr].p[P_MUTE]) {
                     if (!(bars[s][tr] >> b & 1u)) on++;
-                    else if (et_rank(tr) < best) best = et_rank(tr), keep = tr;
+                    else if (et_rank(ETS, tr) < best) best = et_rank(ETS, tr), keep = tr;
                 }
             if (!on && keep < TESSERA_TRACKS) bars[s][keep] &= (uint16_t)~(1u << b);
         }
@@ -1075,7 +1095,7 @@ static int entries_note(const track_t *t, uint32_t note)
     if (song.playing && !(track_solo & b) && bd_cut_note(tr, note)) return 0;   /* (BUILD's last bar: CUT) */
 #endif
 #endif
-    if (!(et_heard_out() & b) || (track_solo & b)) return 1;
+    if (!(et_heard_out(ETS) & b) || (track_solo & b)) return 1;
     if ((et.pend_in & b) && tess_flourish(t, tr)) {   /* (its FLOURISH leads it in) */
         et.out &= (uint8_t)~b;
         entry_gain[tr] = 32768;
@@ -1111,8 +1131,8 @@ static uint32_t entries_vel(const track_t *t, uint32_t vel)
 static uint8_t drop_out, drop_pend;                   /* the tracks DROP took out; a change waiting for the line */
 static uint8_t drop_keep(void)                        /* the tracks a DROP keeps */
 {
-    uint32_t k = et_mask(ET_ANCHOR);
-    return (uint8_t)(k ? k : et_mask(ET_BASS) | et_mask(ET_RHYTHM));
+    uint32_t k = et_mask(ETS, ET_ANCHOR);
+    return (uint8_t)(k ? k : et_mask(ETS, ET_BASS) | et_mask(ETS, ET_RHYTHM));
 }
 static uint32_t drop_takes(void)                      /* the tracks a DROP now would take out: sounding, not kept */
 {
@@ -1219,7 +1239,7 @@ static void mute_tick(void)                           /* entries_tick: a waiting
 int entries_hand_in(uint32_t tr)
 {
     uint32_t b = 1u << tr;
-    if (tr >= TESSERA_TRACKS || !(et_heard_out() & b)) return 0;
+    if (tr >= TESSERA_TRACKS || !(et_heard_out(ETS) & b)) return 0;
 #if TESSERA_TRACKS > 4
     if (tr >= 4u && (et.alts >> tr & 1u)) et.turn |= (uint8_t)b, et.pend_turn |= (uint8_t)b;   /* (TURNS: its turn) */
     if (tr < 4u && (et.alts >> (tr + 4u) & 1u))
@@ -1249,9 +1269,84 @@ uint32_t tessera_entries_get(uint32_t *warn, uint8_t role[TESSERA_TRACKS])
     }
     if (role && !song.playing) {                      /* (stopped: AUTO's guess from the settings as they are now) */
         memset(et.avg, 0, sizeof et.avg);
-        et_guess_all();
+        et_guess_all(ETS);
     }
     if (role)
-        for (tr = 0; tr < TESSERA_TRACKS; tr++) role[tr] = (uint8_t)et_role(tr);
-    return song.playing && (tessera.et_amount || et.final || et_grid_on() || et_rel_mask()) ? et_heard_out() : 0u;
+        for (tr = 0; tr < TESSERA_TRACKS; tr++) role[tr] = (uint8_t)et_role(ETS, tr);
+    return song.playing && (tessera.et_amount || et.final || et_grid_on() || et_rel_mask()) ? et_heard_out(ETS) : 0u;
 }
+
+#if TESS_MAP
+/* GLO > MAP: the piece played forward from PLAY on copies (the CHAIN's place, Entries' state), with the settings as they
+ * are now: each phrase's letter, the tracks out, the planned energy; and while playing the next phrase line where
+ * something changes. Playing, what AUTO has heard (its guesses) and the plan's time so far are the live ones; a hand's
+ * mutes count as they are now. Nothing live moves (stopped: the plan's clock and the CHAIN's seed set as PLAY sets
+ * them, which is what PLAY does next). A planned piece's phrases all (up to TESS_MAP_COLS x 255); else 32 from PLAY,
+ * more as it plays on */
+void tessera_map(tess_map_t *m)
+{
+    static et_state_t sim;
+    fc_st_t c;
+    uint32_t p, col, bars = fc_bars(), playing = song.playing, form = tessera.fc_form && fc_len(), n, per, cols;
+    uint32_t moves = tessera.et_amount || et_grid_on() || et_rel_mask(), plet = 0, pout = 0;
+    TESS_IRQ_OFF();
+    if (!song.playing) {
+        planner_play();
+        fchain.seed = fc_seed();
+    }
+    sim = et_live;                                    /* (what it has heard; the rest set as PLAY sets it) */
+    TESS_IRQ_ON();
+    if (!playing) {
+        sim.heard = 0;
+        memset(sim.avg, 0, sizeof sim.avg);
+    }
+    et_start(&sim);
+    if (moves) et_first(&sim);
+    fc_top(&c, 0);
+    m->now = playing ? bar_n / bars : 0xFFFFFFFFu;
+    m->planned = (uint8_t)(pl_on() != 0);
+    n = planner_phrases();
+    if (!n) {
+        n = 32;
+        if (playing && m->now + 8u > n) n = (m->now + 8u + 15u) & ~15u;
+    }
+    if (n > TESS_MAP_COLS * 255u) n = TESS_MAP_COLS * 255u;
+    cols = n < TESS_MAP_COLS ? n : TESS_MAP_COLS;
+    per = (n + cols - 1u) / cols;
+    m->n = n;
+    m->per = (uint8_t)per;
+    m->cols = (uint8_t)((n + per - 1u) / per);
+    m->bars = (uint8_t)bars;
+    m->moves = (uint8_t)moves;
+    m->used = (uint8_t)et_present(&sim);
+    m->anchors = (uint8_t)et_mask(&sim, ET_ANCHOR);
+    m->muted = (uint8_t)et_hand_muted();
+    m->next_p = 0xFFFFFFFFu;
+    for (p = 0; p < n; p++) {
+        uint32_t let = form ? fc_letter_at(c.pos) : 3u, o = moves ? et_heard_out(&sim) : 0u;
+        col = p / per;
+        if (p == col * per) {
+            m->let[col] = (uint8_t)let;
+            m->out[col] = 0xFF;
+            m->en[col] = (uint8_t)(m->planned ? (uint32_t)pl_shape(pl_phrase_at(p)) >> 7 : 0u);
+        }
+        if (p && (c.moved & 1u)) m->let[col] |= 0x80u;
+        m->out[col] &= (uint8_t)o;
+        if (playing && p > m->now && m->next_p == 0xFFFFFFFFu && (let != plet || o != pout)) {
+            m->next_p = p;
+            m->next_let = (uint8_t)let;
+            m->next_in = (uint8_t)(pout & ~o);
+            m->next_out = (uint8_t)(o & ~pout);
+        }
+        plet = let, pout = o;
+        if (p + 1u < n) {
+            if (moves) {
+                et_decide(&sim, p + 1u, &c);
+                et_apply(&sim, p + 1u);
+            }
+            fc_step(&c);
+        }
+    }
+}
+#endif
+#undef et

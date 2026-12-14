@@ -511,6 +511,10 @@ enum { TMC_OFF, TMC_4, TMC_8, TMC_16, TMC_32, TMC_PPQN, TMC_N };
 #define TESS_BREATH (TESS_STAGES && CORE_TRACKS > 4)   /* MODS > BREATH (cord.c br_src): an uneven breath, 4 to 64 bars, as
                                          * a mod source; the 8-track builds (docs: BREATHE) */
 #endif
+#ifndef TESS_MAP
+#define TESS_MAP TESSERA_MIDI_ONLY             /* GLO > MAP (entries.c tessera_map, ui_mono.c mo_pic_map): the piece worked out
+                                         * from its settings, a row a track; Tessera MIDI (the FM-1 Synth: no flash left) */
+#endif
 #if TESS_MIDI_FX
 static int param_reserved(uint32_t id) { (void)id; return 0; }
 #else

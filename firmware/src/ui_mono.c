@@ -3217,6 +3217,9 @@ static void mo_pic_mon(void)
 }
 #endif
 #include "ui_land.c"                                    /* LANDSCAPE: rain on water */
+#if TESS_MAP
+#include "ui_map.c"                                     /* MAP: the piece worked out */
+#endif
 static void mo_stage_wave(int32_t top, int32_t h, uint16_t c);
 /* the value of the knob turning (KNOB k), with its unit, on the picture's foot row at the right */
 /* ENV (and the FM operators' ENV pages): attack linear, decay exponential to the sustain, held, release exponential;
@@ -3887,6 +3890,9 @@ static void mo_picture(void)
 #endif
     case GR_PIECE: mo_pic_piece(); return;
     case GR_LAND: mo_pic_land(); return;
+#if TESS_MAP
+    case GR_MAP: mo_pic_map(); return;
+#endif
     case GR_PERF: mo_pic_perf(); return;
     default: break;
     }
@@ -4232,6 +4238,10 @@ static uint32_t mo_signature(void)
         h = (h ^ str_hash(1u, ui.msg)) * 16777619u;
     if (cur_page()->graph == GR_LAND)                   /* LANDSCAPE: the scene, a step on */
         h = (h ^ land_sig()) * 16777619u;
+#if TESS_MAP
+    if (cur_page()->graph == GR_MAP)                    /* MAP: the map (worked out again when it changes), the cursor */
+        h = (h ^ map_ui_sig()) * 16777619u;
+#endif
 #if TESSERA_MIDI_ONLY
     if (cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "LOOPBACK"))   /* (5 a second: the figures, and the
                                                          * page drawn keeps LOOPBACK measuring, mo_pic_loop) */
@@ -4378,7 +4388,8 @@ static void mono_page(void)
         cv_oy = -(int32_t)s * 120;
         mo_head();
         mo_cols_trk = cur_page()->graph == GR_MIDICH;
-        if (cur_page()->graph != GR_LAND)               /* (LANDSCAPE: the scene in their place) */
+        if (cur_page()->graph != GR_LAND && cur_page()->graph != GR_MAP)   /* (LANDSCAPE: the scene in their place;
+                                                         * MAP: the map) */
             mo_cols();
         mo_cols_trk = 0;
         MO_HOOK_PIC(1);

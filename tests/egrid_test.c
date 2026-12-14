@@ -73,11 +73,11 @@ int main(int argc, char **argv)
             if (let == 1) checked[1]++, bad[1] += (out >> 2 & 1u) != 0;
             if (let == 2) checked[2]++, bad[2] += (out >> 3 & 1u) != 0;
         }
-        if (et.fin >> 3 & 1u) {                       /* (C's first phrase: T4's level rising) */
+        if (et_live.fin >> 3 & 1u) {                       /* (C's first phrase: T4's level rising) */
             rise++;
             if (entry_gain[3] > 0 && entry_gain[3] < 32768) rose++;
         }
-        if (et.fout >> 3 & 1u) {                      /* (C's last: falling) */
+        if (et_live.fout >> 3 & 1u) {                      /* (C's last: falling) */
             fall++;
             if (entry_gain[3] > 0 && entry_gain[3] < 32768) fell++;
         }

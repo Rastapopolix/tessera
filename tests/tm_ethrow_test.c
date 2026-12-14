@@ -41,8 +41,8 @@ static void exits_test(void)
     song.playing = 1;
     entries_play();
     tessera.et_style = 0;                              /* (CUT) */
-    et.pend_p = 5;
-    et.pend_out = 1u << 2;
+    et_live.pend_p = 5;
+    et_live.pend_out = 1u << 2;
     CHECK(!entries_throw(2), "THROW OFF: a cut exit is a plain cut");
     tessera_param_set(0, TX_ET_THROW, 1);
     CHECK(tessera.et_throw == 1u && tessera_param_get(0, TX_ET_THROW) == 1, "THROW set ON (TX 0x2F8)");
@@ -50,18 +50,18 @@ static void exits_test(void)
     tessera.et_style = 1;
     CHECK(!entries_throw(2), "STYLE FADE: it fades, no throw");
     tessera.et_style = 0;
-    et.pend_in = 1u << 2;
+    et_live.pend_in = 1u << 2;
     CHECK(!entries_throw(2), "going out and coming back on one line: no throw");
-    et.pend_in = 0;
-    et.out = 1u << 2;
+    et_live.pend_in = 0;
+    et_live.out = 1u << 2;
     CHECK(!entries_throw(2), "out already: nothing to throw");
-    et.out = 0;
+    et_live.out = 0;
     spb = tess_steps_per_bar(&trk[2]);
     CHECK(spb > 1u && thrown(2, 3u * spb + spb - 1u), "the bar's last step before the line: thrown (%u steps a bar)", spb);
     CHECK(!thrown(2, 3u * spb + spb - 2u), "the step before it: not thrown");
     CHECK(!thrown(1, 3u * spb + spb - 1u), "another track's last step: not thrown");
-    et_apply(5);
-    CHECK(et.pend_p == 0xFFFFFFFFu && !entries_throw(2), "after the line: no more throws");
+    et_apply(&et_live, 5);
+    CHECK(et_live.pend_p == 0xFFFFFFFFu && !entries_throw(2), "after the line: no more throws");
     song.playing = 0;
 }
 
@@ -74,15 +74,15 @@ static void parts_test(void)
     tessera.mode[0] = TESS_ENG_GRIDS;
     entries_part_toggle(1, 0, 0);                      /* (B: the kick out) */
     tessera.et_style = 1;                              /* (a part mute is always a cut, whatever STYLE) */
-    et.pend_p = 9, et.let = 0, et.pend_let = 1;
+    et_live.pend_p = 9, et_live.let = 0, et_live.pend_let = 1;
     CHECK(entries_throw(0), "A to B, B's kick out: the drum track's last step thrown");
-    et.let = 1, et.pend_let = 1;
+    et_live.let = 1, et_live.pend_let = 1;
     CHECK(!entries_throw(0), "B to B: the kick out already, no throw");
-    et.let = 1, et.pend_let = 0;
+    et_live.let = 1, et_live.pend_let = 0;
     CHECK(!entries_throw(0), "B to A: the kick comes back, no throw");
     tessera.mode[2] = TESS_ENG_CHORD;
     tessera.et_parts[1][2] = 1u;                       /* (a stale mask on a melodic track) */
-    et.let = 0, et.pend_let = 1;
+    et_live.let = 0, et_live.pend_let = 1;
     CHECK(!entries_throw(2), "a melodic track: no part throws");
     song.playing = 0;
     CHECK(!entries_throw(0), "stopped: none");

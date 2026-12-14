@@ -1321,7 +1321,7 @@ static uint32_t graph_sig(int play)
     if (pg->graph == GR_ENTRIES) {                   /* (it moves: who is out, the warning, the fades; the settings) */
         uint8_t ro[TESSERA_TRACKS];
         uint32_t wn = 0, ou = tessera_entries_get(&wn, ro);
-        h ^= (ou | wn << 4 | (wn ? (fm1_ms / 125u) & 1u : 0u) << 8 | (uint32_t)song.playing << 9 | (uint32_t)et.heard << 10 |
+        h ^= (ou | wn << 4 | (wn ? (fm1_ms / 125u) & 1u : 0u) << 8 | (uint32_t)song.playing << 9 | (uint32_t)et_live.heard << 10 |
               (uint32_t)tessera.et_amount << 16 | (uint32_t)tessera.et_style << 24) * 2246822519u ^
              ((uint32_t)ro[0] | (uint32_t)ro[1] << 4 | (uint32_t)ro[2] << 8 | (uint32_t)ro[3] << 12 | (uint32_t)tessera.et_dwell << 16 |
               (uint32_t)tessera.et_fade << 20 | (uint32_t)(trk[0].p[P_MUTE] | trk[1].p[P_MUTE] << 1 | trk[2].p[P_MUTE] << 2 |

@@ -171,6 +171,18 @@ static uint32_t planner_end_phrase(void)
         if (pl_at(p * bars * 4u) >= 65536u) return p;
     return 0;
 }
+#if TESS_MAP
+/* the piece map (entries.c tessera_map): the phrases a planned piece plays, the last the one its LENGTH ends in (the
+ * line after it is planner_end_phrase's); 0: none planned */
+static uint32_t planner_phrases(void)
+{
+    uint32_t ph = fc_bars() * 4u, p;
+    if (!pl_on()) return 0;
+    for (p = pl_beats() / ph; p && pl_at((p - 1u) * ph) >= 65536u; p--) ;
+    while (pl_at(p * ph) < 65536u) p++;
+    return p;
+}
+#endif
 /* form_chain.c: a new section at phrase p departs further near the top: up to +20 CONTRAST */
 static uint32_t planner_contrast(uint32_t p) { return pl_on() ? (uint32_t)pl_shape(pl_phrase_at(p)) * 20u / 32767u : 0u; }
 /* energy.c: a RESTS rest of len blocks, shorter in the shape's upper half, none at its top (the climax plays on) */

@@ -52,7 +52,7 @@ static void play_test(void)
     CHECK(et_grid_on(), "a bar out: Entries runs (its letters followed)");
     song.playing = 1;
     entries_play();
-    et.let = 1;
+    et_live.let = 1;
     bar_n = 8u + 5u;                                   /* (the second phrase's bar 6) */
     CHECK(plays(2, 60) && plays(1, 60), "B, bar 6: every track plays");
     bar_n = 8u + 6u;
@@ -60,9 +60,9 @@ static void play_test(void)
     track_solo = 1u << 2;
     CHECK(plays(2, 60), "SOLO: every bar heard");
     track_solo = 0;
-    et.let = 0;
+    et_live.let = 0;
     CHECK(plays(2, 60), "A, bar 7: T3 plays (B's moves only)");
-    et.let = 1;
+    et_live.let = 1;
     CHECK(entries_letter_now() == 1u && entries_bar_now() == 6u, "the page's playhead: B, bar 7");
     tessera.et_throw = 1;
     bar_n = 8u + 5u;
@@ -71,9 +71,9 @@ static void play_test(void)
     CHECK(!entries_throw(2), "bar 7 (out already): no throw");
     tessera.et_bars[0][1] = 1u;                        /* (A: T2's first bar out) */
     bar_n = 8u + 7u;
-    et.pend_p = 2, et.pend_let = 0;
+    et_live.pend_p = 2, et_live.pend_let = 0;
     CHECK(entries_throw(1), "B's last bar, A next with T2's bar 1 out: thrown");
-    et.pend_p = 0xFFFFFFFFu;
+    et_live.pend_p = 0xFFFFFFFFu;
     tessera.et_throw = 0;
     song.playing = 0;
     CHECK(plays(2, 60), "stopped: the keys play");
@@ -106,7 +106,7 @@ static uint32_t on_in(uint32_t s, uint32_t b)          /* the tracks with someth
 {
     uint32_t tr, n = 0;
     for (tr = 0; tr < TESSERA_TRACKS; tr++)
-        n += (et_present() >> tr & 1u) && !trk[tr].p[P_MUTE] && !entries_bar_out(s, tr, b);
+        n += (et_present(&et_live) >> tr & 1u) && !trk[tr].p[P_MUTE] && !entries_bar_out(s, tr, b);
     return n;
 }
 static void draw_test(void)

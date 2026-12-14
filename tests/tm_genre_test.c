@@ -60,7 +60,7 @@ static void phrase_test(void)
     tessera.et_bars[1][2] = 1u << 3;                    /* (B: T3's bar 4 out) */
     song.playing = 1;
     entries_play();
-    et.let = 1;
+    et_live.let = 1;
     at(32u + 3u, 0, 0);
     CHECK(!plays(2, 60), "  B, bar 4: T3 out");
     at(32u + 19u, 0, 0);

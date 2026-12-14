@@ -835,6 +835,25 @@ int entries_moves_undo(void);
 void tessera_entries_knob(uint32_t k, int32_t s, int layer);   /* the ENTRIES page: KNOB k turned s (layer: OCT+ held) */
 void planner_play(void);                            /* seq.c, PLAY: the planned piece from the top (planner.c) */
 int tessera_piece_get(uint32_t *x, uint32_t *left); /* the piece: where (Q16), seconds left; 1 while planned */
+#if TESS_MAP
+/* GLO > MAP (entries.c tessera_map): the piece worked out from PLAY with its settings as they are now (the CHAIN, ENTRIES,
+ * the PIECE), a column a phrase, or a run of phrases where there are more than TESS_MAP_COLS */
+#define TESS_MAP_COLS 100u
+typedef struct {
+    uint32_t n;                         /* phrases shown: a planned piece's all; else a window from PLAY */
+    uint32_t now;                       /* the phrase playing, 0xFFFFFFFF stopped */
+    uint32_t next_p;                    /* the next phrase line where something changes (0xFFFFFFFF: none shown) */
+    uint8_t cols, per, bars, planned;   /* columns, phrases a column, bars a phrase; 1: n is a LENGTH's piece */
+    uint8_t moves;                      /* 1: Entries moves tracks (ENTRIES, the grid or RELATE) */
+    uint8_t used, anchors, muted;       /* the tracks with something to play; the ANCHORs; those muted by hand */
+    uint8_t next_let, next_in, next_out;   /* .. there: the letter, the tracks coming in, going out */
+    uint8_t let[TESS_MAP_COLS];         /* a column's letter (its first phrase's: 0 A, 1 B, 2 C; 3 FORM OFF); bit 7: a
+                                         * section begins in it */
+    uint8_t out[TESS_MAP_COLS];         /* the tracks out through the whole column */
+    uint8_t en[TESS_MAP_COLS];          /* the planned energy, 0..255 (none planned: 0) */
+} tess_map_t;
+void tessera_map(tess_map_t *m);
+#endif
 #if TESS_LFORM
 void tessera_form_roll(uint32_t seed);              /* PIECE's sheet: the long-form layers' settings drawn (planner.c) */
 int tessera_form_unroll(void);                      /* .. and put back; 0: nothing kept */
