@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Theo Dainis (melodee-tess) */
-/* LANDSCAPE (GLO, the Mono look): rain on water at night, played by the music. A track's note is a drop: where it
- * lands across the water is its pitch (low at the left), how near is its track (T1 far, T4 near; eight tracks: T5..T8
- * as T1..T4, in their own lighter inks), how wide its rings
+/* LANDSCAPE (GLO, the Mono look): rain on water at night, played by the music. A track's note is a drop (busy music:
+ * thinned, land_drop): where it lands across the water is its pitch (low at the left), how near is its track (T1 far,
+ * T4 near; eight tracks: T5..T8 as T1..T4, in their own lighter inks), how wide its rings
  * open its velocity. ENERGY's tide gathers the clouds and lowers them (full) or thins them (sparse); while playing they
  * drift. Stars come out as the music thins, all of them when nothing has played for a while; then the reflections
  * ripple slowly, the only thing drawn again. Drawn from code; the notes come from land_feed.c, read only while the page is open. The
@@ -25,6 +25,11 @@
 #define LAND_H 66                                       /* the water's line */
 #define LAND_RIP 12                                     /* rings at once (the oldest gives way) */
 #define LAND_LIFE 1600u                                 /* ms a ring opens and fades */
+#define LAND_GAP_TR 400u                                /* calm rain: a track's next drop this long after its last at the
+                                                         * soonest (a sixteenth-note part: about one in three) */
+#define LAND_GAP_ALL 150u                               /* .. and any drop this long after the last (about 7 a second at
+                                                         * most, so the rings open and fade before they are taken) */
+#define LAND_LONE 1000u                                 /* .. but a track quiet this long rains at once (a rare note shows) */
 #define LAND_STARS 28
 #if TESSERA_MIDI_ONLY || MELODEE_EXT                   /* (room in its flash, Cosmati's: the night alive while nothing plays) */
 #define LAND_QUIET_FLICKER !(fm1_ms >> 8 & 15u)         /* the lantern flickers now and then */
@@ -94,6 +99,7 @@ static struct {
     uint8_t kind, wax;                                  /* height, what it is (LE_), the bridge's middle; the place's kind */
     int16_t bw;                                         /* the boat: 0..1024 across its section (-1: none, no FORM or stopped) */
     uint8_t bsec, blit;                                 /* the section it crosses; its lantern lit (the section's last bar) */
+    uint32_t lt[8], la;                                 /* when each track last rained (land_drop), any track */
 } land;
 
 /* the moon: still while LENGTH is FREE; a planned piece's time played moves it on an arc, left to right (planner.c's
@@ -287,11 +293,18 @@ static void land_splash(int32_t x, int32_t y)
     land.x[k] = (uint8_t)x, land.y[k] = (uint8_t)y, land.r[k] = 6, land.tr[k] = (uint8_t)LAND_SPLASH, land.vel[k] = 0;
 }
 
-/* where a drop lands: across by pitch (C1 .. C7), the track a band deeper and nearer, a little apart from the last */
+/* where a drop lands: across by pitch (C1 .. C7), the track a band deeper and nearer, a little apart from the last.
+ * Not every note in busy music: a track's drops at least LAND_GAP_TR apart (a chord: its first note), any two
+ * LAND_GAP_ALL apart unless the track has been quiet LAND_LONE; sparse music rains every note as before */
 static void land_drop(uint32_t tr, uint32_t note, uint32_t vel)
 {
-    uint32_t i, k = 0, b = tr % 4u;
+    uint32_t i, k = 0, b = tr % 4u, since = fm1_ms - land.lt[tr & 7u];
     int32_t x = 4 + ((int32_t)note - 24) * 112 / 72 + (int32_t)((note * 7u + land.n * 13u) % 5u) - 2;
+    land.act += 256u, land.flk += 256u;                 /* (every note counts: the stars, the lantern, the fish) */
+    land.quiet = 0, land.fish = 0;
+    if (since < LAND_GAP_TR || (fm1_ms - land.la < LAND_GAP_ALL && since < LAND_LONE))
+        return;                                         /* (calm: a busy part thinned, the water not crowded) */
+    land.lt[tr & 7u] = land.la = fm1_ms;
     for (i = 0; i < LAND_RIP; i++) {                    /* a free slot, or the oldest */
         if (!land.used[i]) { k = i; break; }
         if (fm1_ms - land.t0[i] > fm1_ms - land.t0[k]) k = i;
@@ -304,8 +317,6 @@ static void land_drop(uint32_t tr, uint32_t note, uint32_t vel)
     land.tr[k] = (uint8_t)tr;
     land.vel[k] = (uint8_t)vel;
     land.n++;
-    land.act += 256u, land.flk += 256u;
-    land.quiet = 0, land.fish = 0;
 }
 
 /* a frame on: the drops since the last, the rings gone, how busy the music has been (falls back over ~4 s), the drift */

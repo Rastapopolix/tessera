@@ -4860,10 +4860,17 @@ static int test_landscape(void)
     bad += check("  a ring opening: drawn again", mo_signature() != sig);
     for (i = 0; i < 120u; i++) frame();
     bad += check("  gone after its life; the stars thinned by the notes", !land_rings() && land_stars() < LAND_STARS);
-    for (i = 0; i < 20u; i++) trk_note_on(&trk[0], 40u + i, 100);
+    for (i = 0; i < 20u; i++) trk_note_on(&trk[i % NTRK], 40u + i, 100);
     frame();
-    bad += check("  a burst: no more rings than LAND_RIP, the newest kept; only the night's few stars still out",
-                 land_rings() == LAND_RIP && land_stars() == LAND_STARS_MIN);
+    bad += check("  a burst: a ring a track (calm rain: a track's next drop LAND_GAP_TR on); only the night's few stars "
+                 "still out (every note counts)", land_rings() == NTRK && land_stars() == LAND_STARS_MIN);
+    for (i = 0; i < 6u; i++) {                          /* (a sixteenth at 120 BPM on one track: about one in three) */
+        fm1_ms += 125u;
+        trk_note_on(&trk[0], 60, 100);
+        frame();
+    }
+    bad += check("  sixteenths on T1: thinned to a drop each LAND_GAP_TR (two of the six)",
+                 land_rings() == NTRK + 2u);
     frame();
     bad += check("  the moon: still where it always was while LENGTH is FREE", land.mx == LAND_MX * 16 && land.my == LAND_MY * 16);
     tessera.pl_length = 1;                              /* (1 minute) */
