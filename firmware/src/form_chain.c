@@ -72,13 +72,17 @@ static uint32_t fc_first(uint32_t c)                  /* letter c's first place 
     return 0;
 }
 
-static void fc_begin(fc_st_t *s, uint32_t p)          /* phrase p is A, the FORM's first place */
+static void fc_top(fc_st_t *s, uint32_t p)            /* phrase p is A, the FORM's first place */
 {
     memset(s, 0, sizeof *s);
     s->p = p;
     s->left = (uint8_t)(fc_rep(0) - 1u);
     s->fresh_ok = 1;
     s->heard = 1;
+}
+static void fc_begin(fc_st_t *s, uint32_t p)          /* .. and a Program Change in's cue, where one waits */
+{
+    fc_top(s, p);
 #if TESS_PC_IN
     if (fchain.cue && song.playing) {                 /* (a Program Change in while stopped: PLAY starts on its letter) */
         uint32_t c = fchain.cue - 1u;
@@ -190,11 +194,15 @@ static const fc_st_t *fc_at(uint32_t p)
 }
 
 /* seq.c seq_start: from the top, the draws from the project's SEEDs */
-void fchain_play(void)
+static uint32_t fc_seed(void)                         /* the draws' seed: the project's SEEDs */
 {
     uint32_t tr, h = 0x43484149u;
     for (tr = 0; tr < TESSERA_TRACKS; tr++) h = (h ^ tessera.seed[tr]) * 16777619u;
-    fchain.seed = h;
+    return h;
+}
+void fchain_play(void)
+{
+    fchain.seed = fc_seed();
     fchain.ok = 0;
     fchain.pc_sent = 0;
 }

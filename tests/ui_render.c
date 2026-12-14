@@ -1374,10 +1374,10 @@ static void setup(int s)
         if (s == S_GLO_ENTRIES) {
             song.playing = 1;
             entries_play();
-            et.heard = 0xF;
-            et.out = 0xA;
-            et.pend_in = 0x4;
-            et.pend_p = 1;
+            et_live.heard = 0xF;
+            et_live.out = 0xA;
+            et_live.pend_in = 0x4;
+            et_live.pend_p = 1;
             entry_gain[1] = 12000;
             entry_gain[3] = 0;
             trk[0].p[P_MUTE] = 1;

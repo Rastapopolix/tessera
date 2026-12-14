@@ -476,7 +476,7 @@ static void crow_clock(uint32_t n, uint32_t beat)
         }
     }
     if (cr.first) ev = ~0u, cr.sec = (uint8_t)cr_sec(bar_n);   /* (PLAY: every RESET) */
-    if ((h = et_heard_out()) != cr.et) ev |= 1u << CR_RS_ENTRY, cr.et = h;
+    if ((h = et_heard_out(&et_live)) != cr.et) ev |= 1u << CR_RS_ENTRY, cr.et = h;
     for (k = 0; k < 8u && k < NTRK; k++)
         if ((uint8_t)trk[k].seq_pass != cr.pass[k]) ev |= 1u << (CR_RS_LOOP + k), cr.pass[k] = (uint8_t)trk[k].seq_pass;
     if (!cr.live) { cr.first = 0; return; }

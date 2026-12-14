@@ -57,9 +57,9 @@ static void parts_test(void)
     CHECK(entries_part_toggle(1, 0, 1) == 1 && entries_parts_mask(1, 0) == 3u, "B: SNARE out too (mask %u)",
           entries_parts_mask(1, 0));
     song.playing = 1;
-    et.let = 0;
+    et_live.let = 0;
     CHECK(plays(0, 36) && plays(0, 38) && plays(0, 42), "in A: every part plays");
-    et.let = 1;
+    et_live.let = 1;
     CHECK(!plays(0, 36) && !plays(0, 38) && plays(0, 42), "in B: the kick and snare left out, the hat plays");
     track_solo = 1u;
     CHECK(plays(0, 36), "SOLO: every part heard");
@@ -70,14 +70,14 @@ static void parts_test(void)
     song.playing = 0;
     CHECK(plays(0, 36), "stopped: the keys and a preview play");
     song.playing = 1;
-    et.pend_p = 7, et.pend_let = 2;
-    et_apply(7);
-    CHECK(et.let == 2u, "a phrase line: its letter from then on (C)");
-    et.pend_p = 8, et.pend_let = 1;
-    et_apply(8);
-    CHECK(et.let == 1u && !plays(0, 36), "the next line: B again, the kick out");
+    et_live.pend_p = 7, et_live.pend_let = 2;
+    et_apply(&et_live, 7);
+    CHECK(et_live.let == 2u, "a phrase line: its letter from then on (C)");
+    et_live.pend_p = 8, et_live.pend_let = 1;
+    et_apply(&et_live, 8);
+    CHECK(et_live.let == 1u && !plays(0, 36), "the next line: B again, the kick out");
     entries_play();
-    CHECK(et.let == 0u, "PLAY: from A");
+    CHECK(et_live.let == 0u, "PLAY: from A");
     song.playing = 0;
     tessera.grids[0].bank = 2;                         /* (REGGAE-like banks: the snare on the rim lane) */
     {
@@ -93,7 +93,7 @@ static void parts_test(void)
     CHECK(entries_parts_n(3) == NLANE && !strcmp(entries_part_name(3, 3), "HATCL"), "a drum track: its eight lanes");
     entries_part_toggle(0, 3, 3);
     song.playing = 1;
-    et.let = 0;
+    et_live.let = 0;
     CHECK(!plays(3, DRUM_LANE_NOTE[3]) && plays(3, DRUM_LANE_NOTE[4]), "A: the closed hat lane out, the open hat plays");
     song.playing = 0;
 }

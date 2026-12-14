@@ -367,7 +367,7 @@ static void events(void)
     CHECK(count("output[2]()\n") == 9u && count("output[3]()\n") == 1u, "  LOOP T2: PLAY + each bar (its 16 steps "
           "of 1/16) (%u); ENTRY: PLAY's alone, none left (%u)", count("output[2]()\n"), count("output[3]()\n"));
     clear();
-    trk[1].seq_pass++; et.out ^= 1u;                    /* (T2's pattern again; ENTRIES takes T1 out) */
+    trk[1].seq_pass++; et_live.out ^= 1u;                    /* (T2's pattern again; ENTRIES takes T1 out) */
     blocks(4, 1);
     CHECK(count("output[2]()\n") == 1u && count("output[3]()\n") >= 1u && !has("output[1]()") && !has("output[4]()"),
           "  T2 loops: LOOP T2 fires; ENTRIES changes: ENTRY fires; SECT, PHRASE not (%s)", txt);
