@@ -289,6 +289,11 @@ static int ed_flash_stop(void)
 #include "editor_tune.c"
 #include "editor_tpl.c"               /* Tessera MIDI: the device templates, command 77 */
 #include "editor_map.c"               /* Tessera MIDI: the piece map, command 81; any track's TX, 82 */
+#if TESS_MAP
+#define ED_TXT_SET(cmd, na) ((cmd) == 82u && (na) == 5u)  /* (command 82 with a value: a set) */
+#else
+#define ED_TXT_SET(cmd, na) 0
+#endif
 
 static void ed_motion_reply(uint32_t k, uint32_t rc)
 {
@@ -436,7 +441,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
     if ((cmd >= ED_PRESET && cmd <= ED_UP_ERASE && cmd != ED_PROJECT) || cmd == ED_AUDIO_STATS)
         return;
 #endif
-    if(cmd==ED_SET || (cmd==ED_TRACK_PARAM && na==4u) || (cmd==82u && na==5u) || cmd==ED_FM6_PUT || (cmd==95u && na && a[0]>=1u && a[0]<=3u))momentary_restore();
+    if(cmd==ED_SET || (cmd==ED_TRACK_PARAM && na==4u) || ED_TXT_SET(cmd, na) || cmd==ED_FM6_PUT || (cmd==95u && na && a[0]>=1u && a[0]<=3u))momentary_restore();
     ed_begin(cmd);
 
     if (ed_ui_handle(cmd, a, na)) { ed_send(); return; }
