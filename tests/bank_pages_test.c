@@ -9,12 +9,12 @@
  *   ENTRIES OCT- held KNOB 1 sets T5's ROLE; MIXER KNOB 3 sets T7's level. T1..T4 untouched.
  *   MATRIX: the rows follow FROM's bank and the columns TO's. (ENTRIES at 8 tracks is the grid of all eight, T1-T4 left
  *   and T5-T8 right, whichever bank: ui_mono.c mo_pic_egrid, tests/egrid_test.c; only its OCT- knobs follow the bank.)
- * Built: clang -Ibuild/gen -Ifirmware/src -Itests -DMELODEE_USB_AUDIO=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8
+ * Built: clang -Ibuild/gen -Ifirmware/src -Itests -DMELODEE_USB_AUDIO=1 -DCORE_TRACKS=8
  *        tests/bank_pages_test.c -lm (core-api.yml). At 4 tracks it checks nothing and passes. */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 
-#if CORE_TRACKS > 4 && MELODEE_LOOK
+#if CORE_TRACKS > 4
 static uint16_t shot[240 * 240];
 
 static void show(const char *title)                     /* the page (HOME: ""), drawn whole */

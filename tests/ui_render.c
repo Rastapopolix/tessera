@@ -12,10 +12,7 @@
  * GFX_HOOK_CELL) without lying inside it, though still on the screen (the FX map's REVERSE).
  * MONO: every pixel of every screen is RGB565 gray (R = B, G = 2 R).
  * Rolling digits: every frame of a header BPM roll and a card roll, up and down, in every palette (lint, MONO).
- * FM6 charts (ui_graph.c graph_fm6, its parts through FM6_CHART_HOOK), every algorithm and every chart drawn: no two
- * operator boxes overlapping or touching, no route, loop, bus or label inside a box or touching one it does not
- * connect, no two nets (one gap's routes that share an operator, the output, the loop, the label) sharing or
- * touching a pixel, everything inside the panel.
+ * FM6's EDIT page for every engine and algorithm, in MONO, linted.
  * Output: OUTDIR/ppm/<PALETTE>_<screen>.ppm for MONO GREEN PAPER, OUTDIR/report.txt (findings, ellipsised free
  * text, the draw cost), OUTDIR/text_audit.tsv (MONO, per screen: texts, icons and keycaps with their ink-box px, the
  * ellipsised ones, the texts closer than 2 px to their cell's edge, the words), OUTDIR/short_glyphs.txt (the short-glyph
@@ -42,16 +39,12 @@ static FILE *rep;
 static const char *cur_name = "";
 static char free_seen[64][40];
 static uint32_t nfree_seen;
-#if MELODEE_LOOK
 static void mono_icon(int32_t x0, int32_t y0, int32_t x1, int32_t y1, const char *s);   /* (below) */
-#endif
 static uint8_t in_pic;                          /* MO_HOOK_PIC: a Mono picture (ui_mono.c mo_picture) is being drawn */
 static void hk_text(int32_t x0, int32_t y0, int32_t x1, int32_t y1, const char *s, uint32_t flags)
 {
     n_text++;
-#if MELODEE_LOOK
     if (flags & 4u) mono_icon(x0, y0, x1, y1, s);       /* the Mono look draws no icon */
-#endif
     if (npend >= 256u) return;
     pend[npend] = (rbox_t){(int16_t)x0, (int16_t)y0, (int16_t)x1, (int16_t)y1, (uint8_t)flags, {0}};
     strncpy(pend[npend].s, s, 27);
@@ -86,8 +79,6 @@ static void short_glyph(const char *s, int32_t x, int32_t y);   /* (below) */
 #define MO_HOOK_PIC(on) (in_pic = (uint8_t)(on))
 #define MO_HOOK_TEXT(s, x, y) (in_pic && (s)[0] ? short_glyph(s, x, y) : (void)0)
 #define UI_FILL_HOOK(x, y, w, h) hk_fill(x, y, w, h)
-static void fm6_hook(uint32_t kind, uint32_t a, uint32_t b);
-#define FM6_CHART_HOOK(kind, a, b) fm6_hook(kind, a, b)
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 
@@ -167,108 +158,6 @@ static void short_glyphs_write(const char *out)
     }
 }
 
-/* the FM6 chart lint: each part of a chart (FMH_*) drawn alone onto a canvas of SENT, its pixels kept in fmp_mask
- * (bit: the part), then the canvas as drawn restored with the part on it; at FMH_END the parts are checked */
-#define FMP_MAX 48u
-#define FMP_SENT 0x0861u
-static uint64_t fmp_mask[CV_MAX];
-static uint16_t fmp_save[CV_MAX];
-static uint8_t fmp_kind[FMP_MAX], fmp_a[FMP_MAX], fmp_b[FMP_MAX];
-static uint32_t fmp_n, fmp_charts;
-static void finding(const char *what, const rbox_t *b, const rbox_t *o);
-static void fmp_find(uint32_t alg, const char *what, uint32_t i, int32_t x, int32_t y, uint32_t j)
-{
-    static const char *const KIND[] = {"box", "route", "carrier", "bus", "loop", "label"};
-    rbox_t b = {(int16_t)x, (int16_t)y, (int16_t)x, (int16_t)y, 0, {0}}, o = b;
-    snprintf(b.s, sizeof b.s, "ALG %u %s %u>%u", alg + 1u, KIND[fmp_kind[i]], fmp_a[i] + 1u, fmp_b[i] + 1u);
-    snprintf(o.s, sizeof o.s, "%s %u>%u", j < FMP_MAX ? KIND[fmp_kind[j]] : "panel", j < FMP_MAX ? fmp_a[j] + 1u : 0u,
-             j < FMP_MAX ? fmp_b[j] + 1u : 0u);
-    finding(what, &b, &o);
-}
-static void fmp_check(uint32_t alg)
-{
-    int32_t bx0[FMP_MAX], by0[FMP_MAX], bx1[FMP_MAX], by1[FMP_MAX], x, y, dx, dy;
-    uint32_t net[FMP_MAX], par[12], i, j, w = cv_w, h = cv_h;
-    for (i = 0; i < 12u; i++) par[i] = i;               /* the routes' nets: an operator as source (0..5), as destination (6..11) */
-    #define FMP_ROOT(v) ({ uint32_t r_ = (v); while (par[r_] != r_) r_ = par[r_]; r_; })
-    for (i = 0; i < fmp_n; i++)
-        if (fmp_kind[i] == FMH_ROUTE) par[FMP_ROOT(fmp_a[i])] = FMP_ROOT(6u + fmp_b[i]);
-    for (i = 0; i < fmp_n; i++) {
-        net[i] = fmp_kind[i] == FMH_ROUTE ? FMP_ROOT(6u + fmp_b[i]) : fmp_kind[i] == FMH_CAR || fmp_kind[i] == FMH_BUS ? 20u
-                 : 21u + fmp_kind[i];
-        bx0[i] = by0[i] = 9999; bx1[i] = by1[i] = -1;
-    }
-    #undef FMP_ROOT
-    for (y = 0; y < (int32_t)h; y++)                     /* each part's extent */
-        for (x = 0; x < (int32_t)w; x++)
-            for (i = 0; i < fmp_n; i++)
-                if (fmp_mask[y * w + x] >> i & 1u) {
-                    if (x < bx0[i]) bx0[i] = x;
-                    if (y < by0[i]) by0[i] = y;
-                    if (x > bx1[i]) bx1[i] = x;
-                    if (y > by1[i]) by1[i] = y;
-                }
-    for (i = 0; i < fmp_n; i++)                          /* boxes: apart, by a pixel at least */
-        for (j = 0; j < i; j++)
-            if (fmp_kind[i] == FMH_BOX && fmp_kind[j] == FMH_BOX && bx0[i] <= bx1[j] + 1 && bx0[j] <= bx1[i] + 1 &&
-                by0[i] <= by1[j] + 1 && by0[j] <= by1[i] + 1)
-                fmp_find(alg, "FM6 boxes overlap", i, bx0[i], by0[i], j);
-    for (y = 0; y < (int32_t)h; y++)
-        for (x = 0; x < (int32_t)w; x++) {
-            uint64_t mk = fmp_mask[y * w + x];
-            if (!mk) continue;
-            for (i = 0; i < fmp_n; i++) {
-                if (!(mk >> i & 1u) || fmp_kind[i] == FMH_BOX) continue;
-                if (x < 6 || x > 233 || y < 2 || y > 119)
-                    fmp_find(alg, "FM6 part off the panel", i, x, y, FMP_MAX);
-                for (j = 0; j < fmp_n; j++) {
-                    if (fmp_kind[j] != FMH_BOX) continue;
-                    if (x >= bx0[j] && x <= bx1[j] && y >= by0[j] && y <= by1[j])
-                        fmp_find(alg, "FM6 part through a box", i, x, y, j);
-                    else if (x >= bx0[j] - 1 && x <= bx1[j] + 1 && y >= by0[j] - 1 && y <= by1[j] + 1 &&
-                             !((fmp_kind[i] == FMH_ROUTE && (fmp_a[i] == fmp_a[j] || fmp_b[i] == fmp_a[j])) ||
-                               (fmp_kind[i] == FMH_CAR && fmp_a[i] == fmp_a[j]) ||
-                               (fmp_kind[i] == FMH_FB && (fmp_a[i] == fmp_a[j] || fmp_b[i] == fmp_a[j]))))
-                        fmp_find(alg, "FM6 part touches a box", i, x, y, j);
-                }
-                for (dy = -1; dy <= 1; dy++)              /* another net on this pixel or next to it */
-                    for (dx = -1; dx <= 1; dx++) {
-                        int32_t nx = x + dx, ny = y + dy;
-                        uint64_t mn;
-                        if (nx < 0 || ny < 0 || nx >= (int32_t)w || ny >= (int32_t)h) continue;
-                        mn = fmp_mask[ny * w + nx];
-                        for (j = 0; j < fmp_n; j++)
-                            if (mn >> j & 1u && fmp_kind[j] != FMH_BOX && net[j] != net[i])
-                                fmp_find(alg, "FM6 nets cross or touch", i, x, y, j);
-                    }
-            }
-        }
-    fmp_charts++;
-}
-static void fm6_hook(uint32_t kind, uint32_t a, uint32_t b)
-{
-    uint32_t i, n = cv_w * cv_h;
-    if (MELODEE_LOOK)                                    /* (the Mono look: the chart split over its two half canvases;
-                                                         * linted in the detailed build) */
-        return;
-    if (fmp_n) {                                         /* the part just drawn: its pixels */
-        for (i = 0; i < n; i++)
-            if (cv_px[i] != FMP_SENT) fmp_mask[i] |= (uint64_t)1u << (fmp_n - 1u);
-            else cv_px[i] = fmp_save[i];
-    } else {
-        memset(fmp_mask, 0, n * sizeof fmp_mask[0]);
-    }
-    if (kind == FMH_END) {
-        fmp_check(a);
-        fmp_n = 0;
-        return;
-    }
-    if (fmp_n >= FMP_MAX) { fprintf(stderr, "ui_render: an FM6 chart of more than %u parts\n", FMP_MAX); exit(1); }
-    memcpy(fmp_save, cv_px, n * sizeof cv_px[0]);
-    for (i = 0; i < n; i++) cv_px[i] = FMP_SENT;
-    fmp_kind[fmp_n] = (uint8_t)kind; fmp_a[fmp_n] = (uint8_t)a; fmp_b[fmp_n] = (uint8_t)b;
-    fmp_n++;
-}
 
 static uint8_t aud_on;                                  /* the LCD load audit runs: its frames are not linted */
 static void finding(const char *what, const rbox_t *b, const rbox_t *o)
@@ -289,14 +178,12 @@ static void finding(const char *what, const rbox_t *b, const rbox_t *o)
     if (o) fprintf(rep, " / '%s' (%d,%d)-(%d,%d)", o->s, o->x0, o->y0, o->x1, o->y1);
     fputc('\n', rep);
 }
-#if MELODEE_LOOK
 static void mono_icon(int32_t x0, int32_t y0, int32_t x1, int32_t y1, const char *s)
 {
     rbox_t b = {(int16_t)x0, (int16_t)y0, (int16_t)x1, (int16_t)y1, 4u, {0}};
     strncpy(b.s, s, 27);
     finding("Mono: an icon", &b, 0);
 }
-#endif
 /* a rectangle of the screen is drawn again: boxes inside it are gone, boxes it covers in part are hidden */
 static void cover(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
 {
@@ -411,7 +298,6 @@ static void hk_blit(uint32_t x, uint32_t y, uint32_t r0, uint32_t w, uint32_t h)
     npend = 0;
 }
 
-#if MELODEE_LOOK
 /* a header's title or chip that does not fit: once each (what, the text) */
 static void mono_cut_note(const char *full, const char *what)
 {
@@ -457,13 +343,10 @@ static void mono_lint(void)
         prev = x1;
     }
 }
-#endif
 static void lint(void)
 {
     uint32_t i, j;
-#if MELODEE_LOOK
     mono_lint();
-#endif
     for (i = 0; i < nscr; i++) {
         const rbox_t *b = &scr[i];
         if (b->x0 < 0 || b->y0 < 0 || b->x1 > 240 || b->y1 > 240) finding("off the screen", b, 0);
@@ -510,11 +393,9 @@ static void mono_check(void)
     uint32_t i;
     for (i = 0; i < 240u * 240u; i++) {
         uint16_t c = swap16(host_screen[i]);
-#if MELODEE_LOOK
         uint32_t ry = i / 240u - MENU_HEAD;            /* MENU > COLOR's sheet: its boxes and tiles in the palettes' own */
         if (ui.menu == 1 && ui.menu_sel == MI_COLOR && menu_cols && ((ry >= 46u && ry < 82u) || (ry >= 114u && ry < 150u)))
             continue;                                   /* colours (ui_menu.c menu_colors: cells 25..40 and 59..74) */
-#endif
         if ((c >> 11) != (c & 31u) || ((c >> 5) & 63u) != (c >> 11) * 2u) {
             if (!mono_bad) fprintf(rep, "MONO %s: pixel %u,%u = %04x off gray\n", cur_name, i % 240u, i / 240u, c);
             mono_bad++;
@@ -1014,7 +895,7 @@ static void ref_scene(int s)
         trk[1].p[P_M1SRC] = MS_LFO; trk[1].p[P_M1DST] = MD_CUT; trk[1].p[P_M1AMT] = 40;
         trk[1].p[P_M2SRC] = MS_MODW; trk[1].p[P_M2DST] = MD_E1 + 3; trk[1].p[P_M2AMT] = -64;
         trk[1].p[P_M3SRC] = MS_VEL; trk[1].p[P_M3DST] = MD_AMP; trk[1].p[P_M3AMT] = 19;
-        mod_ui_slot = 1; go_title("MOD");
+        go_title("MOD");
         if (s == S_REF_PICKER_MOD) pick_touch(0);
         else { ui.hot_col = 3; ui.hot_t = 30; }
         break;
@@ -1122,7 +1003,7 @@ static void setup(int s)
         ui_message("PATTERN COPIED"); ovl.primed = 1; ovl.n = 1; ovl.t0 = fm1_ms; break;
     case S_MENU_OVERLOAD:                           /* the menu, OVERLOAD picked */
         song.playing = 0; ui.menu = 1;
-#if MELODEE_LOOK && MELODEE_VOICE_BUDGET
+#if MELODEE_VOICE_BUDGET
         ui.menu_sel = MI_OVERLOAD;
 #endif
         break;
@@ -1363,9 +1244,7 @@ static void setup(int s)
         break;
     case S_MENU_KNOBS:                               /* the menu, KNOBS picked */
         song.playing = 0; ui.menu = 1;
-#if MELODEE_LOOK
         ui.menu_sel = MI_KNOBS;
-#endif
         break;
     case S_GEN_STEP_PAT:                             /* GEN on a STEP track: MODE and the pattern's LEN DIV GATE */
         tessera_reset();
@@ -2097,7 +1976,7 @@ static void setup(int s)
     case S_ENVDEST: go_title("ENV DEST"); break;
     case S_LFO: go_title("LFO"); break;
     case S_MOD: TSEL->p[P_M1SRC] = 1; TSEL->p[P_M1DST] = 2; TSEL->p[P_M1AMT] = 40; TSEL->p[P_M2SRC] = 6;
-        TSEL->p[P_M2DST] = 14; TSEL->p[P_M2AMT] = -64; mod_ui_slot = 1; go_title("MOD"); break;
+        TSEL->p[P_M2DST] = 14; TSEL->p[P_M2AMT] = -64; go_title("MOD"); break;
     case S_SCL: TSEL->p[P_SCALE] = 2; go_title("SCL"); break;
     case S_SCALE_PICKER_EDO:
     case S_SCALE_PICKER_HIST:
@@ -2306,7 +2185,6 @@ static void draw(int s)
     ui.force = 1;
     mo_batt_seen = 0;
     ui_draw();
-#if MELODEE_LOOK
     /* every Mono screen shows the battery, MENU BATTERY ON: only a message too long beside it moves it, while it shows,
      * and HOME's overload blink (ui.c ovl_lit: the four dots a moment in its place) */
     if (batt_head() >= 0 && !mo_batt_seen && !(ui.msg_t && ui.msg[0]) && !(ui.home && ovl_lit())) {
@@ -2314,7 +2192,6 @@ static void draw(int s)
         nfind++;
     }
     nbatt++;
-#endif
 }
 
 /* every value of every column on every page of every engine: labels and values fit their column */
@@ -2349,13 +2226,9 @@ static void sweep_columns(void)
                         *vp = (int16_t)v;
                     nscr = npend = 0;
                     ui.force = 1;
-#if MELODEE_LOOK
                     ui.hot_col = (uint8_t)c; ui.hot_t = 30;   /* (turning: inverted, large at the foot) */
                     KNOBS_SAVED = (uint8_t)(v & 1 ? KNOBS_BAR_TAG : 0u);
                     draw_page();                         /* (Mono: its knob pages are drawn whole, ui_mono.c) */
-#else
-                    draw_columns();
-#endif
                     lint();
                     nsweep++;
                     if (v - d->min > 300) v = d->max - 1;      /* wide ranges: the ends */
@@ -2380,100 +2253,12 @@ static void sweep_columns(void)
         cur_name = "MOD sweep";
         for (v = 0; v < MD_N; v++) {
             TSEL->p[P_M1SRC] = (int16_t)(v % MS_N); TSEL->p[P_M1DST] = (int16_t)v; TSEL->p[P_M1AMT] = (int16_t)(e * 40 - 64);
-            mod_ui_slot = (uint8_t)(v & 3u);
             draw(-1);
             lint();
         }
     }
 }
 
-/* the rolling digits (ui_draw.c roll_*): SYSTEM, KNOB 4 turned and the BPM (SEQ > TEMPO's) moved together, BPM 129 -> 130 in the header
- * and TUNE 19 -> 20 on a card, then back. Every frame is linted and (MONO) checked for gray; with a directory,
- * filmstrips of both (each frame side by side, x4: the static frame before, then the roll's frames) as
- * DIR/<PALETTE>_bpm_roll.ppm and DIR/<PALETTE>_card_roll.ppm, the up roll above the down roll. */
-#define FS_N (1u + ROLL_FRAMES)                   /* frames per filmstrip row */
-#define FS_Z 4u                                   /* zoom */
-#define FS_GAP 2u                                 /* px between frames, before the zoom */
-static void roll_turns(int32_t s)                 /* one UI frame with the BPM and KNOB 4 turned by s */
-{
-    song.g[G_BPM] = (int16_t)(song.g[G_BPM] + s);   /* (SELECT no longer sets it: SEQ > TEMPO KNOB 1 does) */
-    host_enc[panel.enc[EN_K4]] += s * panel.dir[EN_K4];
-    host_ticks += 16000u; fm1_ms += 16u;
-    ui_input();
-    ui_draw();
-    host_ticks += 200000u;
-}
-static void roll_film_put(uint8_t *img, uint32_t iw, uint32_t row, uint32_t k, int32_t x0, int32_t y0, uint32_t w, uint32_t h)
-{
-    uint32_t x, y;
-    for (y = 0; y < h * FS_Z; y++)
-        for (x = 0; x < w * FS_Z; x++) {
-            uint16_t c = swap16(host_screen[(uint32_t)(y0 + (int32_t)(y / FS_Z)) * 240u + (uint32_t)x0 + x / FS_Z]);
-            uint8_t *p = img + (((row * (h + FS_GAP) + FS_GAP) * FS_Z + y) * iw + (k * (w + FS_GAP) + FS_GAP) * FS_Z + x) * 3u;
-            p[0] = (uint8_t)((c >> 11) * 255u / 31u);
-            p[1] = (uint8_t)(((c >> 5) & 63u) * 255u / 63u);
-            p[2] = (uint8_t)((c & 31u) * 255u / 31u);
-        }
-}
-static void roll_film_save(const char *dir, const char *pal, const char *name, const uint8_t *img, uint32_t iw, uint32_t ih)
-{
-    char path[512];
-    FILE *f;
-    if (no_pictures())
-        return;
-    snprintf(path, sizeof path, "%s/%s_%s.ppm", dir, pal, name);
-    f = fopen(path, "wb");
-    if (!f) { fprintf(stderr, "cannot write %s\n", path); return; }
-    fprintf(f, "P6\n%u %u\n255\n", iw, ih);
-    fwrite(img, 1, (size_t)iw * ih * 3u, f);
-    fclose(f);
-}
-static void roll_frames(const char *dir)
-{
-    enum { HX = 56, HW = 48, HH = H_HEAD };       /* the header crop: the tempo icon and the BPM strip */
-    static uint8_t bimg[(FS_N * (HW + FS_GAP) + FS_GAP) * FS_Z * (2u * (HH + FS_GAP) + FS_GAP) * FS_Z * 3u];
-    static uint8_t cimg[(FS_N * (COL_W + FS_GAP) + FS_GAP) * FS_Z * (2u * (COL_H + FS_GAP) + FS_GAP) * FS_Z * 3u];
-    const uint32_t biw = (FS_N * (HW + FS_GAP) + FS_GAP) * FS_Z, bih = (2u * (HH + FS_GAP) + FS_GAP) * FS_Z;
-    const uint32_t ciw = (FS_N * (COL_W + FS_GAP) + FS_GAP) * FS_Z, cih = (2u * (COL_H + FS_GAP) + FS_GAP) * FS_Z;
-    uint32_t p, row, k;
-    for (p = 0; p < UI_PAL_ENTRIES; p++) {
-        char name[64];
-        memset(bimg, 90, sizeof bimg);
-        memset(cimg, 90, sizeof cimg);
-        state(); song.playing = 0; pal(p);
-        song.g[G_BPM] = 129; song.g[G_TUNE] = 19;
-        go_title("SYSTEM");
-        snprintf(name, sizeof name, "%s/roll", UI_PALETTES[p].name);
-        cur_name = name;
-        draw(-1);
-        for (k = 0; k < 8u; k++) { ui.hot_t = 0; ui.bpm_t = 0; ui_draw(); }   /* settled, nothing hot */
-        lint();
-        for (row = 0; row < 2u; row++) {
-            roll_film_put(bimg, biw, row, 0, HX, 0, HW, HH);
-            roll_film_put(cimg, ciw, row, 0, CARD_X(3), Y_LABEL, COL_W, COL_H);
-            for (k = 1; k < FS_N; k++) {
-                if (k == 1u) roll_turns(row ? -1 : 1);
-                else ui_draw();
-                lint();
-                if (p == UI_GRAY_INDEX) mono_check();
-                roll_film_put(bimg, biw, row, k, HX, 0, HW, HH);
-                roll_film_put(cimg, ciw, row, k, CARD_X(3), Y_LABEL, COL_W, COL_H);
-            }
-            if (ui.roll[3].from[0] || ui.roll[ROLL_BPM].from[0] || song.g[G_BPM] != (row ? 129 : 130) ||
-                song.g[G_TUNE] != (row ? 19 : 20)) {
-                fprintf(rep, "ROLL %s: not over after %u frames (BPM %d TUNE %d)\n", name, ROLL_FRAMES, song.g[G_BPM], song.g[G_TUNE]);
-                nfind++;
-            }
-            for (k = 0; k < 8u; k++) ui_draw();
-        }
-        if (dir && (!strcmp(UI_PALETTES[p].name, "NIGHT") || !strcmp(UI_PALETTES[p].name, "GRAY"))) {
-            roll_film_save(dir, UI_PALETTES[p].name, "bpm_roll", bimg, biw, bih);
-            roll_film_save(dir, UI_PALETTES[p].name, "card_roll", cimg, ciw, cih);
-        }
-    }
-}
-/* the host cost of a roll frame: the header and the cards (draw_head, draw_columns) while both strips roll,
- * against the same calls on an idle frame (nothing drawn) and a full redraw of the four cards and the header */
 /* the LCD's load (the SPI, 12 MHz: 1000 px ~ 1.3 ms): on every page of every engine, what a KNOB's detent sends (that
  * frame and the 10 after it, less what the page sends idle: the scope's signal moving), a run of KNOB 1 detents, and a
  * frame of play; the worst listed in the report (UI_AUDIT=1: all). Every frame checked: the screen as the diff (gfx.c)
@@ -2629,39 +2414,6 @@ static void audit_sends(FILE *rep)
     fprintf(rep, "  %u frames not as sending every canvas whole leaves the screen\n", aud_bad);
     nfind += aud_bad;
 }
-static void roll_cost(void)
-{
-    enum { N = 400 };
-    uint32_t i, k;
-    double t_roll = 0, t_full = 0;
-    uint64_t px_roll = 0, bl_roll = 0, nroll = 0, px_full = 0, bl_full = 0;
-    for (i = 0; i < N; i++) {
-        clock_t c0;
-        state(); song.playing = 0; pal(1);
-        song.g[G_BPM] = 129; song.g[G_TUNE] = 19;
-        go_title("SYSTEM");
-        draw(-1);
-        for (k = 0; k < 8u; k++) { ui.hot_t = 0; ui.bpm_t = 0; ui_draw(); }
-        px_visited = 0; blit_px = 0;
-        c0 = clock();
-        ui.force = 1; ui.frame++; draw_head(); draw_columns(); ui.force = 0;
-        t_full += (double)(clock() - c0); px_full += px_visited; bl_full += blit_px;
-        nscr = npend = 0;
-        roll_turns(i & 1u ? -1 : 1);                /* the change: the card and the header redrawn whole */
-        for (k = 2; k < ROLL_FRAMES; k++) {         /* the strip-only frames */
-            px_visited = 0; blit_px = 0;
-            c0 = clock();
-            ui.frame++; draw_head(); draw_columns();
-            t_roll += (double)(clock() - c0); px_roll += px_visited; bl_roll += blit_px; nroll++;
-            nscr = npend = 0;
-        }
-    }
-    fprintf(rep, "  roll frame (header BPM 129->130 and card TUNE 19->20, strips only): %.2f us, %llu glyph px, %llu px blitted;"
-            " header + 4 cards redrawn whole: %.2f us, %llu glyph px, %llu px blitted\n",
-            t_roll / CLOCKS_PER_SEC / (double)nroll * 1e6, (unsigned long long)(px_roll / nroll), (unsigned long long)(bl_roll / nroll),
-            t_full / CLOCKS_PER_SEC / N * 1e6, (unsigned long long)(px_full / N), (unsigned long long)(bl_full / N));
-}
-
 static void library_note_sweep(const char *out)
 {
     static const char *const names[]={"sysex_import_fm6","preset_bulk","notes_bulk","notes_fractional","preset_bulk_confirm","sysex_import_confirm","notes_bulk_menu","notes_quantize_pattern","notes_quantize_selected","notes_move_single","notes_copy_single","notes_menu_manual"};
@@ -2688,7 +2440,6 @@ static void library_note_sweep(const char *out)
     }
 }
 #ifndef UI_RENDER_NO_MAIN                           /* (tests/gallery_render.c: the scenes without this main) */
-#if MELODEE_LOOK
 /* MENU BATTERY WHEN LOW: hidden on every kind of header with charge left or on external power, shown when low; and the
  * header's battery in each ink, every level, on the battery and on power (build/ui_new/ppm/INK_batt_L_E.ppm) */
 static uint32_t mono_batt_check(const char *out)
@@ -2843,17 +2594,12 @@ static uint32_t mono_mods_pick_check(void)
     palette_set(0);
     return bad;
 }
-#endif
 int main(int argc, char **argv)
 {
     const char *out = argc > 1 ? argv[1] : "build/ui_new";
     char path[600];
     uint32_t p, s;
-#if MELODEE_LOOK
     static const char *const SHOW[] = {"YELLOW", "WHITE", "GREEN", "BLUE", "RED", "ORANGE", "PINK", "HOT PINK", "LILAC", "MOSAIC", "SUNSET", "OCEAN", "NEON"};   /* the Mono inks */
-#else
-    static const char *const SHOW[] = {"NIGHT", "CONTRAST", "SMALTI"};
-#endif
     snprintf(path, sizeof path, "%s/report.txt", out);
     rep = fopen(path, "w");
     if (!rep) { fprintf(stderr, "cannot write %s\n", path); return 1; }
@@ -2879,7 +2625,6 @@ int main(int argc, char **argv)
         fprintf(rep, "(self-test: %u findings above are expected)\n\n", nfind);
         nfind = 0;
     }
-#if MELODEE_LOOK
     if (test_knobs_menu()) {                    /* MENU > KNOBS (ui_test.c): the row, its toggles, saved */
         fprintf(stderr, "ui_render: MENU > KNOBS\n");
         nfind++;
@@ -3010,7 +2755,6 @@ int main(int argc, char **argv)
                     }
                 }
     }
-#endif
     for (p = 0; p < UI_PAL_ENTRIES; p++)
         for (s = 0; s < S_COUNT; s++) {
             char name[64];
@@ -3029,8 +2773,8 @@ int main(int argc, char **argv)
                 if (!strcmp(UI_PALETTES[p].name, SHOW[k])) write_ppm(out, SHOW[k], S_NAME[s]);
         }
     library_note_sweep(out);
-    {   /* every FM6 chart (the lint above, fmp_check, runs on each), in MONO: gray */
-        uint32_t a, e, c0 = fmp_charts;
+    {   /* every FM6 algorithm's EDIT page, in MONO: gray */
+        uint32_t a, e;
         for (e = FM6_MODERN; e <= FM6_OPL; e++)
         for (a = 1; a <= 32u; a++) {
             char name[32];
@@ -3046,10 +2790,6 @@ int main(int argc, char **argv)
                 snprintf(image, sizeof image, "fm6_engine_%u_alg_%02u", e, a);
                 write_ppm(out, "MONO", image);
             }
-        }
-        if (!MELODEE_LOOK && fmp_charts - c0 != 96u) {   /* (the Mono look: no FM6 chart yet, ui_mono.c's stand-in) */
-            fprintf(stderr, "ui_render: %u FM6 charts drawn of 96\n", fmp_charts - c0);
-            return 1;
         }
     }
     {   /* the filter's picture follows its type (issue #299): the curve's shape per type, TRIO's TONE page drawn
@@ -3136,7 +2876,6 @@ int main(int argc, char **argv)
         }
     }
     sweep_columns();
-    roll_frames(argc > 2 ? argv[2] : 0);
     short_glyphs_write(out);                     /* (before the draw cost below draws the same screens again) */
     /* draw cost: a full redraw of a screen (all strips), and HOME frame by frame (the scope, every other frame) */
     {
@@ -3166,27 +2905,6 @@ int main(int argc, char **argv)
             fprintf(rep, "  HOME, a frame without force (lazy strips): %.1f us, %llu texts\n",
                     (double)(clock() - c0) / CLOCKS_PER_SEC / (N * 4) * 1e6, (unsigned long long)(n_text / (N * 4)));
         }
-        {   /* the STEP page's piano roll: its panel alone redrawn, and a frame that changes nothing (the signature only);
-             * not linted (the Mono look draws these pages whole, never this panel alone) */
-            static const int G[] = {S_ROLL_CHORDS, S_ROLL_PLAYING, S_DRUM};
-            aud_on = 1;
-            for (k = 0; k < 3u; k++) {
-                clock_t c0;
-                double tg, ti;
-                setup(G[k]); pal(1); draw(G[k]);
-                c0 = clock();
-                for (i = 0; i < N * 4; i++) { ui.force = 1; draw_graph(); ui.force = 0; nscr = npend = 0; }
-                tg = (double)(clock() - c0) / CLOCKS_PER_SEC / (N * 4) * 1e6;
-                song.playing = 0;                        /* (no playhead moving) */
-                ui_draw(); ui_draw(); nscr = npend = 0;
-                c0 = clock();
-                for (i = 0; i < N * 4; i++) { ui.frame++; draw_graph(); nscr = npend = 0; }
-                ti = (double)(clock() - c0) / CLOCKS_PER_SEC / (N * 4) * 1e6;
-                fprintf(rep, "  %s: the panel redrawn %.1f us; an unchanged frame (signature only) %.2f us\n", S_NAME[G[k]], tg, ti);
-            }
-            aud_on = 0;
-        }
-        roll_cost();
         audit_sends(rep);
         {   /* playing, the playhead alone moving (NOTES, the drum grid, PATTERN): only its columns are sent, and the
              * screen is what a full redraw draws */
@@ -3230,16 +2948,14 @@ int main(int argc, char **argv)
         }
     }
     if (audf) fclose(audf);
-#if MELODEE_LOOK
     fprintf(rep, "\nMono lint: %u knob values\n", nmono);
     if (!nmono) { fprintf(stderr, "ui_render: the Mono lint saw no knob value\n"); nfind++; }
     if (mono_batt_check(out)) nfind++;
     if (mono_bounce_check()) nfind++;
     if (mono_note_h_check()) nfind++;
     if (mono_mods_pick_check()) nfind++;
-#endif
     fprintf(rep, "\n%u lint findings, %u ellipsised free texts, %u MONO pixels off gray; %u column values swept; "
-            "%u FM6 charts linted\n", nfind, nfree, mono_bad, nsweep, fmp_charts);
+            "\n", nfind, nfree, mono_bad, nsweep);
     fclose(rep);
     printf("ui_render: %u screens x %u palettes + the page/value sweep; %u lint findings, %u ellipsised free texts (%u distinct), "
            "%u MONO pixels off gray; report %s\n", (unsigned)(S_COUNT - (1 + S_OP_LEVEL - S_ALG1 + 1)), (unsigned)NPALETTES, nfind, nfree, nfree_seen, mono_bad, path);
