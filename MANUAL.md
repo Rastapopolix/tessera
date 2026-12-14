@@ -1595,6 +1595,9 @@ more bars.
 
 The piece comes from the tracks' SEEDs, so PLAY plays it again the same.
 
+**Tessera MIDI** draws it out on **GLO > MAP**, the page after PIECE: the sections, the planned energy and each track in
+and out, phrase by phrase, before you press PLAY, with a cursor on KNOB 1 to read any phrase ([its manual](MIDI.md)).
+
 ### LANDSCAPE: rain on water
 
 <p><a href="https://youtu.be/GRUcFFtM69U"><img src="assets/guides/r-landscape.png" width="240" alt="Video: A sea to watch"></a></p> <!-- guide videos -->

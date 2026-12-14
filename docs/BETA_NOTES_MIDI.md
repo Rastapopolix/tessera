@@ -327,6 +327,9 @@ the steps, what you expected and what happened).
 ## New in tm26: a boat on LANDSCAPE
 - LANDSCAPE: while the CHAIN plays, a boatman in a kasa poles a small roofed boat across the water over each section, left to right, so you can see when the next section is coming. Its lantern lights for the section's last bar, then the scene travels to the next shore and the boat sets out again from the left. It counts every phrase of the letter in a row (A twice in a row is one crossing) and follows WANDER's moves.
 
+## New in tm27: the piece on a MAP
+- GLO > MAP, after PIECE: the whole piece worked out from the CHAIN, ENTRIES and PIECE settings as they are now, before you press PLAY. A column a phrase: the FORM's letters where sections begin, the planned energy, and a row per track that ENTRIES moves (a bar where it plays, dotted where it is out), with BED for the ANCHORs. Playing, what has played turns dim and the foot says what changes next, such as 3 BARS: B +6 -2 4. KNOB 1 moves a cursor: the foot gives that phrase's number, section, time and tracks out. Change a setting and the map redraws. It is the same piece PLAY then plays.
+
 ## Good to know
 - No hub needed for one device with its own power (batteries or its own supply): with USB HOST on, a USB-C to USB-C cable straight from the FM-1 works. Tried with an EP-40 and with a second FM-1 running another firmware as a USB MIDI device. A device powered by its USB port, or more than one device, still needs a powered hub.
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
