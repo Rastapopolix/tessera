@@ -1283,11 +1283,11 @@ uint32_t tessera_entries_get(uint32_t *warn, uint8_t role[TESSERA_TRACKS])
  * mutes count as they are now. Nothing live moves (stopped: the plan's clock and the CHAIN's seed set as PLAY sets
  * them, which is what PLAY does next). A planned piece's phrases all (up to TESS_MAP_COLS x 255); else 32 from PLAY,
  * more as it plays on */
-void tessera_map(tess_map_t *m)
+void tessera_map_at(tess_map_t *m, uint32_t first, uint32_t per)
 {
     static et_state_t sim;
     fc_st_t c;
-    uint32_t p, col, bars = fc_bars(), playing = song.playing, form = tessera.fc_form && fc_len(), n, per, cols;
+    uint32_t p, col, bars = fc_bars(), playing = song.playing, form = tessera.fc_form && fc_len(), n, cols, end;
     uint32_t moves = tessera.et_amount || et_grid_on() || et_rel_mask(), plet = 0, pout = 0;
     TESS_IRQ_OFF();
     if (!song.playing) {
@@ -1311,27 +1311,37 @@ void tessera_map(tess_map_t *m)
         if (playing && m->now + 8u > n) n = (m->now + 8u + 15u) & ~15u;
     }
     if (n > TESS_MAP_COLS * 255u) n = TESS_MAP_COLS * 255u;
-    cols = n < TESS_MAP_COLS ? n : TESS_MAP_COLS;
-    per = (n + cols - 1u) / cols;
+    if (first > n) first = n;
+    cols = n - first < TESS_MAP_COLS ? n - first : TESS_MAP_COLS;
+    if (!per) per = cols ? (n - first + cols - 1u) / cols : 1u;
+    if (per > 255u) per = 255u;
+    cols = (n - first + per - 1u) / per;
+    if (cols > TESS_MAP_COLS) cols = TESS_MAP_COLS;
+    end = first + cols * per;                         /* (the phrases drawn: first .. end - 1) */
     m->n = n;
+    m->first = first;
     m->per = (uint8_t)per;
-    m->cols = (uint8_t)((n + per - 1u) / per);
+    m->cols = (uint8_t)cols;
     m->bars = (uint8_t)bars;
     m->moves = (uint8_t)moves;
     m->used = (uint8_t)et_present(&sim);
     m->anchors = (uint8_t)et_mask(&sim, ET_ANCHOR);
     m->muted = (uint8_t)et_hand_muted();
+    for (p = 0; p < TESSERA_TRACKS; p++) m->role[p] = (uint8_t)et_role(&sim, p);
     m->next_p = 0xFFFFFFFFu;
     for (p = 0; p < n; p++) {
         uint32_t let = form ? fc_letter_at(c.pos) : 3u, o = moves ? et_heard_out(&sim) : 0u;
-        col = p / per;
-        if (p == col * per) {
-            m->let[col] = (uint8_t)let;
-            m->out[col] = 0xFF;
-            m->en[col] = (uint8_t)(m->planned ? (uint32_t)pl_shape(pl_phrase_at(p)) >> 7 : 0u);
-        }
-        if (p && (c.moved & 1u)) m->let[col] |= 0x80u;
-        m->out[col] &= (uint8_t)o;
+        if (p >= first && p < end) {
+            col = (p - first) / per;
+            if (p == first + col * per) {
+                m->let[col] = (uint8_t)let;
+                m->out[col] = 0xFF;
+                m->en[col] = (uint8_t)(m->planned ? (uint32_t)pl_shape(pl_phrase_at(p)) >> 7 : 0u);
+            }
+            if (p && (c.moved & 1u)) m->let[col] |= 0x80u;
+            m->out[col] &= (uint8_t)o;
+        } else if (p >= end && (!playing || m->next_p != 0xFFFFFFFFu))
+            break;                                    /* (past the columns, NEXT found or not wanted) */
         if (playing && p > m->now && m->next_p == 0xFFFFFFFFu && (let != plet || o != pout)) {
             m->next_p = p;
             m->next_let = (uint8_t)let;

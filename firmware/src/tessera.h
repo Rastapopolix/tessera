@@ -843,16 +843,20 @@ typedef struct {
     uint32_t n;                         /* phrases shown: a planned piece's all; else a window from PLAY */
     uint32_t now;                       /* the phrase playing, 0xFFFFFFFF stopped */
     uint32_t next_p;                    /* the next phrase line where something changes (0xFFFFFFFF: none shown) */
+    uint32_t first;                     /* the first column's first phrase (the page's: 0; the editor pages, command 81) */
     uint8_t cols, per, bars, planned;   /* columns, phrases a column, bars a phrase; 1: n is a LENGTH's piece */
     uint8_t moves;                      /* 1: Entries moves tracks (ENTRIES, the grid or RELATE) */
     uint8_t used, anchors, muted;       /* the tracks with something to play; the ANCHORs; those muted by hand */
     uint8_t next_let, next_in, next_out;   /* .. there: the letter, the tracks coming in, going out */
+    uint8_t role[TESSERA_TRACKS];       /* each track's ENTRIES ROLE as Entries takes it from PLAY (AUTO: its guess) */
     uint8_t let[TESS_MAP_COLS];         /* a column's letter (its first phrase's: 0 A, 1 B, 2 C; 3 FORM OFF); bit 7: a
                                          * section begins in it */
     uint8_t out[TESS_MAP_COLS];         /* the tracks out through the whole column */
     uint8_t en[TESS_MAP_COLS];          /* the planned energy, 0..255 (none planned: 0) */
 } tess_map_t;
-void tessera_map(tess_map_t *m);
+void tessera_map_at(tess_map_t *m, uint32_t first, uint32_t per);   /* from phrase first, per phrases a column (0:
+                                                     * as many as fill TESS_MAP_COLS) */
+#define tessera_map(m) tessera_map_at(m, 0, 0)
 #endif
 #if TESS_LFORM
 void tessera_form_roll(uint32_t seed);              /* PIECE's sheet: the long-form layers' settings drawn (planner.c) */

@@ -288,6 +288,7 @@ static int ed_flash_stop(void)
 #include "editor_native.c"
 #include "editor_tune.c"
 #include "editor_tpl.c"               /* Tessera MIDI: the device templates, command 77 */
+#include "editor_map.c"               /* Tessera MIDI: the piece map, command 81 */
 
 static void ed_motion_reply(uint32_t k, uint32_t rc)
 {
@@ -445,6 +446,9 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
     if (ed_tune_handle(cmd, a, na)) { ed_send(); return; }
 #if TESSERA_MIDI_ONLY
     if (ed_tpl_handle(cmd, a, na)) { ed_send(); return; }
+#endif
+#if TESS_MAP
+    if (ed_map_handle(cmd, a, na)) { ed_send(); return; }
 #endif
     switch (cmd) {
 #if MELODEE_AUDIO_PROFILE || MELODEE_AUDIO_BENCH
@@ -754,6 +758,9 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_b(0x58); ed_b(1); ed_b(TX_COUNT >> 7); ed_b(TX_COUNT & 127u);   /* Tessera MIDI: TX settings by scope 2.. (ed_tx) */
         ed_b(0x44); ed_b(2); ed_b(TPL_SLOTS); ed_b(TPL_PARAMS); ed_b(TPL_PADS); ed_b(TPL_ROLES);   /* device templates:
                                                      * command 77; version 2: the roles (GET sends them, PUT takes them) */
+#endif
+#if TESS_MAP
+        ed_b(0x4C); ed_b(1); ed_b(TESS_MAP_COLS);    /* the piece map: command 81 (editor_map.c) */
 #endif
         break;
     case ED_GET:
