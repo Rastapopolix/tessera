@@ -342,8 +342,6 @@ static void land_step(void)
         land.st0 = fm1_ms - LAND_STAR_MS, land.tk = fm1_ms, land.ew = energy_now(), land.mist = 0;
         land.wind = tessera.en_arc ? 0 : 1;
         land.bw = -1;                                   /* (no boat till the chain says where: Tessera MIDI) */
-        for (i = 0; i < 8u; i++) land.lt[i] = fm1_ms - LAND_LONE;   /* (calm rain: every track free to rain) */
-        land.la = fm1_ms - LAND_LONE;
     }
     if (sec != land.sec)                                /* a new section: travel there */
         land.from = land.sec, land.sec = (uint8_t)sec, land.tt0 = fm1_ms;
