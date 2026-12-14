@@ -37,7 +37,7 @@ const E = vm.runInNewContext(proto + `
 ;({ frame, unframe, parse, req, Link, parseWav, resample, normalize, takeSample, autoTrim, zoomView, rootFromName, buildSlot, makeMockDevice, CMD, SMP,
    UP, bank, nativeBank, capturePatch, auditionPatch, startWatch, libraryFile, readLibraryFile, paramKeys, patternFromSteps, stepsFromPattern, upName,
    mixer, parseNotes, parseHits, hitsText, gridFromSteps, LANE_NOTE, LANE_OF, readDevicePreferences, devicePresetRows, engineOrder, ENGINE_ORDER, aliasOf, fmtValue, FM6,
-   FM4, fromDigital, nativeImportTargets, scaleRows, SCALE_INFO, parseScala, tuneName, tuneValid, TUNE, tplShort, tplName, tplFromGuide, tplFromFile, tplFromDevice, tplGuessRoles, tplRoleBytes, TPL_ROLES, STATS, statsFields, findDevicePorts, probeFm1, writesDevice, otherEditor, MidiRec, smfBytes, readSmf, smfSources, smfToSteps })`,
+   FM4, fromDigital, nativeImportTargets, scaleRows, SCALE_INFO, parseScala, tuneName, tuneValid, TUNE, tplShort, tplName, tplFromGuide, tplFromFile, tplFromDevice, tplGuessRoles, tplRoleBytes, TPL_ROLES, STATS, statsFields, findDevicePorts, probeFm1, writesDevice, otherEditor, MidiRec, smfBytes, readSmf, smfSources, smfToSteps, MAP, mapRead, mapView, mapTime })`,
 { setTimeout, clearTimeout, setInterval, clearInterval, console, Date: TestDate });
 
 {
@@ -230,6 +230,38 @@ async function editorTessMidi() {
      "templates: an instrument definition (JSON, read loosely): CC7, CC14, NRPN by msb/lsb");
   let bad = false; try { E.tplFromFile("x.json", "{}"); } catch { bad = true; }
   ok(bad, "templates: a file with no controls refused");
+  /* the piece map, command 81 (editor_map.c, tests/tm_edmap_test.c): the mock's piece (a 4-bar phrase at 120) */
+  ok(info.map && info.map.cols === 100, "Tessera MIDI: INFO tag 0x4C version 1 (the piece map, 100 columns)");
+  const mp = E.parse[E.CMD.MAP](await rq(E.req.map(0, 1)));
+  ok(!mp.rc && mp.n === 24 && mp.now === -1 && mp.nextP === -1 && mp.cols.length === 24 && mp.bars === 4 && mp.planned && mp.moves &&
+     mp.phraseMs === 8000 && mp.anchors === 0xC0 && mp.roles[6] === 5 && mp.cols[4].let === 1 && mp.cols[4].start && !mp.cols[3].start,
+     "piece map: a page of single phrases: 24, stopped, B from phrase 5, the ANCHORs T7 T8");
+  const pg = E.parse[E.CMD.MAP](await rq(E.req.map(10, 4)));
+  ok(!pg.rc && pg.first === 10 && pg.per === 4 && pg.cols.length === 4 && pg.cols[0].let === 0 && pg.cols[1].start &&
+     pg.cols[0].out === (mp.cols[10].out & mp.cols[11].out & mp.cols[12].out & mp.cols[13].out),
+     "piece map: from phrase 11, 4 a column: a section's start inside one, the tracks out through all four");
+  ok(E.parse[E.CMD.MAP](await rq(E.req.map(0, 1).slice(0, 1).concat([[0, 0]]))).rc === 1, "piece map: a 2-byte request: rc 1");
+  ok(!E.writesDevice(E.req.map(0, 1)), "piece map: a read (allowed while the editor only reads)");
+  let asked = 0;
+  const whole = await E.mapRead((r, o) => { asked++; return rq(r, o); }), few = await E.mapRead((r, o) => rq(r, o), 10);
+  ok(whole.cols.length === 24 && whole.per === 1 && asked === 1 && few.per === 3 && few.cols.length === 8 && few.n === 24,
+     "piece map: read whole in one page; at most 10 columns: 3 phrases a column, 8 columns in pages");
+  const view = E.mapView(whole);
+  ok(view.sections.map((x) => "ABC"[x.let] + (x.to - x.from)).join(" ") === "A4 B4 A4 C4 A4 B2 A2" && view.total === 192000 &&
+     view.marks.length === 3 && view.marks[0].col === 7.5, "piece map: the sections A4 B4 A4 C4 A4 B2 A2, 3:12 with a mark each minute");
+  const t6 = view.tracks[5], t7 = view.tracks[6];
+  ok(t6.role === 4 && t6.runs.map((x) => (x.on ? "+" : "-") + (x.to - x.from)).join("") === "-7+15-2" && t7.anchor && !t7.moves,
+     "piece map: T6 (the arp, MELODY) in from the lull's last phrase to the last B; T7 the ANCHOR throughout");
+  ok(E.mapTime(192000) === "3:12" && E.mapTime(3723000) === "1:02:03", "piece map: times as m:ss, h:mm:ss");
+  {
+    const m2 = E.makeMockDevice({ tm: true }), i2 = [...m2.access.inputs.values()][0], o2 = [...m2.access.outputs.values()][0];
+    const l2 = new E.Link((d) => o2.send(d), { timeout: 500 }); i2.onmidimessage = (e) => l2.receive(e.data);
+    const pl = E.parse[E.CMD.MAP](await l2.request(E.req.map(0, 1)));
+    const v2 = E.mapView(pl);
+    ok(pl.now === 0 && pl.nextP === 1 && v2.next && v2.next.in.join() === "3" && !v2.next.out.length,
+       "piece map: the demo mock plays: phrase 1 now, next phrase 2 brings T4 in");
+    m2.close?.();
+  }
   link.close(); m.stop();
   const s = E.makeMockDevice({ auto: false }), si = [...s.access.inputs.values()][0], so = [...s.access.outputs.values()][0];
   const l2 = new E.Link((d) => so.send(d), { timeout: 200 }); si.onmidimessage = (e) => l2.receive(e.data);
@@ -1616,7 +1648,7 @@ function editorTabs() {
   const tabs = [...html.matchAll(/<button role="tab" data-tab="(\w+)"/g)].map((x) => x[1]);
   const panels = [...html.matchAll(/<section class="panel" id="p-(\w+)" data-tab="(\w+)"/g)].map((x) => [x[1], x[2]]);
   const TABS = JSON.parse((/const TABS = (\[[^\]]*\]);/.exec(html) || [])[1] || "[]");
-  ok(tabs.length === 7 && js(tabs) === js(TABS) && js(panels.map((x) => x[1])) === js(TABS) && panels.every(([a, b]) => a === b),
+  ok(tabs.length === 8 && js(tabs) === js(TABS) && js(panels.map((x) => x[1])) === js(TABS) && panels.every(([a, b]) => a === b),
     `editor: ${tabs.length} tabs, one panel each (${tabs.join(" ")})`);
   ok(/localStorage\.setItem\(TAB_KEY/.test(html) && /try \{ localStorage/.test(html) && /history\.replaceState\([^)]*"#" \+ name\)/.test(html)
     && /addEventListener\("hashchange"/.test(html), "editor: last tab in localStorage (try/catch) and in the URL hash");
