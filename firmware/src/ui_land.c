@@ -12,8 +12,8 @@
  * thin crescent rising, full at the zenith, the other crescent setting), its
  * last tenth dusk by day and the stars coming out by night; each CHAIN
  * section has a shore of its own (the new one comes in from the right) and a shooting star marks the FORM coming round;
- * a boat, a boatman in his kasa poling a roofed wasen, crosses the water left to right over each section, its
- * lantern lit for the section's last bar, then sets out again from the left on the next;
+ * in Tessera MIDI a boat, a boatman in his kasa poling a roofed wasen, crosses the water left to right over each
+ * section, its lantern lit for the section's last bar, then sets out again from the left on the next;
  * ENERGY's tide is the wind in the clouds (right as it builds, left as it thins, still at the turns), its rests a mist
  * on the water. A named project is a place of its own: its name seeds the hills, the stars, where the moon rests, its
  * kind (islands, land cut by narrow channels, or all land) and one thing on each section's shore, never two: on A the
@@ -49,6 +49,7 @@
 #define LAND_STAR_MS 900u                               /* ms a shooting star takes to cross */
 #define LAND_BOAT_Y (LAND_H + 6)                        /* the boat's top row; the far track's rings open behind it */
 #define LAND_BOAT_W 21
+#define LAND_PASSES (TESSERA_MIDI_ONLY ? 2u : 1u)       /* the rings in two passes round the boat (Tessera MIDI's alone) */
 
 /* a MOSAIC kind of palette: each part of the scene an ink of its four that suits it (Theo, beta3): the moon, the far
  * hills, the water (its line and the moon in it), as track ink 0..3, or 4 the palette's white; the stars white; on GROUND
@@ -329,10 +330,11 @@ static void land_step(void)
         land.sec = land.from = (uint8_t)sec, land.cpos = (uint8_t)pos, land.tt0 = fm1_ms - LAND_TRAV_MS;
         land.st0 = fm1_ms - LAND_STAR_MS, land.tk = fm1_ms, land.ew = energy_now(), land.mist = 0;
         land.wind = tessera.en_arc ? 0 : 1;
-        land.bw = -1;
+        land.bw = -1;                                   /* (no boat till the chain says where: Tessera MIDI) */
     }
     if (sec != land.sec)                                /* a new section: travel there */
         land.from = land.sec, land.sec = (uint8_t)sec, land.tt0 = fm1_ms;
+#if TESSERA_MIDI_ONLY
     {                                                   /* the boat: as far across as the section has played; never
                                                          * back a little while the section stays (one made longer: it
                                                          * waits), a long way only from the top (LOOP, NEW, PLAY again) */
@@ -341,6 +343,7 @@ static void land_step(void)
         if (w < 0 || sec != land.bsec || w > land.bw || w + 512 < land.bw) land.bw = (int16_t)(w > 1024 ? 1024 : w);
         land.bsec = (uint8_t)sec, land.blit = (uint8_t)last;
     }
+#endif
     if (n > 1u && song.playing && !pos && land.cpos == n - 1u)   /* the FORM came round: a shooting star */
         land.st0 = fm1_ms;
     land.cpos = (uint8_t)pos;
@@ -482,6 +485,7 @@ static void land_shore(uint32_t sec, int32_t off, uint16_t hills)   /* a section
     if (land.el[sec] != LE_NONE) land_pic(land.el[sec], land.gx[sec] + off, hills);
 }
 
+#if TESSERA_MIDI_ONLY
 /* the boat, a wasen: the boatman's kasa ('h') and body ('m') in the moon's ink, the hull ('#') and its reed roof
  * ('r') the hills', the lantern ('c') on its pole ('p') at the bow dim, the gate's ink when lit, its light on the water */
 static const char LAND_BOAT[7][LAND_BOAT_W + 1] = {
@@ -508,6 +512,7 @@ static void land_boat(uint16_t deep)
     if (land.blit)                                      /* the lantern lit: its light on the water under it */
         for (r = 0; r < 3; r++) mo_px(bx + 16 + (r & 1), LAND_BOAT_Y + 8 + r * 2, lamp);
 }
+#endif
 
 static void mo_pic_land(void)
 {
@@ -592,12 +597,15 @@ static void mo_pic_land(void)
         mo_px(fx + 1, fy + s, MO_INK), mo_px(fx, fy, MO_INK), mo_px(fx - 1, fy - s, MO_INK);
         mo_px(fx - 2, fy - s - 1, MO_INK), mo_px(fx - 2, fy - s + 1, MO_INK);
     }
-    for (i = 0; i < 2u * LAND_RIP; i++) {               /* the rings: open fast, slow down, go to dashes and fade (the
-                                                         * far track's, then the boat, then the nearer tracks') */
+    for (i = 0; i < LAND_PASSES * LAND_RIP; i++) {      /* the rings: open fast, slow down, go to dashes and fade (Tessera
+                                                         * MIDI: the far track's, then the boat, then the nearer tracks') */
         uint32_t a, e, k = i % LAND_RIP;
         int32_t r, b;
+#if TESSERA_MIDI_ONLY
         if (i == LAND_RIP && land.bw >= 0 && toff >= 120) land_boat(deep);
-        if (!land.used[k] || (land.y[k] > LAND_BOAT_Y + 6) != (i >= LAND_RIP)) continue;
+        if (land.used[k] && (land.y[k] > LAND_BOAT_Y + 6) != (i >= LAND_RIP)) continue;
+#endif
+        if (!land.used[k]) continue;
         a = fm1_ms - land.t0[k];
         e = LAND_LIFE - a;                              /* (ease out: 1 - (1 - a)^2, in 1/LIFE) */
         r = 1 + (int32_t)((uint32_t)(land.r[k] - 1u) * (LAND_LIFE * LAND_LIFE - e * e) / (LAND_LIFE * LAND_LIFE));
