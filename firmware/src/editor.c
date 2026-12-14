@@ -288,7 +288,12 @@ static int ed_flash_stop(void)
 #include "editor_native.c"
 #include "editor_tune.c"
 #include "editor_tpl.c"               /* Tessera MIDI: the device templates, command 77 */
-#include "editor_map.c"               /* Tessera MIDI: the piece map, command 81 */
+#include "editor_map.c"               /* Tessera MIDI: the piece map, command 81; any track's TX, 82 */
+#if TESS_MAP
+#define ED_TXT_SET(cmd, na) ((cmd) == 82u && (na) == 5u)  /* (command 82 with a value: a set) */
+#else
+#define ED_TXT_SET(cmd, na) 0
+#endif
 
 static void ed_motion_reply(uint32_t k, uint32_t rc)
 {
@@ -436,7 +441,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
     if ((cmd >= ED_PRESET && cmd <= ED_UP_ERASE && cmd != ED_PROJECT) || cmd == ED_AUDIO_STATS)
         return;
 #endif
-    if(cmd==ED_SET || (cmd==ED_TRACK_PARAM && na==4u) || cmd==ED_FM6_PUT || (cmd==95u && na && a[0]>=1u && a[0]<=3u))momentary_restore();
+    if(cmd==ED_SET || (cmd==ED_TRACK_PARAM && na==4u) || ED_TXT_SET(cmd, na) || cmd==ED_FM6_PUT || (cmd==95u && na && a[0]>=1u && a[0]<=3u))momentary_restore();
     ed_begin(cmd);
 
     if (ed_ui_handle(cmd, a, na)) { ed_send(); return; }
@@ -448,7 +453,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
     if (ed_tpl_handle(cmd, a, na)) { ed_send(); return; }
 #endif
 #if TESS_MAP
-    if (ed_map_handle(cmd, a, na)) { ed_send(); return; }
+    if (ed_map_handle(cmd, a, na) || ed_txt_handle(cmd, a, na)) { ed_send(); return; }
 #endif
     switch (cmd) {
 #if MELODEE_AUDIO_PROFILE || MELODEE_AUDIO_BENCH
@@ -761,6 +766,8 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
 #endif
 #if TESS_MAP
         ed_b(0x4C); ed_b(1); ed_b(TESS_MAP_COLS);    /* the piece map: command 81 (editor_map.c) */
+        ed_b(0x57); ed_b(1);                         /* any track's TX settings, command 82 (editor_map.c: composing on
+                                                     * the map) */
 #endif
         break;
     case ED_GET:

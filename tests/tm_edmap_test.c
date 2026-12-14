@@ -3,7 +3,9 @@
 /* Tessera MIDI's piece map through the editor's command 81 (editor_map.c, the web editor's MAP tab): INFO's tag 0x4C;
  * a reply decoded as the web editor reads it is tessera_map's (the piece, its masks, the ROLEs, every column); a page
  * of single phrases from phrase 5 is the whole map's phrases 5.. (the piece still played from PLAY); a wrong length
- * refused (rc 1); a reply fits one frame. Build as Tessera MIDI. */
+ * refused (rc 1); a reply fits one frame. Command 82 (tag 0x57): a track's ROLE read and set whichever track is selected,
+ * the map taking it; a track out of range refused; every track's ROLE and the project's FORM at once. Build as Tessera
+ * MIDI. */
 #define EDITOR_TEST_NO_MAIN
 #include "editor_test.c"
 
@@ -86,6 +88,36 @@ int main(void)
 
     n = request(ED_MAP, q, 2);
     bad += check("a request of 2 bytes: rc 1", n == 7u && host_wire[5] == 1u);
+
+    /* command 82: any track's TX settings (composing on the map) */
+    {
+        uint8_t w[8];
+        uint32_t sc = 2u + (TX_ET_ROLE >> 7), id = TX_ET_ROLE & 127u, x;
+        n = request(ED_INFO, 0, 0);
+        for (i = 5, tagged = 0; i + 1 < n; i++) if (host_wire[i] == 0x57u && host_wire[i + 1] == 1u && host_wire[i - 3] == 0x4Cu) tagged = 1;
+        bad += check("INFO carries tag 0x57 version 1 after tag L", tagged);
+        song.sel = 0;
+        w[0] = 2, w[1] = (uint8_t)sc, w[2] = (uint8_t)id;
+        n = request(82u, w, 3);
+        bad += check("82: T3's ROLE read, T1 selected (HARMONY)", n == 12u && host_wire[5] == 0u && host_wire[6] == 2u &&
+                     (host_wire[9] | host_wire[10] << 7) == 8192u + ET_HARMONY);
+        w[3] = (uint8_t)((8192u + ET_ANCHOR) & 127u), w[4] = (uint8_t)((8192u + ET_ANCHOR) >> 7);
+        n = request(82u, w, 5);
+        bad += check("82: T3's ROLE set to ANCHOR, the selected track's left alone", host_wire[5] == 0u &&
+                     tessera.et_role[2] == ET_ANCHOR && tessera.et_role[0] == ET_BASS);
+        tessera_map(&m);
+        bad += check("  the map takes it: T3 an ANCHOR, never out", (m.anchors >> 2 & 1u) && !(m.out[0] >> 2 & 1u));
+        w[0] = 8;
+        n = request(82u, w, 3);
+        bad += check("82: track 9: rc 1", n == 7u && host_wire[5] == 1u);
+        w[0] = 127, w[1] = 2, w[2] = (uint8_t)sc, w[3] = (uint8_t)id, w[4] = (uint8_t)(2u + (TX_FC_FORM >> 7)), w[5] = TX_FC_FORM & 127u;
+        n = request(82u, w, 6);
+        r = host_wire + 5, at = 0;
+        ok = b() == 0u && b() == 127u && b() == 2u;
+        for (i = 0; i < TESSERA_TRACKS; i++) { x = b(); x |= b() << 7; ok = ok && x - 8192u == tessera.et_role[i]; }
+        for (i = 0; i < TESSERA_TRACKS; i++) { x = b(); x |= b() << 7; ok = ok && x - 8192u == tessera.fc_form; }
+        bad += check("82, all tracks: every track's ROLE, the project's FORM on each", ok && n == 5u + 3u + 32u + 1u);
+    }
     puts(bad ? "tm editor map test: FAILED" : "tm editor map test: ok");
     return bad != 0;
 }
