@@ -22,14 +22,10 @@ typedef struct {
 } aafont_t;
 typedef struct { const char *name; uint16_t bg, surf, text, accent, trk[4]; } ui_pal_t;
 typedef struct { uint16_t off; uint8_t w; const char *label; } kc_t;
-#if MELODEE_LOOK                        /* the Mono look: every text in its 5 x 7 face (below), the faces only their sizes */
 static const aafont_t AF_X = {12, 9, 32, 126, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 static const aafont_t AF_S = {14, 11, 32, 126, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 static const aafont_t AF_M = {19, 15, 32, 126, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 static const aafont_t AF_L = {37, 29, 32, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-#else
-#include "ui_fonts.h"                   /* AF_X 10 px / 500 (labels), AF_S 12 px / 400, AF_M 15 px / 500, AF_L 30 px / 500 */
-#endif
 #include "ui_palettes.h"
 #include "ui_keycaps.h"                 /* KC_*: the keycaps / badges (tools/gen_aa_keycaps.py), KNOB_* arcs */
 #define ELLIPSIS '\x85'                 /* the ellipsis glyph of AF_S and AF_M */
@@ -118,7 +114,6 @@ static struct {
 #else
 #define UI_PAL_ENTRIES UI_NPALETTES
 #endif
-#if MELODEE_LOOK
 /* MENU > GROUND (#557): 0 DARK (the inks on black), 1 LIGHT: the palette's light version, its light inks on paper
  * (tools/gen_ui_palettes.py UI_LIGHT_*; saved in settings_persist.c) */
 static uint8_t ux_ground;
@@ -137,10 +132,7 @@ static const char *pal_name(uint32_t i)
     return ux_ground && i == UI_LIGHT_RENAME_I ? UI_LIGHT_RENAME : UI_PALETTES[i].name;
 }
 #define UX_PAL (*ux_p)
-#else
-#define UX_PAL UI_PALETTES[ux.pal]
-#endif
-#if TESS_HAS_POINTER && MELODEE_LOOK
+#if TESS_HAS_POINTER
 /* a front end's screen on paper (Cosmati's DAY): its inks a quarter darker, its dim text nearer the ink, so thin
  * strokes do not wash out on a large or scaled-down window (Theo 2026-11-26); the FM-1's own as #557 tuned them */
 #define UX_LIGHT_DARKEN 25
@@ -154,7 +146,7 @@ static const char *pal_name(uint32_t i)
 #define UX_DIM_PCT UI_DIM_PCT
 #define UX_MID_PCT UI_MID_PCT
 #endif
-#if CORE_TRACKS > 4 && MELODEE_LOOK
+#if CORE_TRACKS > 4
 #define T_TRK(k) ux_trk(k)                             /* track k's colour (the mixer, lanes, track chips): ux_trk */
 #else
 #define T_TRK(k) UX_PAL.trk[(k) & 3u]                  /* track k's colour (the mixer, lanes, track chips) */
@@ -176,7 +168,7 @@ static uint16_t ux_mix(uint16_t a, uint16_t b, int32_t pct)
     }
     return (uint16_t)out;
 }
-#if CORE_TRACKS > 4 && MELODEE_LOOK
+#if CORE_TRACKS > 4
 /* tracks 5..8 (8 tracks: the plugin, Andamento): tracks 1..4's colours a step lighter (GROUND LIGHT: a step darker), so
  * T1 and T5 differ where all eight show together (EXPANDED's TRACKS) and a MOSAIC palette keeps its four inks; one ink
  * stays one ink (Theo, 2026-11-23) */
@@ -193,7 +185,6 @@ static uint32_t ux_luma(uint16_t c)        /* 0..255 */
     return ((c >> 11) * 255u / 31u * 54u + ((c >> 5) & 63u) * 255u / 63u * 183u + (c & 31u) * 255u / 31u * 19u) >> 8;
 }
 
-#if MELODEE_LOOK
 static uint8_t ux_multi;         /* MOSAIC: TEXT follows THEME (not in ux: a field there costs the detailed build 1.6 KB) */
 static void palette_text(const ui_pal_t *p, uint16_t text)   /* MOSAIC: TEXT and what palette_set mixes from it */
 {
@@ -207,15 +198,12 @@ static void palette_text(const ui_pal_t *p, uint16_t text)   /* MOSAIC: TEXT and
     ux.lift = ux_mix(p->surf, text, 3);
     ux.sec = ux_mix(p->bg, text, 80);
 }
-#endif
 static void palette_theme(void)                    /* THEME and what is mixed from it: the track's colour */
 {
     const ui_pal_t *p = &UX_PAL;
     ux.theme = p->trk[ux.trk & 3u];
-#if MELODEE_LOOK
     if (ux_multi)
         palette_text(p, ux.theme);               /* MOSAIC: the ink (and REC) the selected track's */
-#endif
     ux.sel = ux_mix(p->bg, ux.theme, UI_SEL_PCT);
     ux.tint = ux_mix(p->bg, ux.theme, UI_TINT_PCT);
     ux.lane = ux_mix(p->surf, ux.theme, 10);
@@ -224,7 +212,6 @@ static void palette_theme(void)                    /* THEME and what is mixed fr
 static void palette_set(uint32_t i)
 {
     const ui_pal_t *p = &UI_PALETTES[ux.pal = (uint8_t)(i < UI_PAL_ENTRIES ? i : UI_DEFAULT_INDEX)];
-#if MELODEE_LOOK
     ux_p = p;
     if (ux_ground && ux.pal < UI_NPALETTES) {        /* LIGHT (GRAY, the tests': as it is) */
         uint32_t j;
@@ -244,7 +231,6 @@ static void palette_set(uint32_t i)
         ux_lpal.accent = pal_light(ux.pal, 4u);
         p = ux_p = &ux_lpal;
     }
-#endif
 #ifdef UI_TEST_PALETTE
     ux.mono = ux.pal == UI_GRAY_INDEX;
 #else
@@ -263,12 +249,8 @@ static void palette_set(uint32_t i)
     ux.lift = ux_mix(p->surf, p->text, 3);
     ux.sec = ux_mix(p->bg, p->text, 80);
     ux.light = ux_luma(p->bg) > 128u;
-#if MELODEE_LOOK
     ux.rec = p->accent;                          /* (the Mono look: one ink, REC too) */
     ux_multi = !ux.mono && p->trk[0] != p->trk[1];   /* (one ink: the track colours are the ink; GRAY: one ink) */
-#else
-    ux.rec = ux.mono ? p->accent : ux.light ? UI_REC_LIGHT : UI_REC_DARK;
-#endif
     palette_theme();
 }
 /* the selected track (ui_draw, every frame): THEME takes its colour; 1 = it changed (redraw everything) */
@@ -595,56 +577,6 @@ static void cv_blit(uint32_t x, uint32_t y)
 }
 
 /* canvas rows r0 .. cv_h-1 only, to screen row y + r0 */
-static void cv_blit_from(uint32_t x, uint32_t y, uint32_t r0)
-{
-    if (fq_n && r0 < cv_h)
-        fq_cover(x, y + r0, cv_w, cv_h - r0);
-    GFX_HOOK_BLIT(x, y, r0);
-    if (cv_dim && r0 < cv_h)
-        cv_dim_rows(r0);
-    GFX_HOOK_WHOLE(x, y, r0, 0);
-    if (r0 < cv_h) {
-        df_damage(x, y + r0, cv_w, cv_h - r0, DF_N);
-        lcd_blit(x, y + r0, cv_w, cv_h - r0, cv_px + r0 * cv_w);
-        cv_flight = cv_px;
-    }
-}
-
-/* the caller knows only columns a0 .. a0+aw-1 and b0 .. b0+bw-1 changed (bw 0: one span; a playhead moved over a big
- * view): only they are sent, faster than df_diff finds them (8-column blocks) */
-static void cv_blit_spans(uint32_t x, uint32_t y, uint32_t a0, uint32_t aw, uint32_t b0, uint32_t bw)
-{
-    uint32_t e;
-    if (cv_dim || cv_w * cv_h < DF_MIN || !DF_FITS()) {
-        cv_blit(x, y);
-        return;
-    }
-    if (fq_n)
-        fq_cover(x, y, cv_w, cv_h);
-    GFX_HOOK_WHOLE(x, y, 0u, 0);
-    df_hash();
-    e = df_find(x, y);
-    if (e >= DF_N) {                                    /* (nothing known there: all of it) */
-        GFX_HOOK_BLIT(x, y, 0u);
-        df_damage(x, y, cv_w, cv_h, DF_N);
-        lcd_blit(x, y, cv_w, cv_h, cv_px);
-        cv_flight = cv_px;
-        df_keep(x, y);
-        return;
-    }
-    GFX_HOOK_BLIT(x, y, 0u);
-    if (df_key[e].pb || df_key[e].pk) {                 /* (drawn over since: what changed, found) */
-        df_diff(x, y);
-        return;
-    }
-    for (uint32_t i = 0; i < DF_SLOTS; i++)
-        df_sum[e][i] = df_now[i];
-    df_key[e].use = ++df_clock;
-    if (a0 < cv_w && aw)
-        df_send(x, y, a0, aw < cv_w - a0 ? aw : cv_w - a0, 0, cv_h, e);
-    if (b0 < cv_w && bw)
-        df_send(x, y, b0, bw < cv_w - b0 ? bw : cv_w - b0, 0, cv_h, e);
-}
 
 static void gfx_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)   /* every fill from here on */
 {
@@ -722,14 +654,6 @@ static void cv_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
     }
 }
 
-/* a line `thick` px tall (the scope's trace: 2) */
-static void cv_line_t(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c, int32_t thick)
-{
-    int32_t t;
-    for (t = 0; t < thick; t++)
-        cv_line(x0, y0 + t, x1, y1 + t, c);
-}
-
 /* coverage (0..16) of corner pixel (i, j) of a radius-r corner, (0, 0) the outermost: 4 x 4 samples */
 static uint32_t rr_cov(int32_t r, int32_t i, int32_t j)
 {
@@ -797,95 +721,10 @@ static void cv_disc(int32_t cx, int32_t cy, int32_t d, uint16_t c, int ring)
             }
         }
 }
-static void cv_circle(int32_t cx, int32_t cy, int32_t d, uint16_t c, uint16_t under) { (void)under; cv_disc(cx, cy, d, c, 0); }
 static void cv_ring(int32_t cx, int32_t cy, int32_t d, uint16_t c) { cv_disc(cx, cy, d, c, 1); }
 static void cv_ball(int32_t cx, int32_t cy, int32_t d, uint16_t c) { cv_disc(cx, cy, d, c, 2); }
-/* column x from y a to y b (1/16 px, either order) 2 px thick, its ends anti-aliased, blended over the canvas: a
- * smooth trace drawn a column at a time (Stage's waveform, docs/design) */
-static void cv_vspan_aa(int32_t x, int32_t a, int32_t b, uint16_t c)
-{
-    int32_t lo = a < b ? a : b, hi = (a < b ? b : a) + 32, y;
-    if ((uint32_t)x >= cv_w)
-        return;
-    for (y = lo >> 4; y <= (hi - 1) >> 4; y++) {
-        int32_t py = y + cv_oy, top = y * 16, cov = (hi < top + 16 ? hi : top + 16) - (lo > top ? lo : top);
-        uint16_t *p;
-        if ((uint32_t)py >= cv_h || cov <= 0) continue;
-        p = &cv_px[(uint32_t)py * cv_w + (uint32_t)x];
-        *p = swap16(mix565(swap16(*p), c, (uint32_t)cov * 2u));
-    }
-}
-/* a 1 px dashed outline, 3 on, 2 off (a pattern waiting: the design's dashed chip), its corners rounded (r, at most
- * UI_TILE_R) and solid */
-static void cv_dashed(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c)
-{
-    int32_t i;
-    if (r > UI_TILE_R) r = UI_TILE_R;
-    if (r < 1) {                                    /* square: its four corner pixels solid */
-        cv_pset(x, y, c); cv_pset(x + w - 1, y, c); cv_pset(x, y + h - 1, c); cv_pset(x + w - 1, y + h - 1, c);
-    }
-    for (i = r; i < w - r; i++)
-        if ((i - r) % 5 < 3) { cv_pset(x + i, y, c); cv_pset(x + i, y + h - 1, c); }
-    for (i = r; i < h - r; i++)
-        if ((i - r) % 5 < 3) { cv_pset(x, y + i, c); cv_pset(x + w - 1, y + i, c); }
-    for (i = 0; i < r; i++) {                       /* the corners: the quarter circle's pixels */
-        int32_t j = r - 1 - i;
-        cv_pset(x + i, y + j, c); cv_pset(x + w - 1 - i, y + j, c);
-        cv_pset(x + i, y + h - 1 - j, c); cv_pset(x + w - 1 - i, y + h - 1 - j, c);
-    }
-}
 
 /* ------------------------------------------------- 4-bit alpha blit --- */
-/* coverage curves: a little heavier for light ink on dark, lighter for dark ink on light */
-static const uint8_t CURVE_DARK[16] = {0, 24, 43, 62, 80, 97, 114, 130, 147, 163, 178, 194, 210, 225, 240, 255};
-static const uint8_t CURVE_LIGHT[16] = {0, 12, 27, 42, 58, 75, 91, 109, 126, 144, 162, 180, 199, 217, 236, 255};
-#define NRAMP 6u
-static struct {
-    uint16_t fg[NRAMP], bg[NRAMP], v[NRAMP][16];   /* v: byte-swapped panel values */
-    uint32_t gen;
-    uint8_t next, n;
-} rc;
-
-static const uint16_t *ramp(uint16_t fg, uint16_t bg)
-{
-    static const uint8_t SH[3] = {11, 5, 0}, MK[3] = {31, 63, 31};
-    const uint8_t *cv = ux.light ? CURVE_LIGHT : CURVE_DARK;
-    uint32_t i, a, k;
-    uint16_t *v;
-    if (rc.gen != ux.gen) {
-        rc.gen = ux.gen;
-        rc.n = rc.next = 0;
-    }
-    for (i = 0; i < rc.n; i++)
-        if (rc.fg[i] == fg && rc.bg[i] == bg)
-            return rc.v[i];
-    i = rc.next;
-    rc.next = (uint8_t)((i + 1u) % NRAMP);
-    if (rc.n < NRAMP)
-        rc.n++;
-    rc.fg[i] = fg;
-    rc.bg[i] = bg;
-    v = rc.v[i];
-    for (a = 0; a < 16u; a++) {
-        uint32_t out = 0;
-        if (ux.mono) {
-            int32_t x = bg >> 11;
-            out = ux_gray((uint32_t)(x + ((((fg >> 11) - x) * (int32_t)cv[a] + 128) >> 8)));
-        } else {
-            for (k = 0; k < 3u; k++) {
-                int32_t x = (bg >> SH[k]) & MK[k], y = (fg >> SH[k]) & MK[k];
-                out |= (uint32_t)(x + (((y - x) * (int32_t)cv[a] + 128) >> 8)) << SH[k];
-            }
-        }
-        v[a] = swap16(out);
-    }
-    return v;
-}
-
-/* text over a picture (the Stage's notes over the waveform): with cv_over set, a glyph's pixel blends cv_over_fg into
- * the pixel already on the canvas, with the ramps' coverage curve, instead of taking a ramp's colour over a flat bg */
-static uint8_t cv_over;
-static uint16_t cv_over_fg;
 /* fg over bg, a of 32 (0..32): the three channels at once, spread apart in a word (no division); MONO on the red
  * channel, so it stays gray */
 static uint16_t mix565(uint16_t bg, uint16_t fg, uint32_t a)
@@ -900,156 +739,11 @@ static uint16_t mix565(uint16_t bg, uint16_t fg, uint32_t a)
     b = (b + (((f - b) * a) >> 5)) & 0x07E0F81Fu;
     return (uint16_t)(b | b >> 16);
 }
-static uint16_t cv_over_px(uint16_t under, uint32_t v)       /* under: the canvas pixel (byte-swapped), v: 1..15 */
-{
-    return swap16(mix565(swap16(under), cv_over_fg, ((ux.light ? CURVE_LIGHT : CURVE_DARK)[v & 15u] + 4u) >> 3));
-}
 
 /* w x h nibbles, rows back to back, at canvas (x, y) */
-static void cv_alpha(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint8_t *d, const uint16_t *rv)
-{
-    uint32_t k = 0, gx, gy;
-    y += cv_oy;
-    for (gy = 0; gy < h; gy++) {
-        int32_t py = y + (int32_t)gy;
-        uint16_t *row;
-        if (py < cv_cy0 || py >= cv_cy1) {
-            k += w;
-            continue;
-        }
-        row = cv_px + (uint32_t)py * cv_w;
-        for (gx = 0; gx < w; gx++, k++) {
-            uint32_t v = (d[k >> 1] >> ((k & 1u) ? 0 : 4)) & 15u;
-            int32_t px = x + (int32_t)gx;
-            if (v && (uint32_t)px < cv_w)
-                row[px] = cv_over ? cv_over_px(row[px], v) : rv[v];
-        }
-    }
-    GFX_HOOK_PIXELS(w * h);
-}
-
-/* the same from a glyph's Huffman-coded bit stream (tools/gen_aa_font.py huff_pack): canonical codes, MSB
- * first; hc = the number of codes of each length 1..15, then the symbols in code order, each a value and
- * its repeat count ((count - 1) << 4 | value: runs of zeros and 15s). Codes of up to 8 bits come from a
- * 256-entry table made once per font in RAM (symbol | length << 8; 0 = a longer code: bit by bit). The
- * stream is read in order, so rows outside the clip are decoded and dropped; a run spans rows */
-#define HC_FONTS 2                       /* the coded faces: M and L (gen_aa_font.py HUFF) */
-static struct { const uint8_t *hc; uint16_t lut[256]; } hc_tab[HC_FONTS];
-static const uint16_t *hc_lut(const uint8_t *hc)
-{
-    uint32_t k, len, code = 0, sym = 15, i;
-    for (k = 0; k < HC_FONTS - 1u && hc_tab[k].hc && hc_tab[k].hc != hc; k++)
-        ;
-    if (hc_tab[k].hc != hc) {                        /* (more fonts than slots: the last slot is rebuilt) */
-        hc_tab[k].hc = hc;
-        for (i = 0; i < 256u; i++)
-            hc_tab[k].lut[i] = 0;
-        for (len = 1; len <= 8u; len++, code <<= 1)
-            for (i = 0; i < hc[len - 1u]; i++, code++, sym++) {
-                uint32_t a = code << (8u - len), n = 1u << (8u - len);
-                while (n--)
-                    hc_tab[k].lut[a + n] = (uint16_t)(hc[sym] | len << 8);
-            }
-    }
-    return hc_tab[k].lut;
-}
-
-static void cv_alpha_hc(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint8_t *d, const uint8_t *hc,
-                        const uint16_t *rv)
-{
-    const uint16_t *lut = hc_lut(hc);
-    uint32_t gy, v = 0, run = 0, acc = 0, nb = 0;
-    y += cv_oy;
-    for (gy = 0; gy < h; gy++) {
-        int32_t py = y + (int32_t)gy;
-        uint16_t *row = py < cv_cy0 || py >= cv_cy1 ? 0 : cv_px + (uint32_t)py * cv_w;
-        uint32_t gx = 0;
-        while (gx < w) {
-            uint32_t n;
-            if (!run) {                              /* the next symbol */
-                uint32_t e, s;
-                while (nb < 16u) {                   /* (the data ends with 2 spare bytes) */
-                    acc = acc << 8 | *d++;
-                    nb += 8;
-                }
-                e = lut[(acc >> (nb - 8u)) & 255u];
-                if (e) {
-                    nb -= e >> 8;
-                    s = e & 255u;
-                } else {                             /* a code over 8 bits */
-                    uint32_t code = 0, first = 0, idx = 0, len = 0;
-                    for (;;) {
-                        code |= (acc >> --nb) & 1u;
-                        if (code - first < hc[len])
-                            break;
-                        idx += hc[len];
-                        first = (first + hc[len]) << 1;
-                        code <<= 1;
-                        len++;
-                    }
-                    s = hc[15u + idx + code - first];
-                }
-                v = s & 15u;
-                run = (s >> 4) + 1u;
-            }
-            n = run < w - gx ? run : w - gx;
-            if (v && row) {
-                int32_t px = x + (int32_t)gx;
-                uint32_t k;
-                for (k = 0; k < n; k++, px++)
-                    if ((uint32_t)px < cv_w)
-                        row[px] = cv_over ? cv_over_px(row[px], v) : rv[v];
-            }
-            gx += n;
-            run -= n;
-        }
-    }
-    GFX_HOOK_PIXELS(w * h);
-}
 
 /* ------------------------------------------------------------- text --- */
-#if !MELODEE_LOOK
-/* the glyph number of ch in f, -1 = not in the face */
-static int32_t glyph_at(const aafont_t *f, uint32_t ch)
-{
-    uint32_t i;
-    if (ch >= f->first && ch <= f->last)
-        return (int32_t)(ch - f->first);
-    for (i = 0; i < f->nex; i++)
-        if (f->ex[i] == ch)
-            return (int32_t)(f->last - f->first + 1u + i);
-    return -1;
-}
 
-/* the table entry of ch at phase 0 (its other phases follow it). Not in the face: the ellipsis as '.',
- * else '?', else the face's first glyph (L is sparse: its space) */
-static uint32_t glyph(const aafont_t *f, uint32_t ch)
-{
-    int32_t k;
-    if (ch >= 'a' && ch <= 'z' && f->last < 'a' && glyph_at(f, ch) < 0)
-        ch -= 32u;                                   /* (a face without the small letter: its capital) */
-    if ((k = glyph_at(f, ch)) < 0 && (ch != (uint8_t)ELLIPSIS || (k = glyph_at(f, '.')) < 0) &&
-        (k = glyph_at(f, '?')) < 0)
-        k = 0;
-    return (uint32_t)k << f->psh;
-}
-
-static int32_t kern(const aafont_t *f, uint32_t a, uint32_t b)       /* 1/16 px */
-{
-    int32_t i, j;
-    uint32_t l, r;
-    if (!f->nkr || (i = glyph_at(f, a)) < 0 || (j = glyph_at(f, b)) < 0 || !(l = f->kl[i]) || !(r = f->kr[j]))
-        return 0;
-    return f->km[(l - 1u) * f->nkr + r - 1u];
-}
-
-static uint32_t fold(const aafont_t *f, uint32_t c)
-{
-    return c >= 'a' && c <= 'z' && f->last < 'a' && glyph_at(f, c) < 0 ? c - 32u : c;
-}
-#endif
-
-#if MELODEE_LOOK
 /* The Mono look (ui_mono.c): every text in the one 5 x 7 face, a font pixel 2 x 2 (AF_L's 4 x 4), so the pictures
  * still drawn by the detailed code speak it too and the AA faces can leave the build */
 #include "mo_font.h"
@@ -1066,26 +760,9 @@ static uint32_t mono_ch(uint32_t c)             /* the face's code for c: small 
     return c < 32u || c > 122u ? '?' : c;
 }
 static int32_t mono_w(const aafont_t *f, const char *s) { return (int32_t)str_len(s) * 6 * mono_sc(f); }
-#endif
-#if !MELODEE_LOOK
-#define TEXT_CASE(on) ((void)0)
-#endif
 static int32_t text_w(const aafont_t *f, const char *s)
 {
-#if MELODEE_LOOK
     return mono_w(f, s);
-#else
-    int32_t pen = 0;
-    uint32_t prev = 0;
-    for (; *s; s++) {
-        uint32_t c = fold(f, (uint8_t)*s);
-        if (prev)
-            pen += kern(f, prev, c);
-        pen += f->g[glyph(f, c)].adv;
-        prev = c;
-    }
-    return (pen + 8) >> 4;
-#endif
 }
 
 /* y = top of the line box (the baseline is y + f->asc); returns the pen x at the end.
@@ -1098,7 +775,6 @@ static int32_t text_w(const aafont_t *f, const char *s)
 static int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg,
                              uint32_t flags)
 {
-#if MELODEE_LOOK
     {
         int32_t sc = mono_sc(f), yo = y + ((int32_t)f->h - 7 * sc) / 2, x1 = x + mono_w(f, s) - sc, cx = x;
         const char *p;
@@ -1119,60 +795,6 @@ static int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char
         }
         return x + mono_w(f, s);
     }
-#else
-    const uint16_t *rv = ramp(fg, bg);
-    const char *s0 = s;
-    int32_t pen = 0, err = 0, x0 = 0x7FFF, y0 = 0x7FFF, x1 = -0x7FFF, y1 = -0x7FFF;
-    const int32_t step = 16 >> f->psh;
-    uint32_t prev = 0;
-    cv_over_fg = fg;                                 /* (cv_over: blended over the canvas, bg unused) */
-    for (; *s; s++) {
-        uint32_t c = fold(f, (uint8_t)*s);
-        const aag_t *g;
-        int32_t pos, d0, d1;
-        if (prev)
-            pen += kern(f, prev, c);
-        g = &f->g[glyph(f, c)];
-        if (f->psh && g[1].off != g->off) {
-            pos = pen - (pen & (step - 1));          /* the phase position at or left of the pen */
-            d0 = pos - pen - err;                    /* .. and the one right of it: which keeps the gap truer */
-            d1 = d0 + step;
-            if ((d0 < 0 ? -d0 : d0) > (d1 < 0 ? -d1 : d1))
-                pos += step;
-            g += ((uint32_t)pos >> (4u - f->psh)) & ((1u << f->psh) - 1u);
-        } else {
-            pos = (pen + 8) & ~15;                   /* one phase (figures, ., blanks): the rounded pen */
-        }
-        err = pos - pen;
-        if (g->bw) {
-            int32_t gx = x + (pos >> 4) + g->bx, gy = y + g->by;
-            if (f->hc)
-                cv_alpha_hc(gx, gy, g->bw, g->bh, f->data + g->off, f->hc, rv);
-            else
-                cv_alpha(gx, gy, g->bw, g->bh, f->data + g->off, rv);
-            if (gx < x0) x0 = gx;
-            if (gy < y0) y0 = gy;
-            if (gx + g->bw > x1) x1 = gx + g->bw;
-            if (gy + g->bh > y1) y1 = gy + g->bh;
-        }
-        pen += g->adv;
-        prev = c;
-    }
-    if (x1 > x0) {
-        if (x0 < 0 || x1 > (int32_t)cv_w || y0 + cv_oy < cv_cy0 || y1 + cv_oy > cv_cy1)
-            flags |= 2u;                             /* cut by the canvas */
-        if (cv_scroll) {                             /* a scrolled view: what lands on the screen is its visible part */
-            flags |= 32u;
-            if (y0 + cv_oy < cv_cy0) y0 = cv_cy0 - cv_oy;
-            if (y1 + cv_oy > cv_cy1) y1 = cv_cy1 - cv_oy;
-        }
-        if (cv_dim || cv_under)                      /* (the page under a question: covered on purpose) */
-            flags |= 16u;
-        GFX_HOOK_TEXT(x0, y0 + cv_oy, x1, y1 + cv_oy, s0, flags);
-    }
-    (void)s0;
-    return x + ((pen + 8) >> 4);
-#endif
 }
 static int32_t cv_text_on(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg)
 {
@@ -1182,23 +804,6 @@ static int32_t cv_text_on(int32_t x, int32_t y, const aafont_t *f, const char *s
 static int32_t cv_text(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg)
 {
     return cv_text_flags(x, y, f, s, fg, cv_bg, 0);
-}
-/* a scrim: the canvas inside (x, y, w, h) a of 32 of the way to c, the last f px towards each edge less (feathered): a
- * picture calmed behind text (cv_over) and still seen through it. Per pixel a blend of the row's or the column's
- * alpha (mix565), nothing else */
-static void cv_scrim(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, uint32_t a, int32_t f)
-{
-    int32_t i, j, x0 = x < 0 ? 0 : x, x1 = x + w < (int32_t)cv_w ? x + w : (int32_t)cv_w;
-    y += cv_oy;
-    for (j = y < 0 ? 0 : y; j < y + h && j < (int32_t)cv_h; j++) {
-        int32_t dy = j - y < y + h - 1 - j ? j - y : y + h - 1 - j;
-        uint16_t *row = &cv_px[(uint32_t)j * cv_w];
-        for (i = x0; i < x1; i++) {
-            int32_t d = i - x < x + w - 1 - i ? i - x : x + w - 1 - i;
-            if (dy < d) d = dy;
-            row[i] = swap16(mix565(swap16(row[i]), c, d >= f ? a : a * (uint32_t)(d + 1) / (uint32_t)(f + 1)));
-        }
-    }
 }
 /* right-aligned: the advance ends at xr */
 static int32_t cv_text_r(int32_t xr, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg)
@@ -1254,104 +859,28 @@ static int32_t cv_free_text(int32_t x, int32_t y, const aafont_t *f, const char 
 }
 
 /* ---------------------------------------------------------- keycaps --- */
-/* a pre-rendered pill (tools/gen_aa_keycaps.py): nibble 0 outside, 1..4 the edge over `under`, 5 the fill,
- * 6..15 the label over the fill; the 16 colours per (under, fill, ink) are cached like the text ramps */
-#define NKRAMP 4u
-static struct {
-    uint16_t key[NKRAMP][3], v[NKRAMP][16];
-    uint32_t gen;
-    uint8_t next, n;
-} kr __attribute__((section(".pool")));      /* (zero-initialised; outside .bss) */
-static const uint16_t *kc_ramp(uint16_t under, uint16_t fill, uint16_t ink)
-{
-    uint32_t i, a;
-    uint16_t *v;
-    if (kr.gen != ux.gen) {
-        kr.gen = ux.gen;
-        kr.n = kr.next = 0;
-    }
-    for (i = 0; i < kr.n; i++)
-        if (kr.key[i][0] == under && kr.key[i][1] == fill && kr.key[i][2] == ink)
-            return kr.v[i];
-    i = kr.next;
-    kr.next = (uint8_t)((i + 1u) % NKRAMP);
-    if (kr.n < NKRAMP)
-        kr.n++;
-    kr.key[i][0] = under;
-    kr.key[i][1] = fill;
-    kr.key[i][2] = ink;
-    v = kr.v[i];
-    v[0] = swap16(under);
-    for (a = 1; a < 5u; a++)
-        v[a] = swap16(ux_mix(under, fill, (int32_t)a * 20));
-    for (a = 5; a < 16u; a++)
-        v[a] = swap16(ux_mix(fill, ink, (int32_t)(a - 5u) * 10));
-    return v;
-}
-#if MELODEE_LOOK                                  /* the Mono look: a keycap its label inverted, in the 5 x 7 face */
+/* a keycap: its label on a filled box (Mono: no pill picture) */
 static int32_t kc_w(uint32_t id) { return id < KC_COUNT ? mono_w(&AF_S, KC[id].label) + 2 : 0; }
-#else
-static int32_t kc_w(uint32_t id) { return id < KC_COUNT ? KC[id].w : 0; }
-#endif
 /* keycap / badge `id` with its top-left at (x, y), KC_H tall: fill and label tinted with tokens, `under` what lies
  * behind its corners; returns its right edge */
 static int32_t cv_keycap(int32_t x, int32_t y, uint32_t id, uint16_t fill, uint16_t ink, uint16_t under)
 {
     const kc_t *k = &KC[id < KC_COUNT ? id : 0u];
-#if MELODEE_LOOK
     int32_t w = kc_w(id < KC_COUNT ? id : 0u);
     (void)under;
     cv_rect(x, y - 1, w, KC_H + 2, fill);
     cv_text_on(x + 2, y - 1 + (KC_H + 2 - (int32_t)AF_S.h) / 2, &AF_S, k->label, ink, fill);
     return x + w;
-#endif
-    const uint16_t *rv = kc_ramp(under, fill, ink);
-    cv_alpha(x, y, k->w, KC_H, KC_DATA + k->off, rv);
-    if (x < 0 || x + k->w > (int32_t)cv_w || y + cv_oy < 0 || y + KC_H + cv_oy > (int32_t)cv_h)
-        GFX_HOOK_TEXT(x, y + cv_oy, x + k->w, y + KC_H + cv_oy, k->label, 6u | (cv_dim || cv_under ? 16u : 0u));   /* cut */
-    else
-        GFX_HOOK_TEXT(x, y + cv_oy, x + k->w, y + KC_H + cv_oy, k->label, 4u | (cv_dim || cv_under ? 16u : 0u));
-    return x + k->w;
 }
 
 /* a key hint: the keycap, then what it does (S, TEXT); unavailable: a DIM keycap and a DIM word. The word sits on
  * the keycap's centre line (S caps 9 rows, the keycap's 7). act may be 0 (the keycap alone); returns the end x */
-#if MELODEE_LOOK
 #define KH_GAP 8                                  /* keycap -> its word (Mono: a letter's room) */
-#else
-#define KH_GAP 4                                  /* keycap -> its word */
-#endif
 static int32_t kh_w(uint32_t id, const char *act) { return kc_w(id) + (act && act[0] ? KH_GAP + text_w(&AF_S, act) : 0); }
-static int32_t cv_key_hint(int32_t x, int32_t y, uint32_t id, const char *act, int on, uint16_t under)
-{
-    x = cv_keycap(x, y, id, on ? T_KEY : T_DIM, T_INK, under);
-    if (act && act[0])
-        x = cv_text_on(x + KH_GAP, y - 1, &AF_S, act, on ? T_TEXT : T_DIM, under);
-    return x;
-}
 /* a row of key hints from x0 to x1: the first at x0, the last ending at x1, the space shared between them. When
  * the row is too wide the action words go first, from the last hint back (the keycaps never shrink).
  * on: a bit per hint (1 = available) */
 typedef struct { uint8_t key; const char *act; } khint_t;
-static void cv_key_row(int32_t x0, int32_t x1, int32_t y, const khint_t *h, uint32_t n, uint32_t on, uint16_t under)
-{
-    uint32_t i, words = n;                         /* hints 0 .. words-1 keep their word */
-    int32_t w, gap, x = x0;
-    for (;;) {
-        w = 0;
-        for (i = 0; i < n; i++)
-            w += kh_w(h[i].key, i < words ? h[i].act : 0);
-        if (w + 6 * (int32_t)(n - 1u) <= x1 - x0 || !words)
-            break;
-        words--;
-    }
-    gap = n > 1u ? (x1 - x0 - w) / (int32_t)(n - 1u) : 0;
-    for (i = 0; i < n; i++) {
-        if (n > 1u && i + 1u == n)
-            x = x1 - kh_w(h[i].key, i < words ? h[i].act : 0);   /* the last one flush right */
-        x = cv_key_hint(x, y, h[i].key, i < words ? h[i].act : 0, (on >> i) & 1u, under) + gap;
-    }
-}
 
 /* "[OCT+]..." -> the keycap's id and the length of the bracket, else -1 (a bracketed word that is no keycap is text) */
 static int32_t kc_tag(const char *s, uint32_t *len)
@@ -1375,32 +904,6 @@ static int32_t kc_tag(const char *s, uint32_t *len)
         }
     }
     return -1;
-}
-/* free text (S) that may start with a keycap, "[EDIT] HOLD TO UNDO", or have one after its first word,
- * "HOLD [GLO] SET": the word, the keycap, then the rest, cut to maxw */
-static int32_t cv_free_hint(int32_t x, int32_t y, const char *s, uint16_t fg, uint16_t bg, int32_t maxw)
-{
-    uint32_t n, i;
-    int32_t id = kc_tag(s, &n), x0 = x;
-    for (i = 0; id < 0 && i < 7u && s[i] && s[i] != ' '; i++)
-        ;
-    if (id < 0 && i && s[i] == ' ' && (id = kc_tag(s + i + 1u, &n)) >= 0) {
-        char w[8] = {0};
-        uint32_t j;
-        for (j = 0; j < i; j++)
-            w[j] = s[j];
-        x = cv_text_on(x, y, &AF_S, w, fg, bg) + KH_GAP;
-        s += i + 1u;
-    }
-    if (id >= 0 && kc_w((uint32_t)id) + KH_GAP < maxw - (x - x0)) {
-        x = cv_keycap(x, y + 1, (uint32_t)id, T_KEY, T_INK, bg) + KH_GAP;
-        s += n;
-        while (*s == ' ')
-            s++;
-        if (!*s)
-            return x - KH_GAP;
-    }
-    return cv_free_text(x, y, &AF_S, s, fg, bg, maxw - (x - x0));
 }
 
 /* one-shot: a line of text in a box of colour bg, blitted (align: 0 left, 1 centre, 2 right) */

@@ -24,8 +24,7 @@ for name, f in (("SIM_DEMO_A", "still-tide"), ("SIM_DEMO_B", "koto-garden")):
 Path("build/gen/sim_demos.h").write_text("\n".join(out) + "\n")
 PY
 # as Felucca's web/emu/build.sh: no fused multiply-adds (as the host build), a 1 MiB stack, no file system;
-# the device's engine set (tools/build.py build_app: FM6 and PHYS in; tests/sim_flags_test.py), not core.h's host defaults; the look as the
-# firmware build takes it (MELODEE_LOOK=1: Mono)
+# the device's engine set (tools/build.py build_app: FM6 and PHYS in; tests/sim_flags_test.py), not core.h's host defaults
 VERSION=$(sed -n 's/^#define MELODEE_VERSION "\([^"]*\)".*/\1/p' firmware/src/melodee.c)   # upstream's, shown in the menu
 LABEL="Tessera, Melodee $VERSION base"
 if [ "$1" = --release ]; then           # as tools/build.py --release: X.Y[.Z] or X.Y[.Z]-suffix, lower case, a v in front
@@ -35,7 +34,7 @@ if [ "$1" = --release ]; then           # as tools/build.py --release: X.Y[.Z] o
 elif [ -n "$1" ]; then
     echo "usage: web/sim/build.sh [--release X.Y[.Z]]"; exit 1
 fi
-ENGINES="-DMELODEE_ACCESS=${MELODEE_ACCESS:-1} -DMELODEE_LOOK=${MELODEE_LOOK:-1} -DMELODEE_FM6=${MELODEE_FM6:-1} -DMELODEE_PHYS=${MELODEE_PHYS:-1}"
+ENGINES="-DMELODEE_ACCESS=${MELODEE_ACCESS:-1} -DMELODEE_FM6=${MELODEE_FM6:-1} -DMELODEE_PHYS=${MELODEE_PHYS:-1}"
 emcc -O2 -ffp-contract=off -w -DTESS_TARGET=TESS_T_SIM -DMELODEE_USB_AUDIO=1 $ENGINES "-DMELODEE_VERSION=\"$VERSION web\"" -Ibuild/gen -Ifirmware/src -Itests \
     --no-entry -sSTANDALONE_WASM -sSTACK_SIZE=1048576 -sINITIAL_MEMORY=33554432 -sFILESYSTEM=0 \
     -o "$OUT/melodee.wasm" web/sim/sim.c

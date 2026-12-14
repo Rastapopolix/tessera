@@ -1043,8 +1043,8 @@ static const page_t PAGES[] = {
     {"MATRIX", FAM_LFO, SC_GLOBAL, GR_MATRIX, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: the mods track by track (ui_matrix.c) */
     {"LFO", FAM_LFO, SC_TRACK, GR_LFO, {P_LRATE, P_LWAVE, P_LPHASE, P_LFADE}},
     {"LFO 2", FAM_LFO, SC_TRACK, GR_LFO, {P_LSYNC, P_LTRIG, P_LPOL, 0xFF}},
-    {"MOD", FAM_LFO, SC_TRACK, GR_MOD, {P_M1SRC, 0xFF, P_M1DST, P_M1AMT}},   /* KNOB 2: the route (mod_ui_slot); hidden (ui.c), its code
-                                                                      * only in the detailed look */
+    {"MOD", FAM_LFO, SC_TRACK, GR_MOD, {P_M1SRC, 0xFF, P_M1DST, P_M1AMT}},   /* hidden (ui.c): MODS has the routes; kept so the
+                                                                      * pages after it keep their numbers */
     {"ORGANIC", FAM_LFO, SC_TRACK, GR_ORGANIC, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: SLOTH SPEED, OCHD RATE (organic.c) */
 #if TESS_STAGES
     {"STAGES", FAM_LFO, SC_GLOBAL, GR_STAGES, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: MODS > STAGES' 3..8 values, a stage
@@ -1275,7 +1275,6 @@ static const page_t PAGES[] = {
 #endif
 };
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))
-static uint8_t mod_ui_slot;      /* the MOD page: the matrix slot (0..3) KNOB 2..4 edit */
 
 /* FM6's pages: the value in column slot (a copy in fm6_cell) and its descriptor; 0 = none (not an FM6 track) */
 static const param_desc_t *fm6_page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
@@ -1469,8 +1468,6 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = &song.g[id];
         return global_desc(id);
     }
-    if (!MELODEE_LOOK && pg->graph == GR_MOD)         /* SRC DST AMT of the slot shown */
-        id += 3u * mod_ui_slot;
     *valp = &TSEL->p[id];
     return track_desc(TSEL, id);
 }

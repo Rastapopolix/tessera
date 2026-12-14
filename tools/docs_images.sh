@@ -20,7 +20,7 @@ VER=$(ls docs/RELEASE_*.md | sed 's/.*RELEASE_//; s/\.md$//' | sort -V | tail -1
 python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()" >/dev/null
 [ -f build/gen/x0x_drum_tables.h ] || python3 tools/gen_909_tables.py build/gen/x0x_drum_tables.h
 rm -rf "$OUT" && mkdir -p "$OUT/ppm" "$OUT/png"
-$CC -O1 -w -DMELODEE_LOOK=1 -DMELODEE_ACCESS=1 -DMELODEE_USB_AUDIO=1 "-DMELODEE_VERSION=\"v$VER\"" \
+$CC -O1 -w -DMELODEE_ACCESS=1 -DMELODEE_USB_AUDIO=1 "-DMELODEE_VERSION=\"v$VER\"" \
     -Ibuild/gen -Ifirmware/src -Itests -o build/gallery_render tests/gallery_render.c -lm
 build/gallery_render "$OUT" >/dev/null
 python3 tools/gallery_png.py "$OUT/ppm" "$OUT/png" >/dev/null

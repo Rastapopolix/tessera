@@ -286,13 +286,7 @@ static void glo_preset_turn(int32_t s)
     if (!lys.snd)
         ui.force = 1;
     lys.snd = 1;
-#if !MELODEE_LOOK
-    src = browse_shown(&k);
-    entry_label(src, k, tag, nm);
-    ui_message(nm);
-#else
     (void)tag, (void)nm, (void)k, (void)src;
-#endif
 }
 static int glo_sound_on(void) { return ui.layer == LAYER_GLO && lys.snd; }   /* draw_layer: the sound view, not the map */
 static void glo_map_back(void)                           /* the map's keys or knobs used: the map again */
@@ -544,116 +538,9 @@ static const char B_NOTE[UI_NT] = {'F', 'G', 'A', 'C'};  /* black keys 1..4: F# 
 #define LM_H 22
 enum { LS_OFF, LS_SEL, LS_HELD, LS_WAIT, LS_DIM, LS_MUTE };
 
-static uint16_t lc_fill(uint32_t st, uint16_t *ink)
-{
-    *ink = st == LS_DIM ? T_DIM : T_THEME;
-    if (st == LS_MUTE) {
-        *ink = T_INK;
-        return T_KEY;
-    }
-    if (st == LS_HELD) {
-        *ink = T_BG;
-        return T_ACCENT;
-    }
-    if (st == LS_SEL || st == LS_WAIT) {
-        *ink = T_INK;
-        return T_THEME;
-    }
-    return T_RAISE;
-}
-/* a cell at x, y, h px high: big (h > 30) the icon over the name; a name: compact, the icon at the right (none: no
- * icon); else a black key's: two icons at the right. tri: a HOLD cell in a SET layer */
-static void lcell(int32_t x, int32_t y, int32_t h, const char *note, uint32_t icon, uint32_t icon2, const char *name,
-                  uint32_t st, int tri)
-{
-    uint16_t ink, fill = lc_fill(st, &ink);
-    cv_rrect(x, y, LC_W, h, 4, fill, T_SURF);
-    if (note)
-        cv_text_on(x + 5, y + 3, &AF_S, note, fill == T_RAISE ? T_MID : ink, fill);
-    if (h > 30) {
-        cv_icon_on(x + (LC_W - 16) / 2, y + 4, 16, icon, ink, fill);
-        cv_text_c(x + LC_W / 2, y + 23, &AF_S, name, ink, fill);
-    } else if (name && h > 24) {
-        cv_icon_on(note ? x + LC_W - 17 : x + 5, y + 4, 12, icon, ink, fill);
-        cv_text_c(x + LC_W / 2, y + 15, &AF_S, name, ink, fill);
-    } else if (name) {
-        if (!note && icon < ICON_COUNT) {                  /* (the EDIT layer: the engine's icon instead of the key) */
-            cv_icon_on(x + 3, y + (h - 12) / 2, 12, icon, ink, fill);
-            cv_text_r(x + LC_W - 3, y + 5, &AF_S, name, ink, fill);
-        } else {
-            cv_text_r(x + LC_W - 5, y + 5, &AF_S, name, ink, fill);
-        }
-    } else {
-        cv_icon_on(x + LC_W - 31, y + 5, 12, icon, ink, fill);
-        cv_icon_on(x + LC_W - 17, y + 5, 12, icon2, ink, fill);
-    }
-    if (tri) {
-        int32_t j;
-        for (j = 0; j < 4; j++)
-            cv_rect(x + LC_W - 7 + j, y + 2 + j, 4 - j, 1, ink);
-    }
-}
 static void bnote(char *n, uint32_t t) { n[0] = B_NOTE[t]; n[1] = '#'; n[2] = 0; }
 
 
-static void layer_glo(void)
-{
-    uint32_t e;
-    char n[3] = {0, 0, 0};
-    for (e = 0; e < UI_NT; e++) {                        /* F3 .. B3: SOLO while held */
-        n[0] = W_NOTE[e];
-        lcell(LC_X(e), 4, LC_H, n, trk_icon(UI_BASE + e, 0), 0, "SOLO", (track_solo >> (UI_BASE + e)) & 1u ? LS_HELD : LS_OFF, 1);
-    }
-    n[0] = 'C';
-    lcell(LC_X(0), 50, LC_H, n, ICON_MUTE, 0, "ALL", LS_OFF, 0);   /* (unmute all) */
-    n[0] = 'F';
-    lcell(LC_X(3), 50, LC_H, n, ICON_TEMPO, 0, "TAP", song.g[G_CLOCK] ? LS_DIM : LS_OFF, 0);
-    for (e = 0; e < UI_NT; e++) {                        /* the black keys 1..4: MUTE, latched */
-        bnote(n, e);
-        lcell(LC_X(e), LM_Y, LM_H, n, ICON_MUTE, trk_icon(UI_BASE + e, 0), 0, (mute_waiting() >> (UI_BASE + e)) & 1u ? LS_WAIT : trk[UI_BASE + e].p[P_MUTE] ? LS_MUTE : LS_OFF, 0);
-    }
-}
-static void layer_scl(void)                             /* KNOB 2's scales, 4 x 4, the one now selected */
-{
-    uint32_t i, sc = (uint32_t)TSEL->p[P_SCALE], base = sc / 16u * 16u;
-    for (i = 0; i < 16u && base + i <= (uint32_t)TP[P_SCALE].max; i++) {
-        int32_t x = LC_X(i % 4u), y = 4 + 29 * (int32_t)(i / 4u);
-        uint16_t ink, fill = lc_fill(base + i == sc ? LS_SEL : LS_OFF, &ink);
-        cv_rrect(x, y, LC_W, 25, 4, fill, T_SURF);
-        cv_text_c(x + LC_W / 2, y + 7, &AF_S, TP[P_SCALE].names[base + i], ink, fill);
-    }
-}
-/* GLO held (docs/design: mock/r6_pages GLO): the keys as a keyboard: the black keys MUTE 1..4 (muted: red), the white
- * keys SOLO 1..4 (held: the track's colour), C unmutes all, E FILL (held: lit), the high F taps the tempo (an outside
- * clock: dim) */
-static void layer_glo_keys(int32_t h)
-{
-    static const char *const WL[8][2] = {{"Solo", "1"}, {"Solo", "2"}, {"Solo", "3"}, {"Solo", "4"}, {"Mute", "all"},
-                                         {"", ""}, {"Fill", "held"}, {"Tap", "bpm"}};
-    static const uint8_t BX[UI_NT] = {0, 1, 2, 4};       /* black key t: between white BX and BX + 1 (F# G# A# C#) */
-    const int32_t kw = 28, x0 = 1, wy = 68, by = 24, bh = 38;
-    uint32_t i;
-    cv_text_on(8, 6, &AF_X, "Keys", T_MID, T_PANEL);
-    for (i = 0; i < 8u; i++) {
-        int32_t x = x0 + (int32_t)i * (kw + 1);
-        int on = (i < UI_NT && ((track_solo >> (UI_BASE + i)) & 1u)) || (i == 6u && (seq_fill || seq_fill_mod)), none = !WL[i][0][0], dim = i == 7u && song.g[G_CLOCK];
-        uint16_t f = on ? (i < UI_NT ? T_TRK(i) : T_THEME) : none ? ux_mix(T_PANEL, T_SURF, 50) : T_SURF, ink = on ? T_INK : dim ? T_DIM : T_TEXT;
-        cv_rrect(x, wy, kw, h - wy - 6, 4, f, T_PANEL);
-        if (!none) {
-            cv_text_c(x + kw / 2, h - 36, &AF_X, WL[i][0], ink, f);
-            cv_text_c(x + kw / 2, h - 23, &AF_X, WL[i][1], ink, f);
-        }
-    }
-    for (i = 0; i < UI_NT; i++) {
-        int32_t x = x0 + (int32_t)(BX[i] + 1u) * (kw + 1) - 14;
-        int m = trk[UI_BASE + i].p[P_MUTE] != 0;
-        uint16_t f = m ? T_REC : T_LIFT;
-        char n[2] = {(char)('1' + UI_BASE + i), 0};
-        cv_rrect(x, by, 26, bh, 4, f, T_PANEL);
-        cv_text_c(x + 13, by + bh - 28, &AF_X, "Mute", m ? T_TEXT : T_SEC, f);
-        cv_text_c(x + 13, by + bh - 15, &AF_X, n, m ? T_TEXT : T_SEC, f);
-    }
-}
 
 static void layer_cards(uint32_t l)
 {
@@ -678,7 +565,6 @@ static void layer_cards(uint32_t l)
     }
 }
 
-#if MELODEE_LOOK
 /* Mono: the knobs as the knob pages' dials; GLO's keys as three rows of cells (the black keys MUTE 1..4, filled while
  * muted; the white keys SOLO 1..4, filled while held; C unmutes all, D HOLD (filled while on), E FILL, F taps the
  * tempo, dim with an outside clock), SCL KNOB 2's scales 4 x 4 (the one now selected inverted); under them what OCT-
@@ -838,58 +724,11 @@ static void mo_glo_sound(void)
         cv_blit(0, s ? 120u : 18u);
     }
 }
-#endif
 static void draw_layer(void)
 {
-    uint32_t l = ui.layer % LAYER_N, sig = l * 7919u + ux.gen * 977u, c;
-#if MELODEE_LOOK
+    uint32_t l = ui.layer % LAYER_N;
     if (glo_sound_on())
         mo_glo_sound();
     else
         mo_layer(l);
-    return;
-#endif
-    if (l == LAYER_GLO) {                               /* the four levels as strips at the top, each track's colour */
-        uint8_t cs = col_style;
-        if (ui.force)
-            lcd_fill(0, H_HEAD, 240, 240 - H_HEAD, T_BG);
-        col_style = CS_STRIP;
-        pv_strip_y = 24;
-        for (c = 0; c < UI_NT; c++)
-            pv_strip_tc[c] = T_TRK(c);
-        layer_cards(l);
-        memset(pv_strip_tc, 0, sizeof pv_strip_tc);
-        pv_strip_y = PV_STRIP_Y;
-        col_style = cs;
-    } else {
-        layer_cards(l);
-    }
-    if (l == LAYER_GLO)
-        sig += track_solo * 31u + (uint32_t)song.g[G_CLOCK] * 5u + (uint32_t)(seq_fill | seq_fill_mod) * 7u +
-               (uint32_t)(trk[UI_BASE].p[P_MUTE] | trk[UI_BASE + 1u].p[P_MUTE] << 1 | trk[UI_BASE + 2u].p[P_MUTE] << 2 | trk[UI_BASE + 3u].p[P_MUTE] << 3) * 131u +
-               (mute_waiting() ? 1u + ((fm1_ms / 250u) & 1u) : 0u) * 4099u;   /* (a waiting mute blinks) */
-    else if (l == LAYER_SCL)
-        sig += (uint32_t)TSEL->p[P_SCALE] * 31u;
-
-    if (l == LAYER_GLO) {                               /* (R6: levels at the top, the keys as a keyboard under them) */
-        if (ui.force || sig != ui.layer_sig) {
-            ui.layer_sig = sig;
-            pv_panel(62, 174, layer_glo_keys);
-        }
-        return;
-    }
-    if (ui.force || sig != ui.layer_sig) {
-        ui.layer_sig = sig;
-        cv_begin(240, H_GRAPH, T_BG);
-        cv_rrect(3, 0, 234, H_GRAPH, 5, T_SURF, T_BG);
-        cv_bg = T_SURF;
-        layer_scl();
-        cv_blit(0, Y_GRAPH);
-    }
-    if (ui.force) {                                     /* the footer: what the keys, knobs and buttons do */
-        cv_begin(240, H_FOOT, T_BG);
-        cv_key_row(8, 232, 9, LAYERS[l].foot, LAYERS[l].foot[2].act ? 3u : 2u, 7u, T_BG);
-        cv_blit(0, Y_FOOT);
-        ui.foot_sig = 0;
-    }
 }

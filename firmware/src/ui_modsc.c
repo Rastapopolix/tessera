@@ -152,52 +152,9 @@ static void msc_frame(void)
  * a bar from the middle and the amount; the knob last turned in the track's colour */
 static void msc_draw(void)
 {
-    uint32_t tr = song.sel % NTRK, k;
-    char head[24], v[12];
     if (!ui.force)
         return;
-#if MELODEE_LOOK
     mo_msc();
-    return;
-#endif
-    cv_begin(220, 124, T_BG);
-    cv_rrect(0, 0, 220, 124, 8, T_THEME, T_BG);
-    cv_rrect(1, 1, 218, 122, 7, T_SURF, T_THEME);
-    cv_text_on(12, 8, &AF_S, "MOD AMOUNT", T_THEME, T_SURF);
-    str_cpy(head, "NEW: ", sizeof head);
-    str_cpy(head + str_len(head), cord_src_name(msc_src(tr)), sizeof head - 5u);
-    cv_text_r(208, 10, &AF_X, head, T_MID, T_SURF);
-    for (k = 0; k < 4u; k++) {
-        int32_t y = 30 + (int32_t)k * 18, i, w;
-        uint32_t dst = msc_dest(k);
-        const pid_entry_t *e = help.pid != PID_NONE ? pid_find(help.pid) : 0;
-        int16_t *vp;
-        const param_desc_t *d = page_desc(ui.home ? stage_page() : cur_page(), k, &vp);
-        const char *name = dst >= CD_M1_AMT && dst <= CD_M16_AMT ? cord_dest(dst)->name :
-                           d && d->label && d->label[0] ? d->label : e ? e->name : "--";   /* (the card's own label) */
-        uint16_t fg = dst == CD_OFF ? T_DIM : k == msc.knob ? T_THEME : T_TEXT;
-        cv_free_text(12, y, &AF_X, name, fg, T_SURF, 92);
-        if (dst == CD_OFF) {
-            cv_text_r(208, y, &AF_X, "no mod", T_DIM, T_SURF);
-            continue;
-        }
-        cv_rect(150, y + 6, 40, 1, T_LINE);
-        cv_rect(170, y + 3, 1, 7, T_LINE);
-        if ((i = msc_find(dst, tr)) < 0) {
-            cv_text_r(208, y, &AF_X, "0", T_DIM, T_SURF);
-            continue;
-        }
-        cv_text_on(108, y, &AF_X, cord_src_name(cord_get((uint32_t)i)->src), T_MID, T_SURF);
-        w = cord_get((uint32_t)i)->amount * 20 / 100;
-        if (w > 0) cv_rect(171, y + 4, w, 5, k == msc.knob ? T_THEME : T_TEXT);
-        else if (w < 0) cv_rect(170 + w, y + 4, -w, 5, k == msc.knob ? T_THEME : T_TEXT);
-        v[0] = '+';
-        fmt_int(cord_get((uint32_t)i)->amount < 0 ? v : v + 1, cord_get((uint32_t)i)->amount);
-        cv_text_r(208, y, &AF_X, v, T_TEXT, T_SURF);
-    }
-    cv_rect(12, 102, 196, 1, T_LINE);
-    cv_free_text(12, 106, &AF_X, "FX held: knob amount, SELECT source", T_DIM, T_SURF, 196);
-    cv_blit(10, 40);
 }
 
 #if TESS_HAS_POINTER

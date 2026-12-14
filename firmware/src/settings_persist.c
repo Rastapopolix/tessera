@@ -224,9 +224,7 @@ static int settings_import(persist_t *p, int n)
     settings_preview = p->favorites.factory[8][27] != PREVIEW_OFF_TAG;   /* (rp bit 6: older firmware's, not read) */
     settings_ppqn = (int16_t)(p->favorites.factory[8][2] == PPQN_TAG && p->favorites.factory[8][3] <= PPQN_MAX
                               ? p->favorites.factory[8][3] : 0u);
-#if MELODEE_LOOK
     ux_ground = p->favorites.factory[8][29] == GROUND_LIGHT_TAG;
-#endif
     settings_chord_add = (uint8_t)((rp >> 7) & 1u);
     settings_hold = (uint8_t)hold_from_stored(p->bold);
 #ifdef MELODEE_FAVORITES
@@ -272,9 +270,7 @@ static void settings_export(persist_t *p)
     p->favorites.factory[8][27] = settings_preview ? 0u : PREVIEW_OFF_TAG;
     p->favorites.factory[8][2] = settings_ppqn ? PPQN_TAG : 0u;
     p->favorites.factory[8][3] = (uint8_t)settings_ppqn;
-#if MELODEE_LOOK
     p->favorites.factory[8][29] = ux_ground ? GROUND_LIGHT_TAG : 0u;
-#endif
     for (uint32_t k = 0; k < USCALE_SLOTS; k++) {
         uint8_t *u = p->favorites.factory[USB_VOLUME_ROW] + USCALE_BYTE + 2u * k;
         uint32_t m = uscale_mask[k] == USCALE_DEF ? 0u : uscale_mask[k];

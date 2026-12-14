@@ -281,14 +281,8 @@ static struct {
     /* drawn-state cache */
     char col[4][40];
     uint32_t graph_sig, head_sig, foot_sig, frame;
-    /* rolling digits (ui_draw.c roll_*): the four card values and the header BPM */
-    struct {
-        char from[7];            /* the value rolling out; "" = idle */
-        uint8_t t0;              /* (ui.frame) of the value's last change */
-        int8_t dir;              /* +1: it went up (the old digit leaves upward), -1: down */
-        uint8_t sig;             /* a card: what its value is of (label, unit, track, engine, palette) */
-    } roll[5];
-    int16_t roll_bpm;            /* the BPM last drawn */
+    uint8_t col_sig[4];          /* a card: what its value is of (label, unit, track, engine, palette; ui_draw.c) */
+    int16_t bpm_drawn;           /* the BPM last drawn */
 } ui;
 
 
@@ -328,7 +322,7 @@ static const page_t *cur_page(void)
 {
     return page_over ? page_over : arp2_on() ? arp2_page() : midiin2_on() ? &MIDIIN2_PAGE : &PAGES[ui.page];
 }
-#if TESS_SCR_COUNT > 1 && MELODEE_LOOK
+#if TESS_SCR_COUNT > 1
 /* the TRACKS screen shown (the plugin's EXPANDED: tess_core_tracks_view asks for it each frame), and MIXER the page:
  * the strips are there, so the FM-1 screen is the selected track's inspector (Cosmati audit I1; ui_pages.c pv_inspect,
  * ui_input.c tracks_edit, ui_draw.c's knobs) */
@@ -627,8 +621,8 @@ static int page_visible(uint32_t i)
     if (PAGES[i].graph == GR_CHCARDS || PAGES[i].graph == GR_CHSTEPS)   /* (the one shown stays until it is left) */
         return (!ui.home && ui.page == i) || ch_page_on(PAGES[i].graph);
 #endif
-    if (PAGES[i].graph == GR_LAND || PAGES[i].graph == GR_PERF)                      /* LANDSCAPE: the Mono look's (ui_land.c) */
-        return MELODEE_LOOK;
+    if (PAGES[i].graph == GR_LAND || PAGES[i].graph == GR_PERF)                      /* LANDSCAPE (ui_land.c) */
+        return 1;
     if (PAGES[i].graph == GR_MOD)                       /* Tessera: MODS (the cords) instead, MOD's routes become */
         return 0;                                       /* cords (cord.c cord_adopt) */
     if(PAGES[i].fam==FAM_FX && PAGES[i].scope==SC_TRACK && PAGES[i].id[0]==P_FXSEND)
@@ -1959,12 +1953,6 @@ static uint32_t act_col(void)
     return ui.act;
 }
 
-static const char *act_name(uint32_t c)          /* column c's action (the footer hint) */
-{
-    if (cur_page()->graph == GR_SONG)
-        return song.playing || chain_busy() ? "STOP" : "PLAY";
-    return c == 3u ? "JOIN" : "SPLIT";           /* (SLICES) */
-}
 
 /* the picked action would do something now (OCT+ blinks) */
 static int act_ready(void)

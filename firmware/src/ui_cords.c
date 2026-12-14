@@ -257,7 +257,7 @@ static const char *cu_src_name(const cord_t *c)
     if (!c->src) return "--";
     str_cpy(b, cord_src_name(c->src), sizeof b - 1u);
     if (cord_fold_on(c)) str_cpy(b + str_len(b), "+", 2);
-    else if (cord_gate(c)) str_cpy(b + str_len(b), LOOK(">", "^"), 2);   /* (Mono: its arrow is a ">") */
+    else if (cord_gate(c)) str_cpy(b + str_len(b), "^", 2);   /* (Mono: its arrow is a ">") */
     else if (c->uni == CU_HOLD) str_cpy(b + str_len(b), "=", 2);
     return b;
 }
@@ -509,7 +509,6 @@ static void cu_rows(void)
         uint16_t bg = sel ? T_LIFT : T_BG;
         int32_t a = cu_pct(c);
         char b[16];
-#if MELODEE_LOOK
         mo_cu_row(i + 1u, c, sel, on);
         {                                               /* its move and light in the row, sent with it once: not the
                                                          * row blank under them, then they (all four flickered as
@@ -528,7 +527,6 @@ static void cu_rows(void)
         cv_blit(0, (uint32_t)(CU_Y + (int32_t)k * CU_H));
         cu_rows_sent = 1;
         continue;
-#endif
         cv_begin(240, CU_H, T_BG);
         if (sel) {
             cv_rrect(4, 1, 232, CU_H - 4, 7, T_THEME, T_BG);
@@ -550,28 +548,11 @@ static void cu_rows(void)
 /* a row's activity light under its number (tessera-notes/docs/design/phase2/cords.png): how far the cord moves its destination
  * now (cord.c cord_share: the source by the amount, and the offset), in 8 steps of the theme's colour; and its move,
  * the bar from the middle (its AMOUNT, or OFFSET; a +- mod's both ways), with a mark where it moves the destination
- * now. Each its own small
- * canvas, sent when it changes */
+ * now. Each its own small canvas, sent when it changes */
 static void cu_bar(uint32_t k, const cord_t *c, int sel, int32_t s)
 {
-    uint16_t bg = sel ? T_LIFT : T_BG;
-    int on = cord_live(c);
-    int32_t a = cu_now(c), m = 104, x = 2 + (a + 100) * 206 / 200, lx = m + clamp(s, -32768, 32768) * 103 / 32768;
-    int32_t d = x < m ? m - x : x - m;
-#if MELODEE_LOOK
     cv_begin(CU_BAR_W, 9, T_BG);                        /* (Mono: MO_BG) */
     mo_cu_bar(c, s, 0);
-    cv_blit(CU_BAR_X, (uint32_t)(CU_Y + (int32_t)k * CU_H + CU_BAR_Y));
-    return;
-#endif
-    cv_begin(CU_BAR_W, 9, bg);
-    cv_rect(2, 3, 206, 3, T_LINE);
-    if (a)                                              /* (+-: both ways, as mo_cu_bar) */
-        cv_rect(cord_bip(c) ? m - d : x < m ? x : m, 3, cord_bip(c) ? 2 * d : d, 3,
-                on ? (sel ? T_THEME : ux_mix(bg, T_THEME, 60)) : T_DIM);
-    cv_rect(m, 1, 1, 7, T_MID);
-    if (on && c->src)                                   /* (a fixed OFFSET: no mark, the bar says it) */
-        cv_rect(lx - 1, 0, 3, 9, T_TEXT);
     cv_blit(CU_BAR_X, (uint32_t)(CU_Y + (int32_t)k * CU_H + CU_BAR_Y));
 }
 static void cu_leds(void)
@@ -590,7 +571,6 @@ static void cu_leds(void)
         if (i >= CORD_LIVE) continue;
         int32_t s;
         uint8_t bk, key = cu_state(i, c, &s, &bk), lv = key & 15u;
-        uint16_t bg = i == cord_ui_sel ? T_LIFT : T_BG;
         if (ui.force || bk != cu_bar_was[k] || cu_now(c) != cu_mv_was[k]) {
             cu_bar_was[k] = bk;
             cu_mv_was[k] = (int8_t)cu_now(c);
@@ -599,14 +579,8 @@ static void cu_leds(void)
         if (!ui.force && key == was[k])
             continue;
         was[k] = key;
-#if MELODEE_LOOK
         cv_begin(8, 8, T_BG);
         mo_cu_led(lv, 0);
-#else
-        cv_begin(8, 8, bg);
-        if (lv)
-            cv_disc(4, 4, 6, lv > 1 ? ux_mix(T_DIM, T_THEME, (lv - 1) * 100 / 7) : T_DIM, 0);   /* (T_DIM: on either row) */
-#endif
         cv_blit(CU_LED_X, (uint32_t)(CU_Y + (int32_t)k * CU_H + CU_LED_Y));
     }
 }
@@ -643,9 +617,8 @@ static void cu_scope_draw(int held)                     /* held: OCT- held, noth
     cu_learn_tick(held);
 #endif
     mscope_take(cord_ui_sel);
-    cu_scope = (uint8_t)(MELODEE_LOOK && held);
+    cu_scope = (uint8_t)(held != 0);
     cu_thr_t -= (uint8_t)(cu_thr_t != 0u);
-#if MELODEE_LOOK
     key = mscope.col | (uint32_t)mscope.bars << 8 | (uint32_t)cord_ui_sel << 16 | (ux.pal & 7u) << 21 |
           (uint32_t)mscope.full << 24 | (uint32_t)cu_scope << 25 | (ux.gen & 15u) << 26;
     if (cord_gate(c))                                   /* (its threshold, shut or open, across or the wedges) */
@@ -660,9 +633,6 @@ static void cu_scope_draw(int held)                     /* held: OCT- held, noth
     cv_begin(240, 124, T_BG);                           /* (the canvas's most, gfx.c CV_MAX: 124 of the rows' 144, */
     mo_scope(2, 58, cu_src_trk(c->src) ? (int32_t)c->src_trk : -1, cu_thr_t != 0u);   /* up to the picked row) */
     cv_blit(0, (uint32_t)(CU_Y + CU_H));
-#else
-    (void)was, (void)key, (void)c;
-#endif
 }
 
 /* the chips under the rows (ui_draw.c draw_columns): KNOB 1 the source, 2 the cord, 3 the destination, 4 the move */
@@ -682,13 +652,13 @@ static void cu_columns(void)
     fmt_int(val, (int32_t)cord_ui_sel + 1);
     draw_column(1, "MOD", val, CORD_LIVE > 16u ? "/32" : "/16", VAL(1u), (int32_t)cord_ui_sel * 1000 / (CORD_LIVE - 1u), ICON_NONE);
     if (c->dst && cu_global(c->dst))
-        str_cpy(val, LOOK(cu_dst_name(c), cu_dst_mono(c)), sizeof val);
+        str_cpy(val, (cu_dst_mono(c)), sizeof val);
     else if (c->dst) {
         val[0] = 'T'; val[1] = (char)('1' + c->dst_trk); val[2] = ' ';
         str_cpy(val + 3, cu_dst_name(c), sizeof val - 3);
-        if (cu_fx_name(c, 1) && LOOK(0, col_style != CS_CAPTURE))
+        if (cu_fx_name(c, 1) && (col_style != CS_CAPTURE))
             str_cpy(val, cu_fx_name(c, 1), sizeof val);  /* (Mono's chip: the effect's knob and slot, as the row: CUT1) */
-        else if (cu_eng_dst(c) && *cu_eng_dst(c) && LOOK(0, col_style != CS_CAPTURE))
+        else if (cu_eng_dst(c) && *cu_eng_dst(c) && (col_style != CS_CAPTURE))
             str_cpy(val + 3, cu_eng_dst(c), sizeof val - 3);   /* (Mono's chip: the engine's knob, as the row: T3ML) */
         else if (cu_eng_dst(c)) {                       /* (CUTOFF, SHAPE: and what it moves, said) */
             str_cpy(val + str_len(val), " ", 2);

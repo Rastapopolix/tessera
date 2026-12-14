@@ -34,13 +34,11 @@ enum { MI_SETUP,
        MI_MUTES, MI_CLICK, MI_CLICK_LEVEL, MI_COUNTIN, MI_ADD, MI_AUTOSAVE,
        MI_TRACK_KNOB, MI_MASTER, MI_HOLD, MI_ACCEL,
        MI_COLOR,
-#if MELODEE_LOOK
        MI_GROUND,
 #if !TESS_HOSTED
        MI_KNOBS, MI_LARGE,
 #endif
        MI_TEXT, MI_IDLE,
-#endif
        MI_LIGHTS, MI_NLIGHT,
 #if !TESS_HOSTED
        MI_SCREEN,
@@ -65,13 +63,11 @@ enum { MI_SETUP,
 };
 #else
 enum { MI_COLOR,
-#if MELODEE_LOOK
        MI_GROUND,
 #if !TESS_HOSTED
        MI_KNOBS, MI_LARGE,
 #endif
        MI_TEXT, MI_IDLE,
-#endif
        MI_LIGHTS, MI_NLIGHT,
 #if !TESS_HOSTED
        MI_SCREEN,
@@ -119,13 +115,11 @@ static const char *const MI_NAME[MI_COUNT] = {"MIDI SETUP",
                                               "MUTES", "AUDIO CLICK", "CLICK LEVEL", "COUNT-IN", "CHORD ENTRY", "AUTOSAVE",
                                               "TRACK KNOB", "MASTER KNOB", "HOLD", "KNOB ACCEL",
                                               "COLOR",
-#if MELODEE_LOOK
                                               "GROUND",
 #if !TESS_HOSTED
                                               "KNOBS", "LARGE VALUE",
 #endif
                                               "TEXT", "IDLE",
-#endif
                                               "LIGHTS", "NOTE LIGHTS",
 #if !TESS_HOSTED
                                               "SCREEN OFF",
@@ -147,13 +141,11 @@ static const char *const MI_NAME[MI_COUNT] = {"MIDI SETUP",
                                               "ABOUT", "BACK"};
 #else
 static const char *const MI_NAME[MI_COUNT] = {"COLOR",
-#if MELODEE_LOOK
                                               "GROUND",
 #if !TESS_HOSTED
                                               "KNOBS", "LARGE VALUE",
 #endif
                                               "TEXT", "IDLE",
-#endif
                                               "LIGHTS", "NOTE LIGHTS",
 #if !TESS_HOSTED
                                               "SCREEN OFF",
@@ -350,7 +342,6 @@ static const menu_credit_t MENU_CREDITS[] = {
 #endif
 };
 
-#if MELODEE_LOOK
 /* Mono: the 5 x 7 font, 19 characters a line (a word longer than that broken), 18 px apart as the detailed look's */
 static int32_t menu_text(const char *s, int32_t y, uint16_t col, int draw)
 {
@@ -373,37 +364,6 @@ static int32_t menu_text(const char *s, int32_t y, uint16_t col, int draw)
     }
     return y;
 }
-#else
-static int32_t menu_text(const char *s, int32_t y, uint16_t col, int draw)
-{
-    while (*s) {
-        char line[64];
-        uint32_t n = 0, space = 0, take, prev = 0;
-        int32_t pen = 0;                                 /* 1/16 px, as text_w adds it up */
-        while (s[n] && n < sizeof line - 1u) {
-            uint32_t c = (uint8_t)s[n];
-            line[n] = s[n];
-            line[n + 1u] = 0;
-            pen += (prev ? kern(&AF_S, prev, c) : 0) + AF_S.g[glyph(&AF_S, c)].adv;
-            prev = c;
-            if ((pen + 8) >> 4 > 226)
-                break;
-            if (s[n] == ' ')
-                space = n;
-            n++;
-        }
-        take = s[n] && space ? space : n;
-        if (!take) take = 1;                         /* progress even for an unusually wide glyph */
-        line[take] = 0;
-        if (draw && y + AF_S.h > 0 && y < MENU_DOC_H)
-            cv_text(6, y, &AF_S, line, col);
-        y += 18;
-        s += take;
-        while (*s == ' ') s++;
-    }
-    return y;
-}
-#endif
 
 #ifdef FM1_IRQ_TARGET
 static void space_report(uint32_t *flash, uint32_t *ram);   /* main.c */
@@ -411,7 +371,6 @@ static void space_report(uint32_t *flash, uint32_t *ram);   /* main.c */
 static int32_t menu_document(int32_t y, int draw)
 {
     uint32_t i;
-#if MELODEE_LOOK                                        /* (Mono: the name twice the size, the QR code under the tempo) */
 #ifdef TESS_EDITION
 #define ABOUT_MIDI_H 34                                 /* (SYNTH or MIDI under the name, as on the splash) */
 #else
@@ -439,25 +398,6 @@ static int32_t menu_document(int32_t y, int draw)
     y = menu_text("and Felucca by Leo Kuroshita, Hugelton Instruments", y, T_TEXT, draw);
     y = menu_text("GPL-3.0-only", y, T_TEXT, draw);
     y = menu_text("github.com/Rastapopolix/tessera", y, T_MID, draw) + 12;
-#else
-    if (draw) {
-        int32_t x;                                    /* (docs/design: mock/r6_pages About) */
-        cv_text(6, y + 4, &AF_L, "Tessera", T_THEME);
-        cv_text(6, y + 36, &AF_M, "for the FM-1", T_THEME);
-        x = cv_text(6, y + 62, &AF_M, TESS_VERSION_SHOWN, T_TEXT);
-        cv_text(x + 8, y + 67, &AF_X, __DATE__, T_MID);
-        draw_about_qr(158, y + 4);
-        cv_text(6, y + 94, &AF_S, "TESSERA by Theo Dainis (Rastapopolix)", T_TEXT);
-        cv_text(6, y + 112, &AF_S, "Thanks: Inputsignwave", T_SEC);
-        cv_text(6, y + 130, &AF_S, "Based on MELODEE by Kerem Kilic", T_TEXT);
-        cv_text(6, y + 148, &AF_S, "\xA9 2026 Kerem Kilic, Ellic Studio", T_SEC);
-        cv_text(6, y + 166, &AF_S, "and Felucca by Leo Kuroshita,", T_TEXT);
-        cv_text(6, y + 184, &AF_S, "H\xFCgelton Instruments", T_SEC);
-        cv_text(6, y + 202, &AF_S, "GPL-3.0-only", T_TEXT);
-        cv_text(6, y + 220, &AF_S, "github.com/Rastapopolix/tessera", T_MID);
-    }
-    y += 246;
-#endif
 #if TESS_HAS_BATTERY
     {                                                 /* the battery and power as read (ui_draw.c batt_ext), for a
                                                        * report: the raw ADC, 5 V in, the P33 bytes */
@@ -570,21 +510,9 @@ static int32_t menu_scroll_max(void)
 /* the menu's header (0..24): its title, the REC mark, the way back */
 static void menu_head(void)
 {
-#if MELODEE_LOOK
     mo_dhead(ui.menu == 2 ? "ABOUT" : "SETTINGS", 0, batt_head());
     cv_begin(240, MENU_HEAD - H_HEAD, MO_BG);           /* (the menu's strip is taller than the pages' header) */
     cv_blit(0, H_HEAD);
-    return;
-#endif
-    cv_begin(240, MENU_HEAD, T_BG);
-    cv_text(8, 2, &AF_M, ui.menu == 2 ? "About" : "Settings", T_TEXT);
-    if (ui.menu >= 2) {                               /* the way back at the right, the REC mark before it (then */
-        cv_icon_mid(226, MENU_HEAD / 2, 12, ICON_X_UNDO, T_MID, T_BG);   /* (OCT-) */
-        draw_rec_mark(204, T_BG);
-    } else {
-        draw_rec_mark(178, T_BG);
-    }
-    cv_blit(0, Y_HEAD);
 }
 
 /* the list (docs/design: mock/r5_pages, ref/settings): nine rows, 20 px, 22 apart from y 28: the name (S, secondary)
@@ -662,10 +590,7 @@ static const char *menu_value(uint32_t i, char *b, uint32_t size)
 #if TESSERA_MIDI_ONLY
     if (i == MI_MASTER) value = TMM_NAME[tm_master_dest()];
 #endif
-#if MELODEE_LOOK
-#if MELODEE_LOOK
     if (i == MI_COLOR) value = pal_name(settings.palette);   /* (the screen reader says the ink too) */
-#endif
     if (i == MI_GROUND) value = ux_ground ? "LIGHT" : "DARK";
 #if !TESS_HOSTED
     if (i == MI_KNOBS) value = KNOBS_BAR ? "BAR" : "DIAL";
@@ -673,7 +598,6 @@ static const char *menu_value(uint32_t i, char *b, uint32_t size)
 #endif
     if (i == MI_TEXT) value = TEXT_IDLE(TEXT_IDLE_BOLD) ? "BOLD" : "NORMAL";
     if (i == MI_IDLE) value = TEXT_IDLE(TEXT_IDLE_LAND) ? "LANDSCAPE" : "OFF";
-#endif
 #if TESSERA_MIDI_ONLY
     if (i == MI_SETUP) value = "OCT+";                  /* (opens its pages: ui.c tm_setup_open) */
 #else
@@ -731,16 +655,12 @@ static const char *menu_value(uint32_t i, char *b, uint32_t size)
     }
     return value;
 }
-#if !MELODEE_LOOK
-#define pal_shown(i) ((i) % NPALETTES)
-#endif
 static uint32_t menu_color_step(int32_t d)            /* COLOR's next ink, from the one shown (LIGHT skips the hidden) */
 {
     uint32_t p = pal_shown(settings.palette);
     do p = (p + (d > 0 ? 1u : NPALETTES - 1u)) % NPALETTES; while (pal_shown(p) != p);
     return p;
 }
-#if MELODEE_LOOK
 /* Mono: the rows 11 cells apart from row 12, the name at the left, the value at the right (dim), the row picked
  * inverted across the screen; a scroll bar a cell wide at the right. COLOR picked: its sheet in place of the rows below
  * it (menu_colors) */
@@ -828,10 +748,9 @@ static void menu_mono(void)
         cv_blit(0, (uint32_t)(MENU_HEAD + top * 2));
     }
 }
-#endif
 static void draw_menu(void)
 {
-    uint32_t i, pass, sig = ui.menu * 7u + ui.menu_sel * 131u + menu_cols * 557u + settings.palette * 1009u + settings.lowcut * 7919u +
+    uint32_t pass, sig = ui.menu * 7u + ui.menu_sel * 131u + menu_cols * 557u + settings.palette * 1009u + settings.lowcut * 7919u +
                             settings_hold * 3511u + settings_lights * 6151u + settings_autosave * 15485863u +
 #if MELODEE_USB_AUDIO
                             ua_off_want * 92821u + ua_tracks_want * 324161u +
@@ -872,7 +791,6 @@ static void draw_menu(void)
         }
         return;
     }
-#if MELODEE_LOOK
     menu_mono();
 #if TESS_HAS_POINTER
     if (MENU_TABS) {                                    /* SETUP's page: its tabs */
@@ -883,53 +801,6 @@ static void draw_menu(void)
         cv_blit(0, 216);
     }
 #endif
-    return;
-#endif
-    for (pass = 0; pass < 2u; pass++) {
-        int32_t top = pass ? MENU_SPLIT : MENU_HEAD;
-        cv_begin(240, (uint32_t)(pass ? 240 - MENU_SPLIT : MENU_SPLIT - MENU_HEAD), T_BG);
-        cv_oy = -top;                                 /* drawn in screen rows */
-        uint32_t first=ui.menu_sel>=MENU_VISIBLE?ui.menu_sel-MENU_VISIBLE+1u:0u;
-        for (i = first; i < first+MENU_VISIBLE && i<MI_COUNT; i++) {
-            int32_t y = MENU_Y0 + (int32_t)(i-first) * MENU_ROW, yt = y + 3;
-            int sel = i == ui.menu_sel;
-            uint16_t bg = sel ? T_LIFT : T_BG, val = sel ? T_THEME : T_MID;
-            const char *value = 0;
-            char b[24], w[24];
-            if (y + MENU_RH <= top || y >= top + (int32_t)cv_h)
-                continue;
-            if (sel) {
-                cv_rect(0, y, 240, MENU_RH, T_LIFT);
-                cv_rect(0, y, 3, MENU_RH, T_THEME);
-            }
-            menu_words(w, MI_NAME[i], sizeof w);
-            cv_text_on(12, yt, &AF_S, w, sel ? T_TEXT : T_SEC, bg);
-            value = menu_value(i, b, sizeof b);
-            if (i == MI_COLOR) {                        /* the palettes as swatches, the one chosen outlined */
-                uint32_t k;
-                int32_t x;
-                menu_words(w, UI_PALETTES[settings.palette % NPALETTES].name, sizeof w);
-                x = cv_text_r(228, yt, &AF_S, w, val, bg) - 10 - 12 * (int32_t)NPALETTES;   /* (cv_text_r: its left) */
-                for (k = 0; k < NPALETTES; k++) {
-                    int on = k == settings.palette % NPALETTES;
-                    cv_rrect(x + 12 * (int32_t)k, y + 5, 10, 10, 2, on ? T_THEME : T_MID, bg);
-                    cv_rrect(x + 12 * (int32_t)k + 1, y + 6, 8, 8, 2,   /* (GRAY, the tests': greys) */
-                             ux.mono ? ux_mix(T_BG, T_TEXT, 20u + 60u * k / (NPALETTES - 1u)) : UI_PALETTES[k].bg, on ? T_THEME : T_MID);
-                }
-            } else if (value) {
-                menu_words(w, value, sizeof w);
-                cv_text_r(228, yt, &AF_S, w, val, bg);
-            }
-        }
-        {   /* where the rows are in the list */
-            int32_t tw = 232 * (int32_t)MENU_VISIBLE / (int32_t)MI_COUNT;
-            int32_t tx = MI_COUNT > MENU_VISIBLE ? (232 - tw) * (int32_t)first / (int32_t)(MI_COUNT - MENU_VISIBLE) : 0;
-            cv_rrect(4, 228, 232, 2, 1, T_LINE, T_BG);
-            cv_rrect(4 + tx, 228, tw, 2, 1, T_THEME, T_LINE);
-        }
-        cv_oy = 0;
-        cv_blit(0, (uint32_t)top);
-    }
 }
 static void enc_drop(void)                             /* knob turns nobody takes */
 {
@@ -1104,7 +975,6 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
         PREF_BITS = (uint8_t)(on ? PREF_BITS & ~PREF_ACCEL_OFF : PREF_BITS | PREF_ACCEL_OFF);
         ui.force=1; ok=0;
     }
-#if MELODEE_LOOK
     if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_GROUND) {     /* KNOB 2 right LIGHT, left DARK; OCT+ toggles */
         ux_ground = (uint8_t)(s > 0 ? 1 : s < 0 ? 0 : !ux_ground);
         palette_set(settings.palette);              /* (saved when the menu closes) */
@@ -1128,7 +998,6 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
         text_idle_put(bit, s > 0 ? 1 : s < 0 ? 0 : !TEXT_IDLE(bit));
         ui.force = 1; ok = 0;                          /* (ui_mono.c mo_text_s, screen.c scr_idle; saved with the favorites) */
     }
-#endif
     if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_TRACK_KNOB) {   /* KNOB 2 right RIGHT, left LEFT; OCT+ toggles */
         settings_knob_swap = (uint8_t)(s > 0 ? 0u : s < 0 ? 1u : !settings_knob_swap);
         ui.force = 1; ok = 0;                          /* (from the next turn: the menu itself uses KNOB 1 / 2) */

@@ -447,7 +447,7 @@ static int32_t list_accel(uint32_t role, int32_t s, uint32_t total, uint32_t *fa
 static void tracks_edit(uint32_t slot, int32_t steps)
 {
     track_t *t = &trk[(UI_BASE + slot) % NTRK];
-#if TESS_SCR_COUNT > 1 && MELODEE_LOOK
+#if TESS_SCR_COUNT > 1
     if (mix_inspect()) {                                /* (the inspector: the selected track's LEVEL, PAN, SEND 1, 2) */
         uint32_t i = MIX_ID[slot & 3u];
         if (slot == 3u && !song.g[G_FXMODE]) return;   /* (CHAIN: one send) */
@@ -1449,12 +1449,10 @@ static void edit_param(uint32_t slot, int32_t steps)
     }
     if (pg->graph == GR_FORM) {
         tessera_form_knob(slot, steps);
-#if MELODEE_LOOK
         if (slot == 2u && song.sel < TESSERA_TRACKS) {   /* Mono: CLEAR says it acted, or why not */
             ui_message(tessera.evolve[song.sel].form ? "CLEARED" : "FORM OFF");
             mo_flash(2u);
         }
-#endif
         ui.force = 1;
         return;
     }
@@ -1526,10 +1524,6 @@ static void edit_param(uint32_t slot, int32_t steps)
     if (!TESSERA_MIDI_ONLY && pg->graph == GR_USER) {     /* KNOB 1 the slot (Tessera MIDI: no USER, ui_slots.c) */
         if (slot == 0u)
             ui.uslot = (uint8_t)clamp((int32_t)ui.uslot + list_accel(EN_K1, steps, user_limit(), 0), 0, user_limit() - 1);
-        return;
-    }
-    if (!MELODEE_LOOK && pg->graph == GR_MOD && slot == 1u) { /* MOD: KNOB 2 the route; 1 its SRC, 3 DST, 4 AMT */
-        mod_ui_slot = (uint8_t)clamp((int32_t)mod_ui_slot + (steps > 0 ? 1 : -1), 0, 3);
         return;
     }
     d = page_desc(pg, slot, &vp);
@@ -2278,7 +2272,7 @@ static void page_knob(uint32_t k, int32_t s)
     if (mlearn_on && !pop.on)                          /* MIDI LEARN: this knob's parameter waits for a CC (ui_learn.c) */
         mlearn_take(k);
     if ((ui.home || pg->scope == SC_STEP || pg->scope == SC_TRK || ((pg->scope==SC_DRUM || pg->scope==SC_DRUMHIT) && pg->id[k]!=255) || page_desc(pg, k, &hv) ||
-        (pg->graph == GR_USER && k == 0u) || (!MELODEE_LOOK && pg->graph == GR_MOD && k == 1u)
+        (pg->graph == GR_USER && k == 0u)
         || pg->graph == GR_SONG || pg->graph == GR_PATGRID || pg->graph == GR_SCALE_PICKER || (scale_settings_page(pg) && k == 1u)
         || (pg->graph == GR_SLICES && k < 2u) || tess_knob(pg, k))   /* (not an empty column; Tessera's own pages'
                                                          * values invert as the rest do) */
@@ -3098,7 +3092,7 @@ static void ui_input(void)
                 oct_eat |= (uint8_t)bit;
                 break;
             }
-            if (MELODEE_LOOK && !ui.home && cur_page()->graph == GR_CORDS && cu_scope_bare() && !name_on() &&
+            if (!ui.home && cur_page()->graph == GR_CORDS && cu_scope_bare() && !name_on() &&
                 !new_on() && (b == B_OCTDN ? cu_pin : (fm1_in.buttons >> panel.btn[B_OCTDN]) & 1u)) {   /* MODS: OCT- held
                                                          * + OCT+ pins the scope, OCT- lets it go */
                 cu_pin = (uint8_t)(b == B_OCTUP && !cu_pin);   /* (no Back, no BI / UNI) */
@@ -3376,19 +3370,8 @@ static void ui_input(void)
 static void setup_title(void)
 {
     lcd_fill(0, 0, 240, 240, T_BG);
-#if MELODEE_LOOK
     draw_text_box(0, 8, 240, &AF_M, "CALIBRATION", T_TEXT, 1);
-#else
-    {   /* the title with its icon (the menu row's), centred together; M from y 8 as before */
-        const char *t = "HARDWARE CALIBRATION";
-        int32_t x = (240 - (16 + 6 + text_w(&AF_M, t))) / 2;
-        cv_begin(240, 24, T_BG);
-        cv_icon_on(x, 4, 16, ICON_X_DOCTOR, T_THEME, T_BG);
-        cv_text(x + 22, 3, &AF_M, t, T_TEXT);
-        cv_blit(0, 5);
-    }
-#endif
-    draw_text_box(0, 32, 240, &AF_S, LOOK("TEACH EACH BUTTON AND KNOB", "TEACH EACH CONTROL"), T_MID, 1);
+    draw_text_box(0, 32, 240, &AF_S, "TEACH EACH CONTROL", T_MID, 1);
     lcd_fill(16, 56, 208, 1, T_LINE);
 }
 static void setup_show(const char *what, const char *name)     /* "PRESS" / "TURN RIGHT", the control */

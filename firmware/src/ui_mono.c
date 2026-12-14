@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Theo Dainis (melodee-tess) */
-/* The Mono look (MELODEE_LOOK 1, a build of its own; tessera-notes/docs/design/MONO_UI.md): Monomachine and Squares &
+/* The Mono look (the firmware's one look; tessera-notes/docs/design/MONO_UI.md): Monomachine and Squares &
  * Circles' face. The screen as 120 x 120 cells of 2 x 2 pixels, one ink on the palette's background, a 5 x 7 font. Header 0..9 (the page,
  * the engine, the four tracks as dots), the four knobs as dials 11..49, the picture 51..108, the footer's line 109 and
  * page tabs 111..119 (a clear row between them). Step 1, the prototype: every knob page (draw_page's own branch) gets the header, the dials and the
@@ -3647,7 +3647,7 @@ static void mo_pic_phys(const track_t *t)
 {
     const int16_t *p = t->p;
     uint32_t md = (uint32_t)p[P_E0] % PM_COUNT, i;
-    int32_t v[3], hot = pv_hot();
+    int32_t v[3];
     char foot[16];
     phys_body(p, md, 0, v);
     foot[0] = 0;

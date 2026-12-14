@@ -14,37 +14,6 @@
 /* Matches voice.c: attack is linear, decay and release are exponential
  * (env += (target - env) * k each tick, ~99 % after the set time). Time
  * axis is the parameter value (the times themselves are exponential). */
-/* an ADSR of four values 0..127 between rows top and bot (Stage: the amp envelope while one of its knobs turns) */
-static void graph_adsr_v(int32_t va, int32_t vd, int32_t vs, int32_t vr, int32_t top, int32_t bot, uint16_t c)
-{
-    int32_t a = 4 + va * 50 / 127, d = 6 + vd * 50 / 127, r = 6 + vr * 60 / 127, sus = vs * 1000 / 127;   /* 0..1000 */
-    int32_t x0 = 12, x1 = x0 + a, x3 = 226 - r, i, px, py;
-    int32_t e = 32768;                                                  /* exp(-4.6 u), Q15 */
-#define EGY(lvl) (bot - (lvl) * (bot - top) / 1000)
-    cv_rect(PANEL_X0, bot + 2, PANEL_W, 1, T_RAISE);
-    cv_line_t(x0, bot, x1, top, c, 2);                                  /* attack: linear */
-    px = x1;
-    py = top;
-    for (i = 1; i <= d; i++) {                                          /* decay: exponential to SUS */
-        int32_t lvl;
-        e = (e * (32768 - 150733 / d)) >> 15;           /* k^d = exp(-4.6) */
-        lvl = sus + ((1000 - sus) * e >> 15);
-        cv_line_t(px, py, x1 + i, EGY(lvl), c, 2);
-        px = x1 + i;
-        py = EGY(lvl);
-    }
-    cv_line_t(px, py, x3, EGY(sus), c, 2);                               /* sustain */
-    px = x3;
-    py = EGY(sus);
-    e = 32768;
-    for (i = 1; i <= r; i++) {                                          /* release: exponential to 0 */
-        e = (e * (32768 - 150733 / r)) >> 15;
-        cv_line_t(px, py, x3 + i, EGY(sus * e >> 15), c, 2);
-        px = x3 + i;
-        py = EGY(sus * e >> 15);
-    }
-#undef EGY
-}
 
 /* a generator track's GEN with OCT- held, engine m's (the key grammar, M3): KNOB 1 RANDOM (page_random.c), KNOB 2-4
  * the engine's layer, its settings 1-3 (a fourth: the GEN sheet, ui_popup.c); ui_input.c gen_dn_knob routes the knobs,
@@ -276,54 +245,6 @@ static void quad_link_text(uint32_t m, char *b)
         if ((m >> i) & 1u) b[n++] = (char)('1' + i);
     b[n] = 0;
 }
-
-/* FM6: a DX7 envelope, four rates (a segment's width: slower is wider) and four levels, held at L3 while the key is
- * down, then R4 to L4; it starts at L4 (as the DX7's). r, l: 0..99 each. pitch: a pitch envelope (50 = the note's
- * own pitch, a line there). The column just turned in ACCENT */
-static void graph_dxenv(const uint8_t *r, const uint8_t *l, int pitch, uint16_t c)
-{
-    const page_t *pg = cur_page();
-    int32_t x = PANEL_X0, i, top = 6, bot = 88, y0, y1, hot = ui.hot_t ? (int32_t)(ui.hot_col & 3u) : -1;
-#define FMY(v) (bot - (v) * (bot - top) / 99)
-    cv_rect(PANEL_X0, bot + 2, PANEL_W, 1, T_RAISE);
-    if (pitch)
-        cv_rect(PANEL_X0, FMY(50), PANEL_W, 1, T_RAISE);   /* the note's own pitch */
-    y0 = FMY(l[3]);
-    for (i = 0; i < 4; i++) {
-        int32_t w = 8 + (99 - r[i]) * 38 / 99, xe;
-        uint16_t sc = i == hot ? T_ACCENT : c;
-        if (i == 3) {                                    /* held at L3, then the release */
-            cv_line_t(x, y0, x + 30, y0, c, 2);
-            x += 30;
-        }
-        xe = x + w;
-        y1 = FMY(l[i]);
-        cv_line_t(x, y0, xe, y1, (pg->id[0] == FP_L1 || pg->id[0] == FP_PL1) && i == hot ? T_ACCENT : sc, 2);
-        x = xe;
-        y0 = y1;
-    }
-    cv_line_t(x, y0, PANEL_X0 + PANEL_W, y0, T_DIM, 2);
-#undef FMY
-}
-
-static void graph_lfo(const track_t *t, uint16_t c)
-{
-    int32_t x, uni = t->p[P_LPOL] != 0, z = uni ? 88 : 50, py = z;   /* the zero line: POL UNI (LFO 2) draws 0..+1 over it */
-    uint32_t ph = LFO_PH0(t);
-    cv_rect(PANEL_X0, z, PANEL_W, 1, T_RAISE);
-    for (x = 0; x < PANEL_W; x++) {                  /* two cycles (lfo_wave only reads the track) */
-        int32_t w = lfo_wave((track_t *)t, ph + (uint32_t)x * (0xFFFFFFFFu / (PANEL_W / 2u))), y;
-        if (t->p[P_LWAVE] == 4)
-            w = (int32_t)((x / 20 * 2654435761u) >> 16) - 32768;
-        y = uni ? z - (w + 32768) * 38 / 32768 : 50 - w * 38 / 32768;
-        if (x)
-            cv_line_t(PANEL_X0 + x - 1, py, PANEL_X0 + x, y, c, 2);
-        py = y;
-    }
-}
-
-/* step bar x of step i of a 16-step row: 4 groups, as the footer (9 px bars, 13 px apart, 4 px between groups) */
-static int32_t bar_x(uint32_t i) { return 13 + (int32_t)(i % 16u) * 13 + (int32_t)(i % 16u / 4u) * 4; }
 
 /* PATTERN page: the 64 steps as 4 rows of 16 bars (an accent: the accent colour, a tie: a lower bar,
  * empty: a stub), the cursor and the playhead under them */
@@ -623,7 +544,7 @@ void graph_tessera_viz(uint32_t tr, int is_panel) {
          * Under them the four notes, a bar each at its pitch, the one playing lit */
         const gen_poly_t *p = tessera_poly(tr);
         uint32_t n = 7u * (p->span >= 1u && p->span <= 3u ? p->span : 1u), now = (p->tick + GEN_POLY_WRAP - 1u) % GEN_POLY_WRAP, base = now - now % 16u;
-        int32_t top = is_panel ? 6 : y_base, lane = is_panel ? LOOK(13, 15) : 5, x0 = is_panel ? 46 : 40, cw = is_panel ? 11 : 12;
+        int32_t top = is_panel ? 6 : y_base, lane = is_panel ? 15 : 5, x0 = is_panel ? 46 : 40, cw = is_panel ? 11 : 12;
         int32_t ny = top + 4 * lane + (is_panel ? 6 : 2), nh = is_panel ? 112 - ny - 6 : 8;
         for (uint32_t r = 0; r < 4u; r++) {
             uint32_t d = p->div[r];
@@ -631,7 +552,7 @@ void graph_tessera_viz(uint32_t tr, int is_panel) {
             if (is_panel) {
                 char lb[4] = "OFF";
                 if (d) lb[0] = '/', fmt_int(lb + 1, d);
-                cv_text(LOOK(12, 4), ly - 1, &AF_S, lb, r == (p->sel & 3u) ? T_TEXT : d ? c : T_MID);
+                cv_text(4, ly - 1, &AF_S, lb, r == (p->sel & 3u) ? T_TEXT : d ? c : T_MID);
             }
             for (uint32_t i = 0; i < 16u; i++) {
                 int32_t sx = x0 + (int32_t)i * cw + (int32_t)(i / 4u) * 2;
@@ -888,13 +809,11 @@ void graph_tessera_viz(uint32_t tr, int is_panel) {
                     qs += 2;
                     if (is_panel && text_w(&AF_S, qs) <= cw - 6) qf = &AF_S;
                 }
-#if MELODEE_LOOK
                 if (text_w(qf, qs) > cw - 4 && qs[0] == 'm' && qs[1] == '7' && qs[2] == 'b' && qs[3] == '5')
                     qs[2] = 0, qs[0] = (char)0xF8;      /* (the 5 x 7 face's cells hold two letters: "m7b5" as its symbol) */
                 if (text_w(qf, qs) > cw - 4) qs[(cw - 4) / text_w(qf, "M")] = 0;
-#endif
                 cv_text_c(x + cw / 2 - 1, y, is_panel ? &AF_S : &AF_X, r, tc, tb);
-                cv_text_c(x + cw / 2 - 1, y + (is_panel ? LOOK(14, 16) : LOOK(10, 15)), qf, qs, tc, tb);
+                cv_text_c(x + cw / 2 - 1, y + (is_panel ? 16 : 15), qf, qs, tc, tb);
             }
             if (on && song.playing && g->n) {
                 uint32_t in = (g->n - 1u) % len + 1u;
@@ -947,11 +866,11 @@ void graph_tessera_viz(uint32_t tr, int is_panel) {
             if (is_panel) {
                 char lb[3] = {'T', (char)('1' + r), 0};
                 uint16_t tc = r == tr ? T_TEXT : on ? c : dim;
-                cv_text(LOOK(10, 3), ly + (lane - 14) / 2, &AF_S, lb, tc);
-                cv_text(LOOK(30, 27), ly + (lane - 14) / 2, &AF_S, QD[q->dir % GEN_QD_COUNT], on ? tc : dim);
+                cv_text(3, ly + (lane - 14) / 2, &AF_S, lb, tc);
+                cv_text(27, ly + (lane - 14) / 2, &AF_S, QD[q->dir % GEN_QD_COUNT], on ? tc : dim);
                 cv_text(x0 + 4 * (cw + gap) + 2, ly + (lane - 14) / 2, &AF_S, QR[q->range % GEN_QR_COUNT], on ? tc : dim);
                 for (uint32_t k = 0; k < TESSERA_TRACKS; k++) {   /* (its LINKs: a dot a track, none for its own) */
-                    int32_t dx = LOOK(208, 225) + (int32_t)k * LOOK(5, 4), dy = ly + lane / 2 - 1;
+                    int32_t dx = 225 + (int32_t)k * 4, dy = ly + lane / 2 - 1;
                     if (k == r) continue;
                     cv_rect(dx, dy, 3, 3, on && ((q->link >> k) & 1u) ? T_ACCENT : dim);
                 }
@@ -978,514 +897,12 @@ void graph_tessera_viz(uint32_t tr, int is_panel) {
     }
 }
 
-/* FORM page: one cell per section of the form (tall = A, medium = B, short = C); the playing one is lit
- * and a line under it fills with the bars elapsed */
-static void graph_form(const track_t *t, uint16_t c)
-{
-    uint32_t tr = trk_index(t), pos = 0, bar = 0, of = 0, i, len, w;
-    uint8_t seq[4];
-    int flash = 0;
-    len = tessera_form_get(tr, seq, &pos);
-    tessera_phrase(tr, &bar, &of, &flash);
-    if (!len) {
-        cv_rect(13, 30, 200, 2, T_RAISE);
-        return;
-    }
-    w = (200u - 4u * (len - 1u)) / len;
-    for (i = 0; i < len; i++) {
-        int32_t x = 13 + (int32_t)(i * (w + 4u)), hh = 18 - 6 * (int32_t)seq[i];
-        uint16_t col = i == pos ? (flash ? T_TEXT : c) : T_RAISE;
-        cv_rrect(x, 36 - hh, (int32_t)w, hh, 1, col, T_SURF);
-        cv_rect(x, 39, (int32_t)w, 1, T_RAISE);
-        if (i == pos && of)
-            cv_rect(x, 39, (int32_t)(w * (bar + 1u) / of), 2, c);
-    }
-}
-
 /* EVOLVE page: phrase progress strip, one cell per bar until the next mutation; all cells flash on a mutation */
-/* a STEP track's EVOLVE page, under the bars to the next round: its steps as a small roll, the phrase across the
- * panel. A step playing as written: a bar at its pitch; a change: the step as written hollow, what plays now solid in
- * the accent colour (a ratchet split into its hits, a passing note or a ghost in a rest, a dropped note only the
- * hollow one); a drum hit in the middle row. Under it, what HOW does now (SERIAL: the transform's name) and how far the
- * steps are from home: the share playing a change */
-static void graph_step_evolve(const track_t *t, uint32_t tr, uint16_t c)
-{
-    static const char *const SER[5] = {"", "BACKWARDS", "UPSIDE DOWN", "ROTATE ", "HALF SPEED"};
-    const step_t *st = t->step;
-    uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), i, k, arg = 0, ser = tessera_step_serial(tr, &arg), n = 0;
-    int32_t lo = 127, hi = 0, cw = PANEL_W / (int32_t)len, bw = cw > 3 ? cw - 2 : cw > 1 ? cw - 1 : 1;
-    char lab[16];
-    step_t v;
-    for (i = 0; i < len; i++) {                          /* (the pitch range: as written and as played) */
-        for (k = 0; k < 2u; k++) {
-            const step_t *s = k ? (tessera_step_now(tr, i, &v) ? &v : 0) : &st[i];
-            if (s && s->time == ST_NOTE && s->n) {
-                if (s->note[0] < lo) lo = s->note[0];
-                if (s->note[0] > hi) hi = s->note[0];
-            }
-        }
-    }
-    if (lo > hi) lo = hi = 60;
-    for (i = 0; i < len; i++) {
-        int32_t x = PANEL_X0 + (int32_t)i * cw + (cw - bw) / 2, ch = tessera_step_now(tr, i, &v), y, r;
-        const step_t *s = &st[i];
-        n += (uint32_t)ch;
-        for (k = 0; k < 2u; k++) {                       /* (as written, then the change over it) */
-            const step_t *p = k ? &v : s;
-            if (k && !ch) break;
-            if (p->time != ST_NOTE || (!p->n && !p->hit)) {
-                if (!k && !ch) cv_rect(x, 66, bw, 2, T_RAISE);
-                continue;
-            }
-            y = !p->n ? 36 : hi == lo ? 36 : 60 - (p->note[0] - lo) * 48 / (hi - lo);
-            if (!k) {
-                if (ch) cv_frame(x, y, bw, 5, T_MID);
-                else cv_rect(x, y, bw, 5, T_TEXT);
-                continue;
-            }
-            r = p->time == ST_NOTE ? (int32_t)step_ratch(p) : 1;
-            if (r > 1 && bw >= 2 * r - 1) {               /* (a ratchet: its hits) */
-                int32_t hw = (bw - (r - 1)) / r;
-                for (int32_t h = 0; h < r; h++) cv_rect(x + h * (hw + 1), y, hw, 5, c);
-            } else {
-                cv_rect(x, y, bw, 5, c);
-            }
-        }
-        if (song.playing && i == t->seq_idx) cv_rect(x, 70, bw, 2, c);
-    }
-    if (ser) {
-        str_cpy(lab, SER[ser % 5u], sizeof lab);
-        if (ser == TESS_SV_SER_ROT) fmt_int(lab + 7, arg);
-    } else {
-        str_cpy(lab, pid_desc(PID_TESS(TX_SV_HOW), tr)->names[tessera.sv_how[tr] % TESS_SV_HOWS], sizeof lab);
-    }
-    cv_text(13, 80, &AF_S, lab, n ? T_TEXT : T_MID);
-    cv_text_r(170, 81, &AF_X, "HOME", T_MID, T_SURF);    /* (the meter: empty at home) */
-    cv_frame(176, 82, 50, 8, T_LINE);
-    if (n) cv_rect(177, 83, (int32_t)(n * 48u / len) ? (int32_t)(n * 48u / len) : 1, 6, c);
-}
-
-static void graph_evolve(const track_t *t, uint16_t c)
-{
-    uint32_t tr = trk_index(t), bar = 0, of = 0, n, i, w;
-    int flash = 0, step = tessera_step_on(tr);
-    tessera_phrase(tr, &bar, &of, &flash);
-    n = of ? of : 1u;
-    w = (200u - 2u * (n - 1u)) / n;
-    for (i = 0; i < n; i++) {
-        int32_t x = 13 + (int32_t)(i * (w + 2u));
-        uint16_t col = T_RAISE;
-        if (of) {
-            if (flash) col = c;
-            else if (i < bar) col = T_TEXT;
-            else if (i == bar && song.playing) col = c;
-        }
-        cv_rrect(x, step ? -4 : 20, (int32_t)w, step ? 6 : of ? 16 : 4, 1, col, T_SURF);
-    }
-    if (step) graph_step_evolve(t, tr, c);
-}
-
-/* TWEAK page: one small picture under each card. SHIFT: the note moved off its written pitch (the dashed line);
- * DROP: 8 hits, the share it drops hollow; HUMAN: 5 notes' gates and loudness, uneven as it rises; FOLLOW: the
- * four tracks, the one followed filled in its colour, this one dashed. At their off positions: level, full, even, none lit */
-static void graph_tweak(const track_t *t, uint16_t c)
-{
-    static const uint8_t DROP_ORDER[8] = {3, 6, 0, 5, 2, 7, 1, 4};   /* which hits go first as DROP rises */
-    static const int8_t HUM_LEN[5] = {-2, 5, -5, 1, 4}, HUM_VEL[5] = {3, -4, 1, -2, 5};   /* fixed jitter shapes */
-    uint32_t tr = trk_index(t), i;
-    const tessera_evolve_t *ev = &tessera.evolve[tr < TESSERA_TRACKS ? tr : 0u];
-    int32_t x, y, sh = ev->shift, nd = ((int32_t)ev->drop * 8 + 50) / 100, hu = ev->human;
-    /* SHIFT: +-24 over +-40 px around the middle */
-    x = CARD_X(0u);
-    for (i = 0; i < 9u; i++)
-        cv_rect(x + 6 + (int32_t)i * 5, 61, 3, 1, T_MID);
-    y = 61 - sh * 40 / 24;
-    if (sh) cv_rect(x + 26, y < 61 ? y + 3 : 62, 2, y < 61 ? 61 - y - 3 : y - 62, T_LINE);
-    cv_rrect(x + 10, y - 2, 34, 5, 2, sh ? c : T_DIM, T_SURF);
-    /* DROP: two rows of four */
-    x = CARD_X(1u);
-    for (i = 0; i < 8u; i++) {
-        int32_t hx = x + 5 + (int32_t)(i % 4u) * 12, hy = 44 + (int32_t)(i / 4u) * 22, gone = 0, k;
-        for (k = 0; k < nd; k++)
-            if (DROP_ORDER[k] == i) gone = 1;
-        if (gone) cv_frame(hx, hy, 9, 14, T_LINE);
-        else cv_rrect(hx, hy, 9, 14, 2, c, T_SURF);
-    }
-    /* HUMAN: gates shortened by up to HUMAN / 2 %, loudness +-HUMAN / 5 as the bar's thickness */
-    x = CARD_X(2u);
-    for (i = 0; i < 5u; i++) {
-        int32_t w = 44 - 44 * (HUM_LEN[i] + 5) * hu / 1000, h = 5 + HUM_VEL[i] * hu / 100;
-        cv_rrect(x + 5, 36 + (int32_t)i * 12 + (8 - h) / 2, w, h, 1, hu ? c : T_DIM, T_SURF);
-    }
-    /* FOLLOW: the tracks as numbered cells */
-    x = CARD_X(3u);
-    for (i = 0; i < TESSERA_TRACKS; i++) {
-        int32_t cx = x + 4 + (int32_t)(i % 2u) * 25, cy = 40 + (int32_t)(i / 2u) * 25;
-        char n[2] = {(char)('1' + i), 0};
-        if (ev->follow == i + 1u) {                     /* (the track followed: in its own colour) */
-            cv_rrect(cx, cy, 21, 21, 3, T_TRK(i), T_SURF);
-            cv_text_c(cx + 11, cy + 4, &AF_S, n, T_BG, T_TRK(i));
-        } else {
-            if (i == tr) cv_dashed(cx, cy, 21, 21, 3, ev->follow ? T_TEXT : T_MID);
-            else cv_rrect(cx, cy, 21, 21, 3, T_RAISE, T_SURF);
-            cv_text_c(cx + 11, cy + 4, &AF_S, n, i == tr ? T_TEXT : T_MID, i == tr ? T_SURF : T_RAISE);
-        }
-    }
-}
-
-/* TWEAK 2 page. BRANCH: a stem forking in two, the branch to TO as thick as its chance (COIN: both branches shaded by
- * their share);
- * TO: the four tracks as numbered cells (as FOLLOW), the one hits go to filled, this one dashed; LOGIC: 8 steps of
- * this track (top), of WITH's (middle) and what plays (bottom); COND: 8 bars, those a hit may play in filled */
-static void graph_tweak2(const track_t *t, uint16_t c)
-{
-    static const uint8_t ME = 0xD6u, OTHER = 0x4Du;         /* 8 steps' hits, step 1 the low bit */
-    uint32_t tr = trk_index(t), i, res = ME;
-    const tessera_evolve_t *ev = &tessera.evolve[tr < TESSERA_TRACKS ? tr : 0u];
-    int on = ev->br_to && ev->br_to != tr + 1u, lg = ev->logic && ev->lg_with && ev->lg_with != tr + 1u;
-    int32_t x, w;
-    /* BRANCH: the stem from the bottom, this track's branch up left, TO's up right. COIN: each branch as strong in
-     * colour and as thick as its share of the hits (BRANCH % to TO's, the rest to this one's) */
-    x = CARD_X(0u);
-    cv_rect(x + 24, 62, 3, 18, T_MID);
-    w = on ? 1 + (int32_t)ev->branch * 4 / 100 : 0;
-    if (on && ev->br_mode == TESS_BR_COIN) {
-        int32_t p = ev->branch > 100u ? 100 : (int32_t)ev->branch;
-        cv_line_t(x + 25, 62, x + 8, 40, ux_mix(T_LINE, c, 100 - p), 1 + (100 - p) * 4 / 100);
-        cv_line_t(x + 25, 62, x + 42, 40, ux_mix(T_LINE, c, p), w);
-        cv_rrect(x + 3, 34, 10, 10, 3, ux_mix(T_RAISE, c, 100 - p), T_SURF);
-        cv_rrect(x + 38, 34, 10, 10, 3, ux_mix(T_RAISE, c, p), T_SURF);
-    } else {
-        cv_line_t(x + 25, 62, x + 8, 40, T_MID, 2);
-        if (on && w) cv_line_t(x + 25, 62, x + 42, 40, c, w);
-        else cv_line(x + 25, 62, x + 42, 40, T_LINE);
-        cv_rrect(x + 3, 34, 10, 10, 3, T_RAISE, T_SURF);
-        cv_rrect(x + 38, 34, 10, 10, 3, on && ev->branch ? c : T_RAISE, T_SURF);
-    }
-    /* TO: the tracks as numbered cells */
-    x = CARD_X(1u);
-    for (i = 0; i < TESSERA_TRACKS; i++) {
-        int32_t cx = x + 4 + (int32_t)(i % 2u) * 25, cy = 40 + (int32_t)(i / 2u) * 25;
-        char n[2] = {(char)('1' + i), 0};
-        if (on && ev->br_to == i + 1u) {               /* (as FOLLOW: in the track's colour) */
-            cv_rrect(cx, cy, 21, 21, 3, T_TRK(i), T_SURF);
-            cv_text_c(cx + 11, cy + 4, &AF_S, n, T_BG, T_TRK(i));
-        } else {
-            if (i == tr) cv_dashed(cx, cy, 21, 21, 3, on ? T_TEXT : T_MID);
-            else cv_rrect(cx, cy, 21, 21, 3, T_RAISE, T_SURF);
-            cv_text_c(cx + 11, cy + 4, &AF_S, n, i == tr ? T_TEXT : T_MID, i == tr ? T_SURF : T_RAISE);
-        }
-    }
-    /* LOGIC: three rows of 8 steps */
-    if (lg) res = ev->logic == TESS_LG_AND ? ME & OTHER : ev->logic == TESS_LG_OR ? ME | OTHER :
-                  ev->logic == TESS_LG_XOR ? ME ^ OTHER : ME & ~OTHER & 0xFFu;
-    x = CARD_X(2u);
-    for (i = 0; i < 8u; i++) {
-        int32_t hx = x + 3 + (int32_t)i * 6;
-        if ((ME >> i) & 1u) cv_rect(hx, 36, 5, 8, T_MID);
-        else cv_rect(hx, 42, 5, 2, T_RAISE);
-        if ((OTHER >> i) & 1u) cv_rect(hx, 50, 5, 8, lg ? T_MID : T_DIM);
-        else cv_rect(hx, 56, 5, 2, T_RAISE);
-        if ((res >> i) & 1u) cv_rrect(hx, 66, 5, 12, 1, lg ? c : T_DIM, T_SURF);
-        else cv_rect(hx, 76, 5, 2, T_RAISE);
-    }
-    /* COND: 8 bars in two rows of four */
-    x = CARD_X(3u);
-    for (i = 0; i < 8u; i++) {
-        static const uint8_t PLAYS[TESS_COND_COUNT] = {0xFF, 0x55, 0xAA, 0x11, 0x22, 0x44, 0x88, 0x01, 0x80, 0x01, 0xFE};
-        int32_t hx = x + 5 + (int32_t)(i % 4u) * 12, hy = 40 + (int32_t)(i / 4u) * 22;
-        if ((PLAYS[ev->cond % TESS_COND_COUNT] >> i) & 1u) cv_rrect(hx, hy, 9, 14, 2, ev->cond ? c : T_DIM, T_SURF);
-        else cv_frame(hx, hy, 9, 14, T_LINE);
-    }
-}
 
 /* ORGANIC page (LFO family): the track's TIDE, its three circuits as dots on their lines (TIDE 1, 2, 3 from the top,
  * slowest first: organic_out 0, 2, 1; -1 left, +1 right), and its SWARM, eight bars up or down from the middle, slowest left. Live: graph_sig
  * redraws it as they move */
-static void mx_graph(uint16_t c);                       /* MATRIX (ui_matrix.c) */
 static uint32_t mx_sig(void);
-static void graph_organic(const track_t *t, uint16_t c)
-{
-    static const char *const NAME[3] = {"T1", "T2", "T3"};
-    static const uint8_t OUT[3] = {0, 2, 1};            /* (TIDE 2 is organic.c's third circuit, the 3 minute one) */
-    uint32_t tr = trk_index(t) % TESSERA_TRACKS, i;
-    for (i = 0; i < 3u; i++) {
-        int32_t y = 22 + (int32_t)i * 28, v = organic_out(tr, OUT[i]);
-        cv_text(PANEL_X0, y - 5, &AF_X, NAME[i], T_MID);
-        cv_rect(PANEL_X0 + 26, y, 84, 1, T_RAISE);
-        cv_rect(PANEL_X0 + 67, y - 4, 1, 9, T_RAISE);
-        cv_ball(PANEL_X0 + 67 + v * 38 / 32767, y, 7, c);
-    }
-    cv_rect(PANEL_X0 + 120, 50, 100, 1, T_RAISE);
-    for (i = 0; i < 8u; i++) {
-        int32_t x = PANEL_X0 + 122 + (int32_t)i * 12, h = organic_out(tr, 3u + i) * 38 / 32767;
-        if (h > 0) cv_rect(x, 50 - h, 9, h, c);
-        else if (h < 0) cv_rect(x, 51, 9, -h, c);
-    }
-}
-
-/* LENGTH page (NOTE LENGTH, note_len.c): a bar of the track's steps at its DIV (the grid along the bottom), an example
- * rhythm's hits on it (ticks), and above them the notes those hits play, as long as the mode makes them: STEP the
- * step's GATE, FIXED LEN (at most KEYS at once, one row each: a hit past KEYS cuts the one nearest its end, the same as
- * note_len.c), HIT up to the next hit. A note running past the bar is cut at its edge, open there. Grids: STEP */
-static void graph_notelen(const track_t *t, uint16_t c)
-{
-    static const uint8_t HITS[6] = {0, 3, 6, 8, 11, 14};   /* an example rhythm, in 16ths of the bar */
-    static const uint8_t LEN32[6] = {1, 2, 4, 8, 16, 32};  /* 1/32 .. 1/1 in 32nds of the bar */
-    uint32_t tr = trk_index(t) % TESSERA_TRACKS, m = tessera.nl_mode[tr], keys = tessera.nl_keys[tr], i, k;
-    int32_t x0 = PANEL_X0 + 6, w = PANEL_W - 12, bar = w, steps, sw, gate, start[6], end[6], row[6];
-    int32_t on_end[NL_KEYS];
-    uint32_t div = seq_div_samples((uint32_t)t->p[P_SDIV]), barlen = 4u * seq_beat_samples();
-    if (tessera.mode[tr] == TESS_ENG_GRIDS || m >= NL_COUNT) m = NL_STEP;
-    if (m != NL_FIXED) keys = 1u;
-    if (keys < 1u || keys > NL_KEYS) keys = NL_KEYS;
-    steps = div ? (int32_t)((barlen + div / 2u) / div) : 16;
-    steps = steps < 1 ? 1 : steps > 32 ? 32 : steps;
-    sw = bar / steps;
-    gate = sw * (t->p[P_SGATE] ? t->p[P_SGATE] : 64) / 128;
-    /* the grid: a tick a step, every 4th taller */
-    cv_rect(x0, 92, bar, 1, T_RAISE);
-    for (i = 0; i < (uint32_t)steps; i++)
-        cv_rect(x0 + (int32_t)i * sw, i % 4u ? 89 : 86, 1, i % 4u ? 3 : 6, T_RAISE);
-    /* the hits on the step they fall on, and their notes */
-    for (k = 0; k < NL_KEYS; k++) on_end[k] = -1;
-    for (i = 0; i < 6u; i++) {
-        int32_t s = (int32_t)HITS[i] * steps / 16;
-        start[i] = x0 + s * sw;
-        if (m == NL_FIXED) end[i] = start[i] + bar * LEN32[tessera.nl_len[tr] % 6u] / 32;
-        else if (m == NL_HIT) end[i] = i + 1u < 6u ? x0 + (int32_t)HITS[i + 1u] * steps / 16 * sw : x0 + bar;
-        else end[i] = start[i] + (gate > 2 ? gate : 2);
-        row[i] = 0;
-    }
-    for (i = 0; i < 6u; i++) {                          /* (rows: KEYS at most; full: the one ending first is cut) */
-        int32_t r = -1, first = -1;
-        for (k = 0; k < keys; k++) {
-            if (on_end[k] >= 0 && end[on_end[k]] > start[i] && start[on_end[k]] < start[i]) {
-                if (first < 0 || end[on_end[k]] < end[on_end[first]]) first = (int32_t)k;
-            } else if (r < 0) r = (int32_t)k;
-        }
-        if (r < 0) {                                    /* all held: the one nearest its end stops here */
-            end[on_end[first]] = start[i];
-            r = first;
-        }
-        row[i] = r;
-        on_end[r] = (int32_t)i;
-    }
-    for (i = 0; i < 6u; i++) {
-        int32_t y = 22 + row[i] * 15, e = end[i] > x0 + bar ? x0 + bar : end[i], ww = e - start[i] - 1;
-        cv_rect(start[i], 80, 2, 6, T_TEXT);            /* the hit */
-        if (ww < 2) ww = 2;
-        cv_rrect(start[i], y, ww, 11, 2, c, T_SURF);
-        if (end[i] > x0 + bar) cv_rect(x0 + bar - 1, y, 1, 11, T_SURF);   /* (it rings on past the bar) */
-    }
-}
-
-/* TIMING page (SUB, seq_sub.c): a bar of 8 steps, an example rhythm's hits on them; each hit's step split into RATCH's
- * hits, each its share of the GATE. CHANCE below 100: the steps that would not ratchet this time, a hit each, dimmer
- * hits marking the ones skipped (the picture's choice is fixed, not the track's toss). HUMAN: each hit late by its
- * example share of it, the step a 16th at 120 BPM (125 ms), the lines left where they are */
-static void graph_timing(const track_t *t, uint16_t c)
-{
-    static const uint8_t HITS[8] = {1, 0, 1, 1, 0, 1, 0, 1};   /* an example rhythm */
-    static const uint8_t SKIP[8] = {0, 0, 37, 74, 0, 11, 0, 90};   /* the % at which each step stops ratcheting */
-    static const uint8_t LATE[8] = {40, 0, 100, 10, 0, 70, 0, 25};   /* each hit's example share of HUMAN, % */
-    uint32_t tr = trk_index(t) % TESSERA_TRACKS, hits = (tessera.sub_ratch[tr] & 7u) + 1u, ch = tessera.sub_chance[tr], i, k;
-    uint32_t sh = tessera.sub_shape[tr] % SUB_SHAPES;
-    if (tessera.mode[tr] == TESS_ENG_OFF) { hits = 4u; ch = 100u; }   /* (a STEP track: x4 shows the SHAPE) */
-    int32_t x0 = PANEL_X0 + 6, w = PANEL_W - 12, sw = w / 8, g = t->p[P_SGATE] ? t->p[P_SGATE] : 64;
-    cv_rect(x0, 92, w, 1, T_RAISE);
-    for (i = 0; i < 8u; i++) {
-        int32_t x = x0 + (int32_t)i * sw, late = sw * (int32_t)tessera.sub_human[tr] * LATE[i] / 12500;
-        cv_rect(x, i % 4u ? 89 : 86, 1, i % 4u ? 3 : 6, T_RAISE);
-        if (!HITS[i]) continue;
-        x += late < sw / 4 ? late : sw / 4;             /* (HUMAN: a quarter of the step at most) */
-        uint32_t n = hits > 1u && SKIP[i] < ch ? hits : 1u;
-        int32_t part = sw / (int32_t)n, len = part * g / 128;   /* (part, len: EVEN's; SHAPE moves the hits) */
-        if (len < 2) len = 2;
-        for (k = 0; k < n; k++) {
-            int32_t dy = n > 4u ? 4 : 8, y = 30 + (int32_t)k * dy / 2;   /* (x5..x8: the steps between hits halved) */
-            int32_t hx = x + (int32_t)seq_sub_at((uint32_t)sw, k, n, sh);
-            int32_t room = (int32_t)seq_sub_at((uint32_t)sw, k + 1u, n, sh) - (int32_t)seq_sub_at((uint32_t)sw, k, n, sh);
-            int32_t l = len < room ? len : room;
-            cv_rect(hx, 80, 2, 6, T_TEXT);              /* the hit */
-            cv_rrect(hx, y, l - 1 > 2 ? l - 1 : 2, 40 - (int32_t)k * dy, 2, c, T_SURF);
-        }
-        if (n == 1u && hits > 1u)                       /* (CHANCE: this step plays once, its repeats marked) */
-            for (k = 1; k < hits; k++)
-                cv_rect(x + (int32_t)k * (sw / (int32_t)hits), 80, 2, 6, T_RAISE);
-    }
-}
-
-/* ENERGY page (energy.c), the project's: a turn of the tide, full above the line, sparse below, as far as ARC swings
- * it, and where it is now (a dot); a rest, the time left on a bar along the top. Live: graph_sig redraws it as it moves */
-static void graph_energy(uint16_t c)
-{
-    int32_t x0 = PANEL_X0 + 6, w = PANEL_W - 12, i, a = tessera.en_arc, at, lv = tessera.en_level * 32767 / 100;
-    cv_rect(x0, 50, w, 1, T_RAISE);
-    cv_rect(x0, 46, 1, 9, T_RAISE);
-    for (i = 0; i < w; i += 2) {                     /* (round LEVEL) */
-        int32_t e = en_sin((uint32_t)i, (uint32_t)w) * a / 100 + lv;
-        int32_t y = 50 - (e < -32767 ? -32767 : e > 32767 ? 32767 : e) * 36 / 32767;
-        cv_rect(x0 + i, y, 2, 2, a || lv ? T_MID : T_RAISE);
-    }
-    at = (int32_t)en_frac(energy.ph, energy.per, (uint32_t)w);
-    if ((a || lv) && song.playing)
-        cv_ball(x0 + at, 50 - energy_now() * 36 / 32767, 7, c);
-    if (song.playing && energy_resting()) {
-        int32_t len = (int32_t)(energy.rest_left / EN_BPS) * w / 18;
-        cv_rrect(x0, 6, len < 4 ? 4 : len > w ? w : len, 6, 3, c, T_SURF);
-    }
-}
-
-/* CHAIN page (form_chain.c), the project's FORM: its places as blocks as long as their REPEATs (A tallest), the place
- * playing filled, its phrases gone along the foot; OFF a line. Under it the tracks that follow (their numbers) */
-static void graph_chain(uint16_t c)
-{
-    uint8_t seq[4];
-    uint32_t pos = 0, left = 0, n = tessera_chain_get(seq, &pos, &left), i, tot = 0;
-    int32_t x = PANEL_X0 + 6, w = PANEL_W - 12, gap = 4;
-    if (!n) {
-        cv_rect(x, 36, w, 2, T_RAISE);
-        return;
-    }
-    for (i = 0; i < n; i++) tot += tessera.fc_rep[i] ? tessera.fc_rep[i] : 1u;
-    for (i = 0; i < n; i++) {
-        uint32_t r = tessera.fc_rep[i] ? tessera.fc_rep[i] : 1u;
-        int32_t bw = (w - gap * ((int32_t)n - 1)) * (int32_t)r / (int32_t)tot, hh = 26 - 7 * (int32_t)seq[i];
-        char l[2] = {(char)('A' + seq[i] % 3u), 0};
-        uint16_t col = i == pos && song.playing ? c : T_RAISE;
-        cv_rrect(x, 40 - hh, bw, hh, 1, col, T_SURF);
-        cv_text_c(x + bw / 2, 40 - hh + 2, &AF_X, l, i == pos && song.playing ? T_BG : T_TEXT, col);
-        if (i == pos && song.playing && r)
-            cv_rect(x, 43, bw * (int32_t)(r - left) / (int32_t)r, 2, c);
-        x += bw + gap;
-    }
-    for (i = 0; i < TESSERA_TRACKS; i++) {
-        char t[3] = {'T', (char)('1' + i), 0};
-        if (fc_follows(i)) cv_text_c(PANEL_X0 + 18 + (int32_t)i * 30, 52, &AF_X, t, T_TRK(i), T_SURF);
-    }
-}
-
-/* PIECE (planner.c): the SHAPE over the piece, sparse at the foot, full at the top (USER: its eight points, OCT- held
- * the one picked ringed); playing, the play head and the time left; FREE: the curve dim and "FREE" */
-static void graph_piece(uint16_t c)
-{
-    int32_t x0 = PANEL_X0 + 8, w = PANEL_W - 16, top = 6, h = 40, i, py = 0;
-    uint32_t at = 0, left = 0, on = (uint32_t)tessera_piece_get(&at, &left), set = tessera.pl_length != 0u;
-    int lay = piece_layer();
-    char b[24];
-    cv_rect(x0, top + h, w, 1, T_RAISE);
-    for (i = 0; i <= w; i += 2) {
-        int32_t y = top + h - tessera_piece_shape((uint32_t)i * 65536u / (uint32_t)w) * h / 32767;
-        if (i) cv_rect(x0 + i - 2, y < py ? y : py, 2, (y < py ? py - y : y - py) + 2, set ? T_MID : T_RAISE);
-        py = y;
-    }
-    if (tessera.pl_shape == PL_USER)
-        for (i = 0; i < 8; i++) {
-            int32_t px = x0 + i * w / 7, y = top + h - (int32_t)tessera.pl_user[i] * h / 100;
-            int hot = lay && i == (int32_t)(pl_pt & 7u);
-            cv_ball(px, y, hot ? 6 : 4, hot ? c : T_TEXT);
-        }
-    if (on && song.playing) {
-        int32_t px = x0 + (int32_t)(at * (uint32_t)w >> 16);
-        cv_rect(px, top - 2, 2, h + 4, c);
-    }
-    if (!set) str_cpy(b, "FREE: NOTHING PLANNED", sizeof b);
-    else if (song.playing && !on) str_cpy(b, "ENDED: PLAYING ON", sizeof b);
-    else {
-        piece_time(b, left);
-        str_cpy(b + str_len(b), song.playing ? " LEFT" : " LONG", 6);
-    }
-    cv_text(x0, top + h + 6, &AF_X, b, set ? T_TEXT : T_DIM);
-}
-
-/* ENTRIES (entries.c): a row a track, its colour and number, its role (AUTO's guess, "(AUTO)" beside), and where it
- * is: IN, OUT, MUTE (by hand), or "-" not heard yet; its level as a bar (a FADE seen moving); about to change on the
- * next line: the row blinks. Off: the rows dim */
-static void graph_entries(void)
-{
-    uint8_t role[TESSERA_TRACKS];
-    uint32_t warn = 0, out = tessera_entries_get(&warn, role), on = tessera.et_amount != 0u, blink = (fm1_ms / 125u) & 1u;
-    for (uint32_t k = 0; k < TESSERA_TRACKS; k++) {
-        int32_t y = 4 + (int32_t)k * 20, bw = PANEL_W - 182, g = entry_gain[k];
-        char n[4], b[24];
-        const char *st = trk[k].p[P_MUTE] ? "MUTE" : (out >> k & 1u) ? "OUT" :
-                         !(et.heard >> k & 1u) && song.playing ? "-" : "IN";
-        uint16_t ink = !on || ((warn >> k & 1u) && blink) ? T_DIM : T_TEXT;
-        fmt_int(n, (int32_t)k + 1);
-        cv_rrect(PANEL_X0 + 6, y, 17, 17, 3, T_TRK(k), T_SURF);
-        cv_text_c(PANEL_X0 + 15, y + 3, &AF_X, n, T_BG, T_TRK(k));
-        str_cpy(b, ET_ROLE_NAME[role[k] % ET_ROLES], sizeof b);
-        if (!tessera.et_role[k]) str_cpy(b + str_len(b), " (AUTO)", 8);
-        if (tessera.et_order[k]) {
-            str_cpy(b + str_len(b), " ", 2);
-            str_cpy(b + str_len(b), ET_ORDER_NAME[tessera.et_order[k] % ET_ORDERS], 4);
-        }
-        cv_text(PANEL_X0 + 32, y + 3, &AF_X, b, ink);
-        cv_text(PANEL_X0 + 136, y + 3, &AF_X, st, ink);
-        cv_rect(PANEL_X0 + PANEL_W - 6 - bw, y + 7, bw, 3, T_RAISE);
-        if (on && song.playing) cv_rect(PANEL_X0 + PANEL_W - 6 - bw, y + 7, bw * g / 32768, 3, T_TRK(k));
-    }
-}
-
-/* MIDI OUT: a row a track, its colour, the channel its notes go out on (AUTO: the one ROUT or DRUM gives it now), and
- * when the menu's NOTES OUT keeps the steps in (KEYS) or sends nothing (OFF), so */
-static void graph_midich(void)
-{
-    for (uint32_t k = 0; k < TESSERA_TRACKS; k++) {
-        int32_t y = 4 + (int32_t)k * 20;
-        uint32_t ch = midi_out_channel(&trk[k]);
-        char n[4], b[40];                               /* ("CHANNEL 16  (ROUT)  -24 ST  SOUND OFF") */
-        fmt_int(n, (int32_t)k + 1);
-        cv_rrect(PANEL_X0 + 6, y, 17, 17, 3, T_TRK(k), T_SURF);
-        cv_text_c(PANEL_X0 + 15, y + 3, &AF_X, n, T_BG, T_TRK(k));
-        if (ch == MIDI_OUT_NONE)
-            str_cpy(b, "OFF", sizeof b);
-        else {
-            str_cpy(b, LOOK("CHANNEL ", "CH "), sizeof b);
-            fmt_int(n, (int32_t)ch + 1);
-            str_cpy(b + str_len(b), n, 4);
-            if (!tessera.midi_ch[k]) str_cpy(b + str_len(b), drum_track(&trk[k]) && settings_drumch ? "  (DRUM)" : "  (ROUT)", 10);
-            if (k < TESSERA_TRACKS && tessera.midi_tr[k]) {   /* (TRANSPOSE) */
-                str_cpy(b + str_len(b), "  ", 3);
-                midi_tr_text(b + str_len(b), tessera.midi_tr[k]);
-                str_cpy(b + str_len(b), " ST", 4);
-            }
-        }
-        if (tessera.sound_off[k])                       /* (SOUND OFF: no voices, MIDI and the mods only) */
-            str_cpy(b + str_len(b), ch == MIDI_OUT_NONE ? "  MODS ONLY" : "  SOUND OFF", 12);
-        cv_text(PANEL_X0 + 32, y + 3, &AF_X, b, ch == MIDI_OUT_NONE ? T_DIM : T_TEXT);
-    }
-    if (settings_midi_out != MIDI_OUT_ALL)
-        cv_text(PANEL_X0 + 6, 86, &AF_X, settings_midi_out == MIDI_OUT_OFF ? LOOK("MENU NOTES OUT: OFF, NOTHING SENT", "NOTES OUT: OFF")
-                                                                           : LOOK("MENU NOTES OUT: KEYS ONLY", "NOTES OUT: KEYS"), T_DIM);
-}
-
-static void graph_steps(const track_t *t, uint16_t c)
-{
-    uint32_t tr = trk_index(t);
-    if (tr < TESSERA_TRACKS && tessera.mode[tr] != TESS_ENG_OFF && cur_page()->fam == FAM_GEN) {   /* (PATTERN: the steps) */
-        graph_tessera_viz(tr, 0);
-        return;
-    }
-    uint32_t i, len = (uint32_t)t->p[P_SLEN];
-    for (i = 0; i < NSTEP; i++) {
-        int32_t x = bar_x(i), y = 4 + (int32_t)(i / 16u) * 24;
-        const step_t *st = &seq_steps(t)[i];
-        if (i >= len)
-            continue;
-        if (step_on(st))
-            cv_rrect(x, y, 9, 14, 2, (st->flags & SF_ACCENT) ? T_ACCENT : c, T_SURF);
-        else if (st->time == ST_TIE)
-            cv_rrect(x, y + 8, 9, 6, 1, T_MID, T_SURF);
-        else
-            cv_rrect(x, y + 11, 9, 3, 1, T_RAISE, T_SURF);
-        if (i == ui.cursor)
-            cv_rect(x, y + 16, 9, 2, T_ACCENT);
-        else if (song.playing && i == t->seq_idx)
-            cv_rect(x, y + 16, 9, 2, T_TEXT);
-    }
-}
 
 /* STEP page (a melodic track): a piano roll of the cursor's 16-step page. PR_ROWS semitone rows of PR_RH px,
  * the highest on top; on the left a keyboard strip (a C key named on it, 9 px) (white keys RAISE, black keys a
@@ -1510,7 +927,6 @@ static struct {
     uint32_t frame;
     int32_t play;                                     /* the playhead's column drawn (notes_play_x) */
 } proll;
-static const uint8_t KEY_BLACK[12] = {0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0};
 
 static uint32_t pr_src(const track_t *t, uint32_t si, uint32_t len)   /* the step whose notes sound at si (NSTEP: none) */
 {
@@ -1532,7 +948,6 @@ static uint32_t pr_held(void)
             }
     return m;
 }
-static int32_t pr_row_y(int32_t n) { return PR_Y0 + ((int32_t)proll.lo + PR_ROWS - 1 - n) * PR_RH; }
 /* NOTES draws original sample times on a timeline. Swing changes the grid
  * spacing; finishing a take with QNT updates its stored/displayed onset. */
 static void notes_window(const track_t *t, uint32_t period, uint32_t *a, uint32_t *b)
@@ -1604,225 +1019,11 @@ static void notes_follow(const track_t *t)
     proll.lo = (uint8_t)(snap ? target : proll.lo + (d / 3 ? d / 3 : d > 0 ? 1 : d < 0 ? -1 : 0));
     proll.moving = proll.lo != target; proll.trk = song.sel; proll.frame = ui.frame; proll.init = 1;
 }
-static void notes_bar(const track_t *t, uint32_t i, uint32_t period, uint32_t a, uint32_t b, uint16_t c, int selected)
-{
-    recorded_note_t snapshot = recording_snapshot(i);
-    const recorded_note_t *r = &snapshot;
-    uint32_t loop = recording_loop(t, period), at = recording_raw_on(t, r, period);
-    uint64_t gate = (uint64_t)r->duration * (1u << REC_EXP(*r)) * period / RECORD_UNIT;
-    if (!gate) gate = 1;
-    if (gate > loop) gate = loop;
-    int32_t y = pr_row_y(r->note), bottom = PR_Y0 + PR_ROWS * PR_RH;
-    for (int32_t wrap = -1; wrap <= 0; wrap++) {
-        int64_t start = (int64_t)at + (int64_t)wrap * loop, end = start + gate;
-        if (end <= a || start >= b) continue;
-        int32_t x = notes_x(start < a ? a : start, a, b), xe = notes_x(end > b ? b : end, a, b);
-        if (xe < x + 2) xe = x + 2;
-        if (xe > PR_X0 + 16 * PR_CW) xe = PR_X0 + 16 * PR_CW;
-        if (y < PR_Y0 || y >= bottom) {
-            cv_rect(x, y < PR_Y0 ? PR_Y0 : bottom - 1, xe - x, 1, c);
-        } else {
-            cv_rect(x, y + 1, xe - x, PR_RH - 2, c);
-            if (selected) cv_frame(x, y, xe - x, PR_RH, T_TEXT);
-            /* An onset tick keeps two close hits visible when tails overlap. */
-            if (start >= a) cv_rect(x, y, 1, PR_RH, selected ? T_TEXT : T_MID);
-        }
-    }
-}
-static void graph_recorded_notes(const track_t *t, uint16_t c)
-{
-    uint32_t period = seq_div_samples((uint32_t)t->p[P_SDIV]), a, b, chosen = notes_selected(t);
-    notes_window(t, period, &a, &b);
-    notes_follow(t);
-    uint32_t held = pr_held();
-    int32_t bottom = PR_Y0 + PR_ROWS * PR_RH;
-    for (int32_t row = 0; row < PR_ROWS; row++) {
-        int32_t note = (int32_t)proll.lo + PR_ROWS - 1 - row, y = PR_Y0 + row * PR_RH;
-        if (!(micro_active(t) ? ((note - 60) & 1) == 0 : scale_mask(t) == 0xFFFu ? !KEY_BLACK[note % 12] : (scale_mask(t) >> ((note - t->p[P_ROOT] + 120) % 12)) & 1u)) cv_rect(PR_X0, y, 16 * PR_CW + 1, PR_RH, T_QUIET);   /* (out of the scale: darker) */
-        cv_rect(PR_KX, y, !micro_active(t) && KEY_BLACK[note % 12] ? 7 : 12, PR_RH - 1, !micro_active(t) && KEY_BLACK[note % 12] ? T_DIM : T_RAISE);
-        if ((held >> row) & 1u) cv_rect(PR_KX, y, 12, PR_RH - 1, T_ACCENT);
-        if (micro_active(t) ? ((note - 60) % (int32_t)scale_note_period(t) == 0) : note % 12 == 0) {
-            char name[8];
-            if (micro_active(t)) str_cpy(name, "D1", sizeof name); else note_name(name, (uint32_t)note);
-            cv_text_on(PR_KX, y, &AF_X, name, T_MID, T_RAISE);
-        }
-    }
-    uint32_t base = notes_base(), end = base + notes_span();
-    if (end > (uint32_t)t->p[P_SLEN]) end = (uint32_t)t->p[P_SLEN];
-    for (uint32_t step = base; step <= end; step++) {
-        int32_t x = notes_x(recording_prefix(t, period, step), a, b);
-        cv_rect(x, PR_Y0, 1, bottom - PR_Y0, step % 4u ? T_GRID : T_RAISE);
-    }
-    if (proll.play >= 0) cv_rect(proll.play, PR_Y0, 1, bottom - PR_Y0, T_ACCENT);   /* (set by the caller: notes_play_x) */
-    /* Manual notes use the same time axis and selection language. Ties
-     * appear as a continuous note, including a tail wrapping into this view. */
-    uint32_t selected_start = notes_manual_start(t);
-    for (uint32_t si = base; si < end; si++) {
-        uint32_t source = pr_src(t, si, step_pattern_len(t));
-        if (source == NSTEP || (seq_steps(t)[source].flags & SF_RECORDED)) continue;
-        const step_t *st = &seq_steps(t)[source];
-        int32_t x = notes_x(recording_prefix(t, period, si), a, b);
-        int32_t xe = notes_x(recording_prefix(t, period, si + 1u), a, b);
-        for (uint32_t j = 0; j < st->n; j++) {
-            int32_t y = pr_row_y(st->note[j]);
-            int selected = (bulk.on&&bulk_has(source)) || (chosen >= RECORD_MAX && source == selected_start && (j == notes_manual_slot(st) || (st->n > 1u && ui.hot_t && (ui.hot_col == 2u || ui.hot_col == 3u))));
-            /* (a note tied on: no gap at its column's end, one bar) */
-            int32_t lead = source == si ? 2 : 0, cont = si + 1u < end && pr_src(t, si + 1u, step_pattern_len(t)) == source;
-            if (y < PR_Y0 || y >= bottom) { cv_rect(x + 1, y < PR_Y0 ? PR_Y0 : bottom - 1, xe - x - 1, 1, c); continue; }
-            cv_rect(x + lead, y + 1, xe - x - lead - (cont ? 0 : 1), PR_RH - 2, selected ? T_ACCENT : c);
-            if (selected) cv_frame(x + (source == si ? 1 : 0), y, xe - x - (source == si ? 2 : 0), PR_RH, T_TEXT);
-            if (st->climb && source == si) {           /* (Accumulate: a caret over a climbing note, under a falling one) */
-                int32_t cy = step_climb(st) > 0 ? y - 1 : y + PR_RH, d = step_climb(st) > 0 ? 1 : -1;
-                if (cy - 2 * d >= PR_Y0 && cy - 2 * d < bottom)
-                    for (int32_t r = 0; r < 3; r++) cv_rect(x + lead + r, cy - r * d, 5 - 2 * r, 1, T_TEXT);
-            }
-            uint32_t next = (si + 1u) % step_pattern_len(t);
-            const step_t *ns = &seq_steps(t)[next];
-            if (!j && (st->flags & SF_SLIDE) && si + 1u < end && ns->time == ST_NOTE && ns->n) {
-                int32_t ny = clamp(pr_row_y(ns->note[0]), PR_Y0, bottom - PR_RH);
-                cv_line(xe - 2, y + 2, xe + 2, ny + 2, T_TEXT);
-            }
-        }
-    }
-    for (uint32_t si = base; si < end; si++) {          /* STEP EVOLVE: what a changed step plays now, dashed (its
-                                                         * ghost note; the step stays as written) */
-        step_t v;
-        if (!tessera_step_now(trk_index(t), si, &v) || v.time != ST_NOTE) continue;
-        int32_t x = notes_x(recording_prefix(t, period, si), a, b), xe = notes_x(recording_prefix(t, period, si + 1u), a, b);
-        for (uint32_t j = 0; j < v.n && j < 4u; j++) {
-            int32_t y = pr_row_y(v.note[j]);
-            if (y >= PR_Y0 && y < bottom) cv_dashed(x + 2, y, xe - x - 3, PR_RH, 1, T_TEXT);
-        }
-    }
-    for (uint32_t i = recording_head[recording_owner(t)]; i < RECORD_MAX; i = recording_next[i])
-        if (i != chosen && recording_active(t, i)) notes_bar(t, i, period, a, b, bulk.on&&bulk_note_has(i)?T_ACCENT:c, bulk.on&&bulk_note_has(i));
-    if (chosen < RECORD_MAX) notes_bar(t, chosen, period, a, b, T_ACCENT, 1);
-    if (ui.cursor >= base && ui.cursor < end) {         /* the cursor's column, last: its right side is the next step's
-                                                         * line, its left a tied note's bar (both drawn over it before) */
-        int32_t x = notes_x(recording_prefix(t, period, ui.cursor), a, b), xe = notes_x(recording_prefix(t, period, ui.cursor + 1u), a, b);
-        cv_frame(x, PR_Y0 - 2, xe - x + 1, bottom - PR_Y0 + 4, T_TEXT);
-    }
-}
 
-/* SEQ > STEP on a DRUM track: the grid, 8 lanes x the 16 steps of the page shown. Lanes by their two-letter
- * names (BD SD CP CH OH TM RS CB; CG CL CY on the other kits). A hit is a rounded square (accented: the
- * accent), an empty step a dot (brighter on the beats and on the selected lane); the selected lane is
- * underlaid RAISE, the cursor framed in TEXT; a TEXT bar over the step playing */
-static void graph_grid(const track_t *t, uint16_t c)
-{
-    uint32_t l, i, len = (uint32_t)t->p[P_SLEN], base = ui.bank * 16u;
-    int32_t y0 = 6;
-    for (l = 0; l < NLANE; l++) {
-        int32_t y = y0 + 4 + (int32_t)l * 14;
-        int sel = l == ui.lane;
-        uint16_t row = sel ? T_RAISE : T_SURF;
-        if (sel)
-            cv_rrect(6, y, 226, 14, 3, T_RAISE, T_SURF);
-        cv_text_on(10, y - 1, &AF_S, drum_lane_abbr(t, l), sel ? T_ACCENT : T_MID, row);   /* ink rows 2 .. 11, as the hits */
-        for (i = 0; i < 16u && base + i < len; i++) {
-            const step_t *st = &seq_steps(t)[base + i];
-            uint32_t b = 1u << l;
-            int32_t x = 44 + (int32_t)i * 12;
-            if (step_lanes(st) & b)
-                cv_rrect(x, y + 2, 10, 10, 2, (step_accents(st) & b) ? T_ACCENT : c, row);
-            else
-                cv_rect(x + 4, y + 6, 2, 2, i % 4u == 0u || sel ? T_MID : T_DIM);
-            if (sel && base + i == ui.cursor)          /* the cursor: a 1 px frame */
-                cv_frame(x - 1, y + 1, 12, 12, T_TEXT);
-        }
-    }
-    if (song.playing && t->seq_idx < len && t->seq_idx / 16u == ui.bank)
-        cv_rect(44 + (int32_t)(t->seq_idx % 16u) * 12, y0 - 1, 10, 3, T_TEXT);
-}
-/* SCL: the 12 keys as rounded bars (black keys high, white keys low): in the scale THEME, the root the
- * accent, out of the scale RAISE */
-static void graph_scale(const track_t *t, uint16_t c)
-{
-    static const uint8_t BLACK[12] = {0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0};
-    const micro_scale_t *s = micro_scale(t);
-    if (s) {
-        char label[24];
-        fmt_int(label, s->count);
-        str_cpy(label + str_len(label), " DEGREES / PERIOD", 20);
-        cv_text_c(120, 8, &AF_S, label, T_MID, T_SURF);
-        cv_rect(12, 91, 216, 1, T_RAISE);
-        for (uint32_t d = 0; d <= s->count; d++) {
-            int32_t x = 12 + s->pitch[d] * 216 / s->pitch[s->count];
-            cv_rect(x, d ? 48 : 36, 2, d ? 42 : 54, d ? c : T_ACCENT);
-        }
-        return;
-    }
-    uint32_t i, mask = scale_mask(t);
-    for (i = 0; i < 12u; i++) {
-        uint32_t deg = (i + 12u - (uint32_t)t->p[P_ROOT]) % 12u;
-        int32_t x = 13 + (int32_t)i * 18;
-        uint16_t col = (mask >> deg) & 1u ? (deg == 0u ? T_ACCENT : c) : T_RAISE;
-        cv_rrect(x + 3, BLACK[i] ? 6 : 38, 10, 52, 3, col, T_SURF);
-    }
-}
 /* CHORD (SCL 2): the chord's name ("Cm7": the last one the track played; before any, the one on its ROOT from
  * C4) over the keys from the C below its lowest note (two octaves, three for a wide one): its notes THEME, its
  * root's ACCENT, the others RAISE. OFF or a kit: what to do instead */
 static void panel_note(const char *a, const char *b, const char *c);
-static void graph_chord(const track_t *t, uint16_t c)
-{
-    static const uint8_t BLACK[12] = {0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0};
-    uint8_t nn[CHORD_MAX];
-    uint32_t n, i, j, k = trk_index(t), lo, cnt, w;
-    int32_t r;
-    uint16_t mask;
-    char b[12];
-    const char *cap = "LAST";
-    if (!t->p[P_CHRD]) {
-        panel_note("CHORD KEYS OFF", LOOK("[K1] DIA3: IN-KEY CHORDS", "[K1] DIA3: IN KEY"), 0);   /* (the title says what they are) */
-        return;
-    }
-    if (chord_kit(t)) {
-        panel_note("NO CHORDS ON KITS", 0, 0);
-        return;
-    }
-    if (micro_active(t)) {
-        if (chord_last[k].n) {
-            n = chord_last[k].n;
-            for (i = 0; i < n; i++) nn[i] = chord_last[k].note[i];
-        } else n = chord_make(t, 60u, nn, &r, &mask);
-        cv_text_c(120, 10, &AF_S, "SCALE DEGREES", T_MID, T_SURF);
-        for (i = 0; i < n; i++) {
-            note_name(b, nn[i]);
-            cv_text_c(30 + (int32_t)i * 60, 55, &AF_S, b, i ? c : T_ACCENT, T_SURF);
-        }
-        return;
-    }
-    if (chord_last[k].n) {
-        r = chord_last[k].root;
-        mask = chord_last[k].mask;
-        n = chord_last[k].n;
-        for (i = 0; i < n; i++)
-            nn[i] = chord_last[k].note[i];
-    } else {
-        n = chord_make(t, (uint32_t)(60 + t->p[P_ROOT]), nn, &r, &mask);
-        cap = "ON ROOT";
-    }
-    if (trk_vmode(t) != V_POLY)
-        cap = "ROOT ONLY";                              /* MONO / LEGATO / UNISON */
-    chord_name(b, (uint32_t)r, mask);
-    TEXT_CASE(1);
-    cv_text_on(14, 8, &AF_M, b, T_TEXT, T_SURF);
-    TEXT_CASE(0);
-    cv_text_r(226, 12, &AF_S, cap, T_MID, T_SURF);
-    lo = nn[0] - nn[0] % 12u;
-    cnt = nn[n - 1u] - lo < 24u ? 24u : 36u;
-    w = 216u / cnt;
-    for (i = 0; i < cnt; i++) {
-        uint32_t note = lo + i, on = 0;
-        int32_t x = 12 + (int32_t)(i * w);
-        for (j = 0; j < n; j++)
-            on |= nn[j] == note;
-        cv_rrect(x, BLACK[note % 12u] ? 36 : 62, (int32_t)w - 2, 48, w > 6u ? 3 : 2,
-                 !on ? T_RAISE : note % 12u == (uint32_t)r % 12u ? T_ACCENT : c, T_SURF);
-    }
-}
-
 
 static uint32_t steps_hash(const track_t *t)
 {
@@ -1919,38 +1120,7 @@ static void graph_wheel(const track_t *t, uint16_t c)
 #endif
 /* The FM charts' parts: an operator box 21 x 17 (rows 23 px apart, columns 24), junction dots, Manhattan routes */
 #define FM_BH 17
-static void fm_dot(int32_t x, int32_t y, uint16_t c) { cv_rect(x - 1, y - 1, 3, 3, c); }
-/* a Manhattan route, 1 px: down from (x0, y0) to the jog row jy, across to x1, down to y1 */
-static void fm_route(int32_t x0, int32_t y0, int32_t x1, int32_t jy, int32_t y1, uint16_t c)
-{
-    cv_rect(x0, y0, 1, jy - y0, c);
-    cv_rect(x0 < x1 ? x0 : x1, jy, (x0 < x1 ? x1 - x0 : x0 - x1) + 1, 1, c);
-    cv_rect(x1, jy, 1, y1 - jy, c);
-}
-/* a feedback loop on the operator box at (x, y): out of its right side, up, back in on top with an arrow */
-static void fm_loop(int32_t x, int32_t y, uint16_t c)
-{
-    cv_rect(x + 11, y + 5, 5, 1, c);
-    cv_rect(x + 15, y - 4, 1, 9, c);
-    cv_rect(x, y - 4, 15, 1, c);
-    cv_rect(x, y - 4, 1, 4, c);
-    cv_line(x - 2, y - 3, x - 1, y - 2, c); cv_line(x + 2, y - 3, x + 1, y - 2, c);
-}
-/* A return from a lower operator, outside the right edge of the whole stack. */
-static void fm_stack_loop(int32_t x, int32_t from_y, int32_t to_y, uint16_t c)
-{
-    cv_rect(x + 11, from_y + 5, 5, 1, c);
-    cv_rect(x + 15, to_y - 4, 1, from_y + 10 - to_y, c);
-    cv_rect(x, to_y - 4, 15, 1, c);
-    cv_rect(x, to_y - 4, 1, 4, c);
-    cv_line(x - 2, to_y - 3, x - 1, to_y - 2, c); cv_line(x + 2, to_y - 3, x + 1, to_y - 2, c);
-}
 /* the output bus under the carriers (the leftmost at cl, the rightmost at cr) at y bus, an arrow out on the right */
-static void fm_bus(int32_t cl, int32_t cr, int32_t bus)
-{
-    cv_rect(cl, bus, cr + 24 - cl, 1, T_MID);
-    cv_line(cr + 20, bus - 3, cr + 23, bus, T_MID); cv_line(cr + 20, bus + 3, cr + 23, bus, T_MID);
-}
 
 #ifndef FM6_CHART_HOOK
 #define FM6_CHART_HOOK(kind, a, b) ((void)0)   /* ui_render.c (host tests): the chart's parts one by one (its lint) */
@@ -2018,75 +1188,6 @@ static uint32_t fm6_car_ops(uint32_t a)
 static uint32_t fm6_alg_of(const track_t *t)
 {
     return t->p[P_E0] >= 1 && t->p[P_E0] <= 32 ? (uint32_t)t->p[P_E0] - 1u : fm6_patch[(t - trk) % NTRK][FP_ALG] & 31u;
-}
-/* FM6's EDIT pages: the algorithm, drawn as graph_fm draws DIGITAL's, "ALG 05" top left. Carriers THEME with INK
- * numerals, modulators RAISE with THEME ones; an operator at output level 0: a DIM numeral (a carrier on RAISE).
- * Routes THEME, the feedback loop MID (DIM at feedback 0), the output bus MID. The knob just turned in ACCENT:
- * ALG and PTCH the label, FB the loop, MLVL the routes, MRAT MEG VMOD the modulators, DTUN AEG the carriers. */
-static void graph_fm6(const track_t *t, uint16_t c)
-{
-    uint32_t alg = fm6_alg_of(t), k, j, car = fm6_car_ops(alg), top = 0, hi = 0, fbop = fm6_fb_op(alg), hotset = 0;
-    uint32_t fbsrc = fm6_fb_source(alg, fm6_fn[(t - trk) % NTRK][FN_ENGINE]);
-    uint32_t hot = ui.hot_t ? (uint32_t)cur_page()->id[ui.hot_col & 3u] : 0u;
-    const uint8_t *pt = fm6_patch[(t - trk) % NTRK];
-    int32_t x[6], y[6], bus, cl = 240, cr = 0, fb = clamp(pt[FP_FB] + t->p[P_E1], 0, 7);
-    uint8_t m[6], fan[6] = {0, 0, 0, 0, 0, 0};
-    uint16_t rc = hot == P_E2 ? T_ACCENT : c;
-    char b[7] = {'A', 'L', 'G', ' ', (char)('0' + (alg + 1u) / 10u), (char)('0' + (alg + 1u) % 10u), 0};
-    if (cur_page()->scope == SC_FMOP)                /* FM6's operator pages: the operator they show */
-        hotset = 1u << (fm6_opsel % 6u), hot = 0;
-    else if (cur_page()->scope == SC_FM6)
-        hot = 0;                                     /* (their columns are no macros) */
-    else if (hot == P_E3 || hot == P_E4 || hot == P_E5)
-        hotset = 63u & ~car;
-    else if (hot == P_E6 || hot == P_E7)
-        hotset = car;
-    fm6_routes(alg, m);
-    for (k = 0; k < 6u; k++) {
-        uint32_t col = FM6_CELL[alg][k] & 7u, row = FM6_CELL[alg][k] >> 4;
-        hi = col > hi ? col : hi;
-        top = row > top ? row : top;
-        for (j = 0; j < 6u; j++)
-            fan[j] += (uint8_t)(m[k] >> j & 1u);
-    }
-    bus = 50 + (27 + 23 * (int32_t)top) / 2;         /* the chart centred on the 100 px scale */
-    for (k = 0; k < 6u; k++) {
-        x[k] = 120 + (int32_t)(FM6_CELL[alg][k] & 7u) * 24 - (int32_t)hi * 12;
-        y[k] = bus - 6 - FM_BH - 23 * (int32_t)(FM6_CELL[alg][k] >> 4);
-        if (car >> k & 1u) { cl = x[k] < cl ? x[k] : cl; cr = x[k] > cr ? x[k] : cr; }
-    }
-    for (k = 0; k < 6u; k++) {                       /* into k: its sources down to its jog row, across, down */
-        for (j = 0; j < 6u; j++)
-            if (m[k] >> j & 1u) {
-                FM6_CHART_HOOK(FMH_ROUTE, j, k);
-                fm_route(x[j], y[j] + FM_BH, x[k], y[k] - 3, y[k], rc);
-                if (fan[j] > 1u) fm_dot(x[j], y[k] - 3, rc);          /* one operator modulating several */
-                if (m[k] & (m[k] - 1u)) fm_dot(x[k], y[k] - 3, rc);   /* several modulating one */
-            }
-        if (car >> k & 1u) {
-            FM6_CHART_HOOK(FMH_CAR, k, 0);
-            cv_rect(x[k], y[k] + FM_BH, 1, bus - y[k] - FM_BH, T_MID);
-            if (x[k] != cl) fm_dot(x[k], bus, T_MID);
-        }
-    }
-    FM6_CHART_HOOK(FMH_BUS, 0, 0);
-    fm_bus(cl, cr, bus);
-    FM6_CHART_HOOK(FMH_FB, fbop, fbsrc);
-    if (fbsrc != fbop)
-        fm_stack_loop(x[fbop], y[fbsrc], y[fbop], hot == P_E1 ? T_ACCENT : fb ? T_MID : T_DIM);
-    else
-        fm_loop(x[fbop], y[fbop], hot == P_E1 ? T_ACCENT : fb ? T_MID : T_DIM);
-    for (k = 0; k < 6u; k++) {
-        uint32_t on = pt[(5u - k) * FP_OP + FP_OL] != 0, fill_c = (car >> k & 1u) && on;
-        uint16_t f = hotset >> k & 1u ? T_ACCENT : c, fill = fill_c ? f : T_RAISE;
-        char n[2] = {(char)('1' + k), 0};
-        FM6_CHART_HOOK(FMH_BOX, k, 0);
-        cv_rrect(x[k] - 10, y[k], 21, FM_BH, 3, fill, T_SURF);
-        cv_text_c(x[k] + 1, y[k] + 1, &AF_S, n, fill_c ? T_INK : on ? f : T_DIM, fill);
-    }
-    FM6_CHART_HOOK(FMH_LABEL, 0, 0);
-    cv_text(10, 4 - GOY, &AF_S, b, hot == P_E0 || hot == P_E7 ? T_ACCENT : T_MID);
-    FM6_CHART_HOOK(FMH_END, alg, 0);
 }
 
 /* Save-bank validity is expensive (CRC/import). Refresh it once per redraw or
@@ -2267,14 +1368,6 @@ static const char *eng_abbr(const char *name)
 
 /* a list row (17 px): the selected one a THEME bar with INK text; tag at x 14, free text from x 54 to x1 */
 #define LIST_Y(k) (3 + 17 * (int32_t)(k))
-static void list_row(int32_t y, int sel, const char *tag, uint16_t tc, const char *name, uint16_t nc, int32_t x1)
-{
-    uint16_t bg = sel ? T_THEME : T_SURF;
-    if (sel)
-        cv_rrect(6, y, 228, 16, 4, T_THEME, T_SURF);
-    cv_text_on(14, y + 1, &AF_S, tag, sel ? T_INK : tc, bg);
-    cv_free_text(54, y + 1, &AF_S, name, sel ? T_INK : nc, bg, x1 - 54);
-}
 /* an empty list: a title and a hint, centred */
 static void note_line(int32_t y, const char *s, uint16_t fg)   /* centred S; "[K2] ADD PATTERN": a key hint */
 {
@@ -2319,22 +1412,8 @@ static void entry_label(uint32_t e, uint32_t k, char *tag, char *nm)
         str_cpy(nm, eng_preset(ENGINES[e % NENGINES], k)->name, 13);
     }
 }
-/* MIXER page: four SURF columns, one under each card: the circled numeral (filled and in the accent:
- * the selected track) with a REC / ARM / MUTE badge (P_MUTE, KNOB 1), the sound's short name (a MUTE badge
- * when armed and muted), the LEVEL knob (dB inside) with the output meter beside it, then the PAN
- * knobs with their values. Knobs: a 270 degree ring, the track RAISE, the value arc THEME (the knob just
- * turned: ACCENT; muted: DIM); PAN from 12 o'clock. Each column is its own canvas with its own signature:
- * while the transport runs only the meters move. */
-#define TS_MY 39                                     /* meter slot: column rows 39 .. 70 */
+/* the MIXER's meters (ui_pages.c pv_strip, ui_mono.c): TS_MH px of meter, 60 dB */
 #define TS_MH 32
-#define KB_X 4                                       /* LEVEL knob: box 4..37 x 37..70, centre (21, 54) */
-#define KB_Y 37
-#define KS_Y 86                                      /* PAN knob: boxes 86..105, centres x 15 and 42 */
-static struct {
-    uint32_t col[NTRK];
-    uint8_t meter[NTRK];
-} ts;
-
 static int32_t meter_px(int32_t a)                   /* |sample| (Q15) -> px: 60 dB over the slot */
 {
     int32_t lg = 0, v;
@@ -2344,47 +1423,6 @@ static int32_t meter_px(int32_t a)                   /* |sample| (Q15) -> px: 60
         lg++;
     v = lg * 8 + (((a << 3) >> lg) & 7);             /* 8 log2(a): 48 (-54 dB) .. 128 (+6 dB) */
     return clamp((v - 48) * (TS_MH - 2) / 80, 0, TS_MH - 2);
-}
-
-/* a knob's ring: 270 degrees (7:30 .. 4:30 o'clock), 2 px, anti-aliased, from the quadrant mask of its size
- * (tools/gen_aa_keycaps.py: coverage and angle; the other three quadrants mirror it, no trigonometry here).
- * Box top-left (x, y), outer radius r. Angles: 1/1024 turn from 12 o'clock, clockwise, -384 .. 384; the value
- * arc is lo .. hi (in vc), the rest of the ring the track (tr); bg lies under the ring */
-#define KA_END 384
-static void knob_arc(int32_t x, int32_t y, int32_t r, const uint8_t *cov, const uint8_t *ang, int32_t lo, int32_t hi,
-                     uint16_t tr, uint16_t vc, uint16_t bg)
-{
-    const uint16_t *rt = ramp(tr, bg), *rv = ramp(vc, bg);
-    int32_t i, j, m;
-    for (j = 0; j < r; j++)
-        for (i = 0; i < r; i++) {
-            uint32_t k = (uint32_t)(j * r + i), a = (cov[k >> 1] >> ((k & 1u) ? 0 : 4)) & 15u;
-            int32_t q = ang[k];
-            if (!a)
-                continue;
-            for (m = 0; m < 4; m++) {                /* top right, bottom right, bottom left, top left */
-                int32_t s = m == 0 ? q : m == 1 ? 512 - q : m == 2 ? q - 512 : -q;
-                int32_t px = m < 2 ? x + r + i : x + r - 1 - i, py = (m == 0 || m == 3 ? y + r - 1 - j : y + r + j) + cv_oy;
-                if (s < -KA_END || s > KA_END || (uint32_t)px >= cv_w || (uint32_t)py >= cv_h)
-                    continue;
-                cv_px[(uint32_t)py * cv_w + (uint32_t)px] = (s >= lo && s <= hi ? rv : rt)[a];
-            }
-        }
-}
-/* value v of lo..hi as an arc: from the start, or (bipolar, lo < 0) from 12 o'clock with a 1 px nub at 0 */
-static void knob(int32_t x, int32_t y, int32_t r, const uint8_t *cov, const uint8_t *ang, int32_t v, int32_t lo,
-                 int32_t hi, uint16_t vc)
-{
-    int32_t a0, a1;
-    if (lo < 0) {
-        int32_t s = v * KA_END / (v < 0 ? -lo : hi);
-        a0 = (s < 0 ? s : 0) - 8;
-        a1 = (s > 0 ? s : 0) + 8;
-    } else {
-        a0 = -KA_END;
-        a1 = v > lo ? -KA_END + (v - lo) * 2 * KA_END / (hi - lo) : -KA_END - 1;
-    }
-    knob_arc(x, y, r, cov, ang, a0, a1, T_RAISE, vc, T_SURF);
 }
 
 static uint32_t trk_level(uint32_t c) { return (uint32_t)trk[c].p[P_LEVEL] & 127u; }   /* LEVEL 0..127 */
@@ -2463,201 +1501,7 @@ static const char *chord_of(uint32_t pcs, uint32_t bass, uint32_t *root)
     return best < NCHORDS ? CHORDS[best].q : 0;
 }
 
-/* the lowest of n notes (note[] holds the first 8) that fit in w px of font f, "C4 E4 G4",
- * " .." when some are left out; returns how many are shown */
-static uint32_t notes_fit(char *b, const uint8_t *note, uint32_t n, const aafont_t *f, int32_t w)
-{
-    uint32_t m, i;
-    for (m = n < 8u ? n : 8u; m > 1u; m--) {
-        b[0] = 0;
-        for (i = 0; i < m; i++) {
-            if (i)
-                str_cpy(b + str_len(b), " ", 2);
-            note_name(b + str_len(b), note[i]);
-        }
-        if (m < n)
-            str_cpy(b + str_len(b), " ..", 4);
-        if (text_w(f, b) <= w)
-            return m;
-    }
-    note_name(b, note[0]);
-    return 1;
-}
 
 /* oscilloscope of the output, triggered on a rising zero crossing: a RAISE centre line, the trace 2 px */
 static int16_t scope_snap[SCOPE_N];          /* audio.c scope_buf, held still to draw: one screen at a time (this scope, the
                                               * stage wave) */
-static void graph_scope(uint16_t c, int32_t top, int32_t h)
-{
-    int16_t *snap = scope_snap;
-    uint32_t w = scope_w, i, trig = 0;
-    int32_t cy = top + h / 2, py = cy, x, peak = 1500;
-    for (i = 0; i < SCOPE_N; i++) {
-        snap[i] = scope_buf[(w + i) & (SCOPE_N - 1u)];
-        if (snap[i] > peak)
-            peak = snap[i];
-        else if (-snap[i] > peak)
-            peak = -snap[i];
-    }
-    for (i = 1; i < SCOPE_N - 240u; i++)
-        if (snap[i - 1] < 0 && snap[i] >= 0) {
-            trig = i;
-            break;
-        }
-    cv_rect(PANEL_X0, cy, PANEL_W, 1, T_RAISE);
-    for (x = 0; x < PANEL_W; x++) {
-        int32_t y = cy - snap[trig + (uint32_t)x] * (h / 2 - 10) / peak;   /* auto-scaled */
-        if (x)
-            cv_line_t(PANEL_X0 - 1 + x, py, PANEL_X0 + x, y, c, 2);
-        py = y;
-    }
-}
-
-/* Each arrangement row selects one bank per track. graph_y, graph_h: the panel's place (ui_pages.c: under its rings) */
-static int32_t graph_y = Y_GRAPH, graph_h = H_GRAPH, graph_oy = GOY;   /* (graph_oy: the 100 px scale's top) */
-/* the page's picture on the current canvas, its top at canvas row oy (draw_graph: 0; the Mono look's picture area) */
-static void graph_body(int32_t oy)
-{
-    const page_t *pg = cur_page();
-    const track_t *t = TSEL;
-    uint16_t c = ACC;
-    cv_oy = oy + graph_oy;                           /* graphs on a 100 px scale */
-    switch (pg->graph) {
-    case GR_LFO:
-        graph_lfo(t, c);
-        break;
-    case GR_FORM:
-        graph_form(t, c);
-        break;
-    case GR_EVOLVE:
-        graph_evolve(t, c);
-        break;
-    case GR_TWEAK:
-        cv_oy = oy;
-        graph_tweak(t, c);
-        break;
-    case GR_TWEAK2:
-        cv_oy = oy;
-        graph_tweak2(t, c);
-        break;
-    case GR_ORGANIC:
-        graph_organic(t, c);
-        break;
-    case GR_NOTELEN:
-        graph_notelen(t, c);
-        break;
-    case GR_TIMING:
-        graph_timing(t, c);
-        break;
-    case GR_ENERGY:
-        graph_energy(c);
-        break;
-    case GR_MIDICH:
-        cv_oy = oy;
-        graph_midich();
-        break;
-    case GR_CHAIN:
-        graph_chain(c);
-        break;
-    case GR_PIECE:
-        graph_piece(c);
-        break;
-    case GR_ENTRIES:
-        cv_oy = oy;
-        graph_entries();
-        break;
-    case GR_MATRIX:
-        mx_graph(c);
-        break;
-    case GR_STEPS:
-        graph_steps(t, c);
-        break;
-    case GR_DRUMHIT:
-    case GR_ROLL:
-        cv_oy = oy;
-        if (grid_on()) graph_grid(t, c);
-        else { proll.play = notes_play_x(t); graph_recorded_notes(t, c); }
-        break;
-    case GR_SCALE:
-        if (scale_settings_page(pg)) {
-            cv_oy = oy;
-            cv_text_fit(12, 3, &AF_S, scale_pick_title(scale_picker_selected()), T_TEXT, T_SURF, 216);
-            cv_oy = oy + 20;
-        }
-        graph_scale(t, c);
-        break;
-    case GR_CHORD:
-        cv_oy = oy;
-        graph_chord(t, c);
-        break;
-#if MELODEE_SLICE
-    case GR_SLICES:
-        cv_oy = oy;
-        graph_slices();
-        break;
-#endif
-    case GR_FMEG: {                                  /* FM6: operator fm6_opsel's envelope */
-        const uint8_t *op = &fm6_patch[song.sel % NTRK][(5u - fm6_opsel % 6u) * FP_OP];
-        graph_dxenv(op + FP_R1, op + FP_L1, 0, c);
-        break;
-    }
-    case GR_FMPEG:                                   /* FM6: the pitch envelope */
-        graph_dxenv(fm6_patch[song.sel % NTRK] + FP_PR1, fm6_patch[song.sel % NTRK] + FP_PL1, 1, c);
-        break;
-    default:
-#if MELODEE_LEGACY_EXTRAS
-        if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == 7u) graph_wheel(t, c);
-        else
-#endif
-        if ((pg->scope == SC_ENGINE || pg->scope == SC_FM6 || pg->scope == SC_FMOP) &&
-                 t->eng_req % NENGINES == ENGI_FM6) graph_fm6(t, c);   /* EDIT 1 and 2, FM6's pages */
-        else { cv_oy = oy; graph_scope(c, 0, H_GRAPH); }
-        break;
-    }
-}
-static void draw_graph(void)
-{
-    uint32_t sig;
-    sig = graph_signature();
-    if (!ui.force && sig == ui.graph_sig)
-        return;
-    ui.graph_sig = sig;
-    cv_begin(240, (uint32_t)graph_h, T_BG);
-    cv_rrect(3, 0, 234, graph_h, 5, T_SURF, T_BG);   /* the panel */
-    cv_bg = T_SURF;                                  /* (text drawn with cv_text lands on it) */
-    if (ui.home) {                                   /* (Stage draws its own panel: ui_stage.c) */
-        cv_oy = 0;
-        graph_scope(ACC, 0, H_GRAPH);
-    } else {
-        graph_body(0);
-    }
-    cv_oy = 0;
-    cv_blit(0, (uint32_t)graph_y);
-}
-
-/* Draw a parameter bar with a live LFO ghost modulation indicator */
-static void draw_modulated_param_bar(int32_t x, int32_t y, int32_t w, int32_t h,
-                                      int16_t base_val, int16_t live_val, 
-                                      int16_t min, int16_t max, uint16_t c)
-{
-    int32_t range = max - min;
-    if (range <= 0) range = 1;
-
-    /* 1. Draw background track frame */
-    cv_rrect(x, y, w, h, 1, T_RAISE, T_SURF);
-
-    /* 2. Draw base encoder value (solid anchor bar) */
-    int32_t base_w = ((int32_t)(base_val - min) * w) / range;
-    base_w = clamp(base_w, 0, w);
-    cv_rrect(x, y, base_w, h, 1, T_DIM, T_SURF);
-
-    /* 3. Draw live LFO modulated range (ghost / dynamic fill) */
-    int32_t live_w = ((int32_t)(live_val - min) * w) / range;
-    live_w = clamp(live_w, 0, w);
-    
-    if (live_w > base_w) {
-        cv_rrect(x + base_w, y + 1, live_w - base_w, h - 2, 1, c, T_SURF);
-    } else if (live_w < base_w) {
-        cv_rrect(x + live_w, y + 1, base_w - live_w, h - 2, 1, T_TEXT, T_SURF);
-    }
-}

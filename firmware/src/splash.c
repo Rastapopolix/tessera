@@ -23,15 +23,9 @@
 #ifndef SPL_FRAME_HOOK
 #define SPL_FRAME_HOOK(f) ((void)0)             /* (tests: each frame of the outro) */
 #endif
-#if !MELODEE_LOOK
-static const uint16_t SPL_LAPIS[9] = {RGB(44, 64, 120), RGB(58, 84, 150), 0, RGB(66, 96, 170), RGB(50, 74, 136),
-                                      RGB(40, 60, 112), RGB(62, 90, 160), RGB(46, 68, 126), RGB(54, 80, 146)};
-#define SPL_GOLD_C RGB(236, 184, 72)
-#else
 #define SPL_GOLD_C T_ACCENT                     /* (Mono: the ink; MOSAIC and its kind: the white of the selection) */
 #define SPL_TILE_C(i) T_TRK(i)                  /* (Mono: the ink; MOSAIC, SUNSET, OCEAN, NEON: the four track inks, no
                                                  * two neighbours alike: i % 4 over the 3 x 3) */
-#endif
 /* a hand-set look without rotation: each tile a pixel off the grid */
 static const int8_t SPL_JIT[9][2] = {{0, 1}, {1, -1}, {-1, 0}, {1, 0}, {0, 0}, {-1, 1}, {0, -1}, {1, 1}, {-1, -1}};
 static const uint8_t SPL_ORDER[9] = {4, 1, 3, 5, 7, 0, 6, 8, 2};   /* from the middle outwards, the gold one last */
@@ -41,7 +35,7 @@ static void spl_tile(uint32_t i, int32_t grow, uint16_t c)
     int32_t x = SPL_CX - SPL_U / 2 + ((int32_t)(i % 3u) - 1) * (SPL_U + SPL_G) + SPL_JIT[i][0] - grow;
     int32_t y = SPL_CY - SPL_U / 2 + ((int32_t)(i / 3u) - 1) * (SPL_U + SPL_G) + SPL_JIT[i][1] - grow;
     lcd_fill((uint32_t)x, (uint32_t)y, (uint32_t)(SPL_U + 2 * grow), (uint32_t)(SPL_U + 2 * grow), c);
-#if MELODEE_LOOK                                /* Mono (the site's logo): the tiles outlined in the ink, 2 px, the
+#if 1 /* Mono (the site's logo): the tiles outlined in the ink, 2 px, the /* Mono (the site's logo): the tiles outlined in the ink, 2 px, the
                                                  * gold one solid */
     if (i != SPL_GOLD && c != T_BG)
         lcd_fill((uint32_t)(x + 2), (uint32_t)(y + 2), (uint32_t)(SPL_U + 2 * grow - 4), (uint32_t)(SPL_U + 2 * grow - 4),
@@ -49,15 +43,11 @@ static void spl_tile(uint32_t i, int32_t grow, uint16_t c)
 #endif
 }
 
-#if MELODEE_LOOK
 static const char *spl_line;                    /* splash()'s line (the outro sweeps it too) */
-#endif
 static void splash(const char *line)          /* the boot screen: the mosaic's bed, TESSERA, then a line */
 {
     uint32_t i;
-#if MELODEE_LOOK
     spl_line = line;
-#endif
     lcd_fill(0, 0, 240, 240, T_BG);
     for (i = 0; i < 9u; i++)
         spl_tile(i, 0, T_LINE);
@@ -91,7 +81,6 @@ static int spl_hold(uint32_t ms)
     return 0;
 }
 
-#if MELODEE_LOOK
 /* The Mono outro: the held mark breaks into grains of 2 px (a cell of the mark's grid is one when half of it is
  * ink), they shiver loose, then a wind from the left sweeps them off, column by column, each grain speeding up,
  * drifting and dimming to a pixel. Nothing kept per grain: frame f is drawn from the mark itself (spl_ink), in the
@@ -177,7 +166,6 @@ static void spl_outro(void)
     }
     df_damage(0, 0, 240, 240, DF_N);            /* (main clears the screen past the diff's places) */
 }
-#endif
 
 /* the tiles set, then at least `ms` gone in all (the boot's own wait); anim 0: the wait alone */
 static void splash_lay(uint32_t ms, int anim)
@@ -185,11 +173,7 @@ static void splash_lay(uint32_t ms, int anim)
     uint32_t k, used = 0;
     if (anim) {
         for (k = 0; k < 8u; k++) {
-#if MELODEE_LOOK
             spl_tile(SPL_ORDER[k], 0, SPL_TILE_C(SPL_ORDER[k]));
-#else
-            spl_tile(SPL_ORDER[k], 0, SPL_LAPIS[SPL_ORDER[k]]);
-#endif
             spl_wait(SPL_STEP_MS);
             used += SPL_STEP_MS;
         }
@@ -200,7 +184,7 @@ static void splash_lay(uint32_t ms, int anim)
         spl_wait(2u * SPL_STEP_MS);
         used += 4u * SPL_STEP_MS;
         if (!spl_hold(SPL_HOLD_MS))
-            LOOK((void)0, spl_outro());
+            (spl_outro());
     }
     if (used < ms)
         spl_wait(ms - used);

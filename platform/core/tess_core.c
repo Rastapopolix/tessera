@@ -353,7 +353,7 @@ static void core_ui_input(void)
     ui_input();
 }
 
-#if TESS_HAS_POINTER || (TESS_SCR_COUNT > 1 && MELODEE_LOOK)
+#if TESS_HAS_POINTER || (TESS_SCR_COUNT > 1)
 /* track tr's M (GLO's black key: MENU MUTES' now, bar or phrase) or S (its solo latched, or let go), as TRACKS' and
  * MIXER's zones click them */
 static void core_mute_solo(uint32_t kind, uint32_t tr)
@@ -511,7 +511,7 @@ static int lk_at(uint32_t pid, uint32_t tr)
 static uint32_t lk_track(uint32_t tr) { return lk_at(LK_TRACK, tr) >= 0; }
 static void lk_sync(void)                               /* TRACKS' L (ui_tracks.c t2_lock) */
 {
-#if TESS_SCR_COUNT > 1 && MELODEE_LOOK
+#if TESS_SCR_COUNT > 1
     uint32_t k, m = 0;
     for (k = 0; k < NTRK; k++)
         m |= lk_track(k) << k;
@@ -1649,11 +1649,7 @@ void tess_core_view(tess_view_t *v)
             if (n > 16u) n = 16u;
             v->map_n[s] = (uint8_t)n;
             for (k = 0; k < n; k++) {
-#if MELODEE_LOOK
                 const char *t = mo_title(&PAGES[pg[k]]);
-#else
-                const char *t = PAGES[pg[k]].title;
-#endif
                 str_cpy(v->map_name[s][k], t, sizeof v->map_name[s][k]);
                 if (pg[k] == ui.page && !ui.home && !ui.menu) v->map_sec = (uint8_t)s, v->map_at = (uint8_t)k;
             }
@@ -2031,7 +2027,7 @@ void tess_core_track_rename(uint32_t tr)
 }
 
 /* ---- screen 2, TRACKS (ui_tracks.c) */
-#if TESS_SCR_COUNT > 1 && MELODEE_LOOK && TESS_HAS_POINTER
+#if TESS_SCR_COUNT > 1 && TESS_HAS_POINTER
 /* the header's M, S or L (Cosmati audit J14): every track's on, or, all on already, off. M: as each row's M (MENU MUTES'
  * line; a track already waiting to change counts as changed) */
 static void core_all_tracks(uint32_t kind)
@@ -2051,7 +2047,7 @@ static void core_all_tracks(uint32_t kind)
 #endif
 void tess_core_tracks_view(tess_tracks_t *v, uint32_t w, uint32_t h)
 {
-#if TESS_SCR_COUNT > 1 && MELODEE_LOOK
+#if TESS_SCR_COUNT > 1
     uint32_t i;
     _Static_assert(TESS_TRACKS_W == T2_W_MAX && TESS_TRACKS_H == T2_H_MAX && TESS_TRACKS_ZONES == T2_ZONES,
                    "tess_core.h's TRACKS sizes are ui_tracks.c's");
@@ -2114,7 +2110,7 @@ const char *tess_core_dub_form(uint32_t n)
 }
 void tess_core_tracks_do(const tess_zone_t *z, uint32_t action, int32_t n)
 {
-#if TESS_SCR_COUNT > 1 && MELODEE_LOOK
+#if TESS_SCR_COUNT > 1
     uint32_t tr = z ? (uint32_t)z->row : NTRK, click = action != TESS_ZA_TURN;
     if (z && z->kind == TESS_ZONE_TEMPO) {            /* (the header's tempo: dragged, the wheel, double-click) */
         core_tempo(action, n);
@@ -2595,7 +2591,6 @@ uint32_t tess_core_zone_type(const tess_zone_t *z, const char *text)
 /* ---- the Mono look's ink (MENU > COLOR; the plugin's shell picker, as web/sim/sim.c web_ink) */
 uint32_t tess_core_ink(const char *name)
 {
-#if MELODEE_LOOK
     uint32_t i;
     for (i = 0; name && i < NPALETTES; i++)
         if (!strcmp(UI_PALETTES[i].name, name)) {
@@ -2604,30 +2599,21 @@ uint32_t tess_core_ink(const char *name)
             ui.force = 1;
             return 1;
         }
-#else
-    (void)name;
-#endif
     return 0;
 }
 
 uint32_t tess_core_ground(int light)
 {
-#if MELODEE_LOOK
     if ((uint8_t)(light != 0) != ux_ground) {
         ux_ground = (uint8_t)(light != 0);
         palette_set(settings.palette);
         ui.force = 1;
     }
     return ux_ground;
-#else
-    (void)light;
-    return 0;
-#endif
 }
 
 uint32_t tess_core_ink_at(uint32_t i, const char **name, uint32_t rgb[4])
 {
-#if MELODEE_LOOK
     uint32_t k;
     if (i < NPALETTES) {
         if (name)
@@ -2638,10 +2624,6 @@ uint32_t tess_core_ink_at(uint32_t i, const char **name, uint32_t rgb[4])
         }
     }
     return NPALETTES;
-#else
-    (void)i; (void)name; (void)rgb;
-    return 0;
-#endif
 }
 
 /* ---- the DAW (TESS_HOST_CLOCK: mix.c int_clock_units asks tess_host_units while the DAW plays) */

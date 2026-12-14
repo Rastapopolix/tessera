@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Theo Dainis (melodee-tess)
 """The Tessera demo video from the firmware's own audio and screens, in the Mono look.
 
-  build/host/demo_projects video build/video      (tests/demo_projects.c, built with -DMELODEE_LOOK=1: the clips' WAVs,
+  build/host/demo_projects video build/video      (tests/demo_projects.c, built with: the clips' WAVs,
                                                    frames and captions)
   python3 tools/demo_video.py build/video OUT.mp4  (needs Pillow and imageio-ffmpeg, or ffmpeg on the PATH)
 

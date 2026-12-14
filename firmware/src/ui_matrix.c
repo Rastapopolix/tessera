@@ -48,39 +48,6 @@ static uint32_t mx_level(uint32_t from, uint32_t to)
     return n ? 1u + (uint32_t)clamp(a * 7 / 32768, 0, 7) : 0u;
 }
 
-/* the panel (ui_graph.c, on its 100 px scale): the tracks' numbers along the top (TO) and down the left (FROM), the
- * cells between; the picked one outlined */
-#define MX_X 46                                         /* the first column's x; cells 40 x 18, 44 and 21 apart */
-#define MX_Y 16
-static void mx_graph(uint16_t c)
-{
-    uint32_t r, k;
-    cv_text(PANEL_X0, 2, &AF_X, "FROM", T_MID);
-    cv_text_r(PANEL_X0 + 214, 2, &AF_X, "TO", T_MID, T_SURF);
-    for (k = 0; k < NTRK; k++) {
-        char n[2] = {(char)('1' + k), 0};
-        cv_text_c(MX_X + 20 + (int32_t)k * 44, 2, &AF_X, n, T_TRK(k), T_SURF);
-        cv_text_c(PANEL_X0 + 22, MX_Y + 4 + (int32_t)k * 21, &AF_X, n, T_TRK(k), T_SURF);
-    }
-    for (r = 0; r < NTRK; r++)
-        for (k = 0; k < NTRK; k++) {
-            int32_t x = MX_X + (int32_t)k * 44, y = MX_Y + (int32_t)r * 21;
-            uint32_t lv = mx_level(r, k), i, n = mx_cell(r, k, 0, &i);
-            uint16_t f = lv ? ux_mix(T_RAISE, T_TRK(r), 30 + (int32_t)(lv - 1u) * 10) : T_SURF;
-            if (r == mx_from && k == mx_to) {
-                cv_rrect(x - 2, y - 2, 44, 22, 4, c, T_SURF);
-                cv_rrect(x, y, 40, 18, 3, f, c);
-            } else
-                cv_rrect(x, y, 40, 18, 3, lv ? f : T_RAISE, T_SURF);
-            if (!lv)
-                cv_rrect(x + 1, y + 1, 38, 16, 2, T_SURF, T_RAISE);   /* (no mod: an outline) */
-            if (n > 1u) {                               /* several: how many */
-                char m[3];
-                fmt_int(m, (int32_t)n);
-                cv_text_c(x + 20, y + 4, &AF_X, m, T_TEXT, f);
-            }
-        }
-}
 /* what the panel shows: the cells' levels and the pick (graph_sig: it redraws as they move) */
 static uint32_t mx_sig(void)
 {

@@ -1157,12 +1157,10 @@ static void sheet_input(int32_t k1, int32_t k2, uint32_t oct)
 /* knob c turned on a page: its picker when its value is a name from a long list; another knob: the picker goes.
  * Not on a screen of its own: SCALES is the scales' list itself (Kerem: the picker covered it) */
 static int own_screen(void);                            /* ui_draw.c */
-#if MELODEE_LOOK                                        /* the Mono look's lists (ui_mono.c) */
 static void mo_sheet(void);
 static void mo_pick(int32_t col, int32_t count, int32_t cur, int32_t first, int32_t rows);
 static void mo_vlist(const char *title, const char *const *names, int32_t count, int32_t sel, int32_t now,
                      int32_t first, int32_t rows);
-#endif
 /* a list of numbers (a MIDI channel, an algorithm, an envelope step; one name such as OFF among them): its value steps
  * on the card as MIDI's and ROUT's do, no picker (Kerem, 2026-10-11) */
 static int pick_numbers(const param_desc_t *d)
@@ -1283,7 +1281,6 @@ static void vlist_draw(void)
         return;
     pop.sig = sig;
     first = clamp(enum_rank(d,vl.sel) - 3, 0, enum_rows(d) - n);
-#if MELODEE_LOOK
     {
         char nm[7][20], t[20];
         const char *np[7];
@@ -1295,7 +1292,6 @@ static void vlist_draw(void)
         mo_vlist(t, np, enum_rows(d), enum_rank(d, vl.sel), enum_rank(d, *vp), first, n);
         return;
     }
-#endif
     h = 30 + n * 20 + 6;
     y0 = 236 - h;
     for (top = 0; top < h; ) {                          /* in slices between rows (a canvas holds 124 rows) */
@@ -1332,7 +1328,6 @@ static void sheet_draw(void)
 {
     uint32_t i, sig = str_hash(pop.sel * 7u + pop.n * 131u + ux.gen * 977u + ux.pal * 31u, pop.title);
     uint32_t vis = pop.n < POP_ROWS ? pop.n : POP_ROWS;
-    int32_t h = 34 + (int32_t)vis * POP_ROW, y0 = 236 - h, top;
     char v[20];
     if (pop.sel < pop.first)                            /* (the row picked stays on the screen) */
         pop.first = pop.sel;
@@ -1349,44 +1344,7 @@ static void sheet_draw(void)
     if (!ui.force && sig == pop.sig)
         return;
     pop.sig = sig;
-#if MELODEE_LOOK
     mo_sheet();
-    return;
-#endif
-    for (top = 0; top < h; ) {                          /* in slices between rows (a canvas holds 124 rows) */
-        int32_t sh = h - top <= 124 ? h - top : 28 + (top + 124 - 28) / POP_ROW * POP_ROW - top;
-        cv_begin(POP_W, (uint32_t)sh, T_BG);
-        cv_oy = -top;
-        cv_rrect(0, 0, POP_W, h, 10, T_LINE, T_BG);
-        cv_rrect(1, 1, POP_W - 2, h - 2, 9, T_SURF, T_LINE);
-        cv_text_on(10, 8, &AF_S, pop.title, T_TEXT, T_SURF);
-        if (pop.sub[0])
-            cv_text_r(POP_W - 10, 9, &AF_X, pop.sub, T_MID, T_SURF);
-        if (pop.first)                                  /* (rows above: a mark over the first, below: under the last) */
-            for (i = 0; i < 3u; i++) cv_rect(POP_W / 2 - (int32_t)i, 23 + (int32_t)i, 1 + 2 * (int32_t)i, 1, T_MID);
-        if (pop.first + vis < pop.n)
-            for (i = 0; i < 3u; i++) cv_rect(POP_W / 2 - (int32_t)i, h - 3 - (int32_t)i, 1 + 2 * (int32_t)i, 1, T_MID);
-        for (i = pop.first; i < pop.first + vis; i++) {
-            const sheet_row_t *r = &pop.rows[i];
-            int32_t y = 28 + (int32_t)(i - pop.first) * POP_ROW;
-            int on = i == pop.sel;
-            uint16_t bg = on ? T_LIFT : T_SURF;
-            if (y + POP_ROW <= top || y >= top + sh)
-                continue;
-            if (on) {
-                cv_rect(1, y, POP_W - 2, 20, T_LIFT);
-                cv_rect(1, y, 3, 20, T_THEME);
-            }
-            cv_text_on(10, y + 3, &AF_S, r->label, r->cf ? T_REC : on ? T_TEXT : T_SEC, bg);
-            if (r->value) {
-                r->value(v);
-                cv_text_r(POP_W - 10, y + 3, &AF_S, v, on ? T_THEME : T_MID, bg);
-            }
-        }
-        cv_oy = 0;
-        cv_blit(POP_X, (uint32_t)(y0 + top));
-        top += sh;
-    }
 }
 /* the picker's list: its length, the value's entry, entry i's name and track (-1: none). An enum's names; MODS
  * (the cords): its own (ui_cords.c) */
@@ -1417,7 +1375,7 @@ static const char *pick_name(int32_t i, int32_t *tr)
 }
 static void pick_draw(void)
 {
-    int32_t x, i, count, cur;
+    int32_t count, cur;
     uint32_t sig;
     if (!pick_list(&count, &cur)) {
         pop_close();
@@ -1431,40 +1389,10 @@ static void pick_draw(void)
         return;
     pop.sig = sig;
     {
-    int32_t most = (pick_bottom() - 40 - 16) / 20;     /* (8 over MODS' chips, 6 over a page's strips) */
-    int32_t rows = count < most ? count : most, h = 16 + rows * 20;
-    int32_t first = clamp(cur - (rows - 1) / 2, 0, count - rows);   /* the names around it, the list's ends kept */
-    x = 4 + 60 * (int32_t)(pop.col < 3u ? pop.col : 2u);   /* its column and the next (the last: the two last), whole:
-                                                         * a neighbour's value is under it entirely or not at all */
-#if MELODEE_LOOK
-    mo_pick((int32_t)pop.col, count, cur, first, rows);
-    return;
-#endif
-    cv_begin(POP_PICK_W, (uint32_t)h, T_BG);
-    cv_rrect(0, 0, POP_PICK_W, h, 10, T_LINE, T_BG);
-    cv_rrect(1, 1, POP_PICK_W - 2, h - 2, 9, T_SURF, T_LINE);
-    for (i = 0; i < rows; i++) {
-        int32_t n = first + i, y = 8 + i * 20, far = n - cur > 1 || cur - n > 1, tr, tx = 12;
-        uint16_t bg = n == cur ? T_LIFT : T_SURF;
-        const char *name = pick_name(n, &tr);
-        char b[16];
-        if (tr >= 0 || cur_page()->graph == GR_CORDS)
-            str_cpy(b, name, sizeof b);                 /* (a cord's: as its chips name it, "LFO RTE") */
-        else
-            list_words(b, name, sizeof b);
-        if (n == cur) {
-            cv_rrect(4, y - 1, POP_PICK_W - 8, 20, 5, T_THEME, T_SURF);
-            cv_rrect(5, y, POP_PICK_W - 10, 18, 4, T_LIFT, T_THEME);
-        }
-        if (tr >= 0) {                                  /* a cord's: the track's number on its colour (as the rows') */
-            char num[2] = {(char)('1' + (tr & (NTRK - 1))), 0};
-            cv_rrect(10, y + 3, 12, 12, 3, T_TRK((uint32_t)tr), bg);
-            cv_text_on(13, y + 4, &AF_X, num, T_BG, T_TRK((uint32_t)tr));
-            tx = 27;
-        }
-        cv_free_text(tx, y + 2, &AF_S, b, n == cur ? T_TEXT : far ? T_MID : T_SEC, bg, POP_PICK_W - 8 - tx);
-    }
-    cv_blit((uint32_t)x, 40);
+        int32_t most = (pick_bottom() - 40 - 16) / 20;  /* (8 over MODS' chips, 6 over a page's strips) */
+        int32_t rows = count < most ? count : most;
+        int32_t first = clamp(cur - (rows - 1) / 2, 0, count - rows);   /* the names around it, the list's ends kept */
+        mo_pick((int32_t)pop.col, count, cur, first, rows);
     }
 }
 static void pop_draw(void)
