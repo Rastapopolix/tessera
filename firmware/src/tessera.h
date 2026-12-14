@@ -783,6 +783,7 @@ void tessera_len_stop(track_t *t);                  /* the held notes end now (p
 void organic_play(void);                            /* seq.c, PLAY: SLOTH and OCHD from each track's SEED */
 void fchain_play(void);                             /* seq.c, PLAY: form chaining from the top (form_chain.c) */
 uint32_t tessera_chain_get(uint8_t seq[4], uint32_t *pos, uint32_t *left);   /* the project FORM: letters, place, left */
+int32_t tessera_section_way(int *last);                /* LANDSCAPE's boat: 0..1024 through the section, -1 none */
 int32_t tessera_key_now(uint32_t tr);   /* KEY B / C: the semitones track tr's notes move by now (form_chain.c) */
 void tessera_chain_knob(uint32_t k, int32_t s, int layer);   /* the CHAIN page: KNOB k turned s (layer: OCT+ held) */
 void entries_play(void);                            /* seq.c, PLAY: Entries from the top, everything in (entries.c) */

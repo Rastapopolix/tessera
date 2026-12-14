@@ -360,6 +360,55 @@ static void test_knobs(void)
     check("OCT- held: USER 5-8; OCT+ held: USER 1-4", tessera.pl_user[5] == 77u && tessera.pl_user[3] == 70u);
 }
 
+/* LANDSCAPE's boat (form_chain.c tessera_section_way) on a planned piece: the last A, held to the end, runs to the
+ * phrase line the piece ends on: STOP's line reached at ~1024 with the lantern lit in the bar before, 1024 while the
+ * tails ring, never back on the way; LOOP: from the left again after the jump to the top */
+static void boat_piece(uint32_t end, int32_t *at_line, uint32_t *lit_before, uint32_t *back, int32_t *after)
+{
+    uint32_t bars = 8u, p, g, pb, was_end = 0, guard, home = 0;
+    int32_t pw = -1, w;
+    int last;
+    power_on(5);
+    p_four();
+    px(0, TX_FC_FORM, FM_ABAC);
+    px(0, TX_FC_PHRASE, 1);
+    px(0, TX_PL_END, (int32_t)end);
+    for (p = 0; p < PL_LENGTHS && PL_MIN[p] != 1u; p++)
+        ;
+    px(0, TX_PL_LENGTH, (int32_t)p);
+    play();
+    *at_line = -1, *lit_before = 0, *back = 0, *after = -1;
+    block();                                          /* (PLAY taken) */
+    guard = (pl_beats() / 4u + 16u) * bar_blocks();
+    for (g = 0; g < guard && song.playing; g++) {
+        pb = bar_n;
+        block();
+        w = tessera_section_way(&last);
+        if (planner_home(bar_n / bars)) {
+            if (home && w < pw) { (*back)++; }
+            home = 1;
+        }
+        if (last && bar_n % bars == bars - 1u) *lit_before = 1;
+        if (end == PL_END_STOP && plan.ending && !was_end) *at_line = pw, was_end = 1;
+        if (end == PL_END_STOP && plan.ending && song.playing && w != 1024) { (*back)++; }
+        if (end == PL_END_LOOP && bar_n < pb) { *after = w; break; }
+        if (end == PL_END_LOOP && w > *at_line) *at_line = w;
+        pw = w;
+    }
+}
+static void test_boat(void)
+{
+    int32_t line, after;
+    uint32_t lit, back;
+    boat_piece(PL_END_STOP, &line, &lit, &back, &after);
+    check("boat: the last A runs to STOP's line (1023+ there), lit in the bar before, 1024 while the tails ring, never back",
+          line >= 1000 && lit && !back);
+    printf("piece:   boat at STOP's line %d, lit %u, back %u\n", (int)line, lit, back);
+    boat_piece(PL_END_LOOP, &line, &lit, &back, &after);
+    printf("piece:   boat at LOOP's line %d, after %d, lit %u, back %u\n", (int)line, (int)after, lit, back);
+    check("boat: LOOP's line reached (1000+), then the left again from the top", line >= 1000 && after >= 0 && after < 64 && lit && !back);
+}
+
 int main(void)
 {
     setvbuf(stdout, 0, _IONBF, 0);
@@ -370,6 +419,7 @@ int main(void)
     test_end();
     test_tempo();
     test_finish();
+    test_boat();
     if (fails) {
         printf("piece: %d FAILED\n", fails);
         return 1;
