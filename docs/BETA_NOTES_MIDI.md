@@ -324,10 +324,8 @@ the steps, what you expected and what happened).
 ## New in tm25: crow's pulses
 - Fixed: crow outputs set to CLOCK, RESET or TRIG gave no pulses at all. The FM-1 set each one low after giving crow its pulse, and on crow setting a voltage replaces the output's action, so every pulse after went to 0 V. Each now gets its pulse back after the 0 V, and again after STOP.
 
-## New in tm26: a boat on LANDSCAPE
+## New in tm26: a boat on LANDSCAPE, the piece on a MAP
 - LANDSCAPE: while the CHAIN plays, a boatman in a kasa poles a small roofed boat across the water over each section, left to right, so you can see when the next section is coming. Its lantern lights for the section's last bar, then the scene travels to the next shore and the boat sets out again from the left. It counts every phrase of the letter in a row (A twice in a row is one crossing) and follows WANDER's moves.
-
-## New in tm27: the piece on a MAP
 - GLO > MAP, after PIECE: the whole piece worked out from the CHAIN, ENTRIES and PIECE settings as they are now, before you press PLAY. A column a phrase: the FORM's letters where sections begin, the planned energy, and a row per track that ENTRIES moves (a bar where it plays, dotted where it is out), with BED for the ANCHORs. Playing, what has played turns dim and the foot says what changes next, such as 3 BARS: B +6 -2 4. KNOB 1 moves a cursor: the foot gives that phrase's number, section, time and tracks out. Change a setting and the map redraws. It is the same piece PLAY then plays.
 
 ## Good to know
