@@ -3455,7 +3455,9 @@ seconds, fourths or fifths stacked (2NDS, 4THS, 5THS **(3.7.2)**), or fixed shap
 arpeggiator and the CHORD generator. See also *QNT* and *VOIC*.
 
 **CLK / CLOCK**. The timing signal that keeps music in step. In Tessera: **CLK** (GLO > MIDI IN) picks the clock
-source: internal, USB or TRS. **CLOCK OUT** sends MIDI clock. **CLOCK**, a mod destination **(3.5)**, makes a
+source: internal, USB or TRS. On USB or TRS the outside clock's pulses set the tempo, even from a host that never
+sends START; its START, CONTINUE and STOP play and stop the FM-1, and PLAY on the FM-1 follows its pulses while they
+run. **CLOCK OUT** sends MIDI clock. **CLOCK**, a mod destination **(3.5)**, makes a
 generator step on a cord's edges instead of its own DIV. **PPQN** sets how many clock pulses make a beat.
 [MANUAL](#mods-the-modulation-cords)
 
