@@ -11,7 +11,8 @@
  * The layers each tell something, and only when switched on: a PIECE's time moves the moon on its arc and its phase (a
  * thin crescent rising, full at the zenith, the other crescent setting), its
  * last tenth dusk by day and the stars coming out by night; each CHAIN
- * section has a shore of its own (the new one comes in from the right) and a shooting star marks the FORM coming round;
+ * section has a shore of its own (the new one comes in from the right, the rain already on the water left behind with
+ * the old) and a shooting star marks the FORM coming round;
  * in Tessera MIDI a boat, a boatman in his kasa poling a roofed wasen, crosses the water left to right over each
  * section, its lantern lit for the section's last bar, then sets out again from the left on the next;
  * ENERGY's tide is the wind in the clouds (right as it builds, left as it thins, still at the turns), its rests a mist
@@ -80,7 +81,8 @@ static uint16_t land_ink(uint32_t part, int dim)       /* part: 0 moon (by day t
 
 static struct {
     uint32_t t0[LAND_RIP];                              /* when the drop landed (fm1_ms) */
-    uint8_t x[LAND_RIP], y[LAND_RIP], r[LAND_RIP], tr[LAND_RIP], vel[LAND_RIP], used[LAND_RIP];
+    int8_t x[LAND_RIP];                                 /* (signed: a travel carries it off at the left, land_carry) */
+    uint8_t y[LAND_RIP], r[LAND_RIP], tr[LAND_RIP], vel[LAND_RIP], used[LAND_RIP];
     uint32_t last, drift, act, n, flk;                  /* last frame (ms), drift (ms played), notes lately (Q8), drops;
                                                          * the notes of the last half second or so (Q8: the lantern) */
     uint8_t gl;                                         /* the lantern's glow over its 4: 0..2 */
@@ -99,6 +101,7 @@ static struct {
     uint8_t kind, wax;                                  /* height, what it is (LE_), the bridge's middle; the place's kind */
     int16_t bw;                                         /* the boat: 0..1024 across its section (-1: none, no FORM or stopped) */
     uint8_t bsec, blit;                                 /* the section it crosses; its lantern lit (the section's last bar) */
+    uint8_t togo;                                       /* the travel's way the rings are still to be carried (120..0) */
     uint32_t lt[8], la;                                 /* when each track last rained (land_drop), any track */
 } land;
 
@@ -290,7 +293,7 @@ static void land_splash(int32_t x, int32_t y)
         if (fm1_ms - land.t0[i] > fm1_ms - land.t0[k]) k = i;
     }
     land.used[k] = 1, land.t0[k] = fm1_ms - 180u;       /* (past the drop) */
-    land.x[k] = (uint8_t)x, land.y[k] = (uint8_t)y, land.r[k] = 6, land.tr[k] = (uint8_t)LAND_SPLASH, land.vel[k] = 0;
+    land.x[k] = (int8_t)x, land.y[k] = (uint8_t)y, land.r[k] = 6, land.tr[k] = (uint8_t)LAND_SPLASH, land.vel[k] = 0;
 }
 
 /* where a drop lands: across by pitch (C1 .. C7), the track a band deeper and nearer, a little apart from the last.
@@ -311,12 +314,26 @@ static void land_drop(uint32_t tr, uint32_t note, uint32_t vel)
     }
     land.used[k] = 1;
     land.t0[k] = fm1_ms;
-    land.x[k] = (uint8_t)(x < 3 ? 3 : x > 116 ? 116 : x);
+    land.x[k] = (int8_t)(x < 3 ? 3 : x > 116 ? 116 : x);
     land.y[k] = (uint8_t)(LAND_H + 6 + (int32_t)b * 9 + (int32_t)((note + land.n) % 3u));
     land.r[k] = (uint8_t)(5u + b * 2u + vel / 32u);
     land.tr[k] = (uint8_t)tr;
     land.vel[k] = (uint8_t)vel;
     land.n++;
+}
+
+/* a travel carries the rain on the water left with the shore it fell by (a drop landing on the way too): the old
+ * section's rings are left behind with it, gone once past the edge */
+static void land_carry(void)
+{
+    int32_t to = 120 - land_toff(), d = land.togo - to, i, x;
+    land.togo = (uint8_t)to;
+    for (i = 0; d > 0 && i < (int32_t)LAND_RIP; i++) {
+        if (!land.used[i]) continue;
+        x = land.x[i] - d;
+        if (x < -(int32_t)land.r[i]) land.used[i] = 0;
+        else land.x[i] = (int8_t)x;
+    }
 }
 
 /* a frame on: the drops since the last, the rings gone, how busy the music has been (falls back over ~4 s), the drift */
@@ -339,12 +356,14 @@ static void land_step(void)
         land.quiet = 0, land.fish = 0;
         dt = 0;
         land.sec = land.from = (uint8_t)sec, land.cpos = (uint8_t)pos, land.tt0 = fm1_ms - LAND_TRAV_MS;
+        land.togo = 0;
         land.st0 = fm1_ms - LAND_STAR_MS, land.tk = fm1_ms, land.ew = energy_now(), land.mist = 0;
         land.wind = tessera.en_arc ? 0 : 1;
         land.bw = -1;                                   /* (no boat till the chain says where: Tessera MIDI) */
     }
+    land_carry();
     if (sec != land.sec)                                /* a new section: travel there */
-        land.from = land.sec, land.sec = (uint8_t)sec, land.tt0 = fm1_ms;
+        land.from = land.sec, land.sec = (uint8_t)sec, land.tt0 = fm1_ms, land.togo = 120;
 #if TESSERA_MIDI_ONLY
     {                                                   /* the boat: as far across as the section has played; never
                                                          * back a little while the section stays (one made longer: it

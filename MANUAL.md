@@ -1660,8 +1660,8 @@ A **PIECE** (LENGTH set) moves the moon across the sky, rising at the left as it
 #### Shores and places
 
 - **The CHAIN:** each section has its own shore. When the form moves on, the new shore comes in from the right, as if
-  you were travelling; back to A, you are home. Where two shores meet they run into each other, so a hill carries on
-  into the next. When the whole form comes round, a shooting star crosses the sky.
+  you were travelling, and the rain on the water is left behind with the old one; back to A, you are home. Where two
+  shores meet they run into each other, so a hill carries on into the next. When the whole form comes round, a shooting star crosses the sky.
 - **The boat (Tessera MIDI):** while the CHAIN plays, a small boat, a boatman in a kasa poling a roofed wasen, crosses the water
   from left to right over each section, so you can see how much of it is left. A section is every phrase of its letter
   in a row (two places of A in a row are one section), with WANDER's and a cue's moves taken into account. Its lantern

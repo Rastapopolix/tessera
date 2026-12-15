@@ -5054,6 +5054,31 @@ static int test_land_seam(void)
     }
     bad += check("LANDSCAPE travelling A to B: the shores as they were at the start and are at the end, blended between",
                  ok && mid);
+    memset(land.used, 0, sizeof land.used);             /* the rain goes with the shore it fell by */
+    land.from = 0, land.sec = 1, land.tt0 = fm1_ms, land.togo = 120;
+    land.lt[0] = land.lt[3] = land.la = fm1_ms - 5000u;
+    land_drop(0, 72, 100);
+    x = land.x[0];
+    land_carry();
+    ok = land.x[0] == x;                                /* (just set off: where it fell) */
+    fm1_ms += LAND_TRAV_MS / 4u;
+    land_carry();
+    ok &= land.used[0] && land.x[0] == x - 30;          /* (a quarter of the way: 30 cells, as the shore) */
+    land_drop(3, 60, 100);                              /* (one landing on the way: carried from there) */
+    mid = land.x[1];
+    fm1_ms += LAND_TRAV_MS / 4u;
+    land_carry();
+    ok &= land.x[0] == x - 60 && land.x[1] == mid - 30;
+    fm1_ms += LAND_TRAV_MS / 2u;
+    land_carry();
+    ok &= !land.used[0] && !land.used[1] && !land.togo;   /* (past the left edge: gone) */
+    land.la = fm1_ms - 5000u, land.lt[1] = fm1_ms - 5000u;
+    land_drop(1, 60, 100);
+    x = land.x[0];
+    fm1_ms += 500u;
+    land_carry();
+    bad += check("  the rain left behind with the old shore; arrived, a ring stays where it fell", ok && land.used[0] && land.x[0] == x);
+    memset(land.used, 0, sizeof land.used);
     proj_name[0] = 0;
     return bad;
 }
