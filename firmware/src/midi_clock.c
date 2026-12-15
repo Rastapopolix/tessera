@@ -8,6 +8,7 @@ static struct {
     uint16_t pulse_count;
     uint16_t spot;                                  /* Song Position: 1/16 steps from the top */
     uint8_t mode, selected, have_pulse, tempo_valid, tempo_n, tempo_count, count_valid, spot_valid, seek_wait;
+    uint8_t free;                                   /* the last pulse came before any transport (the tempo alone, #1404) */
     uint8_t ppqn;                                   /* the pulses a beat the tempo was measured with */
 #if TESSERA_MIDI_ONLY
     uint32_t smooth_time;                           /* the last pulse's time, smoothed (midi_clock_pulse) */
@@ -55,12 +56,22 @@ static void midi_clock_mode(uint32_t mode)
 
 /* Local PLAY / a REC note: follow the master only while its clock is running. A stopped master
  * (Stop received, pulses gone) hands timing back to the internal clock until its next Start,
- * Continue or Stop, so PLAY never dies on the lost-clock timeout. 1 = sync kept. */
+ * Continue or Stop, so PLAY never dies on the lost-clock timeout. 1 = sync kept. A clock that sends
+ * pulses and never a Start (a host whose transport never stops, #1404) is followed the same way while
+ * its pulses run: the selected input's pulses measure the tempo even before any transport message. */
 static uint32_t midi_clock_local_start(uint32_t ms)
 {
-    if (!midi_clock.mode)
-        return 0;
-    if (midi_clock.tempo_valid && ms - midi_clock.last_ms <= 500u)
+    /* running: a pulse within the lost-clock timeout; one that came before any transport counts only once its tempo
+     * is measured (a quarter beat of pulses: a stray pulse is not a clock) */
+    uint32_t running = midi_clock.tempo_valid && ms - midi_clock.last_ms <= 500u &&
+                       (!midi_clock.free || midi_clock.tempo_dt);
+    if (!midi_clock.mode) {
+        if (!midi_clock.selected || !running)
+            return 0;
+        midi_clock_mode(midi_clock.selected);
+        return 1;
+    }
+    if (running)
         return 1;
     midi_clock_mode(0);
     return 0;
@@ -177,7 +188,7 @@ static __attribute__((noinline)) void midi_clock_pulse(uint32_t ms, uint32_t tim
                 song.g[G_BPM] = (int16_t)clamp((bpm + 128) / 256, 40, 240);
         }
     }
-    if (song.playing) {
+    if (song.playing && midi_clock.mode) {          /* (the steps' phase: only while the transport is the clock's) */
         if (midi_clock.have_pulse) {
             uint32_t interval = time - midi_clock.last_time;
             if (pulses == 1u && !midi_clock.tempo_dt && interval * quarter >= 48u * MIDI_TICKS_PER_MS &&
@@ -207,6 +218,7 @@ static __attribute__((noinline)) void midi_clock_pulse(uint32_t ms, uint32_t tim
             midi_clock.smooth_time = time;
     }
 #endif
+    midi_clock.free = !midi_clock.mode;
     midi_clock.last_ms = ms;
     midi_clock.last_time = time;
 }

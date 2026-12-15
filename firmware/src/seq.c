@@ -24,7 +24,7 @@ static uint8_t last_note = 60;
  * track; each track's last complete voicing survives release, including a tap between UI frames. */
 static uint32_t live_held[NTRK][4], live_last[NTRK][4];
 static uint8_t live_velocity[NTRK][128] __attribute__((section(".pool")));
-static volatile uint8_t transport_req;   /* 1 start, 2 stop, 3 restart (from the UI) */
+static volatile uint8_t transport_req;   /* 1 start, 2 stop, 3 restart, 4 from MAP's phrase (from the UI) */
 /* audio ISR -> the UI's STEP entry (ui_input.c seq_midi_events): the edges of the notes MIDI plays, with the track and
  * the pitch they went to (after the scale layout and the chord), so the UI never guesses after a change */
 #define STEP_MIDI_Q 64u
@@ -1626,7 +1626,7 @@ static void events_block(uint32_t n)
 {
     uint32_t i, pr, lfo_units = 0;
     seq_advanced = 0;
-    if(song.playing || transport_req==1u)resource_release(RES_NOTE_HISTORY);
+    if(song.playing || transport_req==1u || transport_req==4u)resource_release(RES_NOTE_HISTORY);
     uint32_t selected_clock = (uint32_t)song.g[G_CLOCK];
     if (midi_clock.selected != selected_clock) {
         seq_stop();
@@ -1635,7 +1635,7 @@ static void events_block(uint32_t n)
         midi_clock.selected = (uint8_t)selected_clock;
         midi_beat_samples = 0;
     }
-    if (transport_req == 1u)
+    if (transport_req == 1u || transport_req == 4u)
         midi_clock_local_start(fm1_ms);               /* (a silent master: PLAY runs on the internal clock) */
     uint32_t clock_mode = midi_clock.mode;
     if (transport_req == 1u) {
@@ -1654,6 +1654,19 @@ static void events_block(uint32_t n)
             seq_start();
         }
         transport_req = 0;
+#if TESS_MAP
+    } else if (transport_req == 4u) {                 /* GLO > MAP: from the phrase marked, playing or not (INT clock) */
+        if (!clock_mode) {
+            uint32_t bar = tessera_map_bar();
+            seq_stop();
+            mo_from = (uint8_t)(bar / 4u <= 255u ? bar / 4u : 0u);   /* (past Song Position's 1023 bars: START) */
+            seq_start();
+            mo_from = 0;
+            seq_seek(bar * 4u * MIDI_BEAT_UNITS);
+            tessera_map_go();
+        }
+        transport_req = 0;
+#endif
     }
     pr = panic_req;
     panic_req = 0;
@@ -1729,7 +1742,11 @@ static void events_block(uint32_t n)
                     if (!clock_mode) midi_clock_mode(source);
                     clock_mode = source;
                 }
-                if (!clock_mode) continue; /* clocks alone cannot claim local transport */
+                if (!clock_mode) {                     /* clocks alone cannot claim local transport, but set the */
+                    if (status == 0xF8u)               /* tempo (HOME's), and PLAY then follows them (midi_clock.c) */
+                        midi_clock_pulse(ms, time, pulse_count);
+                    continue;
+                }
                 if (status == 0xF8u)
                     midi_clock_pulse(ms, time, pulse_count);
                 else {

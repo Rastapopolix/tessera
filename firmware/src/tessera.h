@@ -849,14 +849,18 @@ typedef struct {
     uint8_t used, anchors, muted;       /* the tracks with something to play; the ANCHORs; those muted by hand */
     uint8_t next_let, next_in, next_out;   /* .. there: the letter, the tracks coming in, going out */
     uint8_t role[TESSERA_TRACKS];       /* each track's ENTRIES ROLE as Entries takes it from PLAY (AUTO: its guess) */
-    uint8_t let[TESS_MAP_COLS];         /* a column's letter (its first phrase's: 0 A, 1 B, 2 C; 3 FORM OFF); bit 7: a
-                                         * section begins in it */
+    uint8_t let[TESS_MAP_COLS];         /* a column's letter (its first phrase's: 0 A, 1 B, 2 C; 3 FORM OFF); bits 2..3
+                                         * its place in the FORM; bit 7: a section begins in it */
     uint8_t out[TESS_MAP_COLS];         /* the tracks out through the whole column */
     uint8_t en[TESS_MAP_COLS];          /* the planned energy, 0..255 (none planned: 0) */
 } tess_map_t;
 void tessera_map_at(tess_map_t *m, uint32_t first, uint32_t per);   /* from phrase first, per phrases a column (0:
                                                      * as many as fill TESS_MAP_COLS) */
 #define tessera_map(m) tessera_map_at(m, 0, 0)
+/* play from phrase p (MAP's marker): the CHAIN, Entries and the plan worked out there, for transport_req 4 */
+int tessera_map_play(tess_map_t *m, uint32_t p);    /* 0: not a phrase of the map */
+uint32_t tessera_map_bar(void);                     /* seq.c: the bar it starts on */
+void tessera_map_go(void);                          /* seq.c, after seq_start and seq_seek: their state there */
 #endif
 #if TESS_LFORM
 void tessera_form_roll(uint32_t seed);              /* PIECE's sheet: the long-form layers' settings drawn (planner.c) */

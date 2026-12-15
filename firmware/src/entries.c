@@ -1283,10 +1283,16 @@ uint32_t tessera_entries_get(uint32_t *warn, uint8_t role[TESSERA_TRACKS])
  * mutes count as they are now. Nothing live moves (stopped: the plan's clock and the CHAIN's seed set as PLAY sets
  * them, which is what PLAY does next). A planned piece's phrases all (up to TESS_MAP_COLS x 255); else 32 from PLAY,
  * more as it plays on */
+static struct {
+    uint32_t want;                                    /* keep the state at this phrase + 1 (0: none wanted) */
+    uint32_t bar, at;                                 /* the bar it begins on, its time since PLAY in samples */
+    et_state_t ent;                                   /* Entries' state as that phrase begins */
+    fc_st_t now, before;                              /* the CHAIN's place there, and a phrase before */
+} map_go;
 void tessera_map_at(tess_map_t *m, uint32_t first, uint32_t per)
 {
     static et_state_t sim;
-    fc_st_t c;
+    fc_st_t c, was;
     uint32_t p, col, bars = fc_bars(), playing = song.playing, form = tessera.fc_form && fc_len(), n, cols, end;
     uint32_t moves = tessera.et_amount || et_grid_on() || et_rel_mask(), plet = 0, pout = 0;
     TESS_IRQ_OFF();
@@ -1303,6 +1309,7 @@ void tessera_map_at(tess_map_t *m, uint32_t first, uint32_t per)
     et_start(&sim);
     if (moves) et_first(&sim);
     fc_top(&c, 0);
+    was = c;
     m->now = playing ? bar_n / bars : 0xFFFFFFFFu;
     m->planned = (uint8_t)(pl_on() != 0);
     n = planner_phrases();
@@ -1331,10 +1338,11 @@ void tessera_map_at(tess_map_t *m, uint32_t first, uint32_t per)
     m->next_p = 0xFFFFFFFFu;
     for (p = 0; p < n; p++) {
         uint32_t let = form ? fc_letter_at(c.pos) : 3u, o = moves ? et_heard_out(&sim) : 0u;
+        if (p + 1u == map_go.want) map_go.ent = sim, map_go.now = c, map_go.before = was, map_go.want = 0;
         if (p >= first && p < end) {
             col = (p - first) / per;
             if (p == first + col * per) {
-                m->let[col] = (uint8_t)let;
+                m->let[col] = (uint8_t)(let | (form ? (c.pos & 3u) << 2 : 0u));
                 m->out[col] = 0xFF;
                 m->en[col] = (uint8_t)(m->planned ? (uint32_t)pl_shape(pl_phrase_at(p)) >> 7 : 0u);
             }
@@ -1354,9 +1362,39 @@ void tessera_map_at(tess_map_t *m, uint32_t first, uint32_t per)
                 et_decide(&sim, p + 1u, &c);
                 et_apply(&sim, p + 1u);
             }
+            was = c;
             fc_step(&c);
         }
     }
+}
+/* MAP's play from phrase p: the piece worked out to there (the map's own way, so it plays on as the map shows), kept
+ * for the transport (seq.c transport_req 4) */
+int tessera_map_play(tess_map_t *m, uint32_t p)
+{
+    map_go.want = p + 1u;
+    tessera_map(m);
+    if (map_go.want) {                                /* (not reached) */
+        map_go.want = 0;
+        return 0;
+    }
+    map_go.bar = p * fc_bars();
+    map_go.at = pl_t(map_go.bar * 4u);
+    return map_go.bar < 43000u;                       /* (seq_seek's 32 bits: six hours at 480 BPM) */
+}
+uint32_t tessera_map_bar(void) { return map_go.bar; }
+void tessera_map_go(void)                             /* seq.c, between blocks: PLAY's state, then that phrase's */
+{
+    uint32_t tr, heard;
+    fchain.now = map_go.now;
+    fchain.before = map_go.before;
+    fchain.ok = 1;
+    plan.last_b = map_go.bar * 4u;
+    plan.run = plan.at_b = map_go.at;
+    et_live = map_go.ent;
+    et_live.bar = map_go.bar;                         /* (its line is done: decided and applied in the copy) */
+    heard = tessera.et_amount || et_grid_on() || et_rel_mask() ? et_heard_out(&et_live) : 0u;
+    for (tr = 0; tr < TESSERA_TRACKS; tr++)
+        entry_gain[tr] = ((heard | et_live.fin) >> tr & 1u) ? 0 : 32768;   /* (out, or fading in: from silence) */
 }
 #endif
 #undef et

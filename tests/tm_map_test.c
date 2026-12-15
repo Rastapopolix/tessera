@@ -4,7 +4,8 @@
  * entries_tick (the phrase lines, the planner's clock): each phrase's letter and tracks out as played against the map's
  * column, for a planned piece (ARCH, 2 minutes: every phrase, its end), with WANDER and the arrangement grid, and FREE
  * (32 phrases). The map worked out mid-piece is the same and leaves the live state as it was; its NEXT is the next
- * phrase line where something changes. Built as Tessera MIDI by tests/run_tests.sh */
+ * phrase line where something changes. Played from a phrase (tessera_map_play, transport_req 4): the bar, the letters,
+ * the tracks out and the plan's time from there as the map has them, stopped or playing. Built as Tessera MIDI by tests/run_tests.sh */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 #include <stdio.h>
@@ -79,8 +80,67 @@ static uint32_t played(const tess_map_t *m, uint32_t n, uint32_t at, uint32_t *s
     return bad;
 }
 
+/* from phrase p, through the transport; then on to the end as the map has it */
+static uint32_t from(const tess_map_t *m, uint32_t p)
+{
+    static tess_map_t tmp;
+    uint32_t beat, bars = m->bars, bad = 0, q, tr, playing = song.playing;
+    if (!tessera_map_play(&tmp, p)) return 99;
+    transport_req = 4;
+    events_block(1u);                                   /* (between blocks: the start, the seek) */
+    if (!song.playing || transport_req) return 98;
+    if (bar_n != p * bars || beat_n) return 97;
+    if (plan.last_b != p * bars * 4u) return 96;
+    if (!playing && plan.at_b != p * bars * 4u * beat_samples()) return 95;   /* (the piece's time there) */
+    et_live.heard = 0;                                  /* (that block's notes: AUTO's roles look again by what they hear,
+                                                         * as in any play; this is about the rules) */
+    memset(et_live.avg, 0, sizeof et_live.avg);
+    for (tr = 0; tr < TESSERA_TRACKS; tr++)             /* (the levels are there at once: no fade of what is out) */
+        if ((entry_gain[tr] == 0) != (int)(et_heard_out(&et_live) >> tr & 1u)) bad++;
+    for (beat = p * bars * 4u; beat < m->n * bars * 4u; beat++) {
+        uint32_t k;
+        bar_n = beat / 4u, beat_n = beat % 4u, beat_pos = 0;
+        for (k = 0; k < 16u; k++) entries_tick(MIDI_BEAT_UNITS / 16u);
+        if (beat % (bars * 4u)) continue;
+        q = beat / (bars * 4u);
+        if (fc_letter_at(fc_at(q)->pos) != (m->let[q] & 3u) || et_heard_out(&et_live) != m->out[q]) {
+            if (bad < 4u) printf("     from %u, phrase %u: out %02X, map %02X\n", p, q, et_heard_out(&et_live), m->out[q]);
+            bad++;
+        }
+    }
+    return bad;
+}
+
+/* the clock's messages the next blocks send: Song Position (its sixteenth) then START or CONTINUE, as "40 FB" */
+static void sent(const tess_map_t *m, uint32_t p, char *b, uint32_t size)
+{
+    static tess_map_t tmp;
+    static int16_t o[CTL * 2];
+    uint32_t i;
+    (void)m;
+    b[0] = 0;
+    stop_transport();
+    usb.config = 1;
+    settings_clock_out = 1;
+    (void)tessera_map_play(&tmp, p);
+    mo_r = mo_w;
+    transport_req = 4;
+    for (i = 0; i < 64u; i++) {
+        mix_block(o, CTL);
+        for (; mo_r != mo_w; mo_r++) {
+            uint32_t e = midi_out_q[mo_r % MQ], st = e >> 8 & 0xFFu, l = (uint32_t)strlen(b);
+            if (st == 0xF2u) snprintf(b + l, size - l, "%u ", (e >> 16 & 127u) | (e >> 24 & 127u) << 7);
+            else if (st >= 0xFAu && st <= 0xFCu) snprintf(b + l, size - l, "%02X ", st);
+        }
+    }
+    transport_req = 2;
+    for (i = 0; i < 64u; i++) mix_block(o, CTL);        /* (STOP, its message out) */
+    stop_transport();
+}
+
 int main(void)
 {
+    char clk[64];
     uint32_t bad, same = 0, i, changes = 0;   /* (the map mid-piece: a section's mark may move a phrase, as the
                                                  * time played counts the piece's end a beat either way) */
     setup(4, 2, 0, 0);                                  /* AABA, 4-bar phrases, 2 minutes at 120: 15 phrases */
@@ -108,6 +168,25 @@ int main(void)
     for (i = 0, bad = 0; i < map.cols; i++)
         if ((map.let[i] & 3u) == 1u) bad += !(map.out[i] & 1u) || (map.out[i] & 1u << 3);
     CHECK(!bad, "  the grid's B: T1 out, T4 in, in every B column");
+
+    for (i = 0, bad = 0; i < map.n; i++) {              /* from every phrase, stopped first */
+        stop_transport();
+        bad += from(&map, i);
+    }
+    CHECK(!bad, "from each of the %u phrases, stopped: the rest plays as mapped (%u differ)", map.n, bad);
+    bad = from(&map, 9);                                /* (playing at the end: back to phrase 10, then 3) */
+    bad += from(&map, 2);
+    CHECK(!bad, "  playing: a jump back plays as mapped too (%u differ)", bad);
+    stop_transport();
+
+    sent(&map, 5, clk, sizeof clk);
+    CHECK(!strcmp(clk, "320 FB "), "  CLOCK OUT: Song Position at bar 21's sixteenth, then CONTINUE (\"%s\")", clk);
+    trk[1].p[P_MNUDGE] = -10;                           /* (the clock waits with the notes) */
+    sent(&map, 5, clk, sizeof clk);
+    CHECK(!strcmp(clk, "320 FB "), "  .. with a NUDGE before the beat too (\"%s\")", clk);
+    sent(&map, 0, clk, sizeof clk);
+    CHECK(!strcmp(clk, "0 FA "), "  from phrase 1: the top, START (\"%s\")", clk);
+    trk[1].p[P_MNUDGE] = 0;
 
     setup(4, 0, 0, 0);                                  /* FREE */
     tessera_map(&map);

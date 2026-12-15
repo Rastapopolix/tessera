@@ -5,8 +5,8 @@
 > voice limit, MIDI effects, routing, scenes and the modular extras. Choose it in the installer; choose Tessera Synth
 > (the standard build) to go back. It has its own version numbers; the projects open in both.
 
-This manual describes **Tessera MIDI 1.0**, the first stable release
-([what's in it](docs/RELEASE_MIDI_1.0.md)). MENU > ABOUT shows the version on your FM-1.
+This manual describes **Tessera MIDI 1.1** ([what's new](docs/RELEASE_MIDI_1.1.md); the first stable release was
+[1.0](docs/RELEASE_MIDI_1.0.md)). MENU > ABOUT shows the version on your FM-1.
 
 Tessera MIDI is the same firmware with the sound engines and effects taken out and the room used for MIDI. The
 sequencer, the generators, the long form (EVOLVE, FORM, ENTRIES, CHAIN, PIECE, LANDSCAPE), ENERGY, harmony and the
@@ -282,7 +282,7 @@ The long-form layers work as in the [Tessera Synth manual](MANUAL.md); Tessera M
 | GLO > ENTRIES, OCT+ held: **FADE CC** | How an entry's FADE reaches your gear. OFF: by note velocity. **CC 7**: the track's MIXER LEVEL, scaled by the fade, so held pads and drones fade too. **CC 11**: an expression CC, LEVEL left alone. **CUTOFF**: the track comes in by its filter opening and goes by it closing, the dub way: its DEVICE's CUTOFF control (the editor's role), else CC 74, opened up to its HOME knob's value when a HOME knob is on that CC (else all the way). Only tracks ENTRIES moves are sent it, so other tracks' filters stay where you left them. With a CC the velocity stays as played |
 | GLO > ENTRIES, OCT+ held: **Relate T1** to **T8** | Call and response at the arrangement level, each track's (the selected bank's four on the sheet). **SWAP T3**: the track plays while T3 is out (left out by ENTRIES, muted by hand or with nothing to play) and leaves when T3 comes back: a lead that answers the bass, a second drum part that fills when the first drops. **WITH T3**: in and out together with T3 (two tracks that belong together). A related track follows on the phrase line where its track changes, the reply on the line the call ends; ENTRIES' rules leave it alone, and it works with ENTRIES at 0 too (then only the hand's mutes move things). ANCHOR, a track brought in by hand, and the grid's IN, OUT and FADE cells win over it. OFF by default. Older Tessera MIDI firmware ignores it |
 | GLO > CHAIN, OCT+ held: **Dub form** | KNOB 2 picks VERSION, SHOWCASE, ROCKERS, ROOTS or STEPPERS; OCT+ writes it: the CHAIN (FORM, PHRASE, REPEATs, WANDER 0) and ENTRIES (AMOUNT, DWELL, STYLE, the A/B/C grid by each track's ROLE). The row is red because it overwrites them; all of it stays editable |
-| GLO > **MAP** | The piece worked out from PLAY with the settings as they are now: the CHAIN, ENTRIES and the PIECE, a column a phrase (a run of phrases in a long piece). At the top the FORM's letters where each section begins and the PIECE's planned energy (FREE with no LENGTH); then a row for each track ENTRIES can move, its bar where it plays and a dotted line where it is out, and **BED** for the ANCHORs. A notch down the rows marks each new section; what has played is dim and a caret marks the phrase playing. The foot says what changes next while playing (**3 BARS: B +6 -2 4**: in 3 bars, section B, T6 in, T2 and T4 out), or the piece's phrases and length when stopped (**ENTRIES OFF** when nothing moves). **KNOB 1** moves a cursor over the phrases: the foot then gives that phrase's number, section, time from PLAY and the tracks out (**P12 B 3:20 -2 5**); it hides 4 seconds after the knob rests. Change a setting and the map follows. It only shows: nothing on it is saved. To change the piece on a map, use [the web editor's](#compose-on-the-map-in-the-web-editor) |
+| GLO > **MAP** | The piece worked out from PLAY with the settings as they are now: the CHAIN, ENTRIES and the PIECE, a column a phrase (a run of phrases in a long piece). At the top the FORM's letters where each section begins and the PIECE's planned energy (FREE with no LENGTH); then a row for each track ENTRIES can move, its bar where it plays and a dotted line where it is out, and **BED** for the ANCHORs. A notch down the rows marks each new section; what has played is dim and a caret marks the phrase playing. The foot says what changes next while playing (**3 BARS: B +6 -2 4**: in 3 bars, section B, T6 in, T2 and T4 out), or the piece's phrases and length when stopped (**ENTRIES OFF** when nothing moves). **KNOB 1** moves a marker over the phrases, at the start of each: the foot then gives that phrase's number, section, time from PLAY and the tracks out (**P12 B 3:20 -2 5**); it hides 4 seconds after the knob rests (10 while you edit). Change a setting and the map follows. [Edit the piece at the marker](#edit-on-the-map), or play from it. In the [web editor](#compose-on-the-map-in-the-web-editor) it is larger |
 | GLO > **LANDSCAPE**: the boat | While the CHAIN plays, a small boat crosses the water from left to right over each section, so you can see how much of it is left. Its lantern lights for the section's last bar, then the next shore comes in and the boat sets out again. No boat when stopped or with FORM OFF |
 | GLO > PIECE, KNOB 4: END **NEXT** | At the end the piece fades out as STOP, then the next saved project (A to D, round from SLOT's) loads and plays: a set that can run for hours. With no other project saved, the same one again |
 | GLO > PIECE, OCT+ held: **Roll the form** | Rolls the long-form settings and leaves the tracks alone: CHAIN (FORM, PHRASE, WANDER, REPEATs), ENTRIES (AMOUNT, DWELL, STYLE, FADE), PIECE (SHAPE, PEAK, COUNT; a LENGTH only if it was FREE; END kept) and ENERGY (ARC, RESTS). **Undo roll** puts back what was there before the last roll |
@@ -291,6 +291,28 @@ The long-form layers work as in the [Tessera Synth manual](MANUAL.md); Tessera M
 
 > **Try this:** store a sparse scene in A and a full one in B, set CHAIN's FORM to ABAC and SCENES FOLLOW to 2 BAR,
 > then roll the form on PIECE and let it play.
+
+### Edit on the Map
+
+On GLO > MAP, point at a place in the piece with KNOB 1 and change it there. The map redraws as you turn. With the marker
+hidden, a knob's first click only brings it back and changes nothing.
+
+| On GLO > MAP | What it does |
+|---|---|
+| **KNOB 1** | Moves the marker, a phrase a click |
+| **KNOB 2** | Picks a track, down the rows (the ANCHORs last, on BED). It is the FM-1's selected track |
+| **KNOB 3** | What that track does in the marked section: **AUTO** (ENTRIES decides), **IN** (always plays), **OUT** (never), **FADE** (in and out by fading). It is ENTRIES' grid, so it counts in every section with that letter: lines along the track's row show where |
+| **KNOB 4** | How many phrases the marked section lasts, 1 to 8 (CHAIN's REPEAT for that place in the FORM) |
+| **OCT-** held, **KNOB 4** | The planned energy there, with PIECE's SHAPE on **USER**: the nearest of its eight points |
+| **White keys 1 to 8** | Pick a track, while the marker shows. Hidden, the keys play notes |
+| **OK** (OCT+), marker showing | Plays the piece from that phrase, stopped or playing |
+
+Played from the marker, the CHAIN's section, the tracks in and out, the PIECE's time and the planned energy are as the map
+shows them there. The generators join at that bar but don't replay what they would have drawn on the way, so their notes
+can differ from a play from the top. With CLOCK OUT on, other gear gets Song Position and CONTINUE, so it goes to the same
+bar if it follows Song Position (up to bar 1023). On an external clock, the other machine decides where to play from.
+
+Like any change on the FM-1, hold **SAVE** to keep it.
 
 ### Compose on the Map, in the web editor
 
