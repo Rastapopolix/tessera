@@ -38,7 +38,7 @@ It has its own version numbers, apart from [Tessera Synth](https://github.com/Ra
 * The firmware is about 12 KB smaller, which leaves room for what comes next.
 
 ### 📦 Installation
-Open **[the web installer](https://rastapopolix.github.io/tessera/webapp/installer/)** in Chrome or Edge, connect the FM-1 by USB, choose **Tessera MIDI** and press **Install**. Keep the tab open and the FM-1 connected until the install window says Done. To go back, choose Standard and install again. You can also take `tessera-midi-1.0.fwsc` (dual core) or `tessera-midi-1.0-1core.fwsc` (for the few FM-1s that crash with it) from this release.
+Open **[the web installer](https://rastapopolix.github.io/tessera/webapp/installer/)** in Chrome or Edge, connect the FM-1 by USB, choose **Tessera MIDI** and press **Install**. Keep the tab open and the FM-1 connected until the install window says Done. To go back, choose Tessera Synth and install again. You can also take `tessera-midi-1.0.fwsc` (dual core) or `tessera-midi-1.0-1core.fwsc` (for the few FM-1s that crash with it) from this release.
 
 ### ⚠️ Good to know
 * **Back up with the web editor first.** Tessera MIDI keeps big projects in the flash that Tessera Synth's user presets and FM6 voice banks use. Once a big project is saved there, those presets are gone when you go back.
