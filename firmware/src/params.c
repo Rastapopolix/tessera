@@ -1166,7 +1166,7 @@ static const page_t PAGES[] = {
                                                                        * OCT- held USER's levels (planner.c) */
 #if TESS_MAP
     {"MAP", FAM_GLO, SC_GLOBAL, GR_MAP, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera MIDI: the piece worked out from its
-                                                                   * settings, KNOB 1 a cursor (ui_map.c) */
+                                                                   * settings, edited at a cursor (ui_map.c) */
 #endif
     {"LANDSCAPE", FAM_GLO, SC_GLOBAL, GR_LAND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: rain on water, played by the
                                                                          * music (ui_land.c; the Mono look only) */

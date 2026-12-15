@@ -125,6 +125,9 @@ static int entries_layer_on(void)
 {
     return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_ENTRIES && oct_dn_only();
 }
+#if !TESS_MAP
+#define map_keys_on() 0                                /* (GLO > MAP, its cursor shown: ui_map.c) */
+#endif
 #if TESSERA_TRACKS > 4
 /* GLO > MOVES (the bar moves, entries.c): the letter shown and set (mv_let, a cursor, never saved); the white keys
  * toggle the selected track's bars there (white key n: bar n of the phrase) */

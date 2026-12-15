@@ -854,7 +854,7 @@ static int transport_busy(void)
 {
     int busy;
     fm1_irq_off();
-    busy = song.playing || seq_counting() || chain_busy() || transport_req == 1u;
+    busy = song.playing || seq_counting() || chain_busy() || transport_req == 1u || transport_req == 4u;
     fm1_irq_on();
     return busy;
 }

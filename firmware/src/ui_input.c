@@ -70,7 +70,7 @@ static int oct_enter_ok(void)                           /* OCT+ tapped would do 
 {
     uint32_t g = ui.home ? GR_NONE : cur_page()->graph;
     return list_on() || slot_kind() || motion_page() || g == GR_SCALE_PICKER || (!TESSERA_MIDI_ONLY && g == GR_BROWSE) || g == GR_ROLL ||
-           g == GR_CORDS || g == GR_MATRIX || pop.on || smap.on || ptc_on();
+           g == GR_CORDS || g == GR_MATRIX || pop.on || smap.on || ptc_on() || map_keys_on();
 }
 
 /* the OCT LEDs, bit 0 OCT-, bit 1 OCT+. In the dialogs, the menu and on action pages OCT- (back) is
@@ -95,6 +95,10 @@ static int oct_dn_page(void)                            /* the page shown has an
 #if TESSERA_TRACKS > 4
     if (g == GR_MOVES)
         return song.sel < TESSERA_TRACKS && entries_parts_n(song.sel);   /* MOVES: a drum track's parts */
+#endif
+#if TESS_MAP
+    if (g == GR_MAP)
+        return tessera.pl_length && tessera.pl_shape == PL_USER;   /* MAP: the energy */
 #endif
     return g == GR_EVOLVE || g == GR_MIDICH || g == GR_ENTRIES || PAGES[ui.page].graph == GR_ARP ||   /* ROLL ALL,
                                                          * TRANSPOSE, ROLE, ARP's SWING PROB HOLD ORDER, */
@@ -327,10 +331,10 @@ static void ui_leds(void)
     led_put(nl, panel.btn[B_OCTDN], (int)(k & 1u));
     led_put(nl, panel.btn[B_OCTUP], (int)(k >> 1));
     play = !pattern_keys_on() && !(name_on() && !ui.menu) && !ui.layer && !grid_on() && !awake_entry_on() && !land_calm() &&
-           !dl_keys_on() && !sc_keys_on() && !mv_keys_on();
+           !dl_keys_on() && !sc_keys_on() && !mv_keys_on() && !map_keys_on();
     c = pattern_keys_on() ? pattern_leds(&pdim, &pbr) : name_on() && !ui.menu ? name_leds() : ui.layer || mixer_live() ? layer_leds() :
         grid_on() ? grid_leds() : awake_entry_on() ? awake_leds() :
-        dl_keys_on() || sc_keys_on() || mv_keys_on() ? 0u : fm1_in.notes & ~kb_layer;   /* the patterns, NAME's keys, the map, the grid, the keys held */
+        dl_keys_on() || sc_keys_on() || mv_keys_on() || map_keys_on() ? 0u : fm1_in.notes & ~kb_layer;   /* the patterns, NAME's keys, the map, the grid, the keys held */
 #if TESSERA_TRACKS > 4
     if (mv_keys_on() && !pattern_keys_on())             /* (MOVES: the keys of the selected track's bars out lit; OCT-
                                                          * held on a drum track, its parts out) */
@@ -338,6 +342,10 @@ static void ui_leds(void)
             if (!key_black(k) && (mv_parts_on() ? entries_part_out(mv_let % 3u, song.sel, key_place(k))
                                                 : key_place(k) < entries_moves_bars() && entries_bar_out(mv_let % 3u, song.sel, key_place(k))))
                 c |= 1u << k;
+#endif
+#if TESS_MAP
+    if (map_keys_on() && !pattern_keys_on() && mp.pick)   /* (MAP, its cursor shown: the track picked) */
+        for (k = 0; k < 27u; k++) if (!key_black(k) && key_place(k) == song.sel) c |= 1u << k;
 #endif
 #if TESS_DLANES
     if (dl_keys_on() && !pattern_keys_on() && !ui.layer)   /* (SEQ > LANE: the lanes' keys, the one picked lit) */
@@ -1286,8 +1294,10 @@ static void edit_param(uint32_t slot, int32_t steps)
     }
 #endif
 #if TESS_MAP
-    if (pg->graph == GR_MAP) {                      /* MAP: KNOB 1 the cursor, a column a detent (ui_map.c) */
-        map_knob(slot, steps);
+    if (pg->graph == GR_MAP) {                      /* MAP: the cursor, a track, its cell, the REPEAT (ui_map.c); OCT-
+                                                     * held, KNOB 4 the energy */
+        map_knob(slot, steps, oct_dn_only());
+        if (oct_dn_only()) oct_eat |= 1u;           /* (its release is no OCT-) */
         ui.force = 1;
         return;
     }
@@ -2259,7 +2269,7 @@ static int tess_knob(const page_t *pg, uint32_t k)
     return g == GR_EVOLVE || g == GR_FORM || g == GR_TWEAK || g == GR_TWEAK2 || g == GR_ORGANIC || g == GR_MATRIX ||
            g == GR_TIMING || g == GR_ENERGY || g == GR_MIDICH || g == GR_CHAIN || g == GR_ENTRIES || g == GR_PIECE ||
            (CORE_TRACKS > 4 && g == GR_MOVES) || (TESS_INPUT && g == GR_INPUT) || (TESS_STAGES && g == GR_STAGES) || (TESS_BREATH && g == GR_BREATH) ||
-           g == GR_LAND || g == GR_PERF || g == GR_KEYLINK || (TESS_MAP && g == GR_MAP && k == 0u) || (g == GR_NOTELEN && k < 3u) ||
+           g == GR_LAND || g == GR_PERF || g == GR_KEYLINK || (TESS_MAP && g == GR_MAP) || (g == GR_NOTELEN && k < 3u) ||
 #if TESS_CH_NOTES
            g == GR_CHCARDS || g == GR_CHSTEPS ||
 #endif
@@ -3194,6 +3204,10 @@ static void ui_input(void)
                                                          * tessera-notes oct-taps.md) */
         if (ptc_on())                                   /* PATTERNS' Copy to: there */
             ptc_paste(0);
+#if TESS_MAP
+        else if (map_keys_on())                         /* MAP, its cursor shown: the piece from there */
+            map_play();
+#endif
         else if (slot_kind())
             slot_enter();
         else if (motion_page())
@@ -3249,6 +3263,11 @@ static void ui_input(void)
     } else if (mv_keys_on()) {                         /* GLO > MOVES: the keys toggle the selected track's bars */
         mv_keys(notes);
         seq_midi_events(0);
+#if TESS_MAP
+    } else if (map_keys_on()) {                        /* GLO > MAP, its cursor shown: the keys pick tracks */
+        map_keys(notes);
+        seq_midi_events(0);
+#endif
     } else if (ep_keys_on()) {                         /* ENTRIES, OCT- held, a drum track: its parts out per letter */
         ep_keys(notes);
         seq_midi_events(0);
