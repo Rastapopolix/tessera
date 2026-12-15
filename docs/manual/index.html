@@ -5844,7 +5844,9 @@ seconds, fourths or fifths stacked (2NDS, 4THS, 5THS <strong>(3.7.2)</strong>), 
 (MAJ, MIN, DOM7, MAJ7, MIN7, SUS4, POW; SUS2, 7SUS4, ADD9, MAJ6 <strong>(3.5)</strong>). Used by the chord keys, MIDI in, the
 arpeggiator and the CHORD generator. See also <em>QNT</em> and <em>VOIC</em>.</p>
 <p><strong>CLK / CLOCK</strong>. The timing signal that keeps music in step. In Tessera: <strong>CLK</strong> (GLO &gt; MIDI IN) picks the clock
-source: internal, USB or TRS. <strong>CLOCK OUT</strong> sends MIDI clock. <strong>CLOCK</strong>, a mod destination <strong>(3.5)</strong>, makes a
+source: internal, USB or TRS. On USB or TRS the outside clock's pulses set the tempo, even from a host that never
+sends START; its START, CONTINUE and STOP play and stop the FM-1, and PLAY on the FM-1 follows its pulses while they
+run. <strong>CLOCK OUT</strong> sends MIDI clock. <strong>CLOCK</strong>, a mod destination <strong>(3.5)</strong>, makes a
 generator step on a cord's edges instead of its own DIV. <strong>PPQN</strong> sets how many clock pulses make a beat.
 <a href="#mods-the-modulation-cords">MANUAL</a></p>
 <p><strong>COLOR</strong>. MENU &gt; COLOR: the screen's ink. Nine single inks (YELLOW, WHITE, GREEN, BLUE, RED, ORANGE, PINK, HOT PINK,
