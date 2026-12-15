@@ -1019,11 +1019,29 @@ A sequencer or a Teletype script that knows where the piece is:
 
 1. **CROW**: output 1 on **PITCH** from your track, patched to the oscillator's 1 V/oct input.
 2. Patch the oscillator's output into crow's **input 1** too.
-3. **MIDI SETUP > TUNER**: the page shows the note it hears and how far off. Tune the oscillator's coarse knob to
-   the REF note (C4 unless you changed it).
+3. Tune the oscillator's coarse knob close to the REF note (C4 unless you changed it), by ear or with your rack's
+   tuner. Then open **MIDI SETUP > TUNER**: it says **SIGNAL ON IN 1** once crow hears the oscillator.
 4. KNOB 1 **OUT** on **1**, then turn **KNOB 2** right: crow plays three voltages, listens, and sets output 1's
    TRIM and STRETCH. **BEFORE** and **AFTER** show the worst cents off, before and after.
 5. Patch the oscillator back to your mixer. The tuning is saved with the project.
+
+### A ten-minute piece from the computer (the web editor's Map)
+
+Four to eight tracks that each sound right on their own, and nothing arranged yet. No crow needed.
+
+1. Plug the FM-1 into the computer (USB HOST off), open
+   [Tessera MIDI's web editor](https://rastapopolix.github.io/tessera/webapp/editor-midi/), **Connect**, and switch on
+   **Edit the FM-1**. Open the **Map** tab.
+2. Under **CHAIN**, set FORM to **ABAC**. Under **PIECE**, set LENGTH to **10**. Under **ENTRIES**, turn ENTRIES up to
+   about **40 %**. The map now shows a whole piece, with tracks coming and going.
+3. In the **Each track** table, give each track its ROLE, and **ANCHOR** to one that should never stop (a drone, a
+   hat).
+4. On the map, click the drums and the bass inside a **B** section until both show **O**: they drop out of every B.
+   Click the lead in **C** until it shows **F**: it fades in and out there.
+5. Set PIECE's SHAPE to **USER** and drag the energy curve: low at the start, a dip for the second B, its top near the
+   end.
+6. Press PLAY on the FM-1 and watch the map follow. **Undo** steps back, **Discard** puts everything back, **Apply**
+   keeps it. Then hold **SAVE** on the FM-1.
 
 ### Two modular voices in one turn (CROW's SET)
 

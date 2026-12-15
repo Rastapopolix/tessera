@@ -5,6 +5,9 @@
 > voice limit, MIDI effects, routing, scenes and the modular extras. Choose it in the installer; choose Tessera Synth
 > (the standard build) to go back. It has its own version numbers; the projects open in both.
 
+This manual describes **Tessera MIDI 1.0**, the first stable release
+([what's in it](docs/RELEASE_MIDI_1.0.md)). MENU > ABOUT shows the version on your FM-1.
+
 Tessera MIDI is the same firmware with the sound engines and effects taken out and the room used for MIDI. The
 sequencer, the generators, the long form (EVOLVE, FORM, ENTRIES, CHAIN, PIECE, LANDSCAPE), ENERGY, harmony and the
 mods all work as the [Tessera Synth manual](MANUAL.md) describes. What it adds:
@@ -28,6 +31,8 @@ mods all work as the [Tessera Synth manual](MANUAL.md) describes. What it adds:
   ENTRIES across 8 tracks, DROP, and the LFO's SLOPE.
 - The MIDI effects, routing, scenes and drum lanes below, and **crow**: CV and gates out, CV in, and Just Friends and
   W/ played over crow's ii bus.
+- **The Map**: the whole piece drawn before you play it, on the FM-1 and, larger, in the web editor, where you can
+  also [compose it](#compose-on-the-map-in-the-web-editor).
 - **More long form**: scenes that follow the piece, fades as CCs, the dub FORMs, a set of projects played one after
   another, three mod sources that know where the piece is, and a dice for the whole form (below).
 - **Genre tools**: genre FORMs with their tempo and groove, 32- and 64-bar phrases, builds into a drop, a bass that
@@ -41,7 +46,7 @@ AUDIO CLICK.
 ## First steps
 
 1. **Back up**, then install. Connect the FM-1 directly by USB, open the
-   [web editor](https://rastapopolix.github.io/tessera/webapp/editor/) and save a full backup. Then open the
+   [web editor](https://rastapopolix.github.io/tessera/webapp/editor-midi/) and save a full backup. Then open the
    [web installer](https://rastapopolix.github.io/tessera/webapp/installer/) in Chrome or Edge and choose **Tessera
    MIDI** (dual core; single core only for the few FM-1s that crash with it). To go back later, install the standard
    build the same way.
@@ -271,7 +276,7 @@ The long-form layers work as in the [Tessera Synth manual](MANUAL.md); Tessera M
 | GLO > ENTRIES, OCT+ held: **FADE CC** | How an entry's FADE reaches your gear. OFF: by note velocity. **CC 7**: the track's MIXER LEVEL, scaled by the fade, so held pads and drones fade too. **CC 11**: an expression CC, LEVEL left alone. **CUTOFF**: the track comes in by its filter opening and goes by it closing, the dub way: its DEVICE's CUTOFF control (the editor's role), else CC 74, opened up to its HOME knob's value when a HOME knob is on that CC (else all the way). Only tracks ENTRIES moves are sent it, so other tracks' filters stay where you left them. With a CC the velocity stays as played |
 | GLO > ENTRIES, OCT+ held: **Relate T1** to **T8** | Call and response at the arrangement level, each track's (the selected bank's four on the sheet). **SWAP T3**: the track plays while T3 is out (left out by ENTRIES, muted by hand or with nothing to play) and leaves when T3 comes back: a lead that answers the bass, a second drum part that fills when the first drops. **WITH T3**: in and out together with T3 (two tracks that belong together). A related track follows on the phrase line where its track changes, the reply on the line the call ends; ENTRIES' rules leave it alone, and it works with ENTRIES at 0 too (then only the hand's mutes move things). ANCHOR, a track brought in by hand, and the grid's IN, OUT and FADE cells win over it. OFF by default. Older Tessera MIDI firmware ignores it |
 | GLO > CHAIN, OCT+ held: **Dub form** | KNOB 2 picks VERSION, SHOWCASE, ROCKERS, ROOTS or STEPPERS; OCT+ writes it: the CHAIN (FORM, PHRASE, REPEATs, WANDER 0) and ENTRIES (AMOUNT, DWELL, STYLE, the A/B/C grid by each track's ROLE). The row is red because it overwrites them; all of it stays editable |
-| GLO > **MAP** | The piece worked out from PLAY with the settings as they are now: the CHAIN, ENTRIES and the PIECE, a column a phrase (a run of phrases in a long piece). At the top the FORM's letters where each section begins and the PIECE's planned energy (FREE with no LENGTH); then a row for each track ENTRIES can move, its bar where it plays and a dotted line where it is out, and **BED** for the ANCHORs. A notch down the rows marks each new section; what has played is dim and a caret marks the phrase playing. The foot says what changes next while playing (**3 BARS: B +6 -2 4**: in 3 bars, section B, T6 in, T2 and T4 out), or the piece's phrases and length when stopped (**ENTRIES OFF** when nothing moves). **KNOB 1** moves a cursor over the phrases: the foot then gives that phrase's number, section, time from PLAY and the tracks out (**P12 B 3:20 -2 5**); it hides 4 seconds after the knob rests. Change a setting and the map follows. It only shows: nothing on it is saved. The web editor's **Map** tab draws the same piece larger: every track with its ROLE, a ruler of minutes, the sections and energy, the phrase playing and the next change in words; pick a phrase to read it. With **Edit the FM-1** on, the tab also composes: the CHAIN, ENTRIES, PIECE and ENERGY settings and each track's ROLE, ORDER, grid cells, CHAIN, SKIP and DEPTH beside the map; click a track inside a section to step its grid cell for that letter (IN, OUT, FADE, AUTO); with SHAPE USER, drag the energy curve's eight points. Each change goes to the FM-1 at once and the map previews it; the bar under the map has **Undo**, **Redo**, **Apply** (keep the changes) and **Discard** (put them all back). Save the project to keep it |
+| GLO > **MAP** | The piece worked out from PLAY with the settings as they are now: the CHAIN, ENTRIES and the PIECE, a column a phrase (a run of phrases in a long piece). At the top the FORM's letters where each section begins and the PIECE's planned energy (FREE with no LENGTH); then a row for each track ENTRIES can move, its bar where it plays and a dotted line where it is out, and **BED** for the ANCHORs. A notch down the rows marks each new section; what has played is dim and a caret marks the phrase playing. The foot says what changes next while playing (**3 BARS: B +6 -2 4**: in 3 bars, section B, T6 in, T2 and T4 out), or the piece's phrases and length when stopped (**ENTRIES OFF** when nothing moves). **KNOB 1** moves a cursor over the phrases: the foot then gives that phrase's number, section, time from PLAY and the tracks out (**P12 B 3:20 -2 5**); it hides 4 seconds after the knob rests. Change a setting and the map follows. It only shows: nothing on it is saved. To change the piece on a map, use [the web editor's](#compose-on-the-map-in-the-web-editor) |
 | GLO > PIECE, KNOB 4: END **NEXT** | At the end the piece fades out as STOP, then the next saved project (A to D, round from SLOT's) loads and plays: a set that can run for hours. With no other project saved, the same one again |
 | GLO > PIECE, OCT+ held: **Roll the form** | Rolls the long-form settings and leaves the tracks alone: CHAIN (FORM, PHRASE, WANDER, REPEATs), ENTRIES (AMOUNT, DWELL, STYLE, FADE), PIECE (SHAPE, PEAK, COUNT; a LENGTH only if it was FREE; END kept) and ENERGY (ARC, RESTS). **Undo roll** puts back what was there before the last roll |
 | MODS sources **SECTION**, **PHRASE**, **PIECE** | Where the piece is. SECTION: the CHAIN's section (A 0, B half, C full). PHRASE: a ramp from 0 to full over each phrase. PIECE: the time from the start to the PIECE's LENGTH (unlike ENERGY, which follows its shape). Stopped, FORM OFF or LENGTH FREE: 0. They come last in the list, after CROW 1, CROW 2 and XFADE |
@@ -279,6 +284,47 @@ The long-form layers work as in the [Tessera Synth manual](MANUAL.md); Tessera M
 
 > **Try this:** store a sparse scene in A and a full one in B, set CHAIN's FORM to ABAC and SCENES FOLLOW to 2 BAR,
 > then roll the form on PIECE and let it play.
+
+### Compose on the Map, in the web editor
+
+The web editor's **Map** tab draws the same piece as GLO > MAP, but larger and in words, and lets you compose it from
+the computer: which tracks play in each section, the order of the sections, how long the piece is and how its energy
+rises and falls. The FM-1 keeps playing while you do.
+
+<p align="center"><img src="assets/brand/midi_map.png" alt="The web editor's Map tab. Along the top, a ruler of minutes and the sections: A solid, B hatched, A, C dotted, A, B. Under them the energy curve, then a row a track with its role, T1 HARMONY to T8 ANCHOR: a bar where it plays, a dotted line where it is out. Below, Undo, Redo, the count of changes not applied, Discard and Apply." width="720"></p>
+
+**Open it.** Plug the FM-1 into the computer (USB HOST off) and open
+[Tessera MIDI's web editor](https://rastapopolix.github.io/tessera/webapp/editor-midi/) in Chrome or Edge, press
+**Connect**, then the **Map** tab. It also works in Chrome on an Android phone or tablet; iPhones and iPads have no Web
+MIDI. It needs Tessera MIDI 1.0 or later.
+
+**Read it.** A ruler of minutes; the CHAIN's sections (A solid, B hatched, C dotted); the PIECE's planned energy; and a
+row for each track with its ENTRIES ROLE, a bar where it plays and a dotted line where it is out. While the FM-1 plays,
+the phrase playing is marked, what has played is dim, and the line above the map says what changes next. Click a phrase,
+or use the **Phrase** slider, to read its time, section, energy and the tracks out.
+
+**Change it.** Switch on **Edit the FM-1** (off, the tab only reads):
+
+| On the Map tab | What it changes |
+|---|---|
+| Click a track's row inside a section | Its cell in ENTRIES' grid for that letter, so in every section with that letter: **IN** (it always plays there), **OUT** (never), **FADE** (in and out by fading), **AUTO** (ENTRIES decides). The map marks them I, O and F |
+| **CHAIN** | FORM, PHRASE, WANDER, the REPEATs, KEY B and KEY C |
+| **ENTRIES** | AMOUNT, DWELL, STYLE, FADE, FADE CC, THROW |
+| **PIECE** | LENGTH, SHAPE, PEAK, COUNT, END |
+| **ENERGY** | LEVEL, ARC, RESTS |
+| The energy curve, with PIECE's SHAPE on **USER** | Drag its eight points, or select one and use the arrow keys |
+| **Each track** | ROLE, ORDER, its cells in A, B and C, CHAIN (FOLLOW or OWN), SKIP and its ENERGY DEPTH |
+
+**Keep it, or not.** Each change goes to the FM-1 at once, so you hear it and the map redraws. The bar under the map
+counts the changes you haven't applied, and those settings are outlined:
+
+- **Undo** and **Redo** step through them (Ctrl+Z, and Ctrl+Shift+Z or Ctrl+Y; Cmd on a Mac).
+- **Apply** keeps them. **Discard** puts every one of them back.
+- Applied changes are in the FM-1's project but not saved yet: hold **SAVE** on the FM-1 to keep them past a power-off.
+
+> **Try this:** set FORM to ABAC, LENGTH to 10 and ENTRIES to 40 %. Click the drums and the bass in B until they show
+> **O**, so B is a lull. Set SHAPE to USER and draw a curve that dips in the middle. Press PLAY on the FM-1 and watch it
+> follow the map.
 
 ### Genre tools
 

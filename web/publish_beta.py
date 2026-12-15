@@ -10,19 +10,21 @@ test projects) goes to webapp/editor-beta/, linked from the installer's Beta cho
       --version 3.3-beta1 --commit SHA --built-at 2026-11-04T19:00:00Z [--sim build/sim]
   web/publish_beta.py docs --off"""
 import argparse
+import re
 from pathlib import Path
 from make_site import main, release_packages
 
 
 def read_notes(path):
     """docs/BETA_NOTES.md: its "## " headings and the "- " lines under them, as [[heading, [line, ..]], ..], plain text
-    (** and ` dropped); the rest of the file (its own notes for the maintainers) is left out"""
+    (** and ` dropped); the rest of the file (its own notes for the maintainers) is left out. Release notes
+    (docs/RELEASE_*.md) read the same: "### " headings, "* " lines, a link as its words"""
     notes = []
     for line in Path(path).read_text(encoding="utf-8").splitlines():
-        text = line.replace("**", "").replace("`", "").strip()
-        if text.startswith("## "):
-            notes.append([text[3:].strip(), []])
-        elif text.startswith("- ") and notes:
+        text = re.sub(r"\[([^\]]*)\]\(([^)]*)\)", r"\1", line.replace("**", "").replace("`", "")).strip()
+        if re.match(r"#{2,3} ", text):
+            notes.append([text.lstrip("#").strip(), []])
+        elif text.startswith(("- ", "* ")) and notes:
             notes[-1][1].append(text[2:].strip())
     return [n for n in notes if n[1]]
 

@@ -219,6 +219,19 @@ Actions tab with a version, it builds and checks without publishing. A tag's pac
 provenance attestation, verified before the release is published; anyone can check a download with
 `gh attestation verify tessera-X.Y.fwsc --repo Rastapopolix/tessera`.
 
+**Tessera MIDI** has version numbers of its own: a tag `midi-vX.Y[.Z]` runs the same workflow with
+`TESSERA_MIDI_ONLY=1` and makes a release "Tessera MIDI X.Y" with `tessera-midi-X.Y.fwsc`, `tessera-midi-X.Y-1core.fwsc`
+and the notes in `docs/RELEASE_MIDI_X.Y.md` (by hand: the version `midi-X.Y`). GitHub's *Latest* stays on Tessera Synth.
+Its identity is `FM-1_8` and its own X and Y (1.0 is `FM-1_810`). On the site, from the release's packages:
+
+```
+python3 web/publish_midi.py docs --dual tessera-midi-1.0.fwsc --single tessera-midi-1.0-1core.fwsc --pages \
+    --version 1.0 --commit SHA --built-at 2026-12-16T08:00:00Z --notes docs/RELEASE_MIDI_1.0.md
+```
+
+`--pages` also makes the project page, the manuals and the editor again; Tessera Synth's packages stay. A later test
+build (`beta/X.Y-tmN`) takes the release's place on the installer until the next release.
+
 The site is GitHub Pages from `main`'s `docs/`: publish a release there with the `make_site.py` line above into
 `docs/` (the test pages go into `docs/test/VERSION/` the same way), in a pull request.
 
