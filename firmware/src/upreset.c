@@ -613,7 +613,7 @@ static void up_ui_named(uint32_t op, uint32_t k, const char *name)   /* 0 load, 
         ui_message(up_old(k) ? "OLD FORMAT" : "EMPTY SLOT");
         return;
     }
-    if (op && (song.playing || chain_busy() || transport_req == 1u)) {    /* (up_put refuses too) */
+    if (op && (song.playing || chain_busy() || transport_req == 1u || transport_req == 4u)) {    /* (up_put refuses too) */
         ui_message("STOP TO SAVE");
         return;
     }

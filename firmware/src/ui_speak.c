@@ -235,9 +235,7 @@ static int sp_knob(uint32_t k, char *b, uint32_t size)
         return tm_assign_words(k, b, size);
 #endif
 #if TESS_MAP
-    if (!ui.home && !ui.layer && cur_page()->graph == GR_MAP) {   /* MAP: its foot line, in words (KNOB 1 the cursor;
-                                                         * the rest nothing) */
-        if (k) return 0;
+    if (!ui.home && !ui.layer && cur_page()->graph == GR_MAP) {   /* MAP: its foot line, in words, whichever knob */
         map_line(b, size, 1);
         return 1;
     }

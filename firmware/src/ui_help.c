@@ -59,7 +59,7 @@ enum {
     HP_BREATH,                                          /* MOD > BREATH's knobs (cord.c br_src) */
 #endif
 #if TESS_MAP
-    HP_MAP_CUR,                                         /* GLO > MAP's KNOB 1 (ui_map.c) */
+    HP_MAP_CUR, HP_MAP_TRK,                             /* GLO > MAP's KNOB 1 and 2 (ui_map.c) */
 #endif
     HP_ALL
 };
@@ -208,7 +208,10 @@ static const help_t HELP_PAGE[HP_ALL] = {
 #endif
 #if TESS_MAP
     H_(HP_MAP_CUR, "MAP CURSOR", "A phrase of the piece to look at: the foot says its number, its section, when it "
-                                 "plays from PLAY and the tracks out there. It hides 4 seconds after the knob rests."),
+                                 "plays from PLAY and the tracks out there. It hides 4 seconds after the knob rests. "
+                                 "While it shows: OCT+ plays the piece from there, white keys 1 to 8 pick a track."),
+    H_(HP_MAP_TRK, "MAP TRACK", "The track KNOB 3 sets, down the map's rows. KNOB 3 says what it does in every section with "
+                                "the marker's letter: AUTO, IN, OUT or FADE, marked by the lines along its row."),
 #endif
 #if TESS_INPUT
     H_(HP_INPUT, "INPUT", "The audio input into the selected track, before its FX: heard through its inserts, LEVEL, "
@@ -555,6 +558,9 @@ static void help_unused(uint32_t k) { help_named(HP_UNUSED, "KNOB 1", k); }
 
 /* the parameter knob k reaches on the page shown: Tessera's pages by their knobs, CORDS and CLEAR by words, the others
  * by where the knob's value lives (a track's p, the globals); a page's own knobs by what its handler does with them */
+#if TESS_MAP
+static uint32_t map_help_tx(uint32_t k);                 /* (ui_map.c: what MAP's KNOB 3 or 4 sets at its cursor) */
+#endif
 static void help_find(uint32_t k)
 {
     static const uint8_t EV[4] = {TX_EV_LOCK, TX_EV_EVERY, TX_EV_AMOUNT, TX_EV_SEED};
@@ -765,9 +771,9 @@ static void help_find(uint32_t k)
         return;
     }
 #if TESS_MAP
-    if (pg->graph == GR_MAP) {                         /* (KNOB 1 the cursor; the rest nothing) */
-        if (k == 0u) help_hp(HP_MAP_CUR);
-        else help_unused(k);
+    if (pg->graph == GR_MAP) {                         /* (the cursor, the track, its cell, the REPEAT or the energy) */
+        if (k < 2u) help_hp(k ? HP_MAP_TRK : HP_MAP_CUR);
+        else help.pid = (uint16_t)PID_TESS(map_help_tx(k)), help_tr = song.sel;
         return;
     }
 #endif

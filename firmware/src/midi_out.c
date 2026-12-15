@@ -327,8 +327,8 @@ static void mfx_send(uint32_t ch, uint32_t note, uint32_t vel)
 {
     if (ch & 0x80u) mo_bend_out(ch, note | vel << 7);
     else if (ch & MO_KAT) midi_out_event(0x0Du | (0xD0u | (ch & 15u)) << 8 | vel << 16);
-    else if (ch & MO_RT) midi_out_event((note == 0x72u ? 0x03u : 0x0Fu) | (0x80u | note) << 8);   /* (Song Position:
-                                                         * a three-byte message, here always the top) */
+    else if (ch & MO_RT) midi_out_event((note == 0x72u ? 0x03u : 0x0Fu) | (0x80u | note) << 8 |   /* (Song Position: */
+                                        (vel & 1u) << 22 | vel >> 1 << 24);   /* three bytes, vel x 4 bars; 0 the top) */
     else if (ch & MO_KCC) midi_out_event(0x0Bu | (0xB0u | (ch & 15u)) << 8 | note << 16 | vel << 24);
     else midi_out_send(ch, note, vel);
 }
@@ -1586,6 +1586,10 @@ static void mo_clock_notes(uint32_t n, uint32_t beat)   /* (midi_out_clock: n un
 static uint32_t ac_pos;                                 /* AUDIO CLK (below): the units since PLAY within a beat */
 static uint8_t ac_first;                                /* (PLAY's block: the first pulse, the reset) */
 #endif
+#if TESS_MAP
+static uint8_t mo_from;                                 /* GLO > MAP's play from a phrase: PLAY is this many x 4 bars in
+                                                         * (seq.c, around seq_start): Song Position there, CONTINUE */
+#endif
 static void midi_out_start(void)
 {
 #if TESSERA_MIDI_ONLY
@@ -1599,10 +1603,14 @@ static void midi_out_start(void)
     midi_out_clk_live = (uint8_t)midi_out_clock_on();
 #if TESSERA_MIDI_ONLY
     if (midi_out_clk_live)
-        MO_RT_OUT(0xF2u);                               /* Song Position: the top (PLAY always starts there) */
+        mfx_put(NTRK, MO_RT, 0x72u, mo_from, mo_delay);   /* Song Position: the top, or where MAP plays from */
 #endif
     if (midi_out_clk_live)
+#if TESS_MAP
+        MO_RT_OUT(mo_from ? 0xFBu : 0xFAu);
+#else
         MO_RT_OUT(0xFAu);
+#endif
 }
 
 static void midi_out_stop(void)
