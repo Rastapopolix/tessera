@@ -1,76 +1,44 @@
 {
-  "version": "1.0",
-  "product": "FM-1_810",
-  "branch": "midi-v1.0",
-  "commit": "85e0c1ca2a0b4225db0b664099e2a4b675aa25ad",
-  "builtAt": "2026-12-15T06:23:37Z",
+  "version": "1.1",
+  "product": "FM-1_811",
+  "branch": "midi-v1.1",
+  "commit": "3f44937bd370070afb70cee64ca428a0dcc725c9",
+  "builtAt": "2026-12-15T21:19:30Z",
   "pkg": {
     "dual": "../../firmware/tessera-midi.fwsc",
     "single": "../../firmware/tessera-midi-1core.fwsc"
   },
   "notes": [
     [
-      "\ud83d\uddfa\ufe0f The Map",
+      "\ud83d\uddfa\ufe0f Edit the piece on the FM-1",
       [
-        "On the FM-1: GLO > MAP draws the whole piece before you press PLAY: the sections, the planned energy, and every track coming in and going out, phrase by phrase. While it plays, the foot says what changes next.",
-        "In the web editor: the new Map tab draws the same piece larger, with each track's role, a ruler of minutes and the next change in words.",
-        "Compose on it: click a track inside a section to keep it in, take it out or fade it. Change the form, the phrase, the length and the entries beside the map, and draw the energy curve by dragging its points.",
-        "Hear it as you go: the FM-1 takes each change at once and the map redraws. Undo and Redo step through your changes, Apply keeps them and Discard puts them all back. It works on an Android phone too."
+        "KNOB 1 moves the marker over the phrases, as before. KNOB 2 picks a track, and KNOB 3 sets its ENTRIES cell for the section at the marker: AUTO, IN, OUT or FADE. The map draws a line along the track's row wherever that section plays, so you see every place the change lands.",
+        "KNOB 4 sets how many times that place repeats (its REPEAT). OCT- held, KNOB 4 sets the planned energy there, with the PIECE's SHAPE on USER (the nearest of its eight points).",
+        "While the marker shows, white keys 1 to 8 pick a track.",
+        "The marker now sits at the start of its phrase, where the foot's time is. With the marker hidden, a knob's first turn only shows it."
       ]
     ],
     [
-      "\ud83c\udf9b\ufe0f Eight tracks for your gear",
+      "\u25b6\ufe0f Play from any phrase",
       [
-        "8 tracks, 32 mods and no voice limit: chords of up to six notes on any track. HOME shows four tracks at a time, or all eight with their names and devices.",
-        "MIDI effects on every track: ECHO, STRUM, HUMAN, velocity and pitch ranges, a doubled note, and NUDGE from -20 to +20 ms.",
-        "Routing: a track to one device or all, splits and velocity layers, a polysynth's voices spread over channels, and Program Changes by section or in turn (PC SEQ).",
-        "Drum lanes: each lane with its own note, channel, length and Euclid, and device templates that load your drum machine's pads and name its controls.",
-        "SCENES: a crossfader between eight scenes of knob values, by hand or following the form."
+        "OCT+ plays from the phrase at the marker, stopped or playing. The CHAIN, ENTRIES and the piece's clock pick up where the map says they would be at that phrase.",
+        "Your other gear follows: with CLOCK OUT on, the FM-1 sends Song Position and CONTINUE, so a drum machine or sequencer that follows Song Position goes to the same bar (up to bar 1023; from phrase 1 it sends START).",
+        "The generators join at that bar: what they would have played on the way there isn't replayed, so the notes can differ from a play from the top. On an external clock the FM-1 says CLOCK IS EXT, and the other machine decides where to play from."
       ]
     ],
     [
-      "\ud83d\udd0c The USB host",
+      "\u23f1\ufe0f A clock without START",
       [
-        "Up to four devices on a powered USB hub, each keeping its number wherever you plug it in. One device with its own power needs no hub.",
-        "Clock, thru, a MIDI monitor and a timing check, a keyboard that transposes or runs the tracks, and clock pulses on the headphone jack.",
-        "Big Screen: the FM-1's screen large on a computer or tablet in pfkellogg's FM-1 Big Screen app."
-      ]
-    ],
-    [
-      "\ud83d\udc26 crow, Just Friends and W/",
-      [
-        "Four outputs as pitch, gates, triggers, envelopes drawn by crow, LFOs, any mod, a clock in step with the bar, or resets on each section, phrase or entry. AUTO tunes a pitch output to your oscillator.",
-        "Two inputs as mod sources, gates, a clock, or voltages played as notes in key.",
-        "Just Friends and W/ over the ii bus, played as polysynths, one voice a track, in unison, or Just Friends as six drums. Mods move Just Friends' RUN and W/'s wave, FM and low-pass gate with no patch cable."
-      ]
-    ],
-    [
-      "\ud83c\udf31 Generators and the long form",
-      [
-        "New generators: CELLS, a row of cells that grows by a rule, and GROW, a plant whose branches are the melody. VEL AT GEN sends a generator's second part to another channel.",
-        "Tracks that listen: Make room, Fill gaps and Keep out on every generator but ATLAS, and SWAP and WITH, which bring tracks in and out against each other.",
-        "Genre forms: techno, house, dub techno, DnB, breaks, garage, electro and hip-hop, with their tempo and groove, 32 and 64-bar phrases, builds into a drop and a pump from the kick or any track.",
-        "Slow movement: STAGES, a stepped voltage for the whole project, and BREATH, an uneven rise and fall, with MAKE BED to patch it to a pad.",
-        "Sets that run for hours: END NEXT plays one saved project after another, and BOOT LAST starts with the one you used last."
-      ]
-    ],
-    [
-      "\ud83c\udd95 If you were on the last test build (tm26)",
-      [
-        "The Map tab in the web editor.",
-        "LANDSCAPE's rain is calmer in busy music, and it leaves with the old shore when the form moves to a new section.",
-        "The firmware is about 12 KB smaller, which leaves room for what comes next."
+        "With CLK on USB or TRS, the outside clock's pulses now set the tempo even if no START ever comes: a host whose transport never stops, or a plugin loaded while the host is already playing (#1404). They still start nothing by themselves.",
+        "PLAY on the FM-1 follows those pulses, locked to them, as it already followed a master that had sent STOP. A START, CONTINUE or STOP from the master works as before."
       ]
     ],
     [
       "\u26a0\ufe0f Good to know",
       [
-        "Back up with the web editor first. Tessera MIDI keeps big projects in the flash that Tessera Synth's user presets and FM6 voice banks use. Once a big project is saved there, those presets are gone when you go back.",
-        "Which projects open where: projects from Tessera Synth 3.7.x and the test builds load. A Tessera MIDI project opens in Tessera Synth, which plays tracks 1 to 4 and keeps the rest for when it goes back. A project of more than about 38 KB opens only in Tessera MIDI.",
-        "Keep a copy before you open a project elsewhere. A mod onto Just Friends or W/ makes Tessera Synth, Cosmati and older test builds drop all of that project's mods. The newer sources, such as KICK, BUILD, STAGES, BREATH and HITS, may stop an older test build from opening a project.",
-        "crow's envelopes and AUTO tuning need crow 3 or later.",
-        "A very long project in slot C or D can overwrite the official firmware's radio calibration. Tessera never uses it, but if you go back to the official firmware, its Bluetooth MIDI may not work as well.",
-        "The identity is FM-1_810. The number is lower than Tessera Synth 3.7's FM-1_837 because Tessera MIDI counts its own versions."
+        "Projects are unchanged: 1.1 adds no settings and saves projects as 1.0 does, so projects move freely between 1.0, 1.1 and Tessera Synth 3.7.x, as before.",
+        "Everything under *Good to know* in 1.0's notes still applies, above all: back up with the web editor before you switch builds.",
+        "The identity is FM-1_811."
       ]
     ]
   ],

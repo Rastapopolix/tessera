@@ -221,7 +221,7 @@ main .downloads p { color: var(--mid); }
   <input id="search-q" type="search" placeholder="Search the Tessera MIDI manual" aria-label="Search the Tessera MIDI manual" autocomplete="off">
   <p class="sr" id="found" aria-live="polite"></p>
   <ol class="results" id="results" hidden></ol>
-  <ol class="toc"><li><a href="#first-steps">First steps</a></li><li><a href="#what-changes-on-the-panel">What changes on the panel</a></li><li><a href="#fx-the-midi-effects-and-the-routing">FX: the MIDI effects and the routing</a></li><li><a href="#midi-setup-devices-clock-and-thru">MIDI SETUP: devices, clock and thru</a></li><li><a href="#drum-tracks-and-lanes">Drum tracks and lanes</a><ol><li><a href="#device-templates">Device templates</a></li></ol></li><li><a href="#chords-and-the-arp">Chords and the arp</a></li><li><a href="#cells-a-growing-row">CELLS: a growing row</a></li><li><a href="#grow-a-plant-that-grows">GROW: a plant that grows</a></li><li><a href="#scenes-a-crossfader">SCENES: a crossfader</a></li><li><a href="#the-long-form-over-midi">The long form over MIDI</a><ol><li><a href="#compose-on-the-map-in-the-web-editor">Compose on the Map, in the web editor</a></li><li><a href="#genre-tools">Genre tools</a></li><li><a href="#stages-a-stepped-mod-source">STAGES: a stepped mod source</a></li><li><a href="#breath-a-mod-source-that-breathes">BREATH: a mod source that breathes</a></li></ol></li><li><a href="#crow-just-friends-and-w">crow, Just Friends and W/</a><ol><li><a href="#crow-the-four-outputs">CROW: the four outputs</a></li><li><a href="#crow-in-the-two-inputs">CROW IN: the two inputs</a></li><li><a href="#crow-ii-just-friends-and-w">CROW II: Just Friends and W/</a></li><li><a href="#mods-onto-just-friends-and-w">Mods onto Just Friends and W/</a></li><li><a href="#tuner-auto-tune-an-output">TUNER: AUTO-tune an output</a></li><li><a href="#crow-and-older-firmware">crow and older firmware</a></li></ol></li><li><a href="#projects-and-going-back">Projects and going back</a></li></ol>
+  <ol class="toc"><li><a href="#first-steps">First steps</a></li><li><a href="#what-changes-on-the-panel">What changes on the panel</a></li><li><a href="#fx-the-midi-effects-and-the-routing">FX: the MIDI effects and the routing</a></li><li><a href="#midi-setup-devices-clock-and-thru">MIDI SETUP: devices, clock and thru</a></li><li><a href="#drum-tracks-and-lanes">Drum tracks and lanes</a><ol><li><a href="#device-templates">Device templates</a></li></ol></li><li><a href="#chords-and-the-arp">Chords and the arp</a></li><li><a href="#cells-a-growing-row">CELLS: a growing row</a></li><li><a href="#grow-a-plant-that-grows">GROW: a plant that grows</a></li><li><a href="#scenes-a-crossfader">SCENES: a crossfader</a></li><li><a href="#the-long-form-over-midi">The long form over MIDI</a><ol><li><a href="#edit-on-the-map">Edit on the Map</a></li><li><a href="#compose-on-the-map-in-the-web-editor">Compose on the Map, in the web editor</a></li><li><a href="#genre-tools">Genre tools</a></li><li><a href="#stages-a-stepped-mod-source">STAGES: a stepped mod source</a></li><li><a href="#breath-a-mod-source-that-breathes">BREATH: a mod source that breathes</a></li></ol></li><li><a href="#crow-just-friends-and-w">crow, Just Friends and W/</a><ol><li><a href="#crow-the-four-outputs">CROW: the four outputs</a></li><li><a href="#crow-in-the-two-inputs">CROW IN: the two inputs</a></li><li><a href="#crow-ii-just-friends-and-w">CROW II: Just Friends and W/</a></li><li><a href="#mods-onto-just-friends-and-w">Mods onto Just Friends and W/</a></li><li><a href="#tuner-auto-tune-an-output">TUNER: AUTO-tune an output</a></li><li><a href="#crow-and-older-firmware">crow and older firmware</a></li></ol></li><li><a href="#projects-and-going-back">Projects and going back</a></li></ol>
 </nav>
 <main id="main" tabindex="-1">
 <p class="tag">TESSERA MIDI · FM-1 FIRMWARE FOR YOUR OTHER GEAR</p>
@@ -232,8 +232,8 @@ over MIDI (USB, or the USB host with up to four devices and crow). In return it 
 voice limit, MIDI effects, routing, scenes and the modular extras. Choose it in the installer; choose Tessera Synth
 (the standard build) to go back. It has its own version numbers; the projects open in both.</p>
 </blockquote>
-<p>This manual describes <strong>Tessera MIDI 1.0</strong>, the first stable release
-(<a href="https://github.com/Rastapopolix/tessera/blob/HEAD/docs/RELEASE_MIDI_1.0.md">what's in it</a>). MENU &gt; ABOUT shows the version on your FM-1.</p>
+<p>This manual describes <strong>Tessera MIDI 1.1</strong> (<a href="https://github.com/Rastapopolix/tessera/blob/HEAD/docs/RELEASE_MIDI_1.1.md">what's new</a>; the first stable release was
+<a href="https://github.com/Rastapopolix/tessera/blob/HEAD/docs/RELEASE_MIDI_1.0.md">1.0</a>). MENU &gt; ABOUT shows the version on your FM-1.</p>
 <p>Tessera MIDI is the same firmware with the sound engines and effects taken out and the room used for MIDI. The
 sequencer, the generators, the long form (EVOLVE, FORM, ENTRIES, CHAIN, PIECE, LANDSCAPE), ENERGY, harmony and the
 mods all work as the <a href="../manual/">Tessera Synth manual</a> describes. What it adds:</p>
@@ -623,7 +623,7 @@ project sends nothing until XFADE moves.</p>
 </tr>
 <tr>
 <td>GLO &gt; <strong>MAP</strong></td>
-<td>The piece worked out from PLAY with the settings as they are now: the CHAIN, ENTRIES and the PIECE, a column a phrase (a run of phrases in a long piece). At the top the FORM's letters where each section begins and the PIECE's planned energy (FREE with no LENGTH); then a row for each track ENTRIES can move, its bar where it plays and a dotted line where it is out, and <strong>BED</strong> for the ANCHORs. A notch down the rows marks each new section; what has played is dim and a caret marks the phrase playing. The foot says what changes next while playing (<strong>3 BARS: B +6 -2 4</strong>: in 3 bars, section B, T6 in, T2 and T4 out), or the piece's phrases and length when stopped (<strong>ENTRIES OFF</strong> when nothing moves). <strong>KNOB 1</strong> moves a cursor over the phrases: the foot then gives that phrase's number, section, time from PLAY and the tracks out (<strong>P12 B 3:20 -2 5</strong>); it hides 4 seconds after the knob rests. Change a setting and the map follows. It only shows: nothing on it is saved. To change the piece on a map, use <a href="#compose-on-the-map-in-the-web-editor">the web editor's</a></td>
+<td>The piece worked out from PLAY with the settings as they are now: the CHAIN, ENTRIES and the PIECE, a column a phrase (a run of phrases in a long piece). At the top the FORM's letters where each section begins and the PIECE's planned energy (FREE with no LENGTH); then a row for each track ENTRIES can move, its bar where it plays and a dotted line where it is out, and <strong>BED</strong> for the ANCHORs. A notch down the rows marks each new section; what has played is dim and a caret marks the phrase playing. The foot says what changes next while playing (<strong>3 BARS: B +6 -2 4</strong>: in 3 bars, section B, T6 in, T2 and T4 out), or the piece's phrases and length when stopped (<strong>ENTRIES OFF</strong> when nothing moves). <strong>KNOB 1</strong> moves a marker over the phrases, at the start of each: the foot then gives that phrase's number, section, time from PLAY and the tracks out (<strong>P12 B 3:20 -2 5</strong>); it hides 4 seconds after the knob rests (10 while you edit). Change a setting and the map follows. <a href="#edit-on-the-map">Edit the piece at the marker</a>, or play from it. In the <a href="#compose-on-the-map-in-the-web-editor">web editor</a> it is larger</td>
 </tr>
 <tr>
 <td>GLO &gt; <strong>LANDSCAPE</strong>: the boat</td>
@@ -651,6 +651,52 @@ project sends nothing until XFADE moves.</p>
 <p><strong>Try this:</strong> store a sparse scene in A and a full one in B, set CHAIN's FORM to ABAC and SCENES FOLLOW to 2 BAR,
 then roll the form on PIECE and let it play.</p>
 </blockquote>
+<h3 id="edit-on-the-map">Edit on the Map</h3>
+<p>On GLO &gt; MAP, point at a place in the piece with KNOB 1 and change it there. The map redraws as you turn. With the marker
+hidden, a knob's first click only brings it back and changes nothing.</p>
+<table>
+<thead>
+<tr>
+<th>On GLO &gt; MAP</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>KNOB 1</strong></td>
+<td>Moves the marker, a phrase a click</td>
+</tr>
+<tr>
+<td><strong>KNOB 2</strong></td>
+<td>Picks a track, down the rows (the ANCHORs last, on BED). It is the FM-1's selected track</td>
+</tr>
+<tr>
+<td><strong>KNOB 3</strong></td>
+<td>What that track does in the marked section: <strong>AUTO</strong> (ENTRIES decides), <strong>IN</strong> (always plays), <strong>OUT</strong> (never), <strong>FADE</strong> (in and out by fading). It is ENTRIES' grid, so it counts in every section with that letter: lines along the track's row show where</td>
+</tr>
+<tr>
+<td><strong>KNOB 4</strong></td>
+<td>How many phrases the marked section lasts, 1 to 8 (CHAIN's REPEAT for that place in the FORM)</td>
+</tr>
+<tr>
+<td><strong>OCT-</strong> held, <strong>KNOB 4</strong></td>
+<td>The planned energy there, with PIECE's SHAPE on <strong>USER</strong>: the nearest of its eight points</td>
+</tr>
+<tr>
+<td><strong>White keys 1 to 8</strong></td>
+<td>Pick a track, while the marker shows. Hidden, the keys play notes</td>
+</tr>
+<tr>
+<td><strong>OK</strong> (OCT+), marker showing</td>
+<td>Plays the piece from that phrase, stopped or playing</td>
+</tr>
+</tbody>
+</table>
+<p>Played from the marker, the CHAIN's section, the tracks in and out, the PIECE's time and the planned energy are as the map
+shows them there. The generators join at that bar but don't replay what they would have drawn on the way, so their notes
+can differ from a play from the top. With CLOCK OUT on, other gear gets Song Position and CONTINUE, so it goes to the same
+bar if it follows Song Position (up to bar 1023). On an external clock, the other machine decides where to play from.</p>
+<p>Like any change on the FM-1, hold <strong>SAVE</strong> to keep it.</p>
 <h3 id="compose-on-the-map-in-the-web-editor">Compose on the Map, in the web editor</h3>
 <p>The web editor's <strong>Map</strong> tab draws the same piece as GLO &gt; MAP, but larger and in words, and lets you compose it from
 the computer: which tracks play in each section, the order of the sections, how long the piece is and how its energy
