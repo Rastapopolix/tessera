@@ -3693,6 +3693,7 @@ const el = (tag, attrs = {}, ...kids) => {
   return e;
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ---------------------------------------------------------------- icons --- */
 /* Fukiai glyphs by their names in hugelton-plugin-rules lib/include/hugelton/Glyphs.h */
