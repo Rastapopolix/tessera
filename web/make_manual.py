@@ -52,7 +52,7 @@ ROW = {  # (label, link, the page it is, or "dl" for a download, title)
               ("RECIPES", REPO + "RECIPES.md", "", "Patches to try, step by step")],
     "midi": [("START", "../midi/#first-steps", "", "First steps: install, connect your gear, play"),
              ("MANUAL", "../midi/", "midi", "What Tessera MIDI adds and leaves out"),
-             ("RECIPES", REPO + "RECIPES.md#tessera-midi-crow-just-friends-and-w", "", "Patches for crow, Just Friends and W/, step by step"),
+             ("RECIPES", REPO + "RECIPES.md#tessera-midi-drum-machines-and-synths", "", "Patches for your gear, crow, Just Friends and W/, step by step"),
              ("SYNTH MANUAL", "../manual/", "", "Everything else works as the Tessera Synth manual describes")],
     "cosmati": [("START", "../plugin/", "plugin", "Download and install Cosmati"),
                 ("MANUAL", "../cosmati/", "cosmati", "The window, the mouse, the keyboard and the DAW"),
