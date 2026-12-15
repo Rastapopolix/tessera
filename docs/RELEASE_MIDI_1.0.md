@@ -34,7 +34,7 @@ It has its own version numbers, apart from [Tessera Synth](https://github.com/Ra
 
 ### 🆕 If you were on the last test build (tm26)
 * The Map tab in the web editor.
-* LANDSCAPE's rain is calmer in busy music.
+* LANDSCAPE's rain is calmer in busy music, and it leaves with the old shore when the form moves to a new section.
 * The firmware is about 12 KB smaller, which leaves room for what comes next.
 
 ### 📦 Installation
