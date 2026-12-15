@@ -78,6 +78,11 @@ const E = vm.runInNewContext(proto + `
   const legacy = E.parse[E.CMD.MOTION]([0,0,1,1,64,12,36,...E.req.motion(0,3,{step:12,param:36,value:80})[1].slice(4)]);
   ok(legacy.events[0].step === 12 && legacy.events[0].param === 36 && legacy.events[0].value === 80,
     "native motion: existing motion replies remain compatible");
+  /* Tessera MIDI 1.0: an FM-1 on tracks 5 to 8 failed to connect ("Invalid motion request"): motion is on tracks 1 to 4 */
+  const HM = html.match(/const hasMotion = (\(d\) => [^;]+);/);
+  const has = HM && new Function(`return ${HM[1]}`)(), at = (sel) => has && has({ info: { motionMax: 64 }, sel });
+  ok([0, 1, 2, 3].every(at) && ![4, 5, 6, 7].some(at) && /async function readMotion\([^)]*\) \{\s*assertSession\(d\);\s*if \(!hasMotion\(d\)\)/.test(html),
+    "motion: not asked for on Tessera MIDI's tracks 5 to 8, where the request is refused");
 }
 
 /* (the PROPHET and CZ-1 engines, their editor protocol, panels and the mock's: retired 2026-10-22; fm1backup.js still
