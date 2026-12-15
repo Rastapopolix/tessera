@@ -115,6 +115,17 @@ section { padding: 64px 0; border-top: 2px dotted var(--line); }
 .prod h3 { font-size: 20px; }
 .video.wide { max-width: none; margin-bottom: 24px; } .video.wide video { aspect-ratio: 16 / 9; }
 .mapshot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); }
+.duo { display: grid; grid-template-columns: 1fr; gap: 22px; align-items: start; }
+@media (min-width: 760px) { .duo { grid-template-columns: minmax(0, 1fr) minmax(0, 1.78fr); } }
+.duo figure { margin: 0; } .duo .video { max-width: none; margin: 0; } .duo .video.wide video { aspect-ratio: 16 / 9; }
+.duo figcaption { padding: 10px 2px 0; }
+.duo figcaption b { display: block; color: var(--ink); font: 16px/1.2 var(--pixel); text-transform: uppercase; }
+.duo figcaption span { color: var(--mid); font-size: 14px; line-height: 1.45; display: block; margin-top: 4px; }
+.latest { list-style: none; padding: 0; margin: 0; }
+.latest li { border-bottom: 2px dotted var(--line); padding: 14px 4px; color: var(--mid); }
+.latest li b { display: block; color: var(--ink); font: 16px/1.3 var(--pixel); text-transform: uppercase; margin-bottom: 4px; }
+.rigshot { margin: 0 0 22px; } .rigshot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); }
+.build-h { margin: 34px 0 14px; } .build-h + .tiles { margin-bottom: 8px; }
 .prod .beta, .compare .beta { font: 12px/1 var(--pixel); border: 1px solid currentColor; padding: 2px 4px 1px; vertical-align: 3px; }
 .prod .ver { color: var(--mid); font: 14px/1.3 var(--pixel); text-transform: uppercase; }
 .prod .screen { padding: 4px; }
@@ -277,10 +288,10 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
       </div>
     </div>
     <div class="screens">
-      <div class="screen"><video class="loop" muted loop playsinline preload="none" poster="media/brand/hero_scope.png" width="480" height="480" aria-label="MOD SCOPE: a cord drawn over its source as it moves"><source src="media/gallery/loop_scope.mp4" type="video/mp4"></video></div>
-      <div class="screen"><video class="loop" muted loop playsinline preload="none" poster="media/brand/hero_land.png" width="480" height="480" aria-label="LANDSCAPE: rain on the water, a torii on the shore, and the moon rising, full and setting"><source src="media/gallery/loop_land.mp4" type="video/mp4"></video></div>
-      <div class="screen"><video class="loop" muted loop playsinline preload="none" poster="media/gallery/gen_constel.png" width="480" height="480" aria-label="CONSTELLATION: stars play as they cross the crosshair"><source src="media/gallery/loop_constel.mp4" type="video/mp4"></video></div>
-      <div class="screen"><video class="loop" muted loop playsinline preload="none" poster="media/gallery/gen_chord.png" width="480" height="480" aria-label="CHORD: a progression"><source src="media/gallery/loop_chord.mp4" type="video/mp4"></video></div>
+      <div class="screen"><video class="loop" muted loop playsinline preload="none" poster="media/brand/hero_scope.png" width="480" height="480" aria-label="MOD SCOPE: a sample-and-hold LFO stepping across the screen, drawn over its source"><source src="media/gallery/loop_scope.mp4" type="video/mp4"></video></div>
+      <div class="screen"><video class="loop" muted loop playsinline preload="none" poster="media/brand/hero_land.png" width="480" height="480" aria-label="LANDSCAPE: a boatman poles across the water as the piece moves to its next section, rain on the water and the moon overhead"><source src="media/gallery/loop_land.mp4" type="video/mp4"></video></div>
+      <div class="screen"><video class="loop" muted loop playsinline preload="none" poster="media/brand/hero_atlas.png" width="480" height="480" aria-label="ATLAS: a drum pattern read from a map of grooves"><source src="media/gallery/loop_atlas.mp4" type="video/mp4"></video></div>
+      <div class="screen"><video class="loop" muted loop playsinline preload="none" poster="media/brand/hero_chord.png" width="480" height="480" aria-label="CHORD: a progression, a chord a bar"><source src="media/gallery/loop_chord.mp4" type="video/mp4"></video></div>
       <button class="loops" id="loops" type="button" hidden></button>
     </div>
   </div>
@@ -344,12 +355,27 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
       <p data-h="map_p2">Say which tracks play in each section, change the form and the length, draw the energy curve. The FM-1 takes each change at once and the map redraws, with Undo, and Apply or Discard when you're done. <a href="midi/#compose-on-the-map-in-the-web-editor">How it works</a> · <a href="webapp/editor-midi/">Open the editor</a></p>
     </header>
     <div class="video wide">
-      <video controls playsinline preload="none" poster="media/video/tessera-midi-1.0.jpg" width="1920" height="1080" aria-label="Tessera MIDI 1.0, 7 minutes, captions in the picture">
-        <source src="media/video/tessera-midi-1.0.mp4" type="video/mp4">
-        <a href="media/video/tessera-midi-1.0.mp4">MP4, 25 MB</a>
+      <video controls playsinline preload="none" poster="media/video/tessera-midi-1.0.jpg" width="1920" height="1080" aria-label="Tessera MIDI 1.0 in 78 seconds">
+        <source src="media/video/tessera-midi-1.0-short.mp4" type="video/mp4">
+        <a href="media/video/tessera-midi-1.0-short.mp4">MP4, 6 MB</a>
       </video>
     </div>
     <div class="mapshot"><img src="media/brand/midi_map.png" alt="The Map tab: the sections A, B, A, C along the top, the energy curve under them, and a row for each of the eight tracks, with bars where it plays" loading="lazy"></div>
+  </div>
+</section>
+
+<section id="latest">
+  <div class="wrap">
+    <header>
+      <div data-h="latest_kicker" class="kicker">Latest</div>
+      <h2 data-h="latest_h2">What's new</h2>
+    </header>
+    <ul class="latest">
+      <li data-h="latest_midi"><b>Tessera MIDI @MIDI@</b>The first stable release: the Map, eight tracks for your gear, a USB host for up to four devices, and crow with Just Friends and W/. <a href="https://github.com/Rastapopolix/tessera/blob/HEAD/docs/RELEASE_MIDI_@MIDI@.md">Release notes</a></li>
+      <li data-h="latest_synth"><b>Tessera Synth @VERSION@</b>The standard build gets its name, with fewer clicks when the voices run out and a calmer ORACLE sub bass. New since 3.7: capture-to-loop on the keys, DRIVE and SYNC ECHO, and quartal and quintal chords. <a href="https://github.com/Rastapopolix/tessera/releases">Release notes</a></li>
+      <li data-h="latest_cosmati"><b>Cosmati</b>Tessera as a plugin (CLAP, VST3 and Audio Unit) and a standalone app, with eight tracks and your DAW's transport. In public beta. <a href="plugin/">Download it</a></li>
+      <li data-h="latest_manual"><b>The manuals</b>80 short guide videos, each beside the part it shows, in <a href="manual/">the Tessera Synth manual</a>; Tessera MIDI has <a href="midi/">its own</a>.</li>
+    </ul>
   </div>
 </section>
 
@@ -357,53 +383,48 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
   <div class="wrap">
     <header>
       <div data-h="demo_kicker" class="kicker">Hear it</div>
-      <h2 data-h="demo_h2">Four minutes of Tessera 3.5</h2>
-      <p data-h="demo_p1">Step patterns that run backwards and fold, strummed chords, mods mixed on the MIX buses and watched on the
-        mod scope, the light ground and the landscape, on three pieces made for 3.5. Every sound and every screen in
-        it is the firmware's own.</p>
+      <h2 data-h="demo_h2">On its own, and driving your gear</h2>
+      <p data-h="demo_p1">One video for each build. Every screen in both is drawn by the firmware, and every sound in the first is the FM-1's own.</p>
     </header>
-    <div class="video">
-      <video controls playsinline preload="none" poster="media/video/tessera-3.5-demo.jpg" width="1080" height="1080">
-        <source src="media/video/tessera-3.5-demo.mp4" type="video/mp4">
-        <a data-h="demo_dl" href="media/video/tessera-3.5-demo.mp4">Download the demo video (MP4, 8 MB)</a>
-      </video>
+    <div class="duo">
+      <figure>
+        <div class="video">
+          <video controls playsinline preload="none" poster="media/video/tessera-3.5-demo.jpg" width="1080" height="1080">
+            <source src="media/video/tessera-3.5-demo.mp4" type="video/mp4">
+            <a data-h="demo_dl" href="media/video/tessera-3.5-demo.mp4">Download the demo video (MP4, 8 MB)</a>
+          </video>
+        </div>
+        <figcaption><b>Tessera Synth</b><span data-h="demo_cap_s">Four minutes on three pieces made for 3.5: step patterns that run backwards and fold, strummed chords, mods mixed on the MIX buses and watched on the mod scope.</span></figcaption>
+      </figure>
+      <figure>
+        <div class="video wide">
+          <video controls playsinline preload="none" poster="media/video/tessera-midi-1.0.jpg" width="1920" height="1080" aria-label="Tessera MIDI 1.0, 7 minutes, captions in the picture">
+            <source src="media/video/tessera-midi-1.0.mp4" type="video/mp4">
+            <a href="media/video/tessera-midi-1.0.mp4">MP4, 25 MB</a>
+          </video>
+        </div>
+        <figcaption><b>Tessera MIDI</b><span data-h="demo_cap_m">A seven-minute tour, with captions: eight tracks, new generators and chords, MIDI effects, crow with Just Friends and W/, the long form and the Map.</span></figcaption>
+      </figure>
     </div>
   </div>
 </section>
 
-<section id="new37">
+<section id="rig">
   <div class="wrap">
     <header>
-      <div data-h="new37_kicker" class="kicker">New in 3.7</div>
-      <h2 data-h="new37_h2">Play it in, and take it into your DAW</h2>
-      <p data-h="new37_p1">Capture-to-loop: play a phrase on the keys and TURING, EUCLID, MARKOV or MORPH carry it on (REC held prints it into STEP). Two new effects, DRIVE and SYNC ECHO, an echo on note values at the tempo. Quartal and quintal chords (2NDS, 4THS, 5THS), chords that move on the strikes you pick, and track dots that blink when the FM-1 runs out of time.</p>
-      <p data-h="new37_p2">Tessera is now a plugin too, called Cosmati: CLAP, VST3 and Audio Unit, plus a standalone app, in public beta. The same firmware, with eight tracks, a wider EXPANDED window and your DAW's transport. <a href="plugin/">Download it</a>.</p>
-      <p data-h="new37_p3"><a href="manual/">The manual</a> now has 80 short guide videos, each beside the part it shows.</p>
-      <p data-h="new37_p4">A project using SOURCE KEYS doesn't open on 3.6.2 or older. Everything new: <a href="https://github.com/Rastapopolix/tessera/releases">the release notes</a>.</p>
+      <div data-h="rig_kicker" class="kicker">Tessera MIDI</div>
+      <h2 data-h="rig_h2">The centre of your rig</h2>
+      <p data-h="rig_p1">Put a powered USB hub on the FM-1 and it plays up to four devices: drum machines, synths, a MIDI-to-CV module, and crow, which turns tracks into pitch, gates and envelopes for a modular and plays Just Friends and W/ over its ii bus. Each track goes to its own device and channel, with the clock, START and STOP.</p>
+      <p data-h="rig_p2">The screens below come from one project: a dub techno set for an Octatrack, an Analog Rytm, a Digitone, a Monomachine and a modular.</p>
     </header>
-  </div>
-</section>
-
-<section id="new">
-  <div class="wrap">
-    <header>
-      <div data-h="new_kicker" class="kicker">New in 3.5</div>
-      <h2 data-h="new_h2">Patch it, then watch it</h2>
-      <p data-h="new_p1">Modular-style patching on the FM-1: mix mods on two buses, clock a generator from an LFO, gate a whole track, brake the whole patch with MOD DEPTH, and see every cord move on MOD SCOPE. Projects that use these don't open on 3.4.1.</p>
-    </header>
+    <div class="rigshot"><img src="media/brand/midi_setup.png" alt="How to connect Tessera MIDI. Top, USB HOST on: a power supply feeds a powered USB hub's PD input; the FM-1 goes into the hub's upstream port, the devices into its other ports; one USB-C cable carries the FM-1's MIDI out to the hub and brings power back to charge the FM-1. Under the title: or one device with its own power (batteries or a supply) straight into the FM-1 with USB HOST on, no hub. From the hub: crow, whose ii bus goes on to Just Friends and W/ and whose outputs send CV and gates to the modular; a USB-to-MIDI cable into a synth or drum machine with DIN MIDI, or into a MIDI-to-CV Eurorack module; and a synth or drum machine with USB MIDI. Bottom left, USB HOST off: the FM-1 plugged straight into a computer or iPad. Bottom right: the FM-1 with USB HOST on and norns or a computer cannot be connected directly, since both are USB hosts; a USB MIDI host box goes between them." loading="lazy" width="1780" height="1050"></div>
     <div class="gens">
-      <div class="gen"><figure><div class="screen"><img src="media/brand/new35_scope_sum.png" alt="MIXED: A + B" loading="lazy" width="480" height="480"></div><figcaption><b>MIXED: A + B</b><span data-h="new_cap0">Two LFOs mixed on BUS A, watched on MOD SCOPE.</span></figcaption></figure></div>
-      <div class="gen"><figure><div class="screen"><img src="media/brand/new35_mods_new.png" alt="MODS" loading="lazy" width="480" height="480"></div><figcaption><b>MODS</b><span data-h="new_cap1">New cords: EOC as a clock, a GATE scaling a mod, a bus onto PLAY.</span></figcaption></figure></div>
-      <div class="gen"><figure><div class="screen"><img src="media/brand/new35_mods_bus.png" alt="MIX BUSES" loading="lazy" width="480" height="480"></div><figcaption><b>MIX BUSES</b><span data-h="new_cap2">Each bus mixes by SUM, MAX, MIN or DIFF, with a lag.</span></figcaption></figure></div>
-      <div class="gen"><figure><div class="screen"><img src="media/brand/new35_pattern_dir.png" alt="DIRECTION" loading="lazy" width="480" height="480"></div><figcaption><b>DIRECTION</b><span data-h="new_cap3">Step patterns play FWD, BACK, PEND, FOLD, RAND or DRUNK.</span></figcaption></figure></div>
-      <div class="gen"><figure><div class="screen"><img src="media/brand/new35_chord_strum.png" alt="STRUM" loading="lazy" width="480" height="480"></div><figcaption><b>STRUM</b><span data-h="new_cap4">Chords played the way a hand plays them.</span></figcaption></figure></div>
+      <div class="gen"><figure><div class="screen"><img src="media/brand/rig_all.png" alt="ALL" loading="lazy" width="480" height="480"></div><figcaption><b>ALL</b><span data-h="rig_cap1">All eight tracks, a row each: what plays it, its channel and its pattern.</span></figcaption></figure></div>
+      <div class="gen"><figure><div class="screen"><img src="media/brand/rig_atlas.png" alt="ATLAS" loading="lazy" width="480" height="480"></div><figcaption><b>ATLAS</b><span data-h="rig_cap2">The drum machine's part, from a map of grooves.</span></figcaption></figure></div>
+      <div class="gen"><figure><div class="screen"><img src="media/brand/rig_crowii.png" alt="CROW II" loading="lazy" width="480" height="480"></div><figcaption><b>CROW II</b><span data-h="rig_cap3">Chords to Just Friends over crow's ii bus, plucked.</span></figcaption></figure></div>
+      <div class="gen"><figure><div class="screen"><img src="media/brand/rig_midiout.png" alt="MIDI OUT" loading="lazy" width="480" height="480"></div><figcaption><b>MIDI OUT</b><span data-h="rig_cap4">Every track's channel on one page.</span></figcaption></figure></div>
     </div>
-    <h3 data-h="new_light_h3">GROUND LIGHT</h3>
-    <p data-h="new_light_p">The whole screen on warm paper: MENU &gt; GROUND &gt; LIGHT. Every ink is darkened to read well, and the landscape turns to day.</p>
-    <div class="gens">
-      <div class="gen"><figure><div class="screen"><img src="media/brand/light35_chord.png" alt="CHORD" loading="lazy" width="480" height="480"></div><figcaption><b>CHORD</b></figcaption></figure></div>
-      <div class="gen"><figure><div class="screen"><img src="media/gallery/paper_land.png" alt="LANDSCAPE" loading="lazy" width="480" height="480"></div><figcaption><b>LANDSCAPE</b></figcaption></figure></div>
-    </div>
+    <p data-h="rig_more" class="more"><a href="midi/#first-steps">First steps with Tessera MIDI</a>: connecting your gear, channels and the clock.</p>
   </div>
 </section>
 
@@ -443,10 +464,22 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
       <div class="tile" style="--c:var(--p2)"><h3 data-h="inside_tileh32">Evolve and form</h3><p data-h="inside_tilep2">Mutate a phrase every few bars, or build sections A, B and C into forms such as AABA. STEP EVOLVE varies the steps you wrote.</p></div>
       <div class="tile" style="--c:var(--p3)"><h3 data-h="inside_tileh33">Tracks that talk</h3><p data-h="inside_tilep3">Branch hits to another track's sound, combine tracks with AND, OR and XOR, follow another track's pitch, play only on certain bars.</p></div>
       <div class="tile" style="--c:var(--p4)"><h3 data-h="inside_tileh34">Harmony</h3><p data-h="inside_tilep4">One key for every track with Key link. A Chord track plays a progression, or your own played in on the keys, and QNT CHRD makes every other track follow it.</p></div>
-      <div class="tile" style="--c:var(--p1)"><h3 data-h="inside_tileh35">Sixteen cords</h3><p data-h="inside_tilep5">Any source to any destination on any track, generators included. New in 3.5: MIX buses, EOC, CLOCK and PLAY for modular-style patching, MOD DEPTH as one brake for the whole patch, and MOD SCOPE to watch a cord move.</p></div>
+      <div class="tile" style="--c:var(--p1)"><h3 data-h="inside_tileh35">Cords and mods</h3><p data-h="inside_tilep5">Any source to any destination on any track, generators included: 16 on Tessera Synth, 32 on Tessera MIDI. MIX buses, EOC, CLOCK and PLAY for modular-style patching, MOD DEPTH as one brake for the whole patch, and MOD SCOPE to watch a cord move.</p></div>
       <div class="tile" style="--c:var(--p2)"><h3 data-h="inside_tileh36">Record and print</h3><p data-h="inside_tilep6">Play a pattern in layer by layer, and REC keeps overdubbing until you stop. Hold REC and what a generator just played becomes ordinary steps, ready to edit.</p></div>
-      <div class="tile" style="--c:var(--p3)"><h3 data-h="inside_tileh37">Sounds</h3><p data-h="inside_tilep7">Six-operator FM with three engine models, ORACLE (two oscillators, POLY MOD and a four-pole filter), the three-oscillator TRIO, PHYS physical models (bells, mallets, strings, drum heads), and 808 and 909 drum kits.</p></div>
-      <div class="tile" style="--c:var(--p4)"><h3 data-h="inside_tileh38">MIDI in and out</h3><p data-h="inside_tilep8">Every track and generator on a channel of its own, and the clock. External gear sets Tessera’s parameters by MIDI CC. As a USB host, the FM-1 can play a USB-MIDI synth or MIDI-to-CV module directly. The FM-1 doesn’t power its USB port, so you’ll need a powered USB-C hub that also feeds 5V back to it.</p></div>
+    </div>
+    <h3 data-h="inside_synth_h3" class="build-h">Tessera Synth adds</h3>
+    <div class="tiles">
+      <div class="tile" style="--c:var(--p1)"><h3 data-h="inside_tileh37">Sounds</h3><p data-h="inside_tilep7">Six-operator FM with three engine models, ORACLE (two oscillators, POLY MOD and a four-pole filter), the three-oscillator TRIO, PHYS physical models (bells, mallets, strings, drum heads), and 808 and 909 drum kits.</p></div>
+      <div class="tile" style="--c:var(--p2)"><h3 data-h="inside_tileh38">MIDI in and out</h3><p data-h="inside_tilep8">Every track and generator on a channel of its own, and the clock. External gear sets Tessera’s parameters by MIDI CC. As a USB host, the FM-1 can play a USB-MIDI synth or MIDI-to-CV module directly. The FM-1 doesn’t power its USB port, so you’ll need a powered USB-C hub that also feeds 5V back to it.</p></div>
+    </div>
+    <h3 data-h="inside_midi_h3" class="build-h">Tessera MIDI adds</h3>
+    <div class="tiles">
+      <div class="tile" style="--c:var(--p1)"><h3 data-h="inside_m_h1">Eight tracks, no voice limit</h3><p data-h="inside_m_p1">Chords of up to six notes on any track, track names, and HOME's ALL screen with all eight tracks at once.</p></div>
+      <div class="tile" style="--c:var(--p2)"><h3 data-h="inside_m_h2">MIDI effects and routing</h3><p data-h="inside_m_p2">ECHO, STRUM, HUMAN, velocity and pitch ranges, a doubled note and NUDGE on every track; splits, layers, a polysynth's voices spread over channels, and Program Changes by section.</p></div>
+      <div class="tile" style="--c:var(--p3)"><h3 data-h="inside_m_h3">Your devices</h3><p data-h="inside_m_p3">Up to four USB devices on a powered hub, each on its own track and channel; drum lanes with their own notes and channels, and device templates that name a drum machine's pads and controls.</p></div>
+      <div class="tile" style="--c:var(--p4)"><h3 data-h="inside_m_h4">crow, Just Friends and W/</h3><p data-h="inside_m_p4">Pitch, gates, envelopes, LFOs and clocks on crow's four outputs, CV in as notes or mods, and Just Friends and W/ played over the ii bus, chords and all.</p></div>
+      <div class="tile" style="--c:var(--p1)"><h3 data-h="inside_m_h5">Scenes, grooves and the Map</h3><p data-h="inside_m_p5">A crossfader over eight scenes, grooves such as DILLA and SKANK, genre tools for builds and drops, and the whole piece drawn on a map before you play it.</p></div>
+      <div class="tile" style="--c:var(--p2)"><h3 data-h="inside_m_h6">Two more generators</h3><p data-h="inside_m_p6">CELLS, a row of cells that grows a new generation each time round, and GROW, a plant that rewrites itself into longer, branching phrases.</p></div>
     </div>
     <div data-h="inside_note1" class="note">Sheesh, there's a lot to take in here. Start with the <a href="#recipes">recipes</a>: your first generative patch takes a minute. No <span style="white-space:nowrap">FM-1</span> handy? <a href="webapp/sim/">Try it in your browser</a>.</div>
     <div class="bar" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
@@ -478,7 +511,7 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
       <div data-h="inks_kicker" class="kicker">Inks</div>
       <h2 data-h="inks_h2">Your screen, your colour</h2>
       <p data-h="inks_p1">One pixel face, one ink on black. Pick one of nine inks in MENU &gt; COLOR to suit your FM-1's shell or your
-        mood, or MOSAIC, SUNSET, OCEAN or NEON, which give each of the four tracks its own colour so you can tell them apart at a glance,
+        mood, or MOSAIC, SUNSET, OCEAN or NEON, which give the tracks colours of their own so you can tell them apart at a glance,
         right down to the mod lists. The knob you turn can show large across the foot of the screen: MENU &gt; LARGE VALUE
         keeps it off pages with a picture of their own (AUTO), or shows it everywhere, or nowhere.</p>
     </header>
@@ -490,6 +523,12 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
       <figure><div class="screen"><img src="media/brand/inkland_ocean.png" alt="LANDSCAPE in Ocean" loading="lazy" width="480" height="480"></div><figcaption>Ocean</figcaption></figure>
       <figure><div class="screen"><img src="media/brand/inkland_neon.png" alt="LANDSCAPE in Neon" loading="lazy" width="480" height="480"></div><figcaption>Neon</figcaption></figure>
     </div>
+    <h3 data-h="new_light_h3" class="build-h">GROUND LIGHT</h3>
+    <p data-h="new_light_p">The whole screen on warm paper: MENU &gt; GROUND &gt; LIGHT. Every ink is darkened to read well, and the landscape turns to day.</p>
+    <div class="gens">
+      <div class="gen"><figure><div class="screen"><img src="media/brand/light35_chord.png" alt="CHORD" loading="lazy" width="480" height="480"></div><figcaption><b>CHORD</b></figcaption></figure></div>
+      <div class="gen"><figure><div class="screen"><img src="media/gallery/paper_land.png" alt="LANDSCAPE" loading="lazy" width="480" height="480"></div><figcaption><b>LANDSCAPE</b></figcaption></figure></div>
+    </div>
   </div>
 </section>
 
@@ -498,9 +537,10 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
     <header>
       <div data-h="recipes_kicker" class="kicker">Recipes</div>
       <h2 data-h="recipes_h2">Somewhere to start</h2>
-      <p data-h="recipes_p1">Step-by-step patches that use only what's on the device. All of them, and the tips, are in
+      <p data-h="recipes_p1">Step-by-step patches: with the FM-1's own sounds on Tessera Synth, or with your gear and a modular on Tessera MIDI. All of them, and the tips, are in
         <a href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md">RECIPES.md</a>.</p>
     </header>
+    <h3 class="build-h">Tessera Synth</h3>
     <ul class="recipes">
       <li><a data-h="recipes_r0" href="https://github.com/Rastapopolix/tessera/blob/HEAD/GENERATIVE.md#new-to-patching">New to patching? Start here<small>Sources, cords, gates and clocks in plain words</small></a></li>
       <li><a data-h="recipes_r1" href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#a-first-generative-patch-in-a-minute">A first generative patch in a minute<small>Turing on the bells, Atlas on the 808</small></a></li>
@@ -511,6 +551,15 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
       <li><a data-h="recipes_r6" href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#polyrhythms-poly-and-quad">Polyrhythms<small>POLY inside a track, QUAD across tracks</small></a></li>
       <li><a data-h="recipes_r7" href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#a-melody-you-can-come-back-to-constellation">A melody you can come back to<small>Constellation's LOCK, LEN and FILL</small></a></li>
       <li><a data-h="recipes_r8" href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#from-generator-to-pattern-print-then-step-evolve">From generator to pattern<small>Print, then STEP EVOLVE</small></a></li>
+    </ul>
+    <h3 class="build-h">Tessera MIDI</h3>
+    <ul class="recipes">
+      <li><a data-h="recipes_m0" href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#a-modular-voice-from-a-track">A modular voice from a track<small>crow's PITCH and ENV into an oscillator and a VCA</small></a></li>
+      <li><a data-h="recipes_m1" href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#just-friends-as-a-six-voice-chord-synth">Just Friends as a six-voice chord synth<small>CHORD on CROW II, NOTES HELD</small></a></li>
+      <li><a data-h="recipes_m2" href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#just-friends-as-a-drum-kit-jf-kit">Just Friends as a drum kit<small>ATLAS on JF KIT</small></a></li>
+      <li><a data-h="recipes_m3" href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#marbles-plays-tessera-cv-in-as-notes">Marbles plays Tessera<small>CV in as notes, in key</small></a></li>
+      <li><a data-h="recipes_m4" href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#resets-and-triggers-that-follow-the-form">Resets that follow the form<small>crow's RESET on each section</small></a></li>
+      <li><a data-h="recipes_m5" href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#a-ten-minute-piece-from-the-computer-the-web-editors-map">A ten-minute piece from the computer<small>The web editor's Map</small></a></li>
     </ul>
   </div>
 </section>
@@ -525,23 +574,27 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
     </header>
     <div class="steps">
       <div class="step"><h3 data-h="install_steph31">Connect</h3><p data-h="install_stepp1">Plug the FM-1 straight into your computer by USB, and open the installer in Chrome or Edge.</p></div>
-      <div class="step"><h3 data-h="install_steph32">Flash</h3><p data-h="install_stepp2">Start with Tessera Synth. If your FM-1 crashes with it, use the single-core build from the same release. Using the FM-1 only to drive other gear? Choose Tessera MIDI.</p></div>
-      <div class="step"><h3 data-h="install_steph33">Play</h3><p data-h="install_stepp3">Tap SEQ, pick a MODE, press PLAY. Edit sounds from the computer with the <a href="webapp/editor/">web editor</a>.</p></div>
+      <div class="step"><h3 data-h="install_steph32">Flash</h3><p data-h="install_stepp2">Choose Tessera Synth for the FM-1's own sounds, or Tessera MIDI to drive your other gear; you can switch back and forth. If your FM-1 crashes, use the single-core build from the same release.</p></div>
+      <div class="step"><h3 data-h="install_steph33">Play</h3><p data-h="install_stepp3">Tap SEQ, pick a MODE, press PLAY. On Tessera MIDI, give each track a channel first, in MIDI SETUP. Edit from the computer with the <a href="webapp/editor/">web editor</a> (Tessera MIDI has <a href="webapp/editor-midi/">its own</a>).</p></div>
     </div>
     <p data-h="install_p2" style="margin-top:22px;color:var(--mid)">Do not unplug the FM-1 while it is writing. Tessera is experimental in every sense of the word: use it at your own risk.</p>
     <div class="cards">
-      <a class="card" style="--c:var(--p1)" href="webapp/installer/"><b data-h="install_cardb1">Install @VERSION@</b><span data-h="install_cards1">The web installer, in Chrome or Edge.</span></a>
+      <a class="card" style="--c:var(--p1)" href="webapp/installer/"><b data-h="install_cardb0">Install</b><span data-h="install_cards1">Tessera Synth @VERSION@ and Tessera MIDI @MIDI@, from the web installer in Chrome or Edge.</span></a>
       <a class="card" style="--c:var(--p2)" href="webapp/sim/"><b data-h="install_cardb2">Try it in your browser</b><span data-h="install_cards2">The same firmware on an on-screen FM-1, with sound.</span></a>
       <a class="card" style="--c:var(--p3)" href="manual/"><b data-h="install_cardb4">Manual</b><span data-h="install_cards4">Every page, knob and mode.</span></a>
-      <a class="card" style="--c:var(--p4)" href="webapp/editor/"><b data-h="install_cardb6">Web editor</b><span data-h="install_cards6">Edit sounds and sequences from the computer.</span></a>
-      <a class="card" style="--c:var(--p1)" href="plugin/"><b data-h="install_cardb8">Plugin</b><span data-h="install_cards8">Cosmati: Tessera in your DAW: CLAP, VST3 and AU. Public beta.</span></a>
-      <a class="card" style="--c:var(--p2)" href="https://github.com/Rastapopolix/tessera/blob/HEAD/docs/cheatsheet/tessera-cheatsheet.pdf"><b data-h="install_cardb5">Cheatsheet</b><span data-h="install_cards5">The buttons and combinations on one printable page.</span></a>
-      <a class="card" style="--c:var(--p3)" href="https://github.com/Rastapopolix/tessera"><b data-h="install_cardb7">Source</b><span data-h="install_cards7">GPL-3.0, on GitHub, with the changes in every release.</span></a>
+      <a class="card" style="--c:var(--p4)" href="midi/"><b data-h="install_cardb9">Tessera MIDI manual</b><span data-h="install_cards9">What it adds: the USB host, the MIDI effects, crow and the Map.</span></a>
+      <a class="card" style="--c:var(--p1)" href="webapp/editor/"><b data-h="install_cardb6">Web editor</b><span data-h="install_cards6">Edit sounds and sequences from the computer.</span></a>
+      <a class="card" style="--c:var(--p2)" href="webapp/editor-midi/"><b data-h="install_cardb10">Tessera MIDI editor</b><span data-h="install_cards10">Tessera MIDI's eight tracks from the computer, and composing on the Map.</span></a>
+      <a class="card" style="--c:var(--p3)" href="plugin/"><b data-h="install_cardb8">Plugin</b><span data-h="install_cards8">Cosmati: Tessera in your DAW: CLAP, VST3 and AU. Public beta.</span></a>
+      <a class="card" style="--c:var(--p4)" href="https://github.com/Rastapopolix/tessera/blob/HEAD/docs/cheatsheet/tessera-cheatsheet.pdf"><b data-h="install_cardb5">Cheatsheet</b><span data-h="install_cards5">The buttons and combinations on one printable page.</span></a>
+      <a class="card" style="--c:var(--p1)" href="https://github.com/Rastapopolix/tessera"><b data-h="install_cardb7">Source</b><span data-h="install_cards7">GPL-3.0, on GitHub, with the changes in every release.</span></a>
     </div>
     <details class="more-ways">
       <summary data-h="install_more">Other ways to install, and the way back</summary>
       <div class="dl"><b data-h="install_cardb3">Download .fwsc</b><span data-h="install_cards3"><a href="firmware/@FWSC@">Tessera Synth</a> ·
         <a href="firmware/@FWSC1@">single core</a> ·
+        <a href="firmware/tessera-midi.fwsc">Tessera MIDI</a> ·
+        <a href="firmware/tessera-midi-1core.fwsc">single core</a> ·
         <a href="https://github.com/Rastapopolix/tessera/releases">all releases</a>. From a terminal:
         <code>python3 tools/fm1_install.py @FWSC@</code> (<a href="https://github.com/Rastapopolix/tessera/blob/HEAD/tools/fm1_install.py">fm1_install.py</a>, needs mido and python-rtmidi).</span></div>
       <div data-h="install_note1" class="note"><b>Back to the stock firmware.</b> Open the installer and choose <i>Return to official V15</i>, or
@@ -590,12 +643,6 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
  * and the same links and release marks as the English */
 window.HOME_TEXT = {
   es: {
-    new37_kicker: "Nuevo en 3.7",
-    new37_h2: "Tócalo, y llévalo a tu DAW",
-    new37_p1: "Capture-to-loop: toca una frase en las teclas y TURING, EUCLID, MARKOV o MORPH la continúan (con REC pulsado se imprime en STEP). Dos efectos nuevos, DRIVE y SYNC ECHO, un eco en valores de nota al tempo. Acordes por cuartas y quintas (2NDS, 4THS, 5THS), acordes que se mueven en los golpes que elijas, y puntos de pista que parpadean cuando al FM-1 se le acaba el tiempo.",
-    new37_p2: "Tessera ahora también es un plugin, llamado Cosmati: CLAP, VST3 y Audio Unit, más una app independiente, en beta pública. El mismo firmware, con ocho pistas, una ventana EXPANDED más ancha y el transporte de tu DAW. <a href=\"plugin/\">Descárgalo</a> (en inglés).",
-    new37_p3: "<a href=\"manual/\">El manual</a> tiene ahora 80 vídeos guía cortos, cada uno junto a la parte que muestra (en inglés).",
-    new37_p4: "Un proyecto que usa SOURCE KEYS no se abre en 3.6.2 ni anteriores. Todo lo nuevo: <a href=\"https://github.com/Rastapopolix/tessera/releases\">las notas de la versión</a>.",
     nav_demo: "Demo",
     nav_generators: "Generadores",
     nav_inks: "Tintas",
@@ -606,19 +653,11 @@ window.HOME_TEXT = {
     hero_cta2: "Pruébalo en el navegador",
     hero_cta3: "Editor web",
     hero_cta4: "Manual (inglés)",
-    new_kicker: "Nuevo en 3.5",
-    new_h2: "Parchéalo y míralo",
-    new_p1: "Patcheo al estilo modular en el FM-1: mezcla mods en dos buses, sincroniza un generador con un LFO, abre y cierra una pista entera, frena todo el patch con MOD DEPTH y mira moverse cada cable en MOD SCOPE. Los proyectos que usan estas funciones no se abren en 3.4.1.",
-    new_cap0: "Dos LFO mezclados en BUS A, vistos en MOD SCOPE.",
-    new_cap1: "Cables nuevos: EOC como reloj, un GATE que escala un mod, un bus hacia PLAY.",
-    new_cap2: "Cada bus mezcla por SUM, MAX, MIN o DIFF, con lag.",
-    new_cap3: "Los patrones de pasos tocan FWD, BACK, PEND, FOLD, RAND o DRUNK.",
-    new_cap4: "Acordes tocados como los toca una mano.",
     new_light_h3: "GROUND LIGHT",
     new_light_p: "Toda la pantalla sobre papel cálido: MENU &gt; GROUND &gt; LIGHT. Cada tinta se oscurece para leerse bien, y el paisaje se vuelve de día.",
     demo_kicker: "Escúchalo",
-    demo_h2: "Cuatro minutos de Tessera 3.5",
-    demo_p1: "Patrones de pasos que corren hacia atrás y se pliegan, acordes rasgueados, mods mezclados en los buses MIX y vistos en el osciloscopio de mods, el fondo claro y el paisaje, en tres piezas hechas para la 3.5. Cada sonido y cada pantalla son del propio firmware.",
+    demo_h2: "Por sí solo, y manejando tu equipo",
+    demo_p1: "Un vídeo para cada versión. Todas las pantallas de ambos las dibuja el firmware, y todos los sonidos del primero son del propio FM-1.",
     demo_dl: "Descargar el vídeo de demostración (MP4, 8 MB)",
     why_kicker: "Qué es",
     why_h2: "Componer a través de sistemas",
@@ -642,8 +681,8 @@ window.HOME_TEXT = {
     inside_tilep3: "Desvía golpes al sonido de otra pista, combina pistas con AND, OR y XOR, sigue la altura de otra pista, toca solo en ciertos compases.",
     inside_tileh34: "Armonía",
     inside_tilep4: "Una tonalidad para todas las pistas con Key link. Una pista Chord toca una progresión, o la tuya tocada en las teclas, y QNT CHRD hace que todas las demás pistas la sigan.",
-    inside_tileh35: "Dieciséis cables",
-    inside_tilep5: "Cualquier fuente a cualquier destino en cualquier pista, generadores incluidos. Nuevo en 3.5: buses MIX, EOC, CLOCK y PLAY para patchear al estilo modular, MOD DEPTH como un único freno para todo el patch, y MOD SCOPE para ver moverse un cable.",
+    inside_tileh35: "Cables y mods",
+    inside_tilep5: "Cualquier fuente a cualquier destino en cualquier pista, generadores incluidos: 16 en Tessera Synth, 32 en Tessera MIDI. Buses MIX, EOC, CLOCK y PLAY para patchear al estilo modular, MOD DEPTH como un único freno para todo el patch, y MOD SCOPE para ver moverse un cable.",
     inside_tileh36: "Grabar e imprimir",
     inside_tilep6: "Toca un patrón capa a capa, y REC sigue sobregrabando hasta que paras. Mantén REC y lo que un generador acaba de tocar se convierte en pasos normales, listos para editar.",
     inside_tileh37: "Sonidos",
@@ -662,11 +701,11 @@ window.HOME_TEXT = {
     generators_cap11: "Las estrellas suenan al cruzar la mira de la nave. Basado en el script de norns Constellation.",
     inks_kicker: "Tintas",
     inks_h2: "Tu pantalla, tu color",
-    inks_p1: "Una tipografía de píxeles, una tinta sobre negro. Elige una de nueve tintas en MENU &gt; COLOR según la carcasa de tu FM-1 o tu ánimo, o MOSAIC, SUNSET, OCEAN o NEON, que dan a cada una de las cuatro pistas su propio color para distinguirlas de un vistazo, hasta en las listas de mods. El knob que giras puede mostrarse en grande al pie de la pantalla: MENU &gt; LARGE VALUE lo oculta en las páginas que tienen su propia imagen (AUTO), o lo muestra en todas partes, o en ninguna.",
+    inks_p1: "Una tipografía de píxeles, una tinta sobre negro. Elige una de nueve tintas en MENU &gt; COLOR según la carcasa de tu FM-1 o tu ánimo, o MOSAIC, SUNSET, OCEAN o NEON, que dan a las pistas colores propios para distinguirlas de un vistazo, hasta en las listas de mods. El knob que giras puede mostrarse en grande al pie de la pantalla: MENU &gt; LARGE VALUE lo oculta en las páginas que tienen su propia imagen (AUTO), o lo muestra en todas partes, o en ninguna.",
     inks_cap1: "la predeterminada",
     recipes_kicker: "Recetas",
     recipes_h2: "Por dónde empezar",
-    recipes_p1: "Patches paso a paso que solo usan lo que hay en el aparato. Todas, y los consejos, están en <a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md\">RECIPES.md</a> (en inglés).",
+    recipes_p1: "Patches paso a paso: con los sonidos del propio FM-1 en Tessera Synth, o con tu equipo y un modular en Tessera MIDI. Todas, y los consejos, están en <a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md\">RECIPES.md</a> (en inglés).",
     recipes_r0: "¿Nuevo en el patching? Empieza aquí<small>Fuentes, cables, gates y relojes en palabras sencillas</small>",
     recipes_r1: "Un primer patch generativo en un minuto<small>Turing en las campanas, Atlas en la 808</small>",
     recipes_r2: "Un drone que respira<small>Chord DRONE, TIDE en el filtro</small>",
@@ -682,16 +721,16 @@ window.HOME_TEXT = {
     install_steph31: "Conecta",
     install_stepp1: "Conecta el FM-1 directamente al ordenador por USB y abre el instalador en Chrome o Edge.",
     install_steph32: "Flashea",
-    install_stepp2: "Empieza con Tessera Synth. Si tu FM-1 se bloquea con él, usa la versión de un solo núcleo de la misma release. ¿Usas el FM-1 solo para controlar otros equipos? Elige Tessera MIDI.",
+    install_stepp2: "Elige Tessera Synth para los sonidos del propio FM-1, o Tessera MIDI para manejar tus otros equipos; puedes ir y volver. Si tu FM-1 se bloquea, usa la versión de un solo núcleo de la misma release.",
     install_steph33: "Toca",
-    install_stepp3: "Pulsa SEQ, elige un MODE, pulsa PLAY. Edita los sonidos desde el ordenador con el <a href=\"webapp/editor/\">editor web</a>.",
+    install_stepp3: "Pulsa SEQ, elige un MODE, pulsa PLAY. En Tessera MIDI, da antes un canal a cada pista, en MIDI SETUP. Edita desde el ordenador con el <a href=\"webapp/editor/\">editor web</a> (Tessera MIDI tiene <a href=\"webapp/editor-midi/\">el suyo</a>).",
     install_p2: "No desconectes el FM-1 mientras escribe. Tessera es experimental en todos los sentidos de la palabra: úsalo bajo tu propia responsabilidad.",
     install_cardb1: "Instalar @VERSION@",
-    install_cards1: "El instalador web, en Chrome o Edge.",
+    install_cards1: "Tessera Synth @VERSION@ y Tessera MIDI @MIDI@, desde el instalador web en Chrome o Edge.",
     install_cardb2: "Pruébalo en el navegador",
     install_cards2: "El mismo firmware en un FM-1 en pantalla, con sonido.",
     install_cardb3: "Descargar .fwsc",
-    install_cards3: "<a href=\"firmware/@FWSC@\">Tessera Synth</a> · <a href=\"firmware/@FWSC1@\">un solo núcleo</a> · <a href=\"https://github.com/Rastapopolix/tessera/releases\">todas las releases</a>. Desde un terminal: <code>python3 tools/fm1_install.py @FWSC@</code> (<a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/tools/fm1_install.py\">fm1_install.py</a>, necesita mido y python-rtmidi).",
+    install_cards3: "<a href=\"firmware/@FWSC@\">Tessera Synth</a> · <a href=\"firmware/@FWSC1@\">un solo núcleo</a> · <a href=\"firmware/tessera-midi.fwsc\">Tessera MIDI</a> · <a href=\"firmware/tessera-midi-1core.fwsc\">un solo núcleo</a> · <a href=\"https://github.com/Rastapopolix/tessera/releases\">todas las releases</a>. Desde un terminal: <code>python3 tools/fm1_install.py @FWSC@</code> (<a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/tools/fm1_install.py\">fm1_install.py</a>, necesita mido y python-rtmidi).",
     install_cardb4: "Manual",
     install_cards4: "Cada página, knob y modo (en inglés).",
     install_cardb8: "Plugin",
@@ -756,14 +795,50 @@ window.HOME_TEXT = {
     map_p1: "Tessera MIDI tiene su primera versión estable y una nueva forma de componer: conecta el FM-1 y la pestaña Map del editor web dibuja la pieza entera, con sus secciones, su energía y cada pista que entra y sale.",
     map_p2: "Decide qué pistas suenan en cada sección, cambia la forma y la duración, dibuja la curva de energía. El FM-1 recibe cada cambio al momento y el mapa se redibuja, con Deshacer, y Aplicar o Descartar al terminar. <a href=\"midi/#compose-on-the-map-in-the-web-editor\">Cómo funciona (en inglés)</a> · <a href=\"webapp/editor-midi/\">Abrir el editor</a>",
     install_p3: "¿Vas a instalar Cosmati? Es un plugin, no un firmware: <a href=\"plugin/#download\">descárgalo aquí</a>.",
+    demo_cap_s: "Cuatro minutos sobre tres piezas hechas para 3.5: patrones de pasos que van hacia atrás y se pliegan, acordes rasgueados, mods mezclados en los buses MIX y vistos en el mod scope.",
+    demo_cap_m: "Un recorrido de siete minutos, con subtítulos: ocho pistas, generadores y acordes nuevos, efectos MIDI, crow con Just Friends y W/, la forma larga y el Map.",
+    latest_kicker: "Lo último",
+    latest_h2: "Novedades",
+    latest_midi: "<b>Tessera MIDI @MIDI@</b>La primera versión estable: el Map, ocho pistas para tu equipo, un host USB para hasta cuatro aparatos, y crow con Just Friends y W/. <a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/docs/RELEASE_MIDI_@MIDI@.md\">Notas de la versión</a>",
+    latest_synth: "<b>Tessera Synth @VERSION@</b>La versión estándar recibe su nombre, con menos clics cuando se acaban las voces y un subgrave de ORACLE más tranquilo. Nuevo desde 3.7: capture-to-loop en las teclas, DRIVE y SYNC ECHO, y acordes por cuartas y quintas. <a href=\"https://github.com/Rastapopolix/tessera/releases\">Notas de la versión</a>",
+    latest_cosmati: "<b>Cosmati</b>Tessera como plugin (CLAP, VST3 y Audio Unit) y como app independiente, con ocho pistas y el transporte de tu DAW. En beta pública. <a href=\"plugin/\">Descárgalo</a>",
+    latest_manual: "<b>Los manuales</b>80 vídeos guía cortos, cada uno junto a la parte que muestra, en <a href=\"manual/\">el manual de Tessera Synth</a>; Tessera MIDI tiene <a href=\"midi/\">el suyo</a> (en inglés).",
+    rig_kicker: "Tessera MIDI",
+    rig_h2: "El centro de tu equipo",
+    rig_p1: "Conecta un hub USB alimentado al FM-1 y toca hasta cuatro aparatos: cajas de ritmos, sintes, un módulo MIDI a CV, y crow, que convierte pistas en tono, gates y envolventes para un modular y toca Just Friends y W/ por su bus ii. Cada pista va a su propio aparato y canal, con el reloj, START y STOP.",
+    rig_p2: "Las pantallas de abajo son de un solo proyecto: un set de dub techno para un Octatrack, un Analog Rytm, un Digitone, un Monomachine y un modular.",
+    rig_cap1: "Las ocho pistas, una fila cada una: qué la toca, su canal y su patrón.",
+    rig_cap2: "La parte de la caja de ritmos, sacada de un mapa de grooves.",
+    rig_cap3: "Acordes a Just Friends por el bus ii de crow, punteados.",
+    rig_cap4: "El canal de cada pista en una sola página.",
+    rig_more: "<a href=\"midi/#first-steps\">Primeros pasos con Tessera MIDI</a>: conectar tu equipo, los canales y el reloj.",
+    inside_synth_h3: "Lo que añade Tessera Synth",
+    inside_midi_h3: "Lo que añade Tessera MIDI",
+    inside_m_h1: "Ocho pistas, sin límite de voces",
+    inside_m_p1: "Acordes de hasta seis notas en cualquier pista, nombres de pista, y la pantalla ALL de HOME con las ocho pistas a la vez.",
+    inside_m_h2: "Efectos MIDI y enrutado",
+    inside_m_p2: "ECHO, STRUM, HUMAN, rangos de velocidad y de tono, una nota doblada y NUDGE en cada pista; divisiones, capas, las voces de un sinte polifónico repartidas por canales, y Program Changes por sección.",
+    inside_m_h3: "Tus aparatos",
+    inside_m_p3: "Hasta cuatro aparatos USB en un hub alimentado, cada uno en su pista y su canal; carriles de batería con sus propias notas y canales, y plantillas de aparato que nombran los pads y controles de una caja de ritmos.",
+    inside_m_h4: "crow, Just Friends y W/",
+    inside_m_p4: "Tono, gates, envolventes, LFOs y relojes en las cuatro salidas de crow, CV de entrada como notas o mods, y Just Friends y W/ tocados por el bus ii, con acordes y todo.",
+    inside_m_h5: "Escenas, grooves y el Map",
+    inside_m_p5: "Un crossfader entre ocho escenas, grooves como DILLA y SKANK, herramientas de género para subidas y drops, y la pieza entera dibujada en un mapa antes de tocarla.",
+    inside_m_h6: "Dos generadores más",
+    inside_m_p6: "CELLS, una fila de células que crece una generación nueva en cada vuelta, y GROW, una planta que se reescribe en frases más largas y ramificadas.",
+    recipes_m0: "Una voz modular desde una pista<small>PITCH y ENV de crow a un oscilador y un VCA</small>",
+    recipes_m1: "Just Friends como sinte de acordes de seis voces<small>CHORD en CROW II, NOTES HELD</small>",
+    recipes_m2: "Just Friends como batería<small>ATLAS en JF KIT</small>",
+    recipes_m3: "Marbles toca Tessera<small>CV de entrada como notas, en tono</small>",
+    recipes_m4: "Resets que siguen la forma<small>RESET de crow en cada sección</small>",
+    recipes_m5: "Una pieza de diez minutos desde el ordenador<small>El Map del editor web</small>",
+    install_cardb0: "Instalar",
+    install_cardb9: "Manual de Tessera MIDI",
+    install_cards9: "Lo que añade: el host USB, los efectos MIDI, crow y el Map.",
+    install_cardb10: "Editor de Tessera MIDI",
+    install_cards10: "Las ocho pistas de Tessera MIDI desde el ordenador, y componer en el Map.",
   },
   it: {
-    new37_kicker: "Novità della 3.7",
-    new37_h2: "Suonalo, e portalo nella tua DAW",
-    new37_p1: "Capture-to-loop: suona una frase sui tasti e TURING, EUCLID, MARKOV o MORPH la proseguono (con REC tenuto la si stampa in STEP). Due nuovi effetti, DRIVE e SYNC ECHO, un eco su valori di nota al tempo. Accordi per quarte e per quinte (2NDS, 4THS, 5THS), accordi che si muovono sui colpi che scegli, e punti delle tracce che lampeggiano quando l'FM-1 resta senza tempo.",
-    new37_p2: "Tessera ora è anche un plugin, chiamato Cosmati: CLAP, VST3 e Audio Unit, più un'app autonoma, in beta pubblica. Lo stesso firmware, con otto tracce, una finestra EXPANDED più larga e il trasporto della tua DAW. <a href=\"plugin/\">Scaricalo</a> (in inglese).",
-    new37_p3: "<a href=\"manual/\">Il manuale</a> ha ora 80 brevi video guida, ognuno accanto alla parte che mostra (in inglese).",
-    new37_p4: "Un progetto che usa SOURCE KEYS non si apre sulla 3.6.2 o precedenti. Tutte le novità: <a href=\"https://github.com/Rastapopolix/tessera/releases\">le note di rilascio</a>.",
     nav_demo: "Demo",
     nav_generators: "Generatori",
     nav_inks: "Inchiostri",
@@ -774,19 +849,11 @@ window.HOME_TEXT = {
     hero_cta2: "Provalo nel browser",
     hero_cta3: "Editor web",
     hero_cta4: "Manuale (inglese)",
-    new_kicker: "Novità della 3.5",
-    new_h2: "Collegalo, poi guardalo",
-    new_p1: "Patch in stile modulare sull'FM-1: mescola le mod su due bus, fai avanzare un generatore al ritmo di un LFO, apri e chiudi un'intera traccia, frena tutta la patch con MOD DEPTH e guarda ogni cavo muoversi in MOD SCOPE. I progetti che le usano non si aprono sulla 3.4.1.",
-    new_cap0: "Due LFO mescolati su BUS A, visti in MOD SCOPE.",
-    new_cap1: "Nuovi cavi: EOC come clock, un GATE che scala una mod, un bus verso PLAY.",
-    new_cap2: "Ogni bus mescola con SUM, MAX, MIN o DIFF, con un lag.",
-    new_cap3: "I pattern a passi suonano FWD, BACK, PEND, FOLD, RAND o DRUNK.",
-    new_cap4: "Accordi suonati come li suona una mano.",
     new_light_h3: "GROUND LIGHT",
     new_light_p: "Tutto lo schermo su carta calda: MENU &gt; GROUND &gt; LIGHT. Ogni inchiostro è scurito per leggersi bene, e il paesaggio diventa giorno.",
     demo_kicker: "Ascoltalo",
-    demo_h2: "Quattro minuti di Tessera 3.5",
-    demo_p1: "Pattern di passi che scorrono all'indietro e si ripiegano, accordi arpeggiati, mod mixate sui bus MIX e osservate sull'oscilloscopio delle mod, lo sfondo chiaro e il paesaggio, in tre brani fatti per la 3.5. Ogni suono e ogni schermata sono del firmware stesso.",
+    demo_h2: "Da solo, e alla guida della tua strumentazione",
+    demo_p1: "Un video per ciascuna versione. Ogni schermata di entrambi è disegnata dal firmware, e ogni suono del primo è dell'FM-1 stesso.",
     demo_dl: "Scarica il video dimostrativo (MP4, 8 MB)",
     why_kicker: "Che cos'è",
     why_h2: "Comporre attraverso i sistemi",
@@ -810,8 +877,8 @@ window.HOME_TEXT = {
     inside_tilep3: "Devia i colpi sul suono di un'altra traccia, combina tracce con AND, OR e XOR, segui l'altezza di un'altra traccia, suona solo in certe battute.",
     inside_tileh34: "Armonia",
     inside_tilep4: "Una tonalità per tutte le tracce con Key link. Una traccia Chord suona una progressione, o la tua suonata sui tasti, e QNT CHRD fa sì che tutte le altre tracce la seguano.",
-    inside_tileh35: "Sedici cavi",
-    inside_tilep5: "Qualsiasi sorgente verso qualsiasi destinazione su qualsiasi traccia, generatori compresi. Novità della 3.5: bus MIX, EOC, CLOCK e PLAY per patch in stile modulare, MOD DEPTH come unico freno per tutta la patch, e MOD SCOPE per vedere muoversi un cavo.",
+    inside_tileh35: "Cavi e mod",
+    inside_tilep5: "Qualsiasi sorgente verso qualsiasi destinazione su qualsiasi traccia, generatori compresi: 16 su Tessera Synth, 32 su Tessera MIDI. Bus MIX, EOC, CLOCK e PLAY per patch in stile modulare, MOD DEPTH come unico freno per tutta la patch, e MOD SCOPE per vedere muoversi un cavo.",
     inside_tileh36: "Registra e stampa",
     inside_tilep6: "Suona un pattern strato per strato, e REC continua a sovraincidere finché non ti fermi. Tieni premuto REC e ciò che un generatore ha appena suonato diventa passi normali, pronti da modificare.",
     inside_tileh37: "Suoni",
@@ -830,11 +897,11 @@ window.HOME_TEXT = {
     generators_cap11: "Le stelle suonano quando attraversano il mirino della nave. Dallo script norns Constellation.",
     inks_kicker: "Inchiostri",
     inks_h2: "Il tuo schermo, il tuo colore",
-    inks_p1: "Un carattere a pixel, un inchiostro sul nero. Scegli uno dei nove inchiostri in MENU &gt; COLOR per abbinarlo alla scocca del tuo FM-1 o al tuo umore, oppure MOSAIC, SUNSET, OCEAN o NEON, che danno a ciascuna delle quattro tracce il suo colore per distinguerle a colpo d'occhio, fino alle liste delle mod. La manopola che giri può comparire in grande in fondo allo schermo: MENU &gt; LARGE VALUE la nasconde nelle pagine che hanno un'immagine propria (AUTO), oppure la mostra ovunque, o da nessuna parte.",
+    inks_p1: "Un carattere a pixel, un inchiostro sul nero. Scegli uno dei nove inchiostri in MENU &gt; COLOR per abbinarlo alla scocca del tuo FM-1 o al tuo umore, oppure MOSAIC, SUNSET, OCEAN o NEON, che danno alle tracce colori propri per distinguerle a colpo d'occhio, fino alle liste delle mod. La manopola che giri può comparire in grande in fondo allo schermo: MENU &gt; LARGE VALUE la nasconde nelle pagine che hanno un'immagine propria (AUTO), oppure la mostra ovunque, o da nessuna parte.",
     inks_cap1: "quello predefinito",
     recipes_kicker: "Ricette",
     recipes_h2: "Da dove cominciare",
-    recipes_p1: "Patch passo per passo che usano solo ciò che c'è sullo strumento. Tutte, insieme ai consigli, sono in <a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md\">RECIPES.md</a> (in inglese).",
+    recipes_p1: "Patch passo per passo: con i suoni dell'FM-1 stesso su Tessera Synth, o con la tua strumentazione e un modulare su Tessera MIDI. Tutte, insieme ai consigli, sono in <a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md\">RECIPES.md</a> (in inglese).",
     recipes_r0: "Nuovo al patching? Inizia qui<small>Sorgenti, cavi, gate e clock in parole semplici</small>",
     recipes_r1: "Una prima patch generativa in un minuto<small>Turing sulle campane, Atlas sulla 808</small>",
     recipes_r2: "Un drone che respira<small>Chord DRONE, TIDE sul filtro</small>",
@@ -850,16 +917,16 @@ window.HOME_TEXT = {
     install_steph31: "Collega",
     install_stepp1: "Collega l'FM-1 direttamente al computer via USB e apri l'installer in Chrome o Edge.",
     install_steph32: "Flasha",
-    install_stepp2: "Comincia con Tessera Synth. Se il tuo FM-1 si blocca, usa la build single-core della stessa release. Usi l'FM-1 solo per pilotare altra strumentazione? Scegli Tessera MIDI.",
+    install_stepp2: "Scegli Tessera Synth per i suoni dell'FM-1 stesso, o Tessera MIDI per pilotare l'altra strumentazione; puoi passare dall'uno all'altro. Se il tuo FM-1 si blocca, usa la build single-core della stessa release.",
     install_steph33: "Suona",
-    install_stepp3: "Premi SEQ, scegli un MODE, premi PLAY. Modifica i suoni dal computer con l'<a href=\"webapp/editor/\">editor web</a>.",
+    install_stepp3: "Premi SEQ, scegli un MODE, premi PLAY. Su Tessera MIDI, prima dai un canale a ogni traccia, in MIDI SETUP. Modifica dal computer con l'<a href=\"webapp/editor/\">editor web</a> (Tessera MIDI ha <a href=\"webapp/editor-midi/\">il suo</a>).",
     install_p2: "Non scollegare l'FM-1 mentre sta scrivendo. Tessera è sperimentale in ogni senso della parola: usalo a tuo rischio.",
     install_cardb1: "Installa @VERSION@",
-    install_cards1: "L'installer web, in Chrome o Edge.",
+    install_cards1: "Tessera Synth @VERSION@ e Tessera MIDI @MIDI@, dall'installer web in Chrome o Edge.",
     install_cardb2: "Provalo nel browser",
     install_cards2: "Lo stesso firmware su un FM-1 sullo schermo, con il suono.",
     install_cardb3: "Scarica .fwsc",
-    install_cards3: "<a href=\"firmware/@FWSC@\">Tessera Synth</a> · <a href=\"firmware/@FWSC1@\">single core</a> · <a href=\"https://github.com/Rastapopolix/tessera/releases\">tutte le release</a>. Da un terminale: <code>python3 tools/fm1_install.py @FWSC@</code> (<a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/tools/fm1_install.py\">fm1_install.py</a>, richiede mido e python-rtmidi).",
+    install_cards3: "<a href=\"firmware/@FWSC@\">Tessera Synth</a> · <a href=\"firmware/@FWSC1@\">single core</a> · <a href=\"firmware/tessera-midi.fwsc\">Tessera MIDI</a> · <a href=\"firmware/tessera-midi-1core.fwsc\">single core</a> · <a href=\"https://github.com/Rastapopolix/tessera/releases\">tutte le release</a>. Da un terminale: <code>python3 tools/fm1_install.py @FWSC@</code> (<a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/tools/fm1_install.py\">fm1_install.py</a>, richiede mido e python-rtmidi).",
     install_cardb4: "Manuale",
     install_cards4: "Ogni pagina, manopola e modalità (in inglese).",
     install_cardb8: "Plugin",
@@ -924,14 +991,50 @@ window.HOME_TEXT = {
     map_p1: "Tessera MIDI ha la sua prima versione stabile e un nuovo modo di comporre: collega l'FM-1 e la scheda Map dell'editor web disegna tutto il brano, con le sezioni, l'energia e ogni traccia che entra ed esce.",
     map_p2: "Scegli quali tracce suonano in ogni sezione, cambia la forma e la durata, disegna la curva dell'energia. L'FM-1 riceve subito ogni modifica e la mappa si ridisegna, con Annulla, e Applica o Scarta alla fine. <a href=\"midi/#compose-on-the-map-in-the-web-editor\">Come funziona (in inglese)</a> · <a href=\"webapp/editor-midi/\">Apri l'editor</a>",
     install_p3: "Vuoi installare Cosmati? È un plugin, non un firmware: <a href=\"plugin/#download\">scaricalo qui</a>.",
+    demo_cap_s: "Quattro minuti su tre brani fatti per la 3.5: pattern di step che vanno all'indietro e si ripiegano, accordi strimpellati, mod mixate sui bus MIX e osservate sul mod scope.",
+    demo_cap_m: "Un giro di sette minuti, con sottotitoli: otto tracce, nuovi generatori e accordi, effetti MIDI, crow con Just Friends e W/, la forma lunga e la Map.",
+    latest_kicker: "Ultime novità",
+    latest_h2: "Cosa c'è di nuovo",
+    latest_midi: "<b>Tessera MIDI @MIDI@</b>La prima versione stabile: la Map, otto tracce per la tua strumentazione, un host USB per fino a quattro dispositivi, e crow con Just Friends e W/. <a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/docs/RELEASE_MIDI_@MIDI@.md\">Note di rilascio</a>",
+    latest_synth: "<b>Tessera Synth @VERSION@</b>La versione standard prende il suo nome, con meno click quando le voci finiscono e un sub basso di ORACLE più calmo. Novità dalla 3.7: capture-to-loop sui tasti, DRIVE e SYNC ECHO, e accordi per quarte e quinte. <a href=\"https://github.com/Rastapopolix/tessera/releases\">Note di rilascio</a>",
+    latest_cosmati: "<b>Cosmati</b>Tessera come plugin (CLAP, VST3 e Audio Unit) e come app autonoma, con otto tracce e il transport della tua DAW. In beta pubblica. <a href=\"plugin/\">Scaricalo</a>",
+    latest_manual: "<b>I manuali</b>80 brevi video guida, ognuno accanto alla parte che mostra, nel <a href=\"manual/\">manuale di Tessera Synth</a>; Tessera MIDI ha <a href=\"midi/\">il suo</a> (in inglese).",
+    rig_kicker: "Tessera MIDI",
+    rig_h2: "Il centro del tuo setup",
+    rig_p1: "Collega un hub USB alimentato all'FM-1 e suona fino a quattro dispositivi: drum machine, synth, un modulo MIDI-CV, e crow, che trasforma le tracce in pitch, gate e inviluppi per un modulare e suona Just Friends e W/ sul suo bus ii. Ogni traccia va al proprio dispositivo e canale, con il clock, START e STOP.",
+    rig_p2: "Le schermate qui sotto vengono da un solo progetto: un set dub techno per un Octatrack, un Analog Rytm, un Digitone, un Monomachine e un modulare.",
+    rig_cap1: "Tutte le otto tracce, una riga ciascuna: cosa la suona, il suo canale e il suo pattern.",
+    rig_cap2: "La parte della drum machine, presa da una mappa di groove.",
+    rig_cap3: "Accordi a Just Friends sul bus ii di crow, pizzicati.",
+    rig_cap4: "Il canale di ogni traccia in una sola pagina.",
+    rig_more: "<a href=\"midi/#first-steps\">Primi passi con Tessera MIDI</a>: collegare la strumentazione, i canali e il clock.",
+    inside_synth_h3: "Cosa aggiunge Tessera Synth",
+    inside_midi_h3: "Cosa aggiunge Tessera MIDI",
+    inside_m_h1: "Otto tracce, nessun limite di voci",
+    inside_m_p1: "Accordi fino a sei note su qualsiasi traccia, nomi delle tracce, e la schermata ALL di HOME con tutte le otto tracce insieme.",
+    inside_m_h2: "Effetti MIDI e routing",
+    inside_m_p2: "ECHO, STRUM, HUMAN, intervalli di velocity e di pitch, una nota raddoppiata e NUDGE su ogni traccia; split, layer, le voci di un synth polifonico distribuite sui canali, e Program Change per sezione.",
+    inside_m_h3: "I tuoi dispositivi",
+    inside_m_p3: "Fino a quattro dispositivi USB su un hub alimentato, ognuno sulla sua traccia e il suo canale; corsie di batteria con note e canali propri, e template di dispositivo che danno i nomi a pad e controlli di una drum machine.",
+    inside_m_h4: "crow, Just Friends e W/",
+    inside_m_p4: "Pitch, gate, inviluppi, LFO e clock sulle quattro uscite di crow, CV in ingresso come note o mod, e Just Friends e W/ suonati sul bus ii, accordi compresi.",
+    inside_m_h5: "Scene, groove e la Map",
+    inside_m_p5: "Un crossfader fra otto scene, groove come DILLA e SKANK, strumenti di genere per build e drop, e il brano intero disegnato su una mappa prima di suonarlo.",
+    inside_m_h6: "Due generatori in più",
+    inside_m_p6: "CELLS, una fila di cellule che cresce una nuova generazione a ogni giro, e GROW, una pianta che si riscrive in frasi più lunghe e ramificate.",
+    recipes_m0: "Una voce modulare da una traccia<small>PITCH ed ENV di crow in un oscillatore e un VCA</small>",
+    recipes_m1: "Just Friends come synth di accordi a sei voci<small>CHORD su CROW II, NOTES HELD</small>",
+    recipes_m2: "Just Friends come batteria<small>ATLAS su JF KIT</small>",
+    recipes_m3: "Marbles suona Tessera<small>CV in ingresso come note, in tonalità</small>",
+    recipes_m4: "Reset che seguono la forma<small>RESET di crow a ogni sezione</small>",
+    recipes_m5: "Un brano di dieci minuti dal computer<small>La Map dell'editor web</small>",
+    install_cardb0: "Installa",
+    install_cardb9: "Manuale di Tessera MIDI",
+    install_cards9: "Cosa aggiunge: l'host USB, gli effetti MIDI, crow e la Map.",
+    install_cardb10: "Editor di Tessera MIDI",
+    install_cards10: "Le otto tracce di Tessera MIDI dal computer, e comporre sulla Map.",
   },
   de: {
-    new37_kicker: "Neu in 3.7",
-    new37_h2: "Einspielen, und ab in deine DAW",
-    new37_p1: "Capture-to-loop: Spiel eine Phrase auf den Tasten, und TURING, EUCLID, MARKOV oder MORPH spielen sie weiter (mit gehaltenem REC wird sie in STEP gedruckt). Zwei neue Effekte, DRIVE und SYNC ECHO, ein Echo in Notenwerten im Tempo. Quarten- und Quintenakkorde (2NDS, 4THS, 5THS), Akkorde, die sich auf den Schlägen deiner Wahl bewegen, und Spurpunkte, die blinken, wenn dem FM-1 die Zeit ausgeht.",
-    new37_p2: "Tessera gibt es jetzt auch als Plugin, genannt Cosmati: CLAP, VST3 und Audio Unit, dazu eine eigenständige App, als öffentliche Beta. Dieselbe Firmware, mit acht Spuren, einem breiteren EXPANDED-Fenster und dem Transport deiner DAW. <a href=\"plugin/\">Herunterladen</a> (englisch).",
-    new37_p3: "<a href=\"manual/\">Das Handbuch</a> hat jetzt 80 kurze Anleitungsvideos, jedes neben dem Teil, den es zeigt (englisch).",
-    new37_p4: "Ein Projekt mit SOURCE KEYS lässt sich auf 3.6.2 und älter nicht öffnen. Alles Neue: <a href=\"https://github.com/Rastapopolix/tessera/releases\">die Release Notes</a>.",
     nav_demo: "Demo",
     nav_generators: "Generatoren",
     nav_inks: "Farben",
@@ -942,19 +1045,11 @@ window.HOME_TEXT = {
     hero_cta2: "Im Browser ausprobieren",
     hero_cta3: "Web-Editor",
     hero_cta4: "Handbuch (englisch)",
-    new_kicker: "Neu in 3.5",
-    new_h2: "Patchen, dann zusehen",
-    new_p1: "Patchen wie im Modularsystem, auf dem FM-1: Mods auf zwei Bussen mischen, einen Generator von einem LFO takten lassen, eine ganze Spur öffnen und schließen, den ganzen Patch mit MOD DEPTH bremsen und jedes Kabel in MOD SCOPE in Bewegung sehen. Projekte, die das nutzen, öffnen sich nicht auf 3.4.1.",
-    new_cap0: "Zwei LFOs auf BUS A gemischt, in MOD SCOPE zu sehen.",
-    new_cap1: "Neue Kabel: EOC als Takt, ein GATE, das einen Mod skaliert, ein Bus auf PLAY.",
-    new_cap2: "Jeder Bus mischt mit SUM, MAX, MIN oder DIFF, mit Lag.",
-    new_cap3: "Step-Patterns spielen FWD, BACK, PEND, FOLD, RAND oder DRUNK.",
-    new_cap4: "Akkorde, gespielt wie von Hand.",
     new_light_h3: "GROUND LIGHT",
     new_light_p: "Der ganze Bildschirm auf warmem Papier: MENU &gt; GROUND &gt; LIGHT. Jede Farbe wird abgedunkelt, damit sie gut lesbar ist, und die Landschaft wird zum Tag.",
     demo_kicker: "Hör rein",
-    demo_h2: "Vier Minuten Tessera 3.5",
-    demo_p1: "Step-Patterns, die rückwärts laufen und sich falten, geschlagene Akkorde, Mods, auf den MIX-Bussen gemischt und auf dem Mod-Scope beobachtet, der helle Grund und die Landschaft, in drei Stücken für 3.5. Jeder Klang und jeder Bildschirm darin stammt von der Firmware selbst.",
+    demo_h2: "Für sich allein, und als Steuerung deiner Geräte",
+    demo_p1: "Ein Video für jeden Build. Jeder Bildschirm in beiden ist von der Firmware gezeichnet, und jeder Klang im ersten stammt vom FM-1 selbst.",
     demo_dl: "Das Demo-Video herunterladen (MP4, 8 MB)",
     why_kicker: "Was es ist",
     why_h2: "Mit Systemen komponieren",
@@ -978,8 +1073,8 @@ window.HOME_TEXT = {
     inside_tilep3: "Leite Schläge auf den Klang einer anderen Spur um, verknüpfe Spuren mit AND, OR und XOR, folge der Tonhöhe einer anderen Spur, spiele nur in bestimmten Takten.",
     inside_tileh34: "Harmonie",
     inside_tilep4: "Eine Tonart für alle Spuren mit Key link. Eine Chord-Spur spielt eine Akkordfolge, oder deine eigene, auf den Tasten eingespielt, und QNT CHRD lässt jede andere Spur ihr folgen.",
-    inside_tileh35: "Sechzehn Kabel",
-    inside_tilep5: "Jede Quelle zu jedem Ziel auf jeder Spur, Generatoren eingeschlossen. Neu in 3.5: MIX-Busse, EOC, CLOCK und PLAY zum Patchen wie im Modularsystem, MOD DEPTH als eine Bremse für den ganzen Patch und MOD SCOPE, um ein Kabel in Bewegung zu sehen.",
+    inside_tileh35: "Kabel und Mods",
+    inside_tilep5: "Jede Quelle zu jedem Ziel auf jeder Spur, Generatoren eingeschlossen: 16 in Tessera Synth, 32 in Tessera MIDI. MIX-Busse, EOC, CLOCK und PLAY zum Patchen wie im Modularsystem, MOD DEPTH als eine Bremse für den ganzen Patch und MOD SCOPE, um ein Kabel in Bewegung zu sehen.",
     inside_tileh36: "Aufnehmen und drucken",
     inside_tilep6: "Spiel ein Pattern Schicht für Schicht ein, und REC nimmt weiter auf, bis du stoppst. Halte REC, und was ein Generator gerade gespielt hat, wird zu gewöhnlichen Steps, bereit zum Bearbeiten.",
     inside_tileh37: "Klänge",
@@ -998,11 +1093,11 @@ window.HOME_TEXT = {
     generators_cap11: "Sterne spielen, wenn sie das Fadenkreuz des Schiffs kreuzen. Nach dem norns-Skript Constellation.",
     inks_kicker: "Farben",
     inks_h2: "Dein Bildschirm, deine Farbe",
-    inks_p1: "Eine Pixelschrift, eine Farbe auf Schwarz. Wähle eine von neun Farben unter MENU &gt; COLOR, passend zum Gehäuse deines FM-1 oder zu deiner Stimmung, oder MOSAIC, SUNSET, OCEAN oder NEON, die jeder der vier Spuren eine eigene Farbe geben, damit du sie auf einen Blick unterscheidest, bis hinein in die Mod-Listen. Der Regler, den du drehst, kann groß am unteren Bildschirmrand erscheinen: MENU &gt; LARGE VALUE blendet ihn auf Seiten mit eigenem Bild aus (AUTO), zeigt ihn überall oder nirgends.",
+    inks_p1: "Eine Pixelschrift, eine Farbe auf Schwarz. Wähle eine von neun Farben unter MENU &gt; COLOR, passend zum Gehäuse deines FM-1 oder zu deiner Stimmung, oder MOSAIC, SUNSET, OCEAN oder NEON, die den Spuren eigene Farben geben, damit du sie auf einen Blick unterscheidest, bis hinein in die Mod-Listen. Der Regler, den du drehst, kann groß am unteren Bildschirmrand erscheinen: MENU &gt; LARGE VALUE blendet ihn auf Seiten mit eigenem Bild aus (AUTO), zeigt ihn überall oder nirgends.",
     inks_cap1: "die Voreinstellung",
     recipes_kicker: "Rezepte",
     recipes_h2: "Ein Anfang",
-    recipes_p1: "Schritt-für-Schritt-Patches, die nur das nutzen, was das Gerät hat. Alle, samt Tipps, stehen in <a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md\">RECIPES.md</a> (englisch).",
+    recipes_p1: "Schritt-für-Schritt-Patches: mit den Klängen des FM-1 selbst in Tessera Synth, oder mit deinen Geräten und einem Modularsystem in Tessera MIDI. Alle, samt Tipps, stehen in <a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md\">RECIPES.md</a> (englisch).",
     recipes_r0: "Neu beim Patchen? Hier anfangen<small>Quellen, Kabel, Gates und Clocks in einfachen Worten</small>",
     recipes_r1: "Ein erster generativer Patch in einer Minute<small>Turing auf den Glocken, Atlas auf der 808</small>",
     recipes_r2: "Ein Drone, der atmet<small>Chord DRONE, TIDE auf dem Filter</small>",
@@ -1018,16 +1113,16 @@ window.HOME_TEXT = {
     install_steph31: "Verbinden",
     install_stepp1: "Schließ das FM-1 per USB direkt an den Computer an und öffne den Installer in Chrome oder Edge.",
     install_steph32: "Flashen",
-    install_stepp2: "Beginne mit Tessera Synth. Stürzt dein FM-1 damit ab, nimm den Single-Core-Build aus demselben Release. Nutzt du das FM-1 nur, um andere Geräte anzusteuern? Wähle Tessera MIDI.",
+    install_stepp2: "Wähle Tessera Synth für die Klänge des FM-1 selbst, oder Tessera MIDI, um deine anderen Geräte zu steuern; du kannst hin- und herwechseln. Stürzt dein FM-1 ab, nimm den Single-Core-Build aus demselben Release.",
     install_steph33: "Spielen",
-    install_stepp3: "Tippe SEQ, wähle einen MODE, drücke PLAY. Bearbeite Klänge am Computer mit dem <a href=\"webapp/editor/\">Web-Editor</a>.",
+    install_stepp3: "Tippe SEQ, wähle einen MODE, drücke PLAY. In Tessera MIDI gib zuerst jeder Spur einen Kanal, unter MIDI SETUP. Bearbeite alles am Computer mit dem <a href=\"webapp/editor/\">Web-Editor</a> (Tessera MIDI hat <a href=\"webapp/editor-midi/\">einen eigenen</a>).",
     install_p2: "Zieh das FM-1 nicht ab, während es schreibt. Tessera ist in jedem Sinne des Wortes experimentell: Benutzung auf eigene Gefahr.",
     install_cardb1: "@VERSION@ installieren",
-    install_cards1: "Der Web-Installer, in Chrome oder Edge.",
+    install_cards1: "Tessera Synth @VERSION@ und Tessera MIDI @MIDI@, mit dem Web-Installer in Chrome oder Edge.",
     install_cardb2: "Im Browser ausprobieren",
     install_cards2: "Dieselbe Firmware auf einem FM-1 auf dem Bildschirm, mit Ton.",
     install_cardb3: ".fwsc herunterladen",
-    install_cards3: "<a href=\"firmware/@FWSC@\">Tessera Synth</a> · <a href=\"firmware/@FWSC1@\">Single-Core</a> · <a href=\"https://github.com/Rastapopolix/tessera/releases\">alle Releases</a>. Im Terminal: <code>python3 tools/fm1_install.py @FWSC@</code> (<a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/tools/fm1_install.py\">fm1_install.py</a>, braucht mido und python-rtmidi).",
+    install_cards3: "<a href=\"firmware/@FWSC@\">Tessera Synth</a> · <a href=\"firmware/@FWSC1@\">Single-Core</a> · <a href=\"firmware/tessera-midi.fwsc\">Tessera MIDI</a> · <a href=\"firmware/tessera-midi-1core.fwsc\">Single-Core</a> · <a href=\"https://github.com/Rastapopolix/tessera/releases\">alle Releases</a>. Im Terminal: <code>python3 tools/fm1_install.py @FWSC@</code> (<a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/tools/fm1_install.py\">fm1_install.py</a>, braucht mido und python-rtmidi).",
     install_cardb4: "Handbuch",
     install_cards4: "Jede Seite, jeder Regler, jeder Modus (englisch).",
     install_cardb8: "Plugin",
@@ -1092,14 +1187,50 @@ window.HOME_TEXT = {
     map_p1: "Tessera MIDI hat seine erste stabile Version und eine neue Art zu komponieren: Schließ das FM-1 an, und der Map-Tab im Web-Editor zeichnet das ganze Stück, mit seinen Abschnitten, seiner Energie und jeder Spur, die ein- und aussetzt.",
     map_p2: "Leg fest, welche Spuren in welchem Abschnitt spielen, ändere Form und Länge, zeichne die Energiekurve. Das FM-1 übernimmt jede Änderung sofort, und die Karte zeichnet sich neu, mit Rückgängig, und am Ende Anwenden oder Verwerfen. <a href=\"midi/#compose-on-the-map-in-the-web-editor\">So funktioniert es (englisch)</a> · <a href=\"webapp/editor-midi/\">Editor öffnen</a>",
     install_p3: "Du willst Cosmati installieren? Es ist ein Plugin, keine Firmware: <a href=\"plugin/#download\">hier herunterladen</a>.",
+    demo_cap_s: "Vier Minuten mit drei Stücken für 3.5: Step-Patterns, die rückwärts laufen und sich falten, geschlagene Akkorde, Mods, auf den MIX-Bussen gemischt und auf dem Mod-Scope beobachtet.",
+    demo_cap_m: "Ein Rundgang von sieben Minuten, mit Untertiteln: acht Spuren, neue Generatoren und Akkorde, MIDI-Effekte, crow mit Just Friends und W/, die lange Form und die Map.",
+    latest_kicker: "Aktuell",
+    latest_h2: "Was neu ist",
+    latest_midi: "<b>Tessera MIDI @MIDI@</b>Das erste stabile Release: die Map, acht Spuren für deine Geräte, ein USB-Host für bis zu vier Geräte, und crow mit Just Friends und W/. <a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/docs/RELEASE_MIDI_@MIDI@.md\">Release Notes</a>",
+    latest_synth: "<b>Tessera Synth @VERSION@</b>Der Standard-Build bekommt seinen Namen, mit weniger Klicks, wenn die Stimmen ausgehen, und einem ruhigeren ORACLE-Subbass. Neu seit 3.7: Capture-to-Loop auf den Tasten, DRIVE und SYNC ECHO, und Quart- und Quintakkorde. <a href=\"https://github.com/Rastapopolix/tessera/releases\">Release Notes</a>",
+    latest_cosmati: "<b>Cosmati</b>Tessera als Plugin (CLAP, VST3 und Audio Unit) und als eigenständige App, mit acht Spuren und dem Transport deiner DAW. Öffentliche Beta. <a href=\"plugin/\">Herunterladen</a>",
+    latest_manual: "<b>Die Handbücher</b>80 kurze Anleitungsvideos, jedes neben dem Teil, den es zeigt, im <a href=\"manual/\">Handbuch von Tessera Synth</a>; Tessera MIDI hat <a href=\"midi/\">ein eigenes</a> (englisch).",
+    rig_kicker: "Tessera MIDI",
+    rig_h2: "Die Mitte deines Setups",
+    rig_p1: "Schließ einen USB-Hub mit eigener Stromversorgung an das FM-1 an, und es spielt bis zu vier Geräte: Drumcomputer, Synthesizer, ein MIDI-zu-CV-Modul, und crow, das Spuren zu Tonhöhe, Gates und Hüllkurven für ein Modularsystem macht und Just Friends und W/ über seinen ii-Bus spielt. Jede Spur geht an ihr eigenes Gerät und ihren eigenen Kanal, mit Clock, START und STOP.",
+    rig_p2: "Die Bildschirme unten stammen aus einem Projekt: einem Dub-Techno-Set für eine Octatrack, eine Analog Rytm, einen Digitone, eine Monomachine und ein Modularsystem.",
+    rig_cap1: "Alle acht Spuren, eine Zeile je Spur: was sie spielt, ihr Kanal und ihr Pattern.",
+    rig_cap2: "Der Part des Drumcomputers, aus einer Karte von Grooves.",
+    rig_cap3: "Akkorde an Just Friends über crows ii-Bus, gezupft.",
+    rig_cap4: "Der Kanal jeder Spur auf einer Seite.",
+    rig_more: "<a href=\"midi/#first-steps\">Erste Schritte mit Tessera MIDI</a>: Geräte anschließen, Kanäle und Clock.",
+    inside_synth_h3: "Was Tessera Synth dazugibt",
+    inside_midi_h3: "Was Tessera MIDI dazugibt",
+    inside_m_h1: "Acht Spuren, keine Stimmengrenze",
+    inside_m_p1: "Akkorde aus bis zu sechs Noten auf jeder Spur, Spurnamen, und HOMEs ALL-Bildschirm mit allen acht Spuren auf einmal.",
+    inside_m_h2: "MIDI-Effekte und Routing",
+    inside_m_p2: "ECHO, STRUM, HUMAN, Velocity- und Tonhöhenbereiche, eine gedoppelte Note und NUDGE auf jeder Spur; Splits, Layer, die Stimmen eines Polysynths über Kanäle verteilt, und Program Changes je Abschnitt.",
+    inside_m_h3: "Deine Geräte",
+    inside_m_p3: "Bis zu vier USB-Geräte an einem Hub mit Stromversorgung, jedes auf seiner Spur und seinem Kanal; Drum-Lanes mit eigenen Noten und Kanälen, und Geräte-Vorlagen, die Pads und Regler eines Drumcomputers benennen.",
+    inside_m_h4: "crow, Just Friends und W/",
+    inside_m_p4: "Tonhöhe, Gates, Hüllkurven, LFOs und Clocks an crows vier Ausgängen, CV-Eingänge als Noten oder Mods, und Just Friends und W/ über den ii-Bus gespielt, Akkorde inklusive.",
+    inside_m_h5: "Szenen, Grooves und die Map",
+    inside_m_p5: "Ein Crossfader über acht Szenen, Grooves wie DILLA und SKANK, Genre-Werkzeuge für Builds und Drops, und das ganze Stück auf einer Karte, bevor du es spielst.",
+    inside_m_h6: "Zwei Generatoren mehr",
+    inside_m_p6: "CELLS, eine Reihe von Zellen, die bei jedem Durchlauf eine neue Generation wachsen lässt, und GROW, eine Pflanze, die sich zu längeren, verzweigten Phrasen umschreibt.",
+    recipes_m0: "Eine Modularstimme aus einer Spur<small>crows PITCH und ENV in einen Oszillator und einen VCA</small>",
+    recipes_m1: "Just Friends als sechsstimmiger Akkord-Synth<small>CHORD auf CROW II, NOTES HELD</small>",
+    recipes_m2: "Just Friends als Drumkit<small>ATLAS auf JF KIT</small>",
+    recipes_m3: "Marbles spielt Tessera<small>CV-Eingang als Noten, in der Tonart</small>",
+    recipes_m4: "Resets, die der Form folgen<small>crows RESET bei jedem Abschnitt</small>",
+    recipes_m5: "Ein Zehn-Minuten-Stück vom Computer<small>Die Map im Web-Editor</small>",
+    install_cardb0: "Installieren",
+    install_cardb9: "Handbuch zu Tessera MIDI",
+    install_cards9: "Was es dazugibt: den USB-Host, die MIDI-Effekte, crow und die Map.",
+    install_cardb10: "Editor für Tessera MIDI",
+    install_cards10: "Die acht Spuren von Tessera MIDI am Computer, und Komponieren auf der Map.",
   },
   fr: {
-    new37_kicker: "Nouveau en 3.7",
-    new37_h2: "Jouez-le, et emmenez-le dans votre DAW",
-    new37_p1: "Capture-to-loop : jouez une phrase sur les touches et TURING, EUCLID, MARKOV ou MORPH la prolongent (REC maintenu l'imprime dans STEP). Deux nouveaux effets, DRIVE et SYNC ECHO, un écho en valeurs de note au tempo. Des accords en quartes et en quintes (2NDS, 4THS, 5THS), des accords qui bougent sur les frappes de votre choix, et des points de piste qui clignotent quand le FM-1 manque de temps.",
-    new37_p2: "Tessera est maintenant aussi un plugin, nommé Cosmati : CLAP, VST3 et Audio Unit, plus une application autonome, en bêta publique. Le même firmware, avec huit pistes, une fenêtre EXPANDED plus large et le transport de votre DAW. <a href=\"plugin/\">Téléchargez-le</a> (en anglais).",
-    new37_p3: "<a href=\"manual/\">Le manuel</a> compte maintenant 80 courtes vidéos guides, chacune à côté de la partie qu'elle montre (en anglais).",
-    new37_p4: "Un projet qui utilise SOURCE KEYS ne s'ouvre pas en 3.6.2 ni avant. Toutes les nouveautés : <a href=\"https://github.com/Rastapopolix/tessera/releases\">les notes de version</a>.",
     nav_demo: "Démo",
     nav_generators: "Générateurs",
     nav_inks: "Encres",
@@ -1110,19 +1241,11 @@ window.HOME_TEXT = {
     hero_cta2: "Essayer dans le navigateur",
     hero_cta3: "Éditeur web",
     hero_cta4: "Manuel (anglais)",
-    new_kicker: "Nouveau en 3.5",
-    new_h2: "Patchez, puis regardez",
-    new_p1: "Le patch à la manière d'un modulaire sur le FM-1 : mélangez des mods sur deux bus, cadencez un générateur avec un LFO, ouvrez et fermez une piste entière, freinez tout le patch avec MOD DEPTH et regardez chaque câble bouger sur MOD SCOPE. Les projets qui s'en servent ne s'ouvrent pas sur 3.4.1.",
-    new_cap0: "Deux LFO mélangés sur BUS A, vus sur MOD SCOPE.",
-    new_cap1: "Nouveaux câbles : EOC comme horloge, un GATE qui met une mod à l'échelle, un bus vers PLAY.",
-    new_cap2: "Chaque bus mélange par SUM, MAX, MIN ou DIFF, avec un lag.",
-    new_cap3: "Les motifs de pas jouent FWD, BACK, PEND, FOLD, RAND ou DRUNK.",
-    new_cap4: "Des accords joués comme les joue une main.",
     new_light_h3: "GROUND LIGHT",
     new_light_p: "Tout l'écran sur un papier chaud : MENU &gt; GROUND &gt; LIGHT. Chaque encre est assombrie pour bien se lire, et le paysage passe au jour.",
     demo_kicker: "Écoutez",
-    demo_h2: "Quatre minutes de Tessera 3.5",
-    demo_p1: "Des motifs de pas qui reculent et se replient, des accords grattés, des mods mélangées sur les bus MIX et suivies sur l'oscilloscope des mods, le fond clair et le paysage, sur trois morceaux faits pour la 3.5. Chaque son et chaque écran viennent du firmware lui-même.",
+    demo_h2: "Tout seul, et aux commandes de vos machines",
+    demo_p1: "Une vidéo pour chaque version. Chaque écran dans les deux est dessiné par le firmware, et chaque son de la première vient du FM-1 lui-même.",
     demo_dl: "Télécharger la vidéo de démonstration (MP4, 8 Mo)",
     why_kicker: "Ce que c'est",
     why_h2: "Composer à travers des systèmes",
@@ -1146,8 +1269,8 @@ window.HOME_TEXT = {
     inside_tilep3: "Envoyez des frappes vers le son d'une autre piste, combinez des pistes avec AND, OR et XOR, suivez la hauteur d'une autre piste, ne jouez que sur certaines mesures.",
     inside_tileh34: "Harmonie",
     inside_tilep4: "Une tonalité pour toutes les pistes avec Key link. Une piste Chord joue une progression, ou la vôtre jouée au clavier, et QNT CHRD fait suivre toutes les autres pistes.",
-    inside_tileh35: "Seize câbles",
-    inside_tilep5: "N'importe quelle source vers n'importe quelle destination sur n'importe quelle piste, générateurs compris. Nouveau en 3.5 : bus MIX, EOC, CLOCK et PLAY pour patcher à la manière d'un modulaire, MOD DEPTH comme frein unique pour tout le patch, et MOD SCOPE pour voir un câble bouger.",
+    inside_tileh35: "Câbles et mods",
+    inside_tilep5: "N'importe quelle source vers n'importe quelle destination sur n'importe quelle piste, générateurs compris : 16 dans Tessera Synth, 32 dans Tessera MIDI. Bus MIX, EOC, CLOCK et PLAY pour patcher à la manière d'un modulaire, MOD DEPTH comme frein unique pour tout le patch, et MOD SCOPE pour voir un câble bouger.",
     inside_tileh36: "Enregistrer et imprimer",
     inside_tilep6: "Jouez un motif couche par couche, et REC continue d'enregistrer par-dessus jusqu'à ce que vous arrêtiez. Maintenez REC et ce qu'un générateur vient de jouer devient des pas ordinaires, prêts à éditer.",
     inside_tileh37: "Sons",
@@ -1166,11 +1289,11 @@ window.HOME_TEXT = {
     generators_cap11: "Les étoiles jouent en croisant le réticule du vaisseau. D'après le script norns Constellation.",
     inks_kicker: "Encres",
     inks_h2: "Votre écran, votre couleur",
-    inks_p1: "Une police de pixels, une encre sur noir. Choisissez l'une des neuf encres dans MENU &gt; COLOR selon le boîtier de votre FM-1 ou votre humeur, ou MOSAIC, SUNSET, OCEAN ou NEON, qui donnent à chacune des quatre pistes sa propre couleur pour les distinguer d'un coup d'œil, jusque dans les listes de mods. Le bouton que vous tournez peut s'afficher en grand au bas de l'écran : MENU &gt; LARGE VALUE le masque sur les pages qui ont leur propre image (AUTO), l'affiche partout, ou nulle part.",
+    inks_p1: "Une police de pixels, une encre sur noir. Choisissez l'une des neuf encres dans MENU &gt; COLOR selon le boîtier de votre FM-1 ou votre humeur, ou MOSAIC, SUNSET, OCEAN ou NEON, qui donnent aux pistes leurs propres couleurs pour les distinguer d'un coup d'œil, jusque dans les listes de mods. Le bouton que vous tournez peut s'afficher en grand au bas de l'écran : MENU &gt; LARGE VALUE le masque sur les pages qui ont leur propre image (AUTO), l'affiche partout, ou nulle part.",
     inks_cap1: "par défaut",
     recipes_kicker: "Recettes",
     recipes_h2: "Par où commencer",
-    recipes_p1: "Des patchs pas à pas qui n'utilisent que ce qu'il y a sur l'appareil. Toutes, avec les astuces, sont dans <a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md\">RECIPES.md</a> (en anglais).",
+    recipes_p1: "Des patchs pas à pas : avec les sons du FM-1 lui-même dans Tessera Synth, ou avec vos machines et un modulaire dans Tessera MIDI. Toutes, avec les astuces, sont dans <a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md\">RECIPES.md</a> (en anglais).",
     recipes_r0: "Débutant en patching ? Commencez ici<small>Sources, câbles, gates et horloges en mots simples</small>",
     recipes_r1: "Un premier patch génératif en une minute<small>Turing sur les cloches, Atlas sur la 808</small>",
     recipes_r2: "Un drone qui respire<small>Chord DRONE, TIDE sur le filtre</small>",
@@ -1186,16 +1309,16 @@ window.HOME_TEXT = {
     install_steph31: "Branchez",
     install_stepp1: "Branchez le FM-1 directement à l'ordinateur en USB, et ouvrez l'installateur dans Chrome ou Edge.",
     install_steph32: "Flashez",
-    install_stepp2: "Commencez par Tessera Synth. Si votre FM-1 plante avec, prenez la version mono-cœur de la même release. Vous utilisez le FM-1 seulement pour piloter d'autres machines ? Choisissez Tessera MIDI.",
+    install_stepp2: "Choisissez Tessera Synth pour les sons du FM-1 lui-même, ou Tessera MIDI pour piloter vos autres machines ; vous pouvez passer de l'un à l'autre. Si votre FM-1 plante, prenez la version mono-cœur de la même release.",
     install_steph33: "Jouez",
-    install_stepp3: "Appuyez sur SEQ, choisissez un MODE, appuyez sur PLAY. Éditez les sons depuis l'ordinateur avec l'<a href=\"webapp/editor/\">éditeur web</a>.",
+    install_stepp3: "Appuyez sur SEQ, choisissez un MODE, appuyez sur PLAY. Dans Tessera MIDI, donnez d'abord un canal à chaque piste, dans MIDI SETUP. Éditez depuis l'ordinateur avec l'<a href=\"webapp/editor/\">éditeur web</a> (Tessera MIDI a <a href=\"webapp/editor-midi/\">le sien</a>).",
     install_p2: "Ne débranchez pas le FM-1 pendant l'écriture. Tessera est expérimental dans tous les sens du terme : utilisez-le à vos risques.",
     install_cardb1: "Installer @VERSION@",
-    install_cards1: "L'installateur web, dans Chrome ou Edge.",
+    install_cards1: "Tessera Synth @VERSION@ et Tessera MIDI @MIDI@, depuis l'installateur web dans Chrome ou Edge.",
     install_cardb2: "Essayer dans le navigateur",
     install_cards2: "Le même firmware sur un FM-1 à l'écran, avec le son.",
     install_cardb3: "Télécharger le .fwsc",
-    install_cards3: "<a href=\"firmware/@FWSC@\">Tessera Synth</a> · <a href=\"firmware/@FWSC1@\">mono-cœur</a> · <a href=\"https://github.com/Rastapopolix/tessera/releases\">toutes les releases</a>. Depuis un terminal : <code>python3 tools/fm1_install.py @FWSC@</code> (<a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/tools/fm1_install.py\">fm1_install.py</a>, nécessite mido et python-rtmidi).",
+    install_cards3: "<a href=\"firmware/@FWSC@\">Tessera Synth</a> · <a href=\"firmware/@FWSC1@\">mono-cœur</a> · <a href=\"firmware/tessera-midi.fwsc\">Tessera MIDI</a> · <a href=\"firmware/tessera-midi-1core.fwsc\">mono-cœur</a> · <a href=\"https://github.com/Rastapopolix/tessera/releases\">toutes les releases</a>. Depuis un terminal : <code>python3 tools/fm1_install.py @FWSC@</code> (<a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/tools/fm1_install.py\">fm1_install.py</a>, nécessite mido et python-rtmidi).",
     install_cardb4: "Manuel",
     install_cards4: "Chaque page, bouton et mode (en anglais).",
     install_cardb8: "Plugin",
@@ -1260,14 +1383,50 @@ window.HOME_TEXT = {
     map_p1: "Tessera MIDI sort en première version stable, avec une nouvelle façon de composer : branchez le FM-1 et l'onglet Map de l'éditeur web dessine tout le morceau, ses sections, son énergie et chaque piste qui entre et qui sort.",
     map_p2: "Choisissez les pistes qui jouent dans chaque section, changez la forme et la durée, dessinez la courbe d'énergie. Le FM-1 prend chaque changement aussitôt et la carte se redessine, avec Annuler, puis Appliquer ou Abandonner à la fin. <a href=\"midi/#compose-on-the-map-in-the-web-editor\">Comment ça marche (en anglais)</a> · <a href=\"webapp/editor-midi/\">Ouvrir l'éditeur</a>",
     install_p3: "Vous installez Cosmati ? C'est un plugin, pas un firmware : <a href=\"plugin/#download\">téléchargez-le ici</a>.",
+    demo_cap_s: "Quatre minutes sur trois morceaux faits pour la 3.5 : des motifs de pas qui vont à l'envers et se replient, des accords grattés, des mods mixées sur les bus MIX et observées sur le mod scope.",
+    demo_cap_m: "Une visite de sept minutes, sous-titrée : huit pistes, de nouveaux générateurs et accords, des effets MIDI, crow avec Just Friends et W/, la forme longue et la Map.",
+    latest_kicker: "Dernières nouvelles",
+    latest_h2: "Quoi de neuf",
+    latest_midi: "<b>Tessera MIDI @MIDI@</b>La première version stable : la Map, huit pistes pour vos machines, un hôte USB pour jusqu'à quatre appareils, et crow avec Just Friends et W/. <a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/docs/RELEASE_MIDI_@MIDI@.md\">Notes de version</a>",
+    latest_synth: "<b>Tessera Synth @VERSION@</b>La version standard reçoit son nom, avec moins de clics quand les voix manquent et un sub-bass d'ORACLE plus calme. Nouveau depuis la 3.7 : capture-to-loop sur les touches, DRIVE et SYNC ECHO, et des accords en quartes et en quintes. <a href=\"https://github.com/Rastapopolix/tessera/releases\">Notes de version</a>",
+    latest_cosmati: "<b>Cosmati</b>Tessera en plugin (CLAP, VST3 et Audio Unit) et en app autonome, avec huit pistes et le transport de votre DAW. En bêta publique. <a href=\"plugin/\">Le télécharger</a>",
+    latest_manual: "<b>Les manuels</b>80 courtes vidéos guides, chacune à côté de la partie qu'elle montre, dans <a href=\"manual/\">le manuel de Tessera Synth</a> ; Tessera MIDI a <a href=\"midi/\">le sien</a> (en anglais).",
+    rig_kicker: "Tessera MIDI",
+    rig_h2: "Le centre de votre setup",
+    rig_p1: "Branchez un hub USB alimenté sur le FM-1 et il joue jusqu'à quatre appareils : boîtes à rythmes, synthés, un module MIDI vers CV, et crow, qui transforme des pistes en hauteur, gates et enveloppes pour un modulaire et joue Just Friends et W/ sur son bus ii. Chaque piste va à son propre appareil et son propre canal, avec l'horloge, START et STOP.",
+    rig_p2: "Les écrans ci-dessous viennent d'un seul projet : un set dub techno pour un Octatrack, une Analog Rytm, un Digitone, une Monomachine et un modulaire.",
+    rig_cap1: "Les huit pistes, une ligne chacune : ce qui la joue, son canal et son motif.",
+    rig_cap2: "La partie de la boîte à rythmes, tirée d'une carte de grooves.",
+    rig_cap3: "Des accords vers Just Friends sur le bus ii de crow, pincés.",
+    rig_cap4: "Le canal de chaque piste sur une seule page.",
+    rig_more: "<a href=\"midi/#first-steps\">Premiers pas avec Tessera MIDI</a> : brancher vos machines, les canaux et l'horloge.",
+    inside_synth_h3: "Ce qu'ajoute Tessera Synth",
+    inside_midi_h3: "Ce qu'ajoute Tessera MIDI",
+    inside_m_h1: "Huit pistes, pas de limite de voix",
+    inside_m_p1: "Des accords jusqu'à six notes sur n'importe quelle piste, des noms de piste, et l'écran ALL de HOME avec les huit pistes à la fois.",
+    inside_m_h2: "Effets MIDI et routage",
+    inside_m_p2: "ECHO, STRUM, HUMAN, plages de vélocité et de hauteur, une note doublée et NUDGE sur chaque piste ; des splits, des couches, les voix d'un synthé polyphonique réparties sur des canaux, et des Program Changes par section.",
+    inside_m_h3: "Vos appareils",
+    inside_m_p3: "Jusqu'à quatre appareils USB sur un hub alimenté, chacun sur sa piste et son canal ; des lignes de batterie avec leurs propres notes et canaux, et des modèles d'appareil qui nomment les pads et les commandes d'une boîte à rythmes.",
+    inside_m_h4: "crow, Just Friends et W/",
+    inside_m_p4: "Hauteur, gates, enveloppes, LFO et horloges sur les quatre sorties de crow, la CV en entrée comme notes ou mods, et Just Friends et W/ joués sur le bus ii, accords compris.",
+    inside_m_h5: "Scènes, grooves et la Map",
+    inside_m_p5: "Un crossfader entre huit scènes, des grooves comme DILLA et SKANK, des outils de genre pour les montées et les drops, et le morceau entier dessiné sur une carte avant de le jouer.",
+    inside_m_h6: "Deux générateurs de plus",
+    inside_m_p6: "CELLS, une rangée de cellules qui fait pousser une nouvelle génération à chaque tour, et GROW, une plante qui se réécrit en phrases plus longues et ramifiées.",
+    recipes_m0: "Une voix modulaire depuis une piste<small>PITCH et ENV de crow vers un oscillateur et un VCA</small>",
+    recipes_m1: "Just Friends en synthé d'accords à six voix<small>CHORD sur CROW II, NOTES HELD</small>",
+    recipes_m2: "Just Friends en kit de batterie<small>ATLAS sur JF KIT</small>",
+    recipes_m3: "Marbles joue Tessera<small>La CV en entrée comme notes, dans la tonalité</small>",
+    recipes_m4: "Des resets qui suivent la forme<small>Le RESET de crow à chaque section</small>",
+    recipes_m5: "Un morceau de dix minutes depuis l'ordinateur<small>La Map de l'éditeur web</small>",
+    install_cardb0: "Installer",
+    install_cardb9: "Manuel de Tessera MIDI",
+    install_cards9: "Ce qu'il ajoute : l'hôte USB, les effets MIDI, crow et la Map.",
+    install_cardb10: "Éditeur de Tessera MIDI",
+    install_cards10: "Les huit pistes de Tessera MIDI depuis l'ordinateur, et la composition sur la Map.",
   },
   pt: {
-    new37_kicker: "Novo na 3.7",
-    new37_h2: "Toque, e leve para a sua DAW",
-    new37_p1: "Capture-to-loop: toque uma frase nas teclas e TURING, EUCLID, MARKOV ou MORPH continuam a partir dela (com REC pressionado ela é impressa em STEP). Dois efeitos novos, DRIVE e SYNC ECHO, um eco em valores de nota no andamento. Acordes em quartas e quintas (2NDS, 4THS, 5THS), acordes que se movem nos toques que você escolhe, e pontos de trilha que piscam quando o FM-1 fica sem tempo.",
-    new37_p2: "Tessera agora também é um plugin, chamado Cosmati: CLAP, VST3 e Audio Unit, além de um app independente, em beta pública. O mesmo firmware, com oito trilhas, uma janela EXPANDED mais larga e o transporte da sua DAW. <a href=\"plugin/\">Baixe aqui</a> (em inglês).",
-    new37_p3: "<a href=\"manual/\">O manual</a> agora tem 80 vídeos-guia curtos, cada um ao lado da parte que mostra (em inglês).",
-    new37_p4: "Um projeto que usa SOURCE KEYS não abre na 3.6.2 ou anteriores. Todas as novidades: <a href=\"https://github.com/Rastapopolix/tessera/releases\">as notas da versão</a>.",
     nav_demo: "Demo",
     nav_generators: "Geradores",
     nav_inks: "Cores",
@@ -1278,19 +1437,11 @@ window.HOME_TEXT = {
     hero_cta2: "Experimente no navegador",
     hero_cta3: "Editor web",
     hero_cta4: "Manual (inglês)",
-    new_kicker: "Novo na 3.5",
-    new_h2: "Conecte e veja",
-    new_p1: "Patches no estilo modular no FM-1: misture mods em dois barramentos, faça um gerador andar no ritmo de um LFO, abra e feche uma trilha inteira, freie o patch inteiro com MOD DEPTH e veja cada cabo se mover no MOD SCOPE. Projetos que usam isso não abrem na 3.4.1.",
-    new_cap0: "Dois LFOs misturados no BUS A, vistos no MOD SCOPE.",
-    new_cap1: "Cabos novos: EOC como clock, um GATE que escala um mod, um barramento para PLAY.",
-    new_cap2: "Cada barramento mistura por SUM, MAX, MIN ou DIFF, com lag.",
-    new_cap3: "Os padrões de passos tocam FWD, BACK, PEND, FOLD, RAND ou DRUNK.",
-    new_cap4: "Acordes tocados como uma mão os toca.",
     new_light_h3: "GROUND LIGHT",
     new_light_p: "A tela inteira sobre papel quente: MENU &gt; GROUND &gt; LIGHT. Cada cor é escurecida para ler bem, e a paisagem vira dia.",
     demo_kicker: "Ouça",
-    demo_h2: "Quatro minutos de Tessera 3.5",
-    demo_p1: "Padrões de passos que correm para trás e se dobram, acordes dedilhados, mods mixados nos barramentos MIX e vistos no osciloscópio de mods, o fundo claro e a paisagem, em três peças feitas para a 3.5. Cada som e cada tela são do próprio firmware.",
+    demo_h2: "Sozinho, e comandando o seu equipamento",
+    demo_p1: "Um vídeo para cada versão. Todas as telas dos dois são desenhadas pelo firmware, e todos os sons do primeiro são do próprio FM-1.",
     demo_dl: "Baixar o vídeo de demonstração (MP4, 8 MB)",
     why_kicker: "O que é",
     why_h2: "Compor por meio de sistemas",
@@ -1314,8 +1465,8 @@ window.HOME_TEXT = {
     inside_tilep3: "Desvie batidas para o som de outra trilha, combine trilhas com AND, OR e XOR, siga a altura de outra trilha, toque só em certos compassos.",
     inside_tileh34: "Harmonia",
     inside_tilep4: "Um tom para todas as trilhas com Key link. Uma trilha Chord toca uma progressão, ou a sua tocada nas teclas, e QNT CHRD faz todas as outras trilhas a seguirem.",
-    inside_tileh35: "Dezesseis cabos",
-    inside_tilep5: "Qualquer fonte para qualquer destino em qualquer trilha, geradores incluídos. Novo na 3.5: barramentos MIX, EOC, CLOCK e PLAY para patches no estilo modular, MOD DEPTH como um único freio para o patch inteiro, e MOD SCOPE para ver um cabo se mover.",
+    inside_tileh35: "Cabos e mods",
+    inside_tilep5: "Qualquer fonte para qualquer destino em qualquer trilha, geradores incluídos: 16 no Tessera Synth, 32 no Tessera MIDI. Barramentos MIX, EOC, CLOCK e PLAY para patches no estilo modular, MOD DEPTH como um único freio para o patch inteiro, e MOD SCOPE para ver um cabo se mover.",
     inside_tileh36: "Gravar e imprimir",
     inside_tilep6: "Toque um padrão camada por camada, e REC continua sobrepondo até você parar. Segure REC e o que um gerador acabou de tocar vira passos comuns, prontos para editar.",
     inside_tileh37: "Sons",
@@ -1334,11 +1485,11 @@ window.HOME_TEXT = {
     generators_cap11: "As estrelas tocam ao cruzar a mira da nave. A partir do script de norns Constellation.",
     inks_kicker: "Cores",
     inks_h2: "Sua tela, sua cor",
-    inks_p1: "Uma fonte de pixels, uma cor sobre o preto. Escolha uma de nove cores em MENU &gt; COLOR para combinar com a carcaça do seu FM-1 ou com o seu humor, ou MOSAIC, SUNSET, OCEAN ou NEON, que dão a cada uma das quatro trilhas sua própria cor para você distingui-las num relance, até nas listas de mods. O knob que você gira pode aparecer grande no pé da tela: MENU &gt; LARGE VALUE o esconde nas páginas que têm imagem própria (AUTO), ou mostra em todo lugar, ou em lugar nenhum.",
+    inks_p1: "Uma fonte de pixels, uma cor sobre o preto. Escolha uma de nove cores em MENU &gt; COLOR para combinar com a carcaça do seu FM-1 ou com o seu humor, ou MOSAIC, SUNSET, OCEAN ou NEON, que dão às trilhas cores próprias para você distingui-las num relance, até nas listas de mods. O knob que você gira pode aparecer grande no pé da tela: MENU &gt; LARGE VALUE o esconde nas páginas que têm imagem própria (AUTO), ou mostra em todo lugar, ou em lugar nenhum.",
     inks_cap1: "a padrão",
     recipes_kicker: "Receitas",
     recipes_h2: "Por onde começar",
-    recipes_p1: "Patches passo a passo que usam só o que está no aparelho. Todas, e as dicas, estão em <a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md\">RECIPES.md</a> (em inglês).",
+    recipes_p1: "Patches passo a passo: com os sons do próprio FM-1 no Tessera Synth, ou com o seu equipamento e um modular no Tessera MIDI. Todas, e as dicas, estão em <a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md\">RECIPES.md</a> (em inglês).",
     recipes_r0: "Novo em patching? Comece aqui<small>Fontes, cabos, gates e clocks em palavras simples</small>",
     recipes_r1: "Um primeiro patch generativo em um minuto<small>Turing nos sinos, Atlas na 808</small>",
     recipes_r2: "Um drone que respira<small>Chord DRONE, TIDE no filtro</small>",
@@ -1354,16 +1505,16 @@ window.HOME_TEXT = {
     install_steph31: "Conecte",
     install_stepp1: "Ligue o FM-1 direto no computador por USB e abra o instalador no Chrome ou no Edge.",
     install_steph32: "Grave",
-    install_stepp2: "Comece com o Tessera Synth. Se o seu FM-1 travar com ele, use a versão de um núcleo da mesma release. Usa o FM-1 só para controlar outros equipamentos? Escolha Tessera MIDI.",
+    install_stepp2: "Escolha o Tessera Synth para os sons do próprio FM-1, ou o Tessera MIDI para comandar seus outros equipamentos; dá para ir e voltar. Se o seu FM-1 travar, use a versão de um núcleo da mesma release.",
     install_steph33: "Toque",
-    install_stepp3: "Toque em SEQ, escolha um MODE, aperte PLAY. Edite os sons pelo computador com o <a href=\"webapp/editor/\">editor web</a>.",
+    install_stepp3: "Toque em SEQ, escolha um MODE, aperte PLAY. No Tessera MIDI, dê antes um canal a cada trilha, em MIDI SETUP. Edite pelo computador com o <a href=\"webapp/editor/\">editor web</a> (o Tessera MIDI tem <a href=\"webapp/editor-midi/\">o seu</a>).",
     install_p2: "Não desconecte o FM-1 enquanto ele estiver gravando. A Tessera é experimental em todos os sentidos da palavra: use por sua conta e risco.",
     install_cardb1: "Instalar @VERSION@",
-    install_cards1: "O instalador web, no Chrome ou no Edge.",
+    install_cards1: "Tessera Synth @VERSION@ e Tessera MIDI @MIDI@, pelo instalador web no Chrome ou no Edge.",
     install_cardb2: "Experimente no navegador",
     install_cards2: "O mesmo firmware num FM-1 na tela, com som.",
     install_cardb3: "Baixar .fwsc",
-    install_cards3: "<a href=\"firmware/@FWSC@\">Tessera Synth</a> · <a href=\"firmware/@FWSC1@\">um núcleo</a> · <a href=\"https://github.com/Rastapopolix/tessera/releases\">todas as releases</a>. Pelo terminal: <code>python3 tools/fm1_install.py @FWSC@</code> (<a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/tools/fm1_install.py\">fm1_install.py</a>, precisa de mido e python-rtmidi).",
+    install_cards3: "<a href=\"firmware/@FWSC@\">Tessera Synth</a> · <a href=\"firmware/@FWSC1@\">um núcleo</a> · <a href=\"firmware/tessera-midi.fwsc\">Tessera MIDI</a> · <a href=\"firmware/tessera-midi-1core.fwsc\">um núcleo</a> · <a href=\"https://github.com/Rastapopolix/tessera/releases\">todas as releases</a>. Pelo terminal: <code>python3 tools/fm1_install.py @FWSC@</code> (<a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/tools/fm1_install.py\">fm1_install.py</a>, precisa de mido e python-rtmidi).",
     install_cardb4: "Manual",
     install_cards4: "Cada página, knob e modo (em inglês).",
     install_cardb8: "Plugin",
@@ -1428,14 +1579,50 @@ window.HOME_TEXT = {
     map_p1: "O Tessera MIDI tem sua primeira versão estável e um novo jeito de compor: conecte o FM-1 e a aba Map do editor web desenha a peça inteira, com suas seções, sua energia e cada faixa que entra e sai.",
     map_p2: "Diga quais faixas tocam em cada seção, mude a forma e a duração, desenhe a curva de energia. O FM-1 recebe cada mudança na hora e o mapa se redesenha, com Desfazer, e Aplicar ou Descartar no final. <a href=\"midi/#compose-on-the-map-in-the-web-editor\">Como funciona (em inglês)</a> · <a href=\"webapp/editor-midi/\">Abrir o editor</a>",
     install_p3: "Vai instalar o Cosmati? Ele é um plugin, não um firmware: <a href=\"plugin/#download\">baixe aqui</a>.",
+    demo_cap_s: "Quatro minutos com três peças feitas para a 3.5: padrões de passos que vão de trás para a frente e se dobram, acordes dedilhados, mods mixadas nos barramentos MIX e vistas no mod scope.",
+    demo_cap_m: "Um tour de sete minutos, com legendas: oito trilhas, novos geradores e acordes, efeitos MIDI, crow com Just Friends e W/, a forma longa e o Map.",
+    latest_kicker: "Novidades",
+    latest_h2: "O que há de novo",
+    latest_midi: "<b>Tessera MIDI @MIDI@</b>A primeira versão estável: o Map, oito trilhas para o seu equipamento, um host USB para até quatro aparelhos, e crow com Just Friends e W/. <a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/docs/RELEASE_MIDI_@MIDI@.md\">Notas da versão</a>",
+    latest_synth: "<b>Tessera Synth @VERSION@</b>A versão padrão ganha seu nome, com menos cliques quando as vozes acabam e um sub-grave do ORACLE mais calmo. Novo desde a 3.7: capture-to-loop nas teclas, DRIVE e SYNC ECHO, e acordes em quartas e quintas. <a href=\"https://github.com/Rastapopolix/tessera/releases\">Notas da versão</a>",
+    latest_cosmati: "<b>Cosmati</b>Tessera como plugin (CLAP, VST3 e Audio Unit) e como app independente, com oito trilhas e o transporte da sua DAW. Em beta pública. <a href=\"plugin/\">Baixe</a>",
+    latest_manual: "<b>Os manuais</b>80 vídeos-guia curtos, cada um ao lado da parte que mostra, no <a href=\"manual/\">manual do Tessera Synth</a>; o Tessera MIDI tem <a href=\"midi/\">o seu</a> (em inglês).",
+    rig_kicker: "Tessera MIDI",
+    rig_h2: "O centro do seu setup",
+    rig_p1: "Ligue um hub USB alimentado ao FM-1 e ele toca até quatro aparelhos: baterias eletrônicas, sintetizadores, um módulo MIDI para CV, e o crow, que transforma trilhas em altura, gates e envelopes para um modular e toca Just Friends e W/ pelo seu barramento ii. Cada trilha vai para o próprio aparelho e canal, com o clock, START e STOP.",
+    rig_p2: "As telas abaixo vêm de um único projeto: um set de dub techno para um Octatrack, um Analog Rytm, um Digitone, um Monomachine e um modular.",
+    rig_cap1: "As oito trilhas, uma linha cada: o que a toca, seu canal e seu padrão.",
+    rig_cap2: "A parte da bateria eletrônica, tirada de um mapa de grooves.",
+    rig_cap3: "Acordes para o Just Friends pelo barramento ii do crow, pinçados.",
+    rig_cap4: "O canal de cada trilha em uma só página.",
+    rig_more: "<a href=\"midi/#first-steps\">Primeiros passos com o Tessera MIDI</a>: ligar o seu equipamento, os canais e o clock.",
+    inside_synth_h3: "O que o Tessera Synth acrescenta",
+    inside_midi_h3: "O que o Tessera MIDI acrescenta",
+    inside_m_h1: "Oito trilhas, sem limite de vozes",
+    inside_m_p1: "Acordes de até seis notas em qualquer trilha, nomes de trilha, e a tela ALL do HOME com as oito trilhas de uma vez.",
+    inside_m_h2: "Efeitos MIDI e roteamento",
+    inside_m_p2: "ECHO, STRUM, HUMAN, faixas de velocity e de altura, uma nota dobrada e NUDGE em cada trilha; splits, camadas, as vozes de um sintetizador polifônico espalhadas por canais, e Program Changes por seção.",
+    inside_m_h3: "Seus aparelhos",
+    inside_m_p3: "Até quatro aparelhos USB num hub alimentado, cada um na sua trilha e no seu canal; lanes de bateria com notas e canais próprios, e templates de aparelho que dão nome aos pads e controles de uma bateria eletrônica.",
+    inside_m_h4: "crow, Just Friends e W/",
+    inside_m_p4: "Altura, gates, envelopes, LFOs e clocks nas quatro saídas do crow, CV de entrada como notas ou mods, e Just Friends e W/ tocados pelo barramento ii, com acordes e tudo.",
+    inside_m_h5: "Cenas, grooves e o Map",
+    inside_m_p5: "Um crossfader entre oito cenas, grooves como DILLA e SKANK, ferramentas de gênero para subidas e drops, e a peça inteira desenhada num mapa antes de você tocá-la.",
+    inside_m_h6: "Mais dois geradores",
+    inside_m_p6: "CELLS, uma fileira de células que faz crescer uma nova geração a cada volta, e GROW, uma planta que se reescreve em frases mais longas e ramificadas.",
+    recipes_m0: "Uma voz modular a partir de uma trilha<small>PITCH e ENV do crow num oscilador e num VCA</small>",
+    recipes_m1: "Just Friends como sintetizador de acordes de seis vozes<small>CHORD no CROW II, NOTES HELD</small>",
+    recipes_m2: "Just Friends como bateria<small>ATLAS no JF KIT</small>",
+    recipes_m3: "Marbles toca o Tessera<small>CV de entrada como notas, no tom</small>",
+    recipes_m4: "Resets que seguem a forma<small>O RESET do crow a cada seção</small>",
+    recipes_m5: "Uma peça de dez minutos pelo computador<small>O Map do editor web</small>",
+    install_cardb0: "Instalar",
+    install_cardb9: "Manual do Tessera MIDI",
+    install_cards9: "O que ele acrescenta: o host USB, os efeitos MIDI, o crow e o Map.",
+    install_cardb10: "Editor do Tessera MIDI",
+    install_cards10: "As oito trilhas do Tessera MIDI pelo computador, e compor no Map.",
   },
   ko: {
-    new37_kicker: "3.7의 새 기능",
-    new37_h2: "연주해 넣고, DAW로 가져가세요",
-    new37_p1: "Capture-to-loop: 건반으로 프레이즈를 연주하면 TURING, EUCLID, MARKOV, MORPH가 이어서 연주합니다 (REC를 누른 채로 STEP에 찍어 넣을 수 있습니다). 새 이펙트 두 가지, DRIVE와 템포에 맞춘 음표 값의 에코 SYNC ECHO. 4도·5도 화음(2NDS, 4THS, 5THS), 고른 타점에서 움직이는 화음, 그리고 FM-1의 처리 시간이 부족할 때 깜박이는 트랙 점.",
-    new37_p2: "Tessera가 이제 Cosmati라는 플러그인으로도 나옵니다: CLAP, VST3, Audio Unit, 그리고 독립 실행 앱, 공개 베타. 같은 펌웨어에 트랙 여덟 개, 더 넓은 EXPANDED 창, DAW의 트랜스포트. <a href=\"plugin/\">다운로드</a> (영어).",
-    new37_p3: "<a href=\"manual/\">매뉴얼</a>에 짧은 가이드 영상 80개가 생겼습니다. 각 영상은 보여 주는 부분 옆에 있습니다 (영어).",
-    new37_p4: "SOURCE KEYS를 쓰는 프로젝트는 3.6.2 이하에서 열리지 않습니다. 새로운 모든 것: <a href=\"https://github.com/Rastapopolix/tessera/releases\">릴리스 노트</a>.",
     nav_demo: "데모",
     nav_generators: "제너레이터",
     nav_inks: "잉크",
@@ -1446,19 +1633,11 @@ window.HOME_TEXT = {
     hero_cta2: "브라우저에서 체험하기",
     hero_cta3: "웹 에디터",
     hero_cta4: "매뉴얼 (영어)",
-    new_kicker: "3.5의 새 기능",
-    new_h2: "패치하고, 지켜보기",
-    new_p1: "FM-1에서 모듈러 방식으로 패치하세요: 두 버스에서 모드를 섞고, LFO로 제너레이터를 클록하고, 트랙 전체를 열고 닫고, MOD DEPTH로 패치 전체를 늦추고, MOD SCOPE에서 모든 케이블의 움직임을 보세요. 이 기능을 쓰는 프로젝트는 3.4.1에서 열리지 않습니다.",
-    new_cap0: "두 LFO를 BUS A에서 섞고, MOD SCOPE에서 봅니다.",
-    new_cap1: "새 케이블: 클록으로 쓰는 EOC, 모드를 스케일하는 GATE, PLAY로 가는 버스.",
-    new_cap2: "각 버스는 SUM, MAX, MIN, DIFF로 섞고, 랙을 걸 수 있습니다.",
-    new_cap3: "스텝 패턴이 FWD, BACK, PEND, FOLD, RAND, DRUNK로 연주됩니다.",
-    new_cap4: "손으로 치듯 연주되는 코드.",
     new_light_h3: "GROUND LIGHT",
     new_light_p: "화면 전체를 따뜻한 종이 위에: MENU &gt; GROUND &gt; LIGHT. 각 잉크는 잘 읽히도록 어둡게 바뀌고, 풍경은 낮이 됩니다.",
     demo_kicker: "들어 보세요",
-    demo_h2: "Tessera 3.5의 4분",
-    demo_p1: "거꾸로 흐르고 접히는 스텝 패턴, 스트럼한 코드, MIX 버스에서 섞이고 모드 스코프로 지켜보는 모드, 밝은 배경과 풍경. 3.5를 위해 만든 세 곡에 담았습니다. 모든 소리와 모든 화면은 펌웨어가 직접 만든 것입니다.",
+    demo_h2: "혼자서도, 장비를 이끌면서도",
+    demo_p1: "빌드마다 영상 하나씩. 두 영상의 모든 화면은 펌웨어가 그렸고, 첫 번째 영상의 모든 소리는 FM-1 자체의 소리입니다.",
     demo_dl: "데모 영상 내려받기 (MP4, 8 MB)",
     why_kicker: "무엇인가",
     why_h2: "시스템으로 작곡하기",
@@ -1482,8 +1661,8 @@ window.HOME_TEXT = {
     inside_tilep3: "히트를 다른 트랙의 소리로 보내고, AND, OR, XOR로 트랙을 결합하고, 다른 트랙의 음높이를 따라가고, 특정 마디에서만 연주하세요.",
     inside_tileh34: "화성",
     inside_tilep4: "Key link로 모든 트랙에 하나의 조성을. Chord 트랙은 진행을 연주하거나 건반으로 직접 입력한 진행을 연주하고, QNT CHRD는 다른 모든 트랙이 그것을 따르게 합니다.",
-    inside_tileh35: "열여섯 개의 케이블",
-    inside_tilep5: "제너레이터를 포함해 어느 트랙의 어떤 소스든 어떤 목적지로든. 3.5의 새 기능: 모듈러 방식 패치를 위한 MIX 버스, EOC, CLOCK, PLAY, 패치 전체를 한 번에 늦추는 MOD DEPTH, 그리고 케이블의 움직임을 보는 MOD SCOPE.",
+    inside_tileh35: "케이블과 모드",
+    inside_tilep5: "제너레이터를 포함해 어느 트랙의 어떤 소스든 어떤 목적지로든: Tessera Synth에 16개, Tessera MIDI에 32개. 모듈러 방식 패치를 위한 MIX 버스, EOC, CLOCK, PLAY, 패치 전체를 한 번에 늦추는 MOD DEPTH, 그리고 케이블의 움직임을 보는 MOD SCOPE.",
     inside_tileh36: "녹음과 프린트",
     inside_tilep6: "패턴을 한 겹씩 쌓아 연주하면 REC는 멈출 때까지 계속 오버더빙합니다. REC를 누르고 있으면 제너레이터가 방금 연주한 것이 편집 가능한 일반 스텝이 됩니다.",
     inside_tileh37: "사운드",
@@ -1502,11 +1681,11 @@ window.HOME_TEXT = {
     generators_cap11: "별이 우주선의 조준선을 지날 때 연주합니다. norns 스크립트 Constellation을 바탕으로.",
     inks_kicker: "잉크",
     inks_h2: "당신의 화면, 당신의 색",
-    inks_p1: "하나의 픽셀 서체, 검정 위의 하나의 잉크. MENU &gt; COLOR에서 FM-1의 외관이나 기분에 맞게 아홉 가지 잉크 중 하나를 고르거나, 네 트랙 각각에 고유한 색을 주어 모드 목록까지 한눈에 구분하게 해 주는 MOSAIC, SUNSET, OCEAN, NEON을 고르세요. 돌리는 노브의 값은 화면 아래에 크게 표시할 수 있습니다. MENU &gt; LARGE VALUE는 자체 그림이 있는 페이지에서는 숨기거나 (AUTO), 어디서나 보이거나, 아예 보이지 않게 합니다.",
+    inks_p1: "하나의 픽셀 서체, 검정 위의 하나의 잉크. MENU &gt; COLOR에서 FM-1의 외관이나 기분에 맞게 아홉 가지 잉크 중 하나를 고르거나, 트랙마다 고유한 색을 주어 모드 목록까지 한눈에 구분하게 해 주는 MOSAIC, SUNSET, OCEAN, NEON을 고르세요. 돌리는 노브의 값은 화면 아래에 크게 표시할 수 있습니다. MENU &gt; LARGE VALUE는 자체 그림이 있는 페이지에서는 숨기거나 (AUTO), 어디서나 보이거나, 아예 보이지 않게 합니다.",
     inks_cap1: "기본값",
     recipes_kicker: "레시피",
     recipes_h2: "시작하기 좋은 곳",
-    recipes_p1: "기기에 있는 것만으로 만드는 단계별 패치. 전체 레시피와 팁은 <a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md\">RECIPES.md</a> (영어)에 있습니다.",
+    recipes_p1: "단계별 패치: Tessera Synth에서는 FM-1 자체의 소리로, Tessera MIDI에서는 내 장비와 모듈러로. 전체 레시피와 팁은 <a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md\">RECIPES.md</a> (영어)에 있습니다.",
     recipes_r0: "패칭이 처음인가요? 여기서 시작하세요<small>소스, 코드, 게이트, 클럭을 쉬운 말로</small>",
     recipes_r1: "1분 만에 만드는 첫 제너러티브 패치<small>벨에 Turing, 808에 Atlas</small>",
     recipes_r2: "숨 쉬는 드론<small>Chord DRONE, 필터에 TIDE</small>",
@@ -1522,16 +1701,16 @@ window.HOME_TEXT = {
     install_steph31: "연결",
     install_stepp1: "FM-1을 USB로 컴퓨터에 직접 연결하고, Chrome 또는 Edge에서 설치 프로그램을 여세요.",
     install_steph32: "설치",
-    install_stepp2: "Tessera Synth로 시작하세요. FM-1이 멈추면 같은 릴리스의 싱글 코어 빌드를 쓰세요. FM-1을 다른 장비 구동에만 쓴다면 Tessera MIDI를 고르세요.",
+    install_stepp2: "FM-1 자체의 소리는 Tessera Synth, 다른 장비를 이끌려면 Tessera MIDI를 고르세요. 언제든 오갈 수 있습니다. FM-1이 멈추면 같은 릴리스의 싱글 코어 빌드를 쓰세요.",
     install_steph33: "연주",
-    install_stepp3: "SEQ를 누르고 MODE를 고른 뒤 PLAY를 누르세요. 소리는 컴퓨터에서 <a href=\"webapp/editor/\">웹 에디터</a>로 편집할 수 있습니다.",
+    install_stepp3: "SEQ를 누르고 MODE를 고른 뒤 PLAY를 누르세요. Tessera MIDI에서는 먼저 MIDI SETUP에서 트랙마다 채널을 정하세요. 컴퓨터에서는 <a href=\"webapp/editor/\">웹 에디터</a>로 편집합니다 (Tessera MIDI는 <a href=\"webapp/editor-midi/\">따로</a> 있습니다).",
     install_p2: "FM-1이 쓰는 중에는 연결을 끊지 마세요. Tessera는 모든 의미에서 실험적입니다. 사용에 따른 책임은 본인에게 있습니다.",
     install_cardb1: "@VERSION@ 설치",
-    install_cards1: "Chrome 또는 Edge에서 쓰는 웹 설치 프로그램.",
+    install_cards1: "Chrome 또는 Edge의 웹 설치 프로그램으로 Tessera Synth @VERSION@와 Tessera MIDI @MIDI@.",
     install_cardb2: "브라우저에서 체험하기",
     install_cards2: "화면 속 FM-1에서 소리까지 나는 같은 펌웨어.",
     install_cardb3: ".fwsc 내려받기",
-    install_cards3: "<a href=\"firmware/@FWSC@\">Tessera Synth</a> · <a href=\"firmware/@FWSC1@\">싱글 코어</a> · <a href=\"https://github.com/Rastapopolix/tessera/releases\">모든 릴리스</a>. 터미널에서: <code>python3 tools/fm1_install.py @FWSC@</code> (<a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/tools/fm1_install.py\">fm1_install.py</a>, mido와 python-rtmidi 필요).",
+    install_cards3: "<a href=\"firmware/@FWSC@\">Tessera Synth</a> · <a href=\"firmware/@FWSC1@\">싱글 코어</a> · <a href=\"firmware/tessera-midi.fwsc\">Tessera MIDI</a> · <a href=\"firmware/tessera-midi-1core.fwsc\">싱글 코어</a> · <a href=\"https://github.com/Rastapopolix/tessera/releases\">모든 릴리스</a>. 터미널에서: <code>python3 tools/fm1_install.py @FWSC@</code> (<a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/tools/fm1_install.py\">fm1_install.py</a>, mido와 python-rtmidi 필요).",
     install_cardb4: "매뉴얼",
     install_cards4: "모든 페이지, 노브, 모드 (영어).",
     install_cardb8: "플러그인",
@@ -1596,14 +1775,50 @@ window.HOME_TEXT = {
     map_p1: "Tessera MIDI의 첫 안정 버전이 나왔고, 곡을 구성하는 새로운 방법도 생겼습니다. FM-1을 연결하면 웹 에디터의 Map 탭이 섹션, 에너지, 각 트랙이 들어오고 나가는 지점까지 곡 전체를 그려 줍니다.",
     map_p2: "섹션마다 어떤 트랙이 연주할지 정하고, 형식과 길이를 바꾸고, 에너지 곡선을 그리세요. FM-1이 변경을 바로 받아들이고 맵이 다시 그려집니다. 실행 취소가 있고, 마지막에 적용하거나 버릴 수 있습니다. <a href=\"midi/#compose-on-the-map-in-the-web-editor\">사용 방법 (영어)</a> · <a href=\"webapp/editor-midi/\">에디터 열기</a>",
     install_p3: "Cosmati를 설치하나요? 펌웨어가 아니라 플러그인입니다: <a href=\"plugin/#download\">여기서 다운로드</a>하세요.",
+    demo_cap_s: "3.5를 위해 만든 세 곡으로 4분: 거꾸로 가고 접히는 스텝 패턴, 스트럼 코드, MIX 버스에서 섞고 모드 스코프로 보는 모드.",
+    demo_cap_m: "자막이 있는 7분 둘러보기: 8개 트랙, 새 제너레이터와 코드, MIDI 이펙트, Just Friends와 W/를 곁들인 crow, 롱폼과 Map.",
+    latest_kicker: "최신 소식",
+    latest_h2: "새로운 것",
+    latest_midi: "<b>Tessera MIDI @MIDI@</b>첫 안정 버전: Map, 장비를 위한 8개 트랙, 최대 네 대를 위한 USB 호스트, 그리고 Just Friends와 W/를 곁들인 crow. <a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/docs/RELEASE_MIDI_@MIDI@.md\">릴리스 노트</a>",
+    latest_synth: "<b>Tessera Synth @VERSION@</b>표준 빌드가 이름을 얻었고, 보이스가 모자랄 때 클릭이 줄고 ORACLE의 서브 베이스가 차분해졌습니다. 3.7부터의 새 기능: 건반의 capture-to-loop, DRIVE와 SYNC ECHO, 4도와 5도 화음. <a href=\"https://github.com/Rastapopolix/tessera/releases\">릴리스 노트</a>",
+    latest_cosmati: "<b>Cosmati</b>플러그인(CLAP, VST3, Audio Unit)과 독립 실행 앱으로 쓰는 Tessera. 8개 트랙과 DAW의 트랜스포트. 공개 베타. <a href=\"plugin/\">내려받기</a>",
+    latest_manual: "<b>매뉴얼</b><a href=\"manual/\">Tessera Synth 매뉴얼</a>에는 보여 주는 부분 옆에 짧은 가이드 영상 80개가 있고, Tessera MIDI에는 <a href=\"midi/\">따로 매뉴얼</a>이 있습니다 (영어).",
+    rig_kicker: "Tessera MIDI",
+    rig_h2: "셋업의 중심",
+    rig_p1: "FM-1에 전원이 들어가는 USB 허브를 연결하면 최대 네 대의 장비를 연주합니다: 드럼 머신, 신시사이저, MIDI-CV 모듈, 그리고 트랙을 모듈러용 피치, 게이트, 엔벨로프로 바꾸고 ii 버스로 Just Friends와 W/를 연주하는 crow. 각 트랙은 클럭, START, STOP과 함께 자기 장비와 채널로 갑니다.",
+    rig_p2: "아래 화면은 한 프로젝트에서 가져왔습니다: Octatrack, Analog Rytm, Digitone, Monomachine, 모듈러를 위한 덥 테크노 세트.",
+    rig_cap1: "8개 트랙 전부, 트랙마다 한 줄: 무엇이 연주하는지, 채널, 패턴.",
+    rig_cap2: "그루브 지도에서 읽어 낸 드럼 머신 파트.",
+    rig_cap3: "crow의 ii 버스로 Just Friends에 보내는 코드, 플럭으로.",
+    rig_cap4: "모든 트랙의 채널을 한 페이지에.",
+    rig_more: "<a href=\"midi/#first-steps\">Tessera MIDI 첫걸음</a>: 장비 연결, 채널, 클럭.",
+    inside_synth_h3: "Tessera Synth가 더하는 것",
+    inside_midi_h3: "Tessera MIDI가 더하는 것",
+    inside_m_h1: "8개 트랙, 보이스 제한 없음",
+    inside_m_p1: "어느 트랙에서나 최대 6음의 코드, 트랙 이름, 그리고 8개 트랙을 한 번에 보여 주는 HOME의 ALL 화면.",
+    inside_m_h2: "MIDI 이펙트와 라우팅",
+    inside_m_p2: "모든 트랙에 ECHO, STRUM, HUMAN, 벨로시티와 피치 범위, 겹친 음, NUDGE. 스플릿, 레이어, 채널로 나눈 폴리신스의 보이스, 섹션별 Program Change.",
+    inside_m_h3: "내 장비",
+    inside_m_p3: "전원 허브에 최대 네 대의 USB 장비, 각자 자기 트랙과 채널로. 음과 채널을 따로 갖는 드럼 레인, 드럼 머신의 패드와 컨트롤에 이름을 붙이는 장비 템플릿.",
+    inside_m_h4: "crow, Just Friends, W/",
+    inside_m_p4: "crow의 네 출력에 피치, 게이트, 엔벨로프, LFO, 클럭. 입력 CV는 음이나 모드로. ii 버스로 연주하는 Just Friends와 W/, 코드까지.",
+    inside_m_h5: "씬, 그루브, Map",
+    inside_m_p5: "여덟 씬 사이의 크로스페이더, DILLA와 SKANK 같은 그루브, 빌드와 드롭을 위한 장르 도구, 연주하기 전에 지도로 그려 보는 곡 전체.",
+    inside_m_h6: "제너레이터 두 개 더",
+    inside_m_p6: "한 바퀴마다 새 세대를 키우는 셀의 줄 CELLS, 그리고 스스로를 더 길고 가지 친 프레이즈로 다시 쓰는 식물 GROW.",
+    recipes_m0: "트랙에서 나오는 모듈러 보이스<small>crow의 PITCH와 ENV를 오실레이터와 VCA로</small>",
+    recipes_m1: "6보이스 코드 신스로 쓰는 Just Friends<small>CROW II의 CHORD, NOTES HELD</small>",
+    recipes_m2: "드럼 킷으로 쓰는 Just Friends<small>JF KIT의 ATLAS</small>",
+    recipes_m3: "Marbles가 Tessera를 연주<small>입력 CV를 조성에 맞는 음으로</small>",
+    recipes_m4: "형식을 따르는 리셋<small>섹션마다 crow의 RESET</small>",
+    recipes_m5: "컴퓨터로 만드는 10분짜리 곡<small>웹 에디터의 Map</small>",
+    install_cardb0: "설치",
+    install_cardb9: "Tessera MIDI 매뉴얼",
+    install_cards9: "더하는 것: USB 호스트, MIDI 이펙트, crow, Map.",
+    install_cardb10: "Tessera MIDI 에디터",
+    install_cards10: "컴퓨터에서 다루는 Tessera MIDI의 8개 트랙, 그리고 Map에서 작곡.",
   },
   ja: {
-    new37_kicker: "3.7 の新機能",
-    new37_h2: "弾いて入れて、DAW へ",
-    new37_p1: "Capture-to-loop：鍵盤でフレーズを弾くと、TURING、EUCLID、MARKOV、MORPH がその続きを演奏します（REC を押したままで STEP に書き込めます）。新しいエフェクトが二つ、DRIVE と、テンポに合わせた音価のエコー SYNC ECHO。4度・5度堆積の和音（2NDS、4THS、5THS）、選んだ打点で動く和音、そして FM-1 の処理時間が足りないときに点滅するトラックの点。",
-    new37_p2: "Tessera は Cosmati という名前のプラグインにもなりました：CLAP、VST3、Audio Unit、そしてスタンドアロンアプリ、公開ベータ版です。同じファームウェアに 8 トラック、より広い EXPANDED ウィンドウ、DAW のトランスポート。<a href=\"plugin/\">ダウンロード</a>（英語）。",
-    new37_p3: "<a href=\"manual/\">マニュアル</a>に短いガイド動画が 80 本加わりました。それぞれが説明する部分の横にあります（英語）。",
-    new37_p4: "SOURCE KEYS を使うプロジェクトは 3.6.2 以前では開けません。新機能のすべて：<a href=\"https://github.com/Rastapopolix/tessera/releases\">リリースノート</a>。",
     nav_demo: "デモ",
     nav_generators: "ジェネレーター",
     nav_inks: "インク",
@@ -1614,19 +1829,11 @@ window.HOME_TEXT = {
     hero_cta2: "ブラウザで試す",
     hero_cta3: "Webエディター",
     hero_cta4: "マニュアル（英語）",
-    new_kicker: "3.5 の新機能",
-    new_h2: "パッチして、見る",
-    new_p1: "FM-1 でモジュラー風のパッチング：2つのバスでモッドを混ぜ、LFO でジェネレーターを刻み、トラック全体を開け閉めし、MOD DEPTH でパッチ全体にブレーキをかけ、MOD SCOPE ですべてのコードの動きを見る。これらを使うプロジェクトは 3.4.1 では開けません。",
-    new_cap0: "2つの LFO を BUS A で混ぜ、MOD SCOPE で見る。",
-    new_cap1: "新しいコード：クロックとしての EOC、モッドをスケールする GATE、PLAY へのバス。",
-    new_cap2: "各バスは SUM、MAX、MIN、DIFF で混ぜ、ラグもかけられます。",
-    new_cap3: "ステップパターンは FWD、BACK、PEND、FOLD、RAND、DRUNK で再生。",
-    new_cap4: "手で弾くように鳴るコード。",
     new_light_h3: "GROUND LIGHT",
     new_light_p: "画面全体を温かな紙の上に：MENU &gt; GROUND &gt; LIGHT。各インクは読みやすく濃くなり、風景は昼になります。",
     demo_kicker: "聴いてみる",
-    demo_h2: "Tessera 3.5 の4分間",
-    demo_p1: "逆向きに進み折り返すステップパターン、かき鳴らすコード、MIXバスで混ぜてモッドスコープで見るモッド、明るい背景と風景。3.5のために作った3曲です。音も画面もすべてファームウェア自身のものです。",
+    demo_h2: "単体でも、機材を鳴らしても",
+    demo_p1: "ビルドごとに動画をひとつずつ。どちらの画面もすべてファームウェアが描いたもので、1本目の音はすべて FM-1 自身の音です。",
     demo_dl: "デモ動画をダウンロード（MP4、8 MB）",
     why_kicker: "これは何か",
     why_h2: "システムで作曲する",
@@ -1650,8 +1857,8 @@ window.HOME_TEXT = {
     inside_tilep3: "ヒットを別のトラックの音へ振り分け、AND・OR・XOR でトラックを組み合わせ、別のトラックの音程を追い、特定の小節だけで鳴らします。",
     inside_tileh34: "ハーモニー",
     inside_tilep4: "Key link ですべてのトラックをひとつの調に。Chord トラックはコード進行を、あるいは鍵盤で弾き込んだ自分の進行を演奏し、QNT CHRD で他のトラックすべてがそれに従います。",
-    inside_tileh35: "16本のケーブル",
-    inside_tilep5: "どのトラックのどのソースからどの行き先へも、ジェネレーターも含めて。3.5 の新機能：モジュラー風のパッチングのための MIX バス、EOC、CLOCK、PLAY、パッチ全体をひとつで抑える MOD DEPTH、そしてコードの動きを見る MOD SCOPE。",
+    inside_tileh35: "コードとモッド",
+    inside_tilep5: "どのトラックのどのソースからどの行き先へも、ジェネレーターも含めて：Tessera Synth に16本、Tessera MIDI に32本。モジュラー風のパッチングのための MIX バス、EOC、CLOCK、PLAY、パッチ全体をひとつで抑える MOD DEPTH、そしてコードの動きを見る MOD SCOPE。",
     inside_tileh36: "録音とプリント",
     inside_tilep6: "パターンを一層ずつ弾き込めば、止めるまで REC がオーバーダブを続けます。REC を長押しすると、ジェネレーターが今弾いたものが編集できる普通のステップになります。",
     inside_tileh37: "サウンド",
@@ -1670,11 +1877,11 @@ window.HOME_TEXT = {
     generators_cap11: "星が宇宙船の照準を横切ると鳴ります。norns スクリプト Constellation にもとづく。",
     inks_kicker: "インク",
     inks_h2: "あなたの画面、あなたの色",
-    inks_p1: "ひとつのピクセル書体、黒の上にひとつのインク。MENU &gt; COLOR で FM-1 のボディや気分に合わせて9色のインクから選ぶか、4つのトラックそれぞれに色を与えてモッドの一覧まで一目で見分けられる MOSAIC、SUNSET、OCEAN、NEON を選べます。回しているノブの値は画面下部に大きく表示できます。MENU &gt; LARGE VALUE で、独自の絵があるページでは隠す（AUTO）、どこでも表示、まったく表示しない、を選べます。",
+    inks_p1: "ひとつのピクセル書体、黒の上にひとつのインク。MENU &gt; COLOR で FM-1 のボディや気分に合わせて9色のインクから選ぶか、トラックごとに色を与えてモッドの一覧まで一目で見分けられる MOSAIC、SUNSET、OCEAN、NEON を選べます。回しているノブの値は画面下部に大きく表示できます。MENU &gt; LARGE VALUE で、独自の絵があるページでは隠す（AUTO）、どこでも表示、まったく表示しない、を選べます。",
     inks_cap1: "標準",
     recipes_kicker: "レシピ",
     recipes_h2: "はじめの一歩",
-    recipes_p1: "本体にあるものだけで作れるステップごとのパッチ集。全レシピとヒントは <a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md\">RECIPES.md</a>（英語）にあります。",
+    recipes_p1: "ステップごとのパッチ集：Tessera Synth では FM-1 自身の音で、Tessera MIDI では手持ちの機材とモジュラーで。全レシピとヒントは <a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md\">RECIPES.md</a>（英語）にあります。",
     recipes_r0: "パッチングは初めて？ここから<small>ソース、コード、ゲート、クロックをやさしい言葉で</small>",
     recipes_r1: "1分でできる最初のジェネラティブ・パッチ<small>ベルに Turing、808 に Atlas</small>",
     recipes_r2: "呼吸するドローン<small>Chord DRONE、フィルターに TIDE</small>",
@@ -1690,16 +1897,16 @@ window.HOME_TEXT = {
     install_steph31: "接続",
     install_stepp1: "FM-1 を USB でパソコンに直接つなぎ、Chrome か Edge でインストーラーを開きます。",
     install_steph32: "書き込み",
-    install_stepp2: "まずは Tessera Synth から。FM-1 がそれでクラッシュする場合は、同じリリースのシングルコア版を使ってください。FM-1 をほかの機材を鳴らすためだけに使うなら、Tessera MIDI を選んでください。",
+    install_stepp2: "FM-1 自身の音なら Tessera Synth、ほかの機材を鳴らすなら Tessera MIDI を選んでください。いつでも行き来できます。FM-1 がクラッシュする場合は、同じリリースのシングルコア版を使ってください。",
     install_steph33: "演奏",
-    install_stepp3: "SEQ を押し、MODE を選び、PLAY を押します。音色はパソコンから <a href=\"webapp/editor/\">Webエディター</a>で編集できます。",
+    install_stepp3: "SEQ を押し、MODE を選び、PLAY を押します。Tessera MIDI では、まず MIDI SETUP で各トラックにチャンネルを割り当てます。パソコンからは <a href=\"webapp/editor/\">Webエディター</a>で編集できます（Tessera MIDI には<a href=\"webapp/editor-midi/\">専用のもの</a>があります）。",
     install_p2: "書き込み中は FM-1 を抜かないでください。Tessera はあらゆる意味で実験的です。自己責任でお使いください。",
     install_cardb1: "@VERSION@ をインストール",
-    install_cards1: "Chrome または Edge で使う Webインストーラー。",
+    install_cards1: "Chrome または Edge の Webインストーラーで Tessera Synth @VERSION@ と Tessera MIDI @MIDI@ を。",
     install_cardb2: "ブラウザで試す",
     install_cards2: "同じファームウェアを画面上の FM-1 で、音付きで。",
     install_cardb3: ".fwsc をダウンロード",
-    install_cards3: "<a href=\"firmware/@FWSC@\">Tessera Synth</a> · <a href=\"firmware/@FWSC1@\">シングルコア</a> · <a href=\"https://github.com/Rastapopolix/tessera/releases\">すべてのリリース</a>。ターミナルから: <code>python3 tools/fm1_install.py @FWSC@</code>（<a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/tools/fm1_install.py\">fm1_install.py</a>、mido と python-rtmidi が必要）。",
+    install_cards3: "<a href=\"firmware/@FWSC@\">Tessera Synth</a> · <a href=\"firmware/@FWSC1@\">シングルコア</a> · <a href=\"firmware/tessera-midi.fwsc\">Tessera MIDI</a> · <a href=\"firmware/tessera-midi-1core.fwsc\">シングルコア</a> · <a href=\"https://github.com/Rastapopolix/tessera/releases\">すべてのリリース</a>. ターミナルから: <code>python3 tools/fm1_install.py @FWSC@</code> (<a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/tools/fm1_install.py\">fm1_install.py</a>、mido と python-rtmidi が必要).",
     install_cardb4: "マニュアル",
     install_cards4: "すべてのページ、ノブ、モード（英語）。",
     install_cardb8: "プラグイン",
@@ -1764,6 +1971,48 @@ window.HOME_TEXT = {
     map_p1: "Tessera MIDI の最初の安定版です。曲を組み立てる新しい方法も加わりました。FM-1 をつなぐと、ウェブエディタの Map タブが、セクション、エネルギー、各トラックの出入りまで曲全体を描きます。",
     map_p2: "セクションごとに鳴らすトラックを決め、フォームと長さを変え、エネルギーの曲線を描けます。変更はすぐ FM-1 に届き、マップも描き直されます。元に戻すこともでき、最後に適用か破棄を選べます。<a href=\"midi/#compose-on-the-map-in-the-web-editor\">使い方（英語）</a> · <a href=\"webapp/editor-midi/\">エディタを開く</a>",
     install_p3: "Cosmati をインストールしますか？ファームウェアではなくプラグインです。<a href=\"plugin/#download\">ここからダウンロード</a>してください。",
+    demo_cap_s: "3.5 のために作った3曲で4分：逆に進み折り返すステップパターン、ストラムするコード、MIX バスで混ぜてモッドスコープで見るモッド。",
+    demo_cap_m: "字幕つき7分のツアー：8トラック、新しいジェネレーターとコード、MIDI エフェクト、Just Friends と W/ をつないだ crow、ロングフォーム、そして Map。",
+    latest_kicker: "最新情報",
+    latest_h2: "新着",
+    latest_midi: "<b>Tessera MIDI @MIDI@</b>最初の安定版：Map、機材のための8トラック、最大4台の USB ホスト、そして Just Friends と W/ をつないだ crow。<a href=\"https://github.com/Rastapopolix/tessera/blob/HEAD/docs/RELEASE_MIDI_@MIDI@.md\">リリースノート</a>",
+    latest_synth: "<b>Tessera Synth @VERSION@</b>標準ビルドに名前がつき、ボイスが足りなくなったときのクリックが減り、ORACLE のサブベースが落ち着きました。3.7 からの新機能：鍵盤の capture-to-loop、DRIVE と SYNC ECHO、4度と5度の和音。<a href=\"https://github.com/Rastapopolix/tessera/releases\">リリースノート</a>",
+    latest_cosmati: "<b>Cosmati</b>プラグイン（CLAP、VST3、Audio Unit）とスタンドアロンアプリの Tessera。8トラックと DAW のトランスポート。パブリックベータ。<a href=\"plugin/\">ダウンロード</a>",
+    latest_manual: "<b>マニュアル</b><a href=\"manual/\">Tessera Synth のマニュアル</a>には、説明する箇所の横に短いガイド動画が80本。Tessera MIDI には<a href=\"midi/\">専用のマニュアル</a>があります（英語）。",
+    rig_kicker: "Tessera MIDI",
+    rig_h2: "セットアップの中心に",
+    rig_p1: "給電つき USB ハブを FM-1 につなぐと、最大4台の機材を鳴らします：ドラムマシン、シンセ、MIDI-CV モジュール、そしてトラックをモジュラー用のピッチ、ゲート、エンベロープに変え、ii バスで Just Friends と W/ を鳴らす crow。各トラックはクロック、START、STOP とともに、それぞれの機材とチャンネルへ。",
+    rig_p2: "下の画面はひとつのプロジェクトから：Octatrack、Analog Rytm、Digitone、Monomachine とモジュラーのためのダブテクノのセット。",
+    rig_cap1: "8トラックすべてを1行ずつ：何が鳴らしているか、チャンネル、パターン。",
+    rig_cap2: "グルーヴの地図から読み出すドラムマシンのパート。",
+    rig_cap3: "crow の ii バスで Just Friends に送るコード、プラックで。",
+    rig_cap4: "全トラックのチャンネルを1ページに。",
+    rig_more: "<a href=\"midi/#first-steps\">Tessera MIDI のはじめの一歩</a>：機材の接続、チャンネル、クロック。",
+    inside_synth_h3: "Tessera Synth が加えるもの",
+    inside_midi_h3: "Tessera MIDI が加えるもの",
+    inside_m_h1: "8トラック、ボイス数の制限なし",
+    inside_m_p1: "どのトラックでも最大6音のコード、トラック名、そして8トラックを一度に見せる HOME の ALL 画面。",
+    inside_m_h2: "MIDI エフェクトとルーティング",
+    inside_m_p2: "全トラックに ECHO、STRUM、HUMAN、ベロシティとピッチの範囲、重ねた音、NUDGE。スプリット、レイヤー、チャンネルに振り分けるポリシンセのボイス、セクションごとの Program Change。",
+    inside_m_h3: "あなたの機材",
+    inside_m_p3: "給電ハブに最大4台の USB 機材、それぞれ専用のトラックとチャンネルで。音とチャンネルを個別に持つドラムレーン、ドラムマシンのパッドとコントロールに名前をつける機材テンプレート。",
+    inside_m_h4: "crow、Just Friends、W/",
+    inside_m_p4: "crow の4つの出力にピッチ、ゲート、エンベロープ、LFO、クロック。入力 CV は音符やモッドに。ii バスで鳴らす Just Friends と W/、コードまで。",
+    inside_m_h5: "シーン、グルーヴ、Map",
+    inside_m_p5: "8つのシーンをまたぐクロスフェーダー、DILLA や SKANK のようなグルーヴ、ビルドとドロップのためのジャンル用ツール、演奏する前に地図で見る曲全体。",
+    inside_m_h6: "ジェネレーターがもう2つ",
+    inside_m_p6: "ひと回りごとに新しい世代を育てるセルの列 CELLS と、自分をより長く枝分かれしたフレーズに書き換えていく植物 GROW。",
+    recipes_m0: "トラックから鳴らすモジュラーのボイス<small>crow の PITCH と ENV をオシレーターと VCA へ</small>",
+    recipes_m1: "6ボイスのコードシンセとしての Just Friends<small>CROW II の CHORD、NOTES HELD</small>",
+    recipes_m2: "ドラムキットとしての Just Friends<small>JF KIT の ATLAS</small>",
+    recipes_m3: "Marbles が Tessera を弾く<small>入力 CV をキーに合った音符に</small>",
+    recipes_m4: "曲の形式に沿ったリセット<small>セクションごとに crow の RESET</small>",
+    recipes_m5: "パソコンで作る10分の曲<small>Webエディターの Map</small>",
+    install_cardb0: "インストール",
+    install_cardb9: "Tessera MIDI マニュアル",
+    install_cards9: "加わるもの：USB ホスト、MIDI エフェクト、crow、Map。",
+    install_cardb10: "Tessera MIDI エディター",
+    install_cards10: "パソコンから扱う Tessera MIDI の8トラック、そして Map での作曲。",
   },
 };
 </script>
