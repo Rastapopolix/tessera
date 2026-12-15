@@ -407,6 +407,7 @@ web_tests() {                                     # the editor mock's tables mus
         if python3 -c "import fontTools" 2>/dev/null; then
             step "web pages: Tessera Mono is the firmware's 5 x 7 font" python3 tools/gen_mono_webfont.py --check
         fi
+        step "web pages: the ink picker has the firmware's inks" python3 tools/gen_web_inks.py --check
     else
         echo "== skip web tests (no node)"
     fi
