@@ -121,6 +121,17 @@ static struct {
 #ifndef UH_NAK_TX
 #define UH_NAK_TX 0u
 #endif
+#ifndef UH_TOGGLE_TEST
+#define UH_TOGGLE_TEST 0                                /* (a test build, never released: devices sharing an endpoint, below) */
+#endif
+#if UH_TOGGLE_TEST
+#if UH_NAK_TX
+#error "UH_TOGGLE_TEST: an OUT held in the FIFO cannot share its endpoint (UH_NAK_TX 0)"
+#endif
+#define UH_EP(s) ((s) < 2u ? 1u : (s))                  /* (slots 0 and 1 on EP1, 2 on EP2, 3 on EP3) */
+#else
+#define UH_EP(s) ((s) + 1u)                             /* slot s's host endpoint */
+#endif
 #define UH_RX_MS 1u                                     /* an IN asked this long (ms, at least) may be called off */
 #define UH_CROW_RX_MS 8u                                /* crow's IN (CDC): called off for another device's IN only
                                                          * after this long (an OUT waiting: at UH_RX_MS), so crow's text
@@ -139,6 +150,11 @@ typedef struct {
     uint32_t rx_ms;                                     /* when its IN was asked */
     uint32_t id;                                        /* VID << 16 | PID */
     uint8_t lp;                                         /* its port (DEV lp + 1: the cable bits it takes, in and out) */
+#if UH_TOGGLE_TEST
+    uint8_t tx_tog, rx_tog;                             /* the data toggle its next OUT / IN has */
+    uint8_t dum;                                        /* 1 a dummy OUT is due before its next, 2 under way */
+    uint16_t n_out, n_in;                               /* packets ACKed / read (ABOUT) */
+#endif
     char name[UH_NAME + 1];                             /* its product string as capitals ("DIGITONE"), or "" */
 #if UH_CDC
     uint8_t cdc;                                        /* a USB serial device, not the queue's: UH_CROW crow (crow.c's
@@ -165,6 +181,66 @@ static uint32_t uh_mid[UH_DEVS];                        /* each port's device (V
 static uint8_t uh_txb[UH_DEVS][64] __attribute__((aligned(4))), uh_rxb[UH_DEVS][68] __attribute__((aligned(4)));
 static uint8_t uh_cur = 0xFFu, uh_rr;                   /* the slot FADDR is set for (0xFF none); the next IN to ask */
 static volatile uint8_t uh_lock, uh_locked;             /* main loop: wants the SIE; TIMER5: nothing under way */
+#if UH_TOGGLE_TEST
+/* Can two devices share a host endpoint (so more than four fit)? The endpoint's data toggles must then be set again at
+ * each change of device. The SDK only clears them; Mentor's MUSB, which this SIE's registers follow, can also write
+ * them: TXCSR2 bit 1 (write enable) and bit 0 (the toggle), RXCSR2 bits 2 and 1. uh_tog_probe tries that on the idle
+ * EP1 and reads it back. Where it cannot be written:
+ *   OUT  the toggle cleared (DATA0), then, for a device that waits for DATA1, a dummy packet of zeros first: the device
+ *        must ACK and discard a toggle it already had (USB 2.0 8.6.4), and the ACK moves the SIE on to DATA1
+ *   IN   no way: the packet would be ACKed and lost. Slot 1's IN is left alone, slot 0 keeps EP1's
+ * UH_TOGGLE_TEST 1: what the probe says; 2: as if neither could be written; 3: written whatever was read back */
+static struct {
+    uint8_t tx[4], rx[4];                               /* CSR2 read back: cleared, written 1, after, cleared again */
+    uint8_t tx_ok, rx_ok;                               /* the probe's answer */
+    uint8_t tx_wr, rx_wr;                               /* what is used: written */
+    uint16_t diff;                                      /* the SIE's toggle was not the one counted, after a packet */
+    uint16_t late;                                      /* an IN called off as its packet came (the toggle moved) */
+    uint16_t dums;                                      /* dummy OUTs sent */
+} uh_tg;
+static uint8_t uh_own[5];                               /* host endpoint e's toggles are this slot's (+ 1; 0 nobody's) */
+
+static void uh_tx_tog1(void)                            /* (INDEX set, nothing under way) */
+{
+    sie_wr(S_TXCSR2, 0x22u);
+    sie_wr(S_TXCSR2, 0x23u);
+}
+static void uh_rx_tog1(void)
+{
+    sie_wr(S_RXCSR2, 0x04u);
+    sie_wr(S_RXCSR2, 0x06u);
+}
+/* EP1, idle (the first device found, not started yet). Written 1 it must read 1, stay 1 when CSR2 is written without
+ * the write enable, and go with ClrDataTog: a bit that only keeps what was written fails that */
+static void uh_tog_probe(void)
+{
+    memset(&uh_tg, 0, sizeof uh_tg);
+    memset(uh_own, 0, sizeof uh_own);
+    sie_wr(S_INDEX, 1);
+    sie_wr(S_TXCSR2, 0x20u);
+    sie_wr(S_TXCSR1, 0x48u);
+    uh_tg.tx[0] = (uint8_t)sie_rd(S_TXCSR2);
+    uh_tx_tog1();
+    uh_tg.tx[1] = (uint8_t)sie_rd(S_TXCSR2);
+    sie_wr(S_TXCSR2, 0x20u);
+    uh_tg.tx[2] = (uint8_t)sie_rd(S_TXCSR2);
+    sie_wr(S_TXCSR1, 0x40u);
+    uh_tg.tx[3] = (uint8_t)sie_rd(S_TXCSR2);
+    sie_wr(S_RXCSR2, 0);
+    sie_wr(S_RXCSR1, 0x90u);
+    uh_tg.rx[0] = (uint8_t)sie_rd(S_RXCSR2);
+    uh_rx_tog1();
+    uh_tg.rx[1] = (uint8_t)sie_rd(S_RXCSR2);
+    sie_wr(S_RXCSR2, 0);
+    uh_tg.rx[2] = (uint8_t)sie_rd(S_RXCSR2);
+    sie_wr(S_RXCSR1, 0x80u);
+    uh_tg.rx[3] = (uint8_t)sie_rd(S_RXCSR2);
+    uh_tg.tx_ok = !(uh_tg.tx[0] & 1u) && (uh_tg.tx[1] & 1u) && (uh_tg.tx[2] & 1u) && !(uh_tg.tx[3] & 1u);
+    uh_tg.rx_ok = !(uh_tg.rx[0] & 2u) && (uh_tg.rx[1] & 2u) && (uh_tg.rx[2] & 2u) && !(uh_tg.rx[3] & 2u);
+    uh_tg.tx_wr = UH_TOGGLE_TEST == 3 || (UH_TOGGLE_TEST == 1 && uh_tg.tx_ok);
+    uh_tg.rx_wr = UH_TOGGLE_TEST == 3 || (UH_TOGGLE_TEST == 1 && uh_tg.rx_ok);
+}
+#endif
 #ifndef UH_LOCK_WAIT
 #define UH_LOCK_WAIT() fm1_wdt_feed()
 #endif
@@ -353,6 +429,47 @@ static void uh_name_fit(char *d, const char *nm)
     d[k] = 0;
 }
 
+#if UH_TOGGLE_TEST
+/* slot s's turn (INDEX its endpoint's, nothing under way there): the buffers, the target endpoints and the toggles its,
+ * if another device had them last */
+static void uh_ep_take(uh_dev_t *d, uint32_t s)
+{
+    uint32_t e = UH_EP(s);
+    if (uh_own[e] == s + 1u) return;
+    uh_own[e] = (uint8_t)(s + 1u);
+    uh_ep_bufs(e, uh_txb[s], uh_rxb[s]);
+    if (d->in_ep) {
+        sie_wr(S_RXTYPE, 2u << 4 | d->in_ep);
+        if (uh_tg.rx_wr) {                              /* (else this endpoint's IN is this device's alone: as it is) */
+            if (d->rx_tog) uh_rx_tog1();
+            else sie_wr(S_RXCSR1, 0x80u);
+        }
+    }
+    if (d->out_mps) {
+        sie_wr(S_TXTYPE, 2u << 4 | d->out_ep);
+        d->dum = 0;
+        if (d->tx_tog && uh_tg.tx_wr) uh_tx_tog1();
+        else {
+            sie_wr(S_TXCSR1, 0x40u);
+            d->dum = d->tx_tog;
+        }
+    }
+}
+/* after a packet: the toggle counted, and the SIE's the same? */
+static void uh_tog_tx(uh_dev_t *d)
+{
+    d->n_out++;
+    d->tx_tog ^= 1u;
+    if (uh_tg.tx_ok && (sie_rd(S_TXCSR2) & 1u) != d->tx_tog) uh_tg.diff++;
+}
+static void uh_tog_rx(uh_dev_t *d)
+{
+    d->n_in++;
+    d->rx_tog ^= 1u;
+    if (uh_tg.rx_ok && (sie_rd(S_RXCSR2) >> 1 & 1u) != d->rx_tog) uh_tg.diff++;
+}
+#endif
+
 static void uh_mo_tail(void)                            /* the queue's end: the place of the device furthest behind */
 {
     uint32_t s, r = mo_w;
@@ -475,15 +592,20 @@ static uint32_t uh_dev_add(uint8_t addr, uint8_t at, const uh_midi_t *m, uint32_
         for (s = 0; s < UH_DEVS && p == UH_DEVS; s++)
             if (uh_port_slot(s) == UH_DEVS && (k == 0u ? id && uh_mid[s] == id : k == 1u ? !uh_mid[s] : 1)) p = s;
     s = (uint32_t)(d - uh_d);
-    e = s + 1u;
+    e = UH_EP(s);
     uh_sie_take();
     *d = (uh_dev_t){.addr = addr, .at = at, .in_ep = m->in_ep, .out_ep = m->out_ep, .id = id, .lp = (uint8_t)p};
     d->out_mps = (uint8_t)(m->out_ep ? (m->out_mps < 64u ? m->out_mps : 64u) : 0u);
+#if UH_TOGGLE_TEST
+    if (!uh.run) uh_tog_probe();
+    if (s == 1u && !uh_tg.rx_wr) d->in_ep = 0;          /* (OUT only: EP1's IN is slot 0's) */
+    uh_own[e] = 0;                                      /* (set again on the next turn, whoever's) */
+#endif
     d->rk = d->rk_end = mo_w;                           /* (what is queued already is not its) */
     uh_name_fit(d->name, nm);
 #if UH_CDC
     d->cdc = (uint8_t)cdc;
-    if (cdc == UH_CROW) uh_crow = (uint8_t)e;
+    if (cdc == UH_CROW) uh_crow = (uint8_t)(s + 1u);
 #else
     (void)cdc;
 #endif
@@ -491,7 +613,7 @@ static uint32_t uh_dev_add(uint8_t addr, uint8_t at, const uh_midi_t *m, uint32_
     uh_names();
     sie_wr(S_INDEX, e);
     uh_ep_bufs(e, uh_txb[s], uh_rxb[s]);
-    if (m->in_ep) {
+    if (d->in_ep) {
         sie_wr(S_RXMAXP, 0xFF);
         sie_wr(S_RXCSR1, 0x90);                         /* clear data toggle, flush */
         sie_wr(S_RXCSR2, 0);
@@ -512,14 +634,14 @@ static uint32_t uh_dev_add(uint8_t addr, uint8_t at, const uh_midi_t *m, uint32_
     uh.run = 1;
     uh_any();
     uh_sie_give();
-    return e;
+    return s + 1u;
 }
 
 /* main loop: slot s's device is gone; the notes it played in are let go (as after an input overflow) */
 static void uh_dev_drop(uint32_t s)
 {
     uh_sie_take();
-    sie_wr(S_INDEX, s + 1u);
+    sie_wr(S_INDEX, UH_EP(s));
     if (uh_d[s].out_mps) sie_wr(S_TXCSR1, 0x08u);       /* (flushed: nothing more goes to its address) */
     if (uh_d[s].in_ep) sie_wr(S_RXCSR1, 0x10u);
 #if UH_CDC
@@ -851,6 +973,63 @@ static int uh_res_text(char *d, uint32_t r, uint32_t cls)   /* the result, and t
  *                         speed), the result, the class. Ports not reached (a MIDI device was found before) left out.
  *   MS 0 IN B100 OUT B100 (Tessera MIDI) a MIDI streaming interface that could not be used (#1110): its protocol, then its first two endpoints
  *                         as listed: direction, B bulk / I interrupt / S isochronous, wMaxPacketSize in decimal */
+#if UH_TOGGLE_TEST
+static char *uh_dec(char *d, uint32_t v)                /* 0..9999 (more: 9999) */
+{
+    uint32_t k = 1000;
+    if (v > 9999u) v = 9999u;
+    while (k > 1u && v < k) k /= 10u;
+    for (; k; k /= 10u) *d++ = (char)('0' + v / k % 10u);
+    *d = 0;
+    return d;
+}
+/* the toggle test's lines, above the scan's (23 characters at most):
+ *   TOGGLE OUT YES IN YES  the toggles can be written (the probe)
+ *   OUT 20 21 21 20        CSR2 as read back (uh_tog_probe)
+ *   IN 00 02 02 00
+ *   SHARE OUT WR IN WR     how EP1 is shared: WR written, DUMMY, NO (slot 1 sends nothing in)
+ *   DIFF 0 LATE 0
+ *   DUMMIES 0              (only where they are used)
+ *   EP1 DEV1 O 120 I 8     each device on EP1: packets out and in */
+static int uh_tog_line(uint32_t i, char *b)
+{
+    uint32_t k;
+    char *d;
+    switch (i) {
+    case 0:
+        d = uh_put(b, uh_tg.tx_ok ? "TOGGLE OUT YES" : "TOGGLE OUT NO");
+        uh_put(d, uh_tg.rx_ok ? " IN YES" : " IN NO");
+        return 1;
+    case 1:
+    case 2:
+        d = uh_put(b, i == 1u ? "OUT" : "IN");
+        for (k = 0; k < 4u; k++) d = uh_hex(uh_put(d, " "), i == 1u ? uh_tg.tx[k] : uh_tg.rx[k], 2);
+        return 1;
+    case 3:
+        d = uh_put(b, uh_tg.tx_wr ? "SHARE OUT WR" : "SHARE OUT DUMMY");
+        uh_put(d, uh_tg.rx_wr ? " IN WR" : " IN NO");
+        return 1;
+    case 4:
+        d = uh_dec(uh_put(b, "DIFF "), uh_tg.diff);
+        uh_dec(uh_put(d, " LATE "), uh_tg.late);
+        return 1;
+    case 5:
+        uh_dec(uh_put(b, "DUMMIES "), uh_tg.dums);
+        return 1;
+    }
+    i -= 6u;
+    for (k = 0; k < 2u; k++)
+        if (uh_d[k].addr && !i--) {
+            d = uh_put(b, "EP1 DEV");
+            *d++ = (char)('1' + uh_d[k].lp);
+            d = uh_dec(uh_put(d, " O "), uh_d[k].n_out);
+            uh_dec(uh_put(d, " I "), uh_d[k].n_in);
+            return 1;
+        }
+    return 0;
+}
+#define UH_TOG_LINES (6u + (uh_d[0].addr != 0) + (uh_d[1].addr != 0))
+#endif
 static int uh_diag_line(uint32_t i, char *b)
 {
     static const char *const LINE[] = {"NONE", "D-", "D+", "BOTH"};
@@ -860,6 +1039,10 @@ static int uh_diag_line(uint32_t i, char *b)
     char *d;
     if (!uh_dg.root)
         return 0;
+#if UH_TOGGLE_TEST
+    if (uh_tog_line(i, b)) return 1;
+    i -= UH_TOG_LINES;
+#endif
     if (i == n++)
         return uh_res_text(uh_put(b, uh_dg.root == UH_R_LOW ? "ROOT " : "ROOT FS "), uh_dg.root, uh_dg.root_cls);
     if (i == n++) {
@@ -1004,6 +1187,9 @@ static void uh_session_end(void)
     uh_names();
 #if UH_CDC
     uh_crow = 0;
+#endif
+#if UH_TOGGLE_TEST
+    memset(uh_own, 0, sizeof uh_own);
 #endif
     uh_cur = 0xFFu;
     uh_lock = uh_locked = 0;
@@ -1255,11 +1441,25 @@ static void uh_out_load(uh_dev_t *d, uint32_t s)
 {
     uint32_t n = 0, i = d->rk, p, c;
     uint8_t *b = uh_txb[s];
+#if UH_TOGGLE_TEST
+    if (d->dum == 1u) {                                 /* (a DATA0 the device had already: ACKed, discarded; its real
+                                                         * packet follows at the ACK, uh_mdone) */
+        memset(b, 0, 4);
+        d->dum = 2;
+        d->rk_end = d->rk;
+        d->tx_ms = fm1_ms;
+        uh_tg.dums++;
+        uh_ep_send(UH_EP(s), b, 4);
+        d->busy |= 1u;
+        sie_wr(S_TXCSR1, 0x01u);
+        return;
+    }
+#endif
 #if UH_CDC
     if (!d->held && d->cdc) {                           /* (crow: its lines, as many whole ones as fit) */
         n = crow_take(b, d->out_mps);
         d->tx_ms = fm1_ms;
-        uh_ep_send(s + 1u, b, n);
+        uh_ep_send(UH_EP(s), b, n);
     } else
 #endif
     if (!d->held) {
@@ -1278,7 +1478,7 @@ static void uh_out_load(uh_dev_t *d, uint32_t s)
         }
         d->rk_end = i;
         d->tx_ms = fm1_ms;
-        uh_ep_send(s + 1u, b, n);
+        uh_ep_send(UH_EP(s), b, n);
     }
     d->held = 0;
     d->busy |= 1u;
@@ -1302,6 +1502,12 @@ static void uh_mdone(uh_dev_t *d, uint32_t s)
             d->busy &= (uint8_t)~1u;
             d->tx_err = 0;
             d->rk = d->rk_end;
+#if UH_TOGGLE_TEST
+            if (d->dum == 2u) {
+                d->dum = 0;
+                uh_out_load(d, s);
+            } else uh_tog_tx(d);
+#endif
         }
     }
     if ((d->busy & 2u) && !d->dead) {
@@ -1332,6 +1538,9 @@ static void uh_mdone(uh_dev_t *d, uint32_t s)
             d->rx_err = 0;
             sie_wr(S_RXCSR1, 0x10u);                    /* release the packet */
             d->busy &= (uint8_t)~2u;
+#if UH_TOGGLE_TEST
+            uh_tog_rx(d);
+#endif
         } else if (csr & 0x08u) {                       /* NAKed past the limit: nothing to say */
             sie_wr(S_RXCSR1, 0);
             d->busy &= (uint8_t)~2u;
@@ -1355,7 +1564,10 @@ static void uh_turn(uint32_t s, uint32_t out)
         sie_wr(S_FADDR, d->addr);
         uh_cur = (uint8_t)s;
     }
-    sie_wr(S_INDEX, s + 1u);
+    sie_wr(S_INDEX, UH_EP(s));
+#if UH_TOGGLE_TEST
+    uh_ep_take(d, s);
+#endif
     if (out) uh_out_load(d, s);
     if (d->in_ep) {                                     /* (its IN too: the same address) */
         sie_wr(S_RXCSR1, 0x20u);                        /* ReqPkt */
@@ -1401,7 +1613,7 @@ static void uh_poll(void)                               /* TIMER5: the devices' 
     for (s = 0; s < UH_DEVS; s++) {                     /* what is under way: done yet? */
         d = &uh_d[s];
         if (!d->busy) continue;
-        sie_wr(S_INDEX, s + 1u);
+        sie_wr(S_INDEX, UH_EP(s));
         uh_mdone(d, s);
         busy |= d->busy;
     }
@@ -1411,7 +1623,7 @@ static void uh_poll(void)                               /* TIMER5: the devices' 
         if (s >= UH_DEVS || uh_d[s].busy != 2u || uh_d[s].dead) return;
         if (!uh_lock && uh_d[s].out_mps && (!uh_d[s].held || !uh_others(s)) && uh_out_wants(&uh_d[s], s)) {   /* (one
                                                          * NAKed: again, alone; else its next turn) */
-            sie_wr(S_INDEX, s + 1u);
+            sie_wr(S_INDEX, UH_EP(s));
             uh_out_load(&uh_d[s], s);
             return;
         }
@@ -1424,10 +1636,16 @@ static void uh_poll(void)                               /* TIMER5: the devices' 
                                                          * CROW IN's gates went missing, 2 in 3, with any other device
                                                          * on the hub, Theo 2026-12-08) */
 #endif
-        sie_wr(S_INDEX, s + 1u);                        /* its IN, quiet: called off, the bus for the others */
+        sie_wr(S_INDEX, UH_EP(s));                        /* its IN, quiet: called off, the bus for the others */
         sie_wr(S_RXCSR1, 0x10u);                        /* (ReqPkt cleared, the FIFO flushed) */
         sie_wr(S_RXCSR1, 0);
         uh_d[s].busy = 0;
+#if UH_TOGGLE_TEST
+        if (uh_tg.rx_ok && !uh_tg.diff && (sie_rd(S_RXCSR2) >> 1 & 1u) != uh_d[s].rx_tog) {
+            uh_d[s].rx_tog ^= 1u;                       /* (a packet came as it was called off: the SIE knows) */
+            uh_tg.late++;
+        }
+#endif
     }
     if (uh_lock) {                                      /* the main loop's control transfer */
         uh_locked = 1;

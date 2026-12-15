@@ -12,6 +12,7 @@
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wint-to-pointer-cast"
@@ -116,6 +117,10 @@ static void *ep_tadr[5];
 static uint8_t rx_at[5], tx_at[5];              /* FADDR when each host endpoint's IN / OUT was asked */
 static uint32_t faddr_moves_busy;
 static uint8_t nak_limit;                       /* the model keeps to RXINTERVAL's NAK limit on bulk (the FM-1: no) */               /* FADDR written while another address's transaction was under way */
+static uint8_t hw_tx[5], hw_rx[5];              /* each host endpoint's data toggles */
+static uint8_t dv_out[NDEV], dv_in[NDEV];       /* each device's: the one it waits for, the one it sends next */
+static uint8_t tog_wr = 1;                      /* the toggles can be written (MUSB's CSR2 bits) and read back */
+static uint32_t tog_lost;                       /* packets ACKed and discarded on a toggle (OUT: not a dummy; IN: any) */
 static uint32_t USB_CON0, line_state;
 static uint8_t bus_dead;                /* nothing answers (cable pulled) */
 static uint8_t ep0_timeout;             /* SETUP stays busy until the driver's deadline */
@@ -193,6 +198,7 @@ static int answer(dev_t_ *d, const uint8_t *s)
         pend_addr = (uint8_t)val;
     } else if (rt == 0x00 && rq == 9) {
         d->cfg = (uint8_t)val;
+        dv_out[d - dev] = dv_in[d - dev] = 0;
         d->seen_set_cfg++;
     } else if (rt == 0x21 && rq == 0x22) {               /* CDC: SET_CONTROL_LINE_STATE */
         d->line_state = (uint16_t)(0x100u | val);
@@ -253,6 +259,13 @@ static void deliver_rx(void)            /* an IN asked on a host endpoint: its d
             if (regs[e][27] && nak_limit) *c = 0x08;    /* (the FM-1 did not keep to it, tm8: off by default) */
             continue;
         }
+        dv_in[i] ^= 1u;
+        if ((dv_in[i] ^ 1u) != hw_rx[e]) {              /* (a toggle the host had: ACKed, discarded) */
+            rx_tail[i]++;
+            tog_lost++;
+            continue;
+        }
+        hw_rx[e] ^= 1u;
         memcpy(ep_radr[e], rx_q[i][rx_tail[i] % 8], rx_n[i][rx_tail[i] % 8]);
         regs[e][22] = rx_n[i][rx_tail[i] % 8];
         regs[e][23] = 0;
@@ -319,11 +332,18 @@ static void mock_write(uint32_t r, uint32_t v)
         }
     } else if (index_reg >= 1 && r == 17) {
         dev_t_ *d = by_addr(common[0]);
-        if (v & 0x40u) tx_toggle_clears++;
+        if (v & 0x40u) { tx_toggle_clears++; hw_tx[index_reg] = 0; }
         if (v & 1u) tx_at[index_reg] = common[0];
         regs[index_reg][17] = v & 1u ? (d && d->nak_out ? 0x81u : 3u) : 0u;   /* TXPKTRDY/FIFONotEmpty until an explicit
                                                          * ACK; a NAKing device: NAKed past the limit */
+    } else if (index_reg >= 1 && r == 18) {             /* TXCSR2: bit 1 enables bit 0, the toggle */
+        if (tog_wr && (v & 2u)) hw_tx[index_reg] = v & 1u;
+        regs[index_reg][r] = (uint8_t)(v & ~3u);
+    } else if (index_reg >= 1 && r == 21) {             /* RXCSR2: bit 2 enables bit 1 */
+        if (tog_wr && (v & 4u)) hw_rx[index_reg] = v >> 1 & 1u;
+        regs[index_reg][r] = (uint8_t)(v & ~6u);
     } else if (index_reg >= 1 && r == 20) {
+        if (v & 0x80u) hw_rx[index_reg] = 0;
         if (v == 0x20) {
             regs[index_reg][20] = 0x20;
             rx_at[index_reg] = common[0];
@@ -348,6 +368,8 @@ static uint32_t mock_dt(void)
     uint32_t r = last_read;
     if (r == 15)
         return devctl_ls ? 0x20u : 0x40u;
+    if (index_reg && r == 18) return regs[index_reg][r] | (tog_wr ? hw_tx[index_reg] : 0u);
+    if (index_reg && r == 21) return regs[index_reg][r] | (tog_wr ? (uint32_t)hw_rx[index_reg] << 1 : 0u);
     return r < 16 ? common[r] : regs[index_reg][r];
 }
 static void mock_enable(uint32_t eps) { (void)eps; }
@@ -923,7 +945,12 @@ static void pump(int n)                                 /* TIMER5 polls (a ms ea
             if ((regs[e][17] & 1u) && !(regs[e][17] & 0x80u) && !no_ack[e]) {
                 const uint8_t *p = ep_tadr[e];
                 uint8_t a = tx_at[e];
-                for (uint32_t i = 0; i < ep_cnt[e]; i += 4u)
+                dev_t_ *d = by_addr(a);
+                int took = !d || dv_out[d - dev] == hw_tx[e];
+                if (d && took) dv_out[d - dev] ^= 1u;
+                if (!took && (p[0] | p[1] | p[2] | p[3])) tog_lost++;
+                hw_tx[e] ^= 1u;
+                for (uint32_t i = 0; took && i < ep_cnt[e]; i += 4u)
                     if (got_n[a & 15u] < 64u)
                         got[a & 15u][got_n[a & 15u]++] = (uint32_t)p[i] | (uint32_t)p[i + 1] << 8 |
                                                          (uint32_t)p[i + 2] << 16 | (uint32_t)p[i + 3] << 24;
@@ -1202,7 +1229,12 @@ static void ct_pump(int n)                              /* TIMER5's turns (a ms 
             } else if ((regs[e][17] & 1u) && !(regs[e][17] & 0x80u) && !no_ack[e]) {   /* (the others: as pump) */
                 const uint8_t *p = ep_tadr[e];
                 uint8_t a = tx_at[e];
-                for (uint32_t i = 0; i < ep_cnt[e]; i += 4u)
+                dev_t_ *d = by_addr(a);
+                int took = !d || dv_out[d - dev] == hw_tx[e];
+                if (d && took) dv_out[d - dev] ^= 1u;
+                if (!took && (p[0] | p[1] | p[2] | p[3])) tog_lost++;
+                hw_tx[e] ^= 1u;
+                for (uint32_t i = 0; took && i < ep_cnt[e]; i += 4u)
                     if (got_n[a & 15u] < 64u)
                         got[a & 15u][got_n[a & 15u]++] = (uint32_t)p[i] | (uint32_t)p[i + 1] << 8 |
                                                          (uint32_t)p[i + 2] << 16 | (uint32_t)p[i + 3] << 24;
@@ -1597,9 +1629,78 @@ static void test_name8(void)
 }
 #endif
 
+#if UH_TOGGLE_TEST
+/* two devices on EP1 (UH_TOGGLE_TEST), two on their own: every event arrives once and in order, uneven traffic, a
+ * device dropped and back; with toggles the SIE lets write, and without (OUT by dummies, the second's IN left alone) */
+static void test_share(int can_write)
+{
+    static const int AT[4] = {KBD2, KBD, KBD3, KBD4};
+    uint32_t sent[4] = {0}, in[4] = {0}, rnd = 12345, writes = UH_TOGGLE_TEST == 3 || (UH_TOGGLE_TEST == 1 && can_write);
+    char b[24];
+    tog_wr = (uint8_t)can_write;
+    tog_lost = 0;
+    memset(uh_mid, 0, sizeof uh_mid);
+    connect(HUB);
+    for (int k = 0; k < 4; k++) dev[HUB].port_dev[k + 1] = (uint8_t)(AT[k] + 1);
+    host_on();
+    assert(enumerate() && uh_d[3].addr);
+    assert(uh_tg.tx_ok == can_write && uh_tg.rx_ok == can_write && uh_tg.tx_wr == writes && uh_tg.rx_wr == writes);
+    assert(scan_has(can_write ? "TOGGLE OUT YES IN YES" : "TOGGLE OUT NO IN NO"));
+    assert(scan_has(can_write ? "OUT 20 21 21 20" : "OUT 20 20 20 20"));
+    for (uint32_t i = 0; uh_diag_line(i, b); i++) assert(strlen(b) < sizeof b);
+    mi_r = mi_w;
+    for (int round = 0; round < 4000; round++) {
+        got_clear();
+        uint32_t want[4][8], n[4] = {0};
+        for (int k = 0; k < 4; k++) {
+            rnd = rnd * 1103515245u + 12345u;
+            if (rnd >> 16 & 3u) {                       /* (to DEV k + 1 alone, now and then to all) */
+                uint32_t v = 0x09u | 0x90u << 8 | (sent[k] & 127u) << 16 | (uint32_t)(k + 1) << 24;
+                uint32_t all = (rnd >> 20 & 7u) == 0u;
+                assert(midi_track_emit(all ? v : v | (1u << k) << 4));
+                for (int j = 0; j < 4; j++) if (all || j == k) want[j][n[j]++] = v;
+                sent[k]++;
+            }
+            if ((rnd >> 24 & 7u) == 0u && (k != 1 || writes)) push_to(AT[k], 0x40009009u | (in[k]++ & 127u) << 16);
+        }
+        pump(60);
+        assert(mo_r == mo_w && !faddr_moves_busy);
+        for (int k = 0; k < 4; k++) {
+            uint32_t a = dev[AT[k]].addr;
+            assert(got_n[a] == n[k]);
+            for (uint32_t j = 0; j < n[k]; j++) assert(got[a][j] == want[k][j]);
+            assert(rx_head[AT[k]] == rx_tail[AT[k]]);
+        }
+        mi_r = mi_w;
+        if (round % 500 == 499) {                       /* DEV 1 or 2 out of the hub and back: its toggles start again */
+            int p = 1 + (round / 500 & 1);
+            dev[HUB].port_dev[p] = 0; dev[HUB].port_en[p] = 0; dev[HUB].port_chg[p] |= 1;
+            tick_main(30);
+            assert(!uh_d[p - 1].addr);
+            dev[HUB].port_dev[p] = (uint8_t)(AT[p - 1] + 1); dev[HUB].port_chg[p] |= 1;
+            tick_main(30);
+            assert(uh_d[p - 1].addr && uh_d[p - 1].lp == p - 1);
+            uh.msg = 0; midi_in_overflow = 0;
+        }
+    }
+    if (getenv("SHOW")) printf("events %u of %u, lost %u, diff %u, late %u, dummies %u\n", (unsigned)uh.events, (unsigned)(in[0] + in[1] + in[2] + in[3]), (unsigned)tog_lost, uh_tg.diff, uh_tg.late, uh_tg.dums);
+    assert(uh.events == in[0] + in[1] + in[2] + in[3] && !tog_lost && !uh_tg.diff && (uh_tg.dums > 0) == !writes);
+    uh.want = 0; uh_task(fm1_ms); uh.msg = 0; midi_in_overflow = 0;
+    printf("USB host, two devices on one endpoint (test build %d), toggles %s: OK\n", UH_TOGGLE_TEST,
+           can_write ? "that can be written" : "that cannot");
+}
+#endif
+
 int main(void)
 {
     devices_init();
+#if UH_TOGGLE_TEST
+    test_share(1);
+#if UH_TOGGLE_TEST < 3
+    test_share(0);
+#endif
+    return 0;
+#endif
 #if UH_MULTI
     test_name8();
 #endif

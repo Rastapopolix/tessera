@@ -183,7 +183,7 @@ G_GEN="gen_test gen_planet_test tessera_test chain_test entries_test planner_tes
 G_STORE="storage_test storage_midi_test persistence_test upgrade_test backup_test demo_projects settings_test upreset_test storage_safety_test
     settings_origin_test preset_boot_reset_test fm6_preset_test tsp_cross"
 G_MIDI="midi_control_test midi_out_test seq_dir_test midi_timing_test midi_scale_test midi_uart_test recording_test"
-G_USB="usb_audio_test usb_audio_driver_test usb_audio_tracks_test usb_host_test usb_host_multi usb_host_crow usb_audio_desc_test"
+G_USB="usb_audio_test usb_audio_driver_test usb_audio_tracks_test usb_host_test usb_host_multi usb_host_crow usb_host_share usb_audio_desc_test"
 G_SCALE="scale_test microtonal_test scale_picker_test tune_test uscale_test tuning_test midi_scale_test"
 G_AUDIO="regress audio_test audio_matrix_test ram_audio_test ram_voice_budget_test voice_ceiling_test voice_free_test audio_admission_test resources_test
     dsp_tracks dual_core_test target_budget fs_test"
@@ -614,6 +614,8 @@ if core; then
         usb_host_multi:usb_host_test -O1 -fsanitize=address,undefined -DUH_MULTI=1
     t "USB host, crow (Tessera MIDI): a USB serial device in a slot of its own, whole Lua lines out, its text in" \
         usb_host_crow:usb_host_test -O1 -fsanitize=address,undefined -DUH_MULTI=1 -DUH_CDC=1
+    t "USB host, two devices on one endpoint (a test build): the toggles written, or dummies" \
+        usb_host_share:usb_host_test -O1 -fsanitize=address,undefined -DUH_MULTI=1 -DUH_CDC=1 -DUH_TOGGLE_TEST=1
     run "USB descriptors: MIDI, CDC and audio configurations" python3 tests/usb_audio_desc_test.py
     run "boot images: LZMA records, decoder bounds, malformed streams and XIP dependencies" python3 tests/boot_audio_test.py
     run "resident audio: call graph and flash/RAM ABI boundaries" python3 tests/audio_ram_test.py
