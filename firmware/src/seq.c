@@ -1646,7 +1646,11 @@ static void events_block(uint32_t n)
                     if (!clock_mode) midi_clock_mode(source);
                     clock_mode = source;
                 }
-                if (!clock_mode) continue; /* clocks alone cannot claim local transport */
+                if (!clock_mode) {                     /* clocks alone cannot claim local transport, but set the */
+                    if (status == 0xF8u)               /* tempo (HOME's), and PLAY then follows them (midi_clock.c) */
+                        midi_clock_pulse(ms, time, pulse_count);
+                    continue;
+                }
                 if (status == 0xF8u)
                     midi_clock_pulse(ms, time, pulse_count);
                 else {
