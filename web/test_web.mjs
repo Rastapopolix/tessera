@@ -1749,6 +1749,11 @@ function editorTabs() {
   let err = null;
   try { new vm.Script(script); } catch (e) { err = e.message; }
   ok(!err, "editor: page script compiles" + (err ? ` (${err})` : ""));
+  /* the interface's own scope has the helpers it calls (clamp was only inside the mock's and a converter's: the Map tab's
+     energy points, arrow keys, SKIP and DEPTH threw, 2026-12-15) */
+  const uiPart = script.slice(script.indexOf("/*PROTO-END*/"));
+  const bare = ["clamp", "sleep", "el", "sv"].filter((f) => new RegExp(`[^.\\w]${f}\\(`).test(uiPart) && !new RegExp(`^const ${f} = `, "m").test(uiPart));
+  ok(!bare.length, "editor: the interface defines the helpers it calls" + (bare.length ? `, not ${bare}` : ""));
   ok(!/#[0-9a-f]{3,6}\b/i.test(html.slice(html.indexOf("[hidden]") - 6000, html.indexOf("[hidden]")).replace(/:root[^}]*\}/g, "")),
     "editor: no colours beyond the black / white tokens in the new styles");
 }

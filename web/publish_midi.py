@@ -5,27 +5,41 @@ choice of its own beside the beta, or take it off (--off); the release, the beta
 release's (version X.Y[.Z], from release.yml's tessera-midi-X.Y packages) shows as "Tessera MIDI"; a test build's
 (X.Y[.Z]-tmN, beta.yml) as a test build, with its notes (docs/BETA_NOTES_MIDI.md) under it. Its editor (this
 checkout's web/: device templates, CROW II and the rest the release's editor may lack) goes to webapp/editor-midi/,
-linked from its choice. --off ends either.
+linked from its choice. --off ends either. With a release, --pages also makes Tessera MIDI's pages again from this checkout
+(the project page, which names the release, its manual with its pictures, and webapp/editor/, the same editor); Tessera
+Synth's and Cosmati's manuals and downloads stay as published (they go with their own releases), but for the tabs.
 
-  web/publish_midi.py docs --dual tessera-midi-3.8.fwsc --single tessera-midi-3.8-1core.fwsc \\
-      --version 3.8 --commit SHA --built-at 2026-12-03T08:00:00Z
+  web/publish_midi.py docs --dual tessera-midi-1.0.fwsc --single tessera-midi-1.0-1core.fwsc --pages \\
+      --version 1.0 --commit SHA --built-at 2026-12-16T08:00:00Z --notes docs/RELEASE_MIDI_1.0.md
 
   web/publish_midi.py docs --dual tessera-3.7.7-tm1.fwsc --single tessera-3.7.7-tm1-1core.fwsc \\
       --version 3.7.7-tm1 --commit SHA --built-at 2026-11-28T08:00:00Z [--notes docs/BETA_NOTES_MIDI.md]
   web/publish_midi.py docs --off"""
 import argparse
 from pathlib import Path
-from make_site import main, release_packages
+import shutil
+import make_manual
+from make_site import HERE, copy_editor, home_page, main, release_packages
 from publish_beta import read_notes
 
 
-def publish(out, dual=None, single=None, version=None, commit=None, built_at=None, off=False, notes=None):
+def publish(out, dual=None, single=None, version=None, commit=None, built_at=None, off=False, notes=None, pages=False):
     release, packages = release_packages(out)
     midi = False if off else {"pkg": {"dual": dual, "single": single}, "version": version, "commit": commit,
                               "builtAt": built_at}
     if midi and notes and Path(notes).exists():
         midi["notes"] = read_notes(notes)
     main(packages["dual"], packages["single"], release, out, midi=midi, installer_only=True)
+    if pages:
+        if not midi or "-" in version:
+            raise SystemExit("--pages: with a release (--version X.Y[.Z])")
+        out = Path(out)
+        home_page(out, release)
+        make_manual.make(out, only={"midi"})
+        for f in (HERE.parent / "assets" / "brand").glob("midi_*.png"):
+            (out / "media" / "brand").mkdir(parents=True, exist_ok=True)
+            shutil.copy(f, out / "media" / "brand" / f.name)
+        copy_editor(out / "webapp" / "editor")
 
 
 if __name__ == "__main__":
@@ -38,7 +52,8 @@ if __name__ == "__main__":
     parser.add_argument("--commit")
     parser.add_argument("--built-at")
     parser.add_argument("--notes", help="what is in the test build (docs/BETA_NOTES_MIDI.md), shown on the installer")
+    parser.add_argument("--pages", action="store_true", help="a release: the project page, Tessera MIDI's manual and the editor too")
     args = parser.parse_args()
     if not args.off and not all((args.dual, args.single, args.version, args.commit, args.built_at)):
         parser.error("--dual, --single, --version, --commit and --built-at are needed (or --off)")
-    publish(args.out, args.dual, args.single, args.version, args.commit, args.built_at, args.off, args.notes)
+    publish(args.out, args.dual, args.single, args.version, args.commit, args.built_at, args.off, args.notes, args.pages)

@@ -167,6 +167,27 @@ def copy_sim(sim, dest, version=None):
         shutil.copy(sim / f, dest / f)
 
 
+def midi_release():
+    """Tessera MIDI's newest release, for the project page: the newest docs/RELEASE_MIDI_X.Y[.Z].md"""
+    vs = [tuple(int(n) for n in m.group(1).split(".")) for f in (HERE.parent / "docs").glob("RELEASE_MIDI_*.md")
+          if (m := re.fullmatch(r"RELEASE_MIDI_(\d+\.\d+(?:\.\d+)?)\.md", f.name))]
+    if not vs:
+        raise SystemExit("no docs/RELEASE_MIDI_X.Y.md: the project page names Tessera MIDI's release")
+    return ".".join(str(n) for n in max(vs))
+
+
+def home_page(out, version):
+    """the project page, for Tessera Synth's release `version` and Tessera MIDI's newest"""
+    v = re.sub(r'[^A-Za-z0-9.-]', '-', version)
+    home = (HERE / "home" / "index.html").read_text(encoding="utf-8")
+    for mark, value in (("@VERSION@", version), ("@MIDI@", midi_release()), ("@FWSC1@", f"tessera-{v}-1core.fwsc"),
+                        ("@FWSC@", f"tessera-{v}.fwsc")):
+        if mark not in home:
+            raise SystemExit(f"web/home/index.html has no {mark}; update make_site.py")
+        home = home.replace(mark, value)
+    (Path(out) / "index.html").write_text(home, encoding="utf-8")
+
+
 def version_key(version):
     """X.Y[.Z][-suffix] -> (X, Y, Z): the release a version is or leads to"""
     m = re.match(r"(\d+)\.(\d+)(?:\.(\d+))?", version)
@@ -208,7 +229,7 @@ def main(pkg, single, version, out, nightly=None, installer_only=False, synth=No
         raise SystemExit(f"Tessera MIDI version {midi['version']!r}: use X.Y[.Z] (a release's) or X.Y[.Z]-tmN (a test "
                          "build's, e.g. 3.7.7-tm1)")
     midi_files, midi_meta = (channel(midi, "midi", "tessera-midi", "develop" if "-tm" in midi["version"] else
-                                     "v" + midi["version"]) if midi else ({}, None))
+                                     "midi-v" + midi["version"]) if midi else ({}, None))
     if midi_meta and (midi_editor or (out / "webapp" / "editor-midi" / "index.html").exists()):
         midi_meta["editor"] = "../editor-midi/"     # (its editor: device templates, CROW II .. the release's lacks)
     if nightly is None:
@@ -295,12 +316,7 @@ def main(pkg, single, version, out, nightly=None, installer_only=False, synth=No
     elif bsim.exists() and (not beta_meta or beta_editor):   # (no beta, or a new one without its simulator)
         shutil.rmtree(bsim)
     if not installer_only:                          # the project page, its screens and the brand pictures
-        home = (HERE / "home" / "index.html").read_text(encoding="utf-8")
-        for mark in ("@VERSION@", "@FWSC@", "@FWSC1@"):
-            if mark not in home:
-                raise SystemExit(f"web/home/index.html has no {mark}; update make_site.py")
-        home = home.replace("@VERSION@", version).replace("@FWSC1@", name1).replace("@FWSC@", name)
-        (out / "index.html").write_text(home, encoding="utf-8")
+        home_page(out, version)
         for src, dest in ((HERE.parent / "assets/gallery", out / "media/gallery"),
                           (HERE.parent / "assets/brand", out / "media/brand"),
                           (HERE.parent / "assets/video", out / "media/video"),

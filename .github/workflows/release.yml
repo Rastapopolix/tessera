@@ -1,21 +1,24 @@
 name: Release Tessera
 
-# A tag vX.Y[.Z][-suffix] on main: builds both firmware variants (dual core and MELODEE_DUAL_CORE=0), and both again
-# as Tessera MIDI (TESSERA_MIDI_ONLY=1: tessera-midi-X.Y.fwsc and -1core), runs the full host
-# suite, checks the two packages as the site does (web/make_site.py: one identity, two distinct builds, Tessera's own
-# loader) and publishes a GitHub release with both packages, SHA256SUMS and the notes in docs/RELEASE_X.Y.md (a
-# suffix, as 2.0-rc1, is a prerelease). A tag's packages get a GitHub build provenance attestation (signed for this
-# workflow and commit; `gh attestation verify FILE --repo Rastapopolix/tessera`), checked before publishing (after
-# upstream Melodee 4f5fb6d, with GitHub's own attest action instead of its shared builder). Run by hand (workflow_dispatch) it does all of that but the release: a dry run.
+# A tag vX.Y[.Z][-suffix] on main releases Tessera Synth; a tag midi-vX.Y[.Z][-suffix] releases Tessera MIDI, which has
+# version numbers of its own (TESSERA_MIDI_ONLY=1: tessera-midi-X.Y.fwsc and -1core). Either builds both firmware
+# variants (dual core and MELODEE_DUAL_CORE=0), runs the full host suite, checks the two packages as the site does
+# (web/make_site.py: one identity, two distinct builds, Tessera's own loader) and publishes a GitHub release with both
+# packages, SHA256SUMS and the notes in docs/RELEASE_X.Y.md (Tessera MIDI's: docs/RELEASE_MIDI_X.Y.md). A suffix, as
+# 2.0-rc1, is a prerelease. GitHub's "Latest" stays on Tessera Synth's newest release, which releases/latest links lead to.
+# A tag's packages get a GitHub build provenance attestation (signed for this workflow and commit; `gh attestation verify
+# FILE --repo Rastapopolix/tessera`), checked before publishing (after upstream Melodee 4f5fb6d, with GitHub's own attest
+# action instead of its shared builder). Run by hand (workflow_dispatch; the version midi-X.Y for Tessera MIDI) it does all
+# of that but the release: a dry run.
 # The site is not touched: GitHub Pages serves main's docs/, updated by a pull request (web/make_site.py into docs/,
-# with the simulator from web/sim/build.sh), as the test pages are.
+# with the simulator from web/sim/build.sh; Tessera MIDI's: web/publish_midi.py --pages), as the test pages are.
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', 'midi-v*']
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to build, X.Y[.Z][-suffix] (a dry run: nothing is published)'
+        description: 'Version to build, X.Y[.Z][-suffix], or midi-X.Y[.Z][-suffix] for Tessera MIDI (a dry run: nothing is published)'
         required: true
 
 permissions:
@@ -62,55 +65,51 @@ jobs:
           test "$(git -C "$AC79_SDK" rev-parse HEAD)" = d179b4484759423312073f5fbb232501aa491047
       - name: Version and release notes
         run: |
-          v="${VERSION#v}"
+          case "$VERSION" in
+            midi-*) v="${VERSION#midi-}"; stem=tessera-midi; notes=RELEASE_MIDI_; echo "TESSERA_MIDI_ONLY=1" >> "$GITHUB_ENV" ;;
+            *) v="$VERSION"; stem=tessera; notes=RELEASE_ ;;
+          esac
+          v="${v#v}"
           echo "V=$v" >> "$GITHUB_ENV"
+          echo "STEM=$stem" >> "$GITHUB_ENV"
           base="${v%%-*}"
-          test -f "docs/RELEASE_$base.md" || { echo "docs/RELEASE_$base.md is missing"; exit 1; }
-          echo "NOTES=docs/RELEASE_$base.md" >> "$GITHUB_ENV"
+          test -f "docs/$notes$base.md" || { echo "docs/$notes$base.md is missing"; exit 1; }
       - name: Full host suite (on a development build)
         run: |
-          ./build.sh
-          tests/run_tests.sh
+          env -u TESSERA_MIDI_ONLY ./build.sh     # (the suite builds Tessera MIDI's own host tests itself)
+          env -u TESSERA_MIDI_ONLY tests/run_tests.sh
       - name: Build both release variants
         run: |
           mkdir -p build/release-assets
           ./build.sh --release "$V" 2>&1 | tee dual.log
-          cp "build/tessera-$V.fwsc" build/release-assets/
+          cp "build/tessera-$V.fwsc" "build/release-assets/$STEM-$V.fwsc"
           MELODEE_DUAL_CORE=0 ./build.sh --release "$V" 2>&1 | tee single.log
-          cp "build/tessera-$V-1core.fwsc" build/release-assets/
-      - name: Build both Tessera MIDI variants
-        run: |
-          TESSERA_MIDI_ONLY=1 ./build.sh --release "$V" 2>&1 | tee midi-dual.log   # (3.8: the build for other gear)
-          cp "build/tessera-$V.fwsc" "build/release-assets/tessera-midi-$V.fwsc"
-          TESSERA_MIDI_ONLY=1 MELODEE_DUAL_CORE=0 ./build.sh --release "$V" 2>&1 | tee midi-single.log
-          cp "build/tessera-$V-1core.fwsc" "build/release-assets/tessera-midi-$V-1core.fwsc"
+          cp "build/tessera-$V-1core.fwsc" "build/release-assets/$STEM-$V-1core.fwsc"
       - name: Check the packages as the site does, checksums
         run: |
-          python web/make_site.py "build/release-assets/tessera-$V.fwsc" \
-            "build/release-assets/tessera-$V-1core.fwsc" "$V" build/site-check
-          python web/make_site.py "build/release-assets/tessera-midi-$V.fwsc" \
-            "build/release-assets/tessera-midi-$V-1core.fwsc" "$V" build/site-check-midi
+          python web/make_site.py "build/release-assets/$STEM-$V.fwsc" \
+            "build/release-assets/$STEM-$V-1core.fwsc" "$V" build/site-check
           (cd build/release-assets && sha256sum *.fwsc > SHA256SUMS && cat SHA256SUMS)
           {
-            echo "### Tessera $V"
+            echo "### $STEM $V"
             echo '```'
-            grep -h -E "audio working arena|^app |^package " dual.log single.log midi-dual.log midi-single.log
+            grep -h -E -i "image [0-9]+ B|audio working arena|^app |^package " dual.log single.log
             cat build/release-assets/SHA256SUMS
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Attest the packages (tags only)
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/midi-v'))
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: build/release-assets/*.fwsc
       - uses: actions/upload-artifact@v4
         with:
-          name: tessera-${{ env.V }}
+          name: ${{ env.STEM }}-${{ env.V }}
           path: build/release-assets/*
 
   publish:
     needs: firmware
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/midi-v'))
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -135,9 +134,58 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          v="${GITHUB_REF_NAME#v}"
+          case "$GITHUB_REF_NAME" in
+            midi-v*) v="${GITHUB_REF_NAME#midi-v}"; title="Tessera MIDI"; notes=RELEASE_MIDI_; latest="--latest=false" ;;
+            *) v="${GITHUB_REF_NAME#v}"; title="Tessera"; notes=RELEASE_; latest="" ;;
+          esac
           base="${v%%-*}"
           pre=""
-          case "$v" in *-*) pre="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" build/release-assets/* --verify-tag $pre \
-            --title "Tessera $v" --notes-file "docs/RELEASE_$base.md"
+          case "$v" in *-*) pre="--prerelease"; latest="" ;; esac
+          gh release create "$GITHUB_REF_NAME" build/release-assets/* --verify-tag $pre $latest \
+            --title "$title $v" --notes-file "docs/$notes$base.md"
+
+  # Tessera MIDI's release on the site: its installer choice, its editor and the pages (the project page, the manuals),
+  # made from the released packages and pushed to site-midi-X.Y for a pull request into main, as beta.yml does for a
+  # test build. Merging it makes the release live. Not for a prerelease (midi-vX.Y-suffix).
+  site:
+    needs: publish
+    if: startsWith(github.ref, 'refs/tags/midi-v')
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          path: build/release-assets
+          merge-multiple: true
+      - name: The site, pushed to site-midi-X.Y
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v="${GITHUB_REF_NAME#midi-v}"
+          case "$v" in *-*) echo "::notice::$v is a prerelease: the site stays"; exit 0 ;; esac
+          python -m pip install Pillow fonttools==4.68.0 markdown-it-py
+          commit=$(git rev-parse HEAD)
+          git fetch origin main
+          git worktree add -B "site-midi-$v" ../page origin/main
+          python web/publish_midi.py ../page/docs --pages --dual "build/release-assets/tessera-midi-$v.fwsc" \
+            --single "build/release-assets/tessera-midi-$v-1core.fwsc" --version "$v" --commit "$commit" \
+            --built-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --notes "docs/RELEASE_MIDI_$v.md"
+          cd ../page
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs
+          git add -f docs/firmware/*.fwsc
+          git commit -q -m "Site: Tessera MIDI $v (${commit:0:7})" -m "Built by .github/workflows/release.yml from $GITHUB_REF_NAME."
+          git show --stat HEAD | tail -8
+          git push -f origin "site-midi-$v"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "site-midi-$v" --title "Site: Tessera MIDI $v" \
+            --body "Tessera MIDI $v on the installer, with its editor, the project page and the manuals, from the released packages ($GITHUB_REF_NAME, ${commit:0:7}). Merging makes it live. Built by .github/workflows/release.yml (run $GITHUB_RUN_ID)." ||
+            echo "::notice::No pull request opened (the token may not be allowed to): open one from site-midi-$v into main"
