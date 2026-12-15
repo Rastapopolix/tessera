@@ -13,16 +13,16 @@
 :root {
   /* the Mono look: one ink on near-black (Settings COLOR, YELLOW the default; tools/gen_ui_palettes.py) for headings,
      labels and buttons, the body text a soft off-white (easier on the eyes in long text), the rest the ink at lower strengths; the four tracks as the device's fills: solid, hatched, dotted, striped */
-  --bg: #111; --ink: #ffd020; --surf: #19170f; --raise: #252113; --line: #3b3007; --text: #e6e0d0; --mid: #b9b2a0;
+  --bg: #111; --ink: var(--i-ink, #ffd020); --surf: var(--i-surf, #19170f); --raise: var(--i-raise, #252113); --line: var(--i-line, #3b3007); --text: #e6e0d0; --mid: #b9b2a0;
   --dim: #8e877a;
-  --p1: var(--ink);
-  --p2: repeating-linear-gradient(135deg, var(--ink) 0 2px, transparent 2px 5px);
-  --p3: radial-gradient(circle, var(--ink) 1.2px, transparent 1.6px) 0 0 / 5px 5px;
-  --p4: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 4px);
+  --p1: var(--i-c1, var(--ink));
+  --p2: repeating-linear-gradient(135deg, var(--i-c2, var(--ink)) 0 2px, transparent 2px 5px);
+  --p3: radial-gradient(circle, var(--i-c3, var(--ink)) 1.2px, transparent 1.6px) 0 0 / 5px 5px;
+  --p4: repeating-linear-gradient(90deg, var(--i-c4, var(--ink)) 0 2px, transparent 2px 4px);
   --pixel: "Tessera Mono", ui-monospace, monospace;
   --gap: 6px; --max: 1120px;
 }
-:root[data-theme="light"] { --bg: #f6f2e7; --ink: #1c1a14; --surf: #eee8d6; --raise: #e2d9bf; --line: #c8bd9b; --text: #1c1a14; --mid: #4b4535; --dim: #786e57; color-scheme: light; }
+:root[data-theme="light"] { --bg: #f6f2e7; --ink: var(--i-ink, #1c1a14); --surf: #eee8d6; --raise: #e2d9bf; --line: #c8bd9b; --text: #1c1a14; --mid: #4b4535; --dim: #786e57; color-scheme: light; }
 * { box-sizing: border-box; }
 html { scroll-padding-top: 64px; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/1.65 ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
@@ -141,6 +141,66 @@ main .downloads p { color: var(--mid); }
   header .wide { display: none; }
 }
 </style>
+<!--INKS-BEGIN-->
+<style>/* the ink picker (tools/gen_web_inks.py) */
+.inkpick { position: relative; display: inline-grid; place-items: center; width: 26px; height: 26px; flex: none; vertical-align: middle; }
+.inkpick i { display: block; width: 14px; height: 14px; border: 1px solid currentColor; }
+.inkpick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.inkpick:hover i, .inkpick:focus-within i { outline: 2px solid currentColor; outline-offset: 2px; }
+</style>
+<script id="tessera-inks">/* the page's ink: MENU > COLOR's (tools/gen_web_inks.py, from the firmware's colours), stored as tessera-ink and
+   shared by every page; YELLOW (the default) sets nothing. The page's colours fall back from --i-ink, --i-c1 ..
+   --i-c4 (a colour set's four), --i-line, --i-surf and --i-raise (the dark page's, mixed from the ink) */
+(function () {
+  var INKS = {"YELLOW":[["#ffd020","#ffd020","#ffd020","#ffd020"],["#643c08","#643c08","#643c08","#643c08"]],"WHITE":[["#f0f0f0","#f0f0f0","#f0f0f0","#f0f0f0"],["#000000","#000000","#000000","#000000"]],"GREEN":[["#60ff80","#60ff80","#60ff80","#60ff80"],["#105422","#105422","#105422","#105422"]],"BLUE":[["#88c0ff","#88c0ff","#88c0ff","#88c0ff"],["#1e328c","#1e328c","#1e328c","#1e328c"]],"RED":[["#ff7064","#ff7064","#ff7064","#ff7064"],["#8c102e","#8c102e","#8c102e","#8c102e"]],"ORANGE":[["#ff9028","#ff9028","#ff9028","#ff9028"],["#643c08","#643c08","#643c08","#643c08"]],"PINK":[["#ffb0d8","#ffb0d8","#ffb0d8","#ffb0d8"],["#8c102e","#8c102e","#8c102e","#8c102e"]],"HOT PINK":[["#ff58b0","#ff58b0","#ff58b0","#ff58b0"],["#8c102e","#8c102e","#8c102e","#8c102e"]],"LILAC":[["#c096ff","#c096ff","#c096ff","#c096ff"],["#642882","#642882","#642882","#642882"]],"MOSAIC":[["#ffd020","#88c0ff","#ff58b0","#60ff80"],["#643c08","#1e328c","#8c102e","#105422"]],"SUNSET":[["#ff9028","#ff58b0","#c096ff","#ffd020"],["#643c08","#8c102e","#642882","#222222"]],"OCEAN":[["#88c0ff","#40e0d0","#60ff80","#c096ff"],["#1e328c","#005054","#105422","#642882"]],"NEON":[["#00e6ff","#ff5ae6","#b4ff00","#ff8c00"],["#005054","#642882","#105422","#643c08"]]}, NAMES = ["YELLOW", "WHITE", "GREEN", "BLUE", "RED", "ORANGE", "PINK", "HOT PINK", "LILAC", "MOSAIC", "SUNSET", "OCEAN", "NEON"], KEY = "tessera-ink", r = document.documentElement;
+  var VARS = ["--i-ink", "--i-c1", "--i-c2", "--i-c3", "--i-c4", "--i-line", "--i-surf", "--i-raise"];
+  function get() { try { var n = localStorage.getItem(KEY); return INKS[n] ? n : "YELLOW"; } catch (e) { return "YELLOW"; } }
+  function mix(c, pc) { return "color-mix(in srgb, " + c + " " + pc + "%, var(--bg))"; }
+  function cols(n) { return INKS[n][r.dataset.theme === "light" ? 1 : 0]; }
+  function apply() {
+    var n = get(), s = r.style, c = cols(n), set = c[1] !== c[0];
+    VARS.forEach(function (k) { s.removeProperty(k); });
+    if (n !== "YELLOW") {
+      s.setProperty("--i-ink", c[0]);
+      if (set) for (var j = 0; j < 4; j++) s.setProperty("--i-c" + (j + 1), c[j]);
+      if (r.dataset.theme !== "light") {
+        s.setProperty("--i-line", mix(c[0], 18)); s.setProperty("--i-surf", mix(c[0], 4)); s.setProperty("--i-raise", mix(c[0], 9));
+      }
+    }
+    swatch();
+  }
+  function swatch() {
+    var i = document.querySelector(".inkpick i"), n = get(), c = cols(n);
+    if (!i) return;
+    i.style.background = c[1] !== c[0] ? "linear-gradient(90deg," + c[0] + " 0 25%," + c[1] + " 0 50%," + c[2] + " 0 75%," + c[3] + " 0)"
+      : n === "YELLOW" ? "var(--ink, var(--fg))" : c[0];
+    i.parentNode.querySelector("select").value = n;
+  }
+  function picker() {
+    var t = document.getElementById("theme");
+    if (!t || document.querySelector(".inkpick")) return;
+    var l = document.createElement("label"), sel = document.createElement("select");
+    l.className = "inkpick"; l.title = "COLOR"; sel.setAttribute("aria-label", "COLOR");
+    NAMES.forEach(function (n, k) {
+      if (k && INKS[n][0][1] !== INKS[n][0][0] && INKS[NAMES[k - 1]][0][1] === INKS[NAMES[k - 1]][0][0]) {
+        var o = document.createElement("option"); o.disabled = true; o.textContent = "────"; sel.appendChild(o);
+      }
+      var p = document.createElement("option"); p.value = n; p.textContent = n; sel.appendChild(p);
+    });
+    sel.addEventListener("change", function () { try { localStorage.setItem(KEY, sel.value); } catch (e) { /* no storage */ } apply(); });
+    l.appendChild(document.createElement("i")); l.appendChild(sel);
+    if (getComputedStyle(t).float === "right") {        /* (a floated row, as the editor's: beside it, floated too) */
+      l.style.float = "right"; l.style.marginLeft = "6px"; t.parentNode.insertBefore(l, t.nextSibling);
+    } else t.parentNode.insertBefore(l, t);
+    swatch();
+  }
+  apply();
+  new MutationObserver(apply).observe(r, { attributes: true, attributeFilter: ["data-theme"] });
+  addEventListener("storage", function (e) { if (e.key === KEY) apply(); });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", picker); else picker();
+})();
+</script>
+<!--INKS-END-->
 </head>
 <body>
 <a class="skip" href="#main">Skip to the text</a>
@@ -161,7 +221,7 @@ main .downloads p { color: var(--mid); }
   <input id="search-q" type="search" placeholder="Search the Cosmati manual" aria-label="Search the Cosmati manual" autocomplete="off">
   <p class="sr" id="found" aria-live="polite"></p>
   <ol class="results" id="results" hidden></ol>
-  <ol class="toc"><li><a href="#getting-started">Getting started</a></li><li><a href="#the-window">The window</a></li><li><a href="#finding-your-way-sections-tabs-and-the-page-map">Finding your way: sections, tabs and the page map</a></li><li><a href="#using-the-mouse">Using the mouse</a><ol><li><a href="#values">Values</a></li><li><a href="#lists-sheets-and-pictures">Lists, sheets and pictures</a></li><li><a href="#drag-and-drop">Drag and drop</a></li><li><a href="#the-sound-browser">The sound browser</a></li><li><a href="#notes-and-the-drum-grid">Notes and the drum grid</a></li></ol></li><li><a href="#the-computer-keyboard">The computer keyboard</a></li><li><a href="#making-a-piece">Making a piece</a></li><li><a href="#the-sounds">The sounds</a></li><li><a href="#notes-steps-and-chords">Notes, steps and chords</a></li><li><a href="#modulation">Modulation</a></li><li><a href="#the-long-form-piece-entries-and-the-song">The long form: PIECE, ENTRIES and the song</a></li><li><a href="#mixing-and-performing">Mixing and performing</a></li><li><a href="#working-with-tracks">Working with tracks</a></li><li><a href="#trying-things-dice-locks-a--b-and-morph">Trying things: dice, locks, A / B and MORPH</a></li><li><a href="#in-the-daw">In the DAW</a><ol><li><a href="#transport-and-tempo">Transport and tempo</a></li><li><a href="#program-change-steers-the-piece">Program Change steers the piece</a></li><li><a href="#automation">Automation</a></li><li><a href="#track-outputs-and-midi-out">Track outputs and MIDI out</a></li><li><a href="#several-cosmati">Several Cosmati</a></li><li><a href="#a-midi-keyboard-that-steers-the-piece-listen">A MIDI keyboard that steers the piece (LISTEN)</a></li><li><a href="#echoes-on-the-beat">Echoes on the beat</a></li></ol></li><li><a href="#saving-and-project-files">Saving, and project files</a></li><li><a href="#playing-it-from-an-fm-1-and-a-midi-keyboard">Playing it from an FM-1, and a MIDI keyboard</a></li><li><a href="#sounds-only-the-plugin-has">Sounds only the plugin has</a></li><li><a href="#cpu-and-when-something-goes-wrong">CPU, and when something goes wrong</a></li><li><a href="#shortcut-reference">Shortcut reference</a></li><li><a href="#where-each-page-is-explained">Where each page is explained</a></li></ol>
+  <ol class="toc"><li><a href="#getting-started">Getting started</a></li><li><a href="#the-window">The window</a></li><li><a href="#finding-your-way-sections-tabs-and-the-page-map">Finding your way: sections, tabs and the page map</a></li><li><a href="#using-the-mouse">Using the mouse</a><ol><li><a href="#values">Values</a></li><li><a href="#lists-sheets-and-pictures">Lists, sheets and pictures</a></li><li><a href="#drag-and-drop">Drag and drop</a></li><li><a href="#the-sound-browser">The sound browser</a></li><li><a href="#notes-and-the-drum-grid">Notes and the drum grid</a></li></ol></li><li><a href="#the-computer-keyboard">The computer keyboard</a></li><li><a href="#making-a-piece">Making a piece</a></li><li><a href="#the-sounds">The sounds</a></li><li><a href="#your-own-drum-samples">Your own drum samples</a></li><li><a href="#notes-steps-and-chords">Notes, steps and chords</a></li><li><a href="#modulation">Modulation</a></li><li><a href="#the-long-form-piece-entries-and-the-song">The long form: PIECE, ENTRIES and the song</a></li><li><a href="#dub-tools">Dub tools</a></li><li><a href="#from-tessera-midi">From Tessera MIDI</a></li><li><a href="#mixing-and-performing">Mixing and performing</a></li><li><a href="#working-with-tracks">Working with tracks</a></li><li><a href="#trying-things-dice-locks-a--b-and-morph">Trying things: dice, locks, A / B and MORPH</a></li><li><a href="#in-the-daw">In the DAW</a><ol><li><a href="#transport-and-tempo">Transport and tempo</a></li><li><a href="#program-change-steers-the-piece">Program Change steers the piece</a></li><li><a href="#automation">Automation</a></li><li><a href="#track-outputs-and-midi-out">Track outputs and MIDI out</a></li><li><a href="#sidechain">Sidechain</a></li><li><a href="#several-cosmati">Several Cosmati</a></li><li><a href="#a-midi-keyboard-that-steers-the-piece-listen">A MIDI keyboard that steers the piece (LISTEN)</a></li><li><a href="#echoes-on-the-beat">Echoes on the beat</a></li><li><a href="#spring-and-the-dub-sirens">Spring and the dub sirens</a></li><li><a href="#pitch-echo-and-reverse-echo">Pitch echo and reverse echo</a></li><li><a href="#ring-and-crush">Ring and crush</a></li><li><a href="#input-play-your-audio-through-a-track">Input: play your audio through a track</a></li></ol></li><li><a href="#saving-and-project-files">Saving, and project files</a></li><li><a href="#playing-it-from-an-fm-1-and-a-midi-keyboard">Playing it from an FM-1, and a MIDI keyboard</a></li><li><a href="#sounds-only-the-plugin-has">Sounds only the plugin has</a></li><li><a href="#cpu-and-when-something-goes-wrong">CPU, and when something goes wrong</a></li><li><a href="#shortcut-reference">Shortcut reference</a></li><li><a href="#where-each-page-is-explained">Where each page is explained</a></li></ol>
 </nav>
 <main id="main" tabindex="-1">
 <p class="tag">COSMATI · TESSERA AS A CLAP, VST3 AND AU PLUGIN AND A STANDALONE APP</p>
@@ -175,7 +235,7 @@ and it points to the <a href="../manual/">FM-1 manual</a> for what each page and
 SHAPE, PIECE, SOUND, MOD, FX, MIX, SETUP) to reach every page, the mouse to turn, drag and paint, and the DAW for
 tempo, automation and saving. <strong>Right-click</strong> anything for its help and its menu.</p>
 </blockquote>
-<p><a href="../media/plugin/plugin-expanded.png?v=0.1-beta14"><img src="../media/plugin/plugin-expanded.png?v=0.1-beta14" alt="Cosmati in EXPANDED: the FM-1's screen with TRACKS beside it, all eight tracks playing STILL TIDE" /></a></p>
+<p><a href="../media/plugin/plugin-expanded.png?v=0.1-beta17"><img src="../media/plugin/plugin-expanded.png?v=0.1-beta17" alt="Cosmati in EXPANDED: the FM-1's screen with TRACKS beside it, all eight tracks playing STILL TIDE" /></a></p>
 <p><em>EXPANDED: the FM-1's screen and, beside it, TRACKS with all eight tracks (the latest beta, playing STILL TIDE).</em></p>
 <p><strong>To get started,</strong> read <a href="#getting-started">Getting started</a>. To have something at your side while you work, print the
 <strong><a href="../cosmati/cosmati-cheatsheet.pdf">Quick reference</a></strong>: the mouse, keys and sections on two pages
@@ -192,12 +252,15 @@ tempo, automation and saving. <strong>Right-click</strong> anything for its help
 <ul>
 <li><a href="#making-a-piece">Making a piece</a></li>
 <li><a href="#the-sounds">The sounds</a></li>
+<li><a href="#your-own-drum-samples">Your own drum samples</a></li>
 <li><a href="#notes-steps-and-chords">Notes, steps and chords</a></li>
 <li><a href="#modulation">Modulation</a></li>
 </ul>
 <p><strong>The whole song:</strong> the long form, the mix, tracks, and trying things out.</p>
 <ul>
 <li><a href="#the-long-form-piece-entries-and-the-song">The long form: PIECE, ENTRIES and the song</a></li>
+<li><a href="#dub-tools">Dub tools</a></li>
+<li><a href="#from-tessera-midi">From Tessera MIDI</a></li>
 <li><a href="#mixing-and-performing">Mixing and performing</a></li>
 <li><a href="#working-with-tracks">Working with tracks</a></li>
 <li><a href="#trying-things-dice-locks-a--b-and-morph">Trying things: dice, locks, A / B and MORPH</a></li>
@@ -244,8 +307,10 @@ reaching everything the mouse can touch. It comes in two layouts:</p>
 <li><strong>FM-1</strong> is the panel alone, 1000 px wide at 100%.</li>
 <li><strong>EXPANDED</strong> is wider: a second screen, <strong>TRACKS</strong>, sits beside the FM-1's, showing all eight tracks at once
 (their role, engine, pattern, the bar's 16 steps, level, <strong>M</strong> and <strong>S</strong>), and the header has room for GENERATE,
-<strong>A / B</strong> and <strong>MORPH</strong>. A new Cosmati opens in EXPANDED when your screen is wide enough (about 1600 px) and in FM-1
-otherwise. Once you pick a MODE, every new window follows it.</li>
+<strong>A / B</strong> and <strong>MORPH</strong>. It comes in two layouts: <strong>WIDE</strong> (1500 x 624 at 100%, the knobs and sections right of
+TRACKS) and <strong>TALL</strong> (1120 x 760, for a squarer monitor: the knobs, <strong>A / MORPH / B</strong> and the sections in a band
+under the screens, the keys under that). A new Cosmati opens in WIDE when your screen is wide enough (about
+1600 px), in TALL when it is about 1220 px, and in FM-1 otherwise. Once you pick a MODE, every new window follows it.</li>
 </ul>
 <p><strong>Click the Tessera mark</strong> at the top left for the menu:</p>
 <table>
@@ -266,7 +331,7 @@ otherwise. Once you pick a MODE, every new window follows it.</li>
 </tr>
 <tr>
 <td><strong>MODE</strong></td>
-<td>FM-1 or EXPANDED.</td>
+<td>FM-1, or EXPANDED as WIDE (1500 x 624) or TALL (1120 x 760, for a squarer monitor).</td>
 </tr>
 <tr>
 <td><strong>SIZE</strong></td>
@@ -297,6 +362,10 @@ otherwise. Once you pick a MODE, every new window follows it.</li>
 <td>Track outputs as STEREO or MONO pairs (<a href="#track-outputs-and-midi-out">below</a>).</td>
 </tr>
 <tr>
+<td><strong>SAMPLES</strong></td>
+<td><strong>BROWSE</strong> the sample folder (Ctrl+Shift+B), <strong>EMBED</strong> the drum samples' audio in the DAW project, and the sample <strong>FOLDER...</strong> (<a href="#your-own-drum-samples">Your own drum samples</a>).</td>
+</tr>
+<tr>
 <td><strong>ABOUT</strong></td>
 <td>The plugin's version.</td>
 </tr>
@@ -307,11 +376,19 @@ size for every new window, in any DAW, and a project opens in <em>your</em> skin
 <p><strong>Size.</strong> Pick a SIZE, or <strong>drag the window's corner</strong> for any size from 75% up: a size you dragged to shows lit at the
 left of the SIZE row. A HiDPI host's scale (say 125% or 175%) is used as it is. Until you pick one, the window opens no
 wider than your screen less room for the DAW's frame, so a small laptop gets a window that fits.</p>
+<p><strong>Crisp screens.</strong> At a size between whole steps (125%, 150%, 175% ..) the screens, the FM-1's and TRACKS, keep every dot
+of the 5x7 face the same size: each is drawn at the largest half step that fits (125%: as at 100%; 150% and 175%: as
+at 150%), centred in its frame with black round it, while the rest of the window scales as before. With a menu or card
+open over a screen it scales with the rest until the card shuts.</p>
 <p><strong>The strip at the top</strong> (EXPANDED, and GENERATE in both): GENERATE with its style, VAR and seed, then <strong>A</strong>, <strong>MORPH</strong>
-and <strong>B</strong>, then the DAY / NIGHT switch. The <strong>MIDI</strong> lamp beside the mark lights when notes arrive from the DAW.</p>
+and <strong>B</strong> (TALL: under KNOB 1-4), then the DAY / NIGHT switch. The <strong>MIDI</strong> lamp beside the mark lights when notes arrive from the DAW.</p>
 <p><strong>The line under the screen</strong> shows the page you are on and, for a few seconds, <strong>toasts</strong>: short notes about things
 that happened, such as <code>LOADED STILL TIDE</code>, <code>PASTED T2 ONTO T6</code>, <code>CLIP SAVED: &lt;name&gt;</code>, <code>DICE: 3 VALUES</code>,
 <code>SONG PUT BACK BY THE DAW</code>, <code>LISTEN: &lt;style&gt;</code> or <code>COPIED &lt;value&gt;</code>.</p>
+<p><strong>The pattern row</strong> (TESSERA's shell, the same line when no toast is showing): the selected track (<strong>T1</strong>), its pattern
+(<strong>P3</strong>, or <strong>P3&gt;4</strong> while P4 waits for the bar), then <strong>|&lt;</strong> (P1), <strong>&lt;</strong>, <strong>&gt;</strong>, <strong>&gt;|</strong> (P8) and <strong>PLAY</strong> (a square while
+playing). The arrows change the track's pattern as its pattern keys do: at once when stopped, at the next bar when
+playing; the playing pattern again undoes a waiting change. While a CHAIN runs they say STOP TO SWITCH.</p>
 <p><strong>Under the keys:</strong> <strong>OPEN</strong>, <strong>SAVE</strong>, <strong>MIDI</strong> (the clip button), PLAY, REC and the 1-4 / 5-8 switch (FM-1 mode only;
 EXPANDED shows all eight tracks). <strong>OCT+</strong> over <strong>OCT-</strong> at the left of the keys moves them up or down by an octave, up to
 three each way, and both together put them back. They light while the keys are shifted. <strong>SHIFT</strong>, <strong>BACK</strong>, <strong>OK</strong>
@@ -335,7 +412,7 @@ piece). The bottom row is <strong>the sound</strong>, how it sounds, in signal-f
 <tr>
 <td>0</td>
 <td><strong>HOME</strong></td>
-<td>the tracks</td>
+<td>the tracks (again on HOME: 1-4, 5-8 in turn)</td>
 </tr>
 <tr>
 <td>1</td>
@@ -365,7 +442,7 @@ piece). The bottom row is <strong>the sound</strong>, how it sounds, in signal-f
 <tr>
 <td>6</td>
 <td><strong>MOD</strong></td>
-<td>MODS, MATRIX, the LFOs, ORGANIC</td>
+<td>MODS, MATRIX, the LFOs, ORGANIC, STAGES</td>
 </tr>
 <tr>
 <td>7</td>
@@ -422,6 +499,12 @@ on pages that have one. The knob labels on the panel follow the page and the SHI
 </li>
 <li>
 <p><strong>Shift</strong> with a drag or the wheel turns it in <strong>fine steps</strong>: one detent every 32 px, one per wheel notch, and never sped up.</p>
+</li>
+<li>
+<p><strong>Click</strong> a value whose values are words (an FX's TYPE, GEN's MODE, an LFO's WAVE, FORM, FOLLOW, VOICING ...) and its
+<strong>whole list opens under it</strong>, the word it has now lit. Click a word to set it, or use Up / Down (Left / Right: a
+column) and Enter; the wheel moves through the list; Esc or a click elsewhere closes it. A value with only two words
+(FREE / NOTE) still swaps on a click, and double-click still gives its default.</p>
 </li>
 <li>
 <p><strong>Ctrl-click</strong> (Cmd-click on a Mac) a value to <strong>type it</strong>: a box opens under the screen. Names and numbers both work
@@ -503,6 +586,8 @@ CUTOFF at 25%, and MODS opens on it so you set the real source and destination. 
 goes as a <code>.mid</code> file onto a DAW track or a folder (Windows and macOS; on Linux a drag saves it as a click does). A
 plain click saves it in Documents/Tessera/MIDI. The clip is the notes played since PLAY while playing, or the first bars
 rendered when stopped.</li>
+<li><strong>Samples onto a drum track:</strong> drop WAV or AIFF files, or a folder, on the window
+(<a href="#your-own-drum-samples">Your own drum samples</a>).</li>
 </ul>
 <h3 id="the-sound-browser">The sound browser</h3>
 <p>The sound browser (PRESETS) has a <strong>list</strong> on the left (ALL, FAVES, a category, an engine) and the <strong>sounds</strong> on
@@ -533,6 +618,9 @@ while you hold it (a click on the SHIFT button latches it instead).</li>
 <li>Arrow keys: see <a href="#finding-your-way-sections-tabs-and-the-page-map">Finding your way</a>.</li>
 <li><strong>Naming</strong> a project or preset: just type. Letters, digits, space and <code>- . _ / # +</code> go in; Backspace and Delete
 remove, Left / Right move the cursor, Enter is OK, Esc cancels. While NAME is open the keyboard types instead of playing.</li>
+<li><strong>Naming a track:</strong> <strong>RENAME...</strong> in its right-click menu (or RENAME in the Ctrl+K palette), or double-click its name
+on TRACKS. NAME opens for it on the screen; type up to 8 characters and press Enter. The name is saved with the project
+and shows on TRACKS, HOME and the track's output in the DAW.</li>
 </ul>
 <p>With <strong>Ctrl</strong> or <strong>Alt</strong> held, other keys go to the DAW, and to leave every key to the DAW, set <strong>KEYS</strong> to OFF in the menu.</p>
 <p><strong>Key labels.</strong> Where a page gives the keys a job of their own, each key shows it in a tiny label, and hovering says it
@@ -565,20 +653,96 @@ the subtractive and sampled ones, drums and ORACLE, are the manual's <a href="..
 <li><strong>FM6's</strong> STORE page is the last of its EDIT pages, after VOICE.</li>
 <li>The <strong>ENV</strong> and filter pages are drawn so the picture is the control (<a href="#lists-sheets-and-pictures">Pictures are handles</a>).</li>
 </ul>
+<h2 id="your-own-drum-samples">Your own drum samples</h2>
+<p>A DRUM track's <strong>KIT</strong> has a fourth choice after 808, 909 and SID: <strong>USER</strong>, eight pads, one on each lane (KICK, SNARE,
+CLAP, HAT C, HAT O, TOM, RIM, BELL). The grid, accents, ATLAS and its genre banks, FLOURISH, mutes and the MIDI drum
+notes all play them. A pad with no sample (EMPTY) plays the 808's lane, so a half-filled kit still grooves.</p>
+<ul>
+<li>
+<p><strong>Load samples by dropping them</strong> on the window (WAV or AIFF):</p>
+<ul>
+<li><strong>one file on a lane</strong> of the GRID page: that lane's pad;</li>
+<li><strong>one file anywhere else</strong> (the screen, or a TRACKS row in EXPANDED): that track, on the lane its file name names
+(kick, snare, hat ..), else KICK;</li>
+<li><strong>several files or a folder:</strong> a kit, each file to the lane its name names (kick/bd, snare/sd, clap/cp, closed/chh,
+open/ohh, tom, rim/rs/stick, bell/cb/perc). A track that wasn't DRUM becomes DRUM with KIT USER.</li>
+</ul>
+</li>
+<li>
+<p><strong>Layers (up to four files a pad):</strong> in a kit folder, every file whose name says the same lane goes to that pad, in
+name order: <code>kick_1.wav</code> to <code>kick_4.wav</code> give KICK four layers (name them 1 to 4, softest first). The pad's card then
+has <strong>LAYERS</strong>: <strong>VELOCITY</strong> (soft hits play the first, hard hits the last, in equal steps of velocity) or <strong>CYCLE</strong> (each
+hit the next, in order, round and round). One file dropped on a pad replaces all its layers.</p>
+</li>
+<li>
+<p><strong>A pad's card:</strong> right-click a lane's name (left of the cells) on the GRID: TUNE (-24 to +24), LEVEL, DECAY (END at
+127), START (into the sample), VELOCITY (how much the hit's velocity sets the level), CHOKE (OFF, A or B: a hit cuts its
+group's other pads; the hats start in A) and REVERSE. OK sets them, CANCEL drops them. The title names the sample,
+EMPTY, or MISSING with the file it wants.</p>
+</li>
+<li>
+<p><strong>UNDO SAMPLES</strong> at the end of the track's right-click menu puts its sound and pads back as before the last drop (one
+step; a track paste or move clears it).</p>
+</li>
+<li>
+<p><strong>Saved with the project:</strong> each pad's settings and where its file is. Opening a project finds the files again: the
+path itself, then the <strong>sample folder</strong> (Documents/Cosmati/Samples unless you pick another), then a file of the same
+name and size anywhere in it. A toast says how many loaded or which are missing.</p>
+</li>
+<li>
+<p><strong>In the DAW project</strong> the pads' audio is kept too (up to 32 MB; over that, the paths only), so a song opens complete
+on another computer.</p>
+</li>
+<li>
+<p><strong>SAVE</strong> also copies the samples into a folder beside the project, <code>MYSONG.samples</code>, so the two can be zipped and sent;
+OPEN looks there as well.</p>
+</li>
+<li>
+<p><strong>The SAMPLES browser</strong> (<strong>Ctrl+Shift+B</strong>, <strong>SAMPLES &gt; BROWSE</strong> in the menu, or SAMPLE BROWSER in Ctrl+K): the sample
+folder's kits (its folders with WAV or AIFF files in them, also inside folders of folders) and then its loose files.
+The arrows or a click on a file play it to you (over the music, quieter); <strong>Enter</strong> or a double-click loads it onto the
+selected track, on the lane the right column says (its name's lane, else KICK), and the browser stays open for the next.
+A kit opens with <strong>Right</strong> or Enter: <strong>LOAD THE KIT ONTO T..</strong> loads the whole folder as a dropped one; <strong>Left</strong> or
+Backspace goes back. Type to find a sample anywhere in the folder (every word you type, in its name). Esc closes it.</p>
+</li>
+<li>
+<p><strong>SAMPLES</strong> in the menu: <strong>BROWSE</strong> (the browser), <strong>EMBED</strong> (keep the audio in the DAW project, on by default) and
+<strong>FOLDER...</strong> (the sample folder).</p>
+</li>
+<li>
+<p><strong>FIND MISSING...</strong> at the end of a track's right-click menu, when its pads' files weren't found: pick a folder to look in.</p>
+</li>
+<li>
+<p><strong>KIT FROM</strong> (a DRUM track's SOUND sheet: hold OK on a SOUND page): <strong>OWN</strong>, or <strong>T1 to T8</strong>, another DRUM
+track whose kit plays this track's hits: its sounds or samples, chokes, level and FX. Give one kit several tracks,
+each with its own generator (a EUCLID on the kick, another on the hats, ATLAS on the rest): a polyrhythm drum
+machine on one kit, with the hats still choking across tracks. Each track's own MUTE, SOLO and ENTRIES still act on its
+hits; the kit's track mutes only its own. Copying, pasting and moving tracks keep the link pointing at the same kit.</p>
+</li>
+</ul>
+<p>The FM-1 has no KIT USER or KIT FROM: a project with them opens there and plays the 909, each track its own kit.</p>
 <h2 id="notes-steps-and-chords">Notes, steps and chords</h2>
 <p><strong>NOTES</strong> (a STEP track) is a piano roll. All of it is mouse-first:</p>
 <ul>
 <li><strong>Click a step</strong> to put a note there, at the pitch under the mouse (in key when the track quantises). Click the same
-step at another height for a <strong>chord</strong> (up to 4 notes); chord notes are drawn at their own pitch, so each can be picked.</li>
+step at another height, above its notes or lower down in its bar, for a <strong>chord</strong> (up to 4 notes); chord notes are
+drawn at their own pitch, so each can be picked. A MONO voice keeps one note: a click replaces it.</li>
+<li><strong>Double-click</strong> a note for a <strong>chord in key</strong> on it: its 3rd and 5th in the track's scale. Double-click again to add
+the 7th, and once more to go back to the one note. Double-click an empty step for a note and its triad at once.</li>
 <li><strong>Drag up or down</strong> on a note to re-pitch it (it steps over the chord's other notes); <strong>Shift-drag</strong> moves the whole chord.</li>
-<li><strong>Paint:</strong> drag across empty steps to draw a run of notes at the mouse's pitch. Start the drag on a note and it
-<strong>erases</strong> the notes it crosses, ties included. One stroke is one undo step.</li>
+<li><strong>Paint:</strong> drag across empty steps to draw a run of notes at the mouse's pitch. Start the drag on a note or chord and
+it paints <strong>copies</strong> of it onto the empty steps it crosses. One stroke is one undo step.</li>
+<li><strong>Right-drag</strong> across steps <strong>erases</strong> the notes it crosses, ties included; <strong>right-drag</strong> up or down on a note sets
+its <strong>velocity</strong>, four to a detent (as Alt-drag).</li>
 <li><strong>Alt-drag</strong> across a note sets its <strong>length</strong> (it grows over empty steps only); <strong>Alt-drag</strong> up or down sets its
 <strong>velocity</strong>, four to a detent.</li>
-<li><strong>Right-click</strong> a note removes it (a chord's tick: that note). The wheel on a note moves it too.</li>
-<li><strong>The drum grid</strong> (a DRUM track's NOTES): click toggles a hit, right-click clears it, a drag across a lane paints or
-erases hits (by where the drag starts), and dragging up or down on a hit, or the wheel, accents it. An accent is a
-hit's only dynamics in the grid.</li>
+<li><strong>Right-click</strong> a note removes it (a chord's tick: that note); right-click <strong>above</strong> a step's notes clears the whole
+step. The wheel on a note moves it too.</li>
+<li><strong>While the mouse is over the steps</strong> the rows stay put (a place is the same pitch click after click), and the line
+under them says what a click there does: <code>STEP 3 +G5</code> adds G5, <code>STEP 3: E5</code> picks that note.</li>
+<li><strong>The drum grid</strong> (a DRUM track's NOTES): click toggles a hit, right-click clears it, a drag across a lane paints
+hits, a right-drag erases them, and dragging up or down on a hit, or the wheel, accents it. An accent is a hit's only
+dynamics in the grid.</li>
 </ul>
 <p><strong>CHORD tracks.</strong> With PROG set to USER, each chord card on GEN is yours to edit with the mouse: drag a card, or use the
 wheel, to move that chord's root a scale degree; click the <strong>+</strong> card after the last to add one (up to 8); right-click a
@@ -620,6 +784,18 @@ it and plays the first 16.</p>
 <p><strong>Four MIX buses.</strong> Besides BUS A and B, Cosmati has <strong>BUS C</strong> and <strong>BUS D</strong>, as destinations and as sources, each with
 its own MODE (SUM, MAX, MIN, DIFF) and LAG on MODS' sheet (hold OCT+ on MODS). The FM-1 opens a project that uses them
 and leaves the mods into and out of BUS C and D out.</p>
+</li>
+<li>
+<p><strong>SIDE</strong> (last in the sources): the level of whatever plays into Cosmati's <strong>Sidechain</strong> input, 0 to 1. It rises
+at once and falls over about 150 ms, so a kick into the sidechain and SIDE onto a pad's LEVEL at a negative amount
+ducks the pad on every kick; onto CUTOFF, a vocal opens a filter. Nothing on the input: SIDE stays at 0. The FM-1
+opens such a project and leaves the SIDE mods out (<a href="#sidechain">below</a>).</p>
+</li>
+<li>
+<p><strong>HIT</strong> (after BUILD, before STAGES): a short gate on each hit in the sidechain input, a drum, a contact mic, a clap.
+Onto a track's <strong>CLOCK</strong>, each hit steps the track's generator: tap a table and a TURING or ATLAS track plays along.
+It ignores a steady hiss and a held note (one hit at its start), and hits closer than 40 ms count once. Older
+Cosmati and the FM-1 open such a project without the HIT mods.</p>
 </li>
 <li>
 <p><strong>MATRIX:</strong> click a cell to open its mod, or <strong>drag one cell onto another</strong> to make a mod (<a href="#drag-and-drop">above</a>).</p>
@@ -697,9 +873,93 @@ piece. A track's number is dim while it is out and blinks before a change. With 
 as it did before. The grid is saved in the project (in a part the FM-1 skips: it opens there with plain ENTRIES).</p>
 </li>
 <li>
-<p><strong>PERF:</strong> four MACROs; click a MACRO's row to open or make its mod (<a href="#lists-sheets-and-pictures">above</a>).</p>
+<p><strong>PERF:</strong> four MACROs; click a MACRO's row to open or make its mod (<a href="#lists-sheets-and-pictures">above</a>). The <strong>XY pad</strong> at
+the right plays MACRO 1 across and MACRO 2 up: click to put the point there, drag to move both at once.</p>
 </li>
 </ul>
+<h2 id="dub-tools">Dub tools</h2>
+<p>Moves from dub, for any style. They are Cosmati's and the Daisy's (and Tessera MIDI's for the ENTRIES ones); the FM-1
+opens such a project and plays it without them.</p>
+<ul>
+<li><strong>FLOURISH</strong> (hold OK on TIMING for its sheet): a move at the end of every 2, 4 or 8 bars (<strong>WHERE</strong>). <strong>WHAT</strong>:
+<strong>DOUBLE</strong> (each note twice; drums roll), <strong>DROP</strong> (silent), <strong>ECHO</strong> (the notes thrown into the echo) or <strong>OCTAVE</strong> (an
+octave down for a bass, up for the rest; drums roll). <strong>HEAT</strong> 1 is the bar's last step, 2 its last two, 3 harder. It
+fires every time, so the piece replays the same from PLAY.</li>
+<li><strong>The skank chops:</strong> a CHORD track's <strong>HIT</strong> has two more values: <strong>DOUBLE</strong>, a stab on each &quot;and&quot; and the 16th after
+it, and <strong>BUBBLE</strong>, an organ bubble on every 16th but the beat's. At 8 steps a bar both play OFFBEAT.</li>
+<li><strong>FOLLOW RHYTHM KICK</strong> (TWEAK): the track plays only on the steps where an ATLAS source's kick played, so a bass locks
+to the kick drum.</li>
+<li><strong>The genre tools</strong> (as in <a href="../midi/#genre-tools">Tessera MIDI</a>): CHAIN's PHRASE goes to 32 and 64 bars; the grid head's
+menu and CHAIN's sheet have the genre FORMs (TECHNO, HOUSE, DUB TECHNO, DNB, BREAKS, GARAGE, ELECTRO, HIP-HOP) and the
+sheet their feel (tempo, GROOVE, SWING, ATLAS bank, MOVES style); BUILD into a section (a roll, the BUILD mod source, the
+kick or bass cut on its last bar); FOLLOW RHYTHM NOKICK and AFTER; and the KICK mod source, a pump from the ATLAS kicks.
+Also: an ATLAS track's Hat rolls (its GEN sheet), GROOVE SHUF16, 2STEP and JUNGLE with a Groove amount (TEMPO's
+sheet), and CHORD HIT STAB, dub techno's stabs. The MIDI ECHO's CC a repeat and LOUD have no page here (Tessera MIDI had them on its ECHO page until 2026-12-12); a project that has them keeps them.</li>
+<li><strong>STAGES</strong> (MOD &gt; STAGES, as in <a href="../midi/#stages-a-stepped-mod-source">Tessera MIDI</a>): a stepped mod source of 3 to 8
+values, one stage EVERY 1/16 to 4 bars from PLAY, a stage turned below 0 SKIPped. Pick STAGES as a mod's source.</li>
+<li><strong>Part mutes per FORM letter:</strong> right-click an ATLAS or drum track's cell in the ENTRIES grid for AUTO and each part
+(KICK, SNARE, HAT, PART 4, or a drum track's eight lanes), &quot;(OUT)&quot; when out there. A click takes a part out of that
+letter or back in: kick and snare out in B leaves the hat alone.</li>
+<li><strong>THROW ON EXITS</strong> (right-click a letter's head in the ENTRIES grid, or ENTRIES' sheet): when ENTRIES cuts a track out
+on a phrase line, its last hit goes into the echo and rings on after the cut.</li>
+<li><strong>MOVES</strong> (GLO, after ENTRIES): takes tracks out for single bars inside a phrase, per FORM letter: a 2-bar fake-out,
+the bass out the bar before the return. Each track is a row with the phrase's bars across; click a row to pick the
+track and a bar to take it out or back in. <strong>MOVES</strong> (how many bars, 0-100), <strong>STYLE</strong> (DUB, TECHNO, HOUSE, HIP-HOP,
+DNB) and <strong>DRAW</strong> (turn right to draw them from the seeds, left to undo) write them for you by each track's role. An
+ANCHOR is never cut, and every bar keeps something playing.</li>
+<li><strong>SPRING</strong> and the dub sirens: see <a href="#spring-and-the-dub-sirens">Spring and the dub sirens</a>.</li>
+<li><strong>PITCH ECHO</strong> and <strong>REVERSE</strong>: see <a href="#pitch-echo-and-reverse-echo">Pitch echo and reverse echo</a>.</li>
+<li><strong>RING</strong> and <strong>CRUSH</strong>: see <a href="#ring-and-crush">Ring and crush</a>.</li>
+</ul>
+<h2 id="from-tessera-midi">From Tessera MIDI</h2>
+<p>These came over from Tessera MIDI, the FM-1's sequencer-only firmware, and work the same in Cosmati and on the Daisy.
+<a href="../midi/">MIDI.md</a> explains each one at length.</p>
+<ul>
+<li><strong>SCENES FOLLOW</strong> (SCENES, knob 4): XFADE moves itself. <strong>ARC</strong> follows the PIECE shape, <strong>FORM</strong> gives each FORM letter
+its own place between A and B, <strong>1 BAR</strong> to <strong>8 BAR</strong> glide there over that many bars. OFF: XFADE stays where you put it.</li>
+<li><strong>SECTION, PHRASE and PIECE</strong> as mod sources (MODS, last in the list): where the FORM is (A, B, C), how far into the
+phrase, and how far into the piece.</li>
+<li><strong>Roll the form</strong> (PIECE, OCT+ held or right-click): draws new CHAIN, ENTRIES, PIECE and ENERGY settings in their
+ranges and leaves the tracks alone; <strong>Undo</strong> puts the last ones back. CHAIN's sheet has the dub FORMs too.</li>
+<li><strong>TIMING SHAPE SWELL and FADE:</strong> a ratchet's hits grow louder or softer.</li>
+<li><strong>A step's PRE and !PRE</strong> (a step's Condition): plays when the track's last step with a condition of its own played,
+or when it did not. <strong>Random note</strong> (a step's sheet): one of the step's notes each time, or with one note one of the
+scale's above it.</li>
+<li><strong>GROOVE</strong> (SEQ &gt; TEMPO, knob 4): a 16-step feel over every track's sequenced notes, small delays and accents: LAID,
+DRAG, SHUF8, DILLA, SAMBA, SKANK, HUMAN, ACCNT. Live keys stay as played. Saved with the project.</li>
+<li><strong>ROLL:</strong> hold <strong>GLO + F5</strong> (1/16) or <strong>GLO + G5</strong> (1/32) and the selected track's last step repeats until you let
+go; the track plays on underneath and comes back in place.</li>
+<li><strong>KEY TRNS</strong> (SETUP &gt; KEY TRNS): a keyboard on the IN channel transposes every track's sequenced notes but the drums
+and ATLAS by its distance from C4, until the next; its notes play nothing. NOW turns it by hand. <strong>RUN</strong> (KNOB 3)
+<strong>HELD</strong>: those tracks play only while you hold a key on IN, as a keyboard-run sequencer; they keep their place in
+time while silent, so they come back on the beat, and letting go of the last key ends their notes. The drums play
+on. Saved with the project.</li>
+<li><strong>CHORD START and RHYTHM</strong> (a CHORD track's GEN sheet): how many chords into the progression the loop begins, and the
+chords' lengths (EVEN, 2-1-1, 1-1-2, 3-1, PUSH a beat early).</li>
+<li><strong>CONSTELLATION PLANET</strong> (its GEN sheet): one sky in four has a planet coming round; caught, it plays a four-note figure.</li>
+<li><strong>EUCL lanes on ATLAS:</strong> on an ATLAS track, a drum lane with EUCL (SEQ &gt; LANE) plays its Euclidean hits on top of the
+groove.</li>
+<li><strong>LANDSCAPE</strong> stays alive while stopped: the lantern flickers, stars twinkle, the reflections ripple.</li>
+<li><strong>Chords:</strong> up to six notes, with 9TH, 11TH, 13TH, MIN9, DIM, AUG, M7B5 and 6/9; VOIC adds DROP2 and DROP3; <strong>CHRD
+USER</strong> plays the track's CHORD USER chords from the keys, one per scale degree. On STEPS, OCT- held sets each step's
+own chord type and inversion.</li>
+<li><strong>The arp:</strong> more MODEs (SHUF, CONV, DIVG, THUMB, PINKY), OCT up to 8, <strong>FAST</strong> past 1/32 (10 to 60 notes a second),
+<strong>ARP+</strong> (OCT MODE, RESTART, FROM another track, LEN) and <strong>ARP SEQ</strong> (up to 16 steps of offsets, rests, ratchets,
+accents and gates). ARP SEQ with OCT- held, KNOB 3, is <strong>INTERVAL</strong>: OCT's repeats climb 1 to 11 semitones each in
+place of an octave (7: in fifths).</li>
+<li><strong>Drum lanes</strong> (SEQ &gt; LANE and LANE+, a DRUM track): each lane its own <strong>LEN</strong>, <strong>DIV</strong>, <strong>EUCL</strong> and <strong>ROT</strong>, <strong>CHANCE</strong>,
+<strong>RATCH</strong> and <strong>COND</strong>. All 0 plays the grid as before.</li>
+<li><strong>EXT, a track that only sends MIDI:</strong> the last engine in the list. It makes no sound; its notes go out on the track's
+MIDI OUT channel for a DAW instrument or a hardware synth. GENERATE keeps an EXT track EXT. Its EDIT pages are Tessera
+MIDI's note FX and routing: <strong>ECHO</strong>, <strong>FEEL</strong> (strum, fixed velocity, humanise), <strong>VELOCITY</strong>, <strong>PITCH</strong> (double, fold
+into a range), <strong>TIMING</strong> (nudge later, strum curve), <strong>CHANNELS</strong> (spread over channels), <strong>SPLIT</strong>, <strong>VEL LAYER</strong>,
+<strong>PROGRAM</strong>, <strong>PROG ABC</strong> (a program per FORM letter) and <strong>MODULAR</strong> (accent and slide CCs, gate shape). Older Cosmati
+betas and the FM-1 can't open a project with an EXT track.</li>
+<li><strong>SCENES</strong> (a page on every track): a crossfader between two mixes, A and B. A scene holds every track's LEVEL, PAN
+and sends, and the four MACROs; <strong>XFADE</strong> moves them all, and is a mod source too.</li>
+</ul>
+<p>PRE, RANDOM, the planet, CHORD RHYTHM and SCENES FOLLOW are saved in parts older firmware and the FM-1 Synth skip:
+there such steps play every pass, chords play EVEN, and the rest is off.</p>
 <h2 id="mixing-and-performing">Mixing and performing</h2>
 <p><strong>MIX</strong> is MIXER and PERF.</p>
 <ul>
@@ -750,7 +1010,16 @@ selected track's level, pan and first two sends.</p>
 <li>
 <p><strong>TRACKS rows</strong> (EXPANDED): each has a level meter at its left edge, and its role name flashes when a note starts.
 Click a row to select; double-click to open its EDIT page. <strong>M</strong> mutes (with MENU &gt; MUTES on BAR or PHRASE it blinks
-until the mute happens); <strong>S</strong> solos and stays soloed until clicked again; the wheel on a level turns it. A solo isn't saved.</p>
+until the mute happens); <strong>S</strong> solos and stays soloed until clicked again; the wheel on a level turns it. A solo isn't saved.
+Each row also shows its <strong>GEN mode</strong> (STEP dim, or TURN, EUCL, MRKV, ATLS, CHRD ..) and an <strong>L</strong>: LOCK, which keeps
+DICE and MUTATE away from the whole track (saved with the locks). <strong>M</strong>, <strong>S</strong> and <strong>L</strong> over the rows turn that one on
+for all eight tracks, or off when all are on already.</p>
+</li>
+<li>
+<p><strong>Track names</strong> (EXPANDED): double-click a row's name (the role and engine's place, left of the MODE) to name the
+track: the FM-1's screen opens NAME, type up to 8 characters (letters, digits, space, - . _ / # +) and press Enter.
+An empty name means unnamed. The name shows on the row in place of the role and engine, and on HOME. Names are
+saved with the project, come with a track you copy, paste or move, and are the same in Tessera MIDI.</p>
 </li>
 <li>
 <p><strong>The tempo:</strong> a DAW sets it while playing, and a TEMPO mod has no effect then.</p>
@@ -760,7 +1029,7 @@ until the mute happens); <strong>S</strong> solos and stays soloed until clicked
 </li>
 </ul>
 <h2 id="working-with-tracks">Working with tracks</h2>
-<p>Cosmati has <strong>eight tracks</strong>; the FM-1-size window works on four at a time (the 1-4 / 5-8 switch, or Tab), EXPANDED shows all.
+<p>Cosmati has <strong>eight tracks</strong>; the FM-1-size window works on four at a time (the 1-4 / 5-8 switch, Tab, or HOME pressed again on HOME, as in Tessera MIDI), EXPANDED shows all. The header shows which four: 1-4 or 5-8.
 TWEAK's FOLLOW and HOLD and TWEAK 2's TO and WITH can name any of the eight.</p>
 <p><strong>Copy, paste and move.</strong> From MENU &gt; TRACK, a track's right-click menu (on HOME's column or a TRACKS row), or the keys:</p>
 <table>
@@ -775,7 +1044,7 @@ TWEAK's FOLLOW and HOLD and TWEAK 2's TO and WITH can name any of the eight.</p>
 <tr>
 <td><strong>COPY TRACK</strong></td>
 <td>Ctrl+C</td>
-<td>the track whole: sound, patterns, settings, mods onto it, timed notes and motion, chord qualities and ENTRIES cells</td>
+<td>the track whole: sound, patterns, settings, mods onto it, timed notes and motion, chord qualities and ENTRIES cells, its drum lanes, arp and (an EXT track) routing</td>
 </tr>
 <tr>
 <td><strong>PASTE TRACK</strong></td>
@@ -796,6 +1065,11 @@ TWEAK's FOLLOW and HOLD and TWEAK 2's TO and WITH can name any of the eight.</p>
 </table>
 <p>The copy is shared by every Cosmati in the DAW, so a track copied in one pastes into another. Each paste or move is one
 DAW undo step (&quot;PASTE TRACK&quot;, &quot;PASTE SOUND&quot;, &quot;MOVE TRACK&quot;), and a toast says what happened.</p>
+<p><strong>A track's right-click menu</strong> (HOME's column or a TRACKS row) has SOUNDS..., the copy, paste and move rows, MUTATE
+and PUT BACK, <strong>PROPERTIES...</strong> and <strong>RENAME...</strong>. PROPERTIES... opens a card with LEVEL, PAN, MIDI OUT CHANNEL, VOICE
+MODE and GENERATOR MODE, and under ADVANCED TRANSPOSE, PATTERN SWING, PATTERN LENGTH, PATTERN DIVISION and GLIDE. Up and
+Down pick a row, Left and Right or the wheel change it, a change shows in amber, and OK (Enter) sets them all at once;
+CANCEL (Esc) drops them.</p>
 <h2 id="trying-things-dice-locks-a--b-and-morph">Trying things: dice, locks, A / B and MORPH</h2>
 <ul>
 <li><strong>LOCK</strong> a value (right-click it): a padlock shows, and DICE and MUTATE leave it alone.</li>
@@ -856,12 +1130,18 @@ project saves them.</p>
 <ul>
 <li><strong>Track outputs:</strong> besides the stereo mix, eight more outputs, TRACK 1 to TRACK 8, after each track's level and before pan
 and the bus effects. <strong>MENU &gt; OUTPUTS</strong> picks <strong>STEREO</strong> or <strong>MONO</strong> pairs. In CLAP, hosts that switch layouts themselves
-see &quot;Tracks stereo&quot; and &quot;Tracks mono&quot;; VST3 and AU read the setting when loaded.</li>
+see &quot;Tracks stereo&quot; and &quot;Tracks mono&quot;; VST3 and AU read the setting when loaded. Each output is named after its
+track, &quot;T1 BASS&quot; (the sound's kind) or the name you gave it; CLAP hosts that read port names follow the changes.</li>
 <li><strong>MIDI out:</strong> every track's notes, each on its own channel (GLO &gt; MIDI OUT; by default 1 to 8), so Tessera's generators
 can play other instruments. NOTES OUT starts at ALL in the plugin; MENU can set it to KEYS or OFF. Only notes go out. When
 the DAW stops or bypasses Cosmati, every note it left on gets its note-off. Not every DAW takes MIDI from an instrument.</li>
 <li><strong>MIDI clip:</strong> the <strong>MIDI</strong> button under the keys saves, or drags out (<a href="#drag-and-drop">above</a>), the clip.</li>
 </ul>
+<h3 id="sidechain">Sidechain</h3>
+<p>In a DAW, Cosmati's CLAP and VST3 have one audio input, <strong>Sidechain</strong> (stereo). Route a track into it as your DAW does
+for a compressor's sidechain; its level is the mod source <strong>SIDE</strong> (<a href="#modulation">above</a>). Cosmati doesn't hear the input
+otherwise: nothing of it reaches the outputs. The standalone app and the AU have no sidechain input for now. On
+Andamento, the Daisy's line in feeds SIDE.</p>
 <h3 id="several-cosmati">Several Cosmati</h3>
 <p>Up to <strong>8 Cosmati</strong> in one song, each wholly its own: project, transport, window and parameters. A ninth won't open.</p>
 <h3 id="a-midi-keyboard-that-steers-the-piece-listen">A MIDI keyboard that steers the piece (LISTEN)</h3>
@@ -878,6 +1158,41 @@ so on); a black key uses the style the strip shows. A toast says <code>LISTEN: &
 <h3 id="echoes-on-the-beat">Echoes on the beat</h3>
 <p>FX's <strong>SYNC ECHO</strong> repeats on a note value (1/32 to 1/1, triplets and dotted) at the DAW's tempo. The plugin's echo holds
 about 3 s, so a 1/2 or a 1/1 rings as set; the FM-1's holds 371 ms.</p>
+<p>Plain <strong>ECHO</strong>'s <strong>TIME</strong> goes on past the FM-1's 367 ms: the first half of the knob is the FM-1's 10 to 367 ms, the second
+half carries on in 20 ms steps to 2.9 s, for long dub throws that don't follow the beat. On the FM-1 a longer TIME plays as
+367 ms.</p>
+<h3 id="spring-and-the-dub-sirens">Spring and the dub sirens</h3>
+<p>FX's <strong>SPRING</strong> (after SYNC ECHO) is a dub spring tank: REVERB's eight lines made shorter and run through a chain of
+short allpasses first, so a hit comes back with a spring's metallic chirp and flutter. <strong>SIZE</strong> sets the springs'
+length, <strong>DECAY</strong> how long they ring (about 1 to 3.5 s). It is Cosmati's and Andamento's: the FM-1, and Cosmati before
+it, play a project's SPRING as SYNC ECHO.</p>
+<p>Three sounds are dub sirens, under FX in the browser: SID's <strong>DUB SIREN</strong> (a pulse wailing on a triangle LFO at 2 Hz)
+and <strong>PULL UP</strong> (a saw rising on a saw LFO, from the bottom at each press), and PHASE's <strong>WAIL SIREN</strong> (a slower wail).
+Each loads with the track's LFO on pitch, starting its sweep at each note, and puts SYNC ECHO in FX 1 and SPRING in
+FX 2 where those slots are OFF (FX already set on the track are kept). Hold a key for the siren; let go and the echo
+and spring carry it.</p>
+<h3 id="pitch-echo-and-reverse-echo">Pitch echo and reverse echo</h3>
+<p>Two more echoes follow SPRING in FX's TYPE list. <strong>PITCH ECHO</strong> shifts each repeat by <strong>PITCH</strong>, -12 to +12 semitones
+from the last, so a stab climbs or falls away over some six repeats (+7: in fifths, +12: in octaves). At 0 it is a plain
+echo, a touch later. <strong>REVERSE</strong> plays the echo backwards, a <strong>TIME</strong> at a time, so a hit swells up into itself;
+<strong>REPEAT</strong> feeds it back as ECHO's does. Both take ECHO's <strong>TIME</strong> (to 2.9 s; REVERSE at most half of it). They are
+Cosmati's and Andamento's: the FM-1 and older Cosmati play them as SPRING or SYNC ECHO.</p>
+<h3 id="ring-and-crush">Ring and crush</h3>
+<p>Two more come after REVERSE. <strong>RING</strong> is a ring modulator: it multiplies the track by a carrier, so a note turns into
+two new pitches, the carrier above and below it, and the note itself drops out (a bell, a robot voice, a metallic
+dub stab). <strong>FREQ</strong> sets the carrier, 20 Hz at 0 and an octave up every 16 steps, to about 4.8 kHz; low settings
+give a tremolo, high ones clang. <strong>SHAPE</strong> turns the carrier from a sine (two clean sidebands) to a square (a buzzier,
+richer ring). <strong>CRUSH</strong> is a bit and rate crusher: <strong>HOLD</strong> holds each sample for up to 64 samples (0: none), which
+folds high images down into the sound, and <strong>BITS</strong> takes the 16 bits down to 2. Use MIX for how much. Neither one
+takes any memory. They are Cosmati's and Andamento's: the FM-1 and older Cosmati play them as REVERSE or SYNC ECHO.</p>
+<h3 id="input-play-your-audio-through-a-track">Input: play your audio through a track</h3>
+<p><strong>FX &gt; INPUT</strong> (after FX SENDS) puts Cosmati's audio input into the selected track, ahead of its FX: you hear it
+through the track's three inserts, its LEVEL and PAN, its sends to the FX bus, and it mutes with the track (ENTRIES
+and MOVES included). <strong>LEVEL</strong> (KNOB 1) sets how loud (OFF: not at all); <strong>FROM</strong> (KNOB 2) takes both sides as one,
+the left or the right. A guitar through SPRING and PITCH ECHO, a drum machine cut in and out by ENTRIES. The input
+is the plugin's <strong>sidechain</strong> (CLAP and VST3: route a track's audio to it in your DAW; not in the standalone app or
+AU yet); on Andamento it is the line in. The page shows the input's level, or NO INPUT when none has come.</p>
+<p>New in the save: older firmware skips a project's INPUT (TSP_INPUT) and hears no input.</p>
 <h2 id="saving-and-project-files">Saving, and project files</h2>
 <p><strong>The DAW saves Cosmati with your song.</strong> The saved state is the Tessera project (the same bytes SAVE &gt; PROJECT writes on
 the FM-1) plus MASTER, locks and A / B. Open the song again and everything comes back, each Cosmati with its own project. When
@@ -892,7 +1207,15 @@ macOS you can also drop a file on the window.</li>
 the folder once, when the DAW first loads Cosmati, so a new file shows after the DAW restarts).</li>
 <li><strong>A <code>.tsp</code> from Cosmati opens on the FM-1.</strong> Tracks 5 to 8, the ENTRIES grid and CHORD USER qualities are in parts the FM-1
 skips, so it plays the first four tracks with plain ENTRIES; tracks on the plugin-only sounds play a stand-in.</li>
+<li><strong>SAVE FOR FM-1</strong> (right-click <strong>SAVE</strong>, or Ctrl+K and type it): pick which four tracks the FM-1 gets, in the order
+you want them as its tracks 1 to 4, then OK and a file name (it offers &quot;NAME FM-1.tsp&quot;). Every reference moves with
+them, as a MOVE UP / DOWN does: mods, FOLLOW, BRANCH and the rest point at the same tracks as before. The project you
+have open is not changed. Motion recorded on a track that comes from 5 to 8 stays behind (the FM-1 keeps motion for
+tracks 1 to 4 only).</li>
 <li>On Linux the file dialogs need <code>zenity</code> or <code>kdialog</code>.</li>
+<li><strong>The standalone app asks before quitting</strong> with unsaved changes (Save, Don't Save, Cancel). Playing alone isn't a
+change, but EVOLVE and other layers that rewrite the music as it plays are. In a DAW the DAW keeps the song, so it
+never asks.</li>
 </ul>
 <p><strong>MENU (HOME held)</strong> is the FM-1's, less the rows for the device itself: KNOBS, LARGE VALUE, SCREEN OFF, PANEL GAMMA, CLOCK OUT,
 the USB rows, SIM CONTROL and CALIBRATION.</p>
@@ -918,6 +1241,11 @@ own envelopes.</li>
 </ul>
 <p>The Daisy build (Andamento) has them too. On the FM-1 a SID, MACRO or PHASE track plays FM6's INIT sound instead and a SID kit
 plays the 909, so a project still opens and plays there.</p>
+<p><strong>Effects at a higher rate.</strong> The FM-1 runs its effects at a quarter of the sample rate and the reverb's tank at an
+eighth, to fit its processor. Cosmati runs PHASER, WIDTH, FORMANT, SPIT and TAPE at the full rate, ECHO, SYNC ECHO and
+ROOM at half, and REVERB and SPRING's tank at half: the same settings, with the highs kept and no grit folded in. The
+times are the same; the tails come out brighter, and a long DECAY rings closer to its length. A project sounds a little
+duller, as before, on the FM-1.</p>
 <h2 id="cpu-and-when-something-goes-wrong">CPU, and when something goes wrong</h2>
 <p>On average one Cosmati takes about 2% of one core of a 2.1 GHz desktop processor at 48 kHz; eight take about 20%, less where
 the DAW spreads them over cores. There's no shared voice budget as on the FM-1: every track plays as many voices as its engine

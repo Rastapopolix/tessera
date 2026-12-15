@@ -13,16 +13,16 @@
 :root {
   /* the Mono look: one ink on near-black (Settings COLOR, YELLOW the default; tools/gen_ui_palettes.py) for headings,
      labels and buttons, the body text a soft off-white (easier on the eyes in long text), the rest the ink at lower strengths; the four tracks as the device's fills: solid, hatched, dotted, striped */
-  --bg: #111; --ink: #ffd020; --surf: #19170f; --raise: #252113; --line: #3b3007; --text: #e6e0d0; --mid: #b9b2a0;
+  --bg: #111; --ink: var(--i-ink, #ffd020); --surf: var(--i-surf, #19170f); --raise: var(--i-raise, #252113); --line: var(--i-line, #3b3007); --text: #e6e0d0; --mid: #b9b2a0;
   --dim: #8e877a;
-  --p1: var(--ink);
-  --p2: repeating-linear-gradient(135deg, var(--ink) 0 2px, transparent 2px 5px);
-  --p3: radial-gradient(circle, var(--ink) 1.2px, transparent 1.6px) 0 0 / 5px 5px;
-  --p4: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 4px);
+  --p1: var(--i-c1, var(--ink));
+  --p2: repeating-linear-gradient(135deg, var(--i-c2, var(--ink)) 0 2px, transparent 2px 5px);
+  --p3: radial-gradient(circle, var(--i-c3, var(--ink)) 1.2px, transparent 1.6px) 0 0 / 5px 5px;
+  --p4: repeating-linear-gradient(90deg, var(--i-c4, var(--ink)) 0 2px, transparent 2px 4px);
   --pixel: "Tessera Mono", ui-monospace, monospace;
   --gap: 6px; --max: 1120px;
 }
-:root[data-theme="light"] { --bg: #f6f2e7; --ink: #1c1a14; --surf: #eee8d6; --raise: #e2d9bf; --line: #c8bd9b; --text: #1c1a14; --mid: #4b4535; --dim: #786e57; color-scheme: light; }
+:root[data-theme="light"] { --bg: #f6f2e7; --ink: var(--i-ink, #1c1a14); --surf: #eee8d6; --raise: #e2d9bf; --line: #c8bd9b; --text: #1c1a14; --mid: #4b4535; --dim: #786e57; color-scheme: light; }
 * { box-sizing: border-box; }
 html { scroll-padding-top: 64px; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/1.65 ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
@@ -141,6 +141,66 @@ main .downloads p { color: var(--mid); }
   header .wide { display: none; }
 }
 </style>
+<!--INKS-BEGIN-->
+<style>/* the ink picker (tools/gen_web_inks.py) */
+.inkpick { position: relative; display: inline-grid; place-items: center; width: 26px; height: 26px; flex: none; vertical-align: middle; }
+.inkpick i { display: block; width: 14px; height: 14px; border: 1px solid currentColor; }
+.inkpick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.inkpick:hover i, .inkpick:focus-within i { outline: 2px solid currentColor; outline-offset: 2px; }
+</style>
+<script id="tessera-inks">/* the page's ink: MENU > COLOR's (tools/gen_web_inks.py, from the firmware's colours), stored as tessera-ink and
+   shared by every page; YELLOW (the default) sets nothing. The page's colours fall back from --i-ink, --i-c1 ..
+   --i-c4 (a colour set's four), --i-line, --i-surf and --i-raise (the dark page's, mixed from the ink) */
+(function () {
+  var INKS = {"YELLOW":[["#ffd020","#ffd020","#ffd020","#ffd020"],["#643c08","#643c08","#643c08","#643c08"]],"WHITE":[["#f0f0f0","#f0f0f0","#f0f0f0","#f0f0f0"],["#000000","#000000","#000000","#000000"]],"GREEN":[["#60ff80","#60ff80","#60ff80","#60ff80"],["#105422","#105422","#105422","#105422"]],"BLUE":[["#88c0ff","#88c0ff","#88c0ff","#88c0ff"],["#1e328c","#1e328c","#1e328c","#1e328c"]],"RED":[["#ff7064","#ff7064","#ff7064","#ff7064"],["#8c102e","#8c102e","#8c102e","#8c102e"]],"ORANGE":[["#ff9028","#ff9028","#ff9028","#ff9028"],["#643c08","#643c08","#643c08","#643c08"]],"PINK":[["#ffb0d8","#ffb0d8","#ffb0d8","#ffb0d8"],["#8c102e","#8c102e","#8c102e","#8c102e"]],"HOT PINK":[["#ff58b0","#ff58b0","#ff58b0","#ff58b0"],["#8c102e","#8c102e","#8c102e","#8c102e"]],"LILAC":[["#c096ff","#c096ff","#c096ff","#c096ff"],["#642882","#642882","#642882","#642882"]],"MOSAIC":[["#ffd020","#88c0ff","#ff58b0","#60ff80"],["#643c08","#1e328c","#8c102e","#105422"]],"SUNSET":[["#ff9028","#ff58b0","#c096ff","#ffd020"],["#643c08","#8c102e","#642882","#222222"]],"OCEAN":[["#88c0ff","#40e0d0","#60ff80","#c096ff"],["#1e328c","#005054","#105422","#642882"]],"NEON":[["#00e6ff","#ff5ae6","#b4ff00","#ff8c00"],["#005054","#642882","#105422","#643c08"]]}, NAMES = ["YELLOW", "WHITE", "GREEN", "BLUE", "RED", "ORANGE", "PINK", "HOT PINK", "LILAC", "MOSAIC", "SUNSET", "OCEAN", "NEON"], KEY = "tessera-ink", r = document.documentElement;
+  var VARS = ["--i-ink", "--i-c1", "--i-c2", "--i-c3", "--i-c4", "--i-line", "--i-surf", "--i-raise"];
+  function get() { try { var n = localStorage.getItem(KEY); return INKS[n] ? n : "YELLOW"; } catch (e) { return "YELLOW"; } }
+  function mix(c, pc) { return "color-mix(in srgb, " + c + " " + pc + "%, var(--bg))"; }
+  function cols(n) { return INKS[n][r.dataset.theme === "light" ? 1 : 0]; }
+  function apply() {
+    var n = get(), s = r.style, c = cols(n), set = c[1] !== c[0];
+    VARS.forEach(function (k) { s.removeProperty(k); });
+    if (n !== "YELLOW") {
+      s.setProperty("--i-ink", c[0]);
+      if (set) for (var j = 0; j < 4; j++) s.setProperty("--i-c" + (j + 1), c[j]);
+      if (r.dataset.theme !== "light") {
+        s.setProperty("--i-line", mix(c[0], 18)); s.setProperty("--i-surf", mix(c[0], 4)); s.setProperty("--i-raise", mix(c[0], 9));
+      }
+    }
+    swatch();
+  }
+  function swatch() {
+    var i = document.querySelector(".inkpick i"), n = get(), c = cols(n);
+    if (!i) return;
+    i.style.background = c[1] !== c[0] ? "linear-gradient(90deg," + c[0] + " 0 25%," + c[1] + " 0 50%," + c[2] + " 0 75%," + c[3] + " 0)"
+      : n === "YELLOW" ? "var(--ink, var(--fg))" : c[0];
+    i.parentNode.querySelector("select").value = n;
+  }
+  function picker() {
+    var t = document.getElementById("theme");
+    if (!t || document.querySelector(".inkpick")) return;
+    var l = document.createElement("label"), sel = document.createElement("select");
+    l.className = "inkpick"; l.title = "COLOR"; sel.setAttribute("aria-label", "COLOR");
+    NAMES.forEach(function (n, k) {
+      if (k && INKS[n][0][1] !== INKS[n][0][0] && INKS[NAMES[k - 1]][0][1] === INKS[NAMES[k - 1]][0][0]) {
+        var o = document.createElement("option"); o.disabled = true; o.textContent = "────"; sel.appendChild(o);
+      }
+      var p = document.createElement("option"); p.value = n; p.textContent = n; sel.appendChild(p);
+    });
+    sel.addEventListener("change", function () { try { localStorage.setItem(KEY, sel.value); } catch (e) { /* no storage */ } apply(); });
+    l.appendChild(document.createElement("i")); l.appendChild(sel);
+    if (getComputedStyle(t).float === "right") {        /* (a floated row, as the editor's: beside it, floated too) */
+      l.style.float = "right"; l.style.marginLeft = "6px"; t.parentNode.insertBefore(l, t.nextSibling);
+    } else t.parentNode.insertBefore(l, t);
+    swatch();
+  }
+  apply();
+  new MutationObserver(apply).observe(r, { attributes: true, attributeFilter: ["data-theme"] });
+  addEventListener("storage", function (e) { if (e.key === KEY) apply(); });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", picker); else picker();
+})();
+</script>
+<!--INKS-END-->
 </head>
 <body>
 <a class="skip" href="#main">Skip to the text</a>
@@ -149,7 +209,7 @@ main .downloads p { color: var(--mid); }
   <a class="home" href="../" aria-label="Tessera"><svg viewBox="0 0 78 78" aria-hidden="true"><rect x="4" y="5" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="31" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="53" y="2" width="22" height="22" fill="currentColor"/><rect x="5" y="30" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="30" y="30" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="55" y="31" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="4" y="55" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="31" y="57" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="55" y="55" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/></svg><span class="word">TESSERA</span></a>
   <nav class="products" aria-label="Products"><a class="tab" href="../manual/" title="Tessera Synth: the firmware with its own sounds" aria-current="true">SYNTH</a><a class="tab" href="../midi/" title="Tessera MIDI: the firmware as a sequencer for your other gear">MIDI</a><a class="tab" href="../cosmati/" title="Cosmati: Tessera as a plugin and standalone app">COSMATI</a></nav>
   <a class="wide" href="../webapp/installer/">INSTALL</a>
-  <a class="wide" href="../webapp/sim/">SIMULATOR</a>
+  <a class="wide" href="../webapp/sim/" title="Tessera on an on-screen FM-1, in your browser">SIMULATOR</a>
   <a class="wide" href="../webapp/editor/">EDITOR</a>
   <button class="theme" id="theme" type="button" aria-label="Light or dark page"></button>
 </div>
@@ -916,7 +976,7 @@ it until MIXER comes round).</p>
 </tr>
 <tr>
 <td><strong>SELECT</strong></td>
-<td>Sets the tempo. (On the other GLO pages it turns the pages, past MIXER.)</td>
+<td>Turns GLO's pages, as on every page. For the tempo, hold <strong>GLO</strong> and turn SELECT (or tap F4).</td>
 </tr>
 <tr>
 <td><strong>OCT+</strong> held</td>
@@ -1095,7 +1155,7 @@ a mod, REC held to keep what a generator played, and EDIT held with OCT- to undo
 <td><strong>RANDOM</strong>: turn right and the page's knobs get new values, each inside its range (GEN: the generator's KNOB 2 to 4; TWEAK: SHIFT, DROP and HUMAN). The screen says <strong>RANDOMIZED</strong>. Turn left to put back the values from before the last turn (<strong>PUT BACK</strong>, once). KNOB 2 to 4 of this layer are the generator's own (<a href="#the-gen-layer">The GEN layer</a>); on TWEAK, FOLLOW's HOW, RHYTHM and HOLD. MODE, the seed, FOLLOW, QUAD's LINK and CONSTELLATION's AUTO never change. A STEP or ARP track says <strong>NO GENERATOR</strong>.</td>
 </tr>
 <tr>
-<td>Turn <strong>SELECT</strong> on HOME or MIXER, or with <strong>GLO</strong> held</td>
+<td>Turn <strong>SELECT</strong> on HOME, or with <strong>GLO</strong> held on any page (MIXER too)</td>
 <td>Sets the tempo (BPM), as SEQ &gt; TEMPO does; F4 with GLO held taps it. With CLK on USB or TRS the tempo is the clock's, and a Song Position from it (a DAW's PLAY from mid-song) starts the steps, the ARP and the generators where that song is, as if they had played from the top.</td>
 </tr>
 <tr>
@@ -2326,11 +2386,16 @@ note may take another's voice.</li>
 <td><strong>Size</strong> (0–7)</td>
 <td>How many rows either side of the crosshair a star still plays in.</td>
 </tr>
+<tr>
+<td>GEN sheet</td>
+<td><strong>Planet</strong> (Tessera MIDI)</td>
+<td>ON: one sky in four has a planet, a ringed disc low in the sky, coming round at the same bars every time (every 4 to 16 bars at 1/16). Caught as a star is, it plays its chord in the scale over four steps (up, down or up and back), louder each, into the loop, while the sky's stars wait. NONE: this sky has none (ROLL for another). Off by default.</td>
+</tr>
 </tbody>
 </table>
 <ul>
 <li><strong>AUTO</strong> steers the ship for you: OFF follows Y, 1 to 9 is a wander of its own (faster further up), and SEEK flies
-to the next star. It has no knob: set it with a mod to <strong>C AUTO</strong> (a cord with no source is a fixed value; see
+to the next star (or the planet). It has no knob: set it with a mod to <strong>C AUTO</strong> (a cord with no source is a fixed value; see
 <a href="#mods-the-modulation-cords">MODS</a>).</li>
 <li><strong>Colours:</strong> in the MOSAIC, SUNSET, OCEAN and NEON palettes the sky takes all four colours. Each star has the colour
 of its size, the constellation and the crosshair have colours of their own, and the ship is white.</li>
@@ -3147,6 +3212,8 @@ most) stays on A, its home.</li>
 of them at the very end, a note at most two semitones away), so the piece resolves home.</li>
 </ul>
 <p>The piece comes from the tracks' SEEDs, so PLAY plays it again the same.</p>
+<p><strong>Tessera MIDI</strong> draws it out on <strong>GLO &gt; MAP</strong>, the page after PIECE: the sections, the planned energy and each track in
+and out, phrase by phrase, before you press PLAY, with a cursor on KNOB 1 to read any phrase (<a href="../midi/">its manual</a>).</p>
 <h3 id="landscape-rain-on-water">LANDSCAPE: rain on water</h3>
 <div class="videos"><figure><a class="play" href="https://youtu.be/GRUcFFtM69U" data-video="GRUcFFtM69U" aria-label="Play the video: A sea to watch"><img src="../media/guides/r-landscape.png" alt="" width="640" height="360" loading="lazy"></a><figcaption>A sea to watch</figcaption></figure></div>
 <blockquote>
@@ -3178,7 +3245,7 @@ the music.</li>
 <tbody>
 <tr>
 <td>A track plays a note</td>
-<td>A drop on the water. <strong>Pitch</strong> sets where it lands, low notes at the left, high at the right. <strong>T1</strong> lands far out, <strong>T4</strong> close by. Louder notes open wider rings, with a second ring inside. In the MOSAIC palette, each track's drops are in its own colour.</td>
+<td>A drop on the water. <strong>Pitch</strong> sets where it lands, low notes at the left, high at the right. <strong>T1</strong> lands far out, <strong>T4</strong> close by. Louder notes open wider rings, with a second ring inside. In the MOSAIC palette, each track's drops are in its own colour. In busy music the rain is thinned so the rings can open: a track makes a drop at most every 0.4 s (a chord, one drop), the water at most about 7 a second, and a track that has been quiet for a second always rains at once.</td>
 </tr>
 <tr>
 <td><strong>ENERGY</strong>'s tide</td>
@@ -3209,8 +3276,8 @@ the music.</li>
 <li>While playing, the clouds drift with the wind: to the right while the tide builds, to the left while it thins,
 faster the steeper it is, and still at its turns. Without ENERGY they drift right, as the wind always blew.</li>
 <li>At night a few stars are always out, however busy the music, and the next ones come and go dimly.</li>
-<li>While playing, the moon's reflection shimmers, between notes too. Stopped, the water is still and the reflection lies
-quiet.</li>
+<li>While playing, the moon's reflection shimmers, between notes too. Stopped, the reflections still ripple, more
+slowly.</li>
 <li>On <strong>GROUND LIGHT</strong> it is day: a sun (a ring with short rays) takes the moon's place on the same arc, and no stars
 come out. Rain, clouds, hills and the water are the same.</li>
 </ul>
@@ -3229,8 +3296,14 @@ the stars come out.</li>
 <h4 id="shores-and-places">Shores and places</h4>
 <ul>
 <li><strong>The CHAIN:</strong> each section has its own shore. When the form moves on, the new shore comes in from the right, as if
-you were travelling; back to A, you are home. Where two shores meet they run into each other, so a hill carries on
-into the next. When the whole form comes round, a shooting star crosses the sky.</li>
+you were travelling, and the rain on the water is left behind with the old one; back to A, you are home. Where two
+shores meet they run into each other, so a hill carries on into the next. When the whole form comes round, a shooting star crosses the sky.</li>
+<li><strong>The boat (Tessera MIDI):</strong> while the CHAIN plays, a small boat, a boatman in a kasa poling a roofed wasen, crosses the water
+from left to right over each section, so you can see how much of it is left. A section is every phrase of its letter
+in a row (two places of A in a row are one section), with WANDER's and a cue's moves taken into account. Its lantern
+lights for the section's last bar; then the new shore comes in and the boat sets out again from the left. In a
+PIECE, the last A runs to the end: the boat reaches the right as the piece ends (STOP, NEXT, LOOP or NEW). The far
+track's rings open behind it, the nearer tracks' in front. Stopped, or with FORM OFF, there is no boat.</li>
 <li><strong>A place of its own:</strong> a project with a name gets its own landscape, made from the name: the shape of its hills,
 where its stars are, where the moon rests, and its kind of place. The same name is always the same place; renaming a
 project takes it somewhere else. An unnamed project keeps the old view: one long shore, with nothing on it.</li>
