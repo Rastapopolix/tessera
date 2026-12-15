@@ -229,7 +229,8 @@ python3 web/publish_midi.py docs --dual tessera-midi-1.0.fwsc --single tessera-m
     --version 1.0 --commit SHA --built-at 2026-12-16T08:00:00Z --notes docs/RELEASE_MIDI_1.0.md
 ```
 
-`--pages` also makes the project page, the manuals and the editor again; Tessera Synth's packages stay. A later test
+`--pages` also makes the project page, Tessera MIDI's manual and the editor again; Tessera Synth's and Cosmati's pages and
+packages stay. The workflow does this itself after a `midi-v` tag and opens the pull request from `site-midi-X.Y`. A later test
 build (`beta/X.Y-tmN`) takes the release's place on the installer until the next release.
 
 The site is GitHub Pages from `main`'s `docs/`: publish a release there with the `make_site.py` line above into

@@ -550,10 +550,25 @@ def editor_link(out, page):
     return "../webapp/editor/"
 
 
-def make(out):
+def retab(out, page):
+    """page's published header with this checkout's product tabs (a product's BETA gone): its words stay as published"""
+    f = Path(out) / page / "index.html"
+    if f.exists():
+        s = f.read_text(encoding="utf-8")
+        new, n = re.subn(r'(<nav class="products"[^>]*>).*?(</nav>)', lambda m: m[1] + header_links(page)[0] + m[2], s, count=1, flags=re.S)
+        if n != 1:
+            raise SystemExit(f"{f}: no product tabs")
+        f.write_text(new, encoding="utf-8")
+
+
+def make(out, only=None):
+    """the pages into the site out; only: these (the others' tabs are brought up to date)"""
     out = Path(out)
     face, dark, light = font_and_colours()
     for src, page in PAGES.items():
+        if only and page not in only:
+            retab(out, page)
+            continue
         text = videos((ROOT / src).read_text(encoding="utf-8"), "web")
         body, heads = convert(downloads(text) if page == "plugin" else text, page)
         tabs, row, prodname = header_links(page)

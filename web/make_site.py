@@ -176,6 +176,18 @@ def midi_release():
     return ".".join(str(n) for n in max(vs))
 
 
+def home_page(out, version):
+    """the project page, for Tessera Synth's release `version` and Tessera MIDI's newest"""
+    v = re.sub(r'[^A-Za-z0-9.-]', '-', version)
+    home = (HERE / "home" / "index.html").read_text(encoding="utf-8")
+    for mark, value in (("@VERSION@", version), ("@MIDI@", midi_release()), ("@FWSC1@", f"tessera-{v}-1core.fwsc"),
+                        ("@FWSC@", f"tessera-{v}.fwsc")):
+        if mark not in home:
+            raise SystemExit(f"web/home/index.html has no {mark}; update make_site.py")
+        home = home.replace(mark, value)
+    (Path(out) / "index.html").write_text(home, encoding="utf-8")
+
+
 def version_key(version):
     """X.Y[.Z][-suffix] -> (X, Y, Z): the release a version is or leads to"""
     m = re.match(r"(\d+)\.(\d+)(?:\.(\d+))?", version)
@@ -304,12 +316,7 @@ def main(pkg, single, version, out, nightly=None, installer_only=False, synth=No
     elif bsim.exists() and (not beta_meta or beta_editor):   # (no beta, or a new one without its simulator)
         shutil.rmtree(bsim)
     if not installer_only:                          # the project page, its screens and the brand pictures
-        home = (HERE / "home" / "index.html").read_text(encoding="utf-8")
-        for mark in ("@VERSION@", "@FWSC@", "@FWSC1@", "@MIDI@"):
-            if mark not in home:
-                raise SystemExit(f"web/home/index.html has no {mark}; update make_site.py")
-        home = home.replace("@VERSION@", version).replace("@MIDI@", midi_release()).replace("@FWSC1@", name1).replace("@FWSC@", name)
-        (out / "index.html").write_text(home, encoding="utf-8")
+        home_page(out, version)
         for src, dest in ((HERE.parent / "assets/gallery", out / "media/gallery"),
                           (HERE.parent / "assets/brand", out / "media/brand"),
                           (HERE.parent / "assets/video", out / "media/video"),
