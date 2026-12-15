@@ -147,13 +147,13 @@ main .downloads p { color: var(--mid); }
 <header>
 <div class="row">
   <a class="home" href="../" aria-label="Tessera"><svg viewBox="0 0 78 78" aria-hidden="true"><rect x="4" y="5" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="31" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="53" y="2" width="22" height="22" fill="currentColor"/><rect x="5" y="30" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="30" y="30" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="55" y="31" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="4" y="55" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="31" y="57" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/><rect x="55" y="55" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4"/></svg><span class="word">TESSERA</span></a>
-  <nav class="products" aria-label="Products"><a class="tab" href="../manual/" title="Tessera Synth: the firmware with its own sounds">SYNTH</a><a class="tab" href="../midi/" title="Tessera MIDI: the firmware as a sequencer for your other gear" aria-current="true">MIDI<span class="beta"> BETA</span></a><a class="tab" href="../cosmati/" title="Cosmati: Tessera as a plugin and standalone app">COSMATI</a></nav>
+  <nav class="products" aria-label="Products"><a class="tab" href="../manual/" title="Tessera Synth: the firmware with its own sounds">SYNTH</a><a class="tab" href="../midi/" title="Tessera MIDI: the firmware as a sequencer for your other gear" aria-current="true">MIDI</a><a class="tab" href="../cosmati/" title="Cosmati: Tessera as a plugin and standalone app">COSMATI</a></nav>
   <a class="wide" href="../webapp/installer/">INSTALL</a>
   <a class="wide" href="../webapp/sim/" title="Tessera on an on-screen FM-1, in your browser">SIMULATOR</a>
-  <a class="wide" href="../webapp/editor/">EDITOR</a>
+  <a class="wide" href="../webapp/editor-midi/">EDITOR</a>
   <button class="theme" id="theme" type="button" aria-label="Light or dark page"></button>
 </div>
-<div class="row pages"><nav aria-label="Tessera MIDI pages"><a href="../midi/" title="What Tessera MIDI adds and leaves out" aria-current="page">MANUAL</a><a href="../manual/" title="Everything else works as the Tessera Synth manual describes">SYNTH MANUAL</a></nav>
+<div class="row pages"><nav aria-label="Tessera MIDI pages"><a href="../midi/#first-steps" title="First steps: install, connect your gear, play">START</a><a href="../midi/" title="What Tessera MIDI adds and leaves out" aria-current="page">MANUAL</a><a href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#tessera-midi-crow-just-friends-and-w" title="Patches for crow, Just Friends and W/, step by step">RECIPES</a><a href="../manual/" title="Everything else works as the Tessera Synth manual describes">SYNTH MANUAL</a></nav>
 <button class="contents" id="contents" type="button" aria-expanded="false" aria-controls="side">CONTENTS</button></div>
 </header>
 <div class="layout">
@@ -161,10 +161,10 @@ main .downloads p { color: var(--mid); }
   <input id="search-q" type="search" placeholder="Search the Tessera MIDI manual" aria-label="Search the Tessera MIDI manual" autocomplete="off">
   <p class="sr" id="found" aria-live="polite"></p>
   <ol class="results" id="results" hidden></ol>
-  <ol class="toc"><li><a href="#first-steps">First steps</a></li><li><a href="#what-changes-on-the-panel">What changes on the panel</a></li><li><a href="#fx-the-midi-effects-and-the-routing">FX: the MIDI effects and the routing</a></li><li><a href="#midi-setup-devices-clock-and-thru">MIDI SETUP: devices, clock and thru</a></li><li><a href="#drum-tracks-and-lanes">Drum tracks and lanes</a><ol><li><a href="#device-templates">Device templates</a></li></ol></li><li><a href="#chords-and-the-arp">Chords and the arp</a></li><li><a href="#cells-a-growing-row">CELLS: a growing row</a></li><li><a href="#grow-a-plant-that-grows">GROW: a plant that grows</a></li><li><a href="#scenes-a-crossfader">SCENES: a crossfader</a></li><li><a href="#the-long-form-over-midi">The long form over MIDI</a><ol><li><a href="#genre-tools">Genre tools</a></li><li><a href="#stages-a-stepped-mod-source">STAGES: a stepped mod source</a></li><li><a href="#breath-a-mod-source-that-breathes">BREATH: a mod source that breathes</a></li></ol></li><li><a href="#crow-just-friends-and-w">crow, Just Friends and W/</a><ol><li><a href="#crow-the-four-outputs">CROW: the four outputs</a></li><li><a href="#crow-in-the-two-inputs">CROW IN: the two inputs</a></li><li><a href="#crow-ii-just-friends-and-w">CROW II: Just Friends and W/</a></li><li><a href="#mods-onto-just-friends-and-w">Mods onto Just Friends and W/</a></li><li><a href="#tuner-auto-tune-an-output">TUNER: AUTO-tune an output</a></li><li><a href="#crow-and-older-firmware">crow and older firmware</a></li></ol></li><li><a href="#projects-and-going-back">Projects and going back</a></li></ol>
+  <ol class="toc"><li><a href="#first-steps">First steps</a></li><li><a href="#what-changes-on-the-panel">What changes on the panel</a></li><li><a href="#fx-the-midi-effects-and-the-routing">FX: the MIDI effects and the routing</a></li><li><a href="#midi-setup-devices-clock-and-thru">MIDI SETUP: devices, clock and thru</a></li><li><a href="#drum-tracks-and-lanes">Drum tracks and lanes</a><ol><li><a href="#device-templates">Device templates</a></li></ol></li><li><a href="#chords-and-the-arp">Chords and the arp</a></li><li><a href="#cells-a-growing-row">CELLS: a growing row</a></li><li><a href="#grow-a-plant-that-grows">GROW: a plant that grows</a></li><li><a href="#scenes-a-crossfader">SCENES: a crossfader</a></li><li><a href="#the-long-form-over-midi">The long form over MIDI</a><ol><li><a href="#compose-on-the-map-in-the-web-editor">Compose on the Map, in the web editor</a></li><li><a href="#genre-tools">Genre tools</a></li><li><a href="#stages-a-stepped-mod-source">STAGES: a stepped mod source</a></li><li><a href="#breath-a-mod-source-that-breathes">BREATH: a mod source that breathes</a></li></ol></li><li><a href="#crow-just-friends-and-w">crow, Just Friends and W/</a><ol><li><a href="#crow-the-four-outputs">CROW: the four outputs</a></li><li><a href="#crow-in-the-two-inputs">CROW IN: the two inputs</a></li><li><a href="#crow-ii-just-friends-and-w">CROW II: Just Friends and W/</a></li><li><a href="#mods-onto-just-friends-and-w">Mods onto Just Friends and W/</a></li><li><a href="#tuner-auto-tune-an-output">TUNER: AUTO-tune an output</a></li><li><a href="#crow-and-older-firmware">crow and older firmware</a></li></ol></li><li><a href="#projects-and-going-back">Projects and going back</a></li></ol>
 </nav>
 <main id="main" tabindex="-1">
-<p class="tag">TESSERA MIDI · FM-1 FIRMWARE FOR YOUR OTHER GEAR · BETA</p>
+<p class="tag">TESSERA MIDI · FM-1 FIRMWARE FOR YOUR OTHER GEAR</p>
 <h1 id="the-tessera-midi-manual">The Tessera MIDI manual</h1>
 <blockquote>
 <p><strong>In short:</strong> a second build of Tessera for driving other gear. It makes no sound of its own: every track goes out
@@ -172,6 +172,8 @@ over MIDI (USB, or the USB host with up to four devices and crow). In return it 
 voice limit, MIDI effects, routing, scenes and the modular extras. Choose it in the installer; choose Tessera Synth
 (the standard build) to go back. It has its own version numbers; the projects open in both.</p>
 </blockquote>
+<p>This manual describes <strong>Tessera MIDI 1.0</strong>, the first stable release
+(<a href="https://github.com/Rastapopolix/tessera/blob/HEAD/docs/RELEASE_MIDI_1.0.md">what's in it</a>). MENU &gt; ABOUT shows the version on your FM-1.</p>
 <p>Tessera MIDI is the same firmware with the sound engines and effects taken out and the room used for MIDI. The
 sequencer, the generators, the long form (EVOLVE, FORM, ENTRIES, CHAIN, PIECE, LANDSCAPE), ENERGY, harmony and the
 mods all work as the <a href="../manual/">Tessera Synth manual</a> describes. What it adds:</p>
@@ -195,6 +197,8 @@ A project with names still opens on older firmware and on Tessera Synth, without
 ENTRIES across 8 tracks, DROP, and the LFO's SLOPE.</li>
 <li>The MIDI effects, routing, scenes and drum lanes below, and <strong>crow</strong>: CV and gates out, CV in, and Just Friends and
 W/ played over crow's ii bus.</li>
+<li><strong>The Map</strong>: the whole piece drawn before you play it, on the FM-1 and, larger, in the web editor, where you can
+also <a href="#compose-on-the-map-in-the-web-editor">compose it</a>.</li>
 <li><strong>More long form</strong>: scenes that follow the piece, fades as CCs, the dub FORMs, a set of projects played one after
 another, three mod sources that know where the piece is, and a dice for the whole form (below).</li>
 <li><strong>Genre tools</strong>: genre FORMs with their tempo and groove, 32- and 64-bar phrases, builds into a drop, a bass that
@@ -204,10 +208,11 @@ plays around the kick and a KICK pump (below).</li>
 voice BUDGET, stems over USB, GENERATE, and SysEx sounds (DX7 voices and banks). The chapters about them in the
 <a href="../manual/">Tessera Synth manual</a> carry a <em>Not in Tessera MIDI</em> note. USB audio still works (a computer or iPad plays through the FM-1), and so does the
 AUDIO CLICK.</p>
+<p><strong>New here?</strong> <a href="https://rastapopolix.github.io/tessera/#map">The video</a> shows it in seven minutes.</p>
 <h2 id="first-steps">First steps</h2>
 <ol>
 <li><strong>Back up</strong>, then install. Connect the FM-1 directly by USB, open the
-<a href="https://rastapopolix.github.io/tessera/webapp/editor/">web editor</a> and save a full backup. Then open the
+<a href="https://rastapopolix.github.io/tessera/webapp/editor-midi/">web editor</a> and save a full backup. Then open the
 <a href="https://rastapopolix.github.io/tessera/webapp/installer/">web installer</a> in Chrome or Edge and choose <strong>Tessera
 MIDI</strong> (dual core; single core only for the few FM-1s that crash with it). To go back later, install the standard
 build the same way.</li>
@@ -274,7 +279,7 @@ track 1 plays your oscillator. With Just Friends or W/ on crow's ii bus, MIDI SE
 </tr>
 <tr>
 <td><strong>GLO</strong></td>
-<td>MIXER, PERF, <strong>SCENES</strong>, ENTRIES, MOVES, CHAIN, PIECE, LANDSCAPE</td>
+<td>MIXER, PERF, <strong>SCENES</strong>, ENTRIES, MOVES, CHAIN, PIECE, <strong>MAP</strong>, LANDSCAPE</td>
 </tr>
 <tr>
 <td><strong>SAVE</strong></td>
@@ -481,6 +486,21 @@ second), the modes SHUF, CONV, DIVG, THUMB and PINKY, octaves up to 8, <strong>A
 track's notes, LEN) and <strong>ARP SEQ</strong> (16 steps of offsets, rests, ratchets and accents). ARP SEQ with OCT- held,
 KNOB 3, is <strong>INTERVAL</strong>: OCT, or OCT's repeats climb 1 to 11 semitones each in place of an octave (7: in fifths).
 Older firmware plays a project with an INTERVAL in octaves.</p>
+<p><strong>The arp plays by itself.</strong> ARP+'s FROM has a last value, <strong>AUTO</strong>, as an Octatrack's arp: pick MODE ARP on GEN and,
+while the transport runs, the track plays an arpeggio with no key held. It plays the first of these it has:</p>
+<ol>
+<li>the keys held (or MIDI IN), as KEYS does;</li>
+<li>the track's own steps on NOTES: each step's notes (up to 4) are the arp's chord until the next step with notes, and
+are not played as a chord themselves;</li>
+<li>the chord of a CHORD track (the first other one);</li>
+<li>the root chord of the track's scale (its own triad in a scale of 5 to 7 notes, else major), so it always plays.</li>
+</ol>
+<p>Stopped, AUTO plays only the keys held. A new project, and ARP picked on a track whose FROM is KEYS, start on AUTO;
+turn FROM to KEYS to play only what you hold (picking ARP again then keeps KEYS until the FM-1 is switched off). A
+project from before AUTO keeps KEYS, and older firmware reads AUTO as KEYS.</p>
+<p><strong>CONSTELLATION's planet.</strong> Hold OCT+ on GEN for the sheet and turn <strong>Planet</strong> ON: one sky in four then has a ringed planet
+that comes round at the same bars every time. Caught as a star is, it plays its chord over four steps into the loop. NONE:
+this sky has none (ROLL for another). Off by default.</p>
 <h2 id="cells-a-growing-row">CELLS: a growing row</h2>
 <p>MODE <strong>CELLS</strong> (after Anemoia's TREE, by HijolGit) is a row of 16 cells, one a step. Each time round the row grows
 a new generation by a cellular rule: each cell lives or dies by itself and its two neighbours. A live cell plays; the
@@ -542,6 +562,14 @@ project sends nothing until XFADE moves.</p>
 <td>KNOB 2 picks VERSION, SHOWCASE, ROCKERS, ROOTS or STEPPERS; OCT+ writes it: the CHAIN (FORM, PHRASE, REPEATs, WANDER 0) and ENTRIES (AMOUNT, DWELL, STYLE, the A/B/C grid by each track's ROLE). The row is red because it overwrites them; all of it stays editable</td>
 </tr>
 <tr>
+<td>GLO &gt; <strong>MAP</strong></td>
+<td>The piece worked out from PLAY with the settings as they are now: the CHAIN, ENTRIES and the PIECE, a column a phrase (a run of phrases in a long piece). At the top the FORM's letters where each section begins and the PIECE's planned energy (FREE with no LENGTH); then a row for each track ENTRIES can move, its bar where it plays and a dotted line where it is out, and <strong>BED</strong> for the ANCHORs. A notch down the rows marks each new section; what has played is dim and a caret marks the phrase playing. The foot says what changes next while playing (<strong>3 BARS: B +6 -2 4</strong>: in 3 bars, section B, T6 in, T2 and T4 out), or the piece's phrases and length when stopped (<strong>ENTRIES OFF</strong> when nothing moves). <strong>KNOB 1</strong> moves a cursor over the phrases: the foot then gives that phrase's number, section, time from PLAY and the tracks out (<strong>P12 B 3:20 -2 5</strong>); it hides 4 seconds after the knob rests. Change a setting and the map follows. It only shows: nothing on it is saved. To change the piece on a map, use <a href="#compose-on-the-map-in-the-web-editor">the web editor's</a></td>
+</tr>
+<tr>
+<td>GLO &gt; <strong>LANDSCAPE</strong>: the boat</td>
+<td>While the CHAIN plays, a small boat crosses the water from left to right over each section, so you can see how much of it is left. Its lantern lights for the section's last bar, then the next shore comes in and the boat sets out again. No boat when stopped or with FORM OFF</td>
+</tr>
+<tr>
 <td>GLO &gt; PIECE, KNOB 4: END <strong>NEXT</strong></td>
 <td>At the end the piece fades out as STOP, then the next saved project (A to D, round from SLOT's) loads and plays: a set that can run for hours. With no other project saved, the same one again</td>
 </tr>
@@ -562,6 +590,70 @@ project sends nothing until XFADE moves.</p>
 <blockquote>
 <p><strong>Try this:</strong> store a sparse scene in A and a full one in B, set CHAIN's FORM to ABAC and SCENES FOLLOW to 2 BAR,
 then roll the form on PIECE and let it play.</p>
+</blockquote>
+<h3 id="compose-on-the-map-in-the-web-editor">Compose on the Map, in the web editor</h3>
+<p>The web editor's <strong>Map</strong> tab draws the same piece as GLO &gt; MAP, but larger and in words, and lets you compose it from
+the computer: which tracks play in each section, the order of the sections, how long the piece is and how its energy
+rises and falls. The FM-1 keeps playing while you do.</p>
+<p align="center"><img src="../media/brand/midi_map.png" alt="The web editor's Map tab. Along the top, a ruler of minutes and the sections: A solid, B hatched, A, C dotted, A, B. Under them the energy curve, then a row a track with its role, T1 HARMONY to T8 ANCHOR: a bar where it plays, a dotted line where it is out. Below, Undo, Redo, the count of changes not applied, Discard and Apply." width="720"></p>
+<p><strong>Open it.</strong> Plug the FM-1 into the computer (USB HOST off) and open
+<a href="https://rastapopolix.github.io/tessera/webapp/editor-midi/">Tessera MIDI's web editor</a> in Chrome or Edge, press
+<strong>Connect</strong>, then the <strong>Map</strong> tab. It also works in Chrome on an Android phone or tablet; iPhones and iPads have no Web
+MIDI. It needs Tessera MIDI 1.0 or later.</p>
+<p><strong>Read it.</strong> A ruler of minutes; the CHAIN's sections (A solid, B hatched, C dotted); the PIECE's planned energy; and a
+row for each track with its ENTRIES ROLE, a bar where it plays and a dotted line where it is out. While the FM-1 plays,
+the phrase playing is marked, what has played is dim, and the line above the map says what changes next. Click a phrase,
+or use the <strong>Phrase</strong> slider, to read its time, section, energy and the tracks out.</p>
+<p><strong>Change it.</strong> Switch on <strong>Edit the FM-1</strong> (off, the tab only reads):</p>
+<table>
+<thead>
+<tr>
+<th>On the Map tab</th>
+<th>What it changes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Click a track's row inside a section</td>
+<td>Its cell in ENTRIES' grid for that letter, so in every section with that letter: <strong>IN</strong> (it always plays there), <strong>OUT</strong> (never), <strong>FADE</strong> (in and out by fading), <strong>AUTO</strong> (ENTRIES decides). The map marks them I, O and F</td>
+</tr>
+<tr>
+<td><strong>CHAIN</strong></td>
+<td>FORM, PHRASE, WANDER, the REPEATs, KEY B and KEY C</td>
+</tr>
+<tr>
+<td><strong>ENTRIES</strong></td>
+<td>AMOUNT, DWELL, STYLE, FADE, FADE CC, THROW</td>
+</tr>
+<tr>
+<td><strong>PIECE</strong></td>
+<td>LENGTH, SHAPE, PEAK, COUNT, END</td>
+</tr>
+<tr>
+<td><strong>ENERGY</strong></td>
+<td>LEVEL, ARC, RESTS</td>
+</tr>
+<tr>
+<td>The energy curve, with PIECE's SHAPE on <strong>USER</strong></td>
+<td>Drag its eight points, or select one and use the arrow keys</td>
+</tr>
+<tr>
+<td><strong>Each track</strong></td>
+<td>ROLE, ORDER, its cells in A, B and C, CHAIN (FOLLOW or OWN), SKIP and its ENERGY DEPTH</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Keep it, or not.</strong> Each change goes to the FM-1 at once, so you hear it and the map redraws. The bar under the map
+counts the changes you haven't applied, and those settings are outlined:</p>
+<ul>
+<li><strong>Undo</strong> and <strong>Redo</strong> step through them (Ctrl+Z, and Ctrl+Shift+Z or Ctrl+Y; Cmd on a Mac).</li>
+<li><strong>Apply</strong> keeps them. <strong>Discard</strong> puts every one of them back.</li>
+<li>Applied changes are in the FM-1's project but not saved yet: hold <strong>SAVE</strong> on the FM-1 to keep them past a power-off.</li>
+</ul>
+<blockquote>
+<p><strong>Try this:</strong> set FORM to ABAC, LENGTH to 10 and ENTRIES to 40 %. Click the drums and the bass in B until they show
+<strong>O</strong>, so B is a lull. Set SHAPE to USER and draw a curve that dips in the middle. Press PLAY on the FM-1 and watch it
+follow the map.</p>
 </blockquote>
 <h3 id="genre-tools">Genre tools</h3>
 <p>For the dance genres and hip-hop, on top of the long form above. Each is off until you set it.</p>

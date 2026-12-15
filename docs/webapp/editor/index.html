@@ -77,6 +77,14 @@
   input[type=range] { width: 100%; height: 24px; margin: 0; accent-color: var(--gold); }
   input[type=checkbox] { accent-color: var(--gold); margin: 3px; width: 18px; height: 18px; }
   button { min-height: 26px; }
+  /* a finger or a phone's width: 36 px targets, sliders a row taller, bigger boxes; the rows keep their order */
+  @media (pointer: coarse), (max-width: 600px) {
+    button, select, input[type=text], input[type=number] { min-height: 36px; }
+    input[type=range] { height: 34px; }
+    input[type=checkbox] { width: 24px; height: 24px; }
+    .row { min-height: 38px; }
+    .tabs button { padding: 10px 10px 8px; }
+  }
   .bar { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0 0 8px; }
   .dim { color: var(--dim); }
   #status { min-height: 1.4em; }
@@ -186,6 +194,38 @@
   .strip .num { color: var(--hi); } .strip .num[aria-pressed="true"] { color: var(--hi-fg); }
   .panel { margin: 12px 0; }
   .hint { margin: 16px 0; color: var(--dim); }
+  /* the piece map (Tessera MIDI): one ink, as the device's Mono look; sections A solid, B hatched, C dotted */
+  .mapbox { overflow-x: auto; margin: 4px 0 8px; }
+  .mapbox svg { display: block; font: 12px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; cursor: crosshair; }
+  .mapbox .lab { fill: var(--text); } .mapbox .lab.dim, .mapbox .tick { fill: var(--dim); }
+  .mapbox .on { fill: var(--fg); } .mapbox .off { stroke: var(--dim); stroke-dasharray: 2 3; }
+  .mapbox .sec { stroke: var(--line); } .mapbox .en { fill: var(--fg); fill-opacity: .35; stroke: var(--fg); }
+  .mapbox .played { fill: var(--bg); fill-opacity: .55; } .mapbox .now { stroke: var(--fg); stroke-width: 2; }
+  .mapbox .cur { fill: none; stroke: var(--text); stroke-dasharray: 3 2; } .mapbox .next { fill: var(--fg); }
+  .mapbox .lbg { fill: var(--bg); }
+  .mapcur input { flex: 1 1 200px; }
+  .mapbox .cell { fill: var(--text); font-size: 9px; } .mapbox .hnd { fill: var(--text); stroke: var(--bg); cursor: ns-resize; }
+  .mapgroups { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px 20px; margin: 6px 0 12px; }
+  .mapgroups fieldset { border: 1px solid var(--line); padding: 6px 10px 8px; margin: 0; }
+  .mapgroups legend { padding: 0 4px; } .mapgroups label { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+  .mapgroups label > span:first-child { flex: 0 0 72px; } .mapgroups input[type=range] { flex: 1 1 auto; min-width: 60px; }
+  .mapgroups output { flex: 0 0 52px; text-align: right; }
+  .maptwrap { overflow-x: auto; } .maptracks { border-collapse: collapse; }
+  .maptracks th, .maptracks td { padding: 3px 6px; text-align: left; white-space: nowrap; } .maptracks th { color: var(--dim); font-weight: normal; }
+  .maptracks input[type=number] { width: 4.5em; }
+  .maptracks th[scope=row] { position: sticky; left: 0; background: var(--bg); }
+  .mapgroups .pend, .maptracks .pend { outline: 1px dashed var(--fg); outline-offset: 1px; }
+  /* the Map's edits: undo, redo, the pending count, Apply and Discard, kept in view at the bottom while composing */
+  .mapbar { position: sticky; bottom: 0; z-index: 4; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+            background: var(--bg); border-top: 1px solid var(--line); padding: 6px 0; margin: 4px 0; }
+  .mapbar #mappend { flex: 1 1 60px; color: var(--dim); }
+  .mapbar button.go { background: var(--fg); color: var(--hi-fg); font-weight: 600; }
+  /* touch: bigger targets on the Map tab (rows, handles and controls a finger can hit) */
+  @media (pointer: coarse), (max-width: 600px) {
+    .mapbar button, .mapgroups select, .maptracks select, .maptracks input { min-height: 40px; }
+    .mapgroups input[type=range] { height: 32px; } .mapgroups label { margin: 8px 0; }
+    .mapcur input { height: 36px; }
+  }
   /* sequencer: a step grid over the selected track (16 per row, 8 on a phone) */
   .grid { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 2px; margin: 6px 0 12px; }
   @media (max-width: 600px) { .grid { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
@@ -248,6 +288,7 @@
       <button role="tab" data-tab="sound" id="tab-sound" aria-controls="p-sound" data-t="sound" data-ic="symbol_audio"></button>
       <button role="tab" data-tab="fm6" id="tab-fm6" aria-controls="p-fm6" data-t="tabFm6" data-ic="ui_knob"></button>
       <button role="tab" data-tab="sequencer" id="tab-sequencer" aria-controls="p-sequencer" data-t="tabSeq" data-ic="symbol_grid"></button>
+      <button role="tab" data-tab="map" id="tab-map" aria-controls="p-map" data-t="tabMap" data-ic="symbol_waves" hidden></button>
       <button role="tab" data-tab="tracks" id="tab-tracks" aria-controls="p-tracks" data-t="tabTracks" data-ic="ui_slider_vertical"></button>
       <button role="tab" data-tab="library" id="tab-library" aria-controls="p-library" data-t="library" data-ic="symbol_books"></button>
       <button role="tab" data-tab="projects" id="tab-projects" aria-controls="p-projects" data-t="projects" data-ic="symbol_folder"></button>
@@ -316,6 +357,29 @@
       <p class="bar"><label><input id="motion-on" type="checkbox"> <span data-t="motionOn"></span></label>
         <button id="motion-clear" data-t="motionClear"></button><span id="motion-count" class="dim"></span></p>
       <table id="motion-rows"></table>
+    </div>
+  </section>
+
+  <!-- Tessera MIDI: the piece map (command 81), as GLO > MAP on the device -->
+  <section class="panel" id="p-map" data-tab="map" role="tabpanel" aria-labelledby="tab-map" data-dev hidden>
+    <p class="dim" data-t="mapHelp"></p>
+    <p class="bar"><button id="mapread" data-t="mapRefresh" data-ic="control_arrow_loop"></button><span id="mapsum"></span></p>
+    <p id="mapnow" class="bar"></p>
+    <div id="mapbox" class="mapbox"></div>
+    <div id="mapbar" class="mapbar" role="toolbar" hidden>
+      <button id="mapundo" data-t="mapUndo"></button><button id="mapredo" data-t="mapRedo"></button>
+      <span id="mappend" aria-live="polite"></span>
+      <button id="mapdiscard" data-t="mapDiscard"></button><button id="mapapply" class="go" data-t="mapApply"></button>
+    </div>
+    <p class="bar mapcur"><label for="mapcur" data-t="mapPhrase"></label><input type="range" id="mapcur" min="0" max="0" value="0"></p>
+    <p id="mapat" aria-live="polite"></p>
+    <!-- composing on the map (command 82): the CHAIN, ENTRIES, PIECE and ENERGY settings, and each track's -->
+    <div id="mapedit" hidden>
+      <h3 data-t="mapCompose"></h3>
+      <p id="mapeditnote" class="dim"></p>
+      <div id="mapgroups" class="mapgroups"></div>
+      <h4 data-t="mapEach"></h4>
+      <div class="maptwrap"><table id="maptracks" class="maptracks"></table></div>
     </div>
   </section>
 
@@ -445,7 +509,7 @@
       <div id="dt-edit" hidden>
         <p class="bar"><label><span data-t="dtName"></span> <input id="dt-name" maxlength="8" size="9" spellcheck="false"></label>
           <input id="dt-filter" type="search" size="16"> <span id="dt-count" class="dim" aria-live="polite"></span></p>
-        <div id="dt-params" style="max-height:320px;overflow:auto;display:grid;grid-template-columns:auto auto 1fr auto;gap:2px 8px;align-items:center"></div>
+        <div id="dt-params" style="max-height:320px;overflow:auto;display:grid;grid-template-columns:auto auto 1fr auto auto auto;gap:2px 8px;align-items:center"></div>
         <h3 data-t="dtPads"></h3>
         <div id="dt-pads" style="display:grid;grid-template-columns:repeat(4,auto auto auto);gap:2px 8px;align-items:center;justify-content:start"></div>
         <p class="bar"><select id="dt-slot" aria-label="Slot"></select><button id="dt-send" data-t="dtSend" data-ic="symbol_download"></button>
@@ -519,7 +583,7 @@ const CMD = { INFO: 1, GET: 2, SET: 3, DUMP: 4, DESC: 5, STEP_GET: 6, STEP_SET: 
   TRACK_PARAM: 31, TRACK_CHANGED: 32, SONG: 33, PATTERN: 73, BANK_SONG: 74,
   UI_STATE: 34, UI_SET: 35, UI_PALETTES: 36, FAV_GET: 37, FAV_SET: 38,
   MOTION: 64, BACKUP_LIST: 65, BACKUP_GET: 66, BACKUP_PUT: 67,
-  FM6_GET: 68, FM6_PUT: 69, FM6_LIST: 70, FM6_ERASE: 71, STATS: 72, TEMPLATE: 77, NATIVE: 78, TUNE: 80 };   /* (75..76 CZ-1, 95 PROPHET: retired 2026-10-22; 77: Tessera MIDI's device templates) */
+  FM6_GET: 68, FM6_PUT: 69, FM6_LIST: 70, FM6_ERASE: 71, STATS: 72, TEMPLATE: 77, NATIVE: 78, TUNE: 80, MAP: 81, TXT: 82 };   /* (75..76 CZ-1, 95 PROPHET: retired 2026-10-22; 77: Tessera MIDI's device templates; 81 its piece map) */
 /* frames the device sends on its own (while WATCH is on); never replies */
 
 
@@ -533,7 +597,36 @@ const UP = { NAME_MAX: 12, PAT: 16, LIST_MAX: 16 };
    else a ratio n/d or n; the last pitch is the period. -> the device's table: every degree folded into the period,
    sorted, a repeat dropped, in hundredths of a cent rounded as tools/gen_scales.py does. A .kbm keyboard map is not
    read: the device's ROOT and TRN place degree 0 */
-const TPL = { SLOTS: 8, PARAMS: 40, PADS: 12, NAME: 8, PNAME: 6 };   /* device templates, command 77 (Tessera MIDI: tpl.c) */
+const TPL = { SLOTS: 8, PARAMS: 40, PADS: 12, NAME: 8, PNAME: 6, ROLES: 10 };   /* device templates, command 77 (Tessera MIDI: tpl.c) */
+/* a template's roles (tpl.h TPL_R_*): which control is the device's cutoff, resonance, level, effect send, attack and
+   decay, for the features that reach for one (HOME's knobs, ENTRIES' filter fade, BREATHE). Guessed from the controls'
+   names, the GM numbers breaking a tie (74 71 7 91 73 75) and an amp envelope's before a filter's */
+const TPL_ROLES = ["CUTOFF", "RESO", "LEVEL", "SEND", "ATTACK", "DECAY"];
+const TPL_ROLE_RE = [/cut ?off|filter.*freq|freq.*filter|\bvcf\b(?!.*(env|attack|decay|reso))|brightness/i,
+  /reson|\bres\b|emphasis|\bq\b/i, /^(main |master |track |output |amp |vca |part )?(volume|vol|level|gain)$|^volume\b/i,
+  /reverb|\bsend\b|fx ?(send|amount|level|1)|delay (send|level|amount)/i, /attack|\batk\b/i, /decay|\bdec\b/i];
+const TPL_ROLE_GM = [74, 71, 7, 91, 73, 75];
+function tplGuessRoles(params) {
+  const taken = new Set();
+  TPL_ROLES.forEach((_, r) => {
+    let best = null, top = 0;
+    params.forEach((p) => {
+      if (p.role || taken.has(p) || !TPL_ROLE_RE[r].test(p.full)) return;
+      let sc = 2 + (p.type === 0 && p.num === TPL_ROLE_GM[r]) + (r >= 4 && /amp|vca|\bae?g\b|env(elope)? ?2|volume/i.test(p.full)) -
+        (r >= 4 && /filter|vcf|pitch|mod/i.test(p.full)) - (r === 1 && /(env|lfo|mod)/i.test(p.full));
+      if (sc > top) { top = sc; best = p; }
+    });
+    if (best) { best.role = r + 1; taken.add(best); }
+  });
+  return params;
+}
+/* a draft's roles as the device takes them: each its control's place among the ticked ones, 1..n, 0 none: the six
+   jobs, then HOME's four knobs (p.home 1..4; a knob with none takes CUTOFF, RESO, ATTACK, DECAY on the device) */
+function tplRoleBytes(params) {
+  const on = params.filter((p) => p.on).slice(0, TPL.PARAMS);
+  return [...TPL_ROLES.map((_, r) => on.findIndex((p) => p.role === r + 1) + 1),
+    ...[1, 2, 3, 4].map((k) => on.findIndex((p) => p.home === k) + 1)];
+}
 const TPL_CH = /[^A-Z0-9 \-._\/#+]/g;                 /* (a track name's characters, firmware tess_tname_ch) */
 function tplName(s, n) { return String(s ?? "").toUpperCase().replace(TPL_CH, "").replace(/^ +/, "").slice(0, n).replace(/ +$/, ""); }
 /* a control's 6 letters: the part after a section ("Filter: Cutoff" -> CUTOFF); too long, its vowels after the first
@@ -554,10 +647,18 @@ function tplFromGuide([full, cc, lsb, nrpn]) {
 }
 const TPL_TYPES = ["CC", "CC14", "NRPN"];
 const tplBad = () => Object.assign(new Error("no controls"), { key: "dtBadFile" });   /* (said as t(key)) */
-/* a library device -> a draft: its controls (none ticked), its drum sounds into the pads in order */
+/* the controls ticked at first: those with a role; none has one (a device with few controls, as an EP-40), its first
+   four a knob can turn (no CC 0 or bank, no pedal switch 64..69), so HOME's knobs have something (tpl.c) */
+function tplFirstOn(params) {
+  const ps = params.map((p) => ({ ...p, on: !!p.role }));
+  if (!ps.some((p) => p.on)) ps.filter((p) => p.type === 2 || (p.num >= 1 && (p.num < 64 || p.num > 69))).slice(0, 4).forEach((p) => { p.on = true; });
+  return ps;
+}
+/* a library device -> a draft: its controls (those with a role ticked), its drum sounds into the pads in order */
 function tplFromDevice(d) {
   const pads = (d.t || []).slice(0, 12).map(([label, ch, note]) => ({ note: Math.min(127, note), ch, label }));
-  return { name: tplShort(d.d.replace(/\bMK ?(II|2|3|III)\b/i, ""), 8), pads, params: d.p.map(tplFromGuide).filter(Boolean).map((p) => ({ ...p, on: false })) };
+  return { name: tplShort(d.d.replace(/\bMK ?(II|2|3|III)\b/i, ""), 8), pads,
+    params: tplFirstOn(tplGuessRoles(d.p.map(tplFromGuide).filter(Boolean).map((p) => ({ ...p, on: false })))) };
 }
 /* a file -> a draft. A midi.guide CSV (controls) or .triggers.csv (drum sounds), or an OXI instrument definition
    (.oxiindef, JSON; read loosely: any object with a name and a CC / CC14 / NRPN number, its type by a "type" word) */
@@ -572,20 +673,23 @@ function tplFromFile(name, text, cur = null) {   /* cur: the draft a .triggers.c
       const n = (k) => (typeof o[k] === "number" || /^\d+$/.test(o[k] ?? "") ? +o[k] : null);
       const cc = n("cc") ?? n("ccNumber") ?? n("cc_msb") ?? n("msb") ?? n("number") ?? n("num") ?? n("control");
       const lsb = n("lsb") ?? n("cc_lsb"), nrpn = n("nrpn") ?? n("nrpnNumber") ?? n("param");
+      const role = TPL_ROLES.indexOf(String(o.role ?? "").toUpperCase().replace(/^RESONANCE$/, "RESO").replace(/^VOLUME$/, "LEVEL")) + 1;
       if (typeof nm === "string" && (cc != null || nrpn != null)) {
-        const full = String(o.name ?? nm);
+        const full = String(o.name ?? nm), at = params.length;
         if (ty.includes("NRPN") || (cc == null && nrpn != null)) {
           const v = nrpn ?? (lsb != null ? cc * 128 + lsb : cc);
           if (v >= 0 && v <= 16383) params.push({ full, name: tplName(nm, 6) || tplShort(full), type: 2, num: v });
         } else if (ty.includes("14") && cc >= 1 && cc <= 31) params.push({ full, name: tplName(nm, 6) || tplShort(full), type: 1, num: cc });
         else if (cc >= 0 && cc <= 119) params.push({ full, name: tplName(nm, 6) || tplShort(full), type: 0, num: cc });
+        if (role && params.length > at && !params.some((p) => p.role === role)) params[at].role = role;
       }
       Object.values(o).forEach(walk);
     };
     const j = JSON.parse(text);
     walk(j);
     if (!params.length) throw tplBad();
-    return { name: tplName(j.name ?? j.instrument ?? base, 8), pads: [], params: params.slice(0, 200).map((p, i) => ({ ...p, on: i < 40 })) };
+    const ps = params.slice(0, 200).map((p, i) => ({ ...p, on: i < 40 }));   /* (the file's own roles, else guessed) */
+    return { name: tplName(j.name ?? j.instrument ?? base, 8), pads: [], params: ps.some((p) => p.role) ? ps : tplGuessRoles(ps) };
   }
   const lines = text.split(/\r?\n/).filter((l) => l.trim()), cells = (l) => {
     const out = []; let cur = "", q = false;
@@ -615,7 +719,7 @@ function tplFromFile(name, text, cur = null) {   /* cur: the draft a .triggers.c
     return tplFromGuide([col(r, "parameter_name"), cc, cc >= 0 ? lsb : -1, nm >= 0 && nl >= 0 ? nm * 128 + nl : -1]);
   }).filter((p) => p && p.full);
   if (!params.length) throw tplBad();
-  return { name: tplName(dname || base, 8), pads: [], params: params.map((p) => ({ ...p, on: false })) };
+  return { name: tplName(dname || base, 8), pads: [], params: tplFirstOn(tplGuessRoles(params.map((p) => ({ ...p, on: false })))) };
 }
 const TUNE = { SLOTS: 4, DEGREES: 64, NAME: 7, TITLE: 23, PERIOD_MAX: 480000 };
 const u32enc = (n) => [0, 7, 14, 21, 28].map((s) => (n >>> s) & 0x7F);
@@ -748,8 +852,31 @@ const parse = {
         o.name = r.s();
         o.pads = Array.from({ length: TPL.PADS }, () => ({ note: r.b(), ch: r.b() }));
         o.params = Array.from({ length: n }, () => { const name = r.s(), type = r.b(); return { name, type, num: r.b() << 7 | r.b() }; });
+        o.roles = r.i < a.length ? Array.from(a.slice(r.i)) : null;   /* (TPL2 firmware: the jobs, then HOME's knobs) */
       }
     }
+    return o;
+  },
+  [CMD.MAP](a) {                                      /* (Tessera MIDI's piece map, editor_map.c: a page of columns) */
+    const r = new Reader(a), o = { rc: r.b() };
+    if (o.rc) return o;
+    const u32 = () => [0, 1, 2, 3, 4].reduce((n, k) => n + r.b() * 2 ** (7 * k), 0), mask = () => r.b() | r.b() << 7;
+    const none = (x) => (x === 0xFFFFFFFF ? -1 : x);
+    o.n = u32(); o.now = none(u32()); o.nextP = none(u32());
+    o.first = r.b() | r.b() << 7; o.per = r.b();
+    const cols = r.b();
+    o.bars = r.b(); o.planned = !!r.b(); o.moves = !!r.b(); o.tracks = r.b();
+    o.used = mask(); o.anchors = mask(); o.muted = mask(); o.nextIn = mask(); o.nextOut = mask(); o.nextLet = r.b();
+    o.phraseMs = u32();
+    o.roles = Array.from({ length: o.tracks }, () => r.b());
+    o.cols = Array.from({ length: cols }, () => { const l = r.b(); return { let: l & 3, start: !!(l & 64), out: mask(), en: r.b() }; });
+    return o;
+  },
+  [CMD.TXT](a) {                                      /* (Tessera MIDI's settings of any track, editor_map.c) */
+    const r = new Reader(a), o = { rc: r.b() };
+    if (o.rc) return o;
+    if (a[1] === 127) { r.b(); const n = r.b(); o.values = Array.from({ length: n }, () => Array.from({ length: 8 }, () => r.v())); return o; }
+    o.track = r.b(); o.scope = r.b(); o.id = r.b(); o.value = r.v();
     return o;
   },
   [CMD.NATIVE](a) {
@@ -791,8 +918,11 @@ const parse = {
        the FM6 or native user pools its INFO still names */
     o.tx = tp >= 0 && trailer[tp + 4] === 0x58 && trailer[tp + 5] === 1 ? { count: trailer[tp + 6] << 7 | trailer[tp + 7] } : null;
     if (o.tx) { o.fm6 = null; o.native = null; }
-    o.tpl = o.tx && trailer[tp + 8] === 0x44 && trailer[tp + 9] === 1 ?   /* (right after it: the device templates, command 77) */
-      { slots: trailer[tp + 10], params: trailer[tp + 11], pads: trailer[tp + 12] } : null;
+    o.tpl = o.tx && trailer[tp + 8] === 0x44 && (trailer[tp + 9] === 1 || trailer[tp + 9] === 2) ?   /* (right after it: the device templates, command 77; 2: with roles) */
+      { ver: trailer[tp + 9], slots: trailer[tp + 10], params: trailer[tp + 11], pads: trailer[tp + 12], roles: trailer[tp + 9] >= 2 ? trailer[tp + 13] : 0 } : null;
+    const mp = o.tpl ? tp + (o.tpl.ver >= 2 ? 14 : 13) : -1;   /* (then the piece map, command 81: tag L) */
+    o.map = mp >= 0 && trailer[mp] === 0x4C && trailer[mp + 1] === 1 ? { cols: trailer[mp + 2] } : null;
+    if (o.map) o.map.edit = trailer[mp + 3] === 0x57 && trailer[mp + 4] === 1;   /* (any track's settings: command 82) */
     return o;
   },
   [CMD.UI_STATE](a) {
@@ -960,9 +1090,13 @@ const req = {
   native: (engine,op,index,...args) => [CMD.NATIVE,[engine,op,index,...args]],
   tune: (op, ...args) => [CMD.TUNE, [op, ...args]],
   tpl: (op, ...args) => [CMD.TEMPLATE, [op, ...args]],
-  /* t: { name, pads: 12 x { note, ch }, params: [{ name, type 0 CC / 1 CC14 / 2 NRPN, num }] } (names as the device takes them) */
+  map: (first, per) => [CMD.MAP, [first & 127, first >> 7 & 127, per]],
+  txt: (track, x, v) => [CMD.TXT, [track, 2 + (x >> 7), x & 127, ...(v == null ? [] : v14enc(v))]],   /* (a TX setting of any track) */
+  txtAll: (xs) => [CMD.TXT, [127, xs.length, ...xs.flatMap((x) => [2 + (x >> 7), x & 127])]],     /* (each on every track) */   /* (Tessera MIDI's piece map: per 0 the device's own) */
+  /* t: { name, pads: 12 x { note, ch }, params: [{ name, type 0 CC / 1 CC14 / 2 NRPN, num }], roles? 6 x 0..n } (names as
+     the device takes them; roles only to TPL2 firmware, INFO tag 0x44 version 2) */
   tplPut: (slot, t) => [CMD.TEMPLATE, [2, slot, t.params.length, ...strEnc(t.name), ...t.pads.flatMap((p) => [p.note, p.ch]),
-    ...t.params.flatMap((p) => [...strEnc(p.name), p.type, p.num >> 7, p.num & 127])]],
+    ...t.params.flatMap((p) => [...strEnc(p.name), p.type, p.num >> 7, p.num & 127]), ...(t.roles || [])]],
   tunePut: (slot, t) => [CMD.TUNE, [2, slot, t.pitch.length, ...strEnc(t.name), ...strEnc(t.title), ...t.pitch.flatMap(u32enc)]],
   uiState: () => [CMD.UI_STATE, []],
   uiSet: (id, value) => [CMD.UI_SET, [id, value]],
@@ -2269,7 +2403,7 @@ function makeMockDevice(opt = {}) {
       0xD3: D("LEN", F.INT, 0, 16, 0), 0xD4: D("STEP", F.INT, 1, 16, 1), 0xD5: D("NOTE", F.INT, -25, 24, 0), 0xD6: E("RATCH", ["x1", "x2", "x3", "x4"], 0),
       0xD7: E("ACC", NONOFF, 0), 0xD8: E("GATE", ["AUTO", "10%", "25%", "50%", "75%", "100%", "TIE"], 0),
       0xD9: E("PORT", ["ALL", "DEV 1", "DEV 2", "DEV 3", "DEV 4"], 0), 0xDA: D("LO", F.NOTE, 0, 127, 0), 0xDB: D("HI", F.NOTE, 0, 127, 127),
-      0xDC: E("SPLIT", NCH("OFF"), 0), 0xDD: D("VEL AT", F.INT, 0, 127, 0), 0xDE: E("VEL CH", NCH("OFF"), 0),
+      0xDC: E("SPLIT", NCH("OFF"), 0), 0xDD: E("VEL AT", ["OFF", ...Array.from({ length: 127 }, (_, i) => String(i + 1)), "GEN"], 0), 0xDE: E("VEL CH", NCH("OFF"), 0),
       0xDF: D("PROG", F.INT, 0, 128, 0), 0xE0: D("BANK", F.INT, 0, 128, 0), 0xE1: D("SUB", F.INT, 0, 128, 0),
       0xE2: D("PROG A", F.INT, 0, 128, 0), 0xE3: D("PROG B", F.INT, 0, 128, 0), 0xE4: D("PROG C", F.INT, 0, 128, 0),
       0xE5: D("OUT", F.INT, 1, 4, 1), 0xE6: E("MODE", ["OFF", "PITCH", "GATE", "TRIG", "ENV", "LFO", "MOD", "CLOCK", "RESET"], 0),
@@ -2279,8 +2413,24 @@ function makeMockDevice(opt = {}) {
       0xEF: D("A", F.INT, 1, 8, 1), 0xF0: D("B", F.INT, 1, 8, 2), 0xF1: D("XFADE", F.INT, 0, 127, 0),
       0xF2: D("ACC CC", F.INT, 0, 119, 0), 0xF3: D("SLD CC", F.INT, 0, 119, 0), 0xF4: D("FINE", F.INT, -50, 50, 0, null, "ct"),
       0xF5: E("GATE", ["PLAY", "TRIG", "HELD"], 0) });
+    /* the long-form settings the Map tab composes with (pid.c; command 82 reaches them on any track) */
+    const pct = (l, d) => D(l, F.PCT, 0, 100, d), user = [10, 30, 55, 80, 100, 75, 40, 10];
+    Object.assign(TM_TX, { 0x72: E("FORM", ["OFF", "AB", "ABAC", "ABCB", "AABA", "ABCA", "AABC"], 0),
+      0x73: D("PHRASE", F.ENUM, 0, 4, 1, ["4", "8", "16", "32", "64"], "bar"), 0x74: pct("WANDER", 0),
+      0x75: D("REP1", F.INT, 1, 8, 1, null, "x"), 0x76: D("REP2", F.INT, 1, 8, 1, null, "x"), 0x77: D("REP3", F.INT, 1, 8, 1, null, "x"),
+      0x78: D("REP4", F.INT, 1, 8, 1, null, "x"), 0x92: D("KEY B", F.SEMI, -12, 12, 0), 0x93: D("KEY C", F.SEMI, -12, 12, 0),
+      0x7B: pct("ENTRIES", 0), 0x7C: D("DWELL", F.INT, 1, 8, 2, null, "ph"), 0x7D: E("STYLE", ["CUT", "FADE"], 1),
+      0x7E: D("FADE", F.INT, 1, 4, 2, null, "bar"), 0xF7: E("FADE CC", ["OFF", "CC 7", "CC 11", "CUTOFF"], 0), 0xF8: E("THROW", ["OFF", "ON"], 0),
+      0x80: D("LENGTH", F.ENUM, 0, 21, 0, ["FREE", "1", "2", "3", "4", "5", "6", "8", "10", "12", "15", "20", "25", "30", "40", "45", "60", "75", "90", "120", "180", "240"], "min"),
+      0x81: E("SHAPE", ["ARCH", "RISE", "FALL", "PLATEAU", "VALLEY", "WAVES", "BUILDS", "STEPS", "FLAT", "USER"], 0), 0x82: pct("PEAK", 62),
+      0x83: D("COUNT", F.INT, 2, 8, 3), 0x84: E("END", ["STOP", "LOOP", "NEW", "FREE", "NEXT"], 0),
+      ...Object.fromEntries(user.map((d, i) => [0x85 + i, pct("USER" + (i + 1), d)])),
+      0x59: pct("ARC", 0), 0x5A: pct("RESTS", 0), 0x6C: D("LEVEL", F.INT, -100, 100, 0),
+      0x7F: E("ROLE", ["AUTO", "BASS", "RHYTHM", "HARMONY", "MELODY", "ANCHOR", "TURNS"], 0), 0x9A: E("ORDER", ["AUTO", "1ST", "2ND", "3RD", "4TH"], 0),
+      0xCC: E("A", ["AUTO", "IN", "OUT", "FADE"], 0), 0xCD: E("B", ["AUTO", "IN", "OUT", "FADE"], 0), 0xCE: E("C", ["AUTO", "IN", "OUT", "FADE"], 0),
+      0x79: E("CHAIN", ["FOLLOW", "OWN"], 0), 0x7A: pct("SKIP", 0), 0x6D: pct("DEPTH", 100) });
   }
-  const TX_COUNT = 246;
+  const TX_COUNT = 256;
   const P_COUNT = 119, G_COUNT = 42, NSTEP = 64, P_E0 = 111, G_ENGSEL = 20, P_RESERVED45 = 45;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const enumOrig = (d, v) => d.fmt === F.ENUM && d.names ? aliasOf(d.names, v - d.min) + d.min : v;   /* params.c enum_orig */
@@ -2297,6 +2447,8 @@ function makeMockDevice(opt = {}) {
     native:{12:Array(64).fill(null)},
     tunes: [null, null, null, null], tuneSel: 0,
     tpls: Array(8).fill(null),                        /* ?mock=tm: the device templates (command 77; the device's, not a project's) */
+    mapT0: opt.tm && opt.auto !== false ? Date.now() : null,   /* ?mock=tm: the piece map's PLAY (the demo plays; a test's stops) */
+    lf: opt.tm ? mapMockSettings(TM_TX) : null,             /* ?mock=tm: the long-form settings, each track's (command 82) */
     g: GP.map((d) => d.def),
     slots: [null, null, null, null], songRows: [], chainPlaying: false, chainRow: 0, chainRemaining: 0,
     smp: [0, 1, 2].map(() => ({ flash: new Uint8Array(SMP.SLOT_SIZE).fill(0xFF), zones: 0, name: "", len: 0, next: SMP.DATA_OFF })),
@@ -2563,6 +2715,31 @@ function makeMockDevice(opt = {}) {
         else { b(k); if (op === 1) { const t = st.tunes[k]; b(t.pitch.length); s(t.name); s(t.title); t.pitch.forEach((x) => u32enc(x).forEach(b)); } }
         break;
       }
+      case CMD.MAP: {                              /* (editor_map.c; Tessera MIDI only): the mock's piece (mapMockPiece) */
+        if (!opt.tm || opt.noMap) return null;
+        if (a.length !== 3) { b(1); break; }
+        const pc = mapMockPiece(st.lf);
+        mapMockReply(pc, a[0] | a[1] << 7, a[2], st.mapT0 == null ? -1 : Math.floor((Date.now() - st.mapT0) / pc.ms) % pc.n).forEach(b);
+        break;
+      }
+      case CMD.TXT: {                              /* (editor_map.c: any track's TX settings) */
+        if (!opt.tm || opt.noMap) return null;
+        if (a[0] === 127) {
+          const xs = Array.from({ length: a[1] || 0 }, (_, i) => (a[2 + 2 * i] - 2) * 128 + a[3 + 2 * i]);
+          const okA = a[1] >= 1 && a[1] <= 32 && a.length === 2 + 2 * a[1] && xs.every((x) => desc(2 + (x >> 7), x & 127));
+          b(okA ? 0 : 1); b(127); b(a[1] || 0);
+          if (okA) for (const x of xs) for (let tr = 0; tr < 8; tr++) v(st.lf[x] ? st.lf[x][tr] : st.tx[x]);
+          break;
+        }
+        const x = (a[1] - 2) * 128 + a[2], d = a.length >= 3 && a[1] >= 2 ? desc(a[1], a[2]) : null;
+        if ((a.length !== 3 && a.length !== 5) || a[0] >= 8 || !d) { b(1); break; }
+        if (a.length === 5 && d.max > d.min) {
+          const nv = clamp(v14dec(a[3], a[4]), d.min, d.max);
+          if (st.lf[x]) MAP.EACH.has(x) ? (st.lf[x][a[0]] = nv) : st.lf[x].fill(nv); else st.tx[x] = nv;
+        }
+        b(0); b(a[0]); b(a[1]); b(a[2]); v(st.lf[x] ? st.lf[x][a[0]] : st.tx[x]);
+        break;
+      }
       case CMD.TEMPLATE: {                         /* (editor_tpl.c; Tessera MIDI only) */
         if (!opt.tm) return null;
         const [op, k] = a;
@@ -2589,7 +2766,9 @@ function makeMockDevice(opt = {}) {
               t.params.push({ name: r[0], type, num });
               at = r[1] + 3;
             }
-            if (!rc && at !== a.length) rc = 1;
+            t.roles = Array(TPL.ROLES).fill(0);
+            if (!rc && a.length === at + TPL.ROLES) { t.roles = a.slice(at); rc = t.roles.some((x) => x > n); }   /* (an older editor sends none) */
+            else if (!rc && at !== a.length) rc = 1;
           }
         } else rc = 1;
         if (!rc && op === 2) st.tpls[k] = t;
@@ -2600,7 +2779,7 @@ function makeMockDevice(opt = {}) {
         else {
           b(k);
           if (op === 1) { const x = st.tpls[k]; b(x.params.length); s(x.name); x.pads.forEach((p) => { b(p.note); b(p.ch); });
-            x.params.forEach((p) => { s(p.name); b(p.type); b(p.num >> 7); b(p.num & 127); }); }
+            x.params.forEach((p) => { s(p.name); b(p.type); b(p.num >> 7); b(p.num & 127); }); x.roles.forEach(b); }
         }
         break;
       }
@@ -2624,13 +2803,13 @@ function makeMockDevice(opt = {}) {
         break;
       }
       case CMD.INFO:
-        s(opt.legacy ? "MELODEE 0.4 BETA (MOCK)" : opt.tm ? "TESSERA 3.7.7 (MOCK)" : "TESSERA 3.7.3 (MOCK)"); b(ENG.length); b(P_COUNT); b(G_COUNT); b(NSTEP); b(P_E0);
+        s(opt.legacy ? "MELODEE 0.4 BETA (MOCK)" : opt.tm ? "TESSERA V1.0 (MOCK)" : "TESSERA 3.7.3 (MOCK)"); b(ENG.length); b(P_COUNT); b(G_COUNT); b(NSTEP); b(P_E0);
         ENG.forEach((e) => s(e.name));
         if (!opt.legacy) b(NTRK);
         if (!opt.legacy && !opt.v3 && !opt.v5) {
           b(0);
           if (st.uiCaps) { [0x55,1,st.uiCaps,0x4d,2,64,1,0x42,1,3,0x50,1,8,16].forEach(b); if (!opt.noFm6) [0x46,1,FM6.FACTORY_PK.length,FM6_BANK,0x35,1,0,16,17,18,20,0,1,0x4e,1,64,0,0,1,0x54,1,TUNE.SLOTS,TUNE.DEGREES].forEach(b);
-            if (opt.tm && !opt.noFm6) [0x58, 1, TX_COUNT >> 7, TX_COUNT & 127, 0x44, 1, TPL.SLOTS, TPL.PARAMS, TPL.PADS].forEach(b); }
+            if (opt.tm && !opt.noFm6) [0x58, 1, TX_COUNT >> 7, TX_COUNT & 127, 0x44, 2, TPL.SLOTS, TPL.PARAMS, TPL.PADS, TPL.ROLES, ...(opt.noMap ? [] : [0x4C, 1, MAP.COLS, 0x57, 1])].forEach(b); }
         }
         break;
       case CMD.GET: case CMD.SET: {
@@ -2639,8 +2818,12 @@ function makeMockDevice(opt = {}) {
         if (!d) return null;
         if (a[0] >= 2) {                            /* Tessera MIDI's TX settings (editor.c ed_tx) */
           const x = (a[0] - 2) * 128 + a[1];
-          if (cmd === CMD.SET && a.length >= 4 && d.max > d.min) st.tx[x] = clamp(v14dec(a[2], a[3]), d.min, d.max);
-          b(a[0]); b(a[1]); v(st.tx[x]);
+          const lf = st.lf?.[x], tr = st.sel;
+          if (cmd === CMD.SET && a.length >= 4 && d.max > d.min) {
+            const nv = clamp(v14dec(a[2], a[3]), d.min, d.max);
+            if (lf) MAP.EACH.has(x) ? (lf[tr] = nv) : lf.fill(nv); else st.tx[x] = nv;
+          }
+          b(a[0]); b(a[1]); v(lf ? lf[tr] : st.tx[x]);
           break;
         }
         const arr = a[0] ? st.g : st.p;
@@ -3078,7 +3261,7 @@ async function findDevicePorts(access, probe = probeFm1) {
    cursor and is a read here; a read that stops playback (BACKUP_LIST) changes no data. Unknown commands count as writes. */
 const READS = new Set([CMD.INFO, CMD.GET, CMD.DUMP, CMD.DESC, CMD.STEP_GET, CMD.NAMES, CMD.SMP_INFO, CMD.UP_LIST, CMD.UP_GET,
   CMD.WATCH, CMD.PING, CMD.TRACK, CMD.TRACK_DUMP, CMD.UI_STATE, CMD.UI_PALETTES, CMD.FAV_GET, CMD.BACKUP_LIST, CMD.BACKUP_GET,
-  CMD.FM6_GET, CMD.FM6_LIST, CMD.STATS]);
+  CMD.FM6_GET, CMD.FM6_LIST, CMD.STATS, CMD.MAP]);
 /* the site's other editor for the connected FM-1, or null: Tessera MIDI (INFO's tx) belongs in webapp/editor-midi/
    (publish_midi.py), the Synth build in webapp/editor/ (make_site.py; the beta's at editor-beta/). path: this page's
    location.pathname; an editor opened anywhere else (a local file) has no other */
@@ -3102,6 +3285,7 @@ function writesDevice([cmd, a]) {
     case CMD.NATIVE: return ![0, 1, 7].includes(a[1]);        /* 0 lists, 1 reads a slot, 7 a track's user preset */
     case CMD.TUNE: return a[0] !== 0 && a[0] !== 1;           /* 0 the list, 1 a table */
     case CMD.TEMPLATE: return a[0] !== 0 && a[0] !== 1;       /* 0 the list, 1 a template */
+    case CMD.TXT: return a.length === 5;                      /* (with a value: a set) */
     default: return true;
   }
 }
@@ -3359,6 +3543,138 @@ function smfToSteps(smf, src, opt = {}) {
   return { steps: steps.slice(0, used * nstep), lens, bpm: smf.tempos.length ? Math.round(smf.tempos[0][1] * 100) / 100 : 0,
     lost, written, onsets: idx.length };
 }
+
+/* ------------------------------------------------- Tessera MIDI: the piece map --- */
+/* Command 81 (editor_map.c, as GLO > MAP): the piece worked out on the device from PLAY with its settings now. The
+   editor reads it a page of up to 100 columns at a time: a phrase a column while the piece has at most MAP.MOST
+   phrases, else as many phrases a column as keep it to MAP.MOST columns */
+const MAP = { COLS: 100, MOST: 600, ROLES: ["AUTO", "BASS", "RHYTHM", "HARMONY", "MELODY", "ANCHOR", "TURNS"], LETTERS: "ABC" };
+async function mapRead(ask, most = MAP.MOST) {
+  const p0 = parse[CMD.MAP](await ask(req.map(0, 1), { quiet: true }));
+  if (p0.rc) return null;
+  const per = Math.min(127, Math.max(1, Math.ceil(p0.n / most)));
+  const cols = per === 1 ? p0.cols.slice() : [];
+  for (let first = cols.length; first < p0.n;) {
+    const p = parse[CMD.MAP](await ask(req.map(first, per), { quiet: true }));
+    if (p.rc || !p.cols.length) break;
+    cols.push(...p.cols);
+    first += p.cols.length * per;
+  }
+  return { ...p0, first: 0, per, cols };
+}
+/* what the map shows, from mapRead's result: the sections (runs of a letter, a new one wherever one begins), each
+   track's runs in and out, the minute marks, and the next change in words' parts */
+function mapView(m) {
+  const at = (c) => c * m.per, ms = (p) => p * m.phraseMs;
+  const sections = [];
+  m.cols.forEach((c, i) => {
+    const last = sections[sections.length - 1];
+    if (!last || c.start || c.let !== last.let) sections.push({ let: c.let, from: i, to: i + 1 });
+    else last.to = i + 1;
+  });
+  const tracks = Array.from({ length: m.tracks }, (_, tr) => {
+    const runs = [];
+    m.cols.forEach((c, i) => {
+      const on = !(c.out >> tr & 1), last = runs[runs.length - 1];
+      if (last && last.on === on) last.to = i + 1;
+      else runs.push({ on, from: i, to: i + 1 });
+    });
+    return { tr, role: m.roles[tr], anchor: !!(m.anchors >> tr & 1), used: !!(m.used >> tr & 1), muted: !!(m.muted >> tr & 1),
+             runs, moves: runs.length > 1 };
+  });
+  const total = ms(m.n), marks = [];
+  const step = total > 3.6e6 ? 6e5 : total > 1.2e6 ? 3e5 : 6e4;     /* (every 10, 5 or 1 minute) */
+  for (let t = step; t < total; t += step) marks.push({ t, col: t / m.phraseMs / m.per });
+  const next = m.nextP < 0 ? null : { p: m.nextP, bars: (m.nextP - m.now) * m.bars, let: m.nextLet,
+    in: [...Array(m.tracks).keys()].filter((tr) => m.nextIn >> tr & 1), out: [...Array(m.tracks).keys()].filter((tr) => m.nextOut >> tr & 1) };
+  return { sections, tracks, marks, next, total, col: (p) => Math.floor(p / m.per), phraseAt: at, ms };
+}
+/* mm:ss (h:mm:ss from an hour) */
+const mapTime = (ms) => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), mm = Math.floor(s / 60) % 60, ss = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(mm).padStart(2, "0")}:${ss}` : `${mm}:${ss}`; };
+/* the long-form settings the Map tab composes with (TX ids; pid.c): the project's, and each track's (MAP.EACH) */
+MAP.PROJECT = [0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x92, 0x93, 0x7B, 0x7C, 0x7D, 0x7E, 0xF7, 0xF8,
+               0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x8B, 0x8C, 0x59, 0x5A, 0x6C];
+MAP.TRACK = [0x7F, 0x9A, 0xCC, 0xCD, 0xCE, 0x79, 0x7A, 0x6D];   /* ROLE ORDER, the grid's A B C, CHAIN, SKIP, DEPTH */
+MAP.EACH = new Set(MAP.TRACK);
+MAP.X = { FORM: 0x72, PHRASE: 0x73, REP1: 0x75, ENTRIES: 0x7B, DWELL: 0x7C, LENGTH: 0x80, SHAPE: 0x81, COUNT: 0x83, USER1: 0x85,
+          ROLE: 0x7F, CELLA: 0xCC };
+MAP.FORMS = ["", "AB", "ABAC", "ABCB", "AABA", "ABCA", "AABC"];
+MAP.MINUTES = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 45, 60, 75, 90, 120, 180, 240];
+/* ?mock=tm: a dub techno sketch (an ABAC of 4-phrase sections over 3 minutes at 120; ENTRIES 40; the grid's B takes T1, T2
+   and T4 out for a lull, C the drums T4; T7, T8 ANCHORs: crackle and waves) */
+function mapMockSettings(tx) {
+  const lf = {};
+  for (const x of [...MAP.PROJECT, ...MAP.TRACK]) lf[x] = Array(8).fill(tx[x] ? tx[x].def : 0);
+  const X = MAP.X, set = (x, v) => lf[x].fill(v);
+  set(X.FORM, 2); set(X.PHRASE, 0); [0, 1, 2, 3].forEach((k) => set(X.REP1 + k, 4)); set(X.LENGTH, 3); set(X.ENTRIES, 40);
+  [3, 1, 3, 2, 3, 4, 5, 5].forEach((r, tr) => (lf[X.ROLE][tr] = r));
+  [0, 1, 3].forEach((tr) => (lf[X.CELLA + 1][tr] = 2));
+  lf[X.CELLA + 2][3] = 2;
+  return lf;
+}
+/* the mock's piece from its settings: a sketch of the device's rules, not them (the FORM's places and repeats; the
+   PIECE's length and shape; the grid's cells; ANCHORs in; ENTRIES: an intro by role, a couple of phrases' outro and
+   some HARMONY and MELODY tracks out by chance) */
+function mapMockPiece(lf) {
+  const X = MAP.X, g = (x, tr = 0) => lf[x][tr];
+  const bars = [4, 8, 16, 32, 64][g(X.PHRASE)], ms = bars * 4 * 500, planned = g(X.LENGTH) > 0;
+  const n = planned ? Math.min(600, Math.max(1, Math.ceil(MAP.MINUTES[g(X.LENGTH)] * 60000 / ms))) : 32;
+  const form = MAP.FORMS[g(X.FORM)], let_ = [], start = [];
+  for (let p = 0, place = 0, left = 0; p < n; p++) {
+    if (!form) { let_.push(3); start.push(false); continue; }
+    if (p && left <= 0) place = (place + 1) % form.length;
+    if (!p || left <= 0) left = g(X.REP1 + place);
+    start.push(p > 0 && left === g(X.REP1 + place));
+    let_.push(form.charCodeAt(place) - 65);
+    left--;
+  }
+  const count = g(X.COUNT), user = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => g(X.USER1 + k) / 100);
+  const shape = [(x) => Math.sin(Math.PI * x), (x) => x, (x) => 1 - x, (x) => Math.min(1, 1.6 * Math.sin(Math.PI * x)),
+    (x) => 1 - 0.8 * Math.sin(Math.PI * x), (x) => 0.5 - 0.5 * Math.cos(2 * Math.PI * count * x), (x) => (x * count) % 1,
+    (x) => Math.floor(x * count) / (count - 1), () => 0.5,
+    (x) => { const k = Math.min(6, Math.floor(x * 7)), f = x * 7 - k; return user[k] + (user[k + 1] - user[k]) * f; }][g(X.SHAPE)];
+  const en = Array.from({ length: n }, (_, p) => (planned ? Math.max(0, Math.min(127, Math.round(127 * shape((p + 0.5) / n)))) : 0));
+  const roles = [0, 1, 2, 3, 4, 5, 6, 7].map((tr) => g(X.ROLE, tr) || 3), amount = g(X.ENTRIES), dwell = g(X.DWELL);
+  const cells = (tr, l) => (l < 3 ? g(X.CELLA + l, tr) : 0);
+  const moves = amount > 0 || [0, 1, 2].some((l) => [0, 1, 2, 3, 4, 5, 6, 7].some((tr) => cells(tr, l)));
+  const out = Array.from({ length: n }, (_, p) => {
+    let o = 0;
+    for (let tr = 0; tr < 8 && moves; tr++) {
+      const c = cells(tr, let_[p]), r = roles[tr], rank = { 1: 0, 2: 1, 3: 2, 4: 3 }[r] ?? 0;
+      let gone;
+      if (c === 2) gone = true;
+      else if (c === 1 || c === 3 || r === 5 || !amount) gone = false;
+      else if (planned && p < 4) gone = p < rank;
+      else if (planned && p >= n - 2) gone = r === 2 || r === 4;
+      else gone = r !== 1 && (tr * 7919 + Math.floor(p / dwell) * 104729) % 100 < amount / 2;
+      if (gone) o |= 1 << tr;
+    }
+    return o;
+  });
+  return { n, ms, bars, planned, moves, let: let_, start, en, out, roles, anchors: roles.reduce((m, r, tr) => m | (r === 5) << tr, 0) };
+}
+function mapMockReply(pc, first, per, now) {
+  const n = pc.n, out = pc.out, o = [], b = (x) => o.push(x & 127);
+  const u32 = (x) => [0, 1, 2, 3, 4].forEach((k) => b(Math.floor(x / 2 ** (7 * k)))), mask = (x) => { b(x); b(x >> 7); };
+  if (!per) per = Math.ceil(n / MAP.COLS);
+  first = Math.min(first, n);
+  const cols = Math.min(MAP.COLS, Math.ceil((n - first) / per));
+  let next = -1;
+  for (let p = now + 1; now >= 0 && p < n && next < 0; p++) if (pc.let[p] !== pc.let[p - 1] || out[p] !== out[p - 1]) next = p;
+  b(0); u32(n); u32(now < 0 ? 0xFFFFFFFF : now); u32(next < 0 ? 0xFFFFFFFF : next);
+  b(first); b(first >> 7); b(per); b(cols); b(pc.bars); b(pc.planned ? 1 : 0); b(pc.moves ? 1 : 0); b(8);
+  mask(255); mask(pc.anchors); mask(0); mask(next < 0 ? 0 : out[next - 1] & ~out[next]); mask(next < 0 ? 0 : out[next] & ~out[next - 1]);
+  b(next < 0 ? 0 : pc.let[next]); u32(pc.ms);
+  pc.roles.forEach(b);
+  for (let c = 0; c < cols; c++) {
+    const p0 = first + c * per, ps = Array.from({ length: per }, (_, k) => p0 + k).filter((p) => p < n);
+    b(pc.let[p0] | (ps.some((p) => pc.start[p]) ? 64 : 0));
+    mask(ps.reduce((a, p) => a & out[p], 255));
+    b(pc.en[p0]);
+  }
+  return o;
+}
 /*PROTO-END*/
 
 /* ===================================================================== UI === */
@@ -3377,6 +3693,7 @@ const el = (tag, attrs = {}, ...kids) => {
   return e;
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ---------------------------------------------------------------- icons --- */
 /* Fukiai glyphs by their names in hugelton-plugin-rules lib/include/hugelton/Glyphs.h */
@@ -3418,6 +3735,9 @@ function setLabel(e, txt) { e.replaceChildren(...(e.dataset.ic ? [icon(e.dataset
 
 const TEXT = {
   ja: {
+    /* the piece map (Tessera MIDI) */ tabMap: "マップ", mapHelp: "FM-1 が PLAY から今の設定で組み立てる曲の全体（本体の GLO > MAP と同じ）: CHAIN のセクション、PIECE のエネルギー、ENTRIES が各トラックを抜き差しするところ。FM-1 で設定を変えるとそれに合わせて変わります。ここで曲を組み立てるには「FM-1 を編集」をオンにします。", mapRefresh: "更新", mapPhrase: "フレーズ", mapSection: "セクション", mapEnergy: "エネルギー", mapMuted: "（ミュート）", mapStill: "何も動きません: FORM なし、ENTRIES が 0、グリッドなしなので、全トラックが最後まで鳴ります。", mapPiece: "{bars} 小節のフレーズが {n} 個、{time}。", mapFree: "LENGTH なし（FREE）: PLAY から {bars} 小節のフレーズを {n} 個、{time}。", mapStopped: "停止中: マップは PLAY から始まります。", mapPlaying: "フレーズ {p} を再生中（{time}）。", mapNext: "次の変化はフレーズ {p}（{time}）: {what}。", mapNoNext: "この先に変化はありません。", mapToSection: "セクション {s}", mapIn: "{t} が入る", mapOut: "{t} は休み", mapPick: "マップかスライダーでフレーズを選ぶと、ここに内容が出ます。", mapAt: "フレーズ {p}/{n}、{time}", mapSectionIs: "セクション {s}", mapEnergyIs: "エネルギー {e}%", mapAllIn: "全トラックが鳴る",
+    /* composing on the map */ mapCompose: "作曲", mapEach: "トラックごと", mapTrack: "トラック", mapEditOff: "ここで曲を組み立てるには「FM-1 を編集」をオンにしてください。", mapGridHint: "セクション内のトラックをクリックすると、同じ文字のすべてのセクションで IN、OUT、FADE、AUTO と切り替わります（ENTRIES のグリッド。マップ上では I、O、F）。", mapUserHint: "SHAPE が USER です: エネルギー曲線の 8 つの点をドラッグするか、選んで矢印キーで動かします。",
+    /* composing on the map: undo, apply */ mapUndo: "元に戻す", mapRedo: "やり直す", mapApply: "適用", mapDiscard: "破棄", mapPending: "未適用: {n}", mapNone: "未適用なし", mapApplied: "変更を確定しました。電源を切っても残すには FM-1 でプロジェクトを保存してください。", mapDiscarded: "変更を破棄しました: FM-1 は元の状態に戻りました。", mapEditOn: "変更はすぐに FM-1 に送られ、マップでプレビューされます。適用で確定、破棄ですべて元に戻し、元に戻す（Ctrl+Z）で一つ戻ります。電源を切っても残すには FM-1 でプロジェクトを保存してください。",
     themeLight: "ライト", themeDark: "ダーク",
     pattern: "パターン", presetPool: "プリセット集", poolGeneral: "一般プリセット", poolFm6: "FM6 ボイス", nativeHint: "ネイティブ音色はプリセットブラウザに表示されます。読み込んでもエフェクトとトラック設定は変わりません。", importSyx: ".syx を読み込む", recTitle: "録音", recHelp: "クリック、カウントイン、停止中のノート編集。REC で待機、PLAY で録音開始。", favLocal: "お気に入りはこのブラウザに保存されます", poolFirst: "先に対応するプリセット集を選んでください", poolTrack: "先に現在のトラックのプリセット集を選んでください",
     tabFm6: "6-OP FM", fm6Help: "FM6 の音色を編集・SysEx から読み込み、トラックへ送ります。ユーザープリセットまたはプロジェクトへ保存すると、音色全体が保存されます。",
@@ -3528,7 +3848,7 @@ const TEXT = {
     mixer: "ミキサー", mixHelp: "本体の MIXER ページと同じ 4 トラック。フェーダーはレベル。パンはどのトラックも選択を変えずに書き込みます。REC は本体での録音待機の表示です。",
     level: "レベル", pan: "パン", mute: "ミュート", rec: "REC", selectTrack: "選択", selectedTrack: "選択中",
     projHelp: "プロジェクトは本体の状態をまとめて保存します: 4 トラックの音色とパターン、曲の並び順、選択中のトラック、グローバル設定。",
-    dtTitle: "機器テンプレート (Tessera MIDI)", dtHelp: "OXI One のインストゥルメント定義のように、FM-1 に機材を教えます: ライブラリから機器を選び (または OXI の .oxiindef か midi.guide の CSV を読み込み)、コントロールを最大 40 個チェックし、名前を 6 文字に縮め、ドラムパッドを設定して 8 スロットのどれかに送ります。本体では FX > PROGRAM、DEVICE。", dtSearch: "機器を検索", dtImport: "ファイルを読み込む", dtName: "名前", dtPick: "コントロール: 40 個中 {n} 個をチェック", dtFilter: "絞り込み", dtPads: "ドラムパッド (ノート、チャンネル。0 はレーンの値のまま)", dtSend: "スロットへ送る", dtEdit: "編集", dtCredit: "機器ライブラリ: Pencil Research と協力者による midi.guide、CC BY-SA 4.0。", dtRefused: "本体がテンプレートを拒否しました。", dtEraseConfirm: "機器テンプレート {n} を消去しますか?", dtBadFile: "ファイルにコントロールが見つかりません。",
+    dtTitle: "機器テンプレート (Tessera MIDI)", dtHelp: "OXI One のインストゥルメント定義のように、FM-1 に機材を教えます: ライブラリから機器を選び (または OXI の .oxiindef か midi.guide の CSV を読み込み)、コントロールを最大 40 個チェックし、名前を 6 文字に縮め、ドラムパッドを設定して 8 スロットのどれかに送ります。本体では FX > PROGRAM、DEVICE。", dtSearch: "機器を検索", dtImport: "ファイルを読み込む", dtName: "名前", dtPick: "コントロール: 40 個中 {n} 個をチェック", dtFilter: "絞り込み", dtPads: "ドラムパッド (ノート、チャンネル。0 はレーンの値のまま)", dtSend: "スロットへ送る", dtEdit: "編集", dtCredit: "機器ライブラリ: Pencil Research と協力者による midi.guide、CC BY-SA 4.0。", dtRefused: "本体がテンプレートを拒否しました。", dtRole: "役割", dtHome: "HOME のノブ", dtEraseConfirm: "機器テンプレート {n} を消去しますか?", dtBadFile: "ファイルにコントロールが見つかりません。",
     tuneTitle: "ユーザー調律 (Scala)", tuneHelp: "Scala の .scl ファイルを読み込み、4 つのスロットに送ります。調律はプロジェクトと一緒に保存されます。本体の SCL > SCALES の USER で選ぶか、ここで再生します。ROOT が 0 度の音です (.kbm は使いません)。",
     tuneLoad: ".scl を読み込む", tunePlay: "使う", tuneOff: "調律オフ (SCL の音階)", tuneNotes: "音", tuneFolded: "周期内に折り返し・重複を除去", tuneRefused: "本体がこの調律を受け付けませんでした",
     tuneReplace: "USR{n} の {old} を置き換えますか？", tuneClearConfirm: "USR{n} を消去しますか？",
@@ -3547,6 +3867,9 @@ const TEXT = {
     smpSlots: "サンプルスロット", userBank: "ユーザープリセット", none: "なし",
   },
   en: {
+    /* the piece map (Tessera MIDI) */ tabMap: "Map", mapHelp: "The piece as the FM-1 works it out from PLAY with its settings now (GLO > MAP on the device): the CHAIN's sections, the PIECE's energy, and when ENTRIES takes each track out and brings it back. It follows the settings as you change them on the FM-1. To compose here, switch on Edit the FM-1.", mapRefresh: "Refresh", mapPhrase: "Phrase", mapSection: "Section", mapEnergy: "Energy", mapMuted: "(muted)", mapStill: "Nothing moves: no FORM, ENTRIES at 0 and no grid, so every track plays throughout.", mapPiece: "{n} phrases of {bars} bars, {time}.", mapFree: "No LENGTH (FREE): the first {n} phrases of {bars} bars from PLAY, {time}.", mapStopped: "Stopped: the map starts at PLAY.", mapPlaying: "Playing phrase {p} ({time}).", mapNext: "Next change at phrase {p} ({time}): {what}.", mapNoNext: "No change ahead.", mapToSection: "section {s}", mapIn: "{t} in", mapOut: "{t} out", mapPick: "Pick a phrase on the map or with the slider to read it here.", mapAt: "Phrase {p} of {n} at {time}", mapSectionIs: "section {s}", mapEnergyIs: "energy {e}%", mapAllIn: "every track in",
+    /* composing on the map */ mapCompose: "Compose", mapEach: "Each track", mapTrack: "Track", mapEditOff: "Switch on Edit the FM-1 to compose the piece here.", mapGridHint: "Click a track inside a section to step it through IN, OUT, FADE and AUTO for every section with that letter (ENTRIES' grid: I, O, F on the map).", mapUserHint: "SHAPE is USER: drag the eight points on the energy curve, or select one and use the arrow keys.",
+    /* composing on the map: undo, apply */ mapUndo: "Undo", mapRedo: "Redo", mapApply: "Apply", mapDiscard: "Discard", mapPending: "Not applied: {n}", mapNone: "Nothing to apply", mapApplied: "Changes kept. Save the project on the FM-1 to keep them after a power-off.", mapDiscarded: "Changes discarded: the FM-1 is back as it was.", mapEditOn: "Each change goes to the FM-1 at once so the map previews it. Apply keeps your changes, Discard puts them all back, Undo steps back one (Ctrl+Z). Save the project on the FM-1 to keep it after a power-off.",
     themeLight: "Light", themeDark: "Dark",
     pattern: "Pattern", presetPool: "Preset collection", poolGeneral: "General presets", poolFm6: "FM6 voices", nativeHint: "Native tones appear in the preset browser. Effects and track settings stay unchanged when loaded.", importSyx: "Import .syx", recTitle: "Recording", recHelp: "Click, count-in and stopped note editing. REC arms; PLAY starts recording.", favLocal: "Favorites are saved in this browser", poolFirst: "Select the matching preset collection first", poolTrack: "Select the current track's preset collection first",
     tabFm6: "6-OP FM", fm6Help: "Edit an FM6 voice, or import a SysEx file and pick a voice. Send it to a track, then save it in User presets or save the project. Each preset keeps its whole voice.",
@@ -3657,7 +3980,7 @@ const TEXT = {
     mixer: "Mixer", mixHelp: "The four tracks of the device's MIXER page. The fader is the level. Pan is written to any track without changing the selection. REC shows a track armed for live recording on the device.",
     level: "Level", pan: "Pan", mute: "Mute", rec: "REC", selectTrack: "Select", selectedTrack: "Selected",
     projHelp: "A project keeps the sounds and patterns of all four tracks, the song chain, the selected track and the global settings.",
-    dtTitle: "Device templates (Tessera MIDI)", dtHelp: "Tell the FM-1 about your gear, as OXI One's instrument definitions do: pick a device from the library (or import an OXI .oxiindef or a midi.guide CSV file), tick up to 40 of its controls, shorten their names to 6 letters, set the drum pads, and send it to one of 8 slots. On the device: FX > PROGRAM, DEVICE.", dtSearch: "Search devices", dtImport: "Import file", dtName: "Name", dtPick: "Controls: {n} of 40 ticked", dtFilter: "Filter", dtPads: "Drum pads (note, channel; 0 keeps the lane's)", dtSend: "Send to slot", dtEdit: "Edit", dtCredit: "Device library: midi.guide by Pencil Research and contributors, CC BY-SA 4.0.", dtRefused: "The device refused the template.", dtEraseConfirm: "Erase device template {n}?", dtBadFile: "No controls found in that file.",
+    dtTitle: "Device templates (Tessera MIDI)", dtHelp: "Tell the FM-1 about your gear, as OXI One's instrument definitions do: pick a device from the library (or import an OXI .oxiindef or a midi.guide CSV file), tick up to 40 of its controls, shorten their names to 6 letters, set the drum pads, and send it to one of 8 slots. On the device: FX > PROGRAM, DEVICE.", dtSearch: "Search devices", dtImport: "Import file", dtName: "Name", dtPick: "Controls: {n} of 40 ticked", dtFilter: "Filter", dtPads: "Drum pads (note, channel; 0 keeps the lane's)", dtSend: "Send to slot", dtEdit: "Edit", dtCredit: "Device library: midi.guide by Pencil Research and contributors, CC BY-SA 4.0.", dtRefused: "The device refused the template.", dtRole: "Role", dtHome: "HOME knob", dtEraseConfirm: "Erase device template {n}?", dtBadFile: "No controls found in that file.",
     tuneTitle: "Tunings (Scala)", tuneHelp: "Read a Scala .scl file and send it to one of four slots. The tunings are saved with the project. Pick one on the device (SCL > SCALES, USER) or play it from here. ROOT is degree 0; .kbm maps are not used.",
     tuneLoad: "Load .scl", tunePlay: "Play", tuneOff: "Tuning off (SCL's scale)", tuneNotes: "notes", tuneFolded: "folded into the period, repeats dropped", tuneRefused: "The FM-1 refused this tuning",
     tuneReplace: "Replace {old} in USR{n}?", tuneClearConfirm: "Erase USR{n}?",
@@ -3676,6 +3999,9 @@ const TEXT = {
     smpSlots: "Sample slots", userBank: "User presets", none: "none",
   },
   es: {
+    /* the piece map (Tessera MIDI) */ tabMap: "Mapa", mapHelp: "La pieza tal como el FM-1 la calcula desde PLAY con sus ajustes actuales (GLO > MAP en el aparato): las secciones de la CHAIN, la energía de PIECE y cuándo ENTRIES saca cada pista y la vuelve a meter. Sigue los ajustes a medida que los cambias en el FM-1. Para componer aquí, activa Editar el FM-1.", mapRefresh: "Actualizar", mapPhrase: "Frase", mapSection: "Sección", mapEnergy: "Energía", mapMuted: "(silenciada)", mapStill: "Nada se mueve: sin FORM, ENTRIES en 0 y sin rejilla, así que todas las pistas suenan todo el tiempo.", mapPiece: "{n} frases de {bars} compases, {time}.", mapFree: "Sin LENGTH (FREE): las primeras {n} frases de {bars} compases desde PLAY, {time}.", mapStopped: "Parado: el mapa empieza en PLAY.", mapPlaying: "Suena la frase {p} ({time}).", mapNext: "Próximo cambio en la frase {p} ({time}): {what}.", mapNoNext: "No hay cambios por delante.", mapToSection: "sección {s}", mapIn: "entra {t}", mapOut: "fuera {t}", mapPick: "Elige una frase en el mapa o con el deslizador para leerla aquí.", mapAt: "Frase {p} de {n} en {time}", mapSectionIs: "sección {s}", mapEnergyIs: "energía {e}%", mapAllIn: "todas las pistas suenan",
+    /* composing on the map */ mapCompose: "Componer", mapEach: "Cada pista", mapTrack: "Pista", mapEditOff: "Activa Editar el FM-1 para componer la pieza aquí.", mapGridHint: "Haz clic en una pista dentro de una sección para pasarla por IN, OUT, FADE y AUTO en todas las secciones con esa letra (la rejilla de ENTRIES: I, O, F en el mapa).", mapUserHint: "SHAPE es USER: arrastra los ocho puntos de la curva de energía, o elige uno y usa las flechas.",
+    /* composing on the map: undo, apply */ mapUndo: "Deshacer", mapRedo: "Rehacer", mapApply: "Aplicar", mapDiscard: "Descartar", mapPending: "Sin aplicar: {n}", mapNone: "Nada que aplicar", mapApplied: "Cambios conservados. Guarda el proyecto en el FM-1 para conservarlos tras apagarlo.", mapDiscarded: "Cambios descartados: el FM-1 está como estaba.", mapEditOn: "Cada cambio va al FM-1 al momento y el mapa lo muestra. Aplicar conserva tus cambios, Descartar los revierte todos, Deshacer vuelve uno atrás (Ctrl+Z). Guarda el proyecto en el FM-1 para conservarlo tras apagarlo.",
     themeLight: "Claro", themeDark: "Oscuro",
     tabFm6: "FM 6-OP",
     fm6Help: "Edita una voz FM6, o importa un archivo SysEx y elige una voz. Envíala a una pista y luego guárdala en Presets de usuario o guarda el proyecto. Cada preset conserva su voz completa.",
@@ -3938,7 +4264,7 @@ const TEXT = {
     selectTrack: "Seleccionar",
     selectedTrack: "Seleccionada",
     projHelp: "Un proyecto guarda los sonidos y patrones de las cuatro pistas, la cadena de la canción, la pista seleccionada y los ajustes globales.",
-    dtTitle: "Plantillas de aparatos (Tessera MIDI)", dtHelp: "Describe tu equipo al FM-1, como las definiciones de instrumento de OXI One: elige un aparato de la biblioteca (o importa un .oxiindef de OXI o un CSV de midi.guide), marca hasta 40 de sus controles, acorta sus nombres a 6 letras, ajusta los pads de batería y envíalo a una de 8 ranuras. En el aparato: FX > PROGRAM, DEVICE.", dtSearch: "Buscar aparatos", dtImport: "Importar archivo", dtName: "Nombre", dtPick: "Controles: {n} de 40 marcados", dtFilter: "Filtrar", dtPads: "Pads de batería (nota, canal; 0 deja el del carril)", dtSend: "Enviar a la ranura", dtEdit: "Editar", dtCredit: "Biblioteca de aparatos: midi.guide de Pencil Research y colaboradores, CC BY-SA 4.0.", dtRefused: "El aparato rechazó la plantilla.", dtEraseConfirm: "¿Borrar la plantilla {n}?", dtBadFile: "No se encontraron controles en ese archivo.",
+    dtTitle: "Plantillas de aparatos (Tessera MIDI)", dtHelp: "Describe tu equipo al FM-1, como las definiciones de instrumento de OXI One: elige un aparato de la biblioteca (o importa un .oxiindef de OXI o un CSV de midi.guide), marca hasta 40 de sus controles, acorta sus nombres a 6 letras, ajusta los pads de batería y envíalo a una de 8 ranuras. En el aparato: FX > PROGRAM, DEVICE.", dtSearch: "Buscar aparatos", dtImport: "Importar archivo", dtName: "Nombre", dtPick: "Controles: {n} de 40 marcados", dtFilter: "Filtrar", dtPads: "Pads de batería (nota, canal; 0 deja el del carril)", dtSend: "Enviar a la ranura", dtEdit: "Editar", dtCredit: "Biblioteca de aparatos: midi.guide de Pencil Research y colaboradores, CC BY-SA 4.0.", dtRefused: "El aparato rechazó la plantilla.", dtRole: "Función", dtHome: "Perilla HOME", dtEraseConfirm: "¿Borrar la plantilla {n}?", dtBadFile: "No se encontraron controles en ese archivo.",
     tuneTitle: "Afinaciones (Scala)",
     tuneHelp: "Lee un archivo Scala .scl y envíalo a una de cuatro ranuras. Las afinaciones se guardan con el proyecto. Elige una en el aparato (SCL > SCALES, USER) o tócala desde aquí. ROOT es el grado 0; los mapas .kbm no se usan.",
     tuneLoad: "Cargar .scl",
@@ -4009,6 +4335,9 @@ const TEXT = {
     poolTrack: "Elige antes la colección de presets de la pista actual",
   },
   it: {
+    /* the piece map (Tessera MIDI) */ tabMap: "Mappa", mapHelp: "Il brano come l'FM-1 lo calcola da PLAY con le impostazioni attuali (GLO > MAP sul dispositivo): le sezioni della CHAIN, l'energia di PIECE e quando ENTRIES toglie e rimette ogni traccia. Segue le impostazioni mentre le cambi sull'FM-1. Per comporre qui, attiva Modifica l'FM-1.", mapRefresh: "Aggiorna", mapPhrase: "Frase", mapSection: "Sezione", mapEnergy: "Energia", mapMuted: "(muta)", mapStill: "Niente si muove: nessuna FORM, ENTRIES a 0 e nessuna griglia, quindi tutte le tracce suonano sempre.", mapPiece: "{n} frasi da {bars} battute, {time}.", mapFree: "Nessuna LENGTH (FREE): le prime {n} frasi da {bars} battute da PLAY, {time}.", mapStopped: "Fermo: la mappa parte da PLAY.", mapPlaying: "In riproduzione la frase {p} ({time}).", mapNext: "Prossimo cambio alla frase {p} ({time}): {what}.", mapNoNext: "Nessun cambio in vista.", mapToSection: "sezione {s}", mapIn: "entra {t}", mapOut: "fuori {t}", mapPick: "Scegli una frase sulla mappa o con il cursore per leggerla qui.", mapAt: "Frase {p} di {n} a {time}", mapSectionIs: "sezione {s}", mapEnergyIs: "energia {e}%", mapAllIn: "tutte le tracce suonano",
+    /* composing on the map */ mapCompose: "Componi", mapEach: "Ogni traccia", mapTrack: "Traccia", mapEditOff: "Attiva Modifica l'FM-1 per comporre il brano qui.", mapGridHint: "Clicca una traccia dentro una sezione per portarla a IN, OUT, FADE e AUTO in tutte le sezioni con quella lettera (la griglia di ENTRIES: I, O, F sulla mappa).", mapUserHint: "SHAPE è USER: trascina gli otto punti della curva di energia, oppure selezionane uno e usa le frecce.",
+    /* composing on the map: undo, apply */ mapUndo: "Annulla", mapRedo: "Ripeti", mapApply: "Applica", mapDiscard: "Scarta", mapPending: "Non applicate: {n}", mapNone: "Niente da applicare", mapApplied: "Modifiche conservate. Salva il progetto sull'FM-1 per tenerle dopo lo spegnimento.", mapDiscarded: "Modifiche scartate: l'FM-1 è tornato com'era.", mapEditOn: "Ogni modifica va subito all'FM-1 e la mappa la mostra in anteprima. Applica conserva le modifiche, Scarta le annulla tutte, Annulla torna indietro di una (Ctrl+Z). Salva il progetto sull'FM-1 per tenerlo dopo lo spegnimento.",
     themeLight: "Chiaro", themeDark: "Scuro",
     tabFm6: "FM 6-OP",
     fm6Help: "Modifica una voce FM6, oppure importa un file SysEx e scegli una voce. Inviala a una traccia, poi salvala nei Preset utente o salva il progetto. Ogni preset conserva la sua voce completa.",
@@ -4271,7 +4600,7 @@ const TEXT = {
     selectTrack: "Seleziona",
     selectedTrack: "Selezionata",
     projHelp: "Un progetto conserva i suoni e i pattern di tutte e quattro le tracce, la catena del brano, la traccia selezionata e le impostazioni globali.",
-    dtTitle: "Modelli di dispositivo (Tessera MIDI)", dtHelp: "Descrivi la tua strumentazione all'FM-1, come le definizioni di strumento di OXI One: scegli un dispositivo dalla libreria (o importa un .oxiindef di OXI o un CSV di midi.guide), spunta fino a 40 controlli, accorcia i nomi a 6 lettere, imposta i pad di batteria e invialo a uno degli 8 slot. Sul dispositivo: FX > PROGRAM, DEVICE.", dtSearch: "Cerca dispositivi", dtImport: "Importa file", dtName: "Nome", dtPick: "Controlli: {n} di 40 spuntati", dtFilter: "Filtra", dtPads: "Pad di batteria (nota, canale; 0 lascia quello della corsia)", dtSend: "Invia allo slot", dtEdit: "Modifica", dtCredit: "Libreria dei dispositivi: midi.guide di Pencil Research e collaboratori, CC BY-SA 4.0.", dtRefused: "Il dispositivo ha rifiutato il modello.", dtEraseConfirm: "Cancellare il modello {n}?", dtBadFile: "Nessun controllo trovato nel file.",
+    dtTitle: "Modelli di dispositivo (Tessera MIDI)", dtHelp: "Descrivi la tua strumentazione all'FM-1, come le definizioni di strumento di OXI One: scegli un dispositivo dalla libreria (o importa un .oxiindef di OXI o un CSV di midi.guide), spunta fino a 40 controlli, accorcia i nomi a 6 lettere, imposta i pad di batteria e invialo a uno degli 8 slot. Sul dispositivo: FX > PROGRAM, DEVICE.", dtSearch: "Cerca dispositivi", dtImport: "Importa file", dtName: "Nome", dtPick: "Controlli: {n} di 40 spuntati", dtFilter: "Filtra", dtPads: "Pad di batteria (nota, canale; 0 lascia quello della corsia)", dtSend: "Invia allo slot", dtEdit: "Modifica", dtCredit: "Libreria dei dispositivi: midi.guide di Pencil Research e collaboratori, CC BY-SA 4.0.", dtRefused: "Il dispositivo ha rifiutato il modello.", dtRole: "Ruolo", dtHome: "Manopola HOME", dtEraseConfirm: "Cancellare il modello {n}?", dtBadFile: "Nessun controllo trovato nel file.",
     tuneTitle: "Accordature (Scala)",
     tuneHelp: "Leggi un file Scala .scl e invialo a uno dei quattro slot. Le accordature si salvano con il progetto. Scegline una sul dispositivo (SCL > SCALES, USER) o suonala da qui. ROOT è il grado 0; le mappe .kbm non vengono usate.",
     tuneLoad: "Carica .scl",
@@ -4342,6 +4671,9 @@ const TEXT = {
     poolTrack: "Seleziona prima la raccolta di preset della traccia attuale",
   },
   de: {
+    /* the piece map (Tessera MIDI) */ tabMap: "Karte", mapHelp: "Das Stück, wie der FM-1 es ab PLAY mit den jetzigen Einstellungen errechnet (GLO > MAP am Gerät): die Abschnitte der CHAIN, die Energie von PIECE und wann ENTRIES jede Spur herausnimmt und zurückholt. Die Karte folgt den Einstellungen, wenn du sie am FM-1 änderst. Zum Komponieren hier FM-1 bearbeiten einschalten.", mapRefresh: "Aktualisieren", mapPhrase: "Phrase", mapSection: "Abschnitt", mapEnergy: "Energie", mapMuted: "(stumm)", mapStill: "Nichts bewegt sich: keine FORM, ENTRIES auf 0 und kein Raster, also spielen alle Spuren durchgehend.", mapPiece: "{n} Phrasen zu {bars} Takten, {time}.", mapFree: "Keine LENGTH (FREE): die ersten {n} Phrasen zu {bars} Takten ab PLAY, {time}.", mapStopped: "Gestoppt: die Karte beginnt bei PLAY.", mapPlaying: "Phrase {p} spielt ({time}).", mapNext: "Nächste Änderung bei Phrase {p} ({time}): {what}.", mapNoNext: "Keine Änderung voraus.", mapToSection: "Abschnitt {s}", mapIn: "{t} kommt", mapOut: "{t} pausiert", mapPick: "Wähle eine Phrase auf der Karte oder mit dem Schieber, um sie hier zu lesen.", mapAt: "Phrase {p} von {n} bei {time}", mapSectionIs: "Abschnitt {s}", mapEnergyIs: "Energie {e} %", mapAllIn: "alle Spuren spielen",
+    /* composing on the map */ mapCompose: "Komponieren", mapEach: "Jede Spur", mapTrack: "Spur", mapEditOff: "Schalte FM-1 bearbeiten ein, um das Stück hier zu komponieren.", mapGridHint: "Klicke eine Spur in einem Abschnitt, um sie für alle Abschnitte mit diesem Buchstaben durch IN, OUT, FADE und AUTO zu schalten (das Raster von ENTRIES: I, O, F auf der Karte).", mapUserHint: "SHAPE ist USER: ziehe die acht Punkte der Energiekurve, oder wähle einen und nutze die Pfeiltasten.",
+    /* composing on the map: undo, apply */ mapUndo: "Rückgängig", mapRedo: "Wiederholen", mapApply: "Übernehmen", mapDiscard: "Verwerfen", mapPending: "Offen: {n}", mapNone: "Nichts offen", mapApplied: "Änderungen übernommen. Speichere das Projekt am FM-1, um sie nach dem Ausschalten zu behalten.", mapDiscarded: "Änderungen verworfen: der FM-1 ist wieder wie vorher.", mapEditOn: "Jede Änderung geht sofort an den FM-1, die Karte zeigt sie als Vorschau. Übernehmen behält deine Änderungen, Verwerfen nimmt alle zurück, Rückgängig geht einen Schritt zurück (Strg+Z). Speichere das Projekt am FM-1, um es nach dem Ausschalten zu behalten.",
     themeLight: "Hell", themeDark: "Dunkel",
     tabFm6: "6-OP-FM",
     fm6Help: "Bearbeite eine FM6-Stimme oder importiere eine SysEx-Datei und wähle eine Stimme. Sende sie an eine Spur und speichere sie dann in den User-Presets oder speichere das Projekt. Jedes Preset behält seine ganze Stimme.",
@@ -4604,7 +4936,7 @@ const TEXT = {
     selectTrack: "Auswählen",
     selectedTrack: "Ausgewählt",
     projHelp: "Ein Projekt behält die Sounds und Patterns aller vier Spuren, die Song-Kette, die ausgewählte Spur und die globalen Einstellungen.",
-    dtTitle: "Gerätevorlagen (Tessera MIDI)", dtHelp: "Beschreibe dem FM-1 deine Geräte, wie die Instrumentdefinitionen des OXI One: wähle ein Gerät aus der Bibliothek (oder importiere eine OXI-.oxiindef- oder midi.guide-CSV-Datei), hake bis zu 40 Regler an, kürze die Namen auf 6 Buchstaben, stelle die Drum-Pads ein und sende sie in einen von 8 Plätzen. Am Gerät: FX > PROGRAM, DEVICE.", dtSearch: "Geräte suchen", dtImport: "Datei importieren", dtName: "Name", dtPick: "Regler: {n} von 40 angehakt", dtFilter: "Filtern", dtPads: "Drum-Pads (Note, Kanal; 0 behält die der Spur)", dtSend: "In Platz senden", dtEdit: "Bearbeiten", dtCredit: "Gerätebibliothek: midi.guide von Pencil Research und Mitwirkenden, CC BY-SA 4.0.", dtRefused: "Das Gerät hat die Vorlage abgelehnt.", dtEraseConfirm: "Gerätevorlage {n} löschen?", dtBadFile: "In der Datei wurden keine Regler gefunden.",
+    dtTitle: "Gerätevorlagen (Tessera MIDI)", dtHelp: "Beschreibe dem FM-1 deine Geräte, wie die Instrumentdefinitionen des OXI One: wähle ein Gerät aus der Bibliothek (oder importiere eine OXI-.oxiindef- oder midi.guide-CSV-Datei), hake bis zu 40 Regler an, kürze die Namen auf 6 Buchstaben, stelle die Drum-Pads ein und sende sie in einen von 8 Plätzen. Am Gerät: FX > PROGRAM, DEVICE.", dtSearch: "Geräte suchen", dtImport: "Datei importieren", dtName: "Name", dtPick: "Regler: {n} von 40 angehakt", dtFilter: "Filtern", dtPads: "Drum-Pads (Note, Kanal; 0 behält die der Spur)", dtSend: "In Platz senden", dtEdit: "Bearbeiten", dtCredit: "Gerätebibliothek: midi.guide von Pencil Research und Mitwirkenden, CC BY-SA 4.0.", dtRefused: "Das Gerät hat die Vorlage abgelehnt.", dtRole: "Rolle", dtHome: "HOME-Regler", dtEraseConfirm: "Gerätevorlage {n} löschen?", dtBadFile: "In der Datei wurden keine Regler gefunden.",
     tuneTitle: "Stimmungen (Scala)",
     tuneHelp: "Lies eine Scala-.scl-Datei und sende sie an einen von vier Slots. Die Stimmungen werden mit dem Projekt gespeichert. Wähle eine am Gerät (SCL > SCALES, USER) oder spiele sie von hier. ROOT ist Stufe 0; .kbm-Zuordnungen werden nicht verwendet.",
     tuneLoad: ".scl laden",
@@ -4675,6 +5007,9 @@ const TEXT = {
     poolTrack: "Wähle zuerst die Preset-Sammlung der aktuellen Spur",
   },
   fr: {
+    /* the piece map (Tessera MIDI) */ tabMap: "Carte", mapHelp: "Le morceau tel que le FM-1 le calcule depuis PLAY avec ses réglages actuels (GLO > MAP sur l'appareil) : les sections de la CHAIN, l'énergie de PIECE, et quand ENTRIES retire chaque piste et la ramène. La carte suit les réglages quand vous les changez sur le FM-1. Pour composer ici, activez Modifier le FM-1.", mapRefresh: "Actualiser", mapPhrase: "Phrase", mapSection: "Section", mapEnergy: "Énergie", mapMuted: "(muette)", mapStill: "Rien ne bouge : pas de FORM, ENTRIES à 0 et pas de grille, donc toutes les pistes jouent du début à la fin.", mapPiece: "{n} phrases de {bars} mesures, {time}.", mapFree: "Pas de LENGTH (FREE) : les {n} premières phrases de {bars} mesures depuis PLAY, {time}.", mapStopped: "Arrêté : la carte commence à PLAY.", mapPlaying: "Phrase {p} en cours ({time}).", mapNext: "Prochain changement à la phrase {p} ({time}) : {what}.", mapNoNext: "Aucun changement à venir.", mapToSection: "section {s}", mapIn: "{t} entre", mapOut: "{t} en pause", mapPick: "Choisissez une phrase sur la carte ou avec le curseur pour la lire ici.", mapAt: "Phrase {p} sur {n} à {time}", mapSectionIs: "section {s}", mapEnergyIs: "énergie {e} %", mapAllIn: "toutes les pistes jouent",
+    /* composing on the map */ mapCompose: "Composer", mapEach: "Chaque piste", mapTrack: "Piste", mapEditOff: "Activez Modifier le FM-1 pour composer le morceau ici.", mapGridHint: "Cliquez une piste dans une section pour la faire passer par IN, OUT, FADE et AUTO dans toutes les sections de cette lettre (la grille d'ENTRIES : I, O, F sur la carte).", mapUserHint: "SHAPE vaut USER : faites glisser les huit points de la courbe d'énergie, ou choisissez-en un et utilisez les flèches.",
+    /* composing on the map: undo, apply */ mapUndo: "Annuler", mapRedo: "Rétablir", mapApply: "Appliquer", mapDiscard: "Abandonner", mapPending: "Non appliqués : {n}", mapNone: "Rien à appliquer", mapApplied: "Changements gardés. Enregistrez le projet sur le FM-1 pour les garder après l'extinction.", mapDiscarded: "Changements abandonnés : le FM-1 est revenu comme avant.", mapEditOn: "Chaque changement part tout de suite vers le FM-1 et la carte en montre l'aperçu. Appliquer garde vos changements, Abandonner les défait tous, Annuler revient d'un pas (Ctrl+Z). Enregistrez le projet sur le FM-1 pour le garder après l'extinction.",
     themeLight: "Clair", themeDark: "Sombre",
     tabFm6: "FM 6-OP",
     fm6Help: "Modifiez une voix FM6, ou importez un fichier SysEx et choisissez une voix. Envoyez-la à une piste, puis enregistrez-la dans les presets utilisateur ou enregistrez le projet. Chaque preset garde sa voix entière.",
@@ -4937,7 +5272,7 @@ const TEXT = {
     selectTrack: "Sélectionner",
     selectedTrack: "Sélectionnée",
     projHelp: "Un projet garde les sons et motifs des quatre pistes, la chaîne du morceau, la piste sélectionnée et les réglages globaux.",
-    dtTitle: "Modèles d'appareils (Tessera MIDI)", dtHelp: "Décrivez votre matériel au FM-1, comme les définitions d'instrument de l'OXI One : choisissez un appareil dans la bibliothèque (ou importez un .oxiindef d'OXI ou un CSV de midi.guide), cochez jusqu'à 40 de ses contrôles, raccourcissez leurs noms à 6 lettres, réglez les pads de batterie et envoyez-le dans l'un des 8 emplacements. Sur l'appareil : FX > PROGRAM, DEVICE.", dtSearch: "Chercher un appareil", dtImport: "Importer un fichier", dtName: "Nom", dtPick: "Contrôles : {n} sur 40 cochés", dtFilter: "Filtrer", dtPads: "Pads de batterie (note, canal ; 0 garde ceux de la piste)", dtSend: "Envoyer dans l'emplacement", dtEdit: "Modifier", dtCredit: "Bibliothèque d'appareils : midi.guide de Pencil Research et contributeurs, CC BY-SA 4.0.", dtRefused: "L'appareil a refusé le modèle.", dtEraseConfirm: "Effacer le modèle {n} ?", dtBadFile: "Aucun contrôle trouvé dans ce fichier.",
+    dtTitle: "Modèles d'appareils (Tessera MIDI)", dtHelp: "Décrivez votre matériel au FM-1, comme les définitions d'instrument de l'OXI One : choisissez un appareil dans la bibliothèque (ou importez un .oxiindef d'OXI ou un CSV de midi.guide), cochez jusqu'à 40 de ses contrôles, raccourcissez leurs noms à 6 lettres, réglez les pads de batterie et envoyez-le dans l'un des 8 emplacements. Sur l'appareil : FX > PROGRAM, DEVICE.", dtSearch: "Chercher un appareil", dtImport: "Importer un fichier", dtName: "Nom", dtPick: "Contrôles : {n} sur 40 cochés", dtFilter: "Filtrer", dtPads: "Pads de batterie (note, canal ; 0 garde ceux de la piste)", dtSend: "Envoyer dans l'emplacement", dtEdit: "Modifier", dtCredit: "Bibliothèque d'appareils : midi.guide de Pencil Research et contributeurs, CC BY-SA 4.0.", dtRefused: "L'appareil a refusé le modèle.", dtRole: "Rôle", dtHome: "Bouton HOME", dtEraseConfirm: "Effacer le modèle {n} ?", dtBadFile: "Aucun contrôle trouvé dans ce fichier.",
     tuneTitle: "Accordages (Scala)",
     tuneHelp: "Lisez un fichier Scala .scl et envoyez-le dans l'un des quatre emplacements. Les accordages sont enregistrés avec le projet. Choisissez-en un sur l'appareil (SCL > SCALES, USER) ou jouez-le d'ici. ROOT est le degré 0 ; les tables .kbm ne sont pas utilisées.",
     tuneLoad: "Charger .scl",
@@ -5008,6 +5343,9 @@ const TEXT = {
     poolTrack: "Choisissez d'abord la collection de presets de la piste actuelle",
   },
   pt: {
+    /* the piece map (Tessera MIDI) */ tabMap: "Mapa", mapHelp: "A peça como o FM-1 a calcula a partir de PLAY com os ajustes atuais (GLO > MAP no aparelho): as seções da CHAIN, a energia de PIECE e quando ENTRIES tira cada faixa e a traz de volta. O mapa acompanha os ajustes conforme você os muda no FM-1. Para compor aqui, ative Editar o FM-1.", mapRefresh: "Atualizar", mapPhrase: "Frase", mapSection: "Seção", mapEnergy: "Energia", mapMuted: "(mudo)", mapStill: "Nada se move: sem FORM, ENTRIES em 0 e sem grade, então todas as faixas tocam o tempo todo.", mapPiece: "{n} frases de {bars} compassos, {time}.", mapFree: "Sem LENGTH (FREE): as primeiras {n} frases de {bars} compassos a partir de PLAY, {time}.", mapStopped: "Parado: o mapa começa em PLAY.", mapPlaying: "Tocando a frase {p} ({time}).", mapNext: "Próxima mudança na frase {p} ({time}): {what}.", mapNoNext: "Nenhuma mudança à frente.", mapToSection: "seção {s}", mapIn: "{t} entra", mapOut: "{t} em pausa", mapPick: "Escolha uma frase no mapa ou com o controle deslizante para lê-la aqui.", mapAt: "Frase {p} de {n} em {time}", mapSectionIs: "seção {s}", mapEnergyIs: "energia {e}%", mapAllIn: "todas as faixas tocam",
+    /* composing on the map */ mapCompose: "Compor", mapEach: "Cada faixa", mapTrack: "Faixa", mapEditOff: "Ligue Editar o FM-1 para compor a peça aqui.", mapGridHint: "Clique numa faixa dentro de uma seção para passá-la por IN, OUT, FADE e AUTO em todas as seções com essa letra (a grade de ENTRIES: I, O, F no mapa).", mapUserHint: "SHAPE é USER: arraste os oito pontos da curva de energia, ou escolha um e use as setas.",
+    /* composing on the map: undo, apply */ mapUndo: "Desfazer", mapRedo: "Refazer", mapApply: "Aplicar", mapDiscard: "Descartar", mapPending: "Não aplicadas: {n}", mapNone: "Nada a aplicar", mapApplied: "Mudanças mantidas. Salve o projeto no FM-1 para mantê-las depois de desligar.", mapDiscarded: "Mudanças descartadas: o FM-1 voltou como estava.", mapEditOn: "Cada mudança vai na hora para o FM-1 e o mapa mostra a prévia. Aplicar mantém suas mudanças, Descartar desfaz todas, Desfazer volta uma (Ctrl+Z). Salve o projeto no FM-1 para mantê-lo depois de desligar.",
     themeLight: "Claro", themeDark: "Escuro",
     tabFm6: "FM 6-OP",
     fm6Help: "Edite uma voz FM6, ou importe um arquivo SysEx e escolha uma voz. Envie-a para uma faixa e depois salve-a nos presets de usuário ou salve o projeto. Cada preset guarda a voz inteira.",
@@ -5270,7 +5608,7 @@ const TEXT = {
     selectTrack: "Selecionar",
     selectedTrack: "Selecionada",
     projHelp: "Um projeto guarda os sons e padrões das quatro faixas, a cadeia da música, a faixa selecionada e os ajustes globais.",
-    dtTitle: "Modelos de aparelho (Tessera MIDI)", dtHelp: "Descreva seu equipamento ao FM-1, como as definições de instrumento do OXI One: escolha um aparelho na biblioteca (ou importe um .oxiindef do OXI ou um CSV do midi.guide), marque até 40 de seus controles, encurte os nomes para 6 letras, ajuste os pads de bateria e envie para um de 8 slots. No aparelho: FX > PROGRAM, DEVICE.", dtSearch: "Buscar aparelhos", dtImport: "Importar arquivo", dtName: "Nome", dtPick: "Controles: {n} de 40 marcados", dtFilter: "Filtrar", dtPads: "Pads de bateria (nota, canal; 0 mantém os da trilha)", dtSend: "Enviar para o slot", dtEdit: "Editar", dtCredit: "Biblioteca de aparelhos: midi.guide da Pencil Research e colaboradores, CC BY-SA 4.0.", dtRefused: "O aparelho recusou o modelo.", dtEraseConfirm: "Apagar o modelo {n}?", dtBadFile: "Nenhum controle encontrado nesse arquivo.",
+    dtTitle: "Modelos de aparelho (Tessera MIDI)", dtHelp: "Descreva seu equipamento ao FM-1, como as definições de instrumento do OXI One: escolha um aparelho na biblioteca (ou importe um .oxiindef do OXI ou um CSV do midi.guide), marque até 40 de seus controles, encurte os nomes para 6 letras, ajuste os pads de bateria e envie para um de 8 slots. No aparelho: FX > PROGRAM, DEVICE.", dtSearch: "Buscar aparelhos", dtImport: "Importar arquivo", dtName: "Nome", dtPick: "Controles: {n} de 40 marcados", dtFilter: "Filtrar", dtPads: "Pads de bateria (nota, canal; 0 mantém os da trilha)", dtSend: "Enviar para o slot", dtEdit: "Editar", dtCredit: "Biblioteca de aparelhos: midi.guide da Pencil Research e colaboradores, CC BY-SA 4.0.", dtRefused: "O aparelho recusou o modelo.", dtRole: "Função", dtHome: "Botão HOME", dtEraseConfirm: "Apagar o modelo {n}?", dtBadFile: "Nenhum controle encontrado nesse arquivo.",
     tuneTitle: "Afinações (Scala)",
     tuneHelp: "Leia um arquivo Scala .scl e envie-o para um de quatro slots. As afinações são salvas com o projeto. Escolha uma no aparelho (SCL > SCALES, USER) ou toque daqui. ROOT é o grau 0; mapas .kbm não são usados.",
     tuneLoad: "Carregar .scl",
@@ -5341,6 +5679,9 @@ const TEXT = {
     poolTrack: "Escolha antes a coleção de presets da faixa atual",
   },
   ko: {
+    /* the piece map (Tessera MIDI) */ tabMap: "맵", mapHelp: "FM-1이 지금 설정으로 PLAY부터 계산한 곡 전체(본체의 GLO > MAP과 같음): CHAIN의 섹션, PIECE의 에너지, ENTRIES가 각 트랙을 빼고 다시 넣는 지점. FM-1에서 설정을 바꾸면 따라서 바뀝니다. 여기서 곡을 구성하려면 'FM-1 편집'을 켜세요.", mapRefresh: "새로 고침", mapPhrase: "프레이즈", mapSection: "섹션", mapEnergy: "에너지", mapMuted: "(뮤트)", mapStill: "움직이는 것이 없습니다: FORM 없음, ENTRIES 0, 그리드 없음. 모든 트랙이 끝까지 연주합니다.", mapPiece: "{bars}마디 프레이즈 {n}개, {time}.", mapFree: "LENGTH 없음(FREE): PLAY부터 {bars}마디 프레이즈 {n}개, {time}.", mapStopped: "정지: 맵은 PLAY에서 시작합니다.", mapPlaying: "프레이즈 {p} 재생 중({time}).", mapNext: "다음 변화는 프레이즈 {p}({time}): {what}.", mapNoNext: "앞으로 변화가 없습니다.", mapToSection: "섹션 {s}", mapIn: "{t} 들어옴", mapOut: "{t} 쉼", mapPick: "맵이나 슬라이더로 프레이즈를 고르면 여기에 내용이 나옵니다.", mapAt: "프레이즈 {p}/{n}, {time}", mapSectionIs: "섹션 {s}", mapEnergyIs: "에너지 {e}%", mapAllIn: "모든 트랙 연주",
+    /* composing on the map */ mapCompose: "작곡", mapEach: "트랙별", mapTrack: "트랙", mapEditOff: "여기서 곡을 만들려면 FM-1 편집을 켜세요.", mapGridHint: "섹션 안의 트랙을 클릭하면 같은 글자의 모든 섹션에서 IN, OUT, FADE, AUTO로 바뀝니다(ENTRIES 그리드: 맵에서 I, O, F).", mapUserHint: "SHAPE가 USER입니다: 에너지 곡선의 점 8개를 드래그하거나, 하나를 골라 화살표 키를 쓰세요.",
+    /* composing on the map: undo, apply */ mapUndo: "실행 취소", mapRedo: "다시 실행", mapApply: "적용", mapDiscard: "취소", mapPending: "미적용: {n}", mapNone: "적용할 것 없음", mapApplied: "변경을 유지했습니다. 전원을 꺼도 남기려면 FM-1에서 프로젝트를 저장하세요.", mapDiscarded: "변경을 취소했습니다: FM-1이 원래대로 돌아왔습니다.", mapEditOn: "변경은 바로 FM-1로 가고 맵이 미리 보여 줍니다. 적용하면 변경이 유지되고, 취소하면 모두 되돌리며, 실행 취소(Ctrl+Z)는 한 단계 되돌립니다. 전원을 꺼도 남기려면 FM-1에서 프로젝트를 저장하세요.",
     themeLight: "밝게", themeDark: "어둡게",
     tabFm6: "6-OP FM",
     fm6Help: "FM6 보이스를 편집하거나 SysEx 파일을 가져와 보이스를 고르세요. 트랙으로 보낸 다음 사용자 프리셋에 저장하거나 프로젝트를 저장하세요. 각 프리셋은 보이스 전체를 담습니다.",
@@ -5603,7 +5944,7 @@ const TEXT = {
     selectTrack: "선택",
     selectedTrack: "선택됨",
     projHelp: "프로젝트는 네 트랙의 사운드와 패턴, 송 체인, 선택한 트랙, 전역 설정을 담습니다.",
-    dtTitle: "장비 템플릿 (Tessera MIDI)", dtHelp: "OXI One의 악기 정의처럼 FM-1에 장비를 알려 줍니다: 라이브러리에서 장비를 고르고(또는 OXI .oxiindef나 midi.guide CSV 파일을 가져오고), 컨트롤을 최대 40개 체크하고, 이름을 6글자로 줄이고, 드럼 패드를 정한 뒤 8개 슬롯 중 하나로 보냅니다. 장비에서: FX > PROGRAM, DEVICE.", dtSearch: "장비 검색", dtImport: "파일 가져오기", dtName: "이름", dtPick: "컨트롤: 40개 중 {n}개 체크", dtFilter: "필터", dtPads: "드럼 패드(노트, 채널; 0이면 레인 값 유지)", dtSend: "슬롯으로 보내기", dtEdit: "편집", dtCredit: "장비 라이브러리: Pencil Research와 기여자들의 midi.guide, CC BY-SA 4.0.", dtRefused: "장비가 템플릿을 거부했습니다.", dtEraseConfirm: "장비 템플릿 {n}을(를) 지울까요?", dtBadFile: "파일에서 컨트롤을 찾지 못했습니다.",
+    dtTitle: "장비 템플릿 (Tessera MIDI)", dtHelp: "OXI One의 악기 정의처럼 FM-1에 장비를 알려 줍니다: 라이브러리에서 장비를 고르고(또는 OXI .oxiindef나 midi.guide CSV 파일을 가져오고), 컨트롤을 최대 40개 체크하고, 이름을 6글자로 줄이고, 드럼 패드를 정한 뒤 8개 슬롯 중 하나로 보냅니다. 장비에서: FX > PROGRAM, DEVICE.", dtSearch: "장비 검색", dtImport: "파일 가져오기", dtName: "이름", dtPick: "컨트롤: 40개 중 {n}개 체크", dtFilter: "필터", dtPads: "드럼 패드(노트, 채널; 0이면 레인 값 유지)", dtSend: "슬롯으로 보내기", dtEdit: "편집", dtCredit: "장비 라이브러리: Pencil Research와 기여자들의 midi.guide, CC BY-SA 4.0.", dtRefused: "장비가 템플릿을 거부했습니다.", dtRole: "역할", dtHome: "HOME 노브", dtEraseConfirm: "장비 템플릿 {n}을(를) 지울까요?", dtBadFile: "파일에서 컨트롤을 찾지 못했습니다.",
     tuneTitle: "조율(Scala)",
     tuneHelp: "Scala .scl 파일을 읽어 네 슬롯 중 하나로 보내세요. 조율은 프로젝트와 함께 저장됩니다. 기기에서 고르거나(SCL > SCALES, USER) 여기서 연주하세요. ROOT는 0도이며 .kbm 매핑은 쓰지 않습니다.",
     tuneLoad: ".scl 불러오기",
@@ -5734,9 +6075,364 @@ $("lang").addEventListener("change", () => {
   applyLang();
 });
 
+
+/* ------------------------------------------------- Tessera MIDI: the piece map --- */
+/* The MAP tab: the piece as the FM-1 works it out from PLAY with its settings now (command 81, mapRead): a ruler of
+   minutes, the CHAIN's sections, the PIECE's energy, a row a track (its ENTRIES ROLE; a bar where it plays, a dashed
+   line where it is out), the phrase playing and the next change. Read again every 2 s while the tab shows (a long
+   piece: its first page only, the rest on Refresh or when that page changes). A phrase picked with the pointer or the
+   slider is told below in words. Nothing here writes to the FM-1. */
+const MAPG = { L: 132, RULER: 16, SEC: 22, EN: 28, ROW: 18, GAP: 6 };
+const MAP_TOUCH = matchMedia("(pointer: coarse), (max-width: 600px)");   /* (a finger or a phone: taller rows and bigger handles; the labels narrower) */
+const mapGeo = () => (MAP_TOUCH.matches ? { ...MAPG, L: 104, ROW: 28, SEC: 26, HR: 11 } : { ...MAPG, HR: 6 });
+let mapData = null, mapCur = -1, mapSig = "";
+const SVGNS = "http://www.w3.org/2000/svg";
+const sv = (tag, attrs = {}, text) => {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  return e;
+};
+const trName = (tr) => "T" + (tr + 1);
+const mapRole = (m, tr) => MAP.ROLES[m.roles[tr]] || "";
+const mapList = (trs) => trs.map(trName).join(" ");
+async function mapRefresh(all = false) {
+  const d = dev;
+  if (!d?.info?.map || tab !== "map") return;
+  if (mapRefresh.run) { mapRefresh.again = (mapRefresh.again || 0) | (all ? 2 : 1); return; }
+  mapRefresh.run = true;
+  try {
+    const ask = (r, o) => sessionRequest(d, r, o);
+    if (d.info.map.edit) await mapReadSettings(d, ask);
+    let m;
+    if (!all && mapData && mapData.n > MAP.COLS) {       /* (a long piece: its first page tells whether it changed) */
+      const p0 = parse[CMD.MAP](await ask(req.map(0, mapData.per), { quiet: true }));
+      if (p0.rc) return;
+      const same = p0.n === mapData.n && JSON.stringify(p0.cols) === JSON.stringify(mapData.cols.slice(0, p0.cols.length));
+      m = same ? { ...mapData, now: p0.now, nextP: p0.nextP, nextIn: p0.nextIn, nextOut: p0.nextOut, nextLet: p0.nextLet,
+                   muted: p0.muted, phraseMs: p0.phraseMs } : await mapRead(ask);
+    } else m = await mapRead(ask);
+    if (d !== dev || !m) return;
+    if (mapData?.dev !== d) mapCur = -1;
+    mapData = { ...m, dev: d };
+    renderMap();
+    renderMapEdit();
+  } catch (err) { report(err); } finally {
+    mapRefresh.run = false;
+    const again = mapRefresh.again; mapRefresh.again = 0;
+    if (again) setTimeout(() => mapRefresh(again > 1), 0);
+  }
+}
+$("mapread").addEventListener("click", () => mapRefresh(true));
+setInterval(() => { if (dev?.dump && !busy && !document.hidden && tab === "map" && dev.link.idle) mapRefresh(); }, 2000);
+function renderMap() {
+  const m = mapData?.dev === dev ? mapData : null, box = $("mapbox");
+  if (!m) { box.replaceChildren(); mapSig = ""; return; }
+  const v = mapView(m), ncol = m.cols.length;
+  const lf = mapLf(), edit = mapCanEdit(), user = edit && m.planned && lf?.v[MAP.X.SHAPE]?.[0] === 9;
+  const sig = JSON.stringify([m.n, m.per, m.cols, m.roles, m.used, m.anchors, m.muted, m.phraseMs, m.now, m.nextP, mapCur, box.clientWidth, MAP_TOUCH.matches,
+    edit, lf && [0, 1, 2].map((l) => lf.v[MAP.X.CELLA + l]), user && lf.v[MAP.X.USER1] && MAP_USER.map((x) => lf.v[x][0])]);
+  renderMapText(m, v);
+  if (sig === mapSig) return;
+  mapSig = sig;
+  const G = mapGeo(), mapX = (c, cw) => G.L + c * cw, cw = Math.max(MAP_TOUCH.matches ? 6 : 3, Math.floor((Math.max(box.clientWidth, 320) - G.L - 4) / Math.max(1, ncol)));
+  const EN = user ? 70 : G.EN, rows = v.tracks.filter((r) => r.used), top = G.RULER + G.SEC + (m.planned ? EN : 0) + G.GAP;
+  const W = G.L + ncol * cw + 2, H = top + rows.length * G.ROW + 2;
+  const g = sv("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": t("tabMap") });
+  const defs = sv("defs");
+  defs.append(sv("pattern", { id: "mapB", width: 5, height: 5, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }));
+  defs.lastChild.append(sv("rect", { width: 2, height: 5, class: "on" }));
+  defs.append(sv("pattern", { id: "mapC", width: 5, height: 5, patternUnits: "userSpaceOnUse" }));
+  defs.lastChild.append(sv("circle", { cx: 2.5, cy: 2.5, r: 1.2, class: "on" }));
+  g.append(defs);
+  /* the ruler: the piece's minutes */
+  g.append(sv("text", { x: 0, y: 12, class: "lab dim" }, m.planned ? mapTime(v.total) : "FREE"));
+  for (const k of v.marks) {
+    const x = mapX(k.col, cw);
+    g.append(sv("line", { x1: x, x2: x, y1: 10, y2: G.RULER, class: "sec" }));
+    if (x + 34 < W) g.append(sv("text", { x: x + 2, y: 10, class: "tick" }, mapTime(k.t)));
+  }
+  /* the sections */
+  const sy = G.RULER;
+  g.append(sv("text", { x: 0, y: sy + 15, class: "lab" }, t("mapSection")));
+  for (const sc of v.sections) {
+    const x = mapX(sc.from, cw), w = (sc.to - sc.from) * cw;
+    if (sc.let < 3) {
+      g.append(sv("rect", { x, y: sy + 2, width: Math.max(1, w - 1), height: G.SEC - 4, class: sc.let ? "" : "on",
+        fill: sc.let === 1 ? "url(#mapB)" : sc.let === 2 ? "url(#mapC)" : null, "fill-opacity": sc.let ? null : .3 }));
+      if (w >= 14) {                                 /* (the letter on a patch of the background: readable on B's and C's) */
+        g.append(sv("rect", { x: x + 1, y: sy + 4, width: 10, height: 14, class: "lbg" }));
+        g.append(sv("text", { x: x + 3, y: sy + 15, class: "lab" }, MAP.LETTERS[sc.let]));
+      }
+    }
+    g.append(sv("line", { x1: x, x2: x, y1: sy, y2: H, class: "sec" }));
+  }
+  /* the energy */
+  if (m.planned) {
+    const ey = G.RULER + G.SEC, h = EN - 6;
+    g.append(sv("text", { x: 0, y: ey + 16, class: "lab" }, t("mapEnergy")));
+    const pts = m.cols.map((c, i) => `${mapX(i, cw) + cw / 2},${ey + 3 + h - c.en / 127 * h}`);
+    g.append(sv("polygon", { points: `${mapX(0, cw)},${ey + 3 + h} ${pts.join(" ")} ${mapX(ncol, cw)},${ey + 3 + h}`, class: "en" }));
+    if (user) {                                     /* SHAPE USER: its eight levels, dragged up and down (USER1..8) */
+      g.append(sv("text", { x: 0, y: ey + 32, class: "lab dim" }, "USER"));
+      MAP_USER.forEach((x, k) => {
+        const hx = mapX(0, cw) + k / 7 * ncol * cw, val = lf.v[x][0], hy = (u) => ey + 3 + h - u / 100 * h;
+        const c = sv("circle", { cx: hx, cy: hy(val), r: G.HR, class: "hnd", tabindex: 0, role: "slider", "aria-label": "USER" + (k + 1),
+          "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": val });
+        let drag = null;
+        const at = (e) => Math.round(clamp(100 * (ey + 3 + h - (e.clientY - g.getBoundingClientRect().top)) / h, 0, 100));
+        c.addEventListener("pointerdown", (e) => { e.stopPropagation(); c.setPointerCapture(e.pointerId); drag = val; });
+        c.addEventListener("pointermove", (e) => { if (drag == null) return; drag = at(e); c.setAttribute("cy", hy(drag)); c.setAttribute("aria-valuenow", drag); });
+        c.addEventListener("pointerup", (e) => { if (drag == null) return; const nv = drag; drag = null; mapWrite(0, x, nv); });
+        c.addEventListener("click", (e) => e.stopPropagation());
+        c.addEventListener("keydown", (e) => {
+          const step = { ArrowUp: 5, ArrowRight: 5, ArrowDown: -5, ArrowLeft: -5 }[e.key];
+          if (step) { e.preventDefault(); mapWrite(0, x, clamp(val + step, 0, 100)); }
+        });
+        g.append(c);
+      });
+    }
+  }
+  /* the tracks */
+  rows.forEach((r, k) => {
+    const y = top + k * G.ROW;
+    const lab = `${trName(r.tr)} ${mapRole(m, r.tr)}`;
+    const tx = sv("text", { x: 0, y: y + 12, class: r.muted ? "lab dim" : "lab" }, lab + (r.muted ? " " + t("mapMuted") : ""));
+    g.append(tx);
+    for (const run of r.runs) {
+      const x = mapX(run.from, cw), w = (run.to - run.from) * cw;
+      if (run.on && !r.muted) g.append(sv("rect", { x, y: y + 3, width: Math.max(1, w - (run.to < ncol ? 1 : 0)), height: G.ROW - 7, class: "on" }));
+      else g.append(sv("line", { x1: x + 1, x2: x + w - 1, y1: y + 9, y2: y + 9, class: "off" }));
+    }
+    if (lf) for (const sc of v.sections) {          /* the grid's cell for this letter, where it is set: I N, O UT, F ADE */
+      const c = sc.let < 3 ? lf.v[MAP.X.CELLA + sc.let]?.[r.tr] : 0, w = (sc.to - sc.from) * cw;
+      if (!c || w < 12) continue;
+      const x = mapX(sc.from, cw);
+      g.append(sv("rect", { x: x + 1, y: y + 1, width: 9, height: 11, class: "lbg" }));
+      g.append(sv("text", { x: x + 3, y: y + 10, class: "cell" }, "IOF"[c - 1]));
+    }
+  });
+  /* the phrase playing (what is played already dimmed), the next change, the phrase picked */
+  if (m.now >= 0) {
+    const x = mapX(m.now / m.per, cw);
+    g.append(sv("rect", { x: G.L, y: sy, width: Math.max(0, x - G.L), height: H - sy, class: "played" }));
+    g.append(sv("line", { x1: x, x2: x, y1: 0, y2: H, class: "now" }));
+    if (m.nextP >= 0) { const nx = mapX(m.nextP / m.per, cw); g.append(sv("polygon", { points: `${nx - 4},${sy} ${nx + 4},${sy} ${nx},${sy + 6}`, class: "next" })); }
+  }
+  if (mapCur >= 0 && mapCur < ncol) g.append(sv("rect", { x: mapX(mapCur, cw) - 1, y: sy, width: cw + 1, height: H - sy - 1, class: "cur" }));
+  const pick = (e) => {
+    const r = g.getBoundingClientRect(), c = Math.floor((e.clientX - r.left - G.L) / cw);
+    if (c >= 0 && c < ncol && c !== mapCur) { mapCur = c; $("mapcur").value = c; renderMap(); }
+  };
+  g.addEventListener("click", (e) => {             /* composing: a click on a track inside a section steps its cell for
+                                                     * that letter (the grid): AUTO, IN, OUT, FADE */
+    const r = g.getBoundingClientRect(), c = Math.floor((e.clientX - r.left - G.L) / cw), k = Math.floor((e.clientY - r.top - top) / G.ROW);
+    pick(e);
+    if (!edit || !lf || c < 0 || c >= ncol || k < 0 || k >= rows.length || m.cols[c].let > 2) return;
+    const x = MAP.X.CELLA + m.cols[c].let, tr = rows[k].tr;
+    mapWrite(tr, x, ((lf.v[x]?.[tr] || 0) + 1) % 4);
+  });
+  g.addEventListener("pointermove", (e) => { if (e.buttons || e.pointerType === "mouse") pick(e); });
+  box.replaceChildren(g);
+}
+$("mapcur").addEventListener("input", () => { mapCur = +$("mapcur").value; renderMap(); });
+window.addEventListener("resize", () => { if (tab === "map" && mapData) renderMap(); });
+/* the words: what the piece is, where it is, the phrase picked */
+function renderMapText(m, v) {
+  const nPh = m.n, time = mapTime(v.total);
+  $("mapsum").textContent = !m.moves && m.cols.every((c) => c.let === 3) ? t("mapStill") :
+    (m.planned ? t("mapPiece") : t("mapFree")).replace("{n}", nPh).replace("{bars}", m.bars).replace("{time}", time);
+  const sec = (l) => (l < 3 ? MAP.LETTERS[l] : "-");
+  let now = t("mapStopped");
+  if (m.now >= 0) {
+    now = t("mapPlaying").replace("{p}", m.now + 1).replace("{time}", mapTime(v.ms(m.now)));
+    if (v.next) {
+      const what = [v.next.let !== m.cols[v.col(m.now)]?.let ? t("mapToSection").replace("{s}", sec(v.next.let)) : "",
+        v.next.in.length ? t("mapIn").replace("{t}", mapList(v.next.in)) : "", v.next.out.length ? t("mapOut").replace("{t}", mapList(v.next.out)) : ""]
+        .filter(Boolean).join(", ");
+      now += " " + t("mapNext").replace("{p}", v.next.p + 1).replace("{time}", mapTime(v.ms(v.next.p))).replace("{what}", what);
+    } else now += " " + t("mapNoNext");
+  }
+  $("mapnow").textContent = now;
+  const cur = $("mapcur");
+  cur.max = Math.max(0, m.cols.length - 1);
+  if (mapCur >= m.cols.length) mapCur = m.cols.length - 1;
+  if (mapCur < 0) { $("mapat").textContent = t("mapPick"); return; }
+  cur.value = mapCur;
+  const c = m.cols[mapCur], p = mapCur * m.per, last = Math.min(nPh, p + m.per);
+  const out = v.tracks.filter((r) => r.used && (c.out >> r.tr & 1)).map((r) => r.tr);
+  const ph = m.per > 1 ? `${p + 1}-${last}` : String(p + 1);
+  $("mapat").textContent = [t("mapAt").replace("{p}", ph).replace("{n}", nPh).replace("{time}", mapTime(v.ms(p))),
+    c.let < 3 ? t("mapSectionIs").replace("{s}", sec(c.let)) : "", m.planned ? t("mapEnergyIs").replace("{e}", Math.round(c.en / 1.27)) : "",
+    out.length ? t("mapOut").replace("{t}", mapList(out)) : t("mapAllIn")].filter(Boolean).join(", ");
+}
+
+
+/* composing on the map (command 82, INFO tag 0x57): the long-form settings, the project's in four groups as the device's
+   pages have them, each track's in a table; and on the map itself a track clicked inside a section steps the grid's
+   cell for that letter, and SHAPE USER's eight levels drag. Only with "Edit the FM-1" on; each change goes to the FM-1
+   at once and the map is read again. The names, ranges and choices are the device's (DESC) */
+const MAP_GROUPS = [["CHAIN", [0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x92, 0x93]], ["ENTRIES", [0x7B, 0x7C, 0x7D, 0x7E, 0xF7, 0xF8]],
+  ["PIECE", [0x80, 0x81, 0x82, 0x83, 0x84]], ["ENERGY", [0x6C, 0x59, 0x5A]]];
+const MAP_USER = [0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x8B, 0x8C];
+const mapLf = () => (dev?.lf?.ready ? dev.lf : null);
+const mapCanEdit = () => !!(dev?.editOn && mapLf());
+async function mapReadSettings(d, ask) {
+  const lf = (d.lf ||= { desc: {}, v: {}, ready: false });
+  if (!lf.descRead) {
+    for (const x of [...MAP.PROJECT, ...MAP.TRACK]) lf.desc[x] = await getDescOrNull(2 + (x >> 7), x & 127, d);
+    lf.descRead = true;
+  }
+  for (const xs of [MAP.PROJECT, MAP.TRACK]) {
+    const r = parse[CMD.TXT](await ask(req.txtAll(xs), { quiet: true }));
+    if (r.rc) return;
+    xs.forEach((x, i) => { if (!lf.pending?.has(x)) lf.v[x] = r.values[i]; });
+  }
+  lf.ready = true;
+}
+/* one setting written (a project's on track 0: the same on all), the map read again. how: "new" an edit (undo can take
+   it back; the first since Apply or Discard keeps the values before it, to Discard to), "undo" / "redo" / "back" (Discard)
+   history's own */
+async function mapWrite(tr, x, v, how = "new") {
+  const d = dev, lf = mapLf(), h = mapHist();
+  if (!d || !lf || !d.editOn || !lf.v[x]) return false;
+  const from = lf.v[x][tr];
+  if (how === "new" && v === from) return true;
+  if (how === "new" && !h.base) h.base = JSON.parse(JSON.stringify(lf.v));
+  (lf.pending ||= new Set()).add(x);
+  h.busy++;
+  renderMapBar();
+  let done = false;
+  try {
+    const r = parse[CMD.TXT](await sessionRequest(d, req.txt(tr, x, v)));
+    if (!r.rc) {
+      if (MAP.EACH.has(x)) lf.v[x][tr] = r.value; else lf.v[x].fill(r.value);
+      if (how === "new") { h.undo.push({ tr, x, from, to: r.value }); h.redo = []; }
+      done = true;
+    }
+  } catch (err) { report(err); } finally { lf.pending.delete(x); h.busy--; }
+  renderMapEdit();
+  renderMapBar();
+  mapRefresh(true);
+  return done;
+}
+/* the Map's edit history, per connection: undo and redo, and the values before the first edit not yet applied */
+const mapHist = (d = dev) => (d ? (d.lfHist ||= { undo: [], redo: [], base: null, busy: 0 }) : { undo: [], redo: [], base: null, busy: 0 });
+/* the settings that differ from before the edits not yet applied: [track, x, then] (a project's: once, on track 0) */
+function mapPending() {
+  const lf = mapLf(), h = mapHist();
+  if (!lf || !h.base) return [];
+  const out = [];
+  for (const x of Object.keys(h.base).map(Number))
+    for (const tr of MAP.EACH.has(x) ? h.base[x].keys() : [0]) if (lf.v[x]?.[tr] !== h.base[x][tr]) out.push([tr, x, h.base[x][tr]]);
+  return out;
+}
+async function mapUndo() {
+  const h = mapHist(), e = h.undo.pop();
+  if (!e) return;
+  if (await mapWrite(e.tr, e.x, e.from, "undo")) h.redo.push(e); else h.undo.push(e);
+  renderMapBar();
+}
+async function mapRedo() {
+  const h = mapHist(), e = h.redo.pop();
+  if (!e) return;
+  if (await mapWrite(e.tr, e.x, e.to, "redo")) h.undo.push(e); else h.redo.push(e);
+  renderMapBar();
+}
+/* Apply keeps what the FM-1 now has (in its project: save it there to keep it past a power-off); Discard puts back
+   every setting the edits since changed */
+function mapApply() {
+  const h = mapHist();
+  h.base = null; h.undo = []; h.redo = [];
+  renderMapEdit(); renderMapBar();
+  say(t("mapApplied"));
+}
+async function mapDiscard() {
+  const h = mapHist();
+  for (const [tr, x, then] of mapPending()) await mapWrite(tr, x, then, "back");
+  if (!mapPending().length) { h.base = null; h.undo = []; h.redo = []; say(t("mapDiscarded")); }
+  renderMapEdit(); renderMapBar();
+}
+function renderMapBar() {
+  const bar = $("mapbar"), h = mapHist(), on = mapCanEdit();
+  bar.hidden = !on;
+  if (!on) return;
+  const n = mapPending().length, busy = h.busy > 0;
+  $("mapundo").disabled = busy || !h.undo.length;
+  $("mapredo").disabled = busy || !h.redo.length;
+  $("mapapply").disabled = busy || !n;
+  $("mapdiscard").disabled = busy || !n;
+  $("mappend").textContent = n ? t("mapPending").replace("{n}", n) : t("mapNone");
+}
+$("mapundo").addEventListener("click", mapUndo);
+$("mapredo").addEventListener("click", mapRedo);
+$("mapapply").addEventListener("click", mapApply);
+$("mapdiscard").addEventListener("click", mapDiscard);
+document.addEventListener("keydown", (e) => {          /* Ctrl/Cmd+Z undo, +Shift or Ctrl+Y redo, on the Map tab */
+  if (tab !== "map" || !mapCanEdit() || !(e.ctrlKey || e.metaKey) || e.target.matches?.("input[type=text], textarea")) return;
+  const k = e.key.toLowerCase();
+  if (k === "z" && !e.shiftKey) { e.preventDefault(); mapUndo(); }
+  else if ((k === "z" && e.shiftKey) || k === "y") { e.preventDefault(); mapRedo(); }
+});
+window.addEventListener("beforeunload", (e) => { if (dev && mapPending().length) e.preventDefault(); });
+/* a control for setting x of track tr: a choice for an enum, else a slider (a number in the tracks' table) */
+function mapControl(x, tr, compact) {
+  const lf = mapLf(), d = lf.desc[x], val = lf.v[x]?.[tr];
+  if (!d) return null;
+  const off = !mapCanEdit(), id = `lf-${x}-${tr}`, base = mapHist().base;
+  const pend = !!base && base[x] && base[x][MAP.EACH.has(x) ? tr : 0] !== val;
+  if (d.fmt === F.ENUM && d.names) {
+    const sel = el("select", { id, disabled: off, class: pend ? "pend" : null });
+    d.names.forEach((nm, i) => sel.append(el("option", { value: d.min + i, selected: d.min + i === val }, nm)));
+    sel.addEventListener("change", () => mapWrite(tr, x, +sel.value));
+    return sel;
+  }
+  if (compact) {
+    const inp = el("input", { id, type: "number", min: d.min, max: d.max, value: val, disabled: off, class: pend ? "pend" : null });
+    inp.addEventListener("change", () => mapWrite(tr, x, clamp(+inp.value, d.min, d.max)));
+    return inp;
+  }
+  const inp = el("input", { id, type: "range", min: d.min, max: d.max, value: val, disabled: off, class: pend ? "pend" : null }), out = el("output", { for: id });
+  const show = () => (out.textContent = fmtValue(d, +inp.value).join(""));
+  inp.addEventListener("input", show);
+  inp.addEventListener("change", () => mapWrite(tr, x, +inp.value));
+  show();
+  return [inp, out];
+}
+function renderMapEdit() {
+  const lf = mapLf(), box = $("mapedit");
+  box.hidden = !lf || !dev?.info?.map?.edit;
+  renderMapBar();
+  if (box.hidden) return;
+  const busyEl = document.activeElement;
+  if (busyEl && box.contains(busyEl) && busyEl.matches("input[type=range], input[type=number]")) return;   /* (one being set) */
+  const sig = JSON.stringify([mapCanEdit(), lf.v, lang, mapHist().base]);
+  if (sig === renderMapEdit.sig) return;
+  renderMapEdit.sig = sig;
+  const focus = busyEl && box.contains(busyEl) ? busyEl.id : null;
+  $("mapeditnote").textContent = [t(mapCanEdit() ? "mapEditOn" : "mapEditOff"), t("mapGridHint"),
+    lf.v[MAP.X.SHAPE]?.[0] === 9 ? t("mapUserHint") : ""].filter(Boolean).join(" ");
+  const groups = MAP_GROUPS.map(([title, xs]) => {
+    const fs = el("fieldset", {}, el("legend", {}, title));
+    for (const x of xs) {
+      const c = mapControl(x, 0, false);
+      if (!c) continue;
+      fs.append(el("label", { for: `lf-${x}-0` }, el("span", {}, lf.desc[x].label), ...[].concat(c)));
+    }
+    return fs;
+  });
+  $("mapgroups").replaceChildren(...groups);
+  const tracks = Math.max(...Object.values(lf.v).map((a) => a.length), 0);
+  const head = el("tr", {}, el("th", {}, t("mapTrack")), ...MAP.TRACK.filter((x) => lf.desc[x]).map((x) => el("th", {}, lf.desc[x].label)));
+  const rows = Array.from({ length: tracks }, (_, tr) => el("tr", {}, el("th", { scope: "row" }, trName(tr)),
+    ...MAP.TRACK.filter((x) => lf.desc[x]).map((x) => { const c = mapControl(x, tr, true); c?.setAttribute?.("aria-label", `${trName(tr)} ${lf.desc[x].label}`); return el("td", {}, c); })));
+  $("maptracks").replaceChildren(el("thead", {}, head), el("tbody", {}, ...rows));
+  if (focus) $(focus)?.focus();
+}
+
 /* ---------------------------------------------------------------- tabs --- */
 /* one panel at a time; the last one is remembered (localStorage) and in the URL hash (#sound ...) */
-const TABS = ["sound", "fm6", "sequencer", "tracks", "library", "projects", "settings"];
+const TABS = ["sound", "fm6", "sequencer", "map", "tracks", "library", "projects", "settings"];
 const TAB_KEY = "felucca-editor-tab";
 const TRACK_TABS = new Set(["sound", "sequencer", "tracks"]);
 let tab = (() => {
@@ -5755,13 +6451,16 @@ function showTab(name) {
   renderPanels();
   if (name === "tracks" && prev !== "tracks" && hasTracks() && dev.dump) op(readMixer);
   if (name === "fm6" && prev !== "fm6" && dev && dev.dump && dev.info.fm6) op(fm6Refresh);
+  if (name === "map" && prev !== "map") mapRefresh(true);
 }
 function renderPanels() {
   /* the Tracks tab only with a four-track firmware */
   const tracksOk = !dev || hasTracks() || !dev.info;
   const fm6Off = !!dev && !!dev.info && !dev.info.fm6;             /* the 6-OP FM tab: firmware with FM6 */
   const tm = isTM();                                                  /* Tessera MIDI: no sounds, presets or library */
-  const want = (tab === "tracks" && dev && dev.info && !hasTracks()) || (tab === "fm6" && fm6Off) || (tab === "library" && tm) ? "sound" : tab;
+  const mapOk = tm && !!dev.info.map;                                 /* (the piece map: Tessera MIDI with command 81) */
+  const want = (tab === "tracks" && dev && dev.info && !hasTracks()) || (tab === "fm6" && fm6Off) || (tab === "library" && tm) ||
+    (tab === "map" && !mapOk) ? "sound" : tab;
   for (const b of $("tabs").querySelectorAll("button[data-tab]")) {
     const on = b.dataset.tab === want;
     b.setAttribute("aria-selected", on ? "true" : "false");
@@ -5769,6 +6468,7 @@ function renderPanels() {
     if (b.dataset.tab === "tracks") b.hidden = !tracksOk;
     if (b.dataset.tab === "fm6") b.hidden = fm6Off;
     if (b.dataset.tab === "library") b.hidden = tm;
+    if (b.dataset.tab === "map") b.hidden = !mapOk;
   }
   $("browser").hidden = tm;
   $("health").hidden = tm;                                            /* (its audio counters: command 72, not in TM) */
@@ -6293,7 +6993,7 @@ function visible(d) { return d && d.max > d.min && !!d.label && d.label !== "-";
    firmware's words file (the screen reader's, firmware/words.tsv: web/make_site.py names the file here; without it,
    as when the page is opened from the repository, the labels stay as they are) and EDITOR_WORDS below. A slider
    also says its value as the page shows it (aria-valuetext: "-4.0 dB", not "80"). */
-const WORDS_FILE = "44fc9f4f37.json";
+const WORDS_FILE = "d4ae6c1dd7.json";
 const EDITOR_WORDS = [["R#", "rate #"], ["L#", "level #"], ["PR#", "pitch rate #"], ["PL#", "pitch level #"],
   ["BP", "break point"], ["LD", "left depth"], ["RD", "right depth"], ["LC", "left curve"], ["RC", "right curve"],
   ["RS", "rate scaling"], ["AMS", "amp mod sensitivity"], ["KVS", "key velocity sensitivity"], ["OL", "output level"],
@@ -6829,7 +7529,8 @@ function renderTemplates() {
     el("button", { disabled: !x.used, onclick: () => op(async () => {
       const r = parse[CMD.TEMPLATE](await rq(req.tpl(1, x.slot)));
       if (r.rc) throw new Error(t("dtRefused"));
-      tplEdit({ name: r.name, pads: r.pads, params: r.params.map((p) => ({ ...p, full: `${TPL_TYPES[p.type]} ${p.num}`, on: true })) }, x.slot);
+      tplEdit({ name: r.name, pads: r.pads, params: r.params.map((p, i) => ({ ...p, full: `${TPL_TYPES[p.type]} ${p.num}`, on: true,
+        role: (r.roles || []).slice(0, TPL_ROLES.length).indexOf(i + 1) + 1, home: (r.roles || []).slice(TPL_ROLES.length).indexOf(i + 1) + 1 })) }, x.slot);
     }) }, t("dtEdit")),
     el("button", { ic: "symbol_trash", disabled: !x.used, onclick: () => op(async () => {
       if (!confirm(t("dtEraseConfirm").replace("{n}", x.slot + 1))) return;
@@ -6863,7 +7564,15 @@ function tplRenderParams() {
     el("input", { value: p.name, maxlength: 6, size: 7, spellcheck: "false", "aria-label": p.full,
       onchange: (e) => { p.name = tplName(e.target.value, 6) || p.name; e.target.value = p.name; } }),
     el("span", { text: p.full }),
-    el("span", { class: "dim", text: `${TPL_TYPES[p.type]} ${p.num}` })]));
+    el("span", { class: "dim", text: `${TPL_TYPES[p.type]} ${p.num}` }),
+    el("select", { "aria-label": `${t("dtRole")}: ${p.full}`, title: t("dtRole"), hidden: !(dev?.info?.tpl?.roles),
+      onchange: (e) => { const v = +e.target.value; dr.params.forEach((q) => { if (v && q.role === v) q.role = 0; });
+        p.role = v; if (v && !p.on && n < TPL.PARAMS) p.on = true; tplRenderParams(); } },
+      ...["–", ...TPL_ROLES].map((nm, v) => el("option", { value: v, text: nm, selected: (p.role | 0) === v }))),
+    el("select", { "aria-label": `${t("dtHome")}: ${p.full}`, title: t("dtHome"), hidden: !(dev?.info?.tpl?.roles >= TPL.ROLES),
+      onchange: (e) => { const v = +e.target.value; dr.params.forEach((q) => { if (v && q.home === v) q.home = 0; });
+        p.home = v; if (v && !p.on && n < TPL.PARAMS) p.on = true; tplRenderParams(); } },
+      ...["–", "K1", "K2", "K3", "K4"].map((nm, v) => el("option", { value: v, text: nm, selected: (p.home | 0) === v })))]));
 }
 $("dt-search").addEventListener("focus", () => op(tplLibrary));
 $("dt-search").addEventListener("change", () => op(async () => {
@@ -6886,7 +7595,8 @@ $("dt-send").addEventListener("click", () => op(async () => {
   const dr = tplDraft, slot = +$("dt-slot").value;
   if (!dr || !dev?.tpls) return;
   const name = tplName($("dt-name").value, 8) || "DEVICE";
-  const tp = { name, pads: dr.pads.map((p) => ({ note: p.note | 0, ch: p.ch | 0 })), params: dr.params.filter((p) => p.on).slice(0, 40) };
+  const tp = { name, pads: dr.pads.map((p) => ({ note: p.note | 0, ch: p.ch | 0 })), params: dr.params.filter((p) => p.on).slice(0, 40),
+    roles: dev.info.tpl?.roles ? tplRoleBytes(dr.params) : null };
   const r = parse[CMD.TEMPLATE](await rq(req.tplPut(slot, tp)));
   if (r.rc) throw new Error(t("dtRefused"));
   await readTemplates();
@@ -7453,6 +8163,7 @@ async function op(fn) {
 function renderEdit() {
   $("edit-wrap").hidden = !dev || !dev.dump;
   $("edit-on").checked = !!dev?.editOn;
+  if (tab === "map") { renderMapEdit(); renderMap(); }
 }
 $("edit-on").addEventListener("change", () => {
   const d = dev, on = $("edit-on").checked;
