@@ -113,6 +113,8 @@ section { padding: 64px 0; border-top: 2px dotted var(--line); }
 .prod { position: relative; border: 2px solid var(--line); padding: 26px 20px 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .prod::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: var(--c, var(--p1)); }
 .prod h3 { font-size: 20px; }
+.video.wide { max-width: none; margin-bottom: 24px; } .video.wide video { aspect-ratio: 16 / 9; }
+.mapshot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); }
 .prod .beta, .compare .beta { font: 12px/1 var(--pixel); border: 1px solid currentColor; padding: 2px 4px 1px; vertical-align: 3px; }
 .prod .ver { color: var(--mid); font: 14px/1.3 var(--pixel); text-transform: uppercase; }
 .prod .screen { padding: 4px; }
@@ -301,12 +303,12 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
         <div class="cta"><a data-h="install_cardb1" class="btn main" href="webapp/installer/">Install 3.7.7</a> <a data-h="hero_cta4" class="btn" href="manual/">Manual</a></div>
       </article>
       <article class="prod" id="midi" style="--c:var(--p2)">
-        <h3>Tessera MIDI <span class="beta">BETA</span></h3>
-        <div data-h="prod_fw_beta" class="ver">FM-1 firmware · beta</div>
-        <div class="screen"><img src="media/gallery/midi_out.png" alt="The MIDI OUT page on the FM-1" loading="lazy"></div>
+        <h3>Tessera MIDI</h3>
+        <div data-h="prod_fw_midi" class="ver">FM-1 firmware · 1.0</div>
+        <div class="screen"><img src="media/brand/midi_home.png" alt="Tessera MIDI's HOME with all eight tracks on one screen" loading="lazy"></div>
         <p data-h="midi_p">The FM-1 as the sequencer at the centre of your setup. Tessera MIDI leaves the sounds out and spends the room on sequencing: 8 tracks, 32 mods, chords on any track with no voice limit, MIDI effects, routing, scenes, grooves, drum lanes, more long form, and crow with Just Friends and W/ on its ii bus.</p>
         <p data-h="midi_trade" class="trade">The trade-off: it makes no sound of its own, so it needs synths, drum machines or a modular to play.</p>
-        <div class="cta"><a data-h="midi_btn" class="btn main" href="webapp/installer/">Install the beta</a> <a data-h="hero_cta4" class="btn" href="midi/">Manual</a></div>
+        <div class="cta"><a data-h="midi_btn" class="btn main" href="webapp/installer/">Install 1.0</a> <a data-h="hero_cta4" class="btn" href="midi/">Manual</a></div>
       </article>
       <article class="prod" id="cosmati" style="--c:var(--p4)">
         <h3>Cosmati <span class="beta">BETA</span></h3>
@@ -326,10 +328,28 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
       <tr><th data-h="ch_tracks" scope="row">Tracks</th><td>4</td><td>8</td><td>8</td></tr>
       <tr><th data-h="ch_voices" scope="row">Voices</th><td data-h="ch_voices_s">As many as the FM-1 can play</td><td data-h="ch_voices_m">No limit</td><td data-h="ch_voices_c">As many as your computer can play</td></tr>
       <tr><th data-h="ch_for" scope="row">Choose it if</th><td data-h="ch_for_s">You want one instrument that does it all on its own</td><td data-h="ch_for_m">The FM-1 should drive the rest of your setup</td><td data-h="ch_for_c">You work in a DAW, or want all of it</td></tr>
-      <tr><th data-h="ch_ver" scope="row">Version</th><td>3.7.7</td><td data-h="ch_pbeta">Public beta</td><td data-h="ch_pbeta">Public beta</td></tr>
+      <tr><th data-h="ch_ver" scope="row">Version</th><td>3.7.7</td><td>1.0</td><td data-h="ch_pbeta">Public beta</td></tr>
       </tbody>
     </table></div>
     <p data-h="choose_note" class="choose-note">Tessera Synth and Tessera MIDI are in the same <a href="webapp/installer/">web installer</a> and open each other's projects, so you can switch back and forth.</p>
+  </div>
+</section>
+
+<section id="map">
+  <div class="wrap">
+    <header>
+      <div data-h="map_kicker" class="kicker">New: Tessera MIDI 1.0</div>
+      <h2 data-h="map_h2">The whole piece on one map</h2>
+      <p data-h="map_p1">Tessera MIDI has its first stable release, and a new way to compose: plug in the FM-1 and the web editor's Map tab draws the whole piece, its sections, its energy and every track coming in and going out.</p>
+      <p data-h="map_p2">Say which tracks play in each section, change the form and the length, draw the energy curve. The FM-1 takes each change at once and the map redraws, with Undo, and Apply or Discard when you're done. <a href="midi/#compose-on-the-map-in-the-web-editor">How it works</a> · <a href="webapp/editor-midi/">Open the editor</a></p>
+    </header>
+    <div class="video wide">
+      <video controls playsinline preload="none" poster="media/video/tessera-midi-1.0.jpg" width="1920" height="1080" aria-label="Tessera MIDI 1.0, 7 minutes, captions in the picture">
+        <source src="media/video/tessera-midi-1.0.mp4" type="video/mp4">
+        <a href="media/video/tessera-midi-1.0.mp4">MP4, 25 MB</a>
+      </video>
+    </div>
+    <div class="mapshot"><img src="media/brand/midi_map.png" alt="The Map tab: the sections A, B, A, C along the top, the energy curve under them, and a row for each of the eight tracks, with bars where it plays" loading="lazy"></div>
   </div>
 </section>
 
@@ -701,13 +721,13 @@ window.HOME_TEXT = {
     products_h2: "Un Tessera, tres formas de tocarlo",
     products_p1: "Los mismos generadores, formas de canción, armonía y mods funcionan en los tres. Lo que cambia es dónde funciona Tessera y qué produce el sonido.",
     prod_fw: "Firmware para el FM-1 · 3.7.7",
-    prod_fw_beta: "Firmware para el FM-1 · beta",
+    prod_fw_midi: "Firmware para el FM-1 · 1.0",
     prod_plugin: "CLAP · VST3 · AU · app independiente",
     synth_p: "Todo en una caja de bolsillo: Tessera toca sus propios sonidos en el FM-1, cuatro pistas de voces FM, percusión y efectos. Sin ordenador ni cables, solo auriculares.",
     synth_trade: "A cambio: el hardware del FM-1 limita cuántas voces suenan a la vez, y lo ricas y limpias que suenan.",
     midi_p: "El FM-1 como el secuenciador en el centro de tu equipo. Tessera MIDI deja fuera los sonidos y dedica el espacio a la secuenciación: 8 pistas, 32 mods, acordes en cualquier pista sin límite de voces, efectos MIDI, enrutamiento, escenas, grooves, carriles de batería, más forma larga, y crow con Just Friends y W/ en su bus ii.",
     midi_trade: "A cambio: no produce sonido propio, así que necesita sintetizadores, cajas de ritmos o un modular para tocar.",
-    midi_btn: "Instalar la beta",
+    midi_btn: "Instalar 1.0",
     cos_p: "Lo mejor de los dos, y más, en tu ordenador: los sonidos de Tessera y motores que no caben en el FM-1 (SID, MACRO, PHASE), ocho pistas, salida MIDI a tus otros instrumentos, una salida por pista, y el transporte y la automatización de tu DAW. No necesitas un FM-1.",
     cos_trade: "A cambio: necesita un ordenador, y todavía es una beta pública.",
     cos_btn: "Descargar",
@@ -731,6 +751,10 @@ window.HOME_TEXT = {
     
     ch_pbeta: "Beta pública",
     choose_note: "Tessera Synth y Tessera MIDI están en el mismo <a href=\"webapp/installer/\">instalador web</a> y abren los proyectos del otro, así que puedes cambiar entre ellos cuando quieras.",
+    map_kicker: "Nuevo: Tessera MIDI 1.0",
+    map_h2: "La pieza entera en un mapa",
+    map_p1: "Tessera MIDI tiene su primera versión estable y una nueva forma de componer: conecta el FM-1 y la pestaña Map del editor web dibuja la pieza entera, con sus secciones, su energía y cada pista que entra y sale.",
+    map_p2: "Decide qué pistas suenan en cada sección, cambia la forma y la duración, dibuja la curva de energía. El FM-1 recibe cada cambio al momento y el mapa se redibuja, con Deshacer, y Aplicar o Descartar al terminar. <a href=\"midi/#compose-on-the-map-in-the-web-editor\">Cómo funciona (en inglés)</a> · <a href=\"webapp/editor-midi/\">Abrir el editor</a>",
     install_p3: "¿Vas a instalar Cosmati? Es un plugin, no un firmware: <a href=\"plugin/#download\">descárgalo aquí</a>.",
   },
   it: {
@@ -865,13 +889,13 @@ window.HOME_TEXT = {
     products_h2: "Un Tessera, tre modi di suonarlo",
     products_p1: "Gli stessi generatori, forme dei brani, armonia e mod funzionano in tutti e tre. Cambia dove gira Tessera e che cosa produce il suono.",
     prod_fw: "Firmware per l'FM-1 · 3.7.7",
-    prod_fw_beta: "Firmware per l'FM-1 · beta",
+    prod_fw_midi: "Firmware per l'FM-1 · 1.0",
     prod_plugin: "CLAP · VST3 · AU · app standalone",
     synth_p: "Tutto in una scatola tascabile: Tessera suona i propri suoni sull'FM-1, quattro tracce di voci FM, batteria ed effetti. Niente computer né cavi, solo le cuffie.",
     synth_trade: "In cambio: l'hardware dell'FM-1 limita quante voci suonano insieme, e quanto suonano ricche e pulite.",
     midi_p: "L'FM-1 come sequencer al centro del tuo setup. Tessera MIDI lascia fuori i suoni e usa lo spazio per il sequencing: 8 tracce, 32 mod, accordi su qualsiasi traccia senza limite di voci, effetti MIDI, routing, scene, groove, corsie di batteria, più forma lunga, e crow con Just Friends e W/ sul suo bus ii.",
     midi_trade: "In cambio: non ha un suono proprio, quindi gli servono synth, drum machine o un modulare da suonare.",
-    midi_btn: "Installa la beta",
+    midi_btn: "Installa 1.0",
     cos_p: "Il meglio dei due, e di più, sul tuo computer: i suoni di Tessera più motori che nell'FM-1 non entrano (SID, MACRO, PHASE), otto tracce, uscita MIDI verso gli altri strumenti, un'uscita per traccia, e il transport e l'automazione della tua DAW. Non serve un FM-1.",
     cos_trade: "In cambio: serve un computer, ed è ancora una beta pubblica.",
     cos_btn: "Scarica",
@@ -895,6 +919,10 @@ window.HOME_TEXT = {
     
     ch_pbeta: "Beta pubblica",
     choose_note: "Tessera Synth e Tessera MIDI sono nello stesso <a href=\"webapp/installer/\">installer web</a> e aprono l'uno i progetti dell'altro, così puoi passare dall'uno all'altro quando vuoi.",
+    map_kicker: "Nuovo: Tessera MIDI 1.0",
+    map_h2: "Tutto il brano su una mappa",
+    map_p1: "Tessera MIDI ha la sua prima versione stabile e un nuovo modo di comporre: collega l'FM-1 e la scheda Map dell'editor web disegna tutto il brano, con le sezioni, l'energia e ogni traccia che entra ed esce.",
+    map_p2: "Scegli quali tracce suonano in ogni sezione, cambia la forma e la durata, disegna la curva dell'energia. L'FM-1 riceve subito ogni modifica e la mappa si ridisegna, con Annulla, e Applica o Scarta alla fine. <a href=\"midi/#compose-on-the-map-in-the-web-editor\">Come funziona (in inglese)</a> · <a href=\"webapp/editor-midi/\">Apri l'editor</a>",
     install_p3: "Vuoi installare Cosmati? È un plugin, non un firmware: <a href=\"plugin/#download\">scaricalo qui</a>.",
   },
   de: {
@@ -1029,13 +1057,13 @@ window.HOME_TEXT = {
     products_h2: "Ein Tessera, drei Arten, es zu spielen",
     products_p1: "Dieselben Generatoren, Songformen, Harmonie und Mods laufen in allen dreien. Anders ist, wo Tessera läuft und was den Klang erzeugt.",
     prod_fw: "Firmware für das FM-1 · 3.7.7",
-    prod_fw_beta: "Firmware für das FM-1 · Beta",
+    prod_fw_midi: "Firmware für das FM-1 · 1.0",
     prod_plugin: "CLAP · VST3 · AU · Standalone-App",
     synth_p: "Alles in einer Kiste für die Hosentasche: Tessera spielt auf dem FM-1 eigene Klänge, vier Spuren mit FM-Stimmen, Drums und Effekten. Kein Computer, keine Kabel, nur Kopfhörer.",
     synth_trade: "Der Preis dafür: Die Hardware des FM-1 begrenzt, wie viele Stimmen gleichzeitig spielen und wie voll und sauber sie klingen.",
     midi_p: "Das FM-1 als Sequencer in der Mitte deines Setups. Tessera MIDI lässt die Klänge weg und nutzt den Platz fürs Sequencing: 8 Spuren, 32 Mods, Akkorde auf jeder Spur ohne Stimmenlimit, MIDI-Effekte, Routing, Szenen, Grooves, Drum-Lanes, mehr Langform, und crow mit Just Friends und W/ an seinem ii-Bus.",
     midi_trade: "Der Preis dafür: Es klingt nicht selbst, es braucht also Synths, Drumcomputer oder ein Modularsystem zum Spielen.",
-    midi_btn: "Die Beta installieren",
+    midi_btn: "1.0 installieren",
     cos_p: "Das Beste aus beiden, und mehr, auf deinem Computer: Tesseras eigene Klänge plus Engines, die nicht ins FM-1 passen (SID, MACRO, PHASE), acht Spuren, MIDI-Out zu deinen anderen Instrumenten, ein Ausgang pro Spur und Transport und Automation deiner DAW. Kein FM-1 nötig.",
     cos_trade: "Der Preis dafür: Es braucht einen Computer und ist noch eine öffentliche Beta.",
     cos_btn: "Herunterladen",
@@ -1059,6 +1087,10 @@ window.HOME_TEXT = {
     
     ch_pbeta: "Öffentliche Beta",
     choose_note: "Tessera Synth und Tessera MIDI sind im selben <a href=\"webapp/installer/\">Web-Installer</a> und öffnen gegenseitig ihre Projekte, du kannst also jederzeit wechseln.",
+    map_kicker: "Neu: Tessera MIDI 1.0",
+    map_h2: "Das ganze Stück auf einer Karte",
+    map_p1: "Tessera MIDI hat seine erste stabile Version und eine neue Art zu komponieren: Schließ das FM-1 an, und der Map-Tab im Web-Editor zeichnet das ganze Stück, mit seinen Abschnitten, seiner Energie und jeder Spur, die ein- und aussetzt.",
+    map_p2: "Leg fest, welche Spuren in welchem Abschnitt spielen, ändere Form und Länge, zeichne die Energiekurve. Das FM-1 übernimmt jede Änderung sofort, und die Karte zeichnet sich neu, mit Rückgängig, und am Ende Anwenden oder Verwerfen. <a href=\"midi/#compose-on-the-map-in-the-web-editor\">So funktioniert es (englisch)</a> · <a href=\"webapp/editor-midi/\">Editor öffnen</a>",
     install_p3: "Du willst Cosmati installieren? Es ist ein Plugin, keine Firmware: <a href=\"plugin/#download\">hier herunterladen</a>.",
   },
   fr: {
@@ -1193,13 +1225,13 @@ window.HOME_TEXT = {
     products_h2: "Un Tessera, trois façons d'en jouer",
     products_p1: "Les mêmes générateurs, formes de morceau, harmonie et mods tournent dans les trois. Ce qui change, c'est où Tessera tourne et ce qui produit le son.",
     prod_fw: "Firmware pour le FM-1 · 3.7.7",
-    prod_fw_beta: "Firmware pour le FM-1 · bêta",
+    prod_fw_midi: "Firmware pour le FM-1 · 1.0",
     prod_plugin: "CLAP · VST3 · AU · app autonome",
     synth_p: "Tout dans une boîte de poche : Tessera joue ses propres sons sur le FM-1, quatre pistes de voix FM, de batterie et d'effets. Ni ordinateur ni câbles, juste un casque.",
     synth_trade: "En contrepartie : le matériel du FM-1 limite le nombre de voix jouées à la fois, et leur richesse et leur netteté.",
     midi_p: "Le FM-1 comme séquenceur au centre de votre installation. Tessera MIDI laisse les sons de côté et consacre la place au séquençage : 8 pistes, 32 mods, des accords sur n'importe quelle piste sans limite de voix, effets MIDI, routage, scènes, grooves, couloirs de batterie, plus de forme longue, et crow avec Just Friends et W/ sur son bus ii.",
     midi_trade: "En contrepartie : il ne produit aucun son lui-même, il lui faut donc des synthés, des boîtes à rythmes ou un modulaire à faire jouer.",
-    midi_btn: "Installer la bêta",
+    midi_btn: "Installer 1.0",
     cos_p: "Le meilleur des deux, et plus, sur votre ordinateur : les sons de Tessera et des moteurs qui ne tiennent pas dans le FM-1 (SID, MACRO, PHASE), huit pistes, une sortie MIDI vers vos autres instruments, une sortie par piste, et le transport et l'automation de votre DAW. Pas besoin de FM-1.",
     cos_trade: "En contrepartie : il faut un ordinateur, et c'est encore une bêta publique.",
     cos_btn: "Télécharger",
@@ -1223,6 +1255,10 @@ window.HOME_TEXT = {
     
     ch_pbeta: "Bêta publique",
     choose_note: "Tessera Synth et Tessera MIDI sont dans le même <a href=\"webapp/installer/\">installateur web</a> et ouvrent les projets l'un de l'autre : vous pouvez passer de l'un à l'autre quand vous voulez.",
+    map_kicker: "Nouveau : Tessera MIDI 1.0",
+    map_h2: "Tout le morceau sur une carte",
+    map_p1: "Tessera MIDI sort en première version stable, avec une nouvelle façon de composer : branchez le FM-1 et l'onglet Map de l'éditeur web dessine tout le morceau, ses sections, son énergie et chaque piste qui entre et qui sort.",
+    map_p2: "Choisissez les pistes qui jouent dans chaque section, changez la forme et la durée, dessinez la courbe d'énergie. Le FM-1 prend chaque changement aussitôt et la carte se redessine, avec Annuler, puis Appliquer ou Abandonner à la fin. <a href=\"midi/#compose-on-the-map-in-the-web-editor\">Comment ça marche (en anglais)</a> · <a href=\"webapp/editor-midi/\">Ouvrir l'éditeur</a>",
     install_p3: "Vous installez Cosmati ? C'est un plugin, pas un firmware : <a href=\"plugin/#download\">téléchargez-le ici</a>.",
   },
   pt: {
@@ -1357,13 +1393,13 @@ window.HOME_TEXT = {
     products_h2: "Um Tessera, três jeitos de tocar",
     products_p1: "Os mesmos geradores, formas de música, harmonia e mods rodam nos três. O que muda é onde o Tessera roda e o que faz o som.",
     prod_fw: "Firmware para o FM-1 · 3.7.7",
-    prod_fw_beta: "Firmware para o FM-1 · beta",
+    prod_fw_midi: "Firmware para o FM-1 · 1.0",
     prod_plugin: "CLAP · VST3 · AU · app independente",
     synth_p: "Tudo numa caixa de bolso: o Tessera toca os próprios sons no FM-1, quatro faixas de vozes FM, bateria e efeitos. Sem computador e sem cabos, só fones de ouvido.",
     synth_trade: "Em troca: o hardware do FM-1 limita quantas vozes tocam ao mesmo tempo, e quão ricas e limpas elas soam.",
     midi_p: "O FM-1 como o sequenciador no centro do seu setup. O Tessera MIDI deixa os sons de fora e usa o espaço para o sequenciamento: 8 faixas, 32 mods, acordes em qualquer faixa sem limite de vozes, efeitos MIDI, roteamento, cenas, grooves, trilhas de bateria, mais forma longa, e crow com Just Friends e W/ no seu barramento ii.",
     midi_trade: "Em troca: ele não tem som próprio, então precisa de sintetizadores, baterias eletrônicas ou um modular para tocar.",
-    midi_btn: "Instalar a beta",
+    midi_btn: "Instalar 1.0",
     cos_p: "O melhor dos dois, e mais, no seu computador: os sons do Tessera e motores que não cabem no FM-1 (SID, MACRO, PHASE), oito faixas, saída MIDI para seus outros instrumentos, uma saída por faixa, e o transporte e a automação da sua DAW. Não precisa de um FM-1.",
     cos_trade: "Em troca: precisa de um computador, e ainda é uma beta pública.",
     cos_btn: "Baixar",
@@ -1387,6 +1423,10 @@ window.HOME_TEXT = {
     
     ch_pbeta: "Beta pública",
     choose_note: "O Tessera Synth e o Tessera MIDI estão no mesmo <a href=\"webapp/installer/\">instalador web</a> e abrem os projetos um do outro, então você pode trocar quando quiser.",
+    map_kicker: "Novo: Tessera MIDI 1.0",
+    map_h2: "A peça inteira num mapa",
+    map_p1: "O Tessera MIDI tem sua primeira versão estável e um novo jeito de compor: conecte o FM-1 e a aba Map do editor web desenha a peça inteira, com suas seções, sua energia e cada faixa que entra e sai.",
+    map_p2: "Diga quais faixas tocam em cada seção, mude a forma e a duração, desenhe a curva de energia. O FM-1 recebe cada mudança na hora e o mapa se redesenha, com Desfazer, e Aplicar ou Descartar no final. <a href=\"midi/#compose-on-the-map-in-the-web-editor\">Como funciona (em inglês)</a> · <a href=\"webapp/editor-midi/\">Abrir o editor</a>",
     install_p3: "Vai instalar o Cosmati? Ele é um plugin, não um firmware: <a href=\"plugin/#download\">baixe aqui</a>.",
   },
   ko: {
@@ -1521,13 +1561,13 @@ window.HOME_TEXT = {
     products_h2: "하나의 Tessera, 연주하는 세 가지 방법",
     products_p1: "같은 제너레이터, 곡 형식, 화성, 모드가 셋 모두에서 돌아갑니다. 다른 점은 Tessera가 어디서 돌아가고, 무엇이 소리를 내는가입니다.",
     prod_fw: "FM-1 펌웨어 · 3.7.7",
-    prod_fw_beta: "FM-1 펌웨어 · 베타",
+    prod_fw_midi: "FM-1 펌웨어 · 1.0",
     prod_plugin: "CLAP · VST3 · AU · 독립 실행 앱",
     synth_p: "주머니 속 상자 하나에 모든 것을: Tessera가 FM-1에서 자체 사운드를 연주합니다. FM 보이스, 드럼, 이펙트로 된 네 개의 트랙. 컴퓨터도 케이블도 필요 없이 헤드폰만 있으면 됩니다.",
     synth_trade: "대신: FM-1의 하드웨어가 동시에 울리는 보이스 수와 소리의 풍부함과 깨끗함을 제한합니다.",
     midi_p: "FM-1을 셋업의 중심에 있는 시퀀서로. Tessera MIDI는 사운드를 빼고 그 공간을 시퀀싱에 씁니다. 8개 트랙, 32개 모드, 보이스 제한 없이 어느 트랙에서나 코드, MIDI 이펙트, 라우팅, 씬, 그루브, 드럼 레인, 더 많은 롱폼, 그리고 ii 버스로 Just Friends와 W/를 연주하는 crow.",
     midi_trade: "대신: 자체 소리가 없어서 연주할 신스, 드럼 머신, 모듈러가 필요합니다.",
-    midi_btn: "베타 설치",
+    midi_btn: "1.0 설치",
     cos_p: "둘의 장점에 더해, 컴퓨터에서: Tessera의 자체 사운드와 FM-1에는 들어가지 않는 엔진(SID, MACRO, PHASE), 여덟 개 트랙, 다른 악기로 보내는 MIDI 출력, 트랙별 출력, DAW의 트랜스포트와 오토메이션. FM-1이 없어도 됩니다.",
     cos_trade: "대신: 컴퓨터가 필요하고, 아직 공개 베타입니다.",
     cos_btn: "다운로드",
@@ -1551,6 +1591,10 @@ window.HOME_TEXT = {
     
     ch_pbeta: "공개 베타",
     choose_note: "Tessera Synth와 Tessera MIDI는 같은 <a href=\"webapp/installer/\">웹 설치 프로그램</a>에 있고 서로의 프로젝트를 열 수 있어서, 언제든 오갈 수 있습니다.",
+    map_kicker: "새 소식: Tessera MIDI 1.0",
+    map_h2: "곡 전체를 한 장의 맵으로",
+    map_p1: "Tessera MIDI의 첫 안정 버전이 나왔고, 곡을 구성하는 새로운 방법도 생겼습니다. FM-1을 연결하면 웹 에디터의 Map 탭이 섹션, 에너지, 각 트랙이 들어오고 나가는 지점까지 곡 전체를 그려 줍니다.",
+    map_p2: "섹션마다 어떤 트랙이 연주할지 정하고, 형식과 길이를 바꾸고, 에너지 곡선을 그리세요. FM-1이 변경을 바로 받아들이고 맵이 다시 그려집니다. 실행 취소가 있고, 마지막에 적용하거나 버릴 수 있습니다. <a href=\"midi/#compose-on-the-map-in-the-web-editor\">사용 방법 (영어)</a> · <a href=\"webapp/editor-midi/\">에디터 열기</a>",
     install_p3: "Cosmati를 설치하나요? 펌웨어가 아니라 플러그인입니다: <a href=\"plugin/#download\">여기서 다운로드</a>하세요.",
   },
   ja: {
@@ -1685,13 +1729,13 @@ window.HOME_TEXT = {
     products_h2: "ひとつの Tessera、三つの弾き方",
     products_p1: "同じジェネレーター、曲の形式、ハーモニー、モッドが三つすべてで動きます。違うのは、Tessera がどこで動き、何が音を出すかです。",
     prod_fw: "FM-1 用ファームウェア · 3.7.7",
-    prod_fw_beta: "FM-1 用ファームウェア · ベータ",
+    prod_fw_midi: "FM-1 用ファームウェア · 1.0",
     prod_plugin: "CLAP · VST3 · AU · スタンドアロンアプリ",
     synth_p: "ポケットサイズの箱ひとつにすべてを。Tessera が FM-1 で自分の音を鳴らします。FM ボイス、ドラム、エフェクトの 4 トラック。コンピューターもケーブルもいらず、ヘッドホンだけで。",
     synth_trade: "その代わり、FM-1 のハードウェアが、同時に鳴るボイスの数と、音の豊かさやクリアさを制限します。",
     midi_p: "FM-1 をセットアップの中心のシーケンサーに。Tessera MIDI は音源を外し、その空きをシーケンスに使います。8 トラック、32 のモッド、ボイス数の制限なしでどのトラックでも和音、MIDI エフェクト、ルーティング、シーン、グルーヴ、ドラムレーン、さらに広がったロングフォーム、そして ii バスで Just Friends と W/ を鳴らす crow。",
     midi_trade: "その代わり、自分では音を出さないので、鳴らすシンセやドラムマシン、モジュラーが必要です。",
-    midi_btn: "ベータをインストール",
+    midi_btn: "1.0 をインストール",
     cos_p: "両方のいいところを、さらに多く、コンピューターで。Tessera の音に加えて FM-1 には入らないエンジン（SID、MACRO、PHASE）、8 トラック、ほかの楽器への MIDI 出力、トラックごとの出力、DAW のトランスポートとオートメーション。FM-1 は不要です。",
     cos_trade: "その代わり、コンピューターが必要で、まだパブリックベータです。",
     cos_btn: "ダウンロード",
@@ -1715,6 +1759,10 @@ window.HOME_TEXT = {
     
     ch_pbeta: "パブリックベータ",
     choose_note: "Tessera Synth と Tessera MIDI は同じ<a href=\"webapp/installer/\">ウェブインストーラー</a>にあり、互いのプロジェクトを開けるので、いつでも行き来できます。",
+    map_kicker: "新着: Tessera MIDI 1.0",
+    map_h2: "曲全体を 1 枚のマップに",
+    map_p1: "Tessera MIDI の最初の安定版です。曲を組み立てる新しい方法も加わりました。FM-1 をつなぐと、ウェブエディタの Map タブが、セクション、エネルギー、各トラックの出入りまで曲全体を描きます。",
+    map_p2: "セクションごとに鳴らすトラックを決め、フォームと長さを変え、エネルギーの曲線を描けます。変更はすぐ FM-1 に届き、マップも描き直されます。元に戻すこともでき、最後に適用か破棄を選べます。<a href=\"midi/#compose-on-the-map-in-the-web-editor\">使い方（英語）</a> · <a href=\"webapp/editor-midi/\">エディタを開く</a>",
     install_p3: "Cosmati をインストールしますか？ファームウェアではなくプラグインです。<a href=\"plugin/#download\">ここからダウンロード</a>してください。",
   },
 };
