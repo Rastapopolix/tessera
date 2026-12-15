@@ -78,6 +78,11 @@ const E = vm.runInNewContext(proto + `
   const legacy = E.parse[E.CMD.MOTION]([0,0,1,1,64,12,36,...E.req.motion(0,3,{step:12,param:36,value:80})[1].slice(4)]);
   ok(legacy.events[0].step === 12 && legacy.events[0].param === 36 && legacy.events[0].value === 80,
     "native motion: existing motion replies remain compatible");
+  /* Tessera MIDI 1.0: an FM-1 on tracks 5 to 8 failed to connect ("Invalid motion request"): motion is on tracks 1 to 4 */
+  const HM = html.match(/const hasMotion = (\(d\) => [^;]+);/);
+  const has = HM && new Function(`return ${HM[1]}`)(), at = (sel) => has && has({ info: { motionMax: 64 }, sel });
+  ok([0, 1, 2, 3].every(at) && ![4, 5, 6, 7].some(at) && /async function readMotion\([^)]*\) \{\s*assertSession\(d\);\s*if \(!hasMotion\(d\)\)/.test(html),
+    "motion: not asked for on Tessera MIDI's tracks 5 to 8, where the request is refused");
 }
 
 /* (the PROPHET and CZ-1 engines, their editor protocol, panels and the mock's: retired 2026-10-22; fm1backup.js still
@@ -2158,13 +2163,13 @@ async function installerBuilds() {
   });
   vm.runInContext(script, context);
   await new Promise(resolve => setImmediate(resolve));
-  ok(fetched.join() === "melodee-1.0.2.fwsc" && element("status").textContent === "Tessera 1.0.2 (standard)"
+  ok(fetched.join() === "melodee-1.0.2.fwsc" && element("status").textContent === "Tessera 1.0.2 (Tessera Synth, dual core)"
     && !element("go").disabled, "installer: the standard (dual-core) build is the default");
   element("build-dual").checked = false; element("build-single").checked = true;
   await element("build-single").listeners.change();
   const status = element("status").textContent;
   await element("go").listeners.click();
-  ok(status === "Tessera 1.0.2 (single core)" && installed.length === 1 && installed[0][0] === "melodee-1.0.2-1core.fwsc"
+  ok(status === "Tessera 1.0.2 (Tessera Synth, single core)" && installed.length === 1 && installed[0][0] === "melodee-1.0.2-1core.fwsc"
     && installed[0][1] === "FM-1_91002" && !element("build-dual").disabled, "installer: Single core installs the single-core package");
   element("build-single").checked = false; element("build-dual").checked = true;
   await element("build-dual").listeners.change();
@@ -2304,7 +2309,7 @@ async function installerBuildRaces() {
   const single = element("build-single").listeners.change();
   ok(element("go").disabled,"installer: Install is disabled while the selected package loads");
   finish("single");await single;finish("dual");await tick();
-  ok(element("status").textContent === "Tessera 1.0.2 (single core)","installer: a late standard download cannot replace the selected single-core build");
+  ok(element("status").textContent === "Tessera 1.0.2 (Tessera Synth, single core)","installer: a late standard download cannot replace the selected single-core build");
   const flash = element("go").listeners.click();await tick();
   ok(installed === "single" && element("build-dual").disabled && element("build-single").disabled,
     "installer: the selected package is fixed and build selection locked throughout writing");
