@@ -346,6 +346,71 @@ static uint16_t mfx_late_ms(uint32_t late) { late = (late * 10u + 440u) / 441u; 
 static uint32_t mfx_strum(int32_t v)                    /* STRUM: 0 off, else GLIDE's curve (F_TIME), as samples */
 { return v > 0 ? time_ms_x10((uint32_t)clamp(v, 1, 84)) * 441u / 100u : 0u; }
 
+#if TESSERA_MIDI_ONLY
+/* FEEL's and NUDGE's pictures and their words (ui_mono.c mo_pic_feel / mo_pic_nudge, ui_speak.c sp_screen). Note i of a
+ * four-note chord starts this long after the first, tenths of a ms, as mfx_tick spreads it (STRUM, STRUM CURVE) */
+static int32_t mfx_strum_at10(const track_t *t, uint32_t i)
+{
+    int32_t g = t->p[P_MSTRUM] > 0 ? (int32_t)time_ms_x10((uint32_t)clamp(t->p[P_MSTRUM], 1, 84)) : 0;
+    return (int32_t)i * g + (clamp(t->p[P_MSCURVE], 27, 227) - 127) * (int32_t)i * ((int32_t)i - 3) * g / 300;
+}
+static void mfx_ms_cat(char *b, uint32_t size, int32_t ms, const char *after)   /* "120MS LATE" (words.tsv #MS) */
+{
+    fmt_int(b + str_len(b), ms);
+    str_cpy(b + str_len(b), "MS", size - str_len(b));
+    str_cpy(b + str_len(b), after, size - str_len(b));
+}
+/* line 0: how a chord's notes start ("UP OVER 132MS", "ALL AT ONCE"); line 1: HUMAN's lateness, "" with none (mfx_on:
+ * up to HUMAN % of 20 ms late, and as much velocity either way) */
+static void mfx_feel_words(const track_t *t, uint32_t line, char *b, uint32_t size)
+{
+    static const char *const DIR[3] = {"UP OVER ", "DOWN OVER ", "RANDOM, "};
+    int32_t h = clamp(t->p[P_MHUMAN], 0, 100) * 20 / 100;
+    b[0] = 0;
+    if (line) { if (h) { str_cpy(b, "UP TO ", size); mfx_ms_cat(b, size, h, " LATE"); } return; }
+    if (t->p[P_MSTRUM] <= 0) { str_cpy(b, "ALL AT ONCE", size); return; }
+    str_cpy(b, DIR[clamp(t->p[P_MSDIR], 0, 2)], size);
+    mfx_ms_cat(b, size, (mfx_strum_at10(t, 3) + 5) / 10, "");
+}
+/* line 0: where NUDGE puts the track's notes against the beat; line 1: below 0, the others wait instead (mo_delay_now) */
+static void mfx_nudge_words(const track_t *t, uint32_t line, char *b, uint32_t size)
+{
+    int32_t n = clamp(t->p[P_MNUDGE], -20, 20);
+    b[0] = 0;
+    if (line) { if (n < 0) str_cpy(b, "THE OTHERS WAIT", size); return; }
+    if (!n) str_cpy(b, "ON THE BEAT", size);
+    else mfx_ms_cat(b, size, n < 0 ? -n : n, n < 0 ? " EARLY" : " LATE");
+}
+static void mfx_note_cat(char *b, uint32_t size, int32_t n)   /* "C#3" (LOW and HIGH's names, param_format) */
+{
+    n = clamp(n, 0, 127);
+    str_cpy(b + str_len(b), N_NOTE[n % 12], size - str_len(b));
+    fmt_int(b + str_len(b), n / 12 - 1);
+}
+/* PITCH's (mfx_on): line 0, where LOW and HIGH fold the notes by octaves (a drum track: as played, its notes are its
+ * drums; LOW and HIGH under an octave apart: some notes can't fold in); line 1, DOUBLE and its VEL, "" at DOUBLE 0 */
+static void mfx_pitch_words(const track_t *t, uint32_t line, char *b, uint32_t size)
+{
+    int32_t lo = t->p[P_MRLO], hi = t->p[P_MRHI], d = t->p[P_MDBL];
+    b[0] = 0;
+    if (drum_track(t)) { if (!line) str_cpy(b, "DRUMS AS PLAYED", size); return; }
+    if (line) {
+        if (!d) return;
+        str_cpy(b, d > 0 ? "DOUBLE +" : "DOUBLE -", size);
+        fmt_int(b + str_len(b), d > 0 ? d : -d);
+        str_cpy(b + str_len(b), " AT ", size - str_len(b));
+        fmt_int(b + str_len(b), clamp(t->p[P_MDVEL], 1, 100));
+        str_cpy(b + str_len(b), "%", size - str_len(b));
+        return;
+    }
+    if (lo <= 0 && hi >= 127) { str_cpy(b, "NOTES AS PLAYED", size); return; }
+    if (hi - lo < 11) { str_cpy(b, "UNDER AN OCTAVE", size); return; }
+    str_cpy(b, "FOLDS INTO ", size);
+    mfx_note_cat(b, size, lo);
+    str_cpy(b + str_len(b), "..", size - str_len(b));
+    mfx_note_cat(b, size, hi);
+}
+#endif
 static void mfx_put(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel, uint32_t late)
 {
     uint32_t i, j;
@@ -374,14 +439,37 @@ static void mfx_on_at(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel, uint
     static const uint8_t TIME24[8] = {3, 4, 6, 8, 9, 12, 18, 24};   /* a beat's 24ths: 1/32 16T 1/16 8T 16D 1/8 8D 1/4 */
     static const uint16_t MFX_MS[12] = {10, 20, 30, 40, 50, 75, 100, 150, 200, 300, 400, 500};   /* then ms, whatever
                                                                                                 * the tempo */
-    uint32_t ti = (uint32_t)clamp(t->p[P_METIME], 0, 19);
-    uint32_t step = ti < 8u ? beat_samples() * TIME24[ti] / 24u : mfx_ms(MFX_MS[ti - 8u]);
-    int32_t v = (int32_t)vel, n = (int32_t)note;
+    uint32_t ti = (uint32_t)clamp(t->p[P_METIME], 0, 19), step;
+    int32_t v = (int32_t)vel, n = (int32_t)note, fade = clamp(t->p[P_MEFADE], 0, 100), pit = t->p[P_MEPIT];
+#if TESS_FLOURISH
+    if (DUB_FL_THROW >> k & 1u) {           /* FLOURISH's ECHO (seq_sub.c fl_step): the internal echo's throw,
+                                                         * over MIDI. The track's ECHO off: 3 repeats a dotted 1/8 apart,
+                                                         * each 30 % softer (HEAT 3: 6); on: its own, HEAT 3 all 8 */
+        if (!r) r = DUB_FL_FB >> k & 1u ? 6u : 3u, ti = 6u, fade = 30, pit = 0;
+        else if (DUB_FL_FB >> k & 1u) r = 8u;
+    }
+#endif
+    step = ti < 8u ? beat_samples() * TIME24[ti] / 24u : mfx_ms(MFX_MS[ti - 8u]);
     mfx_late[k][note & 127u] = mfx_late_ms(late);
+#if TESS_GENRE2
+    if (k < TESSERA_TRACKS && tessera.e_loud[k] && vel < TESS_LOUD && !(DUB_FL_THROW >> k & 1u))
+        r = 0;                                          /* (ECHO on LOUD: a soft note goes out alone; an accented step is
+                                                         * thrown) */
+    if (k < TESSERA_TRACKS && tessera.ecc[k] && r && step && tessera.ecc_at[k] != mfx_now + late + 1u) {
+        int32_t c = tessera.ecc_open[k];               /* ECHO CC: the dry note at its value, each repeat STEP on (a
+                                                         * filter closing on the tail); once for a chord's notes */
+        tessera.ecc_at[k] = mfx_now + late + 1u;
+        mfx_put(k, MO_KCC | ch, tessera.ecc[k], (uint32_t)c, late);
+        for (i = 1; i <= r; i++) {
+            c = clamp(c + tessera.ecc_step[k], 0, 127);
+            mfx_put(k, MO_KCC | ch, tessera.ecc[k], (uint32_t)c, late + i * step - 1u);
+        }
+    }
+#endif
     mfx_put(k, ch, note, vel, late);
     for (i = 1; i <= r && step; i++) {
-        v = v * (100 - clamp(t->p[P_MEFADE], 0, 100)) / 100;
-        n += t->p[P_MEPIT];
+        v = v * (100 - fade) / 100;
+        n += pit;
         if (v < 1 || n < 0 || n > 127) break;
         mfx_put(k, ch, (uint32_t)n, (uint32_t)v, late + i * step);
         mfx_put(k, ch, (uint32_t)n, 0, late + i * step + step / 2u);
@@ -476,12 +564,23 @@ static void mo_rt(uint32_t status)                      /* the clock out's (STAR
 }
 #endif
 
+#if TESSERA_MIDI_ONLY
+static uint32_t mo_grv;                                 /* GROOVE: the sequenced note going out this much later, samples */
+#else
+#define mo_grv 0u
+#endif
 /* a note on: VEL or as played, HUMAN, VELOCITY; PITCH's LOW and HIGH, and its DOUBLE at VEL % of it (a drum track:
  * neither, its notes are its drums) */
+#if TESSERA_MIDI_ONLY
+static void pcs_note(uint32_t k);                       /* (PC SEQ, below) */
+#endif
 static void mfx_on(uint32_t k, uint32_t ch, uint32_t note, uint32_t vel)
 {
     const track_t *t = &trk[k];
-    uint32_t h = (uint32_t)clamp(t->p[P_MHUMAN], 0, 100), late = mo_lead(k), f = note & 127u, drum = (uint32_t)drum_track(t);
+#if TESSERA_MIDI_ONLY
+    pcs_note(k);                                        /* (PC SEQ: its Program Change first, before the note) */
+#endif
+    uint32_t h = (uint32_t)clamp(t->p[P_MHUMAN], 0, 100), late = mo_lead(k) + mo_grv, f = note & 127u, drum = (uint32_t)drum_track(t);
     int32_t v = t->p[P_MVEL] > 0 ? t->p[P_MVEL] : (int32_t)vel, d = drum ? 0 : t->p[P_MDBL];
     if (h) {
         late += mfx_ms(mfx_rnd() % (h * 20u / 100u + 1u));
@@ -541,17 +640,56 @@ static void mfx_purge(uint32_t k)
 /* mix_block, each block after its notes: STRUM's spread, then the time on and what is due out */
 static void mo_prog_tick(uint32_t k, uint32_t ch), scene_tick(void);   /* (scene.c) */
 static uint16_t tm_blocks;                              /* the blocks played (mfx_tick, tm_mod_tick) */
+#if TESSERA_MIDI_ONLY
+static void mo_roll_tick(uint32_t n);                   /* (ROLL, below) */
+#elif TESS_OXI
+static void oxi_roll_tick(uint32_t n);                  /* (ROLL, below) */
+#endif
+#if TESSERA_MIDI_ONLY && TESS_BREATH
+/* REFRESH (tessera.refresh): at the start of every 1..16 bars, a track's held notes struck again, each its off then its
+ * on at once (a note played again while it sounds, as midi_out_note does it: on MIDI a new on before the old off of the
+ * same note would end with that off), at the track's last on's velocity. Not a track that struck a note this bar (the
+ * downbeat's own: the sequencer runs first, mix_block), nor a drum track (its note maps), nor a MICRO one (its bend) */
+static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel);
+static uint8_t mo_rvel[NTRK];                           /* each track's last on's velocity (midi_out_note) */
+static uint16_t mo_ron_bar[NTRK];                       /* and the bar it was in */
+static void mo_refresh_tick(void)
+{
+    static const uint8_t BARS[TESS_RF_N] = {0, 1, 2, 4, 8, 16};
+    static uint32_t bar = 0xFFFFFFFFu;
+    uint32_t k, w, b, r;
+    if (!song.playing) { bar = 0xFFFFFFFFu; return; }
+    if (bar_n == bar) return;
+    bar = bar_n;
+    for (k = 0; k < TESSERA_TRACKS; k++) {
+        const track_t *t = &trk[k];
+        r = tessera.refresh[k];
+        if (!r || r >= TESS_RF_N || bar % BARS[r] || mo_ron_bar[k] == (uint16_t)bar || drum_track(t) ||
+            tessera.mode[k] == TESS_ENG_GRIDS || micro_active(t) || micro_chrom(t)) continue;
+        for (w = 0; w < 4u; w++)
+            for (b = midi_out_held[k][w]; b; b &= b - 1u)
+                midi_out_note(t, w * 32u + (uint32_t)__builtin_ctz(b), mo_rvel[k] ? mo_rvel[k] : 100u);
+    }
+}
+#endif
 static void mfx_tick(uint32_t n)
 {
     uint32_t k, i, j;
 #if TESSERA_MIDI_ONLY
+#if TESS_BREATH
+    mo_refresh_tick();                                  /* (REFRESH: after the sequencer's notes of the block) */
+#endif
     if (mo_owed_n | mo_owed_ano) mo_owed_drain();      /* (the offs owed first) */
+    mo_roll_tick(n);
 #else
     tm_blocks++;
     for (k = 0; k < TESSERA_TRACKS && settings_midi_out != MIDI_OUT_OFF; k++)   /* (an EXT track's PROGRAM: tm_mod_tick's
                                                          * in Tessera MIDI) */
         if (trk[k].eng_req == ENGI_EXT) mo_prog_tick(k, midi_out_channel(&trk[k]));
     scene_tick();                                       /* (SCENES: XFADE played; the FM-1's main loop in Tessera MIDI) */
+#if TESS_OXI
+    oxi_roll_tick(n);                                   /* (ROLL: GLO + F5 / G5 held) */
+#endif
 #endif
     for (k = 0; k < NTRK; k++) {
         uint32_t c = mfx_npend[k], gap = mfx_strum(trk[k].p[P_MSTRUM]), dir = (uint32_t)trk[k].p[P_MSDIR];
@@ -643,6 +781,28 @@ static void mo_prog_tick(uint32_t k, uint32_t ch)
     mo_pg_was[k] = want;
     mo_prog_send(k, ch, r->prog);
 }
+#if TESSERA_MIDI_ONLY
+/* PC SEQ (FX > PC SEQ, tessera.pcs; Spektro NGEN's ProgSeq): the track's first note from PLAY sends step 1's Program
+ * Change (after the BANK, on the track's channel, before the note), every EVERY notes later the next step's, round its
+ * STEPS. A chord (the notes of one block) counts once. A step's PROG AUTO: PROGRAM (else 1) + its place. OFF: nothing */
+#define pcs_at tessera.pcs_at                            /* (its place while playing: tessera.h, at tessera's end) */
+#define pcs_n tessera.pcs_n
+#define pcs_blk tessera.pcs_blk
+static void pcs_play(void) { memset(pcs_at, 0, sizeof pcs_at); memset(pcs_n, 0, sizeof pcs_n); }   /* (seq.c seq_start) */
+static __attribute__((noinline)) void pcs_note(uint32_t k)   /* (noinline: mfx_on is inlined in many places) */
+{
+    const tess_pcs_t *s = &tessera.pcs[k % TESSERA_TRACKS];
+    uint32_t ch = midi_out_channel(&trk[k]), p;
+    if (k >= TESSERA_TRACKS || !s->steps || ch >= 16u || settings_midi_out == MIDI_OUT_OFF) return;
+    if (pcs_n[k] && pcs_blk[k] == mfx_now) return;     /* (the chord's other notes) */
+    pcs_blk[k] = mfx_now;
+    if (pcs_n[k] > s->every) pcs_n[k] = 0, pcs_at[k]++;
+    if (pcs_n[k]++) return;
+    pcs_at[k] = (uint8_t)(pcs_at[k] % s->steps);
+    p = s->prog[pcs_at[k]] ? s->prog[pcs_at[k]] : (tessera.rt[k].prog ? tessera.rt[k].prog : 1u) + pcs_at[k];
+    mo_prog_send(k, ch, p > 128u ? p - 128u : p);
+}
+#endif
 #endif
 
 #if TESSERA_MIDI_ONLY
@@ -655,8 +815,6 @@ static void mo_prog_tick(uint32_t k, uint32_t ch)
  * 0..127), BASE + DEPTH x the LFO (-1..1, or 0..1 UNI: 100 % from 0 to 127 around 64), when the value changed and at most every 12 blocks (~9 ms) each, as a mod onto CC */
 enum { TM_IDLE, TM_ATK, TM_DEC, TM_SUS, TM_REL };
 static uint32_t tm_held[NTRK][4];                       /* the notes playing on each track, a bit each */
-static volatile uint16_t tm_played[NTRK];               /* the steps (seq_idx % 16) each track played a note on: a grid's
-                                                         * overview (grid.c, which clears the step ahead) */
 static volatile uint8_t tm_act[NTRK], tm_act_t[NTRK];   /* each track's latest note + 1, and the frames it stays lit
                                                          * for (HOME: ui_mono.c mo_stage_wave) */
 static uint8_t tm_stage[NTRK], tm_peak;                /* tm_peak bit k: its attack just ended (its top goes out
@@ -681,17 +839,17 @@ static int32_t tm_slew(int32_t *s, int32_t v, const track_t *t, uint32_t n)
 
 static void crow_note(uint32_t k, uint32_t note, uint32_t on, uint32_t held);   /* crow.c */
 static void crow_tick(void), crow_start(void), crow_stop(void), crow_clock(uint32_t n, uint32_t beat);
-static void tm_gate(const track_t *t, uint32_t note, uint32_t on)   /* (voice.c trk_note_on / trk_note_off; note
-                                                                      * past 127, off: all, trk_all_off) */
+static void tm_gate(const track_t *t, uint32_t note, uint32_t on)   /* (voice.c trk_note_on / trk_note_off; on: the
+                                                                      * velocity; note past 127, off: all, trk_all_off) */
 {
     uint32_t k = trk_index(t) % NTRK, bit = 1u << (note & 31u), *w = &tm_held[k][(note >> 5) & 3u], held;
     if (note > 127u) memset(tm_held[k], 0, sizeof tm_held[k]);
     else if (on) {
+        held = (tm_held[k][0] | tm_held[k][1] | tm_held[k][2] | tm_held[k][3]) != 0u;   /* (crow: legato) */
         *w |= bit;
-        tm_played[k] |= (uint16_t)(1u << (t->seq_idx & 15u));
         tm_act[k] = (uint8_t)(note + 1u), tm_act_t[k] = 6u;   /* (HOME's activity: ui_mono.c mo_stage_wave) */
         tm_stage[k] = TM_ATK;
-        crow_note(k, note, 1, 1);                       /* (crow's PITCH, GATE, TRIG of the track) */
+        crow_note(k, note, on, held);                   /* (crow's PITCH, GATE, TRIG, ENV of the track; ii's level) */
         return;
     }
     *w &= ~bit;
@@ -766,6 +924,19 @@ static void tm_mod_tick(uint32_t n)                     /* (mix.c mix_block, eac
 #if TESS_MIDI_FX
 static uint8_t mo_hold[NTRK][8], mo_hold_n[NTRK];      /* GATE HELD: the notes left sounding, as played */
 static uint32_t mo_hold_at[NTRK];                       /* (when the latest went on: a chord's notes share it) */
+/* VEL AT GEN (ROUTE, OCT- held): the notes the track's generator marked its second part (tessera.c tess_rl_now, each
+ * generator's own), a bit each, kept till the generator plays that note again (a ratchet keeps it; a key clears it) */
+static uint32_t mo_role[TESSERA_TRACKS][4] TM_POOL;
+static void midi_out_role(uint32_t k, uint32_t note, uint32_t b)
+{
+    uint32_t m = 1u << (note & 31u), *w = &mo_role[k % TESSERA_TRACKS][(note >> 5) & 3u];
+    *w = b ? *w | m : *w & ~m;
+}
+static int mo_vlayer(const tess_rt_t *r, uint32_t k, uint32_t note, uint32_t vel)   /* 1: VEL LAYER takes the note */
+{
+    if (!r->vl_at || !r->vl_ch) return 0;
+    return r->vl_at == TESS_RT_GEN ? (int)(mo_role[k][(note >> 5) & 3u] >> (note & 31u) & 1u) : vel >= r->vl_at;
+}
 #endif
 #if TESSERA_MIDI_ONLY
 static uint8_t mo_mono[NTRK][8], mo_mono_n[NTRK], mo_mono_out[NTRK], mo_mono_vel[NTRK];   /* VOICE MONO over MIDI
@@ -808,7 +979,7 @@ static uint32_t mo_route(const track_t *t, uint32_t k, uint32_t note, uint32_t v
     if (ch < 16u && k < TESSERA_TRACKS && !drum_track(t)) {   /* ROUTE: VEL LAYER over SPLIT (the note as played;
                                                          * a lane's CH first) */
         const tess_rt_t *r = &tessera.rt[k];
-        if (r->vl_at && r->vl_ch && vel >= r->vl_at) return r->vl_ch - 1u;
+        if (mo_vlayer(r, k, note, vel)) return r->vl_ch - 1u;
         if (r->sp_ch && note >= r->sp_lo && note <= 127u - r->sp_hi) return r->sp_ch - 1u;
     }
     if (ch >= 16u || k >= TESSERA_TRACKS || trk_vmode(t) != V_POLY || drum_track(t)) return ch;
@@ -843,7 +1014,7 @@ static uint32_t mo_route(const track_t *t, uint32_t k, uint32_t note, uint32_t v
     const tess_rt_t *r;
     if (ch >= 16u || k >= TESSERA_TRACKS || t->eng_req != ENGI_EXT) return ch;
     r = &tessera.rt[k];
-    if (r->vl_at && r->vl_ch && vel >= r->vl_at) return r->vl_ch - 1u;
+    if (mo_vlayer(r, k, note, vel)) return r->vl_ch - 1u;
     if (r->sp_ch && note >= r->sp_lo && note <= 127u - r->sp_hi) return r->sp_ch - 1u;
     if (trk_vmode(t) != V_POLY || !tessera.ch_rr[k]) return ch;
     n = tessera.ch_rrn[k] ? tessera.ch_rrn[k] : TESS_RR_DEF;
@@ -946,6 +1117,8 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
     uint32_t dm = k < TESSERA_TRACKS && (drum_track(t) || tessera.mode[k] == TESS_ENG_GRIDS) ? tessera.midi_dmap[k] : 0u;
     int32_t tr = k < TESSERA_TRACKS ? tessera.midi_tr[k] : 0, s;
 #if TESSERA_MIDI_ONLY
+    if (k < TESSERA_TRACKS && !drum_track(t) && tessera.mode[k] != TESS_ENG_GRIDS)
+        tr += song.g[G_KTRN];                          /* KEY TRNS (midi_control.c): every track but the drums */
     uint32_t bend = mo_centre(t, k), in = note & 127u, chn;
     int8_t dlms = 0;
     note &= 127u;
@@ -1022,6 +1195,9 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
     mo_md_want[0][1] = mo_md_want[1][1] = 0;
     mo_bend_want = 0;
     mo_dl_ms = 0;
+#if TESS_BREATH
+    mo_rvel[k] = (uint8_t)(vel > 127u ? 127u : vel), mo_ron_bar[k] = (uint16_t)bar_n;   /* (REFRESH's) */
+#endif
 #elif TESS_MIDI_FX
     ch = mo_route(t, k, note, vel, ch);           /* (an EXT track's SPLIT, VEL LAYER, CHANNELS: its off follows, MO_CH) */
     mo_nch[k][note] = (uint8_t)ch;
@@ -1181,11 +1357,153 @@ static void midi_out_note(const track_t *t, uint32_t note, uint32_t vel)
 }
 #endif
 
+#if TESSERA_MIDI_ONLY
+/* SEQ > TEMPO > GROOVE (core.h G_GROOVE): a template of 16 steps from PLAY (the track's own steps: its DIV's), each a
+ * byte: how late, in 5 % of the step (high nibble), and its velocity, 40 + 5 x the low nibble % (12: as played). Late
+ * only (nothing waits for it); a note's off as late (mfx_late), so it keeps its length. The sequencer's notes only:
+ * live keys stay as played */
+static uint32_t mo_groove(const track_t *t, uint32_t vel)   /* the velocity; mo_grv, the delay */
+{
+    uint32_t g = (uint32_t)song.g[G_GROOVE], k = trk_index(t) % NTRK, b;
+    mo_grv = 0;
+    if (!g || g > GRV_N || !song.playing || seq_clocked(t)) return vel;
+    b = grv_byte(g, seq_run_step[k]);
+    mo_grv = beat_samples() * (b >> 4) / 20u * (seq_div_samples((uint32_t)t->p[P_SDIV]) * 256u / seq_beat_samples()) >> 8;
+                                                        /* (5 % of a step: a beat's, x the step's beats, Q8) */
+    vel = vel * (40u + 5u * (b & 15u)) / 100u;
+    return vel < 1u ? 1u : vel > 127u ? 127u : vel;
+}
+/* GLO + D5 / E5 held (ui_layer.c layer_keys): ROLL, OXI's beat repeat. The selected track's last step (its notes, up to
+ * 4, from one block) goes out again every 1/16 (D5) or 1/32 (E5), each half that long, from the press until let go;
+ * the track's own sequenced notes are held back meanwhile, so it plays on underneath and comes back in place */
+static struct { uint8_t note[4], vel[4], n; uint32_t at; } mo_last;   /* the selected track's last step */
+static struct { uint8_t trk, rate, n, sent, note[4], vel[4]; uint32_t t; } mo_roll;
+static void mo_roll_send(uint32_t on)
+{
+    const track_t *t = &trk[mo_roll.trk % NTRK];
+    for (uint32_t i = 0; i < mo_roll.n; i++) midi_out_note(t, mo_roll.note[i], on ? mo_roll.vel[i] : 0u);
+    mo_roll.sent = (uint8_t)on;
+}
+static void mo_roll_set(uint32_t rate)                  /* 0 let go, 1 1/16, 2 1/32 */
+{
+    if (rate == mo_roll.rate) return;
+    if (!rate) {
+        if (mo_roll.sent) mo_roll_send(0);
+        mo_roll.rate = 0;
+        return;
+    }
+    if (!mo_roll.rate) {                                /* (pressed: the last step, now) */
+        mo_roll.trk = (uint8_t)(song.sel % NTRK);
+        mo_roll.n = mo_last.n;
+        memcpy(mo_roll.note, mo_last.note, sizeof mo_roll.note);
+        memcpy(mo_roll.vel, mo_last.vel, sizeof mo_roll.vel);
+        mo_roll.t = 0xFFFFFFFFu;
+    }
+    mo_roll.rate = (uint8_t)rate;
+}
+static void mo_roll_tick(uint32_t n)
+{
+    uint32_t per = beat_samples() >> (mo_roll.rate + 1u);
+    if (!mo_roll.rate || !mo_roll.n || !per) return;
+    mo_roll.t = mo_roll.t == 0xFFFFFFFFu ? per : mo_roll.t + n;
+    if (mo_roll.sent && mo_roll.t >= per / 2u) mo_roll_send(0);
+    if (mo_roll.t >= per) {
+        mo_roll.t %= per;
+        mo_roll_send(1);
+    }
+}
+#endif
+
+#if TESS_OXI && !TESSERA_MIDI_ONLY
+/* Cosmati's and the Daisy's SWELL, GROOVE and ROLL (Tessera MIDI's, above, on its MIDI OUT): in voice.c trk_note_on,
+ * so the track's own voices and an EXT track's MIDI both follow. ROLL: GLO + F5 / G5 held (ui_layer.c), the selected
+ * track's last step again every 1/16 / 1/32, each half that long; the track's own notes held back meanwhile */
+static struct { uint8_t note[4], vel[4], n; uint32_t at; } oxi_last;   /* the selected track's last step */
+static struct { uint8_t trk, rate, n, sent, note[4], vel[4]; uint32_t t; } oxi_roll;
+static uint8_t oxi_rolling;                            /* 1: ROLL's own notes going out (oxi_note_on lets them by) */
+static void trk_note_off(track_t *t, uint32_t note);
+static int oxi_note_on(track_t *t, uint32_t note, uint32_t *vel)   /* 0: held back (ROLL) */
+{
+    uint32_t k = trk_index(t) % NTRK, v = *vel, b;
+    if (oxi_rolling || !v) return 1;
+    if (seq_sub_swell >> k & 1u)                       /* (SWELL: a ratchet's first hit, seq_sub.c) */
+        v = v * 30u / 100u ? v * 30u / 100u : 1u;
+    if (midi_out_seq && (b = oxi_groove_byte(t)) != 0u) {   /* (GROOVE: the sequencer's notes; keys as played) */
+        v = v * (40u + 5u * (b & 15u)) / 100u;
+        v = v < 1u ? 1u : v > 127u ? 127u : v;
+    }
+    if (k == song.sel % NTRK) {
+        if (oxi_roll.rate && oxi_roll.trk == k) return 0;
+        if (oxi_last.at != mfx_now) oxi_last.n = 0, oxi_last.at = mfx_now;
+        if (oxi_last.n < 4u) oxi_last.note[oxi_last.n] = (uint8_t)note, oxi_last.vel[oxi_last.n++] = (uint8_t)(v > 127u ? 127u : v);
+    }
+    *vel = v;
+    return 1;
+}
+static void oxi_roll_send(uint32_t on)
+{
+    track_t *t = &trk[oxi_roll.trk % NTRK];
+    uint8_t was = midi_out_seq;
+    oxi_rolling = 1;
+    midi_out_seq = 1;                                   /* (as the sequencer's: MIDI OUT ALL sends them too) */
+    for (uint32_t i = 0; i < oxi_roll.n; i++) {
+        if (on) trk_note_on(t, oxi_roll.note[i], oxi_roll.vel[i]);
+        else trk_note_off(t, oxi_roll.note[i]);
+    }
+    oxi_rolling = 0;
+    midi_out_seq = was;
+    oxi_roll.sent = (uint8_t)on;
+}
+static void oxi_roll_set(uint32_t rate)                 /* 0 let go, 1 1/16, 2 1/32 (ui_layer.c) */
+{
+    if (rate == oxi_roll.rate) return;
+    if (!rate) {
+        if (oxi_roll.sent) oxi_roll_send(0);
+        oxi_roll.rate = 0;
+        return;
+    }
+    if (!oxi_roll.rate) {                               /* (pressed: the last step, now) */
+        oxi_roll.trk = (uint8_t)(song.sel % NTRK);
+        oxi_roll.n = oxi_last.n;
+        memcpy(oxi_roll.note, oxi_last.note, sizeof oxi_roll.note);
+        memcpy(oxi_roll.vel, oxi_last.vel, sizeof oxi_roll.vel);
+        oxi_roll.t = 0xFFFFFFFFu;
+    }
+    oxi_roll.rate = (uint8_t)rate;
+}
+static void oxi_roll_tick(uint32_t n)                   /* mfx_tick, each block */
+{
+    uint32_t per = beat_samples() >> (oxi_roll.rate + 1u);
+    if (!oxi_roll.rate || !oxi_roll.n || !per) return;
+    oxi_roll.t = oxi_roll.t == 0xFFFFFFFFu ? per : oxi_roll.t + n;
+    if (oxi_roll.sent && oxi_roll.t >= per / 2u) oxi_roll_send(0);
+    if (oxi_roll.t >= per) {
+        oxi_roll.t %= per;
+        oxi_roll_send(1);
+    }
+}
+#endif
+
 /* voice.c trk_note_on / trk_note_off: the sequencer's notes (ALL) */
 static void midi_out_on(const track_t *t, uint32_t note, uint32_t vel)
 {
+#if TESSERA_MIDI_ONLY
+    if (seq_sub_swell >> (trk_index(t) % NTRK) & 1u)   /* (SWELL: a ratchet's first hit, seq_sub.c) */
+        vel = vel * 30u / 100u ? vel * 30u / 100u : 1u;
+    if (trk_index(t) % NTRK == song.sel % NTRK && vel) {   /* (ROLL: the selected track's last step kept; rolling, its
+                                                         * own notes held back) */
+        if (mo_roll.rate && mo_roll.trk == song.sel % NTRK) return;
+        if (mo_last.at != mfx_now) mo_last.n = 0, mo_last.at = mfx_now;
+        if (mo_last.n < 4u) mo_last.note[mo_last.n] = (uint8_t)note, mo_last.vel[mo_last.n++] = (uint8_t)(vel > 127u ? 127u : vel);
+    }
+    if (midi_out_seq && settings_midi_out == MIDI_OUT_ALL && vel && !t->p[P_MUTE]) {
+        midi_out_note(t, note, mo_groove(t, vel));
+        mo_grv = 0;
+    }
+#else
     if (midi_out_seq && settings_midi_out == MIDI_OUT_ALL && vel && !t->p[P_MUTE])
         midi_out_note(t, note, vel);
+#endif
 }
 
 static void midi_out_off(const track_t *t, uint32_t note)
@@ -1196,6 +1514,9 @@ static void midi_out_off(const track_t *t, uint32_t note)
 /* seq.c key_on / key_off: the keys' notes (KEYS and ALL; with ALL and the ARP on, the ARP's notes go out instead) */
 static void midi_out_key(const track_t *t, uint32_t note, uint32_t vel)
 {
+#if TESS_MIDI_FX
+    if (vel && (uint32_t)(t - trk) < TESSERA_TRACKS) midi_out_role((uint32_t)(t - trk), note, 0);   /* (a key: not VEL AT GEN's) */
+#endif
     if (!vel)
         midi_out_note(t, note, 0);
     else if (settings_midi_out == MIDI_OUT_KEYS || (settings_midi_out == MIDI_OUT_ALL && !t->p[P_AMODE]))
@@ -1261,12 +1582,17 @@ static void mo_clock_notes(uint32_t n, uint32_t beat)   /* (midi_out_clock: n un
 #else
 #define MO_RT_OUT(s) midi_out_event(0x0Fu | (uint32_t)(s) << 8)
 #endif
+#if TESSERA_MIDI_ONLY
+static uint32_t ac_pos;                                 /* AUDIO CLK (below): the units since PLAY within a beat */
+static uint8_t ac_first;                                /* (PLAY's block: the first pulse, the reset) */
+#endif
 static void midi_out_start(void)
 {
 #if TESSERA_MIDI_ONLY
     cord_mix_resend();
     mo_delay = mo_delay_now();                          /* (NUDGE's wait, kept to STOP) */
     mo_ckpos = 0; mo_ckfirst = 1;
+    ac_pos = 0; ac_first = 1;                           /* (AUDIO CLK: the first pulse and the reset) */
     crow_start();
 #endif
     midi_out_clk = ~0u;
@@ -1385,7 +1711,7 @@ static int lb_rx(uint32_t pkt, uint32_t time)           /* (seq.c, each event in
 }
 /* the page's rows (ui_mono.c mo_pic_loop, ui_speak.c): five figures; then what to do while none came back */
 static const char *const LB_ROW[7] = {"NOTE LATENCY", "NOTE SPREAD", "CLOCK LATENCY", "CLOCK SPREAD", "PULSE SPREAD",
-                                      "MIDI OUT INTO MIDI IN", "THEN PLAY"};
+                                      "PATCH OUT TO IN", "THEN PLAY"};
 static int lb_val(uint32_t r, char *b, uint32_t size)   /* row r's figure, "4.2 MS" (tenths of a ms); 0: none, "--" */
 {
     uint32_t i = r < 4u ? r / 2u : 2u, v;
@@ -1399,6 +1725,79 @@ static int lb_val(uint32_t r, char *b, uint32_t size)   /* row r's figure, "4.2 
 }
 #endif
 
+#if TESSERA_MIDI_ONLY
+/* MIDI SETUP > AUDIO CLK (a test, Theo 2026-12-04): clock pulses on the headphone jack's left, a reset on PLAY (or the
+ * clock again) on its right, for gear that takes a pulse: a Volca's or a Pocket Operator's SYNC IN, a modular's clock
+ * input. The FM-1's output is AC-coupled and line level, so not every input sees it. Not saved: OFF at power on.
+ * ac_clock counts the pulses as MIDI CLOCK counts its own (seq_advance), each placed at its sample in the block;
+ * ac_render writes them into the silent output (mix.c) */
+enum { AC_OFF, AC_Q, AC_PO, AC_16, AC_24, AC_N };       /* pulses a beat: 1/4, PO / VOLCA (2), 1/16 (4), 24 PPQN */
+enum { AC_R_RESET, AC_R_CLOCK, AC_R_OFF, AC_R_N };      /* the right: a reset on PLAY, the clock too, nothing */
+#define AC_EV 16u
+static uint8_t ac_rate, ac_right, ac_width = 5, ac_inv; /* (WIDTH: ms, 1..20; INV: the pulses negative) */
+static uint32_t ac_blk = HALF_FRAMES;                   /* the block's samples */
+static uint8_t ac_evn, ac_evc[AC_EV];                   /* this block's pulses: their channels (1 L, 2 R) */
+static uint16_t ac_ev[AC_EV];                           /* (their sample in the block) */
+static uint32_t ac_left[2];                             /* each channel's pulse, samples still to go */
+static const char *const AC_N_RATE[AC_N] = {"OFF", "1/4", "PO", "1/16", "24"};
+static const char *const AC_N_RIGHT[AC_R_N] = {"RESET", "CLOCK", "OFF"};
+static void ac_event(uint32_t at, uint32_t n, uint32_t ch)   /* a pulse at unit at of the n this advance has */
+{
+    uint32_t o = n ? (uint32_t)((uint64_t)at * ac_blk / n) : 0u;
+    if (ac_evn >= AC_EV) return;
+    ac_ev[ac_evn] = (uint16_t)(o < ac_blk ? o : ac_blk - 1u);
+    ac_evc[ac_evn++] = (uint8_t)ch;
+}
+static void ac_clock(uint32_t n, uint32_t beat)
+{
+    static const uint8_t PPB[AC_N] = {0, 1, 2, 4, 24};
+    uint32_t at = ac_pos, unit, k, both = ac_right == AC_R_CLOCK ? 3u : 1u;
+    ac_pos = (at + n) % beat;
+    if (!ac_rate || ac_rate >= AC_N) { ac_first = 0; return; }
+    unit = beat / PPB[ac_rate];
+    if (!unit) unit = 1;
+    if (ac_first) ac_event(0, n, both | (ac_right == AC_R_RESET ? 2u : 0u));   /* (PLAY: the first pulse, the reset) */
+    for (k = (at / unit + 1u) * unit; k <= at + n; k += unit)
+        ac_event(k - at, n, both);
+    ac_first = 0;
+}
+static const char *ac_value(uint32_t k, char *b)        /* AUDIO CLK's KNOB k (b: 8 bytes) */
+{
+    if (k == 0u) return AC_N_RATE[ac_rate % AC_N];
+    if (k == 1u) return AC_N_RIGHT[ac_right % AC_R_N];
+    if (k == 3u) return ac_inv ? "ON" : "OFF";
+    fmt_int(b, ac_width);
+    str_cpy(b + str_len(b), "MS", 3);
+    return b;
+}
+static void ac_knob(uint32_t k, int32_t s)
+{
+    int32_t d = s > 0 ? 1 : -1;
+    if (!s) return;
+    if (k == 0u) ac_rate = (uint8_t)clamp((int32_t)ac_rate + d, 0, AC_N - 1);
+    else if (k == 1u) ac_right = (uint8_t)clamp((int32_t)ac_right + d, 0, AC_R_N - 1);
+    else if (k == 2u) ac_width = (uint8_t)clamp((int32_t)ac_width + s, 1, 20);
+    else ac_inv = s > 0;
+}
+static void ac_render(int32_t *out, uint32_t n)
+{
+    const uint32_t w = (uint32_t)ac_width * (FS / 1000u);
+    const int32_t v = ac_inv ? -32767 : 32767;
+    uint32_t i, e;
+    if (ac_evn || ac_left[0] || ac_left[1])
+        for (i = 0; i < n; i++) {
+            for (e = 0; e < ac_evn; e++)
+                if (ac_ev[e] == i) {
+                    if (ac_evc[e] & 1u) ac_left[0] = w;
+                    if (ac_evc[e] & 2u) ac_left[1] = w;
+                }
+            if (ac_left[0]) out[2u * i] = v, ac_left[0]--;
+            if (ac_left[1]) out[2u * i + 1u] = v, ac_left[1]--;
+        }
+    ac_evn = 0;
+    ac_blk = n;
+}
+#endif
 /* seq_advance: n samples played (beat: a beat's); the first pulse on START's block, then every 1/PPQN beat.
  * CLOCK OUT turned off while playing sends STOP; turned on, it waits for the next START */
 static void midi_out_clock(uint32_t n, uint32_t beat)
@@ -1407,6 +1806,7 @@ static void midi_out_clock(uint32_t n, uint32_t beat)
     if (song.playing && beat) {
         mo_clock_notes(n, beat);
         crow_clock(n, beat);                            /* (crow's CLOCK and RESET outputs) */
+        ac_clock(n, beat);                              /* (AUDIO CLK: the headphone jack's pulses) */
     }
 #endif
     if (!midi_out_clk_live || !song.playing || !beat)

@@ -103,6 +103,22 @@ int main(void)
         mcheck("a saved mod onto CUTOFF still shows where it goes", w.at != 0u);
         c->dst = CD_OFF;
     }
+    {                                                   /* the picker's labels name tracks 5..8 as such, not 1..4 */
+        char b[20];
+        int32_t i, tr, n, col;
+        uint32_t bad = 0, hi = 0;
+        cord_ui_sel = 0;
+        for (col = 0; col <= 2; col += 2) {
+            (void)cu_pick(col, &n, &i);
+            for (i = 1; i < n; i++) {
+                cu_pick_label(b, (uint32_t)col, i, &tr);
+                if (tr < 0) continue;
+                bad += b[0] != 'T' || b[1] != (char)('1' + tr);
+                hi += tr >= 4;
+            }
+        }
+        mcheck("MODS' picker: T5..T8 labelled 5..8", !bad && hi);
+    }
     {                                                   /* FX's pages: FX's alone, never GLO's (ui.c tm_fx_at) */
         uint8_t pg[64];
         uint32_t n = fam_pages(FAM_GLO, pg), k, bad = 0;
@@ -117,17 +133,23 @@ int main(void)
         for (k = 0; k < 12u; k++) { open_family(FAM_FX); bad += tm_fx_fam(ui.page) != FAM_FX || !tm_fx_at(ui.page); }
         mcheck("SELECT and the FX button on FX's pages stay in them", !bad);
         n = tm_fx_pages(pg, FAM_TMSET);
-        mcheck("MIDI SETUP's eight pages, DEVICES first", n == TM_FX_N - TM_FX_E && str_eq(PAGES[pg[0]].title, "DEVICES"));
+        mcheck("MIDI SETUP's thirteen pages, DEVICES first", n == TM_FX_N - TM_FX_E && str_eq(PAGES[pg[0]].title, "DEVICES"));
         ui.menu = 1; ui.menu_sel = MI_SETUP; menu_input(2u);
         mcheck("MENU > MIDI SETUP, OCT+: DEVICES, the menu shut", !ui.menu && !ui.home && str_eq(cur_page()->title, "DEVICES"));
-        for (k = 0; k < 5u; k++) page_scroll(1);
-        mcheck("  SELECT five on: LOOPBACK", str_eq(cur_page()->title, "LOOPBACK") && page_nf() == FAM_TMSET);
+        for (k = 0; k < 8u; k++) page_scroll(1);   /* (AUDIO CLK after CLOCK, 2026-12-04) */
+        mcheck("  SELECT eight on: LOOPBACK", str_eq(cur_page()->title, "LOOPBACK") && page_nf() == FAM_TMSET);
         for (k = 0; k < 12u; k++) { page_scroll(1); bad += tm_fx_fam(ui.page) != FAM_TMSET; }
-        mcheck("  SELECT stays in MIDI SETUP's, stops at CROW IN", !bad && str_eq(cur_page()->title, "CROW IN"));
+        mcheck("  SELECT stays in MIDI SETUP's, stops at TUNER", !bad && str_eq(cur_page()->title, "TUNER"));
         go_home(); tm_setup_open();
-        mcheck("  opened again: the page last used", str_eq(cur_page()->title, "CROW IN"));
+        mcheck("  opened again: the page last used", str_eq(cur_page()->title, "TUNER"));
         open_family(FAM_FX);
         mcheck("  FX from there: an FX page", tm_fx_fam(ui.page) == FAM_FX);
+    }
+    {                                                   /* the quarter sine (melodee_tables.h): every point as the
+                                                         * full table's, the LFOs and pictures unchanged */
+        uint32_t i, bad = 0;
+        for (i = 0; i <= 1024u; i++) bad += SINE_PT(i) != (i == 1024u ? SINE[0] : SINE[i]);
+        mcheck("the quarter sine: every point of the full table's", !bad);
     }
     printf(mfails ? "tm_mod_test FAILED\n" : "tm_mod_test passed\n");
     return mfails != 0;

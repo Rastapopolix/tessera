@@ -1368,6 +1368,93 @@ static void stream_tests(void)
     }
 }
 
+
+#if GEN_CS_PLANET
+/* PLANET (built with GEN_CS_PLANET=1, as Tessera MIDI is): one sky in four has one; it comes back every 64..256 columns
+ * at the same place; caught, its figure plays four steps (a chord in the scale, louder each, the last long) into the
+ * loop; missed, nothing; SEEK finds it; no draw is added; OFF plays as before */
+static void planet_tests(void)
+{
+    uint32_t sky, with = 0, figs = 0, pass = 0, seed = 0, row = 0;
+    int shape = 1, again = 1, miss = 1, seek = 0, lockk = 1, off = 1, draws = 1;
+    for (sky = 0; sky < 4000u; sky++) with += gen_cs_planet_of(sky) != 0u;
+    check("PLANET: about one sky in four has one", with > 850u && with < 1150u);
+    for (uint32_t sd = 1; sd < 400u && !seed; sd++) {   /* (a seed whose sky has one) */
+        gen_constel_t g = constel_at(0, 0, 0, 0, sd);
+        g.planet = 1;
+        if (gen_cs_planet(&g, ~0u)) seed = sd, row = (gen_cs_planet(&g, ~0u) & 15u) - 1u;
+    }
+    check("PLANET: a seed with one found, in the lower half of the sky", seed && row <= 7u);
+    {   /* Y on its row, SIZE 0, no stars: only the figure sounds, four steps a pass, the same each pass */
+        gen_constel_t g = constel_at(row, 0, 0, 0, seed);
+        uint8_t first[4] = {0}, run = 0, last = 0;
+        uint32_t at[8] = {0};
+        g.planet = 1;
+        for (uint32_t i = 0; i < 1100u; i++) {
+            gen_clock_t c = cs_clk(i);
+            gen_out_t o = step_out();
+            uint32_t r = rng_state;
+            gen_constel_tick(&g, &c, &rng_state, &o);
+            draws &= rng_state == r;
+            if (o.gate) {
+                if (!run && pass < 8u) at[pass] = g.col;
+                if (!pass) first[run & 3u] = o.note;
+                else again &= first[run & 3u] == o.note;
+                if (run) shape &= o.vel > last;
+                if (run == 3u) {                         /* (straight after a pass: the figure is in the loop) */
+                    uint32_t k, n = 0;
+                    for (k = 0; k < 16u; k++) n += (g.loop[k] & 15u) != 0u;
+                    lockk &= n == 4u;
+                    shape &= o.len == 8u, pass++;
+                }
+                else shape &= o.len == 4u;
+                shape &= o.note >= 48u && o.note <= 84u && g.caught && (g.fly & 8u);
+                last = o.vel, run = (uint8_t)((run + 1u) & 3u), figs++;
+            } else shape &= !run;
+        }
+        check("PLANET: caught, a four-note figure, louder each, the last long", shape && figs >= 8u && figs % 4u == 0u);
+        check("PLANET: back every 64..256 columns, the same figure", pass >= 4u && again &&
+              at[1] - at[0] >= 64u && at[1] - at[0] <= 256u && at[2] - at[1] == at[1] - at[0]);
+        check("PLANET: no draw added (AUTO OFF, LOCK 0)", draws);
+        check("PLANET: the figure is in the loop (LOCK keeps it)", lockk);
+    }
+    {   /* Y far above it, SIZE 0, no stars: silence */
+        gen_constel_t g = constel_at(14, 0, 0, 0, seed);
+        g.planet = 1;
+        for (uint32_t i = 0; i < 600u; i++) {
+            gen_clock_t c = cs_clk(i);
+            gen_out_t o = step_out();
+            gen_constel_tick(&g, &c, &rng_state, &o);
+            miss &= !o.gate;
+        }
+        check("PLANET: missed, nothing plays", miss);
+    }
+    {   /* SEEK from the top of the sky finds it */
+        gen_constel_t g = constel_at(14, 0, 0, GEN_CS_SEEK, seed);
+        g.planet = 1;
+        for (uint32_t i = 0; i < 600u; i++) {
+            gen_clock_t c = cs_clk(i);
+            gen_out_t o = step_out();
+            gen_constel_tick(&g, &c, &rng_state, &o);
+            seek |= o.gate;
+        }
+        check("PLANET: AUTO SEEK steers for it", seek);
+    }
+    for (uint32_t sd = 1; sd < 60u; sd += 7) {   /* OFF: as before, note for note, against a sky never asked */
+        gen_constel_t a = constel_at(5, 60, 3, 4, sd), b = a;
+        uint32_t ra = 9u, rb = 9u;
+        for (uint32_t i = 0; i < 300u; i++) {
+            gen_clock_t c = cs_clk(i);
+            gen_out_t oa = step_out(), ob = step_out();
+            gen_constel_tick(&a, &c, &ra, &oa);
+            gen_constel_tick(&b, &c, &rb, &ob);
+            off &= oa.gate == ob.gate && oa.note == ob.note && ra == rb && !b.fly;
+        }
+    }
+    check("PLANET: OFF never flies", off);
+}
+#endif
+
 int main(void)
 {
     stream_tests();
@@ -1379,6 +1466,9 @@ int main(void)
     bounce_tests();
     fall_tests();
     constel_tests();
+#if GEN_CS_PLANET
+    planet_tests();
+#endif
     series_tests();
     chord_tests();
     awake_tests();

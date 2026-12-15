@@ -32,18 +32,31 @@ static void cu_adopt(void)
 #define CU_SPT0 (CS_ENERGY + 1u)                        /* a track's sources (LFO .. OCHD8, then EOC and IN, added later) */
 #endif
 #if TESS_LFO_SLOPE
-#define CU_SPT (CU_SPT0 + 2u)                           /* .. then LFO 90 and LFO X2 */
+#define CU_SPTL (CU_SPT0 + 2u)                          /* .. then LFO 90 and LFO X2 */
 #else
-#define CU_SPT CU_SPT0
+#define CU_SPTL CU_SPT0
 #endif
+#define CU_SPT (CU_SPTL + 2u * TESS_HITS)               /* .. then HITS and BUSY */
 #define CU_NPRJ0 (CS_EOC - CS_ENERGY)                  /* the project's sources: ENERGY .. BUS B, */
 #define CU_NPRJ1 (CU_NPRJ0 + (TESS_BUS_CD ? 2u : 0u))   /* .. then BUS C, BUS D, */
-#define CU_NPRJ (CU_NPRJ1 + (TESSERA_MIDI_ONLY ? 3u : TESS_MIDI_FX ? 1u : 0u))   /* .. then CROW 1, CROW 2, XFADE (Tessera
-                                                         * MIDI; Cosmati, the Daisy: XFADE alone) */
+#if TESS_LF_SRC
+#define CU_NPRJ (CU_NPRJ1 + (TESSERA_MIDI_ONLY ? 6u : 4u) + (TESS_SIDE ? 1u : 0u) + (TESS_KICK_SRC ? 2u : 0u) + \
+                 (TESS_HIT ? 1u : 0u) + (TESS_STAGES ? 1u : 0u) + (TESS_BREATH ? 1u : 0u))   /* .. then CROW 1, CROW 2 (Tessera
+                                                         * MIDI's), XFADE, SECTION, PHRASE, PIECE, SIDE (Cosmati's) */
+#else
+#define CU_NPRJ (CU_NPRJ1 + (TESSERA_MIDI_ONLY ? 6u : TESS_MIDI_FX ? 1u : 0u))   /* .. then XFADE */
+#endif
 #if TESSERA_MIDI_ONLY
 #define CU_XF0 CS_CROW1                                 /* (the first of them) */
 #else
 #define CU_XF0 CS_XFADE
+#endif
+#if TESS_SIDE
+#define CU_XF1 CS_SIDE                                  /* (the last) */
+#elif TESS_LF_SRC
+#define CU_XF1 CS_PIECE
+#else
+#define CU_XF1 CS_XFADE
 #endif
 #define CU_NSRC (1u + NTRK * CU_SPT + CU_NPRJ)          /* KNOB 1's list: --, track by track from the selected
                                                          * one on (T3: T3, T4, T1, T2), then the project's
@@ -83,6 +96,9 @@ static const uint8_t CU_ORDER[] = {
     CU_SENDS, CD_SF1_MIX, CD_SF1_RATE, CD_SF1_CHAR, CD_SF2_MIX, CD_SF2_RATE, CD_SF2_CHAR, CD_SF3_MIX, CD_SF3_RATE,
     CD_SF3_CHAR, CD_FX_RETURN,
     CU_PROJECT, CD_FILL, CD_TEMPO,
+#if TESSERA_MIDI_ONLY
+    CD_JF_RUN, CD_WS_CURVE, CD_WS_RAMP, CD_WS_FMI, CD_WS_FME, CD_WS_LPGT, CD_WS_LPGS,
+#endif
     CU_PMODS, CD_M1_AMT, CD_M1_AMT + 1, CD_M1_AMT + 2, CD_M1_AMT + 3, CD_M1_AMT + 4, CD_M1_AMT + 5, CD_M1_AMT + 6,
     CD_M1_AMT + 7, CD_M1_AMT + 8, CD_M1_AMT + 9, CD_M1_AMT + 10, CD_M1_AMT + 11, CD_M1_AMT + 12, CD_M1_AMT + 13,
     CD_M1_AMT + 14, CD_M16_AMT, CD_BUS_A, CD_BUS_B,
@@ -156,12 +172,28 @@ static uint32_t cu_src_of(const cord_t *c)
 #if TESS_LFO_SLOPE
                                      c->src == CS_LFOQ ? CU_SPT0 : c->src == CS_LFO2X ? CU_SPT0 + 1u :
 #endif
+#if TESS_HITS
+                                     c->src == CS_HITS ? CU_SPTL : c->src == CS_BUSY ? CU_SPTL + 1u :
+#endif
                                      cu_tide(c->src) - 1u)
 #if TESS_BUS_CD
                               : c->src >= CS_BUSC && c->src <= CS_BUSD ? 1u + NTRK * CU_SPT + CU_NPRJ0 + (c->src - CS_BUSC)
 #endif
+#if TESS_BREATH
+                              : c->src == CS_BREATH ? CU_NSRC - 1u   /* (BREATH: the very last) */
+#endif
+#if TESS_STAGES
+                              : c->src == CS_STAGES ? CU_NSRC - 1u - TESS_BREATH   /* (STAGES: before BREATH) */
+#endif
+#if TESS_HIT
+                              : c->src == CS_HIT ? CU_NSRC - 1u - TESS_STAGES - TESS_BREATH   /* (HIT: before STAGES) */
+#endif
+#if TESS_KICK_SRC
+                              : c->src == CS_KICK || c->src == CS_BUILD ? CU_NSRC - 1u - TESS_HIT - TESS_STAGES - TESS_BREATH - (uint32_t)(CS_BUILD - c->src)   /* (KICK,
+                                                          * BUILD: the list's last, after a gap in Tessera MIDI) */
+#endif
 #if TESS_MIDI_FX
-                              : c->src >= CU_XF0 && c->src <= CS_XFADE ? 1u + NTRK * CU_SPT + CU_NPRJ1 + (c->src - CU_XF0)
+                              : c->src >= CU_XF0 && c->src <= CU_XF1 ? 1u + NTRK * CU_SPT + CU_NPRJ1 + (c->src - CU_XF0)
 #endif
                               : 1u + NTRK * CU_SPT + c->src - CS_ENERGY;
 }
@@ -170,6 +202,19 @@ static uint32_t cu_src_at(uint32_t v, uint8_t *tr)     /* entry v of KNOB 1's li
     *tr = 0;
     if (!v) return CS_OFF;
     v--;
+#if TESS_BREATH
+    if (v == CU_NSRC - 2u) return CS_BREATH;           /* (BREATH: the very last) */
+#endif
+#if TESS_STAGES
+    if (v == CU_NSRC - 2u - TESS_BREATH) return CS_STAGES;   /* (STAGES: before BREATH) */
+#endif
+#if TESS_HIT
+    if (v == CU_NSRC - 2u - TESS_STAGES - TESS_BREATH) return CS_HIT;   /* (HIT: before STAGES) */
+#endif
+#if TESS_KICK_SRC
+    if (v >= CU_NSRC - 3u - TESS_HIT - TESS_STAGES - TESS_BREATH)
+        return CS_BUILD - (CU_NSRC - 2u - TESS_HIT - TESS_STAGES - TESS_BREATH - v);   /* (KICK, BUILD) */
+#endif
 #if TESS_MIDI_FX
     if (v >= NTRK * CU_SPT + CU_NPRJ1) return CU_XF0 + v - NTRK * CU_SPT - CU_NPRJ1;
 #endif
@@ -180,6 +225,9 @@ static uint32_t cu_src_at(uint32_t v, uint8_t *tr)     /* entry v of KNOB 1's li
     *tr = (uint8_t)((v / CU_SPT + song.sel) % NTRK);  /* (the tracks from the selected one on, as KNOB 3's) */
 #if TESS_MPE
     if (v % CU_SPT == CS_ENERGY + 1u) return CS_SLIDE;
+#endif
+#if TESS_HITS
+    if (v % CU_SPT >= CU_SPTL) return v % CU_SPT == CU_SPTL ? CS_HITS : CS_BUSY;
 #endif
 #if TESS_LFO_SLOPE
     if (v % CU_SPT >= CU_SPT0) return v % CU_SPT == CU_SPT0 ? CS_LFOQ : CS_LFO2X;
@@ -209,7 +257,7 @@ static const char *cu_src_name(const cord_t *c)
     if (!c->src) return "--";
     str_cpy(b, cord_src_name(c->src), sizeof b - 1u);
     if (cord_fold_on(c)) str_cpy(b + str_len(b), "+", 2);
-    else if (cord_gate(c)) str_cpy(b + str_len(b), LOOK(">", "^"), 2);   /* (Mono: its arrow is a ">") */
+    else if (cord_gate(c)) str_cpy(b + str_len(b), "^", 2);   /* (Mono: its arrow is a ">") */
     else if (c->uni == CU_HOLD) str_cpy(b + str_len(b), "=", 2);
     return b;
 }
@@ -254,6 +302,30 @@ static void cu_cc_text(char *b, uint32_t i)
     str_cpy(b, T[cord_cct[i] % CCT_N], 8);
     if (cord_cct[i] < CCT_BEND) fmt_int(b + str_len(b), (int32_t)cord_cc_n14(i));
 }
+/* the device template on CC mod i's track (FX > PROGRAM's DEVICE, tpl.c): 0 none */
+static const tpl_t *cu_tpl(uint32_t i)
+{
+    int32_t v = tpl_track(cord_get(i)->dst_trk % NTRK);
+    return v > 0 ? tpl_params((uint32_t)v - 1u) : 0;
+}
+/* the control of template t that CC mod i sends (its TYPE and number the same): its index, -1 none */
+static int32_t cu_tpl_at(const tpl_t *t, uint32_t i)
+{
+    uint32_t k;
+    for (k = 0; t && cord_cct[i] < CCT_BEND && k < t->n; k++)
+        if (TPL_TYPE(t->p[k].msg) == cord_cct[i] && TPL_NUM(t->p[k].msg) == cord_cc_n14(i)) return (int32_t)k;
+    return -1;
+}
+/* that control's name into b (TPL_PNAME + 1 bytes): 1 there ("CUTOFF" in place of "CC 74") */
+static int cu_tpl_name(char *b, uint32_t i)
+{
+    const tpl_t *t = cu_tpl(i);
+    int32_t k = cu_tpl_at(t, i);
+    if (k < 0) return 0;
+    memcpy(b, t->p[k].name, TPL_PNAME);
+    b[TPL_PNAME] = 0;
+    return 1;
+}
 #endif
 /* a destination's name: E1..E8 by the destination track's engine (as MOD names them); an effect's RTE, CHR by the
  * effect (cu_fx_name) */
@@ -264,7 +336,8 @@ static const char *cu_dst_name(const cord_t *c)
     if (c->dst == CD_CC && c >= cord_get(0) && c < cord_get(0) + CORD_LIVE) {   /* CC OUT: "CC 74", its number */
         static char b[TESSERA_MIDI_ONLY ? 12 : 8];
 #if TESSERA_MIDI_ONLY
-        cu_cc_text(b, (uint32_t)(c - cord_get(0)));     /* ("CC14 1", "NRPN 300", "BEND", "PRESS") */
+        if (!cu_tpl_name(b, (uint32_t)(c - cord_get(0))))   /* (a device template's control: its name) */
+            cu_cc_text(b, (uint32_t)(c - cord_get(0)));     /* ("CC14 1", "NRPN 300", "BEND", "PRESS") */
 #else
         str_cpy(b, "CC ", sizeof b);
         fmt_int(b + 3, (int32_t)cord_cc_num((uint32_t)(c - cord_get(0))));
@@ -308,7 +381,14 @@ static const char *cu_dst_mono(const cord_t *c)
 {
     static char b[8];
     if (c->dst == CD_CC) {                              /* (CC OUT: "CC74", three digits "C119") */
-        const char *n = cu_dst_name(c) + 3;
+        const char *n;
+#if TESSERA_MIDI_ONLY
+        if (c >= cord_get(0) && c < cord_get(0) + CORD_LIVE && cu_tpl_name(b, (uint32_t)(c - cord_get(0)))) {
+            b[4] = 0;                                   /* (a device template's control: its name's first four) */
+            return b;
+        }
+#endif
+        n = cu_dst_name(c) + 3;
         b[0] = 'C'; b[1] = 'C';
         str_cpy(b + (str_len(n) > 2u ? 1 : 2), n, 4);
         return b;
@@ -339,7 +419,7 @@ static void cu_pct_text(char *b, int32_t v)
 static void cu_chip(int32_t x, int32_t y, int32_t w, uint32_t tr, const char *s, int on, int has_trk, uint16_t bg)
 {
     uint16_t fill = on ? ux_mix(bg, T_THEME, 30) : ux_mix(bg, T_LINE, 50);
-    char num[2] = {(char)('1' + (tr & 3u)), 0};
+    char num[2] = {(char)('1' + (tr & (NTRK - 1u))), 0};
     cv_rrect(x, y, w, 18, 5, fill, bg);
     if (has_trk) {
         cv_rrect(x + 3, y + 3, 12, 12, 3, on ? T_TRK(tr) : T_DIM, fill);
@@ -374,7 +454,7 @@ static uint32_t cu_slot(uint32_t k)
 static uint8_t cu_state(uint32_t i, const cord_t *c, int32_t *s, uint8_t *bk)
 {
     int on = cord_live(c) || cord_src_only(c);           /* (no destination yet: its source, cord.c) */
-    int32_t v = *s = cord_live(c) ? cord_share(c) : on ? cord_val(c, 32767) : 0;
+    int32_t v = *s = on ? cord_share(c) : 0;            /* (no destination: the source by its AMOUNT, as with one) */
     uint8_t lv = (uint8_t)(on ? 1 + clamp((v < 0 ? -v : v) * 7 / 32768, 0, 7) : 0);
     *bk = (uint8_t)(clamp(v, -32768, 32768) * 103 / 32768 + 104);   /* (the mark's x, 1 .. 207) */
     return (uint8_t)(lv | (i == cord_ui_sel) << 4 | (ux.pal & 7u) << 5);
@@ -420,7 +500,7 @@ static void cu_rows(void)
             int32_t y = (CU_Y + (int32_t)k * CU_H) / 2;
             char nb[4];
             uz_add(UZ_G_LIST, UZ_PICK, 12, y, 34, 10, EN_K1, EN_K2, (int32_t)i, "SOURCE", cu_src_name(c));
-            uz_add(UZ_G_LIST, UZ_PICK, 53, y, 42, 10, EN_K1 + 2, EN_K2, (int32_t)i, "DEST", cu_dst_mono(c));
+            uz_add(UZ_G_LIST, UZ_PICK, 53, y, 35, 10, EN_K1 + 2, EN_K2, (int32_t)i, "DEST", cu_dst_mono(c));   /* (to x 88: clear of the amount, "+24%" from 92) */
             fmt_int(nb, (int32_t)(i + 1u));
             uz_add(UZ_G_LIST, UZ_ROW, 1, y, 118, CU_H / 2 - 1, EN_K2, EN_K4, (int32_t)i, nb, "MOD");
         }
@@ -429,7 +509,6 @@ static void cu_rows(void)
         uint16_t bg = sel ? T_LIFT : T_BG;
         int32_t a = cu_pct(c);
         char b[16];
-#if MELODEE_LOOK
         mo_cu_row(i + 1u, c, sel, on);
         {                                               /* its move and light in the row, sent with it once: not the
                                                          * row blank under them, then they (all four flickered as
@@ -448,7 +527,6 @@ static void cu_rows(void)
         cv_blit(0, (uint32_t)(CU_Y + (int32_t)k * CU_H));
         cu_rows_sent = 1;
         continue;
-#endif
         cv_begin(240, CU_H, T_BG);
         if (sel) {
             cv_rrect(4, 1, 232, CU_H - 4, 7, T_THEME, T_BG);
@@ -470,28 +548,11 @@ static void cu_rows(void)
 /* a row's activity light under its number (tessera-notes/docs/design/phase2/cords.png): how far the cord moves its destination
  * now (cord.c cord_share: the source by the amount, and the offset), in 8 steps of the theme's colour; and its move,
  * the bar from the middle (its AMOUNT, or OFFSET; a +- mod's both ways), with a mark where it moves the destination
- * now. Each its own small
- * canvas, sent when it changes */
+ * now. Each its own small canvas, sent when it changes */
 static void cu_bar(uint32_t k, const cord_t *c, int sel, int32_t s)
 {
-    uint16_t bg = sel ? T_LIFT : T_BG;
-    int on = cord_live(c);
-    int32_t a = cu_now(c), m = 104, x = 2 + (a + 100) * 206 / 200, lx = m + clamp(s, -32768, 32768) * 103 / 32768;
-    int32_t d = x < m ? m - x : x - m;
-#if MELODEE_LOOK
     cv_begin(CU_BAR_W, 9, T_BG);                        /* (Mono: MO_BG) */
     mo_cu_bar(c, s, 0);
-    cv_blit(CU_BAR_X, (uint32_t)(CU_Y + (int32_t)k * CU_H + CU_BAR_Y));
-    return;
-#endif
-    cv_begin(CU_BAR_W, 9, bg);
-    cv_rect(2, 3, 206, 3, T_LINE);
-    if (a)                                              /* (+-: both ways, as mo_cu_bar) */
-        cv_rect(cord_bip(c) ? m - d : x < m ? x : m, 3, cord_bip(c) ? 2 * d : d, 3,
-                on ? (sel ? T_THEME : ux_mix(bg, T_THEME, 60)) : T_DIM);
-    cv_rect(m, 1, 1, 7, T_MID);
-    if (on && c->src)                                   /* (a fixed OFFSET: no mark, the bar says it) */
-        cv_rect(lx - 1, 0, 3, 9, T_TEXT);
     cv_blit(CU_BAR_X, (uint32_t)(CU_Y + (int32_t)k * CU_H + CU_BAR_Y));
 }
 static void cu_leds(void)
@@ -510,7 +571,6 @@ static void cu_leds(void)
         if (i >= CORD_LIVE) continue;
         int32_t s;
         uint8_t bk, key = cu_state(i, c, &s, &bk), lv = key & 15u;
-        uint16_t bg = i == cord_ui_sel ? T_LIFT : T_BG;
         if (ui.force || bk != cu_bar_was[k] || cu_now(c) != cu_mv_was[k]) {
             cu_bar_was[k] = bk;
             cu_mv_was[k] = (int8_t)cu_now(c);
@@ -519,14 +579,8 @@ static void cu_leds(void)
         if (!ui.force && key == was[k])
             continue;
         was[k] = key;
-#if MELODEE_LOOK
         cv_begin(8, 8, T_BG);
         mo_cu_led(lv, 0);
-#else
-        cv_begin(8, 8, bg);
-        if (lv)
-            cv_disc(4, 4, 6, lv > 1 ? ux_mix(T_DIM, T_THEME, (lv - 1) * 100 / 7) : T_DIM, 0);   /* (T_DIM: on either row) */
-#endif
         cv_blit(CU_LED_X, (uint32_t)(CU_Y + (int32_t)k * CU_H + CU_LED_Y));
     }
 }
@@ -563,9 +617,8 @@ static void cu_scope_draw(int held)                     /* held: OCT- held, noth
     cu_learn_tick(held);
 #endif
     mscope_take(cord_ui_sel);
-    cu_scope = (uint8_t)(MELODEE_LOOK && held);
+    cu_scope = (uint8_t)(held != 0);
     cu_thr_t -= (uint8_t)(cu_thr_t != 0u);
-#if MELODEE_LOOK
     key = mscope.col | (uint32_t)mscope.bars << 8 | (uint32_t)cord_ui_sel << 16 | (ux.pal & 7u) << 21 |
           (uint32_t)mscope.full << 24 | (uint32_t)cu_scope << 25 | (ux.gen & 15u) << 26;
     if (cord_gate(c))                                   /* (its threshold, shut or open, across or the wedges) */
@@ -580,9 +633,6 @@ static void cu_scope_draw(int held)                     /* held: OCT- held, noth
     cv_begin(240, 124, T_BG);                           /* (the canvas's most, gfx.c CV_MAX: 124 of the rows' 144, */
     mo_scope(2, 58, cu_src_trk(c->src) ? (int32_t)c->src_trk : -1, cu_thr_t != 0u);   /* up to the picked row) */
     cv_blit(0, (uint32_t)(CU_Y + CU_H));
-#else
-    (void)was, (void)key, (void)c;
-#endif
 }
 
 /* the chips under the rows (ui_draw.c draw_columns): KNOB 1 the source, 2 the cord, 3 the destination, 4 the move */
@@ -602,13 +652,13 @@ static void cu_columns(void)
     fmt_int(val, (int32_t)cord_ui_sel + 1);
     draw_column(1, "MOD", val, CORD_LIVE > 16u ? "/32" : "/16", VAL(1u), (int32_t)cord_ui_sel * 1000 / (CORD_LIVE - 1u), ICON_NONE);
     if (c->dst && cu_global(c->dst))
-        str_cpy(val, LOOK(cu_dst_name(c), cu_dst_mono(c)), sizeof val);
+        str_cpy(val, (cu_dst_mono(c)), sizeof val);
     else if (c->dst) {
         val[0] = 'T'; val[1] = (char)('1' + c->dst_trk); val[2] = ' ';
         str_cpy(val + 3, cu_dst_name(c), sizeof val - 3);
-        if (cu_fx_name(c, 1) && LOOK(0, col_style != CS_CAPTURE))
+        if (cu_fx_name(c, 1) && (col_style != CS_CAPTURE))
             str_cpy(val, cu_fx_name(c, 1), sizeof val);  /* (Mono's chip: the effect's knob and slot, as the row: CUT1) */
-        else if (cu_eng_dst(c) && *cu_eng_dst(c) && LOOK(0, col_style != CS_CAPTURE))
+        else if (cu_eng_dst(c) && *cu_eng_dst(c) && (col_style != CS_CAPTURE))
             str_cpy(val + 3, cu_eng_dst(c), sizeof val - 3);   /* (Mono's chip: the engine's knob, as the row: T3ML) */
         else if (cu_eng_dst(c)) {                       /* (CUTOFF, SHAPE: and what it moves, said) */
             str_cpy(val + str_len(val), " ", 2);
@@ -647,8 +697,21 @@ static const char *cu_pick_name(uint32_t col, int32_t i, int32_t *tr)
     c = *cord_get(cord_ui_sel);                         /* (its source and destination: the list's order) */
     cu_dst_set(&c, (uint32_t)i);
     *tr = cu_global(c.dst) ? -1 : c.dst_trk;
+#if TESSERA_MIDI_ONLY
+    if (c.dst == CD_CC && i == (int32_t)cu_dst_of(cord_get(cord_ui_sel)))
+        return cu_dst_name(cord_get(cord_ui_sel));      /* (the mod's own CC: its number, "CC 3", or the template's
+                                                         * name; cu_dst_name names only a mod in the table) */
+#endif
     return cu_dst_name(&c);
 }
+#if TESSERA_MIDI_ONLY
+/* the picked mod's CC map (TYPE, number, channel) for the picker's signature: OCT- held + KNOB 3 turns the number with
+ * the list open, which redraws as it turns (ui_popup.c pick_draw) */
+static uint32_t cu_pick_sig(void)
+{
+    return cord_cc_n14(cord_ui_sel) * 17u + cord_cct[cord_ui_sel] * 5u + cord_cch[cord_ui_sel] * 257u;
+}
+#endif
 
 /* KNOB 3's list's title: the group of entry i, "T3 FEEL" (the project's: "SEND FX"); "" for -- */
 static void cu_pick_title(char *b, int32_t i)
@@ -670,7 +733,7 @@ static void cu_pick_label(char *b, uint32_t col, int32_t i, int32_t *tr)
     const char *s = cu_pick_name(col, i, tr);
     b[0] = 0;
     if (*tr >= 0)
-        b[0] = 'T', b[1] = (char)('1' + (*tr & 3)), b[2] = ' ', b[3] = 0;
+        b[0] = 'T', b[1] = (char)('1' + (*tr & (NTRK - 1))), b[2] = ' ', b[3] = 0;
     str_cpy(b + str_len(b), s, 20u - str_len(b));
 }
 
@@ -741,6 +804,23 @@ static int cu_cc_knob(int32_t steps)
     if (c->dst != CD_CC) return 0;
 #if TESSERA_MIDI_ONLY
     if (cord_cct[cord_ui_sel] >= CCT_BEND) return 1;    /* (BEND, PRESS: no number) */
+    {
+        const tpl_t *t = cu_tpl(cord_ui_sel);
+        if (t && t->n) {                                /* (a device template on the track: its controls, a detent each,
+                                                         * TYPE and number together) */
+            char m[20];
+            int32_t k = cu_tpl_at(t, cord_ui_sel), n = (int32_t)t->n;
+            k = k < 0 ? (steps > 0 ? 0 : n - 1) : clamp(k + (steps > 0 ? 1 : -1), 0, n - 1);
+            cord_cc_type(cord_ui_sel, TPL_TYPE(t->p[k].msg));
+            cord_cc_set14(cord_ui_sel, TPL_NUM(t->p[k].msg));
+            memcpy(m, t->p[k].name, TPL_PNAME);
+            m[TPL_PNAME] = 0;
+            str_cpy(m + str_len(m), " ", 2);
+            cu_cc_text(m + str_len(m), cord_ui_sel);   /* ("CUTOFF CC 74") */
+            ui_message(m);
+            return 1;
+        }
+    }
     cord_cc_set14(cord_ui_sel, (uint32_t)clamp((int32_t)cord_cc_n14(cord_ui_sel) +
                                                accel(EN_K1 + 2u, steps, (int32_t)cord_cc_hi(cord_ui_sel) + 1), 0,
                                                (int32_t)cord_cc_hi(cord_ui_sel)));

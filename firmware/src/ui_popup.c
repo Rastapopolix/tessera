@@ -80,6 +80,26 @@ static const sheet_row_t SHEET_SOUND[] = {
     {"Init sound", 0, 0, 0, CF_INIT_SOUND}, {"Save as user\x85", 0, 0, ps_save, 0}, {"Favourite", ps_fav_v, 0, ps_fav, 0},
     {"Undo last load", 0, 0, ps_undo, 0}, {"Page map", 0, 0, smap_open, 0}};   /* (the map: an EDIT page's only,
                                                          * page_sheet_open; EDIT itself turns the pages, Theo 2026-11-26) */
+#if TESS_KIT_FROM
+/* a DRUM track's: KIT FROM, another DRUM track's kit for its hits (voice.c kit_track) */
+static void kf_v(char *b)
+{
+    int32_t k = pid_get(PID_TESS(TX_KIT_FROM), song.sel);
+    if (!k) { str_cpy(b, "Own", 8); return; }
+    b[0] = 'T', b[1] = (char)('0' + k), b[2] = 0;
+    if (!drum_track(&trk[(uint32_t)(k - 1) % NTRK])) str_cpy(b + 2, " (own)", 8);   /* (not a DRUM track: its own kit) */
+}
+static void kf_t(int32_t s)
+{
+    int32_t k = pid_get(PID_TESS(TX_KIT_FROM), song.sel), n = TESSERA_TRACKS + 1;
+    k = (k + (s > 0 ? 1 : n - 1)) % n;
+    if (k == (int32_t)song.sel + 1) k = (k + (s > 0 ? 1 : n - 1)) % n;   /* (never itself) */
+    pid_set(PID_TESS(TX_KIT_FROM), song.sel, k);
+}
+static const sheet_row_t SHEET_SOUND_KF[] = {
+    {"Init sound", 0, 0, 0, CF_INIT_SOUND}, {"Save as user\x85", 0, 0, ps_save, 0}, {"Favourite", ps_fav_v, 0, ps_fav, 0},
+    {"Undo last load", 0, 0, ps_undo, 0}, {"Kit from", kf_v, kf_t, 0, 0}, {"Page map", 0, 0, smap_open, 0}};
+#endif
 #if TESSERA_MIDI_ONLY
 /* Tessera MIDI: no sounds, no presets to save or mark: the track's settings (ENV, LFO, VOICE ..) back to their
  * defaults, and the undo */
@@ -137,6 +157,84 @@ static void ps_jam(void)
 static const sheet_row_t SHEET_SONG[] = {
     {"Insert section", 0, 0, ps_insert, 0}, {"Duplicate section", 0, 0, ps_dup, 0}, {"Delete section", 0, 0, 0, CF_DEL_ROW},
     {"Take jam", ps_jam_v, 0, ps_jam, 0}, {"Clear song", 0, 0, 0, CF_CLEAR_SONG}};
+
+#if TESS_DUB
+/* CHAIN (Tessera MIDI, Cosmati): a dub FORM onto the project (entries.c dub_form_apply: the CHAIN's FORM, PHRASE, REPEATs and
+ * WANDER, ENTRIES' AMOUNT, DWELL, STYLE and the grid by each track's ROLE). KNOB 2 the FORM, OCT+ writes it; every
+ * setting stays editable after (Cosmati: the grid's head menu) */
+static uint8_t ch_dub;
+static void ch_dub_v(char *b) { str_cpy(b, dub_form_name(ch_dub % dub_form_count()), 12); }
+static void ch_dub_t(int32_t s)
+{
+    uint32_t n = dub_form_count();
+    ch_dub = (uint8_t)((ch_dub + n + (s > 0 ? 1u : n - 1u)) % n);
+}
+static void ch_dub_go(void)
+{
+#if TESS_GENRE
+    if (dub_form_apply(ch_dub % dub_form_count())) ui_message("FORM SET");
+#else
+    if (dub_form_apply(ch_dub % dub_form_count())) ui_message("DUB FORM SET");
+#endif
+    ui.force = 1;
+}
+#if TESS_GENRE
+/* the FORM picked's feel (entries.c dub_feel_apply: TEMPO, GROOVE, SWING, ATLAS's BANK, MOVES' STYLE, the BUILD), and
+ * the BUILD's own rows (INTO, BARS, ROLL, CUT; OCT+ steps them) */
+static void ch_feel_v(char *b)
+{
+    fmt_int(b, (int32_t)dub_feel_bpm(ch_dub % dub_form_count()));
+    str_cpy(b + str_len(b), " BPM", 5);
+}
+static void ch_feel_go(void)
+{
+    if (dub_feel_apply(ch_dub % dub_form_count())) ui_message("FEEL SET");
+    ui.force = 1;
+}
+static void ch_bd_turn(uint8_t *f, uint32_t n, int32_t s)
+{
+    *f = (uint8_t)((*f + n + (s > 0 ? 1u : n - 1u)) % n);
+    ui.force = 1;
+}
+static void ch_into_v(char *b) { static const char *const N[] = {"OFF", "A", "B", "C", "NEW"}; str_cpy(b, N[tessera.bd_into % 5u], 4); }
+static void ch_into_t(int32_t s) { ch_bd_turn(&tessera.bd_into, TESS_BD_INTOS + 1u, s); }
+static void ch_bars_v(char *b)
+{
+    fmt_int(b, 1 << (tessera.bd_bars % TESS_BD_NBARS));
+    str_cpy(b + str_len(b), " BAR", 5);
+}
+static void ch_bars_t(int32_t s) { ch_bd_turn(&tessera.bd_bars, TESS_BD_NBARS, s); }
+static void ch_roll_v(char *b)
+{
+    if (!tessera.bd_roll) str_cpy(b, "OFF", 4);
+    else b[0] = 'T', b[1] = (char)('0' + tessera.bd_roll % 10u), b[2] = 0;
+}
+static void ch_roll_t(int32_t s) { ch_bd_turn(&tessera.bd_roll, TESSERA_TRACKS + 1u, s); }
+static void ch_cut_v(char *b) { static const char *const N[] = {"OFF", "KICK", "BASS", "BOTH"}; str_cpy(b, N[tessera.bd_cut % 4u], 5); }
+static void ch_cut_t(int32_t s) { ch_bd_turn(&tessera.bd_cut, TESS_BD_CUTS, s); }
+static const sheet_row_t SHEET_CHAIN[] = {{"Form", ch_dub_v, ch_dub_t, ch_dub_go, SR_RED}, {"Its feel", ch_feel_v, 0, ch_feel_go, SR_RED},
+                                          {"Build into", ch_into_v, ch_into_t, 0, 0}, {"Build bars", ch_bars_v, ch_bars_t, 0, 0},
+                                          {"Build roll", ch_roll_v, ch_roll_t, 0, 0}, {"Build cut", ch_cut_v, ch_cut_t, 0, 0}};
+#else
+static const sheet_row_t SHEET_CHAIN[] = {{"Dub form", ch_dub_v, ch_dub_t, ch_dub_go, SR_RED}};
+#endif
+#endif
+#if TESS_LFORM
+/* PIECE (Tessera MIDI, Cosmati, the Daisy): roll the form (planner.c tessera_form_roll: CHAIN, ENTRIES, PIECE, ENERGY from a seed, the
+ * tracks left alone), or put back what was there before the last roll */
+static void pf_roll(void)
+{
+    tessera_form_roll(fm1_ms ^ (uint32_t)tessera.seed[0] << 16);
+    ui_message("FORM ROLLED");
+    ui.force = 1;
+}
+static void pf_undo(void)
+{
+    ui_message(tessera_form_unroll() ? "ROLL UNDONE" : "NOTHING TO UNDO");
+    ui.force = 1;
+}
+static const sheet_row_t SHEET_PIECE[] = {{"Roll the form", 0, 0, pf_roll, 0}, {"Undo roll", 0, 0, pf_undo, 0}};
+#endif
 
 #if TESS_CH_CARDS
 /* CHORDS: the cursor's chord (on "+": the last) copied after itself, or taken out */
@@ -236,11 +334,33 @@ static void nt_swing(int32_t s)
     {"Direction", nt_dir_v, nt_dir, 0, 0}, \
     {"Accum limit", nt_acclim_v, nt_acclim, 0, 0}, {"Accum mode", nt_accmode_v, nt_accmode, 0, 0}, \
     {"Swing", nt_swing_v, nt_swing, 0, 0}, {"Clear pattern", 0, 0, 0, CF_CLEAR_SEQ}, {"Clear motion", 0, 0, 0, CF_CLEAR_MOTION}
+#if TESSERA_MIDI_ONLY                                   /* (DICE: KNOB 2 its density / octaves, OCT+ rolls) */
+#define SHEET_DICE {"Dice", seqt_dens_v, seqt_dens_turn, seqt_dice, 0},
+#define SHEET_DICE_OCT {"Dice range", seqt_oct_v, seqt_oct_turn, seqt_dice, 0},
+#else
+#define SHEET_DICE
+#define SHEET_DICE_OCT
+#endif
 static const sheet_row_t SHEET_PATTERN[] = {{"Quantize",nt_quantize_v,nt_quantize_grid,nt_quantize,0},
-    {"Snap to scale", 0, 0, seqt_snap, 0}, SHEET_PATTERN_ROWS};
-static const sheet_row_t SHEET_PATTERN_KIT[] = {{"Quantize",nt_quantize_v,nt_quantize_grid,nt_quantize,0}, SHEET_PATTERN_ROWS};
-/* PATTERNS' (OCT+): the selected track's pattern; Copy to: its place picked on the grid (ui_patterns.c) */
-static const sheet_row_t SHEET_PATTERNS[] = {{"Copy to\x85", 0, 0, ptc_start, 0}, {"Delete pattern", 0, 0, 0, CF_DEL_PAT}};
+    {"Snap to scale", 0, 0, seqt_snap, 0}, SHEET_DICE SHEET_DICE_OCT SHEET_PATTERN_ROWS};
+static const sheet_row_t SHEET_PATTERN_KIT[] = {{"Quantize",nt_quantize_v,nt_quantize_grid,nt_quantize,0}, SHEET_DICE
+    SHEET_PATTERN_ROWS};
+/* PATTERNS' (OCT+): the selected track's pattern; Copy to: its place picked on the grid (ui_patterns.c). Tessera MIDI:
+ * Change on, when a pattern picked while playing starts (seq.c settings_pat_q, the device's: KNOB 2 / OCT+ turn it) */
+#if TESSERA_MIDI_ONLY
+static void pq_v(char *b) { static const char *const N[PQ_N] = {"Loop", "Bar", "Phrase"}; str_cpy(b, N[settings_pat_q % PQ_N], 8); }
+static void pq_t(int32_t s)
+{
+    uint32_t v = settings_pat_q % PQ_N;
+    settings_pat_q = (uint8_t)(s > 0 ? (v + 1u < PQ_N ? v + 1u : v) : s < 0 ? (v ? v - 1u : 0u) : (v + 1u) % PQ_N);
+    settings_save();
+}
+static void pq_step(void) { pq_t(0); }
+#define SHEET_PATQ , {"Change on", pq_v, pq_t, pq_step, 0}
+#else
+#define SHEET_PATQ
+#endif
+static const sheet_row_t SHEET_PATTERNS[] = {{"Copy to\x85", 0, 0, ptc_start, 0}, {"Delete pattern", 0, 0, 0, CF_DEL_PAT} SHEET_PATQ};
 
 /* MUTES (core.h settings_mute_q, saved with the settings): its names and a step (s > 0 on, < 0 back, stopping at the
  * ends; 0 round, MENU's OCT+). MENU > MUTES and MIXER's sheet turn this one setting */
@@ -285,7 +405,8 @@ static const sheet_row_t SHEET_MODS[] = {{"Clear mod", 0, 0, cu_clear, SR_RED}, 
 /* a page's settings past its eight knobs (the key grammar's rule 3, M3) as a sheet's rows: row k is setting sr.pid[k] of
  * track sr.tr[k], its value as its card says it (params.c param_format), KNOB 2 a step a detent (a percent: as turned),
  * OCT+ a step on (ON / OFF: round) */
-#define SR_N 12u                                        /* (MIDI OUT's: SOUND, DRUM MAP, SECTION PC of four tracks) */
+#define SR_N (12u + 4u * TESS_BREATH)                   /* (MIDI OUT's: SOUND, DRUM MAP, SECTION PC of four tracks; +4,
+                                                         * a generator's GEN with Make room, Fill gaps, Keep out) */
 static struct {
     uint16_t pid[SR_N];
     uint8_t tr[SR_N], n;
@@ -309,14 +430,176 @@ static void sr_tracks(const char *lb, uint32_t x)        /* "Sound T1" .. "Sound
         sr.lb[sr.n - 1u][str_len(lb) - 1u] = (char)('1' + k);
     }
 }
+#if TESS_GENRE
+/* the genre tools' sheet rows that are no parameter (no ids left): GROOVE's AMOUNT (TEMPO), HAT ROLLS (an ATLAS track's
+ * GEN), the MIDI ECHO's CC, its value, its change a repeat and LOUD (ECHO); saved in TSP_GENRE2 */
+enum { SR_GAMT = 0xFF00u, SR_HROLL, SR_ECC, SR_EOPEN, SR_ESTEP, SR_ELOUD, SR_GWAGE, SR_BED, SR_BAMT, SR_BSTY, SR_REFR, SR_EREL, SR_RROOM, SR_RGAPS, SR_RAVOID };   /* (SR_GWAGE: GROW's AGE, in its
+                                                         * record's bytes: tessera.c tess_put_cells) */
+#if TESS_GENRE2
+static const char *const SR_HR_N[TESS_HR_LEVELS] = {"OFF", "SOME", "MORE", "LOTS"};
+#endif
+#if TESS_BREATH
+#define SR_RL(k) (sr.pid[k] == SR_RROOM ? tessera.rl_room : sr.pid[k] == SR_RGAPS ? tessera.rl_gaps : tessera.rl_avoid)
+#endif
+static int sr_x_v(char *b, uint32_t k)                  /* 1: row k is one of them, b its value */
+{
+    uint32_t tr = sr.tr[k] % TESSERA_TRACKS;
+#if TESS_GENRE2
+    int32_t v;
+#endif
+    switch (sr.pid[k]) {
+#if TESS_GENRE2
+    case SR_GAMT: v = tessera.grv_amt; break;
+    case SR_HROLL: str_cpy(b, SR_HR_N[tessera.hat_roll[tr] % TESS_HR_LEVELS], 12); return 1;
+    case SR_ECC:
+        if (!tessera.ecc[tr]) { str_cpy(b, "OFF", 12); return 1; }
+        str_cpy(b, "CC ", 12);
+        fmt_int(b + 3, tessera.ecc[tr]);
+        return 1;
+    case SR_EOPEN: v = tessera.ecc_open[tr]; break;
+    case SR_ESTEP: v = tessera.ecc_step[tr]; break;
+    case SR_ELOUD: str_cpy(b, tessera.e_loud[tr] ? "LOUD" : "ALL", 12); return 1;
+#endif
+#if TESS_BREATH && TESSERA_MIDI_ONLY
+    case SR_BED:                                        /* (MODS > BREATH's MAKE BED: tpl.c bed_put) */
+        if (!bed_tr) { str_cpy(b, "OFF", 12); return 1; }
+        b[0] = 'T', b[1] = (char)('0' + bed_tr), b[2] = 0;
+        return 1;
+    case SR_BAMT: fmt_int(b, bed_amt); str_cpy(b + str_len(b), "%", 2); return 1;
+    case SR_BSTY: str_cpy(b, bed_dub ? "DUB" : "AMBIENT", 12); return 1;
+    case SR_REFR: {                                     /* OFF, "1 BAR", "16 BARS" (midi_out.c mo_refresh_tick) */
+        static const uint8_t BARS[TESS_RF_N] = {0, 1, 2, 4, 8, 16};
+        uint32_t r = tessera.refresh[tr] % TESS_RF_N;
+        if (!r) { str_cpy(b, "OFF", 12); return 1; }
+        fmt_int(b, BARS[r]);
+        str_cpy(b + str_len(b), r == 1u ? " BAR" : " BARS", 12 - str_len(b));
+        return 1;
+    }
+#endif
+#if TESS_ET_REL
+    case SR_EREL: {                                     /* OFF, "SWAP T3", "WITH T3" (entries.c et_rel) */
+        uint32_t r = tessera.et_rel[tr];
+        if (!r || r >= TESS_ER_N) { str_cpy(b, "OFF", 12); return 1; }
+        str_cpy(b, r <= TESSERA_TRACKS ? "SWAP T1" : "WITH T1", 12);
+        b[6] = (char)('1' + (r - 1u) % TESSERA_TRACKS);
+        return 1;
+    }
+#endif
+#if TESS_BREATH
+    case SR_RROOM: case SR_RGAPS: case SR_RAVOID: {     /* OFF, or "T3" (tessera.c tess_rel_keep, tess_keep_out) */
+        uint32_t r = SR_RL(k)[tr];
+        if (!r || r > TESSERA_TRACKS) { str_cpy(b, "OFF", 12); return 1; }
+        b[0] = 'T', b[1] = (char)('0' + r), b[2] = 0;
+        return 1;
+    }
+#endif
+#if TESS_GROW
+    case SR_GWAGE: {                                    /* OFF, or "EVERY 2": a generation more each 2 times through */
+        uint32_t a = tessera.grow[tr].age;
+        if (!a || a >= GEN_GW_AGES) { str_cpy(b, "OFF", 12); return 1; }
+        str_cpy(b, "EVERY ", 12);
+        fmt_int(b + 6, (int32_t)(1u << (a - 1u)));
+        return 1;
+    }
+#endif
+    default: return 0;
+    }
+#if TESS_GENRE2
+    if (sr.pid[k] == SR_ESTEP && v > 0) b++[0] = '+';
+    fmt_int(b, v);
+    if (sr.pid[k] == SR_GAMT) str_cpy(b + str_len(b), "%", 2);
+    return 1;
+#endif
+}
+static int sr_x_turn(uint32_t k, int32_t s)            /* 1: row k is one of them, turned */
+{
+    uint32_t tr = sr.tr[k] % TESSERA_TRACKS;
+    int32_t d = s > 0 ? 1 : -1;
+    switch (sr.pid[k]) {
+#if TESS_GENRE2
+    case SR_GAMT: tessera.grv_amt = (uint8_t)clamp((int32_t)tessera.grv_amt + s, 0, 100); return 1;
+    case SR_HROLL: tessera.hat_roll[tr] = (uint8_t)clamp((int32_t)tessera.hat_roll[tr] + d, 0, TESS_HR_LEVELS - 1); return 1;
+    case SR_ECC: tessera.ecc[tr] = (uint8_t)clamp((int32_t)tessera.ecc[tr] + d, 0, 119); return 1;   /* (not the
+                                                         * channel mode messages, 120..127) */
+    case SR_EOPEN: tessera.ecc_open[tr] = (uint8_t)clamp((int32_t)tessera.ecc_open[tr] + s, 0, 127); return 1;
+    case SR_ESTEP: tessera.ecc_step[tr] = (int8_t)clamp((int32_t)tessera.ecc_step[tr] + d, -32, 32); return 1;
+    case SR_ELOUD: tessera.e_loud[tr] ^= 1u; return 1;
+#endif
+#if TESS_BREATH && TESSERA_MIDI_ONLY
+    case SR_REFR: tessera.refresh[tr] = (uint8_t)clamp((int32_t)tessera.refresh[tr] + d, 0, TESS_RF_N - 1); return 1;
+    case SR_BED: case SR_BAMT: case SR_BSTY: {          /* (each turn writes the bed again: its mods, as now) */
+        uint32_t was = bed_tr, n;
+        char m[24];
+        if (sr.pid[k] == SR_BED) bed_tr = (uint8_t)clamp((int32_t)bed_tr + d, 0, TESSERA_TRACKS);
+        else if (sr.pid[k] == SR_BAMT) bed_amt = (uint8_t)clamp((int32_t)bed_amt + s, 0, 100);
+        else bed_dub ^= 1u;
+        n = bed_put(was);
+        if (!bed_tr) str_cpy(m, "NO BED", sizeof m);
+        else if (!n) str_cpy(m, "NO FREE MOD", sizeof m);
+        else {
+            str_cpy(m, "BED: ", sizeof m);
+            fmt_int(m + 5, (int32_t)n);
+            str_cpy(m + str_len(m), n == 1u ? " MOD" : " MODS", sizeof m - str_len(m));
+        }
+        ui_message(m);
+        return 1;
+    }
+#endif
+#if TESS_ET_REL
+    case SR_EREL: {                                     /* (a track's own number passed over) */
+        int32_t r = clamp((int32_t)tessera.et_rel[tr] + d, 0, (int32_t)TESS_ER_N - 1);
+        if (r && (uint32_t)(r - 1) % TESSERA_TRACKS == tr) r = clamp(r + d, 0, (int32_t)TESS_ER_N - 1);
+        if (r && (uint32_t)(r - 1) % TESSERA_TRACKS == tr) r -= d;   /* (at an end: back) */
+        tessera.et_rel[tr] = (uint8_t)r;
+        return 1;
+    }
+#endif
+#if TESS_BREATH
+    case SR_RROOM: case SR_RGAPS: case SR_RAVOID: {     /* (the track's own number passed over) */
+        uint8_t *a = &SR_RL(k)[tr];
+        int32_t r = clamp((int32_t)*a + d, 0, (int32_t)TESSERA_TRACKS);
+        if (r == (int32_t)tr + 1) r = clamp(r + d, 0, (int32_t)TESSERA_TRACKS);
+        if (r == (int32_t)tr + 1) r -= d;               /* (at an end: back) */
+        *a = (uint8_t)r;
+        return 1;
+    }
+#endif
+#if TESS_GROW
+    case SR_GWAGE:                                      /* (a new AGE: from GEN again, the grown generations gone) */
+        tessera.grow[tr].age = (uint8_t)clamp((int32_t)tessera.grow[tr].age + d, 0, GEN_GW_AGES - 1);
+        tessera.grow[tr].grown = 0, tessera.grow[tr].thru = 0;
+        return 1;
+#endif
+    default: return 0;
+    }
+}
+#else
+#define sr_x_v(b, k) 0
+#define sr_x_turn(k, s) 0
+#endif
 static void sr_v(char *b, uint32_t k)
 {
     const param_desc_t *d = pid_desc(sr.pid[k], sr.tr[k]);
     const char *u = "";
     uint32_t n;
     b[0] = 0;
-    if (!d) return;
+    if (sr_x_v(b, k) || !d) return;
     param_format(d, pid_get(sr.pid[k], sr.tr[k]), b, &u);
+#if CORE_TRACKS > 4                                     /* (a sheet row has room for a whole name: ATLAS BANK's HIP-HOP,
+                                                         * DOWNTEMPO, not a knob card's five letters; the FM-1 Synth's
+                                                         * flash keeps the five) */
+    if (d->fmt == F_ENUM && str_len(b) == 5u) {
+        int32_t v = clamp(pid_get(sr.pid[k], sr.tr[k]), d->min, d->max);
+        const char *w = d->names[v];
+        if (str_len(w) > 5u && str_prefix(w, b))          /* (the name cut, not one of its own: ROUTE, a TUNING) */
+            str_cpy(b, w, 12);
+    }
+#endif
+#if GEN_CS_PLANET
+    if (sr.pid[k] == PID_TESS(TX_CS_PLANET) && tessera_constel(sr.tr[k])->planet &&
+        !gen_cs_planet(tessera_constel(sr.tr[k]), ~0u))
+        str_cpy(b, "NONE", 12);                         /* (on, but this sky has none: ROLL for another) */
+#endif
     n = str_len(b);
     if (u[0] && n < 10u) {                              /* "40%", "2 st" */
         if (u[0] != '%') b[n++] = ' ';
@@ -327,7 +610,11 @@ static void sr_turn(uint32_t k, int32_t s)
 {
     const param_desc_t *d = pid_desc(sr.pid[k], sr.tr[k]);
     int32_t v;
+#if TESS_GENRE
+    if (!s || sr_x_turn(k, s) || !d) return;
+#else
     if (!d || !s) return;
+#endif
     v = pid_get(sr.pid[k], sr.tr[k]) + (d->fmt == F_PCT ? s : s > 0 ? 1 : -1);
     if (d->max - d->min == 1) v = v > d->max ? d->min : v < d->min ? d->max : v;
     pid_set(sr.pid[k], sr.tr[k], v);
@@ -348,13 +635,24 @@ static uint32_t gen_sheet_rows(void)
     uint32_t tr = song.sel, m = tr < TESSERA_TRACKS ? tessera.mode[tr] : TESS_ENG_OFF;
     sr.n = 0;
     if (m == TESS_ENG_QUAD) sr_add("Range", PID_TESS(TX_QD_RANGE), tr);
-    else if (m == TESS_ENG_CONSTEL) sr_add("Size", PID_TESS(TX_CS_SIZE), tr);
+    else if (m == TESS_ENG_CONSTEL) {
+        sr_add("Size", PID_TESS(TX_CS_SIZE), tr);
+#if GEN_CS_PLANET
+        sr_add("Planet", PID_TESS(TX_CS_PLANET), tr);
+#endif
+    }
     else if (m == TESS_ENG_GRIDS) {
         sr_add("Fourth part", PID_TESS(TX_GRD_TOMS), tr);
 #if TESS_ATLAS_BANKS
         sr_add("Bank", PID_TESS(TX_GRD_BANK), tr);    /* (the map X and Y scan: ALL or a genre's) */
 #endif
+#if TESS_GENRE2
+        sr_add("Hat rolls", SR_HROLL, tr);              /* (tessera.c tess_hat_roll) */
+#endif
     }
+#if TESS_GROW && TESS_GENRE
+    else if (m == TESS_ENG_GROW) sr_add("Age", SR_GWAGE, tr);   /* (the plant grows as it plays) */
+#endif
     else if (m == TESS_ENG_ANSWER) {                    /* (REPLY: SPACE and CHORD; BEND: TIME and BREAK in their */
         if (tessera_answer(tr)->mode == TESS_AN_BEND) { /* rows; MODE the third in both) */
             sr_add("Time", PID_TESS(TX_AN_TIME), tr);
@@ -370,6 +668,10 @@ static uint32_t gen_sheet_rows(void)
         sr_add("Voicing", PID_TRACK(P_VOIC), tr);
         if (tessera_chord(tr)->prog == GEN_CH_USER) sr_add("Length", PID_TESS(TX_CH_ULEN), tr);
         else sr_add("Breath", PID_TESS(TX_CH_BREATH), tr);
+#if TESS_CH_RHY
+        sr_add("Start", PID_TESS(TX_CH_START), tr);
+        sr_add("Rhythm", PID_TESS(TX_CH_RHY), tr);
+#endif
         sr_add("Move when", PID_TESS(TX_CH_WHEN), tr);
         sr_add("Move by", PID_TESS(TX_CH_BY), tr);
 #if TESS_CH_NOTES
@@ -390,7 +692,14 @@ static uint32_t gen_sheet_rows(void)
     if (m != TESS_ENG_OFF && m != TESS_ENG_GRIDS && m != TESS_ENG_CHORD) {   /* (any generator whose notes go through
                                                                               * tessera.c's tick: tess_fit_*) */
         if (drum_track(&trk[tr])) sr_add("Drum lane", PID_TESS(TX_GN_LANE), tr);
-        sr_add("Note range", PID_TESS(TX_GN_RANGE), tr);
+        if (m != TESS_ENG_QUAD) sr_add("Note range", PID_TESS(TX_GN_RANGE), tr);   /* (QUAD: its own Range, above) */
+    }
+#endif
+#if TESS_BREATH
+    if (m != TESS_ENG_OFF && m != TESS_ENG_GRIDS) {     /* (any generator but ATLAS: what it leaves to another track) */
+        sr_add("Make room", SR_RROOM, tr);
+        sr_add("Fill gaps", SR_RGAPS, tr);
+        if (m != TESS_ENG_CHORD) sr_add("Keep out", SR_RAVOID, tr);
     }
 #endif
     return sr.n;
@@ -439,6 +748,33 @@ static void nt_chance(int32_t s)
     if (st_free())
         step_set_chance(st, (uint32_t)clamp((int32_t)step_chance(st) + s, 0, 100));
 }
+#if TESS_OXI
+static void nt_cond_v(char *b)                          /* the step's condition: "Off", "1:4", "!FILL", "PRE" */
+{
+    static const char *const SC_NAME[SC_XCOUNT] = {"Off", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "1:8",
+                                                   "8:8", "FILL", "!FILL", "FIRST", "!FIRST", "PRE", "!PRE"};
+    str_cpy(b, SC_NAME[step_condx(st_at())], 8);
+}
+static void nt_cond(int32_t s)
+{
+    step_t *st = st_at();
+    if (!st_free())
+        return;
+    fm1_irq_off();
+    step_set_condx(st, (uint32_t)clamp((int32_t)step_condx(st) + (s > 0 ? 1 : -1), SC_OFF, SC_XCOUNT - 1));
+    fm1_irq_on();
+}
+static void nt_rnd_v(char *b) { str_cpy(b, st_at()->sub & STEP_RND ? "On" : "Off", 8); }   /* RANDOM (core.h STEP_RND) */
+static void nt_rnd(void)
+{
+    if (!st_free())
+        return;
+    fm1_irq_off();
+    st_at()->sub ^= STEP_RND;
+    fm1_irq_on();
+}
+#define SHEET_NOTE_RND {"Random note", nt_rnd_v, 0, nt_rnd, 0},
+#else
 static void nt_cond_v(char *b)                          /* the step's condition: "Off", "1:4", "!FILL" */
 {
     static const char *const SC_NAME[SC_COUNT] = {"Off", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "1:8",
@@ -454,6 +790,8 @@ static void nt_cond(int32_t s)
     step_set_cond(st, (uint32_t)clamp((int32_t)step_cond(st) + (s > 0 ? 1 : -1), SC_OFF, SC_COUNT - 1));
     fm1_irq_on();
 }
+#define SHEET_NOTE_RND
+#endif
 static void nt_ratch_v(char *b) { b[0] = 'x'; fmt_int(b + 1, (int32_t)step_ratch(st_at())); }   /* the step's RATCH */
 static void nt_ratch(int32_t s)
 {
@@ -515,7 +853,7 @@ static void nt_copy(void) { if(st_free())note_copy_arm(); }
 static const sheet_row_t SHEET_NOTE[] = {{"Length", nt_len_v, nt_len, 0, 0}, {"Velocity", nt_vel_v, nt_vel, 0, 0},
     {"Chance", nt_chance_v, nt_chance, 0, 0}, {"Condition", nt_cond_v, nt_cond, 0, 0},
     {"Ratchet", nt_ratch_v, nt_ratch, 0, 0}, {"Nudge", nt_nudge_v, nt_nudge, 0, 0},
-    {"Accumulate", nt_climb_v, nt_climb, 0, 0}, {"Slide", nt_slide_v, 0, nt_slide, 0},
+    {"Accumulate", nt_climb_v, nt_climb, 0, 0}, {"Slide", nt_slide_v, 0, nt_slide, 0}, SHEET_NOTE_RND
     {"Move note",0,0,note_move_arm,0}, {"Copy note",0,0,nt_copy,0}, {"Delete note", 0, 0, nt_delete, SR_RED}};
 static const sheet_row_t SHEET_REC_NOTE[] = {{"Length", nt_len_v, nt_len, 0, 0}, {"Velocity", nt_vel_v, nt_vel, 0, 0},
     {"Move note",0,0,note_move_arm,0}, {"Copy note",0,0,nt_copy,0}, {"Delete note", 0, 0, nt_delete, SR_RED}};
@@ -562,7 +900,8 @@ none:                                                   /* (KNOB 2 or a key plac
 }
 
 /* the page's sheet: 0 none, 1 the sound's, 2 the song's, 3 the pattern's, 4 PATTERNS', 5 MODS', 6 a generator's (GEN),
- * 7 MIDI OUT's, 8 ENTRIES', 9 PERF's (MOD DEPTH), 10 MIXER's (MUTES) */
+ * 7 MIDI OUT's, 8 ENTRIES', 9 PERF's (MOD DEPTH), 10 MIXER's (MUTES), 11 TIMING's (FLOURISH), 12 CHORDS', 13 STEPS',
+ * 14 CHAIN's (a dub FORM) */
 static uint32_t page_sheet(void)
 {
     uint32_t fam;
@@ -592,6 +931,14 @@ static uint32_t page_sheet(void)
         return 9;                                       /* (the project's MOD DEPTH) */
     if (cur_page()->graph == GR_TRK)
         return 10;                                      /* (MIXER: MUTES, the device's) */
+#if TESS_DUB
+    if (cur_page()->graph == GR_CHAIN)
+        return 14;                                      /* (CHAIN: a dub FORM, an 8-track build's) */
+#endif
+#if TESS_LFORM
+    if (cur_page()->graph == GR_PIECE)
+        return 15;                                      /* (PIECE: roll the form, an 8-track build's) */
+#endif
 #if TESS_FLOURISH
     if (cur_page()->graph == GR_TIMING && song.sel < TESSERA_TRACKS)
         return 11;                                      /* (TIMING: the track's FLOURISH, an 8-track build's) */
@@ -602,6 +949,15 @@ static uint32_t page_sheet(void)
         return 3;                                       /* (GEN: only STEP and ARP's pattern page; a generator's is PATTERN) */
     if (cur_page()->graph == GR_STEPS)
         return gen_sheet_rows() ? 6u : 0u;              /* (a generator's GEN: its layer's fourth setting, CHORD's three, ANSWER's three) */
+#if TESS_BREATH && TESSERA_MIDI_ONLY
+    if (cur_page()->graph == GR_BREATH)
+        return 18;                                      /* (BREATH: MAKE BED, tpl.c) */
+#endif
+#if TESS_GENRE2 && defined(G_GROOVE)
+    if (cur_page()->scope == SC_GLOBAL && cur_page()->id[3] == G_GROOVE)
+        return 16;                                      /* (TEMPO: GROOVE's AMOUNT; ECHO CC and LOUD have no sheet in
+                                                         * Cosmati: Tessera MIDI's ECHO page had it) */
+#endif
     fam = cur_page()->fam;
     return fam == FAM_EDIT || fam == FAM_ENV || fam == FAM_LFO || fam == FAM_FX ? 1u : 0u;
 }
@@ -616,6 +972,13 @@ static void page_sheet_open(void)
         sheet_open(nm, "settings", SHEET_TM_TRACK, NELEM(SHEET_TM_TRACK));
 #else
         sound_name(TSEL, nm);
+#if TESS_KIT_FROM
+        if (drum_track(TSEL)) {                         /* (a DRUM track's: KIT FROM before the map) */
+            sheet_open(nm[0] ? nm : "Sound", ENGINES[eng_idx(TSEL->eng_req)]->name, SHEET_SOUND_KF,
+                       NELEM(SHEET_SOUND_KF) - !sec_on());
+            break;
+        }
+#endif
         sheet_open(nm[0] ? nm : "Sound", ENGINES[eng_idx(TSEL->eng_req)]->name, SHEET_SOUND,
                    NELEM(SHEET_SOUND) - !sec_on());     /* (Page map: on an EDIT page of an engine in sections) */
 #endif
@@ -665,8 +1028,22 @@ static void page_sheet_open(void)
         break;
     case 8:
         sr.n = 0;
+#if TESSERA_MIDI_ONLY
+        sr_add("Fade CC", PID_TESS(TX_ET_FCC), 0);     /* (how a FADE reaches the gear: cord.c cord_mix_tick) */
+#endif
+#if TESSERA_TRACKS > 4
+        sr_add("Throw", PID_TESS(TX_ET_THROW), 0);     /* (a cut exit's last step to the echo: entries.c) */
+#endif
         sr_tracks("Order T1", TX_ET_ORDER);
-        sheet_open("Entries", "order", SHEET_SR, sr.n);
+#if TESS_ET_REL
+        for (uint32_t k = UI_BASE; k < UI_BASE + UI_NT; k++) {   /* (each track's RELATE, the bank's: SWAP or WITH
+                                                         * another) */
+            sr_add("Relate T1", SR_EREL, k);
+            sr.lb[sr.n - 1u][8] = (char)('1' + k);
+        }
+#endif
+        sheet_open("Entries", TESSERA_MIDI_ONLY ? "fade, throw, relate" : TESSERA_TRACKS > 4 ? "throw, relate" : "order",
+                   SHEET_SR, sr.n);
         break;
     case 9:
         sr.n = 0;
@@ -688,6 +1065,20 @@ static void page_sheet_open(void)
         sheet_open("Steps", "transposes", SHEET_CHSTEPS, NELEM(SHEET_CHSTEPS));
         break;
 #endif
+#if TESS_DUB
+    case 14:
+#if TESS_GENRE
+        sheet_open("Chain", "forms, build", SHEET_CHAIN, NELEM(SHEET_CHAIN));
+#else
+        sheet_open("Chain", "dub form", SHEET_CHAIN, NELEM(SHEET_CHAIN));
+#endif
+        break;
+#endif
+#if TESS_LFORM
+    case 15:
+        sheet_open("Piece", "the form", SHEET_PIECE, NELEM(SHEET_PIECE));
+        break;
+#endif
 #if TESS_FLOURISH
     case 11:                                            /* (WHERE, WHAT, HEAT: seq_sub.c fl_step) */
         sr.n = 0;
@@ -697,6 +1088,25 @@ static void page_sheet_open(void)
         str_cpy(nm, "T1", sizeof nm);
         nm[1] = (char)('1' + song.sel % NTRK);
         sheet_open("Flourish", nm, SHEET_SR, sr.n);
+        break;
+#endif
+#if TESS_GENRE2
+    case 16:
+        sr.n = 0;
+        sr_add("Groove amount", SR_GAMT, 0);
+        sheet_open("Tempo", "groove", SHEET_SR, sr.n);
+        break;
+#endif
+#if TESS_BREATH && TESSERA_MIDI_ONLY
+    case 18:                                            /* (BREATH: MAKE BED; Bed and Style read back from the mods) */
+        bed_read();
+        sr.n = 0;
+        sr_add("Bed", SR_BED, 0);
+        sr_add("Amount", SR_BAMT, 0);
+        sr_add("Style", SR_BSTY, 0);
+        sr_add("Refresh T1", SR_REFR, song.sel % TESSERA_TRACKS);   /* (the selected track's held notes, struck again) */
+        sr.lb[sr.n - 1u][9] = (char)('1' + song.sel % TESSERA_TRACKS);
+        sheet_open("Breath", "make bed", SHEET_SR, sr.n);
         break;
 #endif
     default:
@@ -747,12 +1157,10 @@ static void sheet_input(int32_t k1, int32_t k2, uint32_t oct)
 /* knob c turned on a page: its picker when its value is a name from a long list; another knob: the picker goes.
  * Not on a screen of its own: SCALES is the scales' list itself (Kerem: the picker covered it) */
 static int own_screen(void);                            /* ui_draw.c */
-#if MELODEE_LOOK                                        /* the Mono look's lists (ui_mono.c) */
 static void mo_sheet(void);
 static void mo_pick(int32_t col, int32_t count, int32_t cur, int32_t first, int32_t rows);
 static void mo_vlist(const char *title, const char *const *names, int32_t count, int32_t sel, int32_t now,
                      int32_t first, int32_t rows);
-#endif
 /* a list of numbers (a MIDI channel, an algorithm, an envelope step; one name such as OFF among them): its value steps
  * on the card as MIDI's and ROUT's do, no picker (Kerem, 2026-10-11) */
 static int pick_numbers(const param_desc_t *d)
@@ -873,7 +1281,6 @@ static void vlist_draw(void)
         return;
     pop.sig = sig;
     first = clamp(enum_rank(d,vl.sel) - 3, 0, enum_rows(d) - n);
-#if MELODEE_LOOK
     {
         char nm[7][20], t[20];
         const char *np[7];
@@ -885,7 +1292,6 @@ static void vlist_draw(void)
         mo_vlist(t, np, enum_rows(d), enum_rank(d, vl.sel), enum_rank(d, *vp), first, n);
         return;
     }
-#endif
     h = 30 + n * 20 + 6;
     y0 = 236 - h;
     for (top = 0; top < h; ) {                          /* in slices between rows (a canvas holds 124 rows) */
@@ -922,7 +1328,6 @@ static void sheet_draw(void)
 {
     uint32_t i, sig = str_hash(pop.sel * 7u + pop.n * 131u + ux.gen * 977u + ux.pal * 31u, pop.title);
     uint32_t vis = pop.n < POP_ROWS ? pop.n : POP_ROWS;
-    int32_t h = 34 + (int32_t)vis * POP_ROW, y0 = 236 - h, top;
     char v[20];
     if (pop.sel < pop.first)                            /* (the row picked stays on the screen) */
         pop.first = pop.sel;
@@ -939,44 +1344,7 @@ static void sheet_draw(void)
     if (!ui.force && sig == pop.sig)
         return;
     pop.sig = sig;
-#if MELODEE_LOOK
     mo_sheet();
-    return;
-#endif
-    for (top = 0; top < h; ) {                          /* in slices between rows (a canvas holds 124 rows) */
-        int32_t sh = h - top <= 124 ? h - top : 28 + (top + 124 - 28) / POP_ROW * POP_ROW - top;
-        cv_begin(POP_W, (uint32_t)sh, T_BG);
-        cv_oy = -top;
-        cv_rrect(0, 0, POP_W, h, 10, T_LINE, T_BG);
-        cv_rrect(1, 1, POP_W - 2, h - 2, 9, T_SURF, T_LINE);
-        cv_text_on(10, 8, &AF_S, pop.title, T_TEXT, T_SURF);
-        if (pop.sub[0])
-            cv_text_r(POP_W - 10, 9, &AF_X, pop.sub, T_MID, T_SURF);
-        if (pop.first)                                  /* (rows above: a mark over the first, below: under the last) */
-            for (i = 0; i < 3u; i++) cv_rect(POP_W / 2 - (int32_t)i, 23 + (int32_t)i, 1 + 2 * (int32_t)i, 1, T_MID);
-        if (pop.first + vis < pop.n)
-            for (i = 0; i < 3u; i++) cv_rect(POP_W / 2 - (int32_t)i, h - 3 - (int32_t)i, 1 + 2 * (int32_t)i, 1, T_MID);
-        for (i = pop.first; i < pop.first + vis; i++) {
-            const sheet_row_t *r = &pop.rows[i];
-            int32_t y = 28 + (int32_t)(i - pop.first) * POP_ROW;
-            int on = i == pop.sel;
-            uint16_t bg = on ? T_LIFT : T_SURF;
-            if (y + POP_ROW <= top || y >= top + sh)
-                continue;
-            if (on) {
-                cv_rect(1, y, POP_W - 2, 20, T_LIFT);
-                cv_rect(1, y, 3, 20, T_THEME);
-            }
-            cv_text_on(10, y + 3, &AF_S, r->label, r->cf ? T_REC : on ? T_TEXT : T_SEC, bg);
-            if (r->value) {
-                r->value(v);
-                cv_text_r(POP_W - 10, y + 3, &AF_S, v, on ? T_THEME : T_MID, bg);
-            }
-        }
-        cv_oy = 0;
-        cv_blit(POP_X, (uint32_t)(y0 + top));
-        top += sh;
-    }
 }
 /* the picker's list: its length, the value's entry, entry i's name and track (-1: none). An enum's names; MODS
  * (the cords): its own (ui_cords.c) */
@@ -1007,51 +1375,24 @@ static const char *pick_name(int32_t i, int32_t *tr)
 }
 static void pick_draw(void)
 {
-    int32_t x, i, count, cur;
+    int32_t count, cur;
     uint32_t sig;
     if (!pick_list(&count, &cur)) {
         pop_close();
         return;
     }
     sig = (uint32_t)(cur + 1) * 7919u + pop.col * 131u + ux.gen * 977u + ux.pal * 31u + cord_ui_sel * 37u;
+#if TESSERA_MIDI_ONLY
+    if (cur_page()->graph == GR_CORDS) sig += cu_pick_sig() * 65537u;   /* (a CC mod's number turning: OCT- + KNOB 3) */
+#endif
     if (!ui.force && sig == pop.sig)
         return;
     pop.sig = sig;
     {
-    int32_t most = (pick_bottom() - 40 - 16) / 20;     /* (8 over MODS' chips, 6 over a page's strips) */
-    int32_t rows = count < most ? count : most, h = 16 + rows * 20;
-    int32_t first = clamp(cur - (rows - 1) / 2, 0, count - rows);   /* the names around it, the list's ends kept */
-    x = 4 + 60 * (int32_t)(pop.col < 3u ? pop.col : 2u);   /* its column and the next (the last: the two last), whole:
-                                                         * a neighbour's value is under it entirely or not at all */
-#if MELODEE_LOOK
-    mo_pick((int32_t)pop.col, count, cur, first, rows);
-    return;
-#endif
-    cv_begin(POP_PICK_W, (uint32_t)h, T_BG);
-    cv_rrect(0, 0, POP_PICK_W, h, 10, T_LINE, T_BG);
-    cv_rrect(1, 1, POP_PICK_W - 2, h - 2, 9, T_SURF, T_LINE);
-    for (i = 0; i < rows; i++) {
-        int32_t n = first + i, y = 8 + i * 20, far = n - cur > 1 || cur - n > 1, tr, tx = 12;
-        uint16_t bg = n == cur ? T_LIFT : T_SURF;
-        const char *name = pick_name(n, &tr);
-        char b[16];
-        if (tr >= 0 || cur_page()->graph == GR_CORDS)
-            str_cpy(b, name, sizeof b);                 /* (a cord's: as its chips name it, "LFO RTE") */
-        else
-            list_words(b, name, sizeof b);
-        if (n == cur) {
-            cv_rrect(4, y - 1, POP_PICK_W - 8, 20, 5, T_THEME, T_SURF);
-            cv_rrect(5, y, POP_PICK_W - 10, 18, 4, T_LIFT, T_THEME);
-        }
-        if (tr >= 0) {                                  /* a cord's: the track's number on its colour (as the rows') */
-            char num[2] = {(char)('1' + (tr & 3)), 0};
-            cv_rrect(10, y + 3, 12, 12, 3, T_TRK((uint32_t)tr), bg);
-            cv_text_on(13, y + 4, &AF_X, num, T_BG, T_TRK((uint32_t)tr));
-            tx = 27;
-        }
-        cv_free_text(tx, y + 2, &AF_S, b, n == cur ? T_TEXT : far ? T_MID : T_SEC, bg, POP_PICK_W - 8 - tx);
-    }
-    cv_blit((uint32_t)x, 40);
+        int32_t most = (pick_bottom() - 40 - 16) / 20;  /* (8 over MODS' chips, 6 over a page's strips) */
+        int32_t rows = count < most ? count : most;
+        int32_t first = clamp(cur - (rows - 1) / 2, 0, count - rows);   /* the names around it, the list's ends kept */
+        mo_pick((int32_t)pop.col, count, cur, first, rows);
     }
 }
 static void pop_draw(void)

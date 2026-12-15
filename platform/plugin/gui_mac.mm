@@ -58,16 +58,20 @@ class GuiMac : public Gui
         panel.set_shell(l->shell());
         panel.set_keys(l->keys_on());
         panel.set_hover_help(l->hover_help_on());
+        panel.set_knob_speed(l->knob_speed());
         panel.set_inks(l->inks());
         panel.set_tracks(l->tracks());
         panel.set_version(tess_version());
+        panel.set_tall(l->tall());
         panel.set_expanded(l->expanded());
         pw = panel.width();
+        ph = panel.height();
     }
     GuiLink *link;   // this window's instance
     Panel panel;
-    std::vector<uint32_t> px = std::vector<uint32_t>(Panel::W_MAX * Panel::H);
+    std::vector<uint32_t> px = std::vector<uint32_t>(Panel::W_MAX * Panel::H_MAX);
     int pw = Panel::W;               // the panel's width the view has (FM-1 or EXPANDED: panel.width())
+    int ph = Panel::H;           // and its height (TALL: Panel::H_TALL)
     tess_view_t view{};
     std::unique_ptr<tess_tracks_t> tracks{new tess_tracks_t()};   // TRACKS (EXPANDED)
     NSView *nsview = nil;
@@ -86,14 +90,16 @@ class GuiMac : public Gui
     // the view at the panel's width (FM-1 or EXPANDED) and SIZE; the bitmap over px as wide as the panel
     void resize()
     {
+        panel.set_tall(link->tall());
         panel.set_expanded(link->expanded());
         bool wider = panel.width() != pw;
         pw = panel.width();
+        ph = panel.height();
         if (!nsview)
             return;   // (set_parent makes the view at this size)
         if (wider)
             make_bitmap();
-        [nsview setFrameSize:NSMakeSize(pw * pct / 100, Panel::H * pct / 100)];
+        [nsview setFrameSize:NSMakeSize(pw * pct / 100, ph * pct / 100)];
         filter();
     }
     bool make_bitmap()
@@ -101,7 +107,7 @@ class GuiMac : public Gui
         if (bitmap)
             CGContextRelease(bitmap);
         // px is 0xAARRGGBB words: in memory B G R A, the alpha unused
-        bitmap = CGBitmapContextCreate(px.data(), pw, Panel::H, 8, pw * 4, rgb,
+        bitmap = CGBitmapContextCreate(px.data(), pw, ph, 8, pw * 4, rgb,
                                        kCGBitmapByteOrder32Little | (CGBitmapInfo)kCGImageAlphaNoneSkipFirst);
         return bitmap != nullptr;
     }
@@ -190,7 +196,20 @@ class GuiMac : public Gui
         }
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"   // (allowedFileTypes: allowedContentTypes needs macOS 11)
-        if (req == Panel::FILE_OPEN)
+        if (req == Panel::FILE_FOLDER || req == Panel::FILE_RELINK)   // (samples: a folder)
+        {
+            NSOpenPanel *op = [NSOpenPanel openPanel];
+            op.title = req == Panel::FILE_FOLDER ? @"The sample folder" : @"Find the missing samples in";
+            op.canChooseDirectories = YES;
+            op.canChooseFiles = NO;
+            op.allowsMultipleSelection = NO;
+            std::string start = link->sample_folder_now();
+            if (!start.empty())
+                op.directoryURL = [NSURL fileURLWithPath:@(start.c_str()) isDirectory:YES];
+            if ([op runModal] == NSModalResponseOK && op.URL.fileSystemRepresentation)
+                panel.note(link->folder_picked(req, op.URL.fileSystemRepresentation));
+        }
+        else if (req == Panel::FILE_OPEN)
         {
             NSOpenPanel *op = [NSOpenPanel openPanel];
             op.title = @"Open a Tessera project";
@@ -203,15 +222,9 @@ class GuiMac : public Gui
         }
         else
         {
-            NSSavePanel *sp = [NSSavePanel savePanel];
-            sp.title = @"Save the Tessera project";
-            sp.allowedFileTypes = @[ @"tsp" ];
-            sp.nameFieldStringValue = [NSString stringWithUTF8String:link->file_name().c_str()] ?: @"Tessera.tsp";
-            std::string presets = projfile::presets_dir();   // (the DAW's preset browser lists what is saved there)
-            if (!presets.empty())
-                sp.directoryURL = [NSURL fileURLWithPath:[NSString stringWithUTF8String:presets.c_str()] isDirectory:YES];
-            if ([sp runModal] == NSModalResponseOK && sp.URL.fileSystemRepresentation)
-                panel.note(link->save_file(sp.URL.fileSystemRepresentation));
+            std::string p;
+            if (Gui::save_dialog(gui_save_name(link, req), p))
+                panel.note(gui_save(panel, link, req, p));
         }
 #pragma clang diagnostic pop
         [nsview.window makeFirstResponder:nsview];   // (the keys back to the panel)
@@ -237,8 +250,43 @@ class GuiMac : public Gui
         [CATransaction begin];
         [CATransaction setDisableActions:YES];   // (no fade between frames)
         nsview.layer.contents = (__bridge id)img;
+        crisp(img);
         [CATransaction commit];
         CGImageRelease(img);
+    }
+    // J8: the screens at whole dots (Panel::crisp_rects): over each, a black box layer with the screen's own picture
+    // in it, nearest pixel, centred; hidden when there are none (100 %, 200 %, a menu open)
+    CALayer *crisp_box[2] = {nil, nil}, *crisp_pic[2] = {nil, nil};
+    void crisp(CGImageRef img)
+    {
+        Panel::Crisp cr[2];
+        const int n = panel.crisp_rects(pct, cr);
+        for (int i = 0; i < 2; i++)
+        {
+            if (i >= n)
+            {
+                if (crisp_box[i]) crisp_box[i].hidden = YES;
+                continue;
+            }
+            const Panel::Crisp &c = cr[i];
+            if (!crisp_box[i])
+            {
+                crisp_box[i] = [CALayer layer];
+                crisp_box[i].backgroundColor = CGColorGetConstantColor(kCGColorBlack);
+                crisp_pic[i] = [CALayer layer];
+                crisp_pic[i].magnificationFilter = kCAFilterNearest;
+                crisp_pic[i].minificationFilter = kCAFilterNearest;
+                crisp_pic[i].contentsGravity = kCAGravityResize;
+                [crisp_box[i] addSublayer:crisp_pic[i]];
+                [nsview.layer addSublayer:crisp_box[i]];
+            }
+            crisp_box[i].hidden = NO;
+            crisp_box[i].frame = CGRectMake(c.bx, c.by, c.bw, c.bh);   // (the view is flipped: top left 0,0)
+            crisp_pic[i].frame = CGRectMake(c.dx - c.bx, c.dy - c.by, c.sw * c.k / 2.0, c.sh * c.k / 2.0);
+            CGImageRef part = CGImageCreateWithImageInRect(img, CGRectMake(c.sx, c.sy, c.sw, c.sh));
+            crisp_pic[i].contents = (__bridge id)part;
+            if (part) CGImageRelease(part);
+        }
     }
 
     // the screen's ink changed since the last frame (not at the window's first): the next window's
@@ -269,7 +317,9 @@ class GuiMac : public Gui
     NSPoint where(NSEvent *e)
     {
         NSPoint p = [nsview convertPoint:e.locationInWindow fromView:nil];
-        return NSMakePoint(p.x * 100 / pct, p.y * 100 / pct);
+        int x, y;
+        panel.to_panel((int)p.x, (int)p.y, pct, x, y);   // (J8: on a screen, the pixel shown there)
+        return NSMakePoint(x, y);
     }
 };
 
@@ -297,6 +347,14 @@ void v_right_down(id self, SEL, NSEvent *e)   // a button or key latched
         [[self window] makeFirstResponder:self];
         NSPoint p = g->where(e);
         g->input(g->panel.latch((int)p.x, (int)p.y));
+    }
+}
+void v_right_up(id self, SEL, NSEvent *e)   // the right button let go (NOTES' steps: a right-drag's end)
+{
+    if (GuiMac *g = gui_of(self))
+    {
+        NSPoint p = g->where(e);
+        g->input(g->panel.right_up((int)p.x, (int)p.y));
     }
 }
 void v_other(id self, NSEvent *e, bool down)   // the mouse's back (3) and forward (4) buttons: BACK, OK
@@ -384,7 +442,8 @@ bool v_key(id self, NSEvent *e, bool down)
         char c = m == NSEventModifierFlagCommand && e.keyCode == 15  ? (shift ? 'r' : 'R')   // (DICE, MUTATE)
                  : m == NSEventModifierFlagCommand && e.keyCode == 8 ? 'C'
                  : m == NSEventModifierFlagCommand && e.keyCode == 46 ? 'M'   // (the page map)
-                 : m == NSEventModifierFlagCommand && e.keyCode == 11 ? 'B'   // (the sound browser)
+                 : m == NSEventModifierFlagCommand && e.keyCode == 11 ? (shift ? 'b' : 'B')   // (the sound browser; SAMPLES)
+                 : m == NSEventModifierFlagCommand && e.keyCode == 40 ? 'K'   // (the command palette)
                  : m == NSEventModifierFlagCommand && e.keyCode == 9 ? (shift ? 'v' : 'V')
                  : m == NSEventModifierFlagOption && e.keyCode == 126 ? '^'
                  : m == NSEventModifierFlagOption && e.keyCode == 125 ? '_'
@@ -467,7 +526,14 @@ BOOL v_drop(id self, SEL, id<NSDraggingInfo> info)
                                                                     options:@{NSPasteboardURLReadingFileURLsOnlyKey : @YES}];
     if (!g || !urls.count || !urls[0].fileSystemRepresentation)
         return NO;
-    g->panel.note(g->link->open_file(urls[0].fileSystemRepresentation));
+    std::vector<std::string> paths;   // (every file dropped, and where: user samples, gui.h gui_drop_files)
+    for (NSURL *u in urls)
+        if (u.fileSystemRepresentation) paths.push_back(u.fileSystemRepresentation);
+    NSView *v = self;
+    NSPoint p = [v convertPoint:info.draggingLocation fromView:nil];
+    int dx, dy;
+    g->panel.to_panel((int)p.x, (int)p.y, g->pct, dx, dy);
+    gui_drop_files(g->panel, g->link, dx, dy, paths);
     g->draw();
     return YES;
 }
@@ -493,6 +559,8 @@ Class view_class()
     add(cls, @selector(mouseDragged:), (IMP)v_drag, types_of(@selector(mouseDragged:)));
     add(cls, @selector(mouseMoved:), (IMP)v_drag, types_of(@selector(mouseMoved:)));
     add(cls, @selector(mouseUp:), (IMP)v_up, types_of(@selector(mouseUp:)));
+    add(cls, @selector(rightMouseDragged:), (IMP)v_drag, types_of(@selector(rightMouseDragged:)));
+    add(cls, @selector(rightMouseUp:), (IMP)v_right_up, types_of(@selector(rightMouseUp:)));
     add(cls, @selector(scrollWheel:), (IMP)v_wheel, types_of(@selector(scrollWheel:)));
     add(cls, @selector(otherMouseDown:), (IMP)v_other_down, types_of(@selector(otherMouseDown:)));
     add(cls, @selector(otherMouseUp:), (IMP)v_other_up, types_of(@selector(otherMouseUp:)));
@@ -523,7 +591,7 @@ bool GuiMac::set_parent(const clap_window_t *w)
     rgb = CGColorSpaceCreateDeviceRGB();
     if (!make_bitmap())
         return false;
-    nsview = [[view_class() alloc] initWithFrame:NSMakeRect(0, 0, pw * pct / 100, Panel::H * pct / 100)];
+    nsview = [[view_class() alloc] initWithFrame:NSMakeRect(0, 0, pw * pct / 100, ph * pct / 100)];
     *reinterpret_cast<GuiMac **>((char *)(__bridge void *)nsview + ivar_getOffset(gui_ivar)) = this;
     nsview.wantsLayer = YES;
     nsview.layer.backgroundColor = CGColorGetConstantColor(kCGColorBlack);
@@ -547,3 +615,47 @@ int Gui::screen_width()
     return s ? (int)s.visibleFrame.size.width : 0;
 }
 std::unique_ptr<Gui> Gui::make(const clap_host_t *, GuiLink *link) { return std::make_unique<GuiMac>(link); }
+
+// the standalone app quitting (gui.h): the system's alert, as a Mac app asks (Save, Cancel, Don't Save)
+int Gui::ask_save_on_quit(const std::string &name)
+{
+    NSAlert *a = [[NSAlert alloc] init];
+    NSString *n = name.empty() ? nil : [NSString stringWithUTF8String:name.c_str()];
+    a.messageText = n ? [NSString stringWithFormat:@"Do you want to save the changes to \u201C%@\u201D?", n]
+                      : @"Do you want to save the changes to this project?";
+    a.informativeText = @"Your changes since you last opened or saved it will be lost if you don't save them.";
+    a.alertStyle = NSAlertStyleWarning;
+    [a addButtonWithTitle:@"Save"];
+    [a addButtonWithTitle:@"Cancel"];
+    NSButton *dont = [a addButtonWithTitle:@"Don't Save"];
+    dont.keyEquivalent = @"d";
+    dont.keyEquivalentModifierMask = NSEventModifierFlagCommand;
+    NSModalResponse r = [a runModal];
+    return r == NSAlertFirstButtonReturn ? QUIT_SAVE : r == NSAlertThirdButtonReturn ? QUIT_DONT : QUIT_CANCEL;
+}
+
+bool Gui::save_dialog(const std::string &name, std::string &path)
+{
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"   // (allowedFileTypes: allowedContentTypes needs macOS 11)
+    NSSavePanel *sp = [NSSavePanel savePanel];
+    sp.title = @"Save the Tessera project";
+    sp.allowedFileTypes = @[ @"tsp" ];
+#pragma clang diagnostic pop
+    sp.nameFieldStringValue = [NSString stringWithUTF8String:name.c_str()] ?: @"Tessera.tsp";
+    std::string presets = projfile::presets_dir();   // (the DAW's preset browser lists what is saved there)
+    if (!presets.empty())
+        sp.directoryURL = [NSURL fileURLWithPath:[NSString stringWithUTF8String:presets.c_str()] isDirectory:YES];
+    if ([sp runModal] != NSModalResponseOK || !sp.URL.fileSystemRepresentation)
+        return false;
+    path = sp.URL.fileSystemRepresentation;
+    return true;
+}
+
+void Gui::tell(const std::string &what)
+{
+    NSAlert *a = [[NSAlert alloc] init];
+    a.messageText = [NSString stringWithUTF8String:what.c_str()] ?: @"Could not save the project";
+    a.alertStyle = NSAlertStyleCritical;
+    [a runModal];
+}

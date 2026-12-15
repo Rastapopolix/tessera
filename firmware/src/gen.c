@@ -127,6 +127,34 @@ static uint32_t gen_cs_star(uint32_t sky, uint32_t c, uint32_t layer, uint32_t d
     h >>= 8;
     return (h % GEN_CS_ROWS + 1u) | ((h >> 4) & 3u) << 4 | ((h >> 6) & 3u) << 6;
 }
+#if GEN_CS_PLANET
+/* Constellation's planet: its sky's hash, 0 when the sky has none (three in four). Bits 2..4 its period's choice, 8..15
+ * its phase, 16..18 its row, 20..23 its figure */
+static uint32_t gen_cs_planet_of(uint32_t sky)
+{
+    uint32_t h = gen_stream(sky * 0x2C1B3C6Du ^ 0x504C4E54u);
+    return h & 3u ? 0u : h | 1u << 31;
+}
+/* the planet at column c (PLANET on, the sky's, every 64..256 columns), or its code (c ~0): 0 none, else its row + 1 |
+ * its figure << 4 */
+static uint32_t gen_cs_planet(const gen_constel_t *g, uint32_t c)
+{
+    static const uint16_t PER[5] = {64, 96, 128, 192, 256};
+    uint32_t h = g->planet ? gen_cs_planet_of(g->sky) : 0u;
+    if (!h || (c != ~0u && (c + (h >> 8 & 255u)) % PER[(h >> 2 & 7u) % 5u])) return 0;
+    return (((h >> 16) & 7u) + 1u) | ((h >> 20 & 15u) % 3u) << 4;
+}
+/* the flyby's note n (0..3) from the planet pl (gen_cs_planet's): a star's code. Its chord on its row, in the scale:
+ * UP root third fifth octave, DOWN the other way, ROUND up and back; louder each, the last twice as long */
+static uint32_t gen_cs_figure(uint32_t pl, uint32_t n)
+{
+    static const uint8_t FIG[3][4] = {{0, 2, 4, 7}, {7, 4, 2, 0}, {0, 4, 7, 4}};
+    return ((pl & 15u) + FIG[(pl >> 4) % 3u][n & 3u]) | (n & 3u) << 4 | (n >= 3u ? 3u : 1u) << 6;
+}
+#define GEN_CS_PL(g, c) gen_cs_planet(g, c)
+#else
+#define GEN_CS_PL(g, c) 0u
+#endif
 /* Constellation from a seed (ROLL; a track's first): a new sky, the loop empty (the ship catches it again) */
 static void gen_constel_fill(gen_constel_t *g, uint32_t seed)
 {
@@ -143,6 +171,9 @@ static void gen_constel_start(gen_constel_t *g)
     g->held = 0;
     g->trail = 0;
     g->arp_n = g->arp_i = 0;
+#if GEN_CS_PLANET
+    g->fly = 0;
+#endif
     g->filled = 0;
 }
 
@@ -255,10 +286,39 @@ static void gen_morph_tick(gen_morph_t *g, const gen_clock_t *clk, uint32_t *rnd
  * point blended by where it sits between them (Grids' ReadDrumMap and U8Mix) */
 static uint32_t gen_grids_mix(uint32_t a, uint32_t b, uint32_t bal) { return (a * (255u - bal) + b * bal) >> 8; }
 #if TESS_ATLAS_BANKS
+#if TESSERA_MIDI_ONLY                                   /* (Tessera MIDI's flash: the banks packed, ~1 KB for 31,200 B) */
+#define GEN_ATLAS_UNPACKED 1
+#include "boot_lzma.h"
+#include "gen_atlas_packed.h"
+#endif
 #include "gen_atlas_banks.h"
+#if GEN_ATLAS_UNPACKED
+static struct { uint8_t bank[GEN_AB_N - 1u][25][96]; uint8_t grids[25][96]; } gen_atlas_ram TM_POOL;   /* (Grids' own map last:
+                                                         * Tessera MIDI keeps no other copy of it, gen_grids.h's GEN_GRIDS_NODE) */
+#define GEN_ATLAS_BANK gen_atlas_ram.bank
+#define GEN_GRIDS_NODE gen_atlas_ram.grids
+static uint8_t gen_atlas_ok;                            /* 0 not yet, 1 unpacked, 2 malformed (no map: all zero) */
+_Static_assert(GEN_ATLAS_RAW == sizeof gen_atlas_ram, "gen_atlas_packed.h: tools/gen_atlas_banks.py's banks and Grids' map");
+/* the banks out of their packed copy (boot_lzma.h's decoder, the boot images'), once: main.c at power-on, before the
+ * audio starts (~31 KB, a few ms); else the first use (the host tests, the web simulator) */
+static void gen_atlas_unpack(void)
+{
+    static uint16_t probs[BOOT_LZMA_PROBS] TM_POOL;     /* (8 KB: no stack has room) */
+    if (!gen_atlas_ok)
+        gen_atlas_ok = boot_lzma(&gen_atlas_ram.bank[0][0][0], GEN_ATLAS_RAW, GEN_ATLAS_PACKED, sizeof GEN_ATLAS_PACKED,
+                                 probs) ? 1u : 2u;
+    if (gen_atlas_ok == 2u) memset(&gen_atlas_ram, 0, sizeof gen_atlas_ram);
+}
+#endif
 /* the map BANK picks: Grids' own (ALL), else the genre's */
 static const uint8_t (*gen_grids_map(const gen_grids_t *g))[96]
 {
+#if GEN_ATLAS_UNPACKED
+    if (gen_atlas_ok != 1u) {
+        gen_atlas_unpack();
+        if (gen_atlas_ok != 1u) return GEN_GRIDS_NODE;
+    }
+#endif
     return g->bank && g->bank < GEN_AB_N ? GEN_ATLAS_BANK[g->bank - 1u] : GEN_GRIDS_NODE;
 }
 #else
@@ -393,11 +453,19 @@ static void gen_fall_spawn(gen_bounce_t *g, uint32_t k, uint32_t *rnd)
  * A leaf reaching the floor plays: where it lands two octaves of the scale left to right, a bass leaf an octave down,
  * faster ones louder; it rests 2..8 steps (the picture fades it), then falls again from the top. Leaves landing on the
  * same step play together, three notes at most, the lowest first */
+#if TESS_MIDI_FX
+static uint8_t gen_fall_bass;                           /* (the last step's bass leaves: bit 0 the note, 1 and 2 more[]; */
+#define GEN_FALL_BASS(x) x                              /*  tessera.c's VEL AT GEN) */
+#else
+#define GEN_FALL_BASS(x)
+#endif
 static void gen_fall_tick(gen_bounce_t *g, uint32_t *rnd, gen_out_t *out)
 {
     int32_t wind = (int32_t)(g->angle > 90u ? 90u : g->angle) - 45, sp = g->speed ? g->speed : 1, aw = wind < 0 ? -wind : wind;
     uint32_t k, got = 0, w;
     uint8_t note[GEN_FALL_LEAVES], vel[GEN_FALL_LEAVES];
+    GEN_FALL_BASS(uint8_t bs[GEN_FALL_LEAVES]);
+    GEN_FALL_BASS(gen_fall_bass = 0);
     g->hit = 0;
     if (g->gust) g->gust--;
     else if (aw && gen_rnd(rnd, 300u) < (uint32_t)aw) g->gust = (uint8_t)(2u + gen_rnd(rnd, 3u));
@@ -423,10 +491,13 @@ static void gen_fall_tick(gen_bounce_t *g, uint32_t *rnd, gen_out_t *out)
     {
             uint32_t deg = (uint32_t)x * 14u / 256u, n = 48u + 12u * (deg / 7u) + GEN_SCALE_MIN[deg % 7u], i;
             if (g->lv[k] & 0x80u) n -= 12u;
-            for (i = got; i > 0 && note[i - 1u] > n; i--)
+            for (i = got; i > 0 && note[i - 1u] > n; i--) {
                 note[i] = note[i - 1u], vel[i] = vel[i - 1u];
+                GEN_FALL_BASS(bs[i] = bs[i - 1u]);
+            }
             note[i] = (uint8_t)n;
             vel[i] = (uint8_t)(70 + v * 3);
+            GEN_FALL_BASS(bs[i] = (uint8_t)(g->lv[k] >> 7));
             got++;
         }
         g->ly[k] = 0;
@@ -443,6 +514,7 @@ static void gen_fall_tick(gen_bounce_t *g, uint32_t *rnd, gen_out_t *out)
         } else {
             out->more[out->more_n++] = note[k];
         }
+        GEN_FALL_BASS(gen_fall_bass |= (uint8_t)(bs[k] << w));
         w++;
     }
 }
@@ -627,6 +699,8 @@ static void gen_cs_steer(gen_constel_t *g, uint32_t *rnd)
     }
     if (g->autop >= GEN_CS_SEEK) {
         uint32_t k, st = 0;
+        for (k = 0; k < GEN_CS_AHEAD && !st; k++)      /* (a planet in reach first) */
+            st = GEN_CS_PL(g, g->col + k);
         for (k = 0; k < GEN_CS_AHEAD && !st; k++) st = gen_cs_star(g->sky, g->col + k, 0, g->dens);
         if (st) {
             int32_t d = (int32_t)((st & 15u) - 1u) * 256 + 128 - s;
@@ -657,9 +731,26 @@ static void gen_constel_tick(gen_constel_t *g, const gen_clock_t *clk, uint32_t 
     g->caught = 0;
     g->held = 0;
     st = gen_cs_star(g->sky, g->col, 0, g->dens);
+#if GEN_CS_PLANET
+    {                                                   /* (the planet hides its column's star; caught, its figure
+                                                         * plays the next four steps, the sky's stars unheard) */
+        uint32_t pl = gen_cs_planet(g, g->col);
+        int32_t w = g->size > 7u ? 7 : (int32_t)g->size, d = (int32_t)(pl & 15u) - 1 - row;
+        if (pl) st = 0;
+        if (pl && d >= -w && d <= w) g->fly = 4;
+        g->fly &= 7u;
+        if (g->fly) {
+            st = gen_cs_figure(gen_cs_planet(g, ~0u), 4u - g->fly);
+            g->fly = (uint8_t)((g->fly - 1u) | 8u);
+        }
+    }
+#endif
     if (st) {
         int32_t d = (int32_t)(st & 15u) - 1 - row, w = g->size > 7u ? 7 : (int32_t)g->size;
         hit = d >= -w && d <= w;
+#if GEN_CS_PLANET
+        hit |= g->fly >> 3;                              /* (the figure plays wherever the ship is) */
+#endif
     }
     if (g->keep >= 100u || (g->keep && gen_rnd(rnd, 100u) < g->keep)) {
         g->held = (uint8_t)(slot + 1u);
@@ -668,7 +759,11 @@ static void gen_constel_tick(gen_constel_t *g, const gen_clock_t *clk, uint32_t 
         g->loop[slot] = (uint8_t)(hit ? st : 0u);
         if (hit) g->caught = (uint8_t)(slot + 1u);
     }
+#if GEN_CS_PLANET
+    g->trail = (uint8_t)(g->trail << 1 | (hit && !(g->fly & 8u)));   /* (the figure isn't the sky's) */
+#else
     g->trail = (uint8_t)(g->trail << 1 | hit);
+#endif
     out->cv = (int16_t)(row * 32767 / (int32_t)(GEN_CS_ROWS - 1u));
     v = g->loop[slot];
     g->filled = 0;
@@ -902,6 +997,254 @@ static void gen_series_load(gen_series_t *g, const gen_sec_t *s)
     g->loop = (uint8_t)(l > GEN_SR_LOOP ? GEN_SR_LOOP : l);
 }
 
+#if GEN_CELLS
+/* Cells (after Anemoia's TREE, HijolGit/Anemoia anm_core.h, GPL-3.0): RULE's numbers (Wolfram's), the row a ring of
+ * GEN_CL_W cells */
+static const uint8_t GEN_CL_RULE[GEN_CL_RULES] = {30, 45, 54, 60, 90, 105, 110, 150, 184};
+static uint32_t gen_cl_cell(uint32_t r, uint32_t i) { return r >> (i % GEN_CL_W) & 1u; }
+/* a row sown DENS full from the stream, a cell at least */
+static uint16_t gen_cl_sow(uint32_t dens, uint32_t *rnd)
+{
+    uint32_t r = 0, i;
+    for (i = 0; i < GEN_CL_W; i++)
+        if (gen_rnd(rnd, 100u) < dens) r |= 1u << i;
+    return (uint16_t)(r ? r : 1u << gen_rnd(rnd, GEN_CL_W));
+}
+/* Cells from a seed (ROLL): a new first row */
+static void gen_cells_fill(gen_cells_t *g, uint32_t seed)
+{
+    uint32_t s = gen_stream(seed * 73u + 11u);
+    g->row0 = gen_cl_sow(g->dens ? g->dens : GEN_CL_DENS, &s);
+}
+/* Cells back to the first row (PLAY, a phrase boundary, a new section) */
+static void gen_cells_start(gen_cells_t *g)
+{
+    g->row = g->row0 ? g->row0 : 1u;
+    for (uint32_t i = 0; i < GEN_CL_HIST; i++) g->hist[i] = 0;   /* (no memset: this runs from RAM) */
+    g->pos = 0;
+    g->gen = 0;
+    g->lit = 0;
+    g->run = 0;
+}
+/* the next generation: each cell RULE's bit for it and its two neighbours (the left the high bit; the ring wraps);
+ * dead or stuck, sown anew */
+static void gen_cells_live(gen_cells_t *g, uint32_t *rnd)
+{
+    uint32_t rule = GEN_CL_RULE[g->rule < GEN_CL_RULES ? g->rule : 0u], nx = 0, i;
+    for (i = GEN_CL_HIST - 1u; i; i--) g->hist[i] = g->hist[i - 1u];
+    g->hist[0] = g->row;
+    for (i = 0; i < GEN_CL_W; i++) {
+        uint32_t nb = gen_cl_cell(g->row, i + GEN_CL_W - 1u) << 2 | gen_cl_cell(g->row, i) << 1 | gen_cl_cell(g->row, i + 1u);
+        nx |= (rule >> nb & 1u) << i;
+    }
+    if (!nx || nx == g->row) { g->row = gen_cl_sow(g->dens, rnd); g->gen = 0; }
+    else { g->row = (uint16_t)nx; g->gen++; }
+}
+/* Cells: a step a cell, a generation each time round. A live cell plays: its crowd (itself and the live cells two
+ * either side, 1..5) its height over SPAN octaves of the scale and its velocity. The CV: the height */
+static void gen_cells_tick(gen_cells_t *g, gen_out_t *out, uint32_t *rnd)
+{
+    uint32_t p = g->pos % GEN_CL_W, c = 0, j, top, deg;
+    if (p == 0u && g->run) gen_cells_live(g, rnd);    /* (the first row plays once before it) */
+    g->pos = (uint8_t)((p + 1u) % GEN_CL_W);
+    g->run = 1;
+    g->lit = 0;
+    if (!gen_cl_cell(g->row, p)) return;
+    for (j = 0; j < 5u; j++) c += gen_cl_cell(g->row, p + GEN_CL_W + j - 2u);
+    top = 7u * (g->span >= 1u && g->span <= 3u ? g->span : 1u);
+    deg = (c - 1u) * top / 4u;
+    g->lit = (uint8_t)c;
+    out->note = (uint8_t)(48u + 12u * (deg / 7u) + GEN_SCALE_MIN[deg % 7u]);
+    out->vel = (uint8_t)(70u + c * 10u);
+    out->gate = 1;
+    out->cv = (int16_t)(deg * 32767u / 21u);
+}
+/* Cells: each cell turned over at AMOUNT / 4 %, in the row and the first row alike (a stuck row set going again; the
+ * next PLAY begins from the changed one) */
+static void gen_cells_mutate(gen_cells_t *g, uint32_t amt, uint32_t *rnd)
+{
+    for (uint32_t i = 0; i < GEN_CL_W; i++)
+        if (gen_rnd(rnd, 400u) < amt) g->row ^= (uint16_t)(1u << i), g->row0 ^= (uint16_t)(1u << i);
+    if (!g->row) g->row = (uint16_t)(1u << gen_rnd(rnd, GEN_CL_W));
+    if (!g->row0) g->row0 = g->row;
+}
+static void gen_cells_save(const gen_cells_t *g, gen_sec_t *s)
+{
+    s->reg = g->row0;
+    s->p0 = (uint8_t)(g->rule | g->span << 4);
+    s->p1 = g->dens;
+}
+static void gen_cells_load(gen_cells_t *g, const gen_sec_t *s)
+{
+    uint32_t r = s->p0 & 15u, sp = s->p0 >> 4 & 3u;
+    g->row0 = (uint16_t)(s->reg ? s->reg : 1u);
+    g->rule = (uint8_t)(r < GEN_CL_RULES ? r : 0u);
+    g->span = (uint8_t)(sp ? sp : 1u);
+    g->dens = (uint8_t)(s->p1 >= 1u && s->p1 <= 100u ? s->p1 : GEN_CL_DENS);
+}
+#endif
+
+#if GEN_GROW
+/* Grow's plants: the axiom, up to two rules (the letter and what it becomes), the picture's turn (4096 a circle).
+ * WEED, BUSH, FERN and VINE after The Algorithmic Beauty of Plants (Prusinkiewicz, Lindenmayer) 1.24; TWIG Flora's
+ * example (ABOP 1.24 d), STAR Flora's other; KOCH a quadratic Koch curve; WILD r and ! */
+typedef struct { char a, b; const char *ax, *sa, *sb; uint16_t turn; } gen_gw_plant_t;
+static const gen_gw_plant_t GEN_GW_PLANT[GEN_GW_PLANTS] = {   /* (turn: 4096 a circle) */
+    {'F', 0, "F", "F[+F]F[-F]F", "", 292},
+    {'F', 0, "F", "FF-[-F+F+F]+[+F-F-F]", "", 256},
+    {'X', 'F', "X", "F+[[X]-X]-F[-FX]+X", "FF", 284},
+    {'F', 'G', "F", "G[+F]G[-F]+F", "GG", 341},
+    {'F', 0, "F++F++F++F++F", "F++F++F|F-F++F", "", 410},
+    {'X', 'F', "X", "F[+X][-X]FX", "FF", 292},
+    {'F', 0, "F", "F[+rF]F[-!F]rF", "", 228},
+    {'F', 0, "F", "F+F-F-F+F", "", 1024},
+};
+static const char GEN_GW_NAME[GEN_GW_PLANTS][5] = {"WEED", "BUSH", "FERN", "TWIG", "STAR", "VINE", "WILD", "KOCH"};
+/* Grow's walk from the start (the plant read through, its picture): the axiom, the note home */
+static void gen_gw_walk(gen_grow_t *g)
+{
+    g->lvl = 0;
+    g->rule[0] = 0;
+    g->pos[0] = 0;
+    g->deg = GEN_GW_HOME;
+    g->dir = 0;
+    g->pm = 0;
+    g->sp = 0;
+    g->lit = 0;
+    g->n = 0;
+    g->rs = gen_stream(g->flip * 131u + g->plant * 7u + 5u);
+}
+/* Grow from the start (PLAY, a new section, a new PLANT or GEN): the walk, and AGE's growth from GEN again */
+static void gen_grow_start(gen_grow_t *g)
+{
+    g->grown = 0;
+    g->thru = 0;
+    gen_gw_walk(g);
+}
+/* the rewrites now: GEN and what AGE has grown, 1..5 */
+static uint32_t gen_gw_gens(const gen_grow_t *g)
+{
+    uint32_t n = (g->gens >= 1u && g->gens <= GEN_GW_GMAX ? g->gens : 1u) + g->grown;
+    return n < GEN_GW_GMAX ? n : GEN_GW_GMAX;
+}
+/* read through: AGE's count; due, a generation more (at 5: a seedling at GEN again). Then from the start */
+static void gen_gw_through(gen_grow_t *g)
+{
+    if (g->age && g->age < GEN_GW_AGES && ++g->thru >= 1u << (g->age - 1u)) {
+        g->thru = 0;
+        g->grown = (uint8_t)(gen_gw_gens(g) < GEN_GW_GMAX ? g->grown + 1u : 0u);
+    }
+    gen_gw_walk(g);
+}
+/* Grow from a seed (ROLL): FLIP (seed 0: none, the plant as it is) */
+static void gen_grow_fill(gen_grow_t *g, uint32_t seed)
+{
+    g->flip = (uint8_t)(seed ? gen_stream(seed * 59u + 3u) : 0u);
+}
+/* the plant's next symbol, rewriting as it goes (a letter with a rule, short of GEN, opens the level above); 0: read
+ * through */
+static uint32_t gen_gw_sym(gen_grow_t *g)
+{
+    const gen_gw_plant_t *p = &GEN_GW_PLANT[g->plant % GEN_GW_PLANTS];
+    uint32_t gens = gen_gw_gens(g);
+    for (;;) {
+        uint32_t l = g->lvl, r = g->rule[l], c;
+        const char *s = r == 1u ? p->sa : r == 2u ? p->sb : p->ax;
+        c = (uint8_t)s[g->pos[l]];
+        if (!c) {
+            if (!l) return 0;
+            g->lvl--;
+            continue;
+        }
+        g->pos[l]++;
+        r = l < gens ? (c == (uint8_t)p->a ? 1u : p->b && c == (uint8_t)p->b ? 2u : 0u) : 0u;
+        if (!r) return c;
+        g->lvl = (uint8_t)(l + 1u);
+        g->rule[l + 1u] = (uint8_t)r;
+        g->pos[l + 1u] = 0;
+    }
+}
+static void gen_gw_move(gen_grow_t *g, int32_t d)     /* the note d degrees on, round the three octaves */
+{
+    int32_t v = ((int32_t)g->deg + d) % (int32_t)GEN_GW_RANGE;
+    g->deg = (uint8_t)(v < 0 ? v + (int32_t)GEN_GW_RANGE : v);
+}
+/* a symbol that does not move forward: the note's turns and branches. r and !: the stream's -1..1, -2..2 */
+static void gen_gw_do(gen_grow_t *g, uint32_t c)
+{
+    int32_t d;
+    switch (c) {
+    case '+': case '-':
+        d = g->ang >= 1u && g->ang <= GEN_GW_AMAX ? g->ang : 1;
+        if ((c == '-') ^ g->dir ^ (g->flip >> (g->pm & 7u) & 1u)) d = -d;
+        g->pm++;
+        gen_gw_move(g, d);
+        break;
+    case '[':
+        if (g->sp < GEN_GW_BR) g->bk[g->sp] = (uint8_t)(g->deg | g->dir << 7);
+        if (g->sp < 255u) g->sp++;
+        break;
+    case ']':
+        if (!g->sp) break;                              /* (a ] with no [: nothing to go back to) */
+        g->sp--;
+        if (g->sp < GEN_GW_BR) g->deg = g->bk[g->sp] & 127u, g->dir = g->bk[g->sp] >> 7;
+        else g->deg = g->bk[GEN_GW_BR - 1u] & 127u, g->dir = g->bk[GEN_GW_BR - 1u] >> 7;
+        break;
+    case '|': g->dir ^= 1u; break;
+    case 'r': gen_gw_move(g, (int32_t)gen_rnd(&g->rs, 3u) - 1); break;
+    case '!': gen_gw_move(g, (int32_t)gen_rnd(&g->rs, 5u) - 2); break;
+    default: break;
+    }
+}
+/* Grow: a step a symbol that moves forward (F plays, G rests), the turns and branches before it read on the way; read
+ * through, from the start again. Louder on the trunk, softer a branch deeper. The CV: the note's degree */
+static void gen_grow_tick(gen_grow_t *g, gen_out_t *out)
+{
+    uint32_t i, wraps = 0, c;
+    g->lit = 0;
+    for (i = 0; i < 96u; i++) {                         /* (every plant moves forward well before: a guard) */
+        c = gen_gw_sym(g);
+        if (!c) {
+            gen_gw_through(g);
+            if (++wraps > 1u) return;
+            continue;
+        }
+        if (c == 'F' || c == 'G') {
+            g->n++;
+            if (c == 'G') return;
+            g->lit = (uint8_t)(1u + (g->sp < 4u ? g->sp : 4u));
+            out->note = (uint8_t)(48u + 12u * (g->deg / 7u) + GEN_SCALE_MIN[g->deg % 7u]);
+            out->vel = (uint8_t)(108u - 12u * (g->lit - 1u));
+            out->gate = 1;
+            out->cv = (int16_t)(g->deg * 32767u / (GEN_GW_RANGE - 1u));
+            return;
+        }
+        gen_gw_do(g, c);
+    }
+}
+/* Grow: each FLIP bit turned over at AMOUNT / 4 % (the next time through the plant, its turns differ) */
+static void gen_grow_mutate(gen_grow_t *g, uint32_t amt, uint32_t *rnd)
+{
+    for (uint32_t i = 0; i < 8u; i++)
+        if (gen_rnd(rnd, 400u) < amt) g->flip ^= (uint8_t)(1u << i);
+}
+static void gen_grow_save(const gen_grow_t *g, gen_sec_t *s)
+{
+    s->reg = g->flip;
+    s->p0 = (uint8_t)(g->plant | g->gens << 4);
+    s->p1 = (uint8_t)(g->ang | g->age << 4);
+}
+static void gen_grow_load(gen_grow_t *g, const gen_sec_t *s)
+{
+    uint32_t gn = s->p0 >> 4 & 7u;
+    g->flip = (uint8_t)s->reg;
+    g->plant = (uint8_t)(s->p0 & 7u);
+    g->gens = (uint8_t)(gn >= 1u && gn <= GEN_GW_GMAX ? gn : 2u);
+    g->ang = (uint8_t)((s->p1 & 15u) >= 1u && (s->p1 & 15u) <= GEN_GW_AMAX ? s->p1 & 15u : 1u);
+    g->age = (uint8_t)((s->p1 >> 4) < GEN_GW_AGES ? s->p1 >> 4 : 0u);
+}
+#endif
+
 /* Chord pad: the progressions as degrees of the scale (0 = the tonic): POP I V vi IV, 50S I vi IV V, 251 ii V I I,
  * CIRCLE the scale's fifths down (I IV vii iii vi ii V), TWO I IV, DRONE I alone; WALK the seed's (gen_chord_fill),
  * USER the keys' (its own length) */
@@ -940,7 +1283,8 @@ static int gen_chord_user_add(gen_chord_t *g, uint32_t deg, int first)
     g->uq[g->ulen] = 0;                                 /* (AUTO: the track's CHRD) */
 #endif
     g->user[g->ulen++] = (uint8_t)(deg % 7u);
-    g->rot = 0;                                         /* (the progression from its first chord, as played in) */
+    if (!TESS_CH_RHY) g->rot = 0;                       /* (the progression from its first chord, as played in; Tessera
+                                                         * MIDI: from START's) */
     return 1;
 }
 /* a chord's length in steps: BARS of the clock's bars (1/2 bar: at least a step) */
@@ -948,6 +1292,38 @@ static uint32_t gen_chord_steps(const gen_chord_t *g, uint32_t steps_per_bar)
 {
     uint32_t spb = steps_per_bar ? steps_per_bar : 16u;
     return g->bars ? spb << (g->bars > 3u ? 2u : g->bars - 1u) : (spb / 2u ? spb / 2u : 1u);
+}
+/* the chord slot step n is in, since PLAY (its chord: the slot % the progression's length), BARS len steps a chord:
+ * *in the step in it, *clen its length. RHYTHM (Tessera MIDI): the patterns' halves of len, two len a pattern (the bars
+ * stay in step); PUSH each change beat steps early, the first chord that much shorter */
+#if TESS_CH_RHY
+static const uint8_t GEN_CH_RHY_W[GEN_CH_RHYS][3] = {{2}, {2, 1, 1}, {1, 1, 2}, {3, 1}, {2}};
+#endif
+static uint32_t gen_chord_slot(const gen_chord_t *g, uint32_t n, uint32_t len, uint32_t beat, uint32_t *in, uint32_t *clen)
+{
+#if TESS_CH_RHY
+    uint32_t r = g->rhy < GEN_CH_RHYS ? g->rhy : GEN_CH_EVEN, m, j, c = 0, a = 0, b = 0;
+    const uint8_t *w = GEN_CH_RHY_W[r];
+    if (r == GEN_CH_PUSH && beat < len) {
+        if (n + beat < len) { *in = n; *clen = len - beat; return 0; }
+        n += beat;
+    }
+    if (r != GEN_CH_EVEN && r != GEN_CH_PUSH) {
+        m = n % (2u * len);
+        for (j = 0; j < 3u && w[j]; j++) {
+            a = c * len / 2u;
+            c += w[j];
+            b = c * len / 2u;
+            if (m < b) break;
+        }
+        *in = m - a; *clen = b - a;
+        return n / (2u * len) * (r == GEN_CH_LS ? 2u : 3u) + j;
+    }
+#else
+    (void)beat;
+#endif
+    *in = n % len; *clen = len;
+    return n / len;
 }
 /* a walk from the tonic: each chord a fourth or fifth from the last, or the relative a third down (no chord twice) */
 static void gen_chord_fill(gen_chord_t *g, uint32_t seed)
@@ -968,10 +1344,11 @@ static void gen_chord_start(gen_chord_t *g) { g->n = 0; }
  * first strike of a chord louder. The CV: the degree */
 static void gen_chord_tick(gen_chord_t *g, const gen_clock_t *clk, gen_out_t *out)
 {
-    uint32_t len = gen_chord_steps(g, clk->steps_per_bar), in = g->n % len, beat = clk->steps_per_bar / 4u;
-    uint32_t i = (g->n / len) % gen_chord_len(g), deg = gen_chord_degree(g, i);
-    uint32_t off;
+    uint32_t len = gen_chord_steps(g, clk->steps_per_bar), in, beat = clk->steps_per_bar / 4u;
+    uint32_t i, deg, off;
     if (!beat) beat = 1u;
+    i = gen_chord_slot(g, g->n, len, beat, &in, &len) % gen_chord_len(g);
+    deg = gen_chord_degree(g, i);
     off = beat < 2u ? 2u : beat;
     g->idx = (uint8_t)i;
     g->deg = (uint8_t)deg;
@@ -981,6 +1358,12 @@ static void gen_chord_tick(gen_chord_t *g, const gen_clock_t *clk, gen_out_t *ou
         out->gate = (uint8_t)(in % off == (off + 1u) / 2u || (beat >= 4u && in % beat == beat / 2u + 1u));
     else if (g->hit == GEN_CH_BUBBLE)                   /* (every 16th but the beat's; 8th steps: the "and") */
         out->gate = (uint8_t)(beat >= 4u ? in % beat != 0u : in % off == (off + 1u) / 2u);
+#if TESS_GENRE2
+    else if (g->hit == GEN_CH_STAB)                     /* (two bars of 16ths from the chord's start: the "and" of 1, 2
+                                                         * and 4 in both, bar 1 the "a" of 3, bar 2 its "e"; other
+                                                         * steps: OFF BEAT's) */
+        out->gate = (uint8_t)(beat == 4u ? (0x42444844u >> (g->n % (8u * beat))) & 1u : in % off == (off + 1u) / 2u);
+#endif
 #endif
     else out->gate = (uint8_t)(!in || g->hit == GEN_CH_STEP || (g->hit == GEN_CH_BEAT && !(in % beat)));
     g->hold = (uint16_t)(g->hit == GEN_CH_HOLD ? len : g->hit == GEN_CH_BEAT ? (len - in < beat ? len - in : beat) : 0u);
@@ -995,7 +1378,12 @@ static void gen_chord_tick(gen_chord_t *g, const gen_clock_t *clk, gen_out_t *ou
     }
     out->note = (uint8_t)deg;
 #if TESS_CHOPS
-    if (g->hit >= GEN_CH_DOUBLE)                        /* (the "and" leads; the chop's others softer) */
+#if TESS_GENRE2
+    if (g->hit == GEN_CH_STAB)                          /* (the bar's first stab leads) */
+        out->vel = (uint8_t)(beat == 4u && g->n % (4u * beat) == 2u ? 104u : 84u);
+    else
+#endif
+    if (g->hit >= GEN_CH_DOUBLE)                   /* (the "and" leads; the chop's others softer) */
         out->vel = (uint8_t)(in % off == (off + 1u) / 2u ? 100u : g->hit == GEN_CH_DOUBLE ? 78u : 70u);
     else
 #endif
@@ -1086,13 +1474,16 @@ static void gen_chord_save(const gen_chord_t *g, gen_sec_t *s)
 {
     s->reg = (uint16_t)((g->walk[0] & 7u) | (g->walk[1] & 7u) << 3 | (g->walk[2] & 7u) << 6 | (g->walk[3] & 7u) << 9 |
                         (g->rot & 7u) << 12);
-    s->p0 = (uint8_t)((g->prog & 7u) | (g->bars & 3u) << 3 | (GEN_CH_SAVED(g->hit) & 3u) << 5 |
-                      GEN_CH_CHOP(g->hit) << 7);   /* (a chop: the 2 bits another firmware plays, bit 7 set) */
+    s->p0 = (uint8_t)((g->prog & 7u) | (g->bars & 3u) << 3 | ((TESS_CHOPS && g->hit == GEN_CH_STAB ? GEN_CH_BEAT : GEN_CH_SAVED(g->hit)) & 3u) << 5 |
+                      GEN_CH_CHOP(g->hit) << 7);   /* (a chop: the 2 bits another firmware plays, bit 7 set; STAB a
+                                                    * chop's BEAT, which no chop had) */
 }
 static void gen_chord_load(gen_chord_t *g, const gen_sec_t *s)
 {
     uint32_t p = s->p0 & 7u, h = (s->p0 >> 5) & 3u;
-    if (TESS_CHOPS && (s->p0 >> 7)) h = h == GEN_CH_OFF ? GEN_CH_DOUBLE : h == GEN_CH_STEP ? GEN_CH_BUBBLE : h;   /* (a chop) */
+    if (TESS_CHOPS && (s->p0 >> 7)) h = h == GEN_CH_OFF ? GEN_CH_DOUBLE : h == GEN_CH_STEP ? GEN_CH_BUBBLE :
+                                        h == GEN_CH_BEAT ? (TESS_GENRE2 ? GEN_CH_STAB : GEN_CH_OFF) : h;   /* (a chop;
+                                                         * STAB without the genre tools 8: OFFBEAT, as older firmware) */
     for (uint32_t i = 0; i < GEN_CH_WALK_N; i++) g->walk[i] = (uint8_t)(((s->reg >> (3u * i)) & 7u) % 7u);
     g->rot = (uint8_t)((s->reg >> 12) & 7u);
     g->prog = (uint8_t)(p < GEN_CH_PROGS ? p : GEN_CH_POP);
@@ -1202,6 +1593,26 @@ static void gen_series_pull(gen_series_t *g, const gen_series_t *h, uint32_t amt
     (void)amt; (void)rnd;
     g->start = h->start;
 }
+#if GEN_CELLS
+/* Cells: home's first row and RULE again, the row at the first */
+static void gen_cells_pull(gen_cells_t *g, const gen_cells_t *h, uint32_t amt, uint32_t *rnd)
+{
+    (void)amt; (void)rnd;
+    g->row0 = h->row0;
+    g->rule = h->rule;
+    g->row = g->row0;
+    g->gen = 0;
+}
+#endif
+#if GEN_GROW
+/* Grow: home's plant, GEN, ANGLE, FLIP and AGE again, from the start */
+static void gen_grow_pull(gen_grow_t *g, const gen_grow_t *h, uint32_t amt, uint32_t *rnd)
+{
+    (void)amt; (void)rnd;
+    g->plant = h->plant, g->gens = h->gens, g->ang = h->ang, g->flip = h->flip, g->age = h->age;
+    gen_grow_start(g);
+}
+#endif
 /* Chord pad: WALK one of its chords that differs from home's put back; home's ROT again */
 static void gen_chord_pull(gen_chord_t *g, const gen_chord_t *h, uint32_t amt, uint32_t *rnd)
 {

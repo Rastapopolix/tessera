@@ -15,10 +15,12 @@
  *     FM-1 shell is FM-1 mode; 125 % scales;
  *   - writes the window as PPM pictures (argument: a folder) to look at.
  * usage: tessera-panel-test [out-folder] */
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "panel.h"
@@ -35,10 +37,59 @@ static int fails = 0;
         }                                    \
     } while (0)
 
+// the core as a table, as the plugin's copy has it (Panel::drop_words)
+struct CoreDirect
+{
+    decltype(&tess_core_zone_param) zone_param = tess_core_zone_param;
+    decltype(&tess_core_param_info) param_info = tess_core_param_info;
+    decltype(&tess_core_param_get) param_get = tess_core_param_get;
+    decltype(&tess_core_param_word) param_word = tess_core_param_word;
+    decltype(&tess_core_param_count) param_count = tess_core_param_count;   // (J12's card)
+    decltype(&tess_core_param_at) param_at = tess_core_param_at;
+    decltype(&tess_core_param_text) param_text = tess_core_param_text;
+    decltype(&tess_core_param_set) param_set = tess_core_param_set;
+    decltype(&tess_core_track) track = tess_core_track;   // (samples 1c: a pad's card)
+    decltype(&tess_core_lane_at) lane_at = tess_core_lane_at;
+    decltype(&tess_core_pad_get) pad_get = tess_core_pad_get;
+    decltype(&tess_core_pad_set) pad_set = tess_core_pad_set;
+};
+static std::string pad_title;   // (the last pad card's title, as gui.h gets it)
+static void props_tick(Panel &p)   // as the window's tick (gui.h gui_props_tick): the card's rows read, or its changes set
+{
+    int track = 0;
+    std::vector<Panel::PropRow> rows;
+    int w = p.take_props_request(track, rows);
+    if (w == Panel::PROPS_PAD_READ)
+    {
+        int sx, sy, pad = -1;
+        p.props_pad_place(sx, sy);
+        if (!Panel::pad_props_read(CoreDirect{}, sx, sy, track, pad, rows, pad_title)) rows.clear();
+        p.props_show_pad(track, pad, pad_title, rows);
+    }
+    else if (w == Panel::PROPS_APPLY && p.props_pad() >= 0)
+        Panel::pad_props_apply(CoreDirect{}, track, p.props_pad(), rows);
+    else if (w == Panel::PROPS_READ)
+    {
+        Panel::props_read(CoreDirect{}, track, rows);
+        p.props_show(rows);
+    }
+    else if (w == Panel::PROPS_APPLY)
+        Panel::props_apply(CoreDirect{}, track, rows);
+}
+static void drop_tick(Panel &p)   // as the window's tick (gui.h gui_drop_tick): a value's words, or none (the click)
+{
+    tess_zone_t z;
+    if (!p.take_drop_request(z)) return;
+    std::vector<std::string> words;
+    int cur = -1;
+    if (!Panel::drop_words(CoreDirect{}, z, words, cur)) words.clear();
+    p.drop_show(z, words, cur);
+}
 static float L[1024], R[1024];
 static double run(Panel &p, double seconds)   // as the plugin's audio thread: input in, render, the view out
 {
     double e = 0;
+    drop_tick(p);
     PanelInput &in = p.input;
     if (in.changed)
     {
@@ -49,6 +100,8 @@ static double run(Panel &p, double seconds)   // as the plugin's audio thread: i
         in.master = -1;
         if (in.track >= 0) tess_core_track_select((uint32_t)in.track);
         in.track = -1;
+        if (in.pattern >= 0) tess_core_pattern((uint32_t)in.pattern);
+        in.pattern = -1;
         for (int r = 0; r < TESS_NE; r++)
             if (in.enc[r]) { tess_core_enc((uint32_t)r, in.enc[r]); in.enc[r] = 0; }
         for (auto &a : in.zones) tess_core_zone_do(&a.z, a.action, a.n);
@@ -73,12 +126,12 @@ static void click(Panel &p, int x, int y)
     p.up(x, y);
     run(p, 0.12);
 }
-static void ppm(const std::string &path, const std::vector<uint32_t> &px, int w = Panel::W)
+static void ppm(const std::string &path, const std::vector<uint32_t> &px, int w = Panel::W, int h = Panel::H)
 {
     FILE *f = std::fopen(path.c_str(), "wb");
     if (!f) return;
-    std::fprintf(f, "P6\n%d %d\n255\n", w, Panel::H);
-    for (size_t i = 0; i < (size_t)w * Panel::H && i < px.size(); i++)
+    std::fprintf(f, "P6\n%d %d\n255\n", w, h);
+    for (size_t i = 0; i < (size_t)w * h && i < px.size(); i++)
     {
         uint32_t c = px[i];
         unsigned char rgb[3] = {(unsigned char)(c >> 16), (unsigned char)(c >> 8), (unsigned char)c};
@@ -376,6 +429,22 @@ int main(int argc, char **argv)
               "HOME on 5-8: T5's column outlined at the left (T%u)", v.track + 1);
         CHECK(p.key(0x0F, true), "Tab back to 1-4");
         run(p, 0.3);
+        // SAVE FOR FM-1 (F5): SAVE right-clicked (8 tracks) shows the card, FM-1 TRACK 1..4 at T1..T4; T6 put in TRACK 1 and
+        // OK asks for FILE_SAVE_FM1 with 6 2 3 4; a track picked twice: no save asked
+        CHECK(p.latch(142 + 36, 588 + 5 + 12) && p.fm1_card(), "F5: SAVE right-clicked shows SAVE FOR FM-1's card");
+        std::vector<Panel::PropRow> fr = p.props_rows();
+        CHECK(fr.size() == 4 && fr[0].name == "FM-1 TRACK 1" && fr[3].v == 3 && fr[0].max == 7 && fr[0].text[5] == "T6",
+              "F5: four rows, T1..T4, each of T1..T8");
+        for (int i = 0; i < 5; i++) p.key(Panel::KEY_RIGHT, true), p.key(Panel::KEY_RIGHT, false);
+        p.draw(px.data(), v);
+        if (!out.empty()) ppm(out + "/16h_save_fm1.ppm", px);
+        CHECK(p.key(0x1C, true) && !p.props_shown() && p.take_file_request() == Panel::FILE_SAVE_FM1 &&
+                  p.fm1_pick()[0] == 5 && p.fm1_pick()[1] == 1,
+              "F5: Enter asks for SAVE FOR FM-1 with T6 first");
+        p.latch(142 + 36, 588 + 5 + 12);
+        CHECK(p.props_rows().size() == 4 && p.props_rows()[0].v == 5, "F5: the card opens on the last pick");
+        for (int i = 0; i < 4; i++) p.key(Panel::KEY_LEFT, true), p.key(Panel::KEY_LEFT, false);   // (T2, as TRACK 2)
+        CHECK(p.key(0x1C, true) && p.take_file_request() == Panel::FILE_NONE, "F5: a track picked twice: no save asked");
     }
 
     // TESSERA's shell: flat, its own layout (the button grid wider, the files centred), a menu under the mark
@@ -459,9 +528,9 @@ int main(int argc, char **argv)
         // INK: the swatches; one picked asks once and shuts the menu
         q.down(100, 25);
         q.up(100, 25);
-        q.down(80, 46 + 10 + 34 + 17);   // INK
-        q.up(80, 46 + 10 + 34 + 17);
-        const int ix = 344 + 18 + 3 * 44 + 16, iy = 46 + 10 + 34 - 10 + 18 + 44 + 16;   // (ink 8: LILAC)
+        q.down(80, 46 + 10 + 30 + 15);   // INK
+        q.up(80, 46 + 10 + 30 + 15);
+        const int ix = 344 + 18 + 3 * 44 + 16, iy = 46 + 10 + 30 - 10 + 18 + 44 + 16;   // (ink 8: LILAC)
         q.move(ix, iy);
         q.draw(px.data(), v);
         if (!out.empty()) ppm(out + "/12_tessera_inks.ppm", px);
@@ -487,8 +556,8 @@ int main(int argc, char **argv)
             if (mos >= 0)
             {
                 q.down(100, 25), q.up(100, 25);
-                q.down(80, 46 + 10 + 34 + 17), q.up(80, 46 + 10 + 34 + 17);   // INK
-                const int mx2 = 344 + 18 + mos % 5 * 44 + 16, my2 = 46 + 10 + 34 - 10 + 18 + mos / 5 * 44 + 16;
+                q.down(80, 46 + 10 + 30 + 15), q.up(80, 46 + 10 + 30 + 15);   // INK
+                const int mx2 = 344 + 18 + mos % 5 * 44 + 16, my2 = 46 + 10 + 30 - 10 + 18 + mos / 5 * 44 + 16;
                 q.down(mx2, my2), q.up(mx2, my2);
                 q.take_ink_request();
                 q.down(100, 25), q.up(100, 25);   // (the menu again: INK's row)
@@ -520,16 +589,16 @@ int main(int argc, char **argv)
         CHECK(q.take_size_request() == -1, "no size asked for yet");
         q.down(100, 25), q.up(100, 25);
         CHECK(q.menu_shown(), "the menu again");
-        q.down(300, 200), q.up(300, 200);   // (SIZE's row, its right end: 200)
+        q.down(300, 180), q.up(300, 180);   // (SIZE's row, its right end: 200)
         CHECK(q.take_size_request() == 200 && !q.menu_shown(), "SIZE 200 picked from the menu");
         q.set_size_pct(200);
         q.down(100, 25), q.up(100, 25);
         q.draw(px.data(), v);
         if (!out.empty()) ppm(out + "/14_tessera_size.ppm", px);   // (the menu: SIZE 200 lit)
-        q.down(247, 200), q.up(247, 200);
+        q.down(247, 180), q.up(247, 180);
         CHECK(q.take_size_request() == 150, "SIZE 150 picked from the menu");
         q.down(100, 25), q.up(100, 25);
-        q.down(300, 200), q.up(300, 200);
+        q.down(300, 180), q.up(300, 180);
         CHECK(q.take_size_request() == -1, "SIZE 200 again: nothing to ask (it is 200 already)");
         {   // a frame dragged to 117 %: the row shows 117 lit, left of the presets; 75 picked from it
             q.set_size_pct(117);
@@ -542,10 +611,10 @@ int main(int argc, char **argv)
                 if (pct == 117 && x117 < 0) x117 = x;
             }
             CHECK(x75 > 0 && x117 > 0 && x117 < x75, "SIZE's row: 75 and, left of it, 117 (%d, %d)", x75, x117);
-            q.down(x117, 200), q.up(x117, 200);
+            q.down(x117, 180), q.up(x117, 180);
             CHECK(q.take_size_request() == -1 && !q.menu_shown(), "117 (the size now): nothing to ask");
             q.down(100, 25), q.up(100, 25);
-            q.down(x75, 200), q.up(x75, 200);
+            q.down(x75, 180), q.up(x75, 180);
             CHECK(q.take_size_request() == 75, "SIZE 75 picked from the menu");
             q.set_size_pct(200);
         }
@@ -590,13 +659,51 @@ int main(int argc, char **argv)
         }
     }
 
+    // J8 crisp pixels: at 125 / 140 / 150 / 175 % the FM-1's screen fills its place, each window pixel the screen pixel
+    // under it (nearest: no blur, no black round it, no jump between sizes); none at 100 / 200 % or under a menu; a
+    // click there lands on the pixel shown
+    {
+        Panel q;
+        q.set_inks(inks);
+        q.draw(px.data(), v);
+        Panel::Crisp cr[2];
+        CHECK(q.crisp_rects(100, cr) == 0 && q.crisp_rects(200, cr) == 0 && q.crisp_rects(75, cr) == 0,
+              "J8: nothing at 100, 200 or 75 %%");
+        const int pcts[4] = {125, 140, 150, 175};
+        for (int i = 0; i < 4; i++)
+        {
+            const int pct = pcts[i], ow = Panel::W * pct / 100, oh = Panel::H * pct / 100;
+            CHECK(q.crisp_rects(pct, cr) == 1 && cr[0].sw == TESS_SCREEN && cr[0].bw >= TESS_SCREEN * pct / 100 - 1,
+                  "J8: %d %%: the screen fills its place (%d px)", pct, cr[0].bw);
+            std::vector<uint32_t> o((size_t)ow * oh);
+            Panel::scale(px.data(), o.data(), Panel::W, pct);
+            q.crisp_paint(px.data(), o.data(), ow, pct);
+            const Panel::Crisp &c = cr[0];
+            int bad = 0;
+            for (int y = c.by; y < c.by + c.bh; y++)
+                for (int x = c.bx; x < c.bx + c.bw; x++)
+                    bad += o[(size_t)y * ow + x] != px[(size_t)(c.sy + (y - c.by) * c.sh / c.bh) * Panel::W + c.sx + (x - c.bx) * c.sw / c.bw];
+            CHECK(bad == 0, "J8: %d %%: every pixel a screen pixel, unblended (%d off)", pct, bad);
+            int mx = 0, my = 0;
+            const int wx = c.bx + (30 * c.bw + c.sw - 1) / c.sw, wy = c.by + (40 * c.bh + c.sh - 1) / c.sh;
+            q.to_panel(wx, wy, pct, mx, my);
+            CHECK(mx == c.sx + 30 && my == c.sy + 40, "J8: %d %%: a click on the screen's (30, 40): its pixel (%d, %d)", pct,
+                  mx - c.sx, my - c.sy);
+            q.to_panel(10, 10, pct, mx, my);
+            CHECK(mx == 10 * 100 / pct && my == 10 * 100 / pct, "J8: off the screen: as before");
+            if (!out.empty()) ppm(out + "/15_crisp_" + std::to_string(pct) + ".ppm", o, ow, oh);
+        }
+        q.down(100, 20), q.up(100, 20);   // (the menu open over it: none)
+        CHECK(q.crisp_rects(150, cr) == 0, "J8: the menu open: none (it would be cut)");
+    }
+
     // FM-1 USB: TESSERA's menu row (OFF / ON, or a click on the row: the other one), the FM-1 shells' button
     {
         Panel q;
         CHECK(q.take_fm1_request() == -1, "FM-1 USB: nothing asked yet");
         q.down(100, 20);   // (the mark: the menu)
         q.up(100, 20);
-        int y = 46 + 10 + 4 * 34 + 2 * 18 + 17;   // (panel.cpp row_y(ROW_FM1): the row's middle)
+        int y = 46 + 10 + 4 * 30 + 2 * 18 + 15;   // (panel.cpp row_y(ROW_FM1): the row's middle)
         q.down(310, y);   // ON (the right one)
         q.up(310, y);
         CHECK(q.take_fm1_request() == 1 && q.take_fm1_request() == -1, "the menu's ON asks once");
@@ -613,7 +720,7 @@ int main(int argc, char **argv)
         CHECK(q.take_fm1_request() == 1, "another Tessera has it: a click asks to take it");
         CHECK(q.menu_shown(), "the menu stays open");
         // KEYS: the computer keyboard Tessera's (ON, the default) or the DAW's (OFF)
-        int ky = 46 + 10 + 5 * 34 + 2 * 18 + 22 + 17;   // (panel.cpp row_y(ROW_KEYS): the row's middle)
+        int ky = 46 + 10 + 5 * 30 + 2 * 18 + 22 + 15;   // (panel.cpp row_y(ROW_KEYS): the row's middle)
         CHECK(q.keys_on() && q.take_keys_request() == -1, "KEYS on to start, nothing asked");
         q.down(254, ky);   // OFF
         q.up(254, ky);
@@ -624,7 +731,7 @@ int main(int argc, char **argv)
         CHECK(q.keys_on() && q.take_keys_request() == 1, "KEYS ON asks for on");
         CHECK(q.key(0x2C, true) && (q.input.keys & 1u) && q.key(0x2C, false), "KEYS ON: Z plays again");
         // HOVER HELP: OFF to start; ON asks once
-        int hy = ky + 34;   // (row_y(ROW_HOVER)'s middle)
+        int hy = ky + 30;   // (row_y(ROW_HOVER)'s middle)
         CHECK(!q.hover_help() && q.take_hover_request() == -1, "HOVER HELP off to start, nothing asked");
         q.down(310, hy);   // ON
         q.up(310, hy);
@@ -632,13 +739,39 @@ int main(int argc, char **argv)
         q.down(254, hy);   // OFF
         q.up(254, hy);
         CHECK(!q.hover_help() && q.take_hover_request() == 0, "HOVER HELP OFF asks for off");
+        // KNOBS: MID to start (a detent every 4 px); FAST and SLOW asked once each
+        int ny = hy + 30;   // (row_y(ROW_KNOBS)'s middle; KEYBED, under it, is online Cosmati's only)
+        CHECK(q.knob_speed() == Panel::KNOB_MID && q.take_knob_request() == -1, "KNOBS MID to start, nothing asked");
+        q.down(310, ny), q.up(310, ny);
+        CHECK(q.knob_speed() == Panel::KNOB_FAST && q.take_knob_request() == Panel::KNOB_FAST, "KNOBS FAST picked");
+        q.down(170, ny), q.up(170, ny);
+        CHECK(q.knob_speed() == Panel::KNOB_SLOW && q.take_knob_request() == Panel::KNOB_SLOW, "KNOBS SLOW picked");
+        q.set_knob_speed(Panel::KNOB_MID);
+        {   // KEYBED in online Cosmati's menu: SHORT asked; the panel 96 px shorter, OCT- inside the keybed
+            Panel w;
+            w.set_inks(inks);
+            w.set_web(true);
+            w.down(100, 25), w.up(100, 25);
+            const int by = 46 + 10 + 2 * 18 + 22 + 7 * 30 + 15;   // (row_y(ROW_KEYBED)'s middle, web: seven rows over it)
+            w.down(300, by), w.up(300, by);
+            CHECK(w.take_keybed_request() == 1, "KEYBED SHORT asked (web)");
+            Panel::keys_short = true;
+            w.relayout();
+            CHECK(w.height() == Panel::H - Panel::KEYS_CUT, "KEYBED SHORT: the panel %d high", w.height());
+            std::vector<uint32_t> sp(Panel::W_MAX * Panel::H_MAX);
+            w.draw(sp.data(), v);
+            Panel::keys_short = false;
+            w.relayout();
+            CHECK(w.height() == Panel::H, "KEYBED FULL again");
+            w.set_web(false);   // (the menu's layout is one for every panel)
+        }
         // OUTPUTS: STEREO to start; MONO asks once (the ports change from the DAW's next load)
         // TRACK: its list (copy, paste, paste the sound, move up, down), each a request for the selected track; the
         // keys (Ctrl+C ..) the same; T1 can't move up
-        int ty = 46 + 10 + 9 * 34 + 2 * 18 + 22 + 17;   // (row_y(ROW_TRACK)'s middle)
+        int ty = 46 + 10 + 10 * 30 + 2 * 18 + 22 + 15;   // (row_y(ROW_TRACK)'s middle)
         CHECK(q.take_track_request().what == Panel::TR_NONE, "TRACK: nothing asked to start");
         q.down(100, ty), q.up(100, ty);   // (the row: its list)
-        int ly0 = ty - 18 - 10 + 10;      // (the list's first row's top)
+        int ly0 = ty - 16 - 10 + 10;      // (the list's first row's top)
         q.down(400, ly0 + 15), q.up(400, ly0 + 15);
         Panel::TrackRequest tr = q.take_track_request();
         CHECK(tr.what == Panel::TR_COPY && !q.menu_shown(), "TRACK > COPY asked (%d), the menu shut", tr.what);
@@ -656,7 +789,7 @@ int main(int argc, char **argv)
               "Ctrl+V, Alt+Down, Ctrl+C: their requests");
         CHECK(!q.shortcut('X'), "Ctrl+X: not Cosmati's");
         q.down(100, 25), q.up(100, 25);
-        int oy = 46 + 10 + 10 * 34 + 2 * 18 + 22 + 17;   // (row_y(ROW_OUTS)'s middle)
+        int oy = 46 + 10 + 11 * 30 + 2 * 18 + 22 + 15;   // (row_y(ROW_OUTS)'s middle)
         CHECK(q.take_outs_request() == -1, "OUTPUTS: nothing asked to start");
         q.down(200, oy);   // MONO
         q.up(200, oy);
@@ -665,7 +798,7 @@ int main(int argc, char **argv)
         q.up(300, oy);
         CHECK(q.take_outs_request() == 0, "OUTPUTS STEREO asks for stereo");
         // CLOCK: OFF to start; PULSE and MIDI each on and off, OFF both off (MIDI greyed, still picked, in a DAW)
-        int cy = oy + 34;   // (row_y(ROW_CLOCK)'s middle)
+        int cy = oy + 30;   // (row_y(ROW_CLOCK)'s middle)
         CHECK(q.take_clock_request() == -1 && q.clock_bits() == 0, "CLOCK: OFF, nothing asked to start");
         q.down(300, cy);   // PULSE
         q.up(300, cy);
@@ -682,14 +815,25 @@ int main(int argc, char **argv)
         q.down(170, cy);   // OFF
         q.up(170, cy);
         CHECK(q.take_clock_request() == 0 && q.clock_bits() == 0, "CLOCK OFF: both off");
+        // SAMPLES (samples 2c): EMBED on and off (asked each time, the menu open), FOLDER... the folder picker
+        int smy = cy + 30;   // (row_y(ROW_SAMPLES)'s middle)
+        CHECK(q.embed_on() && q.take_embed_request() == -1, "SAMPLES: EMBED on, nothing asked to start");
+        q.down(185, smy), q.up(185, smy);
+        CHECK(!q.embed_on() && q.take_embed_request() == 0 && q.take_embed_request() == -1 && q.menu_shown(),
+              "EMBED off asks once, the menu open");
+        q.down(185, smy), q.up(185, smy);
+        CHECK(q.embed_on() && q.take_embed_request() == 1, "EMBED on again");
+        q.down(310, smy), q.up(310, smy);
+        CHECK(q.take_file_request() == Panel::FILE_FOLDER && !q.menu_shown(), "FOLDER... asks FILE_FOLDER, the menu shut");
+        q.down(100, 25), q.up(100, 25);   // (the menu again, for MANUAL)
         // MANUAL: a click asks the window to open the Cosmati manual's page, and shuts the menu
-        int my = 46 + 10 + 12 * 34 + 3 * 18 + 22 + 17;   // (row_y(ROW_MANUAL)'s middle)
+        int my = 46 + 10 + 14 * 30 + 3 * 18 + 22 + 15;   // (row_y(ROW_MANUAL)'s middle)
         q.down(100, my), q.up(100, my);
         CHECK(q.take_file_request() == Panel::FILE_MANUAL && !q.menu_shown(), "MANUAL asks FILE_MANUAL, the menu shut");
         CHECK(std::string(Panel::manual_url()).find("/cosmati/") != std::string::npos, "the manual's page is /cosmati/");
         q.down(100, 25), q.up(100, 25);   // (the menu again, for LISTEN)
         // LISTEN: < OFF >, the channel whose notes steer (listen.h)
-        int ly = 46 + 10 + 7 * 34 + 2 * 18 + 22 + 17;   // (row_y(ROW_LISTEN)'s middle)
+        int ly = 46 + 10 + 8 * 30 + 2 * 18 + 22 + 15;   // (row_y(ROW_LISTEN)'s middle)
         auto lclick = [&](int x) { q.down(x, ly), q.up(x, ly); return q.take_listen_request(); };
         CHECK(q.listen() == 0 && q.take_listen_request() == -1, "LISTEN OFF to start, nothing asked");
         CHECK(lclick(198) == -1, "< at OFF: nothing");
@@ -700,7 +844,7 @@ int main(int argc, char **argv)
         q.set_listen(16);
         CHECK(lclick(306) == -1 && q.listen() == 16, "> at 16: nothing");
         // SPLIT, the row under: 48 to start, < and > an octave, 12..108
-        int sy = ly + 34;   // (row_y(ROW_SPLIT)'s middle)
+        int sy = ly + 30;   // (row_y(ROW_SPLIT)'s middle)
         auto sclick = [&](int x) { q.down(x, sy), q.up(x, sy); return q.take_split_request(); };
         CHECK(q.split() == 48 && q.take_split_request() == -1, "SPLIT 48 to start, nothing asked");
         CHECK(sclick(198) == 36 && sclick(306) == 48 && sclick(306) == 60, "< 36, > 48, > 60");
@@ -904,6 +1048,16 @@ int main(int argc, char **argv)
                       "a right-click on KNOB 2's column: its menu, HELP first (G2)");
                 q.draw(px.data(), v);
                 if (!out.empty()) ppm(out + "/10f_tessera_value_menu.ppm", px);
+                {   // J1: each row's key right-aligned in DIM; rows with none, none
+                    std::vector<std::string> k = q.ctx_keys();
+                    CHECK(k.size() == 9 && k[0].empty() && k[1] == "DOUBLE-CLICK" && k[5] == "CTRL+CLICK" && k[7] == "CTRL+R" &&
+                              k[8].empty(),
+                          "J1: the value menu's keys (TYPE A VALUE %s, DICE THE PAGE %s)", k.size() > 5 ? k[5].c_str() : "-",
+                          k.size() > 7 ? k[7].c_str() : "-");
+                    CHECK(q.ctx_width() >= 230, "J1: the value menu at least as wide as before (%d)", q.ctx_width());
+                }
+                CHECK(q.ctx_seps() == std::vector<int>({1, 3, 6}),
+                      "J2: the value menu's groups: HELP DEFAULT | COPY PASTE | RANDOM TYPE LOCK | DICE PUT BACK");
                 CHECK(q.down(mx + 20, my + 4 + 7) && q.input.zones.size() == 1 && q.input.zones[0].action == TESS_ZA_HELP,
                       "..its HELP row asks for its help");
                 q.up(mx + 20, my + 11);
@@ -924,6 +1078,53 @@ int main(int argc, char **argv)
                 press(1u << 19, 0.05);
                 CHECK(shot(0.4) == fx, "? again closes it");
             }
+        }
+
+        {   // dub mutes 1: a right-click on an ATLAS track's ENTRIES cell: AUTO, its parts, one taken out from there
+            int cell = -1;
+            int32_t m0 = tess_core_param_get(0x200, 2);
+            tess_core_param_set(0x200, 2, 5);   // (T3 ATLAS: PID_TESS(TX_MODE), TESS_ENG_GRIDS)
+            for (int k = 0; k < 16 && cell < 0; k++)
+            {
+                press(1u << 5, 0.05);   // GLO: its pages round to ENTRIES
+                shot(0.2);
+                for (uint32_t i = 0; i < v.zone_count; i++)
+                    if (v.zones[i].kind == TESS_ZONE_EGRID && !std::strcmp(v.zones[i].name, "T3 SECTION B")) cell = (int)i;
+            }
+            CHECK(cell >= 0 && v.zones[cell].vrole == 4 && v.zones[cell].role == 0, "ENTRIES: T3's B cell, four parts, none out");
+            if (cell >= 0)
+            {
+                const tess_zone_t c = v.zones[cell];
+                const int mx = 292 + 8 + c.x + c.w / 2, my = 44 + 8 + c.y + c.h / 2;
+                q.draw(px.data(), v);
+                CHECK(q.latch(mx, my) && q.ctx_rows().size() == 6 && q.ctx_rows()[0] == "T3 SECTION B" &&
+                          q.ctx_rows()[1] == "AUTO" && q.ctx_rows()[2] == "KICK" && q.ctx_rows()[5] == "PART 4",
+                      "its menu: AUTO, KICK SNARE HAT PART 4 (%zu rows)", q.ctx_rows().size());
+                CHECK(q.ctx_seps() == std::vector<int>({0, 1}), "its groups: the cell | AUTO | the parts");
+                const int ry = q.ctx_row_mid(2);
+                q.input.zones.clear();
+                q.down(mx + 20, ry), q.up(mx + 20, ry);
+                CHECK(q.input.zones.size() == 1 && q.input.zones[0].action == TESS_ZA_PART && q.input.zones[0].n == 0,
+                      "KICK: PART 0 asked for");
+                for (const auto &a : q.input.zones) tess_core_zone_do(&a.z, a.action, a.n);
+                q.input.zones.clear();
+                shot(0.3);
+                for (uint32_t i = 0; i < v.zone_count; i++)
+                    if (v.zones[i].kind == TESS_ZONE_EGRID && !std::strcmp(v.zones[i].name, "T3 SECTION B")) cell = (int)i;
+                CHECK((uint8_t)v.zones[cell].role == 1u, "the kick out in B (the zone's role %d)", v.zones[cell].role);
+                q.draw(px.data(), v);
+                q.latch(mx, my);
+                CHECK(q.ctx_rows().size() == 6 && q.ctx_rows()[2] == "KICK  (OUT)", "the menu again: KICK  (OUT)");
+                q.draw(px.data(), v);
+                if (!out.empty()) ppm(out + "/10g_entries_parts_menu.ppm", px);
+                q.down(mx + 20, ry), q.up(mx + 20, ry);
+                for (const auto &a : q.input.zones) tess_core_zone_do(&a.z, a.action, a.n);
+                q.input.zones.clear();
+            }
+            tess_core_param_set(0x200, 2, m0);
+            auto mixer_on = [&]() { return !std::strcmp(v.key_long[3], "T2 MUTE"); };   // (MIXER's keys: GLO's)
+            for (int k = 0; k < 16 && !mixer_on(); k++) press(1u << 5, 0.05), shot(0.2);   // (GLO back on MIXER, as
+                                                                                          // the keys' checks want)
         }
 
         // the keys' jobs (tess_view_t.key_short / key_long): GLO held, MIXER's keys (M / S, ALL HLD FIL TAP); SEQ held,
@@ -1017,7 +1218,7 @@ int main(int argc, char **argv)
             z.up(mx, my - 24);
             int turned = 0;
             for (auto &a : z.input.zones) turned += a.action == TESS_ZA_TURN ? a.n : 0;
-            CHECK(turned == 3, "a drag up 24 px on %s: three detents (%d)", m.name, turned);
+            CHECK(turned == 6, "a drag up 24 px on %s: six detents, KNOBS MID (%d)", m.name, turned);
             run(z, 0.3);
             tess_core_view(&v);
             z.draw(px.data(), v);
@@ -1068,7 +1269,7 @@ int main(int argc, char **argv)
             CHECK(z.down(5, 5) && !z.entry_open(), "a click away shuts it");
             z.up(5, 5);
             // G2: the value's menu: COPY VALUE, the value turned, PASTE VALUE puts it back; RANDOM; a track's menu
-            auto row_y = [&](int r) { return my + 4 + r * 28 + 10; };
+            auto row_y = [&](int r) { return z.ctx_row_mid(r); };   // (J2: the groups' lines counted)
             run(z, 0.3);
             tess_core_view(&v);
             z.draw(px.data(), v);
@@ -1145,11 +1346,15 @@ int main(int argc, char **argv)
                 CHECK(!(v.locked >> mix & 1u), "UNLOCK: the bit gone");
                 z.draw(px.data(), v);
             }
-            tess_core_buttons(1u << 6);   // HOME: a track's menu
-            run(z, 0.05);
-            tess_core_buttons(0);
-            run(z, 0.3);
-            tess_core_view(&v);
+            for (int k = 0; k < 2; k++)   // HOME: a track's menu (on HOME already, HOME flips the bank: again, to 1-4)
+            {
+                tess_core_buttons(1u << 6);
+                run(z, 0.05);
+                tess_core_buttons(0);
+                run(z, 0.3);
+                tess_core_view(&v);
+                if (!(v.track & 4u)) break;
+            }
             z.draw(px.data(), v);
             int tz = -1;
             for (uint32_t i = 0; i < v.zone_count; i++)
@@ -1160,17 +1365,167 @@ int main(int argc, char **argv)
                 const tess_zone_t &t3 = v.zones[tz];
                 int tx = 292 + 8 + t3.x + t3.w / 2, ty = 44 + 8 + t3.y + t3.h / 2;
                 z.take_track_request();
-                CHECK(z.latch(tx, ty) && z.ctx_rows().size() == 9 && z.ctx_rows()[0] == "T3" &&
+                CHECK(z.latch(tx, ty) && z.ctx_rows().size() == 11 && z.ctx_rows()[0] == "T3" &&
                           z.ctx_rows()[1] == "SOUNDS..." && z.ctx_rows()[5] == "MOVE UP",
                       "a right-click on T3: its menu (T3, SOUNDS..., COPY .. MOVE DOWN)");
                 z.draw(px.data(), v);
                 if (!out.empty()) ppm(out + "/09c_track_menu.ppm", px);
-                auto ry = [&](int r) {   // (row r's middle; the menu moved up when it would run off the window)
-                    return ty + 9 * 28 + 8 > Panel::H - 8 ? Panel::H - 8 - 9 * 28 - 8 + 4 + r * 28 + 10 : ty + 4 + r * 28 + 10;
-                };
+                {   // J1: the track menu's keys, right-aligned in DIM, black on the lit row; the card as wide as they need
+                    std::vector<std::string> k = z.ctx_keys();
+                    CHECK(k.size() == 11 && k[0].empty() && k[2] == "CTRL+C" && k[4] == "CTRL+SHIFT+V" && k[5] == "ALT+UP" &&
+                              k[7] == "CTRL+SHIFT+R" && k[8].empty() && k[9].empty() && k[10].empty(),
+                          "J1: the track menu's keys (COPY TRACK %s, MUTATE %s)", k.size() > 2 ? k[2].c_str() : "-",
+                          k.size() > 7 ? k[7].c_str() : "-");
+                    CHECK(z.ctx_width() > 230, "J1: the track menu wider than before, for PASTE SOUND's CTRL+SHIFT+V (%d)",
+                          z.ctx_width());
+                    auto ry4 = [&](int r) { return z.ctx_row_mid(r); };   // (J2: the groups' lines counted)
+                    z.move(tx + 20, ry4(4));   // PASTE SOUND lit
+                    z.draw(px.data(), v);
+                    if (!out.empty()) ppm(out + "/34_menu_keys.ppm", px);
+                    z.move(tx + 20, ry4(0));
+                }
+                auto ry = [&](int r) { return z.ctx_row_mid(r); };   // (row r's middle; the menu moved up when it would run
+                                                                     // off the window; J2: the groups' lines counted)
+                {   // J2: the track menu's groups, a dotted line under each; a group's line is no row
+                    CHECK(z.ctx_seps() == std::vector<int>({0, 1, 4, 6, 8}),
+                          "J2: the track menu's groups: T3 | SOUNDS | COPY PASTE PASTE SOUND | MOVE | MUTATE PUT BACK | PROPERTIES");
+                    CHECK(ry(2) - ry(1) == 28 + 6 && ry(3) - ry(2) == 28, "J2: a line between groups takes 6 px (%d %d)",
+                          ry(2) - ry(1), ry(3) - ry(2));
+                    z.move(tx + 20, ry(2));   // COPY TRACK lit, under the line after SOUNDS...
+                    z.draw(px.data(), v);
+                    if (!out.empty()) ppm(out + "/35_menu_groups.ppm", px);
+                    z.move(tx + 20, ry(1) + 14 + 3);   // (on the line after SOUNDS...: no row lit)
+                    std::vector<uint32_t> on_line = px;
+                    z.draw(on_line.data(), v);
+                    z.move(tx + 20, ry(0));
+                    z.draw(px.data(), v);
+                    CHECK(on_line == px, "J2: the mouse on a group's line lights no row");
+                }
                 z.down(tx + 20, ry(5)), z.up(tx + 20, ry(5));
                 Panel::TrackRequest rq = z.take_track_request();
                 CHECK(rq.what == Panel::TR_UP && rq.track == 2, "..MOVE UP: T3 asked up (%d, T%d)", rq.what, rq.track + 1);
+                {   // J12: PROPERTIES... (the menu's last row): T3's card; the wheel and the keys change it on the card only,
+                    // CANCEL drops it, OK sets it; ADVANCED's fold
+                    tess_param_t in{};
+                    uint32_t pan = 0xFFFF;
+                    for (uint32_t n = 0; n < tess_core_param_count(); n++)
+                    {
+                        uint32_t pid = tess_core_param_at(n, 0, &in);
+                        if (in.name && !std::strcmp(in.name, "PAN")) pan = pid;
+                    }
+                    const int32_t pan0 = tess_core_param_get(pan, 2);
+                    z.latch(tx, ty);
+                    CHECK(z.ctx_rows().size() == 11 && z.ctx_rows()[9] == "PROPERTIES..." && z.ctx_rows()[10] == "RENAME...",
+                          "J12: the track menu ends PROPERTIES..., RENAME...");
+                    z.take_track_request();
+                    z.down(tx + 20, ry(10)), z.up(tx + 20, ry(10));
+                    {
+                        Panel::TrackRequest nr = z.take_track_request();
+                        CHECK(nr.what == Panel::TR_RENAME && nr.track == 2, "RENAME...: T3's NAME asked (%d, T%d)", nr.what,
+                              nr.track + 1);
+                    }
+                    z.latch(tx, ty);
+                    {   // UNDO SAMPLES: the menu of the track whose last drop can be undone ends with it; a click asks
+                        z.key(0x01, true), z.key(0x01, false);
+                        z.set_samples_undo(2);
+                        z.latch(tx, ty);
+                        CHECK(z.ctx_rows().size() == 12 && z.ctx_rows()[11] == "UNDO SAMPLES", "samples: T3's menu ends UNDO SAMPLES");
+                        z.take_track_request();
+                        z.down(tx + 20, ry(11)), z.up(tx + 20, ry(11));
+                        Panel::TrackRequest ur = z.take_track_request();
+                        CHECK(ur.what == Panel::TR_UNDO_SAMPLES && ur.track == 2, "samples: ..clicked, asked (%d, T%d)", ur.what, ur.track + 1);
+                        z.set_samples_undo(-1);
+                        // FIND MISSING... (samples 2c): the menu of a track with missing pads ends with it; a click asks
+                        // the folder picker (FILE_RELINK); under UNDO SAMPLES when both
+                        z.key(0x01, true), z.key(0x01, false);
+                        z.set_samples_missing(1u << 2);
+                        z.latch(tx, ty);
+                        CHECK(z.ctx_rows().size() == 12 && z.ctx_rows()[11] == "FIND MISSING...", "samples: T3's menu ends FIND MISSING...");
+                        z.take_file_request();
+                        z.down(tx + 20, ry(11)), z.up(tx + 20, ry(11));
+                        CHECK(z.take_file_request() == Panel::FILE_RELINK && z.take_track_request().what == Panel::TR_NONE,
+                              "samples: FIND MISSING... asks FILE_RELINK");
+                        z.key(0x01, true), z.key(0x01, false);
+                        z.set_samples_undo(2);
+                        z.latch(tx, ty);
+                        CHECK(z.ctx_rows().size() == 13 && z.ctx_rows()[11] == "UNDO SAMPLES" && z.ctx_rows()[12] == "FIND MISSING...",
+                              "samples: both, UNDO SAMPLES first");
+                        z.key(0x01, true), z.key(0x01, false);
+                        z.set_samples_undo(-1), z.set_samples_missing(0);
+                        z.latch(tx, ty);
+                    }
+                    z.down(tx + 20, ry(9)), z.up(tx + 20, ry(9));
+                    props_tick(z);
+                    std::vector<Panel::PropRow> pr = z.props_rows();
+                    CHECK(z.props_shown() && pr.size() >= 8 && pr[0].name == "LEVEL" && pr[1].name == "PAN",
+                          "J12: T3's card (%zu rows: LEVEL, PAN ..)", pr.size());
+                    z.key(Panel::KEY_DOWN, true), z.key(Panel::KEY_DOWN, false);   // PAN
+                    for (int i = 0; i < 3; i++) z.key(Panel::KEY_RIGHT, true), z.key(Panel::KEY_RIGHT, false);
+                    pr = z.props_rows();
+                    CHECK(z.props_lit() == 1 && pr[1].v == pan0 + 3 && tess_core_param_get(pan, 2) == pan0,
+                          "J12: Right x3 on PAN: +3 on the card, the track not yet (%d %d)", pr[1].v, tess_core_param_get(pan, 2));
+                    z.key(0x01, true), z.key(0x01, false);
+                    props_tick(z);
+                    run(z, 0.1);
+                    CHECK(!z.props_shown() && tess_core_param_get(pan, 2) == pan0, "J12: Esc: CANCEL, nothing set");
+                    z.latch(tx, ty), z.down(tx + 20, ry(9)), z.up(tx + 20, ry(9));
+                    props_tick(z);
+                    int adv = -1, n0 = (int)z.props_rows().size();
+                    for (int i = 0; i < 12 && adv < 0; i++)   // (Down to ADVANCED: Right opens it)
+                    {
+                        z.key(Panel::KEY_DOWN, true), z.key(Panel::KEY_DOWN, false);
+                        if (z.props_lit() == 5) adv = 5;
+                    }
+                    z.key(Panel::KEY_RIGHT, true), z.key(Panel::KEY_RIGHT, false);
+                    z.draw(px.data(), v);
+                    if (!out.empty()) ppm(out + "/38_properties.ppm", px);
+                    z.key(Panel::KEY_UP, true), z.key(Panel::KEY_UP, false);
+                    z.key(Panel::KEY_UP, true), z.key(Panel::KEY_UP, false);
+                    z.key(Panel::KEY_UP, true), z.key(Panel::KEY_UP, false);
+                    z.key(Panel::KEY_UP, true), z.key(Panel::KEY_UP, false);   // (PAN)
+                    CHECK(z.props_lit() == 1, "J12: back up to PAN (%d)", z.props_lit());
+                    z.key(Panel::KEY_LEFT, true), z.key(Panel::KEY_LEFT, false);
+                    z.key(Panel::KEY_LEFT, true), z.key(Panel::KEY_LEFT, false);
+                    (void)n0;
+                    pr = z.props_rows();
+                    const int32_t want = pr[1].v;
+                    CHECK(z.key(0x1C, true) && !z.props_shown(), "J12: Enter: OK, the card shut");
+                    z.key(0x1C, false);
+                    props_tick(z);
+                    run(z, 0.1);
+                    CHECK(tess_core_param_get(pan, 2) == want && want != pan0, "J12: OK set T3's PAN (%d, was %d)",
+                          tess_core_param_get(pan, 2), pan0);
+                    tess_core_param_set(pan, 2, pan0);
+                    run(z, 0.1);
+                }
+                {   // J5: the keyboard in the menu (R: J12's PROPERTIES..., E: RENAME...): each row's letter underlined picks it; Up / Down and Enter
+                    z.latch(tx, ty);
+                    std::vector<int> hot = z.ctx_letters();
+                    std::vector<std::string> rows = z.ctx_rows();
+                    std::string letters;
+                    for (size_t i = 0; i < hot.size(); i++) letters += hot[i] < 0 ? '-' : rows[i][(size_t)hot[i]];
+                    CHECK(letters == "-SCPAMOUTRE", "J5: the track menu's letters (%s)", letters.c_str());
+                    z.key(Panel::KEY_DOWN, true), z.key(Panel::KEY_DOWN, false);
+                    z.key(Panel::KEY_DOWN, true), z.key(Panel::KEY_DOWN, false);
+                    CHECK(z.ctx_lit() == 2, "J5: Down twice from none: COPY TRACK lit (%d; T3 has no job)", z.ctx_lit());
+                    z.draw(px.data(), v);
+                    if (!out.empty()) ppm(out + "/37_menu_letters.ppm", px);
+                    CHECK(z.key(0x1C, true) && z.ctx_rows().empty(), "J5: Enter picks it, the menu shut");
+                    z.key(0x1C, false);
+                    rq = z.take_track_request();
+                    CHECK(rq.what == Panel::TR_COPY && rq.track == 2, "J5: ..COPY TRACK T3 (%d, T%d)", rq.what, rq.track + 1);
+                    z.latch(tx, ty);
+                    CHECK(z.key(0x18, true) && z.ctx_rows().empty(), "J5: O (MOVE DOWN's letter) picks it");   // (O: 0x18)
+                    z.key(0x18, false);
+                    rq = z.take_track_request();
+                    CHECK(rq.what == Panel::TR_DOWN && rq.track == 2, "J5: ..MOVE DOWN T3 (%d)", rq.what);
+                    z.latch(tx, ty);
+                    CHECK(z.key(0x2D, true) && !z.ctx_rows().empty() && z.input.keys == 0,
+                          "J5: a key with no row (X): nothing, the menu stays, no note plays");
+                    z.key(0x2D, false);
+                    z.key(0x01, true), z.key(0x01, false);
+                    z.input.zones.clear();
+                }
                 z.input.zones.clear();
                 z.latch(tx, ty), z.down(tx + 20, ry(1)), z.up(tx + 20, ry(1));   // SOUNDS...: T3 selected, the browser
                 CHECK(z.input.track == 2 && !z.input.zones.empty() && z.input.zones.back().z.kind == TESS_ZONE_MAP &&
@@ -1207,6 +1562,10 @@ int main(int argc, char **argv)
         CHECK(r.input.zones.size() == 2 && r.input.zones[0].action == TESS_ZA_GRAB && r.input.zones[1].action == TESS_ZA_CLICK &&
                   r.input.zones[1].z.x == 50 && r.input.zones[1].z.y == 170,
               "the roll: a press grabs, a still release clicks, at the place (%zu actions)", r.input.zones.size());
+        r.input.zones.clear();
+        r.down(mx, my), r.up(mx, my);   // soon again, there: a double-click, a chord there (no GRAB, no second CLICK)
+        CHECK(r.input.zones.size() == 1 && r.input.zones[0].action == TESS_ZA_DOUBLE && r.input.zones[0].z.x == 50,
+              "a double-click on the roll: DOUBLE at the place (%zu actions)", r.input.zones.size());
         r.input.zones.clear();
         r.down(mx, my);
         for (int i = 1; i <= 3; i++) r.move(mx + 1, my - 4 * i);
@@ -1251,8 +1610,34 @@ int main(int argc, char **argv)
         r.down(mx, my), r.up(mx, my);
         CHECK(r.input.zones.size() == 2 && r.input.zones[1].action == TESS_ZA_CLICK, "a still click: GRAB, CLICK, no DROP");
         r.input.zones.clear();
-        CHECK(r.latch(mx, my) && r.input.zones.size() == 1 && r.input.zones[0].action == TESS_ZA_HELP &&
-                  r.input.zones[0].z.x == 50, "a right-click on the roll: HELP there (remove)");
+        CHECK(r.latch(mx, my) && r.input.zones.size() == 1 && r.input.zones[0].action == TESS_ZA_GRAB,
+              "a right press on the roll: GRAB there");
+        CHECK(r.right_up(mx, my) && r.input.zones.size() == 2 && r.input.zones[1].action == TESS_ZA_HELP &&
+                  r.input.zones[1].z.x == 50, "..let go unmoved: HELP there (remove)");
+        r.input.zones.clear();
+        r.latch(mx, my);   // a right-drag across: an erasing stroke (PAINT -1), then DROP
+        for (int i = 1; i <= 10; i++) r.move(mx + 3 * i, my);
+        r.right_up(mx + 30, my);
+        {
+            int er = 0, other = 0;
+            for (auto &a : r.input.zones) er += a.action == TESS_ZA_PAINT && a.n == -1, other += a.action == TESS_ZA_PAINT && a.n != -1;
+            CHECK(er >= 8 && !other && r.input.zones.back().action == TESS_ZA_DROP, "a right-drag across: erasing (%d), DROP", er);
+        }
+        r.input.zones.clear();
+        r.latch(mx, my), r.move(mx, my - 6), r.move(mx, my - 12), r.right_up(mx, my - 12);
+        {
+            int vel = 0;
+            for (auto &a : r.input.zones) vel += a.action == TESS_ZA_VELOCITY ? a.n : 0;
+            CHECK(vel == 2 && r.input.zones.back().action == TESS_ZA_DROP, "a right-drag up 12 px: velocity two detents (%d)", vel);
+        }
+        r.input.zones.clear();
+        r.move(mx, my), r.move(mx + 1, my), r.move(mx + 4, my);   // the mouse over the roll: HOVER, a pixel pair at a time
+        CHECK(r.input.zones.size() == 2 && r.input.zones[0].action == TESS_ZA_HOVER && r.input.zones[0].n == 1 &&
+                  r.input.zones[1].z.x == 54, "the mouse over the roll: HOVER at its place (%zu)", r.input.zones.size());
+        r.input.zones.clear();
+        r.move(ox - 40, oy - 40);
+        CHECK(r.input.zones.size() == 1 && r.input.zones[0].action == TESS_ZA_HOVER && r.input.zones[0].n == 0,
+              "..and off it: HOVER 0");
         r.input.zones.clear();
         CHECK(r.wheel(mx, my, 1) && r.input.zones.size() == 1 && r.input.zones[0].action == TESS_ZA_WHEEL &&
                   r.input.zones[0].z.y == 170, "the wheel on the roll: at the place");
@@ -1354,14 +1739,15 @@ int main(int argc, char **argv)
         e.set_version("0.1-beta2");
         e.set_size_pct(150);
         CHECK(e.width() == Panel::W, "FM-1 mode first (%d)", e.width());
-        e.down(100, 25), e.up(100, 25);   // the menu; MODE's EXPANDED
-        e.down(300, 164), e.up(300, 164);
-        CHECK(e.take_mode_request() == 1 && e.expanded() && e.width() == Panel::W_EXPANDED,
-              "MODE EXPANDED picked: the panel 1500 wide (%d)", e.width());
+        e.down(100, 25), e.up(100, 25);   // the menu; MODE's WIDE (TALL at the right, then WIDE, FM-1)
+        e.down(250, 150), e.up(250, 150);
+        CHECK(e.take_mode_request() == Panel::MODE_WIDE && e.expanded() && !e.tall() && e.width() == Panel::W_EXPANDED &&
+                  e.height() == Panel::H,
+              "MODE WIDE picked: the panel 1500 wide (%d)", e.width());
         CHECK(!e.menu_shown(), "the menu shuts on a pick");
         e.set_size_pct(100);
         e.down(100, 25), e.up(100, 25);   // SIZE: 150 at most
-        e.down(300, 200), e.up(300, 200);
+        e.down(300, 180), e.up(300, 180);
         CHECK(e.take_size_request() == 150, "EXPANDED's SIZE: 150 at the right");
         CHECK(Panel::size_fit(200, true) == 150 && Panel::size_fit(125, true) == 125 && Panel::size_fit(117, false) == 117 &&
                   Panel::size_fit(40, false) == Panel::PCT_MIN && Panel::size_fit(250, false) == 200,
@@ -1389,6 +1775,47 @@ int main(int argc, char **argv)
                   e.input.tzones.back().action == TESS_ZA_TURN,
               "the wheel on T4's level turns it");
         run(e, 0.1);
+        {   // J14: the rows' M S L and the header's, clicked on the panel (TRACKS at 568,52, 2 px a cell; the toggles' letters
+            // at cells 216, 224, 232; row k from cell 14 + 11 k)
+            auto cell = [](int cx, int cy, int &wx, int &wy) { wx = 568 + cx * 2 + 4, wy = 52 + cy * 2 + 4; };
+            auto click = [&](int cx, int cy) { int wx, wy; cell(cx, cy, wx, wy); e.down(wx, wy); e.up(wx, wy); run(e, 0.2); };
+            const int nt = (int)tess_core_tracks();
+            click(232, 2);                         // the header's L: every track LOCKed
+            CHECK(tess_core_locks(nullptr, 0) == 3u * (uint32_t)nt, "J14: the header's L clicked LOCKs all %d (%u)", nt,
+                  tess_core_locks(nullptr, 0) / 3u);
+            click(224, 14 + 11 * 1 + 2);           // T2's S
+            click(216, 14 + 11 * 4 + 2);           // T5's M
+            run(e, 0.3);
+            tess_core_view(&v);
+            tess_core_tracks_view(&t2, TESS_TRACKS_W, TESS_TRACKS_H);
+            e.draw(wide.data(), v, &t2);
+            if (!out.empty()) ppm(out + "/33_track_toggles.ppm", wide, Panel::W_EXPANDED);
+            int m5 = -1, s2 = -1, hl = -1;
+            for (uint32_t i = 0; i < t2.zone_count; i++)
+            {
+                const tess_zone_t &z = t2.zones[i];
+                if (z.kind == TESS_ZONE_MUTE && z.row == 4) m5 = !std::strcmp(z.value, "ON");
+                if (z.kind == TESS_ZONE_SOLO && z.row == 1) s2 = !std::strcmp(z.value, "ON");
+                if (z.kind == TESS_ZONE_TLOCK && z.row == -1) hl = !std::strcmp(z.value, "ON");
+            }
+            CHECK(m5 == 1 && s2 == 1 && hl == 1, "J14: T5 muted, T2 soloed, the header's L lit (%d %d %d)", m5, s2, hl);
+            int lit = 0;   // the header's L inverted: its bar in full ink round a black letter
+            for (int y = 2; y < 18; y++)
+                for (int x = 462; x < 476; x++) lit += t2.screen[y * TESS_TRACKS_W + x] != t2.screen[0];
+            CHECK(lit > 60 && lit < 14 * 16, "J14: the header's L drawn inverted (%d pixels of ink)", lit);
+            tess_core_transport(1);                // playing: bar.beat left of the header's M S L
+            run(e, 2.6);
+            tess_core_view(&v);
+            tess_core_tracks_view(&t2, TESS_TRACKS_W, TESS_TRACKS_H);
+            e.draw(wide.data(), v, &t2);
+            if (!out.empty()) ppm(out + "/33b_track_toggles_playing.ppm", wide, Panel::W_EXPANDED);
+            tess_core_transport(0);
+            run(e, 0.2);
+            click(232, 2);                         // and all back: none LOCKed, T2's S and T5's M off
+            click(224, 14 + 11 * 1 + 2);
+            click(216, 14 + 11 * 4 + 2);
+            CHECK(!tess_core_locks(nullptr, 0), "J14: the header's L again: none LOCKed");
+        }
         CHECK(!e.key(0x0F, true), "no bank switch in EXPANDED (Tab: nothing)");
         e.down(1396, 524);   // the top key, G5, at the right of the wide keybed
         CHECK(e.input.keys >> 26 & 1u, "the keys across the window: G5 at the right (%08X)", e.input.keys);
@@ -1442,6 +1869,17 @@ int main(int argc, char **argv)
                 if (t2.zones[i].kind == TESS_ZONE_TRACK && t2.zones[i].row == 5)
                     tx = 568 + t2.zones[i].x + t2.zones[i].w / 3, ty = 52 + t2.zones[i].y + t2.zones[i].h / 2;
             CHECK(tx > 0, "TRACKS: T6's row");
+            if (tx > 0)   // samples 1b: where files dropped land (Panel::drop_at)
+            {
+                int dtr, dsx, dsy;
+                e.drop_at(tx, ty, dtr, dsx, dsy);
+                CHECK(dtr == 5 && dsx < 0, "samples: files dropped on T6's row go to T6 (%d)", dtr);
+                e.drop_at(292 + 8 + 120, 44 + 8 + 100, dtr, dsx, dsy);
+                CHECK(dtr == -1 && dsx == 120 && dsy == 100, "samples: ..on the screen, the selected track at the screen's place (%d %d)",
+                      dsx, dsy);
+                e.drop_at(4, 4, dtr, dsx, dsy);
+                CHECK(dtr == -1 && dsx == -1 && dsy == -1, "samples: ..elsewhere, the selected track");
+            }
             if (in && tx > 0)
             {
                 e.input.tzones.clear();
@@ -1569,6 +2007,58 @@ int main(int argc, char **argv)
         CHECK(e.width() == Panel::W && !e.expanded(), "an FM-1 shell: FM-1 mode (%d)", e.width());
         e.set_shell(0);
         CHECK(e.width() == Panel::W_EXPANDED, "TESSERA's shell again: EXPANDED (%d)", e.width());
+
+        // F6: MODE TALL, EXPANDED for a squarer monitor: the top as WIDE's left part, KNOB 1..4 + A / MORPH / B and the
+        // sections in a band under the screens, the keys shorter under that
+        e.down(100, 25), e.up(100, 25);
+        e.down(300, 150), e.up(300, 150);
+        CHECK(e.take_mode_request() == Panel::MODE_TALL && e.expanded() && e.tall() && e.width() == Panel::W_TALL &&
+                  e.height() == Panel::H_TALL,
+              "MODE TALL picked: %d x %d", e.width(), e.height());
+        CHECK(Panel::width_of(true, true) == Panel::W_TALL && Panel::height_of(true, true) == Panel::H_TALL &&
+                  Panel::height_of(false, true) == Panel::H && Panel::W_TALL <= Panel::W_MAX && Panel::H_TALL <= Panel::H_MAX,
+              "TALL's size, FM-1 mode never tall");
+        tess_core_view(&v);
+        tess_core_tracks_view(&t2, TESS_TRACKS_W, TESS_TRACKS_H);
+        std::vector<uint32_t> tall((size_t)Panel::W_MAX * Panel::H_MAX, 0);
+        e.draw(tall.data(), v, &t2);
+        if (!out.empty()) ppm(out + "/16g_tall.ppm", tall, Panel::W_TALL, Panel::H_TALL);
+        const int TW = Panel::W_TALL;
+        int same2 = 0;
+        for (int y = 0; y < TESS_TRACKS_H; y += 3)
+            for (int x = 0; x < TESS_TRACKS_W; x += 3)
+            {
+                uint16_t q = t2.screen[y * TESS_TRACKS_W + x];
+                uint32_t c = 0xFF000000u | ((q >> 11 & 31) * 255 / 31) << 16 | ((q >> 5 & 63) * 255 / 63) << 8 | (q & 31) * 255 / 31;
+                same2 += tall[(52 + y) * TW + 568 + x] == c;
+            }
+        CHECK(same2 == 80 * 160, "TALL: TRACKS at 568,52 as in WIDE (%d)", same2);
+        int ring = 0;   // KNOB 4 in the band: x 388, y 392
+        for (int x = 388 - 24; x <= 388 + 24; x++) ring += tall[392 * TW + x] == 0xFFFFD020u;
+        CHECK(ring >= 2, "TALL: KNOB 4 in the band under the screens (%d)", ring);
+        int bottom = 0;   // the files' row drawn near the bottom, inside the panel
+        for (int x = 0; x < TW; x++) bottom += tall[(Panel::H_TALL - 20) * TW + x] == 0xFFFFD020u;
+        CHECK(bottom > 20, "TALL: OPEN / SAVE / MIDI under the keys (%d)", bottom);
+        e.down(TW - 36 - 30, 500 + 150);   // the top key, G5, at the right of the shorter keybed
+        CHECK(e.input.keys >> 26 & 1u, "TALL: G5 at the keybed's right (%08X)", e.input.keys);
+        e.up(TW - 36 - 30, 500 + 150);
+        {   // the sections at the band's right: PLAY under them
+            const int px0 = TW - 36 - 74 - 84 + 37, py0 = 336 + 4 + 118 + 16;
+            CHECK(e.down(px0, py0) && (e.input.buttons >> 10 & 1u), "TALL: PLAY in the band (%08X)", e.input.buttons);
+            e.up(px0, py0);
+            run(e, 0.2);
+            tess_core_transport(0);
+            run(e, 0.2);
+        }
+        CHECK(e.snap_part_at(52 + 17, 456 + 14) == 0 && e.snap_part_at(378 + 17, 456 + 14) == 1 &&
+                  e.snap_part_at(300, 456 + 14) == 2 && e.snap_part_at(842 + 17, 24) == -1,
+              "TALL: A, MORPH and B under KNOB 1..4, not in the header");
+        e.down(52 + 17, 456 + 14), e.up(52 + 17, 456 + 14);
+        Panel::SnapRequest tr = e.take_snap_request();
+        CHECK(tr.what == Panel::SNAP_CLICK && tr.slot == 0, "TALL: a click on A asks for A (%d %d)", tr.what, tr.slot);
+        e.down(100, 25), e.up(100, 25);   // back to WIDE
+        e.down(250, 150), e.up(250, 150);
+        CHECK(e.take_mode_request() == Panel::MODE_WIDE && !e.tall() && e.width() == Panel::W_EXPANDED, "WIDE again");
     }
 
     {   // G4: MATRIX, a cell dragged onto another: LINK on that one with the first's row; a still press: a click
@@ -1779,6 +2269,147 @@ int main(int argc, char **argv)
             CHECK(!q.map_shown() && v.map_sec == TESS_SEC_PIECE && !std::strcmp(v.map_name[TESS_SEC_PIECE][v.map_at], "LANDSCAPE"),
                   "LANDSCAPE clicked: its page, the map shut (%d %d)", v.map_sec, v.map_at);
             CHECK(q.shortcut('M') && q.map_shown() && !q.key(0x01, true) && !q.map_shown(), "Esc shuts the map");
+            {   // J15: the transport row under the screen: the selected track's pattern, first / previous / next / last; PLAY
+                auto press = [&](int i) {
+                    int bx = 0, by = 0;
+                    if (!q.pat_place(i, bx, by)) return false;
+                    q.down(bx, by);
+                    run(q, 0.05);   // (held a frame, as a click: PLAY is the button's press)
+                    q.up(bx, by);
+                    run(q, 0.1);
+                    frames(1);
+                    return true;
+                };
+                frames(1);
+                const int was = v.pattern;
+                CHECK(press(4) && v.pattern == 7, "J15: >| (stopped): P8 at once (P%d)", v.pattern + 1);
+                CHECK(press(1) && v.pattern == 6, "J15: < : P7 (P%d)", v.pattern + 1);
+                CHECK(press(0) && v.pattern == 0, "J15: |< : P1 (P%d)", v.pattern + 1);
+                CHECK(press(1) && v.pattern == 0, "J15: < on P1: stays (P%d)", v.pattern + 1);
+                CHECK(press(3) && v.pattern == 1, "J15: > : P2 (P%d)", v.pattern + 1);
+                CHECK(press(2) && v.playing, "J15: PLAY plays");
+                CHECK(press(3) && v.pattern == 1 && v.pattern_next == 2, "J15: > while playing: P3 waits for the bar (%d %d)",
+                      v.pattern + 1, v.pattern_next + 1);
+                if (!out.empty()) ppm(out + "/39_transport.ppm", px);
+                CHECK(press(2) && !v.playing, "J15: PLAY again (STOP) stops");
+                press(was == 0 ? 0 : 3);
+                for (int k = 0; k < 8 && v.pattern != was; k++) press(v.pattern < was ? 3 : 1);
+                CHECK(v.pattern == was, "J15: back to P%d", was + 1);
+            }
+            {   // J6: Ctrl+K the command palette: typed words filter pages, actions and tracks; Enter goes; FIND a sound
+                auto type = [&](const char *t) { for (; *t; t++) q.text((uint32_t)(unsigned char)*t); };
+                CHECK(q.shortcut('K') && q.pal_shown() && q.typing(), "J6: Ctrl+K opens the palette (the keys type into it)");
+                std::vector<std::string> all = q.pal_rows();
+                CHECK(all.size() > 20 && all[0] == "DICE THE PAGE", "J6: every action, track and page (%zu rows, %s first)",
+                      all.size(), all.empty() ? "-" : all[0].c_str());
+                type("land");
+                std::vector<std::string> r = q.pal_rows();
+                CHECK(!r.empty() && r[0] == "LANDSCAPE" && r.back() == "FIND SOUNDS: LAND",
+                      "J6: LAND: LANDSCAPE first, FIND SOUNDS last (%s .. %s)", r.empty() ? "-" : r[0].c_str(),
+                      r.empty() ? "-" : r.back().c_str());
+                frames(1);
+                if (!out.empty()) ppm(out + "/36_palette.ppm", px);
+                CHECK(q.key(0x1C, true) && !q.pal_shown(), "J6: Enter goes, the palette shut");
+                run(q, 0.3);
+                frames(1);
+                CHECK(v.map_sec == TESS_SEC_PIECE && !std::strcmp(v.map_name[TESS_SEC_PIECE][v.map_at], "LANDSCAPE"),
+                      "J6: LANDSCAPE shown (%d %d)", v.map_sec, v.map_at);
+                q.shortcut('K');
+                type("t2");
+                r = q.pal_rows();
+                CHECK(!r.empty() && r[0] == "T2", "J6: T2 typed: the track first (%s)", r.empty() ? "-" : r[0].c_str());
+                q.text(TESS_TEXT_BACK), q.text(TESS_TEXT_BACK);
+                type("mutate");
+                r = q.pal_rows();
+                CHECK(r.size() == 2 && r[0].rfind("MUTATE T", 0) == 0, "J6: MUTATE typed: MUTATE and FIND (%zu)", r.size());
+                q.key(Panel::KEY_DOWN, true), q.key(Panel::KEY_DOWN, false);
+                CHECK(q.pal_lit() == 1, "J6: Down lights the next row (%d)", q.pal_lit());
+                q.text(TESS_TEXT_CANCEL);
+                CHECK(!q.pal_shown() && !q.typing(), "J6: Esc shuts it, nothing done");
+                q.shortcut('K');
+                type("qqzz");
+                r = q.pal_rows();
+                CHECK(r.size() == 1 && r[0] == "FIND SOUNDS: QQZZ", "J6: nothing by that name: FIND only (%zu)", r.size());
+                CHECK(q.shortcut('K') && !q.pal_shown(), "J6: Ctrl+K again shuts it");
+            }
+            {   // samples 5: Ctrl+Shift+B the SAMPLES browser: the rows asked of the window, kits first; a file lit is heard,
+                // Enter loads it (the card stays), a kit opens with BACK and LOAD; typing FINDs; Esc shuts it, the hearing too
+                auto type = [&](const char *t) { for (; *t; t++) q.text((uint32_t)(unsigned char)*t); };
+                std::string dir, find;
+                CHECK(q.shortcut('b') && q.samples_shown(), "S5: Ctrl+Shift+B opens the SAMPLES browser");
+                CHECK(q.take_samples_list(dir, find) && dir.empty() && find.empty(), "S5: the folder's top asked for");
+                q.samples_show({{"/lib/DUB", "DUB", "8 FILES", true}, {"/lib/808", "808", "3 FILES", true},
+                                {"/lib/kick 1.wav", "kick 1", "TO KICK", false}}, "/lib");
+                std::vector<std::string> r = q.samples_rows();
+                CHECK(r.size() == 3 && r[0] == "DUB|8 FILES" && r[2] == "KICK 1|TO KICK", "S5: kits, then files (%zu)", r.size());
+                frames(1);
+                if (!out.empty()) ppm(out + "/41_samples.ppm", px);
+                q.key(Panel::KEY_DOWN, true), q.key(Panel::KEY_DOWN, false);
+                q.key(Panel::KEY_DOWN, true), q.key(Panel::KEY_DOWN, false);
+                Panel::SmpRequest h = q.take_samples_request();
+                CHECK(q.samples_lit() == 2 && h.what == Panel::SMP_HEAR && h.path == "/lib/kick 1.wav",
+                      "S5: Down to a file: heard (%d %d)", q.samples_lit(), h.what);
+                q.key(Panel::KEY_UP, true), q.key(Panel::KEY_UP, false);
+                CHECK(q.take_samples_request().what == Panel::SMP_NONE, "S5: a kit lit: nothing heard");
+                q.key(Panel::KEY_DOWN, true), q.key(Panel::KEY_DOWN, false);
+                q.take_samples_request();
+                CHECK(q.key(0x1C, true) && q.samples_shown(), "S5: Enter on a file: the card stays");
+                h = q.take_samples_request();
+                CHECK(h.what == Panel::SMP_LOAD && h.path == "/lib/kick 1.wav", "S5: Enter loads the file (%d)", h.what);
+                q.key(Panel::KEY_UP, true), q.key(Panel::KEY_UP, false);
+                q.key(Panel::KEY_UP, true), q.key(Panel::KEY_UP, false);
+                q.key(Panel::KEY_RIGHT, true), q.key(Panel::KEY_RIGHT, false);
+                CHECK(q.take_samples_list(dir, find) && dir == "/lib/DUB", "S5: Right opens the kit (%s)", dir.c_str());
+                q.samples_show({{"/lib/DUB/KICK.WAV", "KICK", "TO KICK", false}, {"/lib/DUB/SD.WAV", "SD", "TO SNARE", false}}, "/lib");
+                r = q.samples_rows();
+                CHECK(r.size() == 4 && r[0] == "< BACK|" && r[1].rfind("LOAD THE KIT ONTO T", 0) == 0 && r[3] == "SD|TO SNARE",
+                      "S5: in a kit: BACK, LOAD, its files (%zu)", r.size());
+                frames(1);
+                if (!out.empty()) ppm(out + "/41b_samples_kit.ppm", px);
+                q.key(Panel::KEY_DOWN, true), q.key(Panel::KEY_DOWN, false);
+                CHECK(q.samples_lit() == 1 && q.key(0x1C, true) && !q.samples_shown(), "S5: LOAD THE KIT shuts the card");
+                h = q.take_samples_request();
+                CHECK(h.what == Panel::SMP_LOAD && h.path == "/lib/DUB", "S5: the kit loaded as a folder (%s)", h.path.c_str());
+                q.shortcut('b');
+                q.take_samples_list(dir, find);
+                type("snare");
+                CHECK(q.take_samples_list(dir, find) && find == "SNARE", "S5: typed: FIND asked (%s)", find.c_str());
+                q.samples_show({{"/lib/DUB/SD.WAV", "snare 2", "DUB", false}}, "/lib");
+                r = q.samples_rows();
+                CHECK(r.size() == 1 && r[0] == "SNARE 2|DUB", "S5: FIND's rows: no BACK, the kit on the right (%zu)", r.size());
+                q.text(TESS_TEXT_CANCEL);
+                CHECK(!q.samples_shown() && q.take_samples_request().what == Panel::SMP_STOP, "S5: Esc shuts it, the hearing stops");
+                q.shortcut('b');
+                q.take_samples_list(dir, find);
+                q.samples_show({}, "");
+                frames(1);
+                if (!out.empty()) ppm(out + "/41c_samples_none.ppm", px);
+                CHECK(q.samples_rows().empty() && q.shortcut('b') && !q.samples_shown(), "S5: no folder: none; Ctrl+Shift+B again shuts it");
+                q.take_samples_request();
+            }
+            {   // the map's keys (G11 x G12): the first arrow lights the shown page, Up the one above it, Enter goes there
+                const int was = v.map_at;
+                CHECK(q.shortcut('M') && q.map_shown(), "Ctrl+M: the map again");
+                frames(1);
+                CHECK(q.key(Panel::KEY_DOWN, true) && q.key(Panel::KEY_DOWN, false), "the map: an arrow taken");
+                CHECK(q.key(Panel::KEY_UP, true) && q.key(Panel::KEY_UP, false), "the map: Up taken");
+                frames(1);
+                if (!out.empty()) ppm(out + "/30d_page_map_keys.ppm", px);
+                CHECK(q.key(0x1C, true) && !q.map_shown(), "the map: Enter goes and shuts it");
+                q.key(0x1C, false);
+                run(q, 0.3);
+                frames(1);
+                CHECK(v.map_sec == TESS_SEC_PIECE && was > 0 && v.map_at == was - 1,
+                      "Up + Enter: the page above LANDSCAPE (%d %d, was %d)", v.map_sec, v.map_at, was);
+                CHECK(q.shortcut('M') && q.map_shown(), "Ctrl+M: the map once more");
+                frames(1);
+                CHECK(q.key(Panel::KEY_RIGHT, true) && q.key(Panel::KEY_RIGHT, true), "the map: Right twice");
+                CHECK(q.key(0x32, true) && !q.map_shown(), "M shuts the map");
+                q.key(0x32, false);
+                run(q, 0.3);
+                frames(1);
+                CHECK(v.map_sec == TESS_SEC_PIECE && v.map_at == was - 1, "M: no page change (%d %d)", v.map_sec, v.map_at);
+            }
             tess_core_buttons(TESS_BTN_SECTION(TESS_SEC_FX));
             run(q, 0.1);
             tess_core_buttons(0);
@@ -1915,6 +2546,250 @@ int main(int argc, char **argv)
         CHECK(band() != empty, "G13: a generator on: the words gone");
         tess_core_project_new();
         run(q, 0.3);
+    }
+
+    // Cosmati audit J11: a word value's list. A click on a value whose values are words opens them under it, the one
+    // it has inverted; a word clicked, or the arrows and Enter, sets it; Esc or a click elsewhere shuts it; a
+    // double-click is still its default; a value of numbers keeps its click
+    {
+        Panel q;
+        q.set_tracks((int)tess_core_tracks());
+        auto frames = [&](int n) { for (int i = 0; i < n; i++) { tess_core_view(&v); q.draw(px.data(), v); } };
+        auto press = [&](uint32_t bit) { tess_core_buttons(bit); run(q, 0.1); tess_core_buttons(0); run(q, 0.3); frames(1); };
+        auto mid = [&](const tess_zone_t &z, int &x, int &y) { x = 292 + 8 + z.x + z.w / 2, y = 44 + 8 + z.y + z.h / 2; };
+        auto slow = [] { std::this_thread::sleep_for(std::chrono::milliseconds(450)); };   // (past a double-click's 0.4 s)
+        tess_core_track_select(0);
+        int wi = -1, ni = -1;   // (a word value on the screen, and a value of numbers)
+        std::vector<std::string> words;
+        int cur = -1;
+        static const int SECS[] = {TESS_SEC_FX, TESS_SEC_SOUND, TESS_SEC_MOD, TESS_SEC_SCALE, TESS_SEC_GEN};
+        for (int s : SECS)
+        {
+            press(TESS_BTN_SECTION(s));
+            wi = ni = -1;
+            for (uint32_t i = 0; i < v.zone_count; i++)
+            {
+                std::vector<std::string> w;
+                int c = -1;
+                uint32_t pid, tr;
+                if (v.zones[i].kind != TESS_ZONE_KNOB) continue;
+                if (Panel::drop_words(CoreDirect{}, v.zones[i], w, c)) { if (wi < 0) wi = (int)i, words = w, cur = c; }
+                else if (ni < 0 && tess_core_zone_param(&v.zones[i], &pid, &tr)) ni = (int)i;
+            }
+            if (wi >= 0 && ni >= 0) break;
+        }
+        CHECK(wi >= 0 && words.size() >= 3, "J11: a word value on a page (%d words)", (int)words.size());
+        if (wi >= 0)
+        {
+            const tess_zone_t wz = v.zones[wi];
+            std::printf("J11: %s's words: %d (now %s)\n", wz.name, (int)words.size(), wz.value);
+            CHECK(cur >= 0 && words[cur] == wz.value, "J11: the word it has (%s) among them", wz.value);
+            int x, y;
+            mid(wz, x, y);
+            q.down(x, y);
+            CHECK(q.up(x, y) && q.input.zones.empty() && q.drop_rows().empty(), "J11: a click: the words asked for, no click yet");
+            drop_tick(q);
+            CHECK(q.drop_rows() == words && q.drop_now() == cur && q.drop_cursor() == cur && q.input.zones.empty(),
+                  "J11: the list shown, the word it has lit, the click not sent");
+            frames(1);
+            if (!out.empty()) ppm(out + "/32_word_list.ppm", px);
+            if (words.size() > Panel::DROP_ROWS)   // the columns even (13: 7 and 6); Right a column on, Left back
+            {
+                const int rn = ((int)words.size() + 1) / 2;
+                int x0, y0, x1, y1;
+                q.drop_place(0, x0, y0), q.drop_place(rn, x1, y1);
+                CHECK(x1 > x0 && y1 == y0, "J11: %d words in two even columns (%d at the top of the second)", (int)words.size(), rn);
+                const int was = q.drop_cursor();
+                CHECK(q.key(Panel::KEY_RIGHT, true) && q.drop_cursor() == (was + rn < (int)words.size() ? was + rn : was),
+                      "J11: Right: a column on (%d)", q.drop_cursor());
+                q.key(Panel::KEY_RIGHT, false);
+                q.key(Panel::KEY_LEFT, true), q.key(Panel::KEY_LEFT, false);
+                CHECK(q.drop_cursor() == was, "J11: Left: back (%d)", q.drop_cursor());
+            }
+            {   // the pixel rules: the card's edge 2 px with its corners cut; the lit word's bar keeps 3 px clear above
+                // and below its text, 6 px to its left, 2 to its right; its text inside it
+                int cx, cy, cw, ch, bx, by;
+                CHECK(q.drop_card(cx, cy, cw, ch), "J11: the card");
+                const uint32_t HOT = px[(cy) * Panel::W + cx + cw / 2], BG = px[(cy + 3) * Panel::W + cx + 3];
+                CHECK(HOT != BG && px[(cy + 1) * Panel::W + cx + cw / 2] == HOT && px[(cy + 2) * Panel::W + cx + cw / 2] == BG,
+                      "J11: the card's top edge 2 px");
+                CHECK(px[cy * Panel::W + cx] != HOT && px[(cy + 1) * Panel::W + cx + 1] != HOT && px[cy * Panel::W + cx + 2] == HOT,
+                      "J11: its corner cut a dot (2 px)");
+                q.drop_place(cur, bx, by);
+                int l = bx, r = bx;
+                while (px[(by - 10) * Panel::W + l - 1] == HOT) l--;
+                while (px[(by - 10) * Panel::W + r + 1] == HOT) r++;
+                int clear = 1, ink = 0;
+                for (int yy = by - 10; yy < by + 10; yy++)
+                    for (int xx = l; xx <= r; xx++)
+                    {
+                        bool edge = yy < by - 7 || yy >= by + 7 || xx < l + 6 || xx > r - 2;
+                        uint32_t c = px[yy * Panel::W + xx];
+                        if (edge && c != HOT) clear = 0;
+                        if (!edge && c != HOT) ink++;
+                    }
+                CHECK(clear && ink > 10 && r - l + 1 >= 20, "J11: the lit word's bar clear round its text (%d px of text, bar %d wide)",
+                      ink, r - l + 1);
+                CHECK(px[(by - 11) * Panel::W + bx] != HOT && px[(by + 10) * Panel::W + bx] != HOT,
+                      "J11: a clear row between the bar and its neighbours");
+            }
+            const int pick = cur == 0 ? 1 : 0;
+            int px_, py_;
+            q.drop_place(pick, px_, py_);
+            CHECK(q.move(px_, py_) && q.drop_cursor() == pick, "J11: the mouse over a word: the cursor there");
+            frames(1);
+            if (!out.empty()) ppm(out + "/32b_word_list_cursor.ppm", px);
+            q.down(px_, py_);
+            q.up(px_, py_);
+            CHECK(q.drop_rows().empty() && q.input.typed.size() == 1 && words[pick] == q.input.typed[0].text,
+                  "J11: a word clicked: the list shut, %s typed for the value", words[pick].c_str());
+            run(q, 0.3);
+            frames(1);
+            CHECK(words[pick] == v.zones[wi].value, "J11: the value now %s (%s)", words[pick].c_str(), v.zones[wi].value);
+            q.down(x, y), q.up(x, y);   // the keys: Down, Enter: the next word
+            run(q, 0.3);
+            frames(1);
+            CHECK(q.drop_now() == pick && q.drop_cursor() == pick, "J11: open again: the new word lit");
+            CHECK(q.key(Panel::KEY_DOWN, true) && q.drop_cursor() == pick + 1 && q.input.zones.empty() && q.input.enc[0] == 0,
+                  "J11: Down: the cursor a word on, nothing turned");
+            q.key(Panel::KEY_DOWN, false);
+            CHECK(q.key(Panel::KEY_UP, true) && q.drop_cursor() == pick, "J11: Up: back");
+            q.key(Panel::KEY_UP, false);
+            q.key(Panel::KEY_DOWN, true), q.key(Panel::KEY_DOWN, false);
+            CHECK(q.key(0x1C, true) && q.drop_rows().empty() && q.input.typed.size() == 1 &&
+                      words[pick + 1] == q.input.typed[0].text && !(q.input.buttons & (1u << 13)),
+                  "J11: Enter: %s set, not OK", words[pick + 1].c_str());
+            q.key(0x1C, false);
+            run(q, 0.3);
+            frames(1);
+            CHECK(words[pick + 1] == v.zones[wi].value, "J11: the value now %s (%s)", words[pick + 1].c_str(), v.zones[wi].value);
+            q.down(x, y), q.up(x, y);   // Esc: shut, nothing set
+            run(q, 0.1);
+            q.wheel(x, y, -1);
+            CHECK(q.drop_cursor() == pick + 2 || (int)words.size() == pick + 2, "J11: the wheel down: the cursor a word on");
+            q.key(0x01, true), q.key(0x01, false);
+            CHECK(q.drop_rows().empty() && q.input.typed.empty() && !(q.input.buttons & (1u << 12)), "J11: Esc: shut, nothing set, not BACK");
+            q.down(x, y), q.up(x, y);   // the value clicked again: shut, not opened again
+            run(q, 0.1);
+            CHECK(!q.drop_rows().empty(), "J11: open");
+            slow();
+            q.down(x, y), q.up(x, y);
+            run(q, 0.1);
+            CHECK(q.drop_rows().empty(), "J11: its value clicked again: shut, not opened again");
+            slow();
+            q.down(x, y), q.up(x, y), q.down(x, y);   // a double-click: its default, no list
+            CHECK(!q.input.zones.empty() && q.input.zones.back().action == TESS_ZA_DOUBLE, "J11: a double-click: its default");
+            q.up(x, y);
+            run(q, 0.1);
+            CHECK(q.drop_rows().empty(), "J11: ..and no list");
+            slow();
+            q.down(x, y), q.up(x, y);   // a click elsewhere (the body): shut
+            run(q, 0.1);
+            q.down(20, 600), q.up(20, 600);
+            CHECK(q.drop_rows().empty() && q.input.typed.empty(), "J11: a click elsewhere: shut, nothing set");
+            slow();
+            q.down(x, y), q.up(x, y);   // a right-click: shut
+            run(q, 0.1);
+            CHECK(q.latch(x, y) && q.drop_rows().empty(), "J11: a right-click: shut");
+            run(q, 0.3);
+            frames(1);
+        }
+        {   // a page's own picker (SCALE's list of scales, a KNOB zone as tall as the page): no list over it
+            press(TESS_BTN_SECTION(TESS_SEC_SCALE));
+            for (uint32_t i = 0; i < v.zone_count; i++)
+            {
+                std::vector<std::string> w;
+                int c = -1;
+                if (v.zones[i].kind != TESS_ZONE_KNOB || v.zones[i].h <= Panel::DROP_TALL) continue;
+                CHECK(!Panel::drop_words(CoreDirect{}, v.zones[i], w, c), "J11: %s (%d px tall, a picker): no list",
+                      v.zones[i].name, v.zones[i].h);
+            }
+        }
+        if (ni >= 0)   // a value of numbers: no list, its click goes on after the tick
+        {
+            int x, y;
+            mid(v.zones[ni], x, y);
+            const tess_zone_t nz = v.zones[ni];
+            q.input.zones.clear();
+            q.down(x, y), q.up(x, y);
+            drop_tick(q);
+            CHECK(q.drop_rows().empty() && !q.input.zones.empty() && q.input.zones.back().action == TESS_ZA_CLICK &&
+                      q.input.zones.back().z.role == nz.role,
+                  "J11: %s (numbers): no list, its click sent", nz.name);
+            run(q, 0.3);
+        }
+        press(1u << 6);   // HOME
+    }
+
+    {   // samples 1c: a right-click on a lane's name in a KIT USER track's GRID: that pad's card; OK sets it
+        Panel q;
+        q.set_shell(1);
+        tess_core_project_new();
+        run(q, 0.3);
+        int dt = -1;
+        tess_param_t in{};
+        for (uint32_t tr = 0; tr < tess_core_tracks() && dt < 0; tr++)
+            if (tess_core_param_info(0x6F, tr, &in) && in.min == 4) dt = (int)tr;
+        CHECK(dt >= 0, "1c: a DRUM track in a new project");
+        static int16_t sine[4410];
+        for (int i = 0; i < 4410; i++) sine[i] = (int16_t)(16000.0 * std::sin(i * 0.05));
+        int gz = -1;
+        if (dt >= 0)
+        {
+            tess_core_param_set(0x6F, (uint32_t)dt, 7);
+            tess_core_pad((uint32_t)dt, 0, sine, 4410, "SINE");
+            tess_core_track_select((uint32_t)dt);
+            for (int i = 0; i < 12 && gz < 0; i++)
+            {
+                tess_core_buttons(1u << 9), run(q, 0.05), tess_core_buttons(0), run(q, 0.2);   // (SEQ)
+                tess_core_view(&v);
+                q.draw(px.data(), v);
+                for (uint32_t k = 0; k < v.zone_count; k++)
+                    if (v.zones[k].kind == TESS_ZONE_ROLL && (v.zones[k].row & 0x4000)) gz = (int)k;
+            }
+        }
+        CHECK(gz >= 0, "1c: the DRUM track's GRID");
+        if (gz >= 0)
+        {
+            const tess_zone_t g = v.zones[gz];
+            const int nx = 292 + 8 + g.x - 6, ly = 44 + 8 + g.y;   // (left of the grid: the lanes' names)
+            int lane_y[8], seen = 0;
+            for (int yy = g.y; yy < g.y + g.h; yy++)
+            {
+                int l = tess_core_lane_at(10, yy);
+                if (l >= 0 && !(seen >> l & 1)) lane_y[l] = 44 + 8 + yy + 4, seen |= 1 << l;
+            }
+            (void)ly;
+            CHECK(seen == 0xFF, "1c: every lane found down the grid (%02X)", seen);
+            CHECK(q.latch(nx, lane_y[0]), "1c: a right-click on KICK's name is taken");
+            props_tick(q);
+            std::vector<Panel::PropRow> pr = q.props_rows();
+            CHECK(q.props_shown() && q.props_pad() == 0 && pr.size() == 7 && pr[0].name == "TUNE" && pr[1].name == "LEVEL" &&
+                      pr[5].name == "CHOKE" && pad_title == "T" + std::to_string(dt + 1) + " KICK",
+                  "1c: KICK's card: TUNE .. REVERSE (%zu rows, %s)", pr.size(), pad_title.c_str());
+            q.draw(px.data(), v);
+            if (!out.empty()) ppm(out + "/40_pad_card.ppm", px);
+            const int lv0 = tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_LEVEL);
+            q.key(Panel::KEY_DOWN, true), q.key(Panel::KEY_DOWN, false);   // LEVEL
+            for (int i = 0; i < 3; i++) q.key(Panel::KEY_LEFT, true), q.key(Panel::KEY_LEFT, false);
+            CHECK(tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_LEVEL) == lv0, "1c: the card only, the pad not yet");
+            q.key(0x1C, true), q.key(0x1C, false);   // Enter: OK
+            props_tick(q);
+            CHECK(!q.props_shown() && tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_LEVEL) == lv0 - 3,
+                  "1c: OK: KICK's LEVEL set (%d, was %d)", tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_LEVEL), lv0);
+            CHECK(q.latch(nx, lane_y[4]), "1c: HAT O's name");
+            props_tick(q);
+            CHECK(q.props_shown() && q.props_pad() == 4 && q.props_rows()[5].v == 1, "1c: HAT O's card, CHOKE A (%s)",
+                  pad_title.c_str());
+            q.key(0x01, true), q.key(0x01, false);   // Esc: CANCEL
+            props_tick(q);
+            tess_core_param_set(0x6F, (uint32_t)dt, 4);   // 808: no card
+            run(q, 0.2);
+            CHECK(q.latch(nx, lane_y[0]), "1c: 808's KICK name: taken");
+            props_tick(q);
+            CHECK(!q.props_shown() && pad_title == "PADS: KIT USER ONLY", "1c: ..no card, why (%s)", pad_title.c_str());
+            tess_core_pad((uint32_t)dt, 0, nullptr, 0, nullptr);
+        }
     }
 
     std::printf(fails ? "panel test: %d FAILED\n" : "panel test: ok\n", fails);

@@ -12,6 +12,11 @@ static void fm6_send(void);
 static void fm6_init_voice(void);
 static void panel_setup(void);
 static void project_load(uint32_t slot);
+#if TESSERA_MIDI_ONLY
+static int project_cur_is(uint32_t slot);       /* RELOAD (PROJECT's sheet on the music's own slot): project.c */
+static void project_reload(void);
+static void reload_tick(void);
+#endif
 static int project_used(uint32_t slot);
 static int project_old(uint32_t slot);
 static int template_old(void);
@@ -276,14 +281,8 @@ static struct {
     /* drawn-state cache */
     char col[4][40];
     uint32_t graph_sig, head_sig, foot_sig, frame;
-    /* rolling digits (ui_draw.c roll_*): the four card values and the header BPM */
-    struct {
-        char from[7];            /* the value rolling out; "" = idle */
-        uint8_t t0;              /* (ui.frame) of the value's last change */
-        int8_t dir;              /* +1: it went up (the old digit leaves upward), -1: down */
-        uint8_t sig;             /* a card: what its value is of (label, unit, track, engine, palette) */
-    } roll[5];
-    int16_t roll_bpm;            /* the BPM last drawn */
+    uint8_t col_sig[4];          /* a card: what its value is of (label, unit, track, engine, palette; ui_draw.c) */
+    int16_t bpm_drawn;           /* the BPM last drawn */
 } ui;
 
 
@@ -292,7 +291,7 @@ static struct {
 enum { CF_NONE, CF_CLEAR_SEQ, CF_CLEAR_TRK, CF_OVR_PROJ, CF_OVR_USER,
        CF_DEL_ROW, CF_CLEAR_SONG, CF_INIT_SOUND, CF_CLEAR_MOTION, CF_ERASE_USER, CF_TAKE_JAM, CF_NEW_SONG, CF_ERASE_PROJ,
        CF_DEL_PAT, CF_PASTE_PAT, CF_IMPORT, CF_BULK_ERASE, CF_OLD_SETTINGS, CF_OLD_TEMPLATE,
-       CF_PRINT };
+       CF_PRINT, CF_USB_HOST };
                                      /* ui.confirm: REC held on SEQ / ARP, on TRACKS; SAVE over a used slot; a pattern
                                       * over the user's steps; USER ERASE; PATTERNS: Delete pattern, Copy to over a
                                       * pattern in use */
@@ -323,7 +322,7 @@ static const page_t *cur_page(void)
 {
     return page_over ? page_over : arp2_on() ? arp2_page() : midiin2_on() ? &MIDIIN2_PAGE : &PAGES[ui.page];
 }
-#if TESS_SCR_COUNT > 1 && MELODEE_LOOK
+#if TESS_SCR_COUNT > 1
 /* the TRACKS screen shown (the plugin's EXPANDED: tess_core_tracks_view asks for it each frame), and MIXER the page:
  * the strips are there, so the FM-1 screen is the selected track's inspector (Cosmati audit I1; ui_pages.c pv_inspect,
  * ui_input.c tracks_edit, ui_draw.c's knobs) */
@@ -404,15 +403,18 @@ static int arp_page(uint32_t i)
 /* the FX button's pages in Tessera MIDI (tm_midi_pages), in turn; their place in it + 1, 0: not one. The first TM_FX_E
  * are FX's (the effects and the routing), the rest MENU > MIDI SETUP's (the devices, crow: Theo 2026-12-02, sixteen on
  * one button were too many): FAM_TMSET, a family of its own for SELECT and the footer (fam_pages, page_nf) */
-#define TM_FX_N 17u
-#define TM_FX_E 9u
+#define TM_FX_N 23u
+#define TM_FX_E 10u
 #define FAM_TMSET 0x30u
 static uint8_t tm_set_last;                             /* MIDI SETUP's page last used (0: its first) */
+/* HOME's third screen, ALL (Theo 2026-12-04, docs: the 8 tracks a row each): HOME on HOME cycles 1-4, 5-8, ALL; kept
+ * when HOME is left, so HOME comes back to the screen last used */
+static uint8_t tm_all;
 static uint32_t tm_fx_at(uint32_t i)
 {
-    static const char *const ORDER[TM_FX_N] = {"ECHO", "FEEL", "VELOCITY", "PITCH", "TIMING", "CHANNELS", "ROUTE",
-                                               "PROGRAM", "MODULAR", "DEVICES", "MIDI OUT", "MIDI IN", "THRU", "MONITOR",
-                                               "LOOPBACK", "CROW", "CROW IN"};
+    static const char *const ORDER[TM_FX_N] = {"ECHO", "FEEL", "VELOCITY", "PITCH", "NUDGE", "CHANNELS", "ROUTE",
+                                               "PROGRAM", "PC SEQ", "MODULAR", "DEVICES", "MIDI OUT", "MIDI IN", "CLOCK", "AUDIO CLK", "THRU", "KEY TRNS",
+                                               "MONITOR", "LOOPBACK", "CROW", "CROW IN", "CROW II", "TUNER"};
     uint32_t j;
     for (j = 0; i < NPAGES && j < TM_FX_N; j++)
         if (str_eq(PAGES[i].title, ORDER[j]) && PAGES[i].fam == FAM_GLO) return j + 1u;
@@ -423,6 +425,25 @@ static int tm_devs_page(void)                           /* MIDI SETUP > DEVICES 
 {
     return !ui.home && !ui.menu && cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "DEVICES");
 }
+static int tm_clk_page(void)                            /* MIDI SETUP > CLOCK open (its knobs, columns) */
+{
+    return !ui.home && !ui.menu && cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "CLOCK");
+}
+static const char *tm_clk_value(uint32_t k);            /* ui_menu.c */
+static void tm_clk_knob(uint32_t k, int32_t s);
+static int tm_aclk_page(void)                           /* MIDI SETUP > AUDIO CLK open (its knobs, columns) */
+{
+    return !ui.home && !ui.menu && cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "AUDIO CLK");
+}
+static const char *ac_value(uint32_t k, char *b);       /* midi_out.c */
+static void ac_knob(uint32_t k, int32_t s);
+static int tm_tuner_page(void)                          /* MIDI SETUP > TUNER open (its knobs, columns, picture; crow.c
+                                                         * keeps crow's input 1 a tuner while it is drawn) */
+{
+    return !ui.home && !ui.menu && cur_page()->graph == GR_NONE && str_eq(cur_page()->title, "TUNER");
+}
+static const char *tm_tuner_value(uint32_t k, char *b); /* ui_input.c */
+static void tm_tuner_knob(uint32_t k, int32_t s);
 static uint32_t tm_fx_pages(uint8_t *pg, uint32_t fam)  /* FX's (FAM_FX) or MIDI SETUP's (FAM_TMSET) */
 {
     uint32_t i, j, n = 0, set = fam == FAM_TMSET;
@@ -448,7 +469,14 @@ static uint32_t seqm_get(uint32_t tr)
 static const uint8_t SEQM_ORDER[] = {0, 1, 1 + TESS_ENG_CHORD, 1 + TESS_ENG_TURING, 1 + TESS_ENG_EUCLID,
                                      1 + TESS_ENG_MARKOV, 1 + TESS_ENG_MORPH, 1 + TESS_ENG_GRIDS, 1 + TESS_ENG_BOUNCE,
                                      1 + TESS_ENG_AWAKE, 1 + TESS_ENG_POLY, 1 + TESS_ENG_QUAD, 1 + TESS_ENG_CONSTEL,
-                                     1 + TESS_ENG_SERIES, 1 + TESS_ENG_ANSWER};
+                                     1 + TESS_ENG_SERIES,
+#if TESS_CELLS
+                                     1 + TESS_ENG_CELLS,
+#endif
+#if TESS_GROW
+                                     1 + TESS_ENG_GROW,
+#endif
+                                     1 + TESS_ENG_ANSWER};
 _Static_assert(sizeof SEQM_ORDER == TESS_ENG_COUNT + 1u, "SEQM_ORDER: every MODE once");
 static uint32_t seqm_pos(uint32_t m)                    /* a MODE value's place on the knob */
 {
@@ -481,7 +509,14 @@ static void seqm_set(uint32_t tr, int32_t v)
         tessera_param_set(tr, TX_MODE, v >= 2 ? v - 1 : 0);
     }
     if (v == 1) {
-        if (!trk[tr].p[P_AMODE]) trk[tr].p[P_AMODE] = (int16_t)(arp_last[tr] ? arp_last[tr] : 1u);   /* (UP) */
+        if (!trk[tr].p[P_AMODE]) {
+#if TESS_ARP_X
+            if (!arp_last[tr] && tr < TESSERA_TRACKS && !tessera.ar[tr].src)
+                tessera.ar[tr].src = TESS_AR_AUTO;          /* (ARP picked: it plays by itself; a KEYS set before, on
+                                                             * this track since power-on, is kept) */
+#endif
+            trk[tr].p[P_AMODE] = (int16_t)(arp_last[tr] ? arp_last[tr] : 1u);   /* (UP) */
+        }
     } else if (trk[tr].p[P_AMODE]) {
         arp_last[tr] = (uint8_t)trk[tr].p[P_AMODE];
         trk[tr].p[P_AMODE] = 0;                         /* (seq.c lets its notes go) */
@@ -586,8 +621,8 @@ static int page_visible(uint32_t i)
     if (PAGES[i].graph == GR_CHCARDS || PAGES[i].graph == GR_CHSTEPS)   /* (the one shown stays until it is left) */
         return (!ui.home && ui.page == i) || ch_page_on(PAGES[i].graph);
 #endif
-    if (PAGES[i].graph == GR_LAND || PAGES[i].graph == GR_PERF)                      /* LANDSCAPE: the Mono look's (ui_land.c) */
-        return MELODEE_LOOK;
+    if (PAGES[i].graph == GR_LAND || PAGES[i].graph == GR_PERF)                      /* LANDSCAPE (ui_land.c) */
+        return 1;
     if (PAGES[i].graph == GR_MOD)                       /* Tessera: MODS (the cords) instead, MOD's routes become */
         return 0;                                       /* cords (cord.c cord_adopt) */
     if(PAGES[i].fam==FAM_FX && PAGES[i].scope==SC_TRACK && PAGES[i].id[0]==P_FXSEND)
@@ -659,24 +694,35 @@ static void ui_message(const char *s) { ui_say(s, ""); }
 
 #if TESSERA_MIDI_ONLY
 /* Tessera MIDI's MASTER knob (no sound to turn up: main.c reads the pot). MENU > MASTER KNOB picks what it plays: OFF
- * (nothing moves unasked), ENERGY (the project's ENERGY LEVEL) or one of PERF's MACROs. The value is the project's,
- * not the pot's: after power-on, another destination, or the value changing elsewhere (its page, a project load, an
- * undo, the editor) the knob picks it up only once it passes it; until then a turn names the value and the way to it.
- * On HOME, OCT- held and MASTER turned puts the value back to 0 (picked up again from there). While MASTER KNOB is on,
- * HOME's OCT- therefore moves the octave when let go, and not at all after such a turn (ui_input.c).
- * A device setting, in the favorites (row 8 byte 24: MASTER_TAG | 1.. , any other byte OFF) */
-enum { TMM_OFF, TMM_ENERGY, TMM_MACRO1, TMM_N = TMM_MACRO1 + 4 };
+ * (nothing moves unasked), ENERGY (the project's ENERGY LEVEL), one of PERF's MACROs, USB VOL (the device's USB
+ * VOLUME: the computer's audio through the FM-1, which iPadOS and macOS give no control for, #1121) or XFADE (SCENES'
+ * crossfade A to B). The value is the project's or the device's, not the pot's: after power-on, another destination,
+ * or the value changing elsewhere (its page or MENU row, a project load, an undo, the editor, SCENES' FOLLOW) the knob
+ * picks it up only once it passes it; until then a turn names the value and the way to it. On HOME, OCT- held and
+ * MASTER turned puts the value back to its neutral (0; USB VOL its default, 50 %), picked up again from there. While
+ * MASTER KNOB is on, HOME's OCT- therefore moves the octave when let go, and not at all after such a turn (ui_input.c).
+ * USB VOL is saved with the settings once the knob has rested TMM_REST ms: one flash write a gesture, not a step.
+ * A device setting, in the favorites (row 8 byte 24: MASTER_TAG | 1.. , any other byte OFF: older firmware reads
+ * USB VOL and XFADE, appended, as OFF) */
+enum { TMM_OFF, TMM_ENERGY, TMM_MACRO1, TMM_USBVOL = TMM_MACRO1 + 4, TMM_XFADE, TMM_N };
 #define MASTER_SAVED (favorites.factory[8][24])
 #define MASTER_TAG 0xC8u
 #define TMM_MOVE 4u                                     /* the pot's steps (of ~1023) it moves before it counts */
-#define TMM_RESET 24u                                   /* .. with OCT- held, before the value goes to 0 */
-static const char *const TMM_NAME[TMM_N] = {"OFF", "ENERGY", "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4"};
+#define TMM_RESET 24u                                   /* .. with OCT- held, before the value goes to neutral */
+#define TMM_REST 2000u                                  /* USB VOL: saved once the knob rests this long (ms) */
+#if !MELODEE_USB_AUDIO
+#define UA_VOLUME_DEFAULT 50u
+static uint8_t settings_usb_volume = UA_VOLUME_DEFAULT; /* (a build without USB audio: the knob's value kept, unheard) */
+#endif
+static const char *const TMM_NAME[TMM_N] = {"OFF", "ENERGY", "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4", "USB VOL",
+                                            "XFADE"};
 static struct {
     uint16_t at;                                        /* the pot where it last counted */
     int16_t wrote;                                      /* the value as the knob last saw it */
     uint8_t dest, caught;                               /* .. of this destination (0: none seen) */
     uint8_t dn;                                         /* HOME's OCT- held: 1 its octave waiting, 2 used to reset */
     uint16_t dn_at;                                     /* .. the pot when it went down */
+    uint32_t uv_at;                                     /* USB VOL set by the knob: when (|1; 0: saved) */
 } tmm;
 static uint32_t tm_master_dest(void)
 {
@@ -686,22 +732,33 @@ static uint32_t tm_master_dest(void)
 static void tm_master_pick(uint32_t dest) { MASTER_SAVED = (uint8_t)(dest ? MASTER_TAG + dest : 0u); }
 static int32_t tm_master_value(uint32_t dest)
 {
-    return dest == TMM_ENERGY ? tessera.en_level : tessera.macro[(dest - TMM_MACRO1) & 3u];
+    return dest == TMM_ENERGY ? tessera.en_level : dest == TMM_USBVOL ? (int32_t)settings_usb_volume :
+           dest == TMM_XFADE ? (int32_t)tessera.sc_x : tessera.macro[(dest - TMM_MACRO1) & 3u];
 }
+/* where OCT- held puts it back, and HOME's M is off */
+static int32_t tm_master_neutral(uint32_t dest) { return dest == TMM_USBVOL ? (int32_t)UA_VOLUME_DEFAULT : 0; }
 static void tm_master_set(uint32_t dest, int32_t v)
 {
-    tessera_param_set(0, dest == TMM_ENERGY ? TX_EN_LEVEL : TX_MACRO1 + dest - TMM_MACRO1, v);
+    if (dest == TMM_USBVOL) {                           /* (audio.c reads it each block; saved when the knob rests) */
+        settings_usb_volume = (uint8_t)clamp(v, 0, 100);
+        tmm.uv_at = fm1_ms | 1u;
+        return;
+    }
+    tessera_param_set(0, dest == TMM_ENERGY ? TX_EN_LEVEL : dest == TMM_XFADE ? TX_SC_X : TX_MACRO1 + dest - TMM_MACRO1,
+                      v);
 }
 /* the pot's place as the destination's value: its ends a little short of the pot's, ENERGY's middle held at 0 */
 static int32_t tm_master_map(uint32_t dest, uint32_t k10)
 {
     int32_t x = clamp((int32_t)k10 - 12, 0, 1000), v;
+    if (dest == TMM_XFADE)
+        return (x * 127 + 500) / 1000;
     if (dest != TMM_ENERGY)
         return (x + 5) / 10;
     v = (x + 2) / 5 - 100;
     return v >= -3 && v <= 3 ? 0 : v;
 }
-/* "ENERGY -40", "MACRO 2 75" */
+/* "ENERGY -40", "MACRO 2 75", "USB VOL 70%", "XFADE 64" */
 static void tm_master_words(char *b, uint32_t dest, uint32_t size)
 {
     int32_t v = tm_master_value(dest);
@@ -709,6 +766,8 @@ static void tm_master_words(char *b, uint32_t dest, uint32_t size)
     str_cpy(b, TMM_NAME[dest], size);
     str_cpy(b + str_len(b), v > 0 && dest == TMM_ENERGY ? " +" : " ", size - str_len(b));
     fmt_int(n, v);
+    if (dest == TMM_USBVOL)
+        str_cpy(n + str_len(n), "%", 2);
     str_cpy(b + str_len(b), n, size - str_len(b));
 }
 /* each main loop, the pot's reading (0 .. ~1023) */
@@ -716,6 +775,10 @@ static void tm_master_tick(uint32_t k10)
 {
     uint32_t dest = tm_master_dest();
     int32_t cur, was, m;
+    if (tmm.uv_at && fm1_ms - tmm.uv_at >= TMM_REST) {  /* USB VOL rested: saved (stopped; settings_poll waits) */
+        tmm.uv_at = 0;
+        settings_save();
+    }
     if (!dest) {
         tmm.dest = 0;
         return;
@@ -732,10 +795,10 @@ static void tm_master_tick(uint32_t k10)
         tmm.wrote = (int16_t)cur;
         tmm.caught = 0;
     }
-    if (tmm.dn) {                                       /* HOME's OCT- held: a turn puts the value back to 0 */
+    if (tmm.dn) {                                       /* HOME's OCT- held: a turn puts the value back to neutral */
         if (tmm.dn == 1u && (k10 > tmm.dn_at ? k10 - tmm.dn_at : tmm.dn_at - k10) >= TMM_RESET) {
             char b[24];
-            tm_master_set(dest, 0);
+            tm_master_set(dest, tm_master_neutral(dest));
             tmm.wrote = (int16_t)tm_master_value(dest);
             tmm.caught = 0;
             tmm.dn = 2;
@@ -774,11 +837,11 @@ static int tm_master_col(uint32_t graph, uint32_t k)
     uint32_t dest = tm_master_dest();
     return dest && (dest == TMM_ENERGY ? graph == GR_ENERGY && k == 2u : graph == GR_PERF && k == dest - TMM_MACRO1);
 }
-/* the value off its neutral (0): HOME marks it */
+/* the value off its neutral (0; USB VOL its default): HOME marks it */
 static int tm_master_off_neutral(void)
 {
     uint32_t dest = tm_master_dest();
-    return dest && tm_master_value(dest) != 0;
+    return dest && tm_master_value(dest) != tm_master_neutral(dest);
 }
 #else
 #define TM_MASTER_ON_ENERGY() 0
@@ -826,10 +889,16 @@ static void undo_seal(void);
  * oct-taps.md); PRESETS opened from VOICE's Sound row (3), drill_pg that list: OCT+ / OCT- go back to it instead of
  * Stage (ui_browser.c browser_key); any other way to a page forgets it */
 static uint8_t drill_to, drill_pg;
+#if TESSERA_MIDI_ONLY
+static void mx_entered(void);                           /* MATRIX opened: on the selected track's bank (ui_matrix.c) */
+#endif
 static void page_entered(void)
 {
     drill_to = 0;
     const page_t *pg = cur_page();
+#if TESSERA_MIDI_ONLY
+    if (pg->graph == GR_MATRIX) mx_entered();
+#endif
     if (pg->graph == GR_SCALE_PICKER && !ui.scale_picker_seen) {
         ui.scale_family = (uint8_t)(tune_scale() || uscale_on() ? SCALE_FAM_USER :
                                     SCALE_FAMILY[clamp(TSEL->p[P_SCALE], 0, SCALE_TOTAL - 1u)] + 1u);
@@ -1012,7 +1081,9 @@ static uint32_t cs_of(uint32_t i)                       /* page i's section, UI_
         if (p->scope == SC_TMTX && p->id[0] == TXID_SC_A) return UI_SEC_MIX;   /* (SCENES: beside MIXER, PERF) */
 #endif
         return g == GR_TRK || g == GR_PERF ? UI_SEC_MIX :
-               g == GR_PIECE || g == GR_CHAIN || g == GR_ENTRIES || g == GR_LAND ? UI_SEC_PIECE : UI_SEC_SETUP;
+               g == GR_PIECE || g == GR_CHAIN || g == GR_ENTRIES || g == GR_LAND || (CORE_TRACKS > 4 && g == GR_MOVES) ||
+                       (TESS_MAP && g == GR_MAP) ?
+                   UI_SEC_PIECE : UI_SEC_SETUP;
     case FAM_SEQ:
         return g == GR_PATGRID || g == GR_SONG ? UI_SEC_PIECE : g == GR_NONE ? UI_SEC_SETUP : UI_SEC_GEN;
     case FAM_ARP:
@@ -1587,6 +1658,33 @@ static uint32_t preset_rank(const engine_t *e, uint32_t k) { (void)e; return k; 
 #define preset_shown(e) (ENGINES[e]->npresets)
 
 
+#if TESS_SPRING
+/* the dub sirens (Tessadub, 8-track builds): a factory preset that is more than its engine's settings: the track's LFO
+ * on pitch (NOTE: each press starts the sweep from its bottom), FX 1 SYNC ECHO and FX 2 SPRING where those slots are OFF
+ * (a load keeps the track's FX, param_kept). Engine, preset,
+ * then LFO RATE WAVE PIT, ECHO MIX TIME REPEAT, SPRING MIX SIZE DECAY (fx.c; params.c N_ECHODIV: TIME 66 1/8 dotted,
+ * 74 1/4) */
+static const uint8_t SIREN_X[][11] = {
+    {3u, 32u, 70u, 1u, 40u, 55u, 66u, 80u, 35u, 80u, 64u},   /* SID DUB SIREN: a triangle at 2 Hz, +-7 semitones */
+    {3u, 33u, 44u, 2u, 56u, 50u, 74u, 70u, 30u, 90u, 70u},   /* SID PULL UP: a rising saw at 0.5 Hz */
+    {15u, 33u, 57u, 1u, 52u, 50u, 66u, 76u, 40u, 70u, 80u},  /* PHASE WAIL SIREN: a slow wail at 1 Hz */
+};
+static void siren_extras(track_t *t, uint32_t e, uint32_t pi)
+{
+    for (uint32_t k = 0; k < NELEM(SIREN_X); k++) {
+        const uint8_t *x = SIREN_X[k];
+        if (x[0] != e || x[1] != pi)
+            continue;
+        t->p[P_LRATE] = x[2]; t->p[P_LWAVE] = x[3]; t->p[P_LD_PIT] = x[4];
+        if (!t->p[P_FXTYPE]) {                        /* (the FX are the track's, kept by a load: only an empty slot) */
+            t->p[P_FXTYPE] = 12; t->p[P_FXMIX] = x[5]; t->p[P_FXRATE] = x[6]; t->p[P_FXCHAR] = x[7];
+        }
+        if (!t->p[P_FX2TYPE]) {
+            t->p[P_FX2TYPE] = 13; t->p[P_FX2MIX] = x[8]; t->p[P_FX2RATE] = x[9]; t->p[P_FX2CHAR] = x[10];
+        }
+    }
+}
+#endif
 /* preset pi of the engine the track asked for: the sound only (not the steps, not param_kept) */
 static void apply_preset_to(track_t *t, uint32_t pi)
 {
@@ -1621,6 +1719,9 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     if (!TESSERA_MIDI_ONLY)                           /* (Tessera MIDI: that is ENV CC's number) */
         t->p[P_ED_FLT] = pr->fenv;
     t->p[P_VOICE] = pr->mono ? V_LEGATO : V_POLY;   /* mono presets keep the legato feel */
+#if TESS_SPRING
+    siren_extras(t, t->eng_req % NENGINES, pi);
+#endif
     fm6_track_loaded(t);                              /* FM6: the preset's patch */
     or_track_loaded(t);                               /* ORACLE: the preset's patch */
     load_end(t);
@@ -1853,12 +1954,6 @@ static uint32_t act_col(void)
     return ui.act;
 }
 
-static const char *act_name(uint32_t c)          /* column c's action (the footer hint) */
-{
-    if (cur_page()->graph == GR_SONG)
-        return song.playing || chain_busy() ? "STOP" : "PLAY";
-    return c == 3u ? "JOIN" : "SPLIT";           /* (SLICES) */
-}
 
 /* the picked action would do something now (OCT+ blinks) */
 static int act_ready(void)

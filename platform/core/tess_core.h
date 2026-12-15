@@ -83,6 +83,9 @@ uint32_t tess_core_note_expr(uint32_t kind, int32_t ch, int32_t key, uint32_t v)
 /* a note's own tuning (TESS_MPE: a CLAP note's TUNING; else nothing, 0): cents (-12000..12000) added to the bend of
  * the notes from channel ch (-1: every channel) and key (-1: every key), until their next note-on. 0 = queue full */
 uint32_t tess_core_note_tune(int32_t ch, int32_t key, int32_t cents);
+/* the audio input (Cosmati's sidechain, the Daisy's line in), n frames at its own rate, -1..1 (r 0: mono, l and r 0:
+ * silence): the MODS source SIDE follows its level (a build with TESS_SIDE; else nothing). Feed it before each render */
+void tess_core_side(const float *l, const float *r, uint32_t n, uint32_t rate);
 /* the transport: 1 play (from where the song is), 0 stop. Does nothing if it is already so */
 void tess_core_transport(int play);
 uint32_t tess_core_playing(void);
@@ -139,7 +142,9 @@ enum { TESS_ZONE_KNOB = 1, TESS_ZONE_ROW, TESS_ZONE_KEY, TESS_ZONE_TRACK, TESS_Z
  * pitch, in key when the track quantises, over its chord's other notes; TURN_CHORD n: the whole chord, its shape kept;
  * WHEEL n: the note under the mouse n rows. As the keys: STOP TO EDIT while a chain plays or the track records. A DRUM
  * track's NOTES (row bit 14): the grid's lanes, a hit for a note: CLICK toggles it, HELP clears it, TURN or WHEEL n on a
- * hit accents it (+) or not (-). Its drags: TESS_ZA_PAINT .. TESS_ZA_DROP, below */
+ * hit accents it (+) or not (-). Its drags: TESS_ZA_PAINT .. TESS_ZA_DROP, below. DOUBLE (a double-click): a chord in key
+ * on the note there (its 3rd and 5th in the scale; again, its 7th; a full chord: that note alone again; the grid: the
+ * hit toggled). HELP above a step's notes: the whole step cleared. HOVER n (TESS_ZA_HOVER, below) */
 enum { TESS_ZONE_ROLL = 15 };
 /* OP: FM6's algorithm chart, an operator's box (row: the operator, 0..5 for OP 1..6). CLICK: that operator picked (as
  * SELECT on its pages); DOUBLE: its pages opened, the one last used there */
@@ -169,6 +174,13 @@ enum { TESS_ZONE_DROP = 22 };
  * SEND). CLICK: no event there, one at 127; one there, gone. HELP (a right-click): gone. TURN or WHEEL n: the step's
  * send n x 4 up (- down), an event made from the track's own send where there was none */
 enum { TESS_ZONE_SEND = 23 };
+/* TLOCK: a TRACKS row's L (Cosmati audit J14; TESS_HAS_POINTER), row the track. CLICK: the track LOCKed, or unlocked:
+ * DICE and MUTATE leave its values alone (kept with the locks, tess_core_locks). TRACKS' header has an L too, and an M
+ * and an S: those kinds, row -1. CLICK there: every track's on (muted, soloed, LOCKed), or, all on already, off */
+enum { TESS_ZONE_TLOCK = 24 };
+/* EBAR: a bar of GLO > MOVES (an 8-track build's bar moves; the selected track's row); row: the letter * 256 + the
+ * track * 16 + the bar of the phrase. CLICK or DOUBLE: that bar out, or back in (entries.c entries_bar_toggle) */
+enum { TESS_ZONE_EBAR = 25 };
 typedef struct {
     uint16_t x, y, w, h;
     uint8_t kind, group;
@@ -180,11 +192,12 @@ enum { TESS_ZA_TURN, TESS_ZA_CLICK, TESS_ZA_DOUBLE, TESS_ZA_WHEEL, TESS_ZA_HELP,
 enum { TESS_ZA_GRAB = 6, TESS_ZA_TURN_CHORD };   /* (ROLL's: above) */
 enum { TESS_ZA_TURN_FINE = 8 };   /* TURN n a detent at a time, never sped up (Shift held: fine steps) */
 enum { TESS_ZA_RANDOM = 9 };      /* the zone's parameter (tess_core_zone_param) set to a value at random in its range */
-/* ROLL's drags (x, y the mouse's place now): PAINT, a drag across the steps from where it was pressed: each step crossed
- * gets a note at the mouse's pitch if the press was off a note, else loses its note (a DRUM track's grid: the pressed
- * lane's hits, on or off); LENGTH n (Alt and a drag across): the pressed note n steps longer, - shorter; VELOCITY n (Alt
- * and a drag up or down): its velocity 4 a detent (the grid: TURN on a hit, + accented, - not); DROP: the mouse let go
- * after a drag, the drag's edits one undo step (any zone, or none) */
+/* ROLL's drags (x, y the mouse's place now): PAINT n, a drag across the steps from where it was pressed: each empty step
+ * crossed gets a note at the mouse's pitch if the press was off a note, else a copy of the pressed step's note or chord;
+ * n < 0 (a right-drag across) each step crossed loses its note instead (a DRUM track's grid: the pressed lane's hits, on,
+ * or off with n < 0); LENGTH n (Alt and a drag across): the pressed note n steps longer, - shorter; VELOCITY n (Alt
+ * or a right-drag up or down): its velocity 4 a detent (the grid: TURN on a hit, + accented, - not); DROP: the mouse let
+ * go after a drag, the drag's edits one undo step (any zone, or none) */
 enum { TESS_ZA_PAINT = 10, TESS_ZA_LENGTH, TESS_ZA_VELOCITY, TESS_ZA_DROP };
 /* SOUND (tess_core_tracks_do, on a TRACKS row's TRACK zone): a sound of the browser (SAVE > PRESETS) dragged there and
  * let go, n its SOUND cell's place (the cell's row, low byte: rows from the sound shown); that track loads it, as a pick
@@ -202,10 +215,23 @@ enum { TESS_ZA_LOCK = 16, TESS_ZA_DICE };
 enum { TESS_ZA_SET = 18 };   /* a SLIDER's value set at n / 1000 of its range */
 /* DUB (an 8-track build's ENTRIES grid, a letter's head: a front end's right-click menu): n 0 that section a DROP (the
  * spine IN: ANCHOR, or BASS and RHYTHM; the rest OUT); n 1..5 a dub FORM for the whole piece, 1 VERSION 2 SHOWCASE
- * 3 ROCKERS 4 ROOTS 5 STEPPERS (the CHAIN, ENTRIES and the grid by role; entries.c dub_form_apply). Kept off the
+ * 3 ROCKERS 4 ROOTS 5 STEPPERS, then the genre FORMs 6 TECHNO .. 13 HIP-HOP (the CHAIN, ENTRIES and the grid by role;
+ * entries.c dub_form_apply). Kept off the
  * plain clicks on purpose, so other genres aren't steered */
 enum { TESS_ZA_DUB = 19 };
+enum { TESS_DUB_THROW = 100 };   /* TESS_ZA_DUB's n: ENTRIES THROW turned on, or off (a cut exit's last step to the echo) */
 const char *tess_core_dub_form(uint32_t n);   /* dub FORM n's name (TESS_ZA_DUB's n - 1), "" past the last (4 tracks: none) */
+/* PART (an 8-track build's ENTRIES grid, a track's cell, not a head: a front end's right-click menu): its drum part n
+ * out in that letter, or back in (entries.c; an ATLAS track's KICK SNARE HAT PART 4, a drum track's 8 lanes). The
+ * cell's zone has vrole its parts' count (0 none) and role those out, a bit each (as a uint8_t) */
+enum { TESS_ZA_PART = 20 };
+/* HOVER (NOTES' roll, TESS_HAS_POINTER): n 1 the mouse rests at x, y (screen pixels) over the steps, 0 it left them (a
+ * front end sends 0 when the mouse leaves the zone, or the zone goes). While over them the roll's rows stay put (a place
+ * the same pitch click after click) and the foot says what a click there does ("STEP 3 +G5") */
+enum { TESS_ZA_HOVER = 21 };
+/* that cell's drum parts (row: a TESS_ZONE_EGRID zone's): how many (0: not a drum or ATLAS track, a head, 4 tracks),
+ * the first max ones' names into names[] and whether each is out there into out[] (1 out); either may be NULL */
+uint32_t tess_core_egrid_parts(int32_t row, const char **names, uint8_t *out, uint32_t max);
 /* the locks, for a front end's state: out NULL their length; else as many as fit, their length (3 bytes each); load
  * replaces them (a build without TESS_HAS_POINTER: none) */
 uint32_t tess_core_locks(uint8_t *out, uint32_t cap);
@@ -273,12 +299,68 @@ typedef struct {
      * section map_sec (TESS_SEC_N: none, HOME) at place map_at. TESS_ZONE_MAP goes to one */
     uint8_t map_n[TESS_SEC_N], map_sec, map_at;
     char map_name[TESS_SEC_N][16][12];
+    /* the selected track's pattern (Cosmati audit J15; a build with TESS_HAS_POINTER, else 0 and 0xFF): the one playing
+     * (0..7: P1..P8), and the one it changes to at the bar (0xFF: none waiting) */
+    uint8_t pattern, pattern_next;
 } tess_view_t;
 void tess_core_view(tess_view_t *v);
+/* DRUM's KIT USER (user drum samples, an 8-track build with TESS_KIT_USER; else nothing, 0): pad (0..7, the lanes KICK
+ * SNARE CLAP HAT C HAT O TOM RIM BELL) of track tr given a sample: data, len samples, 16-bit mono at tess_core_rate,
+ * kept by the front end until the pad is given another (or 0, len 0: EMPTY, the 808's lane plays), and its name. A
+ * hit already playing it stops first. 0 done, 1 refused */
+uint32_t tess_core_pad(uint32_t tr, uint32_t pad, const int16_t *data, uint32_t len, const char *name);
+/* a pad's setting (TESS_PAD_*): its value, or set it (clamped; TUNE -24..24, LEVEL DECAY VEL 0..127, START 0..100,
+ * CHOKE 0 OFF 1 A 2 B, REVERSE 0..1, MODE 0 VELOCITY 1 CYCLE); pad_get also: TESS_PAD_LEN its samples (0 EMPTY),
+ * TESS_PAD_NLAYER the layers it plays (0..TESS_PAD_LAYERS: the first and the ones after it with a sample, in a row) */
+enum { TESS_PAD_TUNE, TESS_PAD_LEVEL, TESS_PAD_DECAY, TESS_PAD_START, TESS_PAD_VEL, TESS_PAD_CHOKE, TESS_PAD_REV,
+       TESS_PAD_MODE, TESS_PAD_LEN, TESS_PAD_NLAYER };
+enum { TESS_PAD_VELOCITY, TESS_PAD_CYCLE, TESS_PAD_LAYERS = 4 };
+int32_t tess_core_pad_get(uint32_t tr, uint32_t pad, uint32_t which);
+uint32_t tess_core_pad_set(uint32_t tr, uint32_t pad, uint32_t which, int32_t v);
+/* track tr a DRUM track playing KIT USER (its engine changed to DRUM first when it is not one; its pads kept): 0 done,
+ * 1 refused (no such track, or a build without the USER kit) */
+uint32_t tess_core_kit_user(uint32_t tr);
+/* where pad's file is (KIT USER; saved with the project, TSP_SMPL): a path (the front end's: relative to its sample
+ * folder, or whole), the file's size and a short hash, to find it again. ref_set: 0 done, 1 refused (no such pad, or
+ * a path of TESS_PAD_REF or more bytes); a pad set EMPTY (tess_core_pad len 0) loses it. ref: 1 a path there (copied,
+ * NUL ended, cut to cap), 0 none. pads_loaded: a count that steps each time a project's load set the pads (their
+ * settings and paths, no sample held): the front end then loads their files again */
+enum { TESS_PAD_REF = 112 };
+uint32_t tess_core_pad_ref_set(uint32_t tr, uint32_t pad, const char *path, uint32_t size, uint32_t hash);
+uint32_t tess_core_pad_ref(uint32_t tr, uint32_t pad, char *path, uint32_t cap, uint32_t *size, uint32_t *hash);
+uint32_t tess_core_pads_loaded(void);
+/* samples 6: a pad's layers 2..4 (layer 1..3; 0 is tess_core_pad's sample): a sample (as tess_core_pad's: the front
+ * end's, 0 / len 0 none) and where its file is (as pad_ref_set / pad_ref; layer 0: those). MODE plays them: VELOCITY
+ * the hit's velocity in equal bands, the first the softest; CYCLE each hit the next, in order. A pad set EMPTY loses its
+ * layers too. 0 done, 1 refused (no such pad or layer) */
+uint32_t tess_core_pad_layer(uint32_t tr, uint32_t pad, uint32_t layer, const int16_t *data, uint32_t len);
+uint32_t tess_core_pad_layer_ref_set(uint32_t tr, uint32_t pad, uint32_t layer, const char *path, uint32_t size, uint32_t hash);
+uint32_t tess_core_pad_layer_ref(uint32_t tr, uint32_t pad, uint32_t layer, char *path, uint32_t cap, uint32_t *size,
+                                 uint32_t *hash);
+/* the DRUM grid's lane (0 KICK .. 7 BELL) under (x, y), in screen pixels, while the selected track's grid is on the
+ * screen (NOTES of a DRUM track); -1 elsewhere. For a front end's drop of a sample on a lane */
+int32_t tess_core_lane_at(int32_t x, int32_t y);
 /* the selected track (0 .. tess_core_tracks() - 1), and selecting one as KNOB 1 on TRACKS does (its sound, pages and
  * pattern; 8 tracks: the panel's bank of four with it). The selection happens at the UI's next pass */
 uint32_t tess_core_track(void);
 void tess_core_track_select(uint32_t t);
+/* the tracks' names (an 8-track build's, the Daisy's: TESS_TNAMES; saved with the project, TSP_TNAME; else none, each
+ * call refused). name: track tr's into buf (cap bytes, NUL ended; "" unnamed), its length. name_set: sets it, kept to the
+ * NAME screen's set (capitals, digits, - . _ / # + and spaces; letters made capitals, others dropped), at most
+ * TESS_TRACK_NAME characters, "" unnamed: 0 done, 1 refused (no such track, or a build without names). rename: selects
+ * the track and opens the FM-1 screen's NAME for it at the UI's next pass (typed as tess_core_text; OK writes it), as OK
+ * on Tessera MIDI's ALL does */
+enum { TESS_TRACK_NAME = 8 };
+uint32_t tess_core_track_name(uint32_t tr, char *buf, uint32_t cap);
+uint32_t tess_core_track_name_set(uint32_t tr, const char *name);
+void tess_core_track_rename(uint32_t tr);
+/* track tr's label for a host (Cosmati audit G15: its audio output's name): "T1 " and its name if named, else its sound's
+ * category as the browser files it (PAD, BASS, DRUM ..), else "T1" alone; into buf (cap bytes, NUL ended), its length */
+uint32_t tess_core_track_label(uint32_t tr, char *buf, uint32_t cap);
+/* the selected track to pattern bank (0..7: P1..P8), as its pattern key asks (Cosmati audit J15, a front end's
+ * transport row; TESS_HAS_POINTER, else nothing): stopped, at once; playing, at the bar (bank the one playing: the
+ * change waiting undone); not while a CHAIN runs ("STOP TO SWITCH"). The screen says which */
+void tess_core_pattern(uint32_t bank);
 
 /* ---- screen 2, TRACKS (a build whose profile has a second screen, TESS_SCR_COUNT 2: the plugin's EXPANDED mode; else
  * w and h 0 and nothing drawn). Every track at once, a row each (number, role, engine, pattern, the 16 steps of the bar
@@ -287,7 +369,8 @@ void tess_core_track_select(uint32_t t);
  * While MIXER is the page (480 x 240): a strip a track instead (number and role, a fader with a meter, the level in dB,
  * PAN, the FX sends, M, S) */
 enum { TESS_TRACKS_W = 480, TESS_TRACKS_H = 240, TESS_TRACKS_ZONES = 72 };
-/* its zones (the plugin: TESS_HAS_POINTER), in the order a hit is looked for: TESS_ZONE_MUTE, _SOLO, _LEVEL (role -1 the
+/* its zones (the plugin: TESS_HAS_POINTER), in the order a hit is looked for: TESS_ZONE_MUTE, _SOLO, _TLOCK (row -1: the
+ * header's, every track), _LEVEL (role -1 the
  * level, 0..2 FX SEND 1..3) and TESS_ZONE_PAN (MIXER's strips) (row: the track), then TESS_ZONE_TRACK, the rows (a
  * strip's head) */
 enum { TESS_ZONE_MUTE = 5, TESS_ZONE_SOLO, TESS_ZONE_LEVEL };
@@ -308,7 +391,8 @@ void tess_core_tracks_do(const tess_zone_t *z, uint32_t action, int32_t n);
  * front end may keep or hand to another instance of the same build (tess_track.c has the layout).
  * copy: track's copy into out, its length (0 = cap too small; tess_core_tsp_max() always holds one).
  * paste: a copy into track: TESS_PASTE_TRACK the track whole (its MIDI OUT channel stays the target's; its mods and
- * references keep their track numbers), TESS_PASTE_SOUND the sound alone (as a user preset load). 0 done, 1 refused.
+ * references keep their track numbers; its routing, drum lanes and arp come with it), TESS_PASTE_SOUND the sound alone
+ * (as a user preset load: the target's routing, lanes and arp kept). 0 done, 1 refused.
  * swap: tracks a and b change places whole, every reference to them (mods, FOLLOW, BRANCH, LOGIC, SOURCE, QUAD LINK,
  * timed notes, motion; the selected track) renumbered: a move up or down. 0 done, 1 refused. Motion is tracks 1..4's:
  * a track moved or pasted past 4 has none */
@@ -360,6 +444,10 @@ uint32_t tess_core_key(uint32_t root, int32_t minor);
 /* the value v as the FM-1's screen shows it ("SAW", "1/16", "250ms", "42%"), into out (cap bytes, terminated): its
  * length, 0 if pid is not a parameter */
 uint32_t tess_core_param_text(uint32_t pid, uint32_t track, int32_t v, char *out, uint32_t cap);
+/* the value v as a word, whole (a build with TESS_HAS_POINTER: Cosmati audit J11's lists): a name as the page shows it,
+ * not cut to the FM-1's five letters ("PHASER", "FORMANT"; tess_core_param_text: "PHASE", "FORMA"); anything else as
+ * tess_core_param_text. A value typed (tess_core_zone_type) takes either */
+uint32_t tess_core_param_word(uint32_t pid, uint32_t track, int32_t v, char *out, uint32_t cap);
 
 /* ---- a value typed (the plugin: TESS_HAS_POINTER). zone_param: the parameter a screen zone turns (a value's column,
  * KNOB 1..4; MIXER's LEVEL, PAN, a send): 1 with its central ID and track, 0 none (a list's row, an action, a page's own

@@ -13,7 +13,13 @@
  * a neighbouring note, PUSH the note halfway through the step, MIX tossing again for one or the other */
 #define SUB_NOTES (4u + NLANE)
 #define SUB_HITS_MAX 8u
+#if TESS_OXI
+/* SHAPE: where the hits fall (tessera.sub_shape); SWELL and FADE (OXI's repeat ramp; Tessera MIDI, Cosmati, the Daisy): in equal parts,
+ * the velocity rising from 30 % to the step's or falling to 30 % (seq_sub_ramp). Older firmware plays them EVEN */
+enum { SUB_EVEN, SUB_ACCEL, SUB_DECEL, SUB_SWELL, SUB_FADE, SUB_SHAPES };
+#else
 enum { SUB_EVEN, SUB_ACCEL, SUB_DECEL, SUB_SHAPES };   /* SHAPE: where the hits fall (tessera.sub_shape) */
+#endif
 #define SUB_GATE_MIN 32u                                /* samples: a repeat always sounds */
 #ifndef SUB_NOTE_ON
 #define SUB_NOTE_ON trk_note_on                         /* (tests/hostsim.c: logged as a generator's notes) */
@@ -26,6 +32,78 @@ typedef struct {
     uint8_t note[SUB_NOTES], vel[SUB_NOTES];
 } seq_sub_t;
 static seq_sub_t seq_sub[NTRK] __attribute__((section(".pool")));
+#if TESS_OXI
+static uint8_t seq_sub_swell;       /* bit per track: its step's first hit goes out at SWELL's start (midi_out.c midi_out_on) */
+static uint32_t seq_sub_ramp(uint32_t shape, uint32_t k, uint32_t n)   /* hit k of n's velocity, % of the step's */
+{
+    if (n < 2u || (shape != SUB_SWELL && shape != SUB_FADE)) return 100u;
+    k = k * 70u / (n - 1u);
+    return shape == SUB_SWELL ? 30u + k : 100u - k;
+}
+static uint32_t seq_sub_shape(uint32_t tr);
+static void seq_sub_first(uint32_t tr, uint32_t hits)  /* (before a step's notes: hits it will have, 1 none) */
+{
+    seq_sub_swell = (uint8_t)(hits > 1u && seq_sub_shape(tr) == SUB_SWELL ? seq_sub_swell | 1u << tr : seq_sub_swell & ~(1u << tr));
+}
+#else
+#define seq_sub_first(tr, hits) ((void)0)
+#endif
+#if TESS_OXI
+/* SEQ > TEMPO > GROOVE's templates (core.h G_GROOVE: midi_out.c mo_groove in Tessera MIDI, oxi_groove_* below in
+ * Cosmati and the Daisy): 16 steps from PLAY, each a byte: how late, in 5 % of the step (high nibble), and its
+ * velocity, 40 + 5 x the low nibble % (12: as played) */
+#if TESS_GENRE2
+#define GRV_N 11u                                       /* (+ SHUF16, 2STEP, JUNGLE: the genre tools) */
+#else
+#define GRV_N 8u
+#endif
+static const uint8_t GROOVES[GRV_N][16] = {
+    {0x0C, 0x2A, 0x1B, 0x2A, 0x3C, 0x2A, 0x1B, 0x2A, 0x0C, 0x2A, 0x1B, 0x2A, 0x3C, 0x2A, 0x1B, 0x2A},   /* LAID: 2, 4 behind */
+    {0x0C, 0x5A, 0x3B, 0x6A, 0x0C, 0x5A, 0x3B, 0x6A, 0x0C, 0x5A, 0x3B, 0x6A, 0x0C, 0x5A, 0x3B, 0x6A},   /* DRAG */
+    {0x0C, 0x79, 0xDB, 0x99, 0x0C, 0x79, 0xDB, 0x99, 0x0C, 0x79, 0xDB, 0x99, 0x0C, 0x79, 0xDB, 0x99},   /* SHUF8: triplet 8ths */
+    {0x0C, 0x68, 0x2B, 0x78, 0x0B, 0x58, 0x2B, 0x88, 0x0C, 0x68, 0x1B, 0x78, 0x0B, 0x58, 0x3B, 0x88},   /* DILLA */
+    {0x0B, 0x37, 0x19, 0x4C, 0x0B, 0x37, 0x19, 0x4C, 0x0B, 0x37, 0x19, 0x4C, 0x0B, 0x37, 0x19, 0x4C},   /* SAMBA */
+    {0x0A, 0x08, 0x3D, 0x08, 0x0A, 0x08, 0x3D, 0x08, 0x0C, 0x08, 0x3D, 0x08, 0x0A, 0x08, 0x3D, 0x08},   /* SKANK: one drop */
+    {0x0C, 0x1A, 0x0B, 0x2B, 0x1C, 0x0A, 0x2B, 0x1A, 0x0B, 0x2C, 0x1A, 0x0B, 0x1C, 0x2B, 0x0A, 0x1B},   /* HUMAN */
+    {0x0D, 0x09, 0x0B, 0x09, 0x0C, 0x09, 0x0B, 0x09, 0x0C, 0x09, 0x0B, 0x09, 0x0C, 0x09, 0x0B, 0x0A},   /* ACCENT */
+#if TESS_GENRE2
+    {0x0C, 0x6A, 0x0B, 0x6A, 0x0C, 0x6A, 0x0B, 0x6A, 0x0C, 0x6A, 0x0B, 0x6A, 0x0C, 0x6A, 0x0B, 0x6A},   /* SHUF16: 16ths swung */
+    {0x0C, 0x89, 0x0A, 0x8B, 0x0C, 0x89, 0x0A, 0x8B, 0x0C, 0x89, 0x0A, 0x8B, 0x0C, 0x89, 0x0B, 0x8C},   /* 2STEP: garage's
+                                                         * heavy 16th swing, the late ones pushing */
+    {0x0D, 0x28, 0x1A, 0x28, 0x0D, 0x28, 0x1B, 0x38, 0x0C, 0x28, 0x1A, 0x28, 0x0D, 0x38, 0x1B, 0x28},   /* JUNGLE: a break's
+                                                         * ghosts soft and a touch late */
+#endif
+};
+/* step k's byte of GROOVE g (1..), its AMOUNT applied (the genre tools: % of the late and of the accent; 100 as it is) */
+static uint32_t grv_byte(uint32_t g, uint32_t k)
+{
+    uint32_t b = GROOVES[(g - 1u) % GRV_N][k & 15u];
+#if TESS_GENRE2
+    uint32_t a = tessera.grv_amt;
+    if (a < 100u) {
+        int32_t v = 12 + ((int32_t)(b & 15u) - 12) * (int32_t)a / 100;   /* (12: as played) */
+        b = ((b >> 4) * a + 50u) / 100u << 4 | (uint32_t)(v < 0 ? 0 : v > 15 ? 15 : v);
+    }
+#endif
+    return b;
+}
+#if !TESSERA_MIDI_ONLY
+/* GROOVE in Cosmati and the Daisy: the sequencer's, so the voices and an EXT track's MIDI both follow. A step's notes
+ * held back by its late (seq_nudge_step, seq_gen_step, as HUMAN TIME) and its velocity scaled (voice.c trk_note_on,
+ * oxi_note_on). A track stepped by its CLOCK cord: none */
+static int seq_clocked(const track_t *t);
+static uint32_t oxi_groove_byte(const track_t *t)      /* this step's byte; 0: no GROOVE */
+{
+    uint32_t g = (uint32_t)song.g[G_GROOVE], k = trk_index(t) % NTRK;
+    if (!g || g > GRV_N || !song.playing || seq_clocked(t) || seq_run_step[k] == 0xFFFFFFFFu) return 0;
+    return grv_byte(g, seq_run_step[k]);
+}
+static uint32_t oxi_groove_late(const track_t *t, uint32_t span)   /* the step this much late, in span's units */
+{
+    return span / 20u * (oxi_groove_byte(t) >> 4);
+}
+#endif
+#endif
 static uint8_t seq_sub_rec;         /* bit per track: its step is recording into seq_sub[] (the pool is not cleared at boot) */
 static uint8_t seq_sub_armed;       /* bit per track: repeats to come */
 /* NUDGE (STEP tracks): a step's notes NUDGE 16ths of a step late (> 0: held on its line, played as the step goes on) or
@@ -61,6 +139,10 @@ static void seq_split_done(track_t *t, uint32_t tr);
  * rest up; drums a roll as DOUBLE). Octaves only, so nothing leaves the key. The kind by the track's ENTRIES ROLE
  * (AUTO's guess counted) and DRUM / ATLAS */
 uint32_t tessera_role(uint32_t tr);                    /* (entries.c) */
+int entries_throw(uint32_t tr);                        /* (entries.c: ENTRIES THROW, the track leaves on the next line) */
+#if TESS_GENRE
+static uint32_t entries_build_hits(uint32_t tr);        /* (entries.c: BUILD's roll) */
+#endif
 static uint32_t tess_steps_per_bar(const track_t *t);   /* (tessera.c) */
 enum { FL_ROLE_BASS = 1, FL_ROLE_RHYTHM = 2 };          /* (entries.c ET_BASS, ET_RHYTHM: checked there) */
 static void fl_step(const track_t *t, uint32_t tr)
@@ -71,7 +153,15 @@ static void fl_step(const track_t *t, uint32_t tr)
     fl_throw_fb &= (uint8_t)~b;
     fl_hits[tr] = 0;
     fl_semi[tr] = 0;
-    if (tr >= TESSERA_TRACKS || !tessera.fl_where[tr] || !(spb = tess_steps_per_bar(t))) return;
+#if TESS_GENRE
+    if ((fl_hits[tr] = (uint8_t)entries_build_hits(tr)) != 0u) return;   /* (BUILD's roll: entries.c) */
+#endif
+    if (tr >= TESSERA_TRACKS || !(spb = tess_steps_per_bar(t))) return;
+    if (seq_run_step[tr] % spb == spb - 1u && entries_throw(tr)) {   /* ENTRIES THROW: the last step before a cut exit */
+        fl_throw |= (uint8_t)b;
+        return;
+    }
+    if (!tessera.fl_where[tr]) return;
     cur = seq_run_step[tr];                            /* (this step, from 0 at PLAY) */
     w = 1u << tessera.fl_where[tr];                    /* (2, 4, 8 bars) */
     heat = tessera.fl_heat[tr];
@@ -166,6 +256,13 @@ static uint32_t seq_sub_gap(const seq_sub_t *s, uint32_t k)   /* (from hit k to 
     return seq_sub_at(s->span, k + 1u, s->hits, s->shape) - seq_sub_at(s->span, k, s->hits, s->shape);
 }
 
+#if TESS_OXI
+static uint32_t seq_sub_shape(uint32_t tr)            /* the track's SHAPE (SPLIT: halfway, whatever the SHAPE) */
+{
+    return tr < TESSERA_TRACKS && tessera.sub_shape[tr] < SUB_SHAPES && seq_split[tr] != SPLIT_DOUBLE ?
+           tessera.sub_shape[tr] : (uint32_t)SUB_EVEN;
+}
+#endif
 /* After the step played: hits (1..8) in equal parts of span (the step's length, swing included, from where its first hit
  * played: start samples into the step, below 0 before its line); the first hit, which sounds already, gets its share of
  * the gate too. Recording ends here */
@@ -175,13 +272,20 @@ static void seq_sub_arm(track_t *t, uint32_t hits, uint32_t span, int32_t start)
     seq_sub_t *s = &seq_sub[tr];
     int can = seq_sub_can(t);
     seq_sub_rec &= (uint8_t)~(1u << tr);
+#if TESS_OXI
+    seq_sub_swell &= (uint8_t)~(1u << tr);
+#endif
     if (!can || hits < 2u) return;
     if (hits > SUB_HITS_MAX) hits = SUB_HITS_MAX;
     s->span = span;
     s->start = start;
     s->hits = (uint8_t)hits;
+#if TESS_OXI
+    s->shape = (uint8_t)seq_sub_shape(tr);
+#else
     s->shape = tr < TESSERA_TRACKS && tessera.sub_shape[tr] < SUB_SHAPES && seq_split[tr] != SPLIT_DOUBLE ?
                tessera.sub_shape[tr] : (uint8_t)SUB_EVEN;   /* (SPLIT: halfway, whatever the SHAPE) */
+#endif
     s->gate = t->seq_off / hits;                        /* (each hit's share, at most its gap: seq_sub_gap) */
     if (s->gate > span / hits && s->shape == SUB_EVEN) s->gate = span / hits;
     s->k = 1;
@@ -203,7 +307,12 @@ static void seq_sub_tick(track_t *t, uint32_t cur_len)
         seq_release(t);
         seq_st[tr].n = 0;                               /* (STRUM: the repeat strikes all of it) */
         for (i = 0; i < s->n; i++) {
+#if TESS_OXI
+            uint32_t v = s->vel[i] * seq_sub_ramp(s->shape, s->k, s->hits) / 100u;
+            SUB_NOTE_ON(t, s->note[i], v ? v : 1u);
+#else
             SUB_NOTE_ON(t, s->note[i], s->vel[i]);
+#endif
             t->seq_notes[i] = s->note[i];
         }
         t->seq_n = s->n;
@@ -224,6 +333,7 @@ static void seq_sub_play(track_t *t, const step_t *s, uint32_t period, uint32_t 
     uint32_t tr = trk_index(t), hits = fl_hits_or(tr, seq_split[tr] == SPLIT_DOUBLE ? 2u : step_ratch(s));   /* (FLOURISH's
                                                          * roll first) */
     if (hits > 1u) seq_sub_begin(t);
+    seq_sub_first(tr, hits);
     seq_step(t, s, period, skip);
     if (hits > 1u) seq_sub_arm(t, seq_sub_can(t) ? hits : 1u, span - at, (int32_t)at);
     seq_split_done(t, tr);
@@ -246,6 +356,9 @@ static void seq_nudge_step(track_t *t, const step_t *s, uint32_t period, uint32_
     at = (ng > 0 ? span * (uint32_t)ng / 16u : 0u) + (ng < 0 ? 0u : seq_human_late(tr, span));   /* (an early NUDGE:
                                                      * no HUMAN; it plays on its line here) */
     if (seq_split[tr] == SPLIT_PUSH) at += span / 2u;
+#if TESS_OXI && !TESSERA_MIDI_ONLY
+    if (ng >= 0) at += oxi_groove_late(t, span);        /* (GROOVE, on top: Cosmati, the Daisy) */
+#endif
     if (at > span * 15u / 16u) at = span * 15u / 16u;   /* (no later than NUDGE's latest) */
     if (!at) {
         seq_sub_play(t, s, period, span, skip, 0);
@@ -295,6 +408,7 @@ static void seq_nudge_tick(track_t *t, uint32_t period, uint32_t cur_len, uint32
         seq_nudge[tr].hits = (uint8_t)step_ratch(s);
         seq_nudge[tr].lead = cur_len - t->seq_pos;
         if (seq_nudge[tr].hits > 1u) seq_sub_begin(t);
+        seq_sub_first(tr, seq_nudge[tr].hits);
         seq_step(t, &seq_nudge[tr].s, step_gate(s) ? next_len : period, 0);
         t->seq_idx = was;
         SEQ_D(t).slot = was_slot;
@@ -389,7 +503,8 @@ static void seq_split_done(track_t *t, uint32_t tr)
 static void seq_gen_play(track_t *t, uint32_t tr, uint32_t span, uint32_t at)   /* the generator step, at samples in */
 {
     seq_sub_begin(t);                                   /* (SUB: the notes it plays recorded, its RATCH armed) */
-    tessera_clock_step(t);
+    seq_sub_first(tr, tr < TESSERA_TRACKS && tessera.mode[tr] != TESS_ENG_OFF ? 1u + (cord_tess_get(tr, TX_SUB_RATCH) > 0) : 1u);
+    tessera_clock_step(t);                              /* (SWELL: RATCH on, its CHANCE not drawn yet: a lone hit soft) */
     seq_sub_arm(t, !seq_sub_can(t) ? 1u : fl_hits_or(tr, seq_split[tr] == SPLIT_DOUBLE ? 2u : tessera_ratchet(tr)),
                 span > at ? span - at : 1u, (int32_t)at);
     seq_split_done(t, tr);
@@ -408,6 +523,10 @@ static void seq_gen_step(track_t *t, uint32_t tr, uint32_t span)
                                                          * only drawn after the notes, so the whole track) */
     late = seq_human_late(tr, span);
     if (seq_split[tr] == SPLIT_PUSH) late += span / 2u; /* (HUMAN's on top; at most 3/4 of the step) */
+#if TESS_OXI && !TESSERA_MIDI_ONLY
+    late += oxi_groove_late(t, span);                   /* (GROOVE, on top: Cosmati, the Daisy) */
+    if (late > span * 15u / 16u) late = span * 15u / 16u;
+#endif
     if (!late) { seq_gen_play(t, tr, span, 0u); return; }
     seq_hum_at[tr] = late;
     seq_hum_span[tr] = span;

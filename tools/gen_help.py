@@ -32,7 +32,10 @@ ESC = {"\\\"": "\"", "\\\\": "\\", "\\'": "'", "\\n": "\n"}
 # A flag not listed here stops the script: add it with the FM-1's value
 FM1 = {"TESSERA_MIDI_ONLY": 0, "TESS_MIDI_FX": 0, "MELODEE_EXT": 0, "CORE_TRACKS": 4, "TESS_LFO_SLOPE": 0,
        "TESS_ATLAS_BANKS": 0, "TESS_FLOURISH": 0, "TESS_GEN_FIT": 0, "TESS_CH_NOTES": 0, "TESS_CH_CARDS": 0,
-       "TESS_CHORD6": 0, "TESS_CH_SQ": 0, "TESS_ARP_X": 0, "TESS_DLANES": 0, "TESS_BUS_CD": 0, "TESS_DUB": 0}
+       "TESS_CHORD6": 0, "TESS_CH_SQ": 0, "TESS_ARP_X": 0, "TESS_DLANES": 0, "TESS_BUS_CD": 0, "TESS_DUB": 0,
+       "GEN_CS_PLANET": 0, "TESS_LFORM": 0, "TESS_OXI": 0, "TESS_CH_RHY": 0, "TESS_KIT_FROM": 0, "TESS_SIDE": 0,
+       "TESS_PHRASE_LONG": 0, "TESS_GENRE": 0, "TESS_GENRE2": 0, "TESS_INPUT": 0,
+       "TESS_STAGES": 0, "TESS_BREATH": 0, "TESS_CELLS": 0, "TESS_GROW": 0, "TESS_MAP": 0}
 
 
 def fm1_lines(body):
@@ -132,7 +135,7 @@ def page_texts():
     """ui_help.c HELP_PAGE: its H_(id, name, text) entries' texts, in order"""
     src = PAGE.read_text()
     src = re.sub(r"/\*.*?\*/", lambda m: " " * len(m.group(0)), src, flags=re.S)
-    begin = src.index("static const help_t HELP_PAGE[HP_COUNT] = {")
+    begin = src.index("static const help_t HELP_PAGE[HP_ALL] = {")
     body = src[begin:src.index("\n};", begin)]
     body = fm1_lines(body)                            # (the FM-1 synth build's entries only)
     return [strings(args_of(body, m.end() - 1)[0][-1], {}) for m in re.finditer(r"\bH_\(", body)]

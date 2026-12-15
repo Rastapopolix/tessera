@@ -65,9 +65,8 @@ Generators can be developed and tested on the PC; flash the device only to check
 
 ## Look and build flags
 
-- The look is **Mono only** (`MELODEE_LOOK=1`, the default in tools/build.py): one 5x7 face, ink on black,
-  nine inks (Settings > COLOR). Code for both looks goes through `LOOK(d, m)` (core.h); new UI work is Mono
-  only. The detailed look no longer fits the flash; it is kept on the branch `detailed-look`.
+- The look is **Mono only**: one 5x7 face, ink on black, nine inks (Settings > COLOR). The detailed look and its
+  `MELODEE_LOOK` / `LOOK(d, m)` switch are gone from the code; its last state is kept on the branch `detailed-look`.
 - `MELODEE_ACCESS=1` (the device default; host tests build with 0): the screen reader in place of the help
   cards. New pages, knobs and messages must speak: run `tools/speak_audit.sh` and add words to `firmware/words.tsv`.
 - Every option is listed in `BUILDING.md`.

@@ -145,6 +145,17 @@ static const cord_dest_t CORD_DESTS[CD_N] = {
 #if TESS_LFO_SLOPE
     [CD_LFO_RST] = {CD_LFO_RST, CK_LRST, 0, PID_NONE, "LFO RST" CD_FULL("starts the track's LFO again from its cycle's start as the move rises past half: a gate (EOC, IN, GATE) fires a SLOPE, with TRIG ONCE an envelope")},
 #endif
+#if TESSERA_MIDI_ONLY
+#define II_(d, n, h) [d] = {d, CK_II, 0, PID_NONE, n CD_FULL(h ", over crow's ii bus: -5..5 V as the mods move it both ways, 0..5 V one way")}
+    II_(CD_JF_RUN, "JF RUN", "Just Friends' RUN (its RUN mode on while a mod goes here)"),
+    II_(CD_WS_CURVE, "W/CURVE", "W/ synth's CURVE: square, triangle, sine"),
+    II_(CD_WS_RAMP, "W/RAMP", "W/ synth's RAMP: the wave's symmetry, ramp to saw"),
+    II_(CD_WS_FMI, "W/FM", "W/ synth's FM INDEX"),
+    II_(CD_WS_FME, "W/FMENV", "W/ synth's FM ENV: how much the vactrol moves the FM INDEX"),
+    II_(CD_WS_LPGT, "W/LPG", "W/ synth's LPG TIME: drones to blips"),
+    II_(CD_WS_LPGS, "W/SYMM", "W/ synth's LPG SYMMETRY: a fast attack to long swells"),
+#undef II_
+#endif
 };
 #undef V_
 #undef B_
@@ -194,6 +205,27 @@ static const char *const CORD_SRC_NAME[CS_N] = {"--", "LFO", "ENV", "VEL", "KEY"
 #elif TESS_MIDI_FX
                                                 [CS_XFADE] = "XFADE",   /* (Cosmati, the Daisy: SCENES' XFADE) */
 #endif
+#if TESS_LF_SRC
+                                                [CS_SECTION] = "SECTION", [CS_PHRASE] = "PHRASE", [CS_PIECE] = "PIECE",
+#endif
+#if TESS_SIDE
+                                                [CS_SIDE] = "SIDE",
+#endif
+#if TESS_KICK_SRC
+                                                [CS_KICK] = "KICK", [CS_BUILD] = "BUILD",
+#endif
+#if TESS_HIT
+                                                [CS_HIT] = "HIT",
+#endif
+#if TESS_STAGES
+                                                [CS_STAGES] = "STAGES",
+#endif
+#if TESS_BREATH
+                                                [CS_BREATH] = "BREATH",
+#endif
+#if TESS_HITS
+                                                [CS_HITS] = "HITS", [CS_BUSY] = "BUSY",
+#endif
                                                 };   /* (TIDE by speed: CS_TORPOR 1, CS_INERTIA 2, CS_APATHY 3) */
 const char *cord_src_name(uint32_t code) { return code < CS_N ? CORD_SRC_NAME[code] : 0; }
 
@@ -240,12 +272,21 @@ static uint32_t cord_lrst_hi;
 static void cord_lrst_tick(void);
 #endif
 static uint8_t cord_mdset = 100;
+#if TESSERA_MIDI_ONLY
+static uint32_t cord_iim;                               /* (crow ii: bit i, cords[i] goes onto a JF / W/ setting) */
+#endif
 static int32_t cord_md = 32768;
 static void cord_mdepth_tick(void);
+#if TESS_HIT
+static void cord_hit_tick(void);
+#endif
 void cord_tick(void)
 {
     uint32_t was = cord_gates;
     cord_blocks++;
+#if TESS_HIT
+    cord_hit_tick();
+#endif
     if (cord_mdmask || cord_mdset < 100u) cord_mdepth_tick();   /* (first: every move below scaled by it) */
     else cord_md = 32768;
     if (cord_tmask) cord_gates_tick();
@@ -294,11 +335,256 @@ static int32_t cord_lfo_raw(const track_t *t)
 #if TESSERA_MIDI_ONLY
 static int32_t crow_src(uint32_t i);                    /* crow.c: crow's input i */
 #endif
+#if TESS_LF_SRC
+/* SECTION, PHRASE, PIECE (Tessera MIDI, Cosmati, the Daisy): where the piece is now, Q15 0..32767 (form_chain.c, planner.c) */
+static int32_t cord_where(uint32_t s)
+{
+    uint32_t bars = fc_bars(), beat = seq_beat_samples(), x, left;
+    if (!song.playing) return 0;
+    if (s == CS_SECTION)
+        return tessera.fc_form && fchain.ok ? (int32_t)fc_letter_at(fchain.now.pos) * 16383 + (fc_letter_at(fchain.now.pos) > 1u) : 0;
+    if (s == CS_PHRASE)
+        return beat ? (int32_t)(((bar_n % bars * 4u + beat_n) * beat + beat_pos % beat) / (bars * 4u) * 1024u / beat * 32u) : 0;
+    return tessera_piece_get(&x, &left) && x < 65536u ? (int32_t)(x >> 1) : 0;
+}
+#endif
+#if TESS_SIDE
+/* SIDE: the audio input's level, an envelope follower: the louder of its two sides, up within ~2 ms, down by ~150 ms
+ * (to a third), Q15 0..32767. Fed by tess_core_side before each render, at the input's own rate */
+static float side_env, side_up, side_down;
+static uint32_t side_rate;
+static int32_t cord_side;
+#if TESS_HIT
+/* HIT: an onset detector beside SIDE's follower: a fast follower (up ~1 ms, down ~20 ms) over 1.5 times a slow one
+ * (up ~10 ms, down ~60 ms) and over a floor (-34 dBFS) is a hit, then none for HIT_GAP ms. Hits are counted as they come
+ * in (a host's block at a time) and played out a block at a time (cord_hit_tick): 1 for HIT_ON blocks, then 0 for at
+ * least HIT_OFF, so each is an edge for a CLOCK cord, at most HIT_MAX waiting */
+#define HIT_GAP 40u
+#define HIT_ON 4u
+#define HIT_OFF 4u
+#define HIT_MAX 4u
+static float hit_fast, hit_slow, hit_kf[2], hit_ks[2];
+static uint32_t hit_gap, hit_wait, hit_left;
+static int32_t cord_hit;
+static void cord_hit_tick(void)                         /* (each audio block: cord_tick) */
+{
+    if (hit_left) {
+        if (--hit_left == HIT_OFF) cord_hit = 0;
+    } else if (hit_wait) {
+        hit_wait--;
+        hit_left = HIT_ON + HIT_OFF;
+        cord_hit = 32767;
+    }
+}
+#endif
+#if TESS_INPUT
+static void cord_in_feed(const float *l, const float *r, uint32_t n, uint32_t rate);
+#endif
+static void cord_side_feed(const float *l, const float *r, uint32_t n, uint32_t rate)
+{
+    float e = side_env;
+    if (rate != side_rate) {
+        side_rate = rate;
+        side_up = 1.0f - expf(-1.0f / (0.002f * (float)rate));
+        side_down = expf(-1.0f / (0.15f * (float)rate));
+#if TESS_HIT
+        hit_kf[0] = 1.0f - expf(-1.0f / (0.001f * (float)rate)), hit_kf[1] = 1.0f - expf(-1.0f / (0.02f * (float)rate));
+        hit_ks[0] = 1.0f - expf(-1.0f / (0.01f * (float)rate)), hit_ks[1] = 1.0f - expf(-1.0f / (0.06f * (float)rate));
+#endif
+    }
+    for (uint32_t k = 0; k < n; k++) {
+        float a = l ? fabsf(l[k]) : 0.0f, b = r ? fabsf(r[k]) : 0.0f;
+        if (b > a) a = b;
+        if (a > 1.0f) a = 1.0f;                         /* (a hot input: no longer a fall) */
+        e = a > e ? e + (a - e) * side_up : e * side_down;
+#if TESS_HIT
+        hit_fast += (a - hit_fast) * hit_kf[a < hit_fast];
+        hit_slow += (a - hit_slow) * hit_ks[a < hit_slow];
+        if (hit_gap) hit_gap--;
+        else if (hit_fast > 0.02f && hit_fast > 1.5f * hit_slow + 0.01f) {
+            hit_gap = HIT_GAP * rate / 1000u;
+            if (hit_wait < HIT_MAX) hit_wait++;
+        }
+#endif
+    }
+    side_env = e < 1e-9f ? 0.0f : e;                    /* (no denormals left in silence) */
+    cord_side = (int32_t)(side_env >= 1.0f ? 32767.0f : side_env * 32767.0f);
+#if TESS_INPUT
+    cord_in_feed(l, r, n, rate);
+#endif
+}
+#endif
+#if TESS_INPUT
+/* INPUT: the audio input at FS for the tracks that take it (FX > INPUT). cord_in_feed: at the input's own rate,
+ * resampled (linear) into a ring of Q15 pairs; cord_in_block: a block of it, the same for every track (mix_block),
+ * none waiting: silence; more than IN_KEEP waiting (the input's clock ahead of the core's): the oldest dropped */
+#define IN_RING 4096u
+#define IN_KEEP 1024u
+static int16_t in_ring[IN_RING][2];
+static uint32_t in_w, in_r, in_frac, in_on;            /* (in_frac: Q16, where the next FS sample falls after in_last) */
+static float in_last[2];
+static int16_t in_blk[CTL][2];
+static int16_t in_q15(float x) { return (int16_t)(x >= 1.0f ? 32767.0f : x <= -1.0f ? -32767.0f : x * 32767.0f); }
+static void cord_in_feed(const float *l, const float *r, uint32_t n, uint32_t rate)
+{
+    uint32_t step = (uint32_t)((uint64_t)rate * 65536u / FS), k;
+    in_on = 0;
+    for (k = 0; k < TESSERA_TRACKS; k++) in_on |= tessera.in_lvl[k];
+    if (!in_on || !step) {                              /* (no track takes it: nothing kept, the ring empty) */
+        in_r = in_w, in_frac = 0, in_last[0] = in_last[1] = 0.0f;
+        return;
+    }
+    for (k = 0; k < n; k++) {
+        float a = l ? l[k] : 0.0f, b = r ? r[k] : a;
+        while (in_frac < 65536u) {
+            float f = (float)in_frac * (1.0f / 65536.0f);
+            in_ring[in_w % IN_RING][0] = in_q15(in_last[0] + (a - in_last[0]) * f);
+            in_ring[in_w % IN_RING][1] = in_q15(in_last[1] + (b - in_last[1]) * f);
+            in_w++;
+            in_frac += step;
+        }
+        in_frac -= 65536u;
+        in_last[0] = a, in_last[1] = b;
+    }
+    if (in_w - in_r > IN_KEEP) in_r = in_w - IN_KEEP;
+}
+static void cord_in_block(uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; i < n && i < CTL; i++)
+        if (in_on && in_r != in_w) in_blk[i][0] = in_ring[in_r % IN_RING][0], in_blk[i][1] = in_ring[in_r % IN_RING][1], in_r++;
+        else in_blk[i][0] = in_blk[i][1] = 0;
+}
+/* the input into track t's block (mono: the pair's average, or one side), at its INPUT level; 1 it took it */
+static int cord_in_add(const track_t *t, int32_t *b, int32_t *spread, uint32_t n, int rendered)
+{
+    uint32_t tr = (uint32_t)(t - trk), i, s;
+    int32_t g;
+    if (tr >= TESSERA_TRACKS || !tessera.in_lvl[tr]) return 0;
+    g = (int32_t)tessera.in_lvl[tr] * 258, s = tessera.in_src[tr];   /* (Q15: 127 at 1) */
+    if (!rendered) {
+        memset(b, 0, n * sizeof *b);
+        if (spread) memset(spread, 0, n * sizeof *spread);
+    }
+    for (i = 0; i < n && i < CTL; i++) {
+        int32_t x = s == TESS_IN_L ? in_blk[i][0] : s == TESS_IN_R ? in_blk[i][1] : (in_blk[i][0] + in_blk[i][1]) >> 1;
+        x = x * g >> 15;
+        b[i] += x;                                      /* (SPREAD's other signal, the voices' difference: left) */
+    }
+    return 1;
+}
+#endif
+#if TESS_STAGES
+/* STAGES (Elta Solar's 5-step, MODS > STAGES): the stage playing, from PLAY, one each EVERY; the stages left out
+ * (TESS_STG_SKIP) close up, so 5 stages with one out is a loop of 4. Stopped: the first stage's. All out or OFF: 0 */
+static uint32_t stg_at(void)                            /* (the stage playing; TESS_STG_N none: the picture's too) */
+{
+    uint32_t n = tessera.stg_n, on[TESS_STG_N], m = 0, i, pos, beat = seq_beat_samples();
+    if (n < 3u || n > TESS_STG_N) return TESS_STG_N;
+    for (i = 0; i < n; i++)
+        if (tessera.stg_val[i] != TESS_STG_SKIP) on[m++] = i;
+    if (!m) return TESS_STG_N;
+    if (!song.playing) return on[0];
+    pos = (bar_n * 4u + beat_n) * 4u + (beat ? beat_pos % beat * 4u / beat : 0u);   /* (sixteenths since PLAY) */
+    return on[(pos >> (tessera.stg_every % TESS_STG_EVN)) % m];
+}
+static int32_t stg_src(void)
+{
+    uint32_t i = stg_at();
+    return i < TESS_STG_N ? (int32_t)tessera.stg_val[i] * 32767 / 127 : 0;
+}
+#endif
+#if TESS_BREATH
+/* BREATH (MODS > BREATH; docs: BREATHE): an uneven breath from PLAY. Each breath is LEN bars -25..+23 %, its top 70..100 %,
+ * a held top a quarter of LEN long at HOLD's chance; it rises over IN % of its length and falls over the rest, eased at
+ * both ends. Each breath's dice come from track 1's SEED, so a piece breathes the same when played again. DEPTH: as
+ * drawn, times ENERGY, or times a hump over the PIECE (quiet at its start and end; no PIECE running: as drawn).
+ * Stopped, LEN OFF: 0. Time in sixteenths x 16 (BR_U) */
+#define BR_U 16u
+static const uint8_t BR_BARS[TESS_BR_LENS] = {0, 4, 8, 16, 32, 64};
+static struct { uint32_t i, at, len, hold, key; uint32_t peak; } br = {0, 0, 0, 0, 0xFFFFFFFFu, 0};
+static void br_set(uint32_t i, uint32_t at)             /* breath i, starting at at: its length, held top, peak */
+{
+    uint32_t x = (uint32_t)tessera.seed[0] * 0x9E3779B1u ^ (i + 1u) * 0x85EBCA77u ^ (uint32_t)tessera.bre_len * 0xC2B2AE3Du;
+    uint32_t base = (uint32_t)BR_BARS[tessera.bre_len % TESS_BR_LENS] * 16u * BR_U;
+    x ^= x >> 15, x *= 0x2C1B3C6Du, x ^= x >> 12, x *= 0x297A2D39u, x ^= x >> 15;
+    br.i = i, br.at = at;
+    br.len = base / 64u * (48u + (x & 31u));
+    br.hold = (x >> 5) % 100u < tessera.bre_hold ? base / 4u : 0u;
+    br.peak = 22937u + ((x >> 12) & 1023u) * 9830u / 1023u;
+}
+static uint32_t br_ease(uint32_t x)                     /* 0..32767 -> 0..32767, slow at both ends (smoothstep) */
+{
+    uint32_t x2 = x * x >> 15;
+    return x2 * (98304u - 2u * x) >> 16;
+}
+static uint32_t br_shape(uint32_t t)                    /* the breath now at t into it: 0..32767 times its peak */
+{
+    uint32_t in = tessera.bre_in < TESS_BR_IN0 ? TESS_BR_IN0 : tessera.bre_in > TESS_BR_IN1 ? TESS_BR_IN1 : tessera.bre_in;
+    uint32_t rise = br.len / 100u * in, fall = br.len - rise, v;
+    if (!rise || !fall) return 0;
+    if (t < rise) v = br_ease(t * 32767u / rise);
+    else if (t < rise + br.hold) v = 32767u;
+    else v = t - rise - br.hold >= fall ? 0u : 32767u - br_ease((t - rise - br.hold) * 32767u / fall);
+    return v * br.peak >> 15;
+}
+static uint32_t br_now(void)                            /* where PLAY has got to, BR_U a sixteenth; the breath there */
+{
+    uint32_t beat = seq_beat_samples(), pos = (bar_n * 4u + beat_n) * 4u * BR_U + (beat ? beat_pos % beat * 4u * BR_U / beat : 0u);
+    uint32_t key = tessera.bre_len | (uint32_t)tessera.bre_hold << 8 | (uint32_t)tessera.seed[0] << 16;
+    if (key != br.key || pos < br.at) br.key = key, br_set(0, 0);
+    while (br.len && pos >= br.at + br.len + br.hold) br_set(br.i + 1u, br.at + br.len + br.hold);
+    return pos - br.at;
+}
+static int32_t br_src(void)
+{
+    uint32_t v, x, left;
+    if (!song.playing || !tessera.bre_len || tessera.bre_len >= TESS_BR_LENS) return 0;
+    v = br_shape(br_now());
+    if (tessera.bre_depth == TESS_BR_ENERGY) v = v * (uint32_t)energy_now() >> 15;
+    else if (tessera.bre_depth == TESS_BR_PIECE && tessera_piece_get(&x, &left) && x < 65536u)
+        v = v * ((x >> 1) * (32768u - (x >> 1)) >> 13) >> 15;   /* (4p(1 - p): 0 at the ends, 1 halfway) */
+    return (int32_t)(v > 32767u ? 32767u : v);
+}
+#endif
+#if TESS_KICK_SRC || TESS_HITS
+/* KICK and HITS: 1 on the hit at `at` (tess_beat_units; 0xFFFFFFFF none), down to 0 over an eighth, as (1 - x)^2 */
+static int32_t cord_pump(uint32_t at)
+{
+    uint32_t dt = tess_beat_units() - at, f;
+    if (!song.playing || at == 0xFFFFFFFFu || dt >= MIDI_BEAT_UNITS / 2u) return 0;
+    f = (MIDI_BEAT_UNITS / 2u - dt) * 32767u / (MIDI_BEAT_UNITS / 2u);
+    return (int32_t)(f * f / 32767u);
+}
+#endif
 static int32_t cord_src(uint32_t s, uint32_t tr)
 {
     const track_t *t = &trk[tr % NTRK];
+#if TESS_STAGES
+    if (s == CS_STAGES) return stg_src();
+#endif
+#if TESS_BREATH
+    if (s == CS_BREATH) return br_src();
+#endif
 #if TESSERA_MIDI_ONLY
     if (s == CS_CROW1 || s == CS_CROW2) return crow_src(s - CS_CROW1);
+#endif
+#if TESS_LF_SRC
+    if (s >= CS_SECTION && s <= CS_PIECE) return cord_where(s);
+#endif
+#if TESS_SIDE
+    if (s == CS_SIDE) return cord_side;
+#if TESS_HIT
+    if (s == CS_HIT) return cord_hit;
+#endif
+#endif
+#if TESS_KICK_SRC
+    if (s == CS_KICK) return cord_pump(tessera.kick_at);
+#if TESS_HITS
+    if (s == CS_HITS) return cord_pump(tessera.hit_at[tr % TESSERA_TRACKS]);
+    if (s == CS_BUSY) return song.playing ? (int32_t)tessera_busy(tr % TESSERA_TRACKS) : 0;
+#endif
+    if (s == CS_BUILD) return entries_build_src();
 #endif
 #if TESS_MIDI_FX
     if (s == CS_XFADE) return tessera.sc_x * 32767 / 127;
@@ -370,7 +656,8 @@ static int32_t cord_fold(const cord_t *c, int32_t x) { return cord_fold_on(c) ? 
  * the cord is on, 32767 none) its DEPTH scale it, as the LFO's own POL UNI is (voice.c): faded in or turned down, a UNI
  * mod goes to 0, not to half its amount */
 /* a mod with a source and no destination yet: it moves nothing, but MODS shows its source moving (its light, its mark,
- * MOD SCOPE), so a source can be seen before it is sent somewhere (3.5-beta7) */
+ * MOD SCOPE), so a source can be seen before it is sent somewhere (3.5-beta7); by its AMOUNT (and OFFSET) as with a
+ * destination, so turning AMOUNT shows at once what the mod will send */
 static int cord_src_only(const cord_t *c) { return c->src && c->dst == CD_OFF; }
 static int32_t cord_val(const cord_t *c, int32_t own)
 {
@@ -396,6 +683,24 @@ _Static_assert(CS_SLIDE == 35, "cord codes are saved: never renumbered");
 #endif
 #if TESS_BUS_CD
 _Static_assert(CS_BUSC == 36 && CS_BUSD == 37 && CD_BUS_C == 132 && CD_BUS_D == 133, "cord codes are saved: never renumbered");
+#endif
+#if TESS_KICK_SRC
+_Static_assert(CS_KICK == 47 && CS_BUILD == 48, "cord codes are saved: never renumbered (KICK, BUILD the list's last: ui_cords.c)");
+#endif
+#if TESS_HIT
+_Static_assert(CS_HIT == 49 && CS_N == 50 + TESS_STAGES + TESS_BREATH + 2 * TESS_HITS, "cord codes are saved: never renumbered (HIT before STAGES, the list's last: ui_cords.c)");
+#endif
+#if TESS_STAGES
+_Static_assert(CS_STAGES == 50 && CS_N == 51 + TESS_BREATH + 2 * TESS_HITS, "cord codes are saved: never renumbered (STAGES the list's last but BREATH: ui_cords.c)");
+#endif
+#if TESS_BREATH
+_Static_assert(CS_BREATH == 51 && CS_N == 52 + 2 * TESS_HITS, "cord codes are saved: never renumbered (BREATH the project's very last: ui_cords.c)");
+#endif
+#if TESS_HITS
+_Static_assert(CS_HITS == 52 && CS_BUSY == 53 && CS_N == 54, "cord codes are saved: never renumbered (HITS and BUSY a track's, the last of each track's: ui_cords.c)");
+#endif
+#if TESS_SIDE
+_Static_assert(CS_SIDE == 46 && TESS_LF_SRC && CS_PIECE == 45, "cord codes are saved: never renumbered (SIDE follows PIECE: ui_cords.c)");
 #endif
 #if TESS_LFO_SLOPE || TESS_BUS_CD
 #if TESS_LFO_SLOPE
@@ -600,6 +905,9 @@ static void cord_masks(void)
     cord_busm[2] = cord_busm[3] = 0;
 #endif
     cord_mdmask = 0;
+#if TESSERA_MIDI_ONLY
+    cord_iim = 0;
+#endif
     cord_clmask = 0;
     cord_clk_trk = 0;
     memset(cord_clcnt, 0, sizeof cord_clcnt);              /* (a cord edited: its divisions count afresh) */
@@ -659,6 +967,12 @@ static void cord_masks(void)
             cord_mdmask |= 1u << i;
             continue;
         }
+#if TESSERA_MIDI_ONLY
+        if (kind == CK_II) {                            /* (crow.c ii_mods) */
+            cord_iim |= 1u << i;
+            continue;
+        }
+#endif
         if (kind == CK_PLAY) {                          /* (cord_play_tick) */
             cord_playm[c->dst_trk] |= 1u << i;
             continue;
@@ -716,6 +1030,9 @@ static void cord_reset(void)
     cord_hmask = cord_vmask = 0;
     memset(cord_hclk, 0, sizeof cord_hclk);
     cord_mdmask = cord_nsmask = 0;
+#if TESSERA_MIDI_ONLY
+    cord_iim = 0;
+#endif
     cord_shut = 0;
     for (t = 0; t < NTRK; t++) cord_playm[t] = 0;
 #if TESS_LFO_SLOPE
@@ -1010,34 +1327,50 @@ static __attribute__((noinline)) void cord_tempo_tick(void)
  * channel, each block one (cord_tick): when it changes, and all of them again at PLAY and on a project load
  * (cord_mix_resend), so the gear plays at the project's levels; not at boot (the gear's own levels stand until PLAY
  * or a turn). Not with MIDI OUT OFF or the track's channel OFF (owed until it is on); a muted track still sends them
- * (MUTE stops its notes) */
-static int16_t cord_mix_was[NTRK][2];                  /* the values last sent (or seen at boot), -1: none yet, -2: owed */
+ * (MUTE stops its notes). ENTRIES FADE CC (tessera.lf[LF_FCC]): CC 7, LEVEL times the track's Entries level (mix.c
+ * entry_gain), so a fade reaches a held note; CC 11, that level alone as an expression CC (0..127); CUTOFF, the
+ * track's filter (tpl.c tpl_cut_cc) opened by it up to the track's HOME knob on that CC (none: all the way), only for
+ * a track ENTRIES has moved since PLAY or the load (cord_fmoved), so the filters of the tracks it leaves alone stay
+ * where their gear has them */
+static uint8_t cord_fmoved;
+static int16_t cord_mix_was[NTRK][3];                  /* the values last sent (or seen at boot), -1: none yet, -2: owed */
 static void cord_mix_resend(void)                       /* (seq.c midi_out_start, project.c project_load) */
 {
     uint32_t k;
     for (k = 0; k < NTRK; k++)
-        if (cord_mix_was[k][0] != -1) cord_mix_was[k][0] = cord_mix_was[k][1] = -2;   /* (before boot's look: no) */
+        if (cord_mix_was[k][0] != -1) cord_mix_was[k][0] = cord_mix_was[k][1] = cord_mix_was[k][2] = -2;   /* (before boot's
+                                                         * look: no) */
+    cord_fmoved = 0;
 }
 static void cord_mix_tick(void)
 {
     static uint8_t seen;
     uint32_t k, j;
     if (!seen) {
-        for (k = 0; k < NTRK; k++) cord_mix_was[k][0] = cord_mix_was[k][1] = -1;
+        for (k = 0; k < NTRK; k++) cord_mix_was[k][0] = cord_mix_was[k][1] = cord_mix_was[k][2] = -1;
         seen = 1;
     }
     if (settings_midi_out == MIDI_OUT_OFF) return;
     for (k = 0; k < NTRK; k++) {
         const track_t *t = &trk[k];
-        uint32_t ch = midi_out_channel(t);
-        int32_t v[2];
+        uint32_t ch = midi_out_channel(t), fcc = tessera.lf[LF_FCC], n = fcc >= FCC_11 ? 3u : 2u, cc2 = 11u, q;
+        int32_t v[3], g = k < TESSERA_TRACKS ? entry_gain[k] : 32768, top = 127;
         v[0] = clamp(t->p[P_LEVEL], 0, 127);
+        if (fcc == FCC_7) v[0] = (v[0] * g + 16384) >> 15;
         v[1] = clamp(t->p[P_PAN] + 64, 0, 127);
-        for (j = 0; j < 2u; j++) {
+        if (fcc == FCC_CUT) {                           /* (CUTOFF: a track ENTRIES moved, up to its HOME knob there) */
+            if (g < 32768) cord_fmoved |= (uint8_t)(1u << k);
+            if (!(cord_fmoved >> k & 1u)) n = 2u;
+            cc2 = tpl_cut_cc(k);
+            for (q = 0; q < 4u; q++)
+                if (tmk_what(t, q) == cc2) { top = (int32_t)tmk_value(t, q); break; }
+        }
+        v[2] = (top * g + 16384) >> 15;
+        for (j = 0; j < n; j++) {
             if (cord_mix_was[k][j] == -1) { cord_mix_was[k][j] = (int16_t)v[j]; continue; }   /* (boot: as it is) */
             if (v[j] == cord_mix_was[k][j] || ch == MIDI_OUT_NONE) continue;
             cord_mix_was[k][j] = (int16_t)v[j];
-            midi_out_event(0x0Bu | mo_port(k) << 4 | (0xB0u | ch) << 8 | (j ? 10u : 7u) << 16 | (uint32_t)v[j] << 24);
+            midi_out_event(0x0Bu | mo_port(k) << 4 | (0xB0u | ch) << 8 | (j == 2u ? cc2 : j ? 10u : 7u) << 16 | (uint32_t)v[j] << 24);
             return;                                     /* (one CC a block: a project load's 16 go out over 16) */
         }
     }
@@ -1163,6 +1496,18 @@ static __attribute__((noinline)) void cord_mdepth_tick(void)
     cord_md = clamp(s, 0, 32768);
 }
 uint32_t cord_mdepth_get(void) { return cord_mdset; }
+#if TESSERA_MIDI_ONLY
+/* crow ii (crow.c ii_mods): the mods onto destination d (CD_JF_RUN ..) together, Q15 as cord_share; 0: none goes there */
+static int cord_ii(uint32_t d, int32_t *s)
+{
+    uint32_t m = cord_iim, i;
+    int n = 0;
+    *s = 0;
+    for (i = 0; m; i++, m >>= 1)
+        if (m & 1u && cords[i].dst == d) *s += cord_share(&cords[i]), n = 1;
+    return n;
+}
+#endif
 
 /* each block with a mod onto a PLAY (cord_tick): a track shut while its mods together are under half. MOD DEPTH moves
  * the half with their moves (at 0 every track plays: the patch dry; above it a gate opens and shuts as set) */

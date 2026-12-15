@@ -40,8 +40,10 @@ int main(int argc, char **argv)
         return 1;
     }
     roles();
-    CHECK(dub_form_count() == 5u && !strcmp(dub_form_name(0), "VERSION") && !strcmp(dub_form_name(4), "STEPPERS") &&
-          !dub_form_name(5)[0] && !dub_form_apply(5), "five FORMs, VERSION .. STEPPERS; none past them");
+    CHECK(dub_form_count() == 13u && !strcmp(dub_form_name(0), "VERSION") && !strcmp(dub_form_name(4), "STEPPERS") &&
+          !strcmp(dub_form_name(5), "TECHNO") && !strcmp(dub_form_name(12), "HIP-HOP") && dub_form_genres() == 8u &&
+          !dub_form_name(13)[0] && !dub_form_apply(13) && !dub_feel_apply(13),
+          "five dub FORMs, VERSION .. STEPPERS, then eight genre FORMs, TECHNO .. HIP-HOP; none past them");
     for (i = 0; i < dub_form_count(); i++) {
         CHECK(dub_form_apply(i) && tessera.fc_form >= 1u && tessera.fc_form <= 6u && tessera.fc_wander == 0u &&
               tessera.et_amount && tessera.et_dwell >= 1u && tessera.et_dwell <= 8u,

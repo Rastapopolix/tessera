@@ -19,7 +19,7 @@ HOME picks tracks 1-4 or 5-8, and HOME on HOME goes 1-4, 5-8, ALL (all 8 tracks 
 | **HOME** | The home page: four tracks, their sounds and knobs |
 | **HOME** held | The menu (held again: leaves it) |
 | **ALGORITHM** | Picks the track, on every page (MENU > TRACK KNOB LEFT swaps it with PRESETS) |
-| **SELECT** | The pages of the section shown, both ways, stopping at the ends; on HOME and MIXER the tempo |
+| **SELECT** | The pages of the section shown, both ways, stopping at the ends; on HOME the tempo (anywhere else: GLO held + SELECT) |
 | A page button again | That section's next page (from elsewhere most return to the page last used) |
 | **OCT-** (off HOME) | Back: closes a list, sheet, map or selection; a page opened from the map or MATRIX: back there; else nothing (HOME: the home page) |
 | **OCT+** (off HOME) | Enter: opens the row, slot, note or mod picked; does the action picked; else nothing (the sheet: held) |
@@ -140,7 +140,7 @@ HOME picks tracks 1-4 or 5-8, and HOME on HOME goes 1-4, 5-8, ALL (all 8 tracks 
 |---|---|
 | **SAVE** + REC | Saves the project to its slot (stops playback first) |
 | **SAVE** | USER, its Save sheet ready: OCT+ saves the sound |
-| **OCT+** on a PROJECT slot | Load, Save here, Rename, Boot, Erase |
+| **OCT+** on a PROJECT slot | Load, Save here, Rename, Boot, Erase (Tessera MIDI, the project's own slot: Reload as saved) |
 | GLO > MIDI OUT: **OCT-** held, **KNOB 1** to **4** | Each track's MIDI OUT TRANSPOSE, a semitone a click |
 | GLO > MIDI OUT: **OCT+** held | Its sheet: each track's SOUND (OFF: MIDI only) and DRUM MAP (GM, ROW) |
 | GLO > ENTRIES: **OCT-** held, **KNOB 1** to **4** | Each track's ROLE for ENTRIES: AUTO, BASS, RHYTHM, HARMONY, MELODY, ANCHOR |

@@ -102,6 +102,19 @@ def main(path):
          "#endif", ""]
     # (1025 points: SINE[i + 1] needs no wrap; the users mask)
     L += arr("SINE", "int16_t", [int(round(32767 * math.sin(2 * math.pi * i / 1024))) for i in range(1025)])
+    # Tessera MIDI (no sound: the LFOs and a few pictures read it) keeps a quarter and mirrors it, the same points;
+    # SINE_PT(i), i 0..1024, reads either (the build without it drops the other table)
+    L += arr("SINE_Q", "int16_t", [int(round(32767 * math.sin(2 * math.pi * i / 1024))) for i in range(257)])
+    L += ["#if defined(TESSERA_MIDI_ONLY) && TESSERA_MIDI_ONLY",
+          "static inline int32_t sine_pt(uint32_t i)",
+          "{",
+          "    int32_t v = SINE_Q[i & 256u ? 256u - (i & 255u) : i & 255u];",
+          "    return i & 512u ? -v : v;",
+          "}",
+          "#define SINE_PT(i) sine_pt((uint32_t)(i) & 1023u)",
+          "#else",
+          "#define SINE_PT(i) SINE[i]",
+          "#endif", ""]
     # phase increment for pitch in 1/16 semitone, MIDI 0..127
     inc = []
     for p in range(128 * 16):

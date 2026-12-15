@@ -17,8 +17,12 @@
  * Every draw is a hash of the project's SEEDs (taken at PLAY, as ENERGY's), the phrase's number and what is drawn, so
  * a piece replays from PLAY, and one track's SKIP never moves another's or WANDER's path. Included by tessera.c. */
 
-#define FC_PHRASES 3u                                 /* PHRASE: 4, 8, 16 bars */
+#define FC_PHRASES TESS_FC_PHRASES                    /* PHRASE: 4, 8, 16 bars (8-track builds: 32, 64 too) */
+#if TESS_PHRASE_LONG
+static const uint8_t FC_PHRASE_BARS[FC_PHRASES] = {4, 8, 16, 32, 64};
+#else
 static const uint8_t FC_PHRASE_BARS[FC_PHRASES] = {4, 8, 16};
+#endif
 #define FC_HIST 16u                                   /* phrases of moves remembered (SKIP looks back, never further) */
 
 typedef struct {
@@ -68,13 +72,17 @@ static uint32_t fc_first(uint32_t c)                  /* letter c's first place 
     return 0;
 }
 
-static void fc_begin(fc_st_t *s, uint32_t p)          /* phrase p is A, the FORM's first place */
+static void fc_top(fc_st_t *s, uint32_t p)            /* phrase p is A, the FORM's first place */
 {
     memset(s, 0, sizeof *s);
     s->p = p;
     s->left = (uint8_t)(fc_rep(0) - 1u);
     s->fresh_ok = 1;
     s->heard = 1;
+}
+static void fc_begin(fc_st_t *s, uint32_t p)          /* .. and a Program Change in's cue, where one waits */
+{
+    fc_top(s, p);
 #if TESS_PC_IN
     if (fchain.cue && song.playing) {                 /* (a Program Change in while stopped: PLAY starts on its letter) */
         uint32_t c = fchain.cue - 1u;
@@ -92,6 +100,7 @@ static void fc_begin(fc_st_t *s, uint32_t p)          /* phrase p is A, the FORM
 
 static int planner_home(uint32_t p);                 /* (planner.c: the piece's last 15 %, A for good) */
 static uint32_t planner_contrast(uint32_t p);         /* (planner.c: a new section's extra CONTRAST near the top) */
+static uint32_t planner_end_phrase(void);             /* (planner.c: the phrase line a planned piece ends on) */
 /* from phrase s->p to the next */
 static void fc_step(fc_st_t *s)
 {
@@ -185,11 +194,15 @@ static const fc_st_t *fc_at(uint32_t p)
 }
 
 /* seq.c seq_start: from the top, the draws from the project's SEEDs */
-void fchain_play(void)
+static uint32_t fc_seed(void)                         /* the draws' seed: the project's SEEDs */
 {
     uint32_t tr, h = 0x43484149u;
     for (tr = 0; tr < TESSERA_TRACKS; tr++) h = (h ^ tessera.seed[tr]) * 16777619u;
-    fchain.seed = h;
+    return h;
+}
+void fchain_play(void)
+{
+    fchain.seed = fc_seed();
     fchain.ok = 0;
     fchain.pc_sent = 0;
 }
@@ -331,6 +344,36 @@ uint32_t tessera_chain_get(uint8_t seq[4], uint32_t *pos, uint32_t *left)
         *left = fchain.now.left;
     }
     return n;
+}
+
+/* LANDSCAPE's boat (ui_land.c): how far the project is through its section, the run of phrases on the letter playing
+ * (two places of A in a row: one section), 0..1024; *last: 1 in its last bar. -1: no FORM, or stopped. Behind: the
+ * places before on the same letter, as the FORM plays them (WANDER and a cue go to a letter's first place); ahead: the
+ * phrases fc_step would play, worked out on a copy (the project as it is: a cue stays), 32 at most; a planned piece's
+ * last A (held to the end) runs to the phrase line the piece ends on, and once it is ending the boat is there */
+int32_t tessera_section_way(int *last)
+{
+    uint32_t n = fc_len(), bars = fc_bars(), b = bar_n, p = b / bars, beat = seq_beat_samples(), l, k, i, back, r;
+    fc_st_t s;
+    *last = 0;
+    if (!n || !song.playing || !fchain.ok) return -1;
+    s = fchain.now.p == p + 1u ? fchain.before : fchain.now;
+    for (i = 0; s.p < p && i < 64u; i++) fc_step(&s);
+    if (s.pos >= n) s.pos = 0;
+    l = fc_letter_at(s.pos);
+    r = fc_rep(s.pos);
+    back = r - 1u - (s.left < r ? s.left : r - 1u);
+    for (i = s.pos; i-- > 0u && fc_letter_at(i) == l;) back += fc_rep(i);
+    for (k = 1; k < 32u; k++) {
+        fc_step(&s);
+        if (fc_letter_at(s.pos) != l) break;
+    }
+    i = planner_end_phrase();
+    if (i == 0xFFFFFFFFu || (i && i <= p && planner_home(p))) return 1024;   /* (its line reached, ending: arrived) */
+    if (i > p && planner_home(p + k - 1u)) k = i - p;
+    *last = k == 1u && b % bars == bars - 1u;
+    b = (back * bars + b % bars) * 4u + beat_n;         /* (beats into the section, then 1/256 of one) */
+    return (int32_t)(((b << 8) + (beat ? beat_pos % beat * 256u / beat : 0u)) / ((back + k) * bars));   /* (x 1024 / 256 / 4) */
 }
 
 /* a setting of the CHAIN page changed (tess_param_set_body): FORM changed, the live phrase is A again for the project

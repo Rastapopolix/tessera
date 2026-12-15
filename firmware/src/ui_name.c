@@ -17,10 +17,13 @@
  *                123 (digits and symbols): 1 2 3 4 5 6 7 8 9 0 - . _ / # + , one tap each.
  *   black keys   by name, in both octaves: F# cursor left, G# SPACE, A# cursor right, C# DELETE (the character
  *                before the cursor; held: repeats, as the arrows do), D# ABC / 123.
- *   KNOB 1       the cursor; KNOB 2 the character at the cursor (SPACE A..Z 0..9 - . _ / # +; at the end: a new one).
+ *   KNOB 1       the cursor; KNOB 2 the character at the cursor (SPACE A..Z 0..9 - . _ / # +; at the end: a new one,
+ *                in Tessera MIDI from the character before it: its first detent that one again; else from SPACE).
  *   LEDs         every key that types or edits is lit; the key whose letters are being cycled blinks.
- * Spaces at either end are dropped when it is written; an empty name: USER the automatic one, PROJECT none. */
-enum { NK_NONE, NK_USER_SAVE, NK_USER_RENAME, NK_PROJ_SAVE, NK_PROJ_RENAME };
+ * Spaces at either end are dropped when it is written; an empty name: USER the automatic one, PROJECT none.
+ * A track's name (TESS_TNAMES: Tessera MIDI's ALL, OCT+): NK_TRACK, at most TESS_TNAME_LEN, written at once (into the
+ * project, not the flash: playing too); empty: unnamed. */
+enum { NK_NONE, NK_USER_SAVE, NK_USER_RENAME, NK_PROJ_SAVE, NK_PROJ_RENAME, NK_TRACK };
 #define NM_LEN 12u
 #define NM_TAP_MS 800u                                 /* multi-tap: the next letter within this */
 #define NM_REP_MS 450u                                 /* a held arrow / DELETE repeats after this, */
@@ -43,10 +46,18 @@ static struct {
     char s[NM_LEN + 1u];
     char ph[NM_LEN + 1u];                                   /* what an empty name saves as / shows ("PROJECT A") */
 } nm __attribute__((section(".pool")));                /* (zero-initialised; main loop only: off the audio code's .bss) */
+#if TESS_TNAMES
+#define nm_track() (nm.kind == NK_TRACK)               /* (a track's name: written at once, playing too) */
+#else
+#define nm_track() 0                                   /* (the FM-1 Synth build: none) */
+#endif
 
 static uint32_t name_limit(void)
 {
     if((nm.kind==NK_USER_SAVE || nm.kind==NK_USER_RENAME) && native_limit(TSEL->eng_req))return 10u;   /* (FM6's) */
+#if TESS_TNAMES
+    if (nm.kind == NK_TRACK) return TESS_TNAME_LEN;
+#endif
     return NM_LEN;
 }
 static int name_on(void) { return nm.kind != NK_NONE; }
@@ -115,7 +126,14 @@ static void name_open(uint32_t kind, uint32_t slot)
         }
         else
             str_cpy(b, nm.ph, sizeof b);
-    } else {
+    }
+#if TESS_TNAMES
+    else if (kind == NK_TRACK) {                       /* (a track's: its name; none: "", unnamed) */
+        nm.ph[0] = 0;
+        tess_tname(slot, b);
+    }
+#endif
+    else {
         str_cpy(nm.ph, "PROJECT A", sizeof nm.ph);
         nm.ph[8] = (char)('A' + (slot & 3u));
         if (kind == NK_PROJ_RENAME)
@@ -261,8 +279,20 @@ static void nm_knob(uint32_t k, int32_t s)             /* KNOB 1 the cursor, KNO
         nm.cur = (uint8_t)clamp((int32_t)nm.cur + s, 0, nm.len);
         return;
     }
+#if TESSERA_MIDI_ONLY
+    if (nm.cur == nm.len) {                            /* at the end: a new character, from the one before it (its
+                                                         * first detent that one again, then on from it: KNOB 1 right,
+                                                         * KNOB 2 on, no turning back from SPACE each time; the Synth
+                                                         * has no room: from SPACE) */
+        if (!nm_insert(nm.cur ? nm.s[nm.cur - 1u] : ' '))
+            return;
+        if (nm.cur)                                     /* (the first character: from SPACE, as before) */
+            s -= s > 0 ? 1 : -1;
+    }
+#else
     if (nm.cur == nm.len && !nm_insert(' '))           /* at the end: a new character (from SPACE) */
         return;
+#endif
     for (i = 0; i < n && NM_SET[i] != nm.s[nm.cur]; i++)
         ;
     i = i < n ? i : 0;
@@ -281,6 +311,13 @@ static void name_ok(void)
         a++;
     for (z -= a, b[z] = 0; z--;)
         b[z] = nm.s[a + z];
+#if TESS_TNAMES
+    if (nm.kind == NK_TRACK) {                         /* (the project's, not the flash: playing too) */
+        tess_tname_set(nm.slot, b);
+        name_close();
+        return;
+    }
+#endif
     if (transport_busy()) {
         ui_message("STOP TO SAVE");
         return;
@@ -360,12 +397,13 @@ static uint32_t name_leds(void)
 static void nm_title(char *b)
 {
     str_cpy(b, nm.kind == NK_USER_SAVE || nm.kind == NK_PROJ_SAVE ? "SAVE " : "NAME ", 8);
-    if (nm.kind <= NK_USER_RENAME)
+    if (nm_track())                                    /* "NAME T3" */
+        b[5] = 'T', b[6] = (char)('1' + nm.slot), b[7] = 0;
+    else if (nm.kind <= NK_USER_RENAME)
         user_label(b + 5, nm.slot);
     else
         str_cpy(b + 5, nm.ph, 12);                     /* "PROJECT A" */
 }
-#if MELODEE_LOOK
 /* Mono: what it names and the count; the name twice the size (the cursor's letter inverted, at the end a bar where the
  * next one goes, an empty name its placeholder dim), a line under it; the characters around the cursor's (its own
  * framed, twice the size); ABC / 123, the one typing inverted; BACK (OCT-) outlined, SAVE (OCT+) filled (outlined
@@ -374,7 +412,7 @@ static void mo_naming(uint32_t empty, uint32_t n)
 {
     char b[24], c[2] = {0, 0};
     uint32_t i, s, first = nm.cur > 8u ? nm.cur - 8u : 0u, at = 0, len = sizeof NM_SET - 1u;
-    int ok = !transport_busy();
+    int ok = !transport_busy() || nm_track();   /* (a track's name: written playing too) */
     char ch = !empty && nm.cur < nm.len ? nm.s[nm.cur] : ' ';
     while (at < len && NM_SET[at] != ch) at++;
     if (at >= len) at = 0;
@@ -431,101 +469,14 @@ static void mo_naming(uint32_t empty, uint32_t n)
         cv_blit(0, s ? 120u : 18u);
     }
 }
-#endif
 /* NAME (docs/design: mock/r6_pages NAME): what it names and the count; the name large (the cursor's letter on the
  * track's colour; at the end a bar where the next one goes), a line under it; the characters around the cursor's
  * (KNOB 2 turns through them: the cursor's in a ring); ABC / 123 (what the white keys type, D#); the keys: OCT-
  * back, OCT+ Save (or Rename; dim while it cannot write) */
 static void nm_draw_name(void)
 {
-    char b[24], c[2] = {0, 0};
-    uint32_t i, empty = nm.len == 0u, first = 0, n = empty ? str_len(nm.ph) : nm.len;
-    const aafont_t *f = name_limit() <= NM_LEN ? &AF_L : &AF_M;
-    int32_t x, w = 0;
-#if MELODEE_LOOK
+    uint32_t empty = nm.len == 0u, n = empty ? str_len(nm.ph) : nm.len;
     mo_naming(empty, n);
-    return;
-#endif
-    cv_begin(240, 18, T_BG);                            /* "Save U07", "7 / 12" */
-    nm_title(b);
-    for (i = 1, x = 0; b[i]; i++) {                     /* "SAVE PROJECT C" -> "Save project C"; U07 kept */
-        uint32_t e = i, alpha = 1;
-        if (b[i - 1] != ' ' || b[i] == ' ')
-            continue;
-        while (b[e] && b[e] != ' ') alpha &= b[e] >= 'A' && b[e] <= 'Z', e++;
-        if (alpha && e - i > 2u)
-            for (; i < e; i++) b[i] = (char)(b[i] + 32);
-    }
-    for (i = 1; b[i] && b[i] != ' '; i++)
-        if (b[i] >= 'A' && b[i] <= 'Z') b[i] = (char)(b[i] + 32);
-    cv_text_on(10, 3, &AF_X, b, T_MID, T_BG);
-    fmt_int(b, nm.len);
-    str_cpy(b + str_len(b), " / ", 4);
-    fmt_int(b + str_len(b), (int32_t)name_limit());
-    cv_text_r(230, 3, &AF_X, b, nm.len >= name_limit() ? T_THEME : T_MID, T_BG);
-    cv_blit(0, 26);
-    for (i = nm.cur; i > 0u; i--) {                     /* (the window: the cursor's letter in the 210 px) */
-        c[0] = i - 1u < n ? (empty ? nm.ph[i - 1u] : nm.s[i - 1u]) : ' ';
-        w += text_w(f, c) + 2;
-        if (w > 204) { first = i; break; }
-    }
-    cv_begin(240, 52, T_BG);
-    for (i = first, x = 12; i <= n && i <= nm.cur + 12u && x < 228; i++) {
-        int on = !empty && i == nm.cur && i < n;
-        c[0] = i < n ? (empty ? nm.ph[i] : nm.s[i]) : 0;
-        if (!c[0]) {                                    /* at the end: where the next one goes */
-            if (i == nm.cur)
-                cv_rrect(x + 1, f == &AF_L ? 8 : 18, 3, f == &AF_L ? 32 : 18, 1, T_THEME, T_BG);
-            break;
-        }
-        w = text_w(f, c);
-        if (on)
-            cv_rrect(x - 1, f == &AF_L ? 6 : 16, w + 2, f == &AF_L ? 36 : 20, 4, T_THEME, T_BG);
-        cv_text_on(x, f == &AF_L ? 6 : 17, f, c, on ? T_INK : empty ? T_DIM : T_TEXT, on ? T_THEME : T_BG);
-        x += w + 2;
-    }
-    cv_rect(10, 48, 220, 1, T_LINE);
-    cv_blit(0, 46);
-    {                                                   /* the characters around the cursor's */
-        uint32_t at = 0, len = sizeof NM_SET - 1u;
-        int32_t d;
-        char ch = !empty && nm.cur < nm.len ? nm.s[nm.cur] : ' ';
-        while (at < len && NM_SET[at] != ch) at++;
-        if (at >= len) at = 0;
-        cv_begin(240, 30, T_BG);
-        for (d = -4; d <= 4; d++) {
-            uint32_t j = (uint32_t)(((int32_t)at + d + (int32_t)len) % (int32_t)len);
-            int32_t cx = 120 + d * 24;
-            c[0] = NM_SET[j];
-            if (!d) {
-                cv_rrect(cx - 13, 1, 26, 28, 6, T_THEME, T_BG);
-                cv_rrect(cx - 11, 3, 22, 24, 5, T_LIFT, T_THEME);
-            }
-            if (c[0] == ' ')
-                cv_disc(cx, 15, 3, d ? T_DIM : T_TEXT, 0);
-            else if (!d)
-                cv_text_c(cx, 6, &AF_M, c, T_TEXT, T_LIFT);
-            else
-                cv_text_c(cx, 9, &AF_S, c, d == 1 || d == -1 ? T_SEC : d == 2 || d == -2 ? T_MID : T_DIM, T_BG);
-        }
-        cv_blit(0, 114);
-    }
-    cv_begin(240, 18, T_BG);                            /* ABC / 123 */
-    cv_text_c(104, 3, &AF_X, "ABC", nm.num ? T_MID : T_THEME, T_BG);
-    cv_text_c(136, 3, &AF_X, "123", nm.num ? T_THEME : T_MID, T_BG);
-    cv_blit(0, 156);
-    {                                                   /* the keys */
-        int ok = !transport_busy();
-        const char *go = nm.kind == NK_USER_SAVE || nm.kind == NK_PROJ_SAVE ? "Save" : "Rename";
-        int32_t gw = text_w(&AF_S, go) + 30;
-        cv_begin(240, 24, T_BG);
-        cv_rrect(6, 2, 40, 20, 5, T_SURF, T_BG);
-        cv_icon_mid(20, 12, 12, ICON_X_UNDO, T_MID, T_SURF);
-        cv_rrect(234 - gw, 2, gw, 20, 5, ok ? T_THEME : T_SURF, T_BG);
-        cv_icon_mid(234 - gw + 8, 12, 12, ICON_X_CHECK, ok ? T_INK : T_DIM, ok ? T_THEME : T_SURF);
-        cv_text_on(234 - gw + 22, 4, &AF_S, go, ok ? T_INK : T_DIM, ok ? T_THEME : T_SURF);
-        cv_blit(0, 212);
-    }
 }
 static void name_draw(void)
 {

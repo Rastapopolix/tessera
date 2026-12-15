@@ -120,7 +120,7 @@ jobs:
       - name: Get the validators
         run: |
           curl -sSfL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/pluginval_Windows.zip"
-          unzip -oq pluginval.zip
+          powershell -NoProfile -Command "Expand-Archive -Force pluginval.zip ."   # (the runner's Git Bash has no unzip)
           [ -x ~/.cargo-cv/bin/clap-validator.exe ] || {
             git clone -q --depth 1 --branch "$CLAP_VALIDATOR_TAG" https://github.com/free-audio/clap-validator cv-src &&
               git -C cv-src apply "$GITHUB_WORKSPACE/platform/plugin/clap_validator.patch" &&

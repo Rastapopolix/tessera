@@ -306,6 +306,17 @@ static uint32_t proj_pack(const project_t *p, int *lost)
 
 /* the music as it is now -> slot, named `name` (0: the current name; "" none); 0 saved, nonzero refused or failed.
  * The current name becomes the saved one */
+/* BOOT LAST (params.c settings_boot_last): the slot just saved to or loaded becomes BOOT's */
+#if BOOT_LAST_ON
+static void boot_last_follow(uint32_t slot)
+{
+    if (!settings_boot_last || settings_boot == slot + 1u) return;
+    settings_boot = (uint8_t)(slot + 1u);
+    settings_save();
+}
+#else
+#define boot_last_follow(slot) ((void)0)
+#endif
 static int project_save_as(uint32_t slot, const char *name)
 {
     project_t *p = &proj_scratch;
@@ -325,6 +336,7 @@ static int project_save_as(uint32_t slot, const char *name)
     if (proj_write_slot(slot, proj_wire_u.raw, len)) { ui_message("SAVE ERROR"); return 2; }
     proj_name_get(proj_name, (const uint8_t *)p->name);
     proj_cur = (uint8_t)(slot & 3u);
+    boot_last_follow(proj_cur);
     ui_message(lost ? "EXTRAS LOST" : MELODEE_FLASH ? "SAVED" : "SAVED (RAM)");
     return 0;
 }
@@ -435,6 +447,7 @@ static int glo_kept(uint32_t i)                   /* (G_PPQN too: the device's, 
     if (i == G_PPQN) return 1;
 #if TESSERA_MIDI_ONLY
     if (i >= G_THRU && i <= G_THRUCH) return 1;     /* (THRU: settings_thru) */
+    if (i == G_KTRNIN || i == G_KTRN) return 1;     /* (KEY TRNS: settings_ktrn; NOW: not saved) */
 #endif
     for (uint32_t k = 0; k < 4u; k++)
         if (GLO_KEPT[k] == i) return 1;
@@ -532,13 +545,20 @@ static int project_restore_runtime(const project_t *input)
     ui_message("LOADED");
     return 0;
 }
+#if TESSERA_MIDI_ONLY
+static uint8_t reload_pend;                         /* RELOAD waits for the bar line (project_reload) */
+#endif
 static void project_load(uint32_t slot)
 {
+#if TESSERA_MIDI_ONLY
+    reload_pend = 0;                                    /* (any load: a waiting RELOAD is called off) */
+#endif
     int n = proj_read_slot(slot);
     if (!n) { ui_message(project_old(slot) ? "OLD FORMAT" : "EMPTY SLOT"); return; }
     if (!project_restore_runtime(&proj_scratch)) {
         tsp_restore(proj_wire_u.raw);                  /* (the other patterns, the generators and the cords) */
         proj_cur = (uint8_t)(slot & 3u);
+        boot_last_follow(proj_cur);
 #if TESSERA_MIDI_ONLY
         cord_mix_resend();                              /* (its LEVEL / PAN out as CC 7 / 10) */
         mo_prog_reload();                               /* (each PROGRAM out again: midi_out.c) */
@@ -549,6 +569,30 @@ static void project_load(uint32_t slot)
 #endif
     }
 }
+#if TESSERA_MIDI_ONLY
+/* RELOAD (Spektro NGEN's PATTERN + RETURN): PROJECT's sheet on the slot the music was loaded from or last saved to puts
+ * it back as that slot holds it, after live changes (they go; the slot is not written). Stopped: at once. Playing: on
+ * the next bar line, and it plays on from the top. Reload again before the line calls it off */
+static uint32_t reload_bar;                         /* the bar playing when RELOAD was asked */
+static int project_cur_is(uint32_t slot) { return proj_cur == slot; }
+static void project_reload(void)
+{
+    if (proj_cur >= 4u) return;
+    if (reload_pend) { reload_pend = 0; ui_message("RELOAD OFF"); return; }
+    reload_pend = 1;
+    reload_bar = bar_n;
+    if (song.playing) ui_message("RELOAD ON BAR");
+    else reload_tick();
+}
+static void reload_tick(void)                       /* the main loop (scene_tick): the bar line, or stopped meanwhile */
+{
+    uint32_t play = song.playing;
+    if (!reload_pend || (play && bar_n == reload_bar) || proj_cur >= 4u) return;
+    project_load(proj_cur);                             /* (stops the transport) */
+    if (play) transport_req = 1;
+    ui_message("RELOADED");
+}
+#endif
 
 /* settings + learned panel table: one flash object. The flash copy wins at
  * boot (the .noinit copies are garbage after a power-off). */
@@ -658,6 +702,8 @@ static void glo_restore(void)                     /* power-on: the device's as l
 #if TESSERA_MIDI_ONLY
     for (k = 0; k < 4u; k++)
         song.g[G_THRU + k] = (int16_t)clamp(settings_thru[k], GP[G_THRU + k].min, GP[G_THRU + k].max);
+    song.g[G_KTRNIN] = (int16_t)clamp(settings_ktrn, 0, 16);
+    song.g[G_KTRN] = 0;
 #endif
 }
 /* main loop: a kept value changed (a knob, the editor, a project load): saved 1.5 s after the last change, stopped */
@@ -684,6 +730,11 @@ static void glo_poll(void)
             dirty = 1;
             t = fm1_ms;
         }
+    if (song.g[G_KTRNIN] != settings_ktrn) {
+        settings_ktrn = (uint8_t)song.g[G_KTRNIN];
+        dirty = 1;
+        t = fm1_ms;
+    }
 #if MELODEE_USB_HOST && UH_MULTI
     if (memcmp(settings_devs, uh_mid, sizeof uh_mid)) {   /* (a new device took a port, DEVICES moved one: saved when
                                                          * stopped, settings_store copies them) */
@@ -814,6 +865,10 @@ static void project_new_blank(void)
     momentary_restore();
     tessera_stop_all();                               /* release what a Tessera track holds, then OFF */
     tessera_reset();
+#if TESS_KIT_USER
+    kpads_clear();                                    /* (KIT USER's pads EMPTY: the front end lets go of their files) */
+    kpads_loads++;
+#endif
     for (k = 0; k < 4u; k++)
         kept[k] = song.g[GLO_KEPT[k]];
     fm1_irq_off();
@@ -995,6 +1050,10 @@ static void persist_boot(void)                    /* before settings_init / pane
         }
     }
     mlearn_load();
+#if TESSERA_MIDI_ONLY
+    st_vm_keep();                                   /* (a copy of the official firmware's VM: storage.c) */
+    tpl_cache_read();                              /* (the device templates' names and pads: tpl.c) */
+#endif
     {   /* projects: fill empty RAM slots from flash, so the slot list is right after power-on */
         uint32_t i;
         for (i = 0; i < 4u; i++)

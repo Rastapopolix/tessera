@@ -153,7 +153,17 @@ typedef struct {
  * caught (LEN slots: the phrase position modulo LEN). LOCK is the chance a step plays the loop it holds instead of the
  * sky (100: the loop frozen). FILL ARP: a step with nothing to play plays the last few stars played instead, low to high
  * in turn, softer and at the GATE.
- * AUTO steers the ship: a wander, faster further up; at the top SEEK (towards the next star) */
+ * AUTO steers the ship: a wander, faster further up; at the top SEEK (towards the next star).
+ * PLANET (GEN_CS_PLANET builds): one sky in four, worked out from its seed as the stars are, has a planet coming round
+ * every 64..256 columns in the lower half of the sky; caught as a star is, it plays a figure of four notes in the
+ * scale (gen_cs_figure), into the loop, the sky unheard meanwhile. No draw: a sky without one plays as before */
+#ifndef GEN_CS_PLANET
+#if (defined(TESSERA_MIDI_ONLY) && TESSERA_MIDI_ONLY) || (defined(MELODEE_EXT) && MELODEE_EXT)   /* (Cosmati's, the Daisy's too) */
+#define GEN_CS_PLANET 1
+#else
+#define GEN_CS_PLANET 0
+#endif
+#endif
 #define GEN_CS_ROWS 15u       /* heights 0..14: two octaves of the scale and one more degree */
 #define GEN_CS_SEEK 10u       /* AUTO: SEEK */
 #define GEN_CS_AHEAD 6u       /* SEEK looks this many columns ahead */
@@ -178,7 +188,16 @@ typedef struct {
     uint8_t  arp[GEN_CS_ARP];   /* FILL ARP: the last stars played, newest first (a loop slot's value; not saved) */
     uint8_t  arp_n, arp_i;      /* how many, and the next to play (not saved) */
     uint8_t  filled;      /* the last step's FILL note (a loop slot's value), 0 none (the picture's) */
+#if GEN_CS_PLANET
+    uint8_t  planet;      /* PLANET: 1 the sky's planet comes round (TX_CS_PLANET; TSP_CSPLN) */
+    uint8_t  fly;         /* a flyby: bits 0..2 the figure's notes still to play, bit 3 this step played one */
+#endif
 } gen_constel_t;
+#if GEN_CS_PLANET
+#define GEN_CS_FLY(g) ((g)->fly & 8u)   /* this step played the planet's figure, not the sky */
+#else
+#define GEN_CS_FLY(g) 0
+#endif
 
 /* 11. Series (after norns' nørgård and Per Nørgård's infinity series: the idea only, no code): the melody that is the
  * same at every scale, worked out from the bits of the step's number. START picks where in the series it begins, INTV
@@ -192,6 +211,79 @@ typedef struct {
     uint16_t n;           /* the steps played since PLAY */
 } gen_series_t;
 
+/* 14. Cells (Tessera MIDI's; after Anemoia's TREE, HijolGit/Anemoia, GPL-3.0: ported): a row of 16 cells, one a step,
+ * living by an elementary automaton's RULE (one of nine of Wolfram's numbers), a new generation each time round; a
+ * row that dies or stops changing is sown anew, DENS full. A live cell plays, its pitch from how crowded it is (the
+ * live cells two either side of it and itself, 1..5) spread over SPAN octaves, louder the more crowded. ROLL: the
+ * first row. An 8-cell CELLS was cut on 2026-10-20 (its engine number is CHORD's now): this one is new, never saved
+ * under its own number (tessera.c: saved as TURING and a mark, so older firmware plays TURING) */
+#ifndef GEN_CELLS
+#if defined(TESSERA_MIDI_ONLY) && TESSERA_MIDI_ONLY
+#define GEN_CELLS 1
+#else
+#define GEN_CELLS 0
+#endif
+#endif
+#if GEN_CELLS
+#define GEN_CL_W 16u          /* the cells: a step each */
+#define GEN_CL_HIST 8u        /* the generations before this one the picture shows */
+#define GEN_CL_RULES 9u       /* RULE: 30 45 54 60 90 105 110 150 184 (gen.c GEN_CL_RULE) */
+#define GEN_CL_DENS 30u       /* DENS's default (Anemoia's 40 of 128) */
+typedef struct {
+    uint8_t  rule;        /* 0..8: GEN_CL_RULE's */
+    uint8_t  dens;        /* 1..100: how full a row is sown (%) */
+    uint8_t  span;        /* 1..3: the octaves the notes spread over */
+    uint8_t  pos;         /* the cell the next step plays (0..15) */
+    uint16_t row0;        /* the first row (ROLL), a bit a cell */
+    uint16_t row;         /* this generation */
+    uint16_t hist[GEN_CL_HIST];   /* the generations before it, newest first (the picture's; not saved) */
+    uint16_t gen;         /* the generations since it was sown (the picture's) */
+    uint8_t  lit;         /* the last step played a cell: its crowd 1..5, else 0 (the picture's) */
+    uint8_t  run;         /* 1: a step played since the first row (the next time round lives on) */
+} gen_cells_t;
+#endif
+
+/* 15. Grow (Tessera MIDI's; after jaseknighter's Flora for norns, an L-system sequencer: written anew here): a plant
+ * grown by rewriting, GEN times, from one of GEN_GW_PLANTS built-in rule sets (PLANT; no rule editing), and read
+ * as it grows, a step a symbol that moves forward: F plays the note, G rests; + and - move the note ANGLE degrees of
+ * the scale up and down, [ keeps it and ] goes back to it (a branch), | turns the plant round (+ and - swap), r and !
+ * nudge it at random (from a stream that starts again with the plant: each time through is the same). The notes
+ * wrap round three octaves. Notes in a branch are the generator's second part (ROUTE's VEL AT GEN). The plant is
+ * never stored: it is rewritten as it is read, a level a generation (GEN_GW_GMAX + 1 places). MUTATE turns some of
+ * the + and - round (FLIP, a bit for each of eight in turn); ROLL picks FLIP from the seed. Saved as TURING and a
+ * mark, as CELLS is (tessera.c tess_put_cells). AGE (the GEN sheet, OFF by default) lets the plant grow as it plays: a
+ * generation more each 1, 2, 4 or 8 times through, up to 5, then a seedling at GEN again */
+#define GEN_GROW GEN_CELLS
+#if GEN_GROW
+#define GEN_GW_PLANTS 8u      /* PLANT: gen.c GEN_GW_PLANT */
+#define GEN_GW_GMAX 5u        /* GEN: 1..5 rewrites */
+#define GEN_GW_AMAX 4u        /* ANGLE: 1..4 degrees a turn */
+#define GEN_GW_RANGE 21u      /* the notes: three octaves of degrees, wrapping */
+#define GEN_GW_HOME 7u        /* .. starting an octave up */
+#define GEN_GW_BR 8u          /* the branches kept (deeper ones go back to the deepest kept) */
+#define GEN_GW_AGES 5u        /* AGE: OFF, or a generation more after 1, 2, 4 or 8 times through */
+typedef struct {
+    uint8_t  plant;       /* 0..7 */
+    uint8_t  gens;        /* 1..5: the rewrites */
+    uint8_t  ang;         /* 1..4: the degrees a + or - moves */
+    uint8_t  flip;        /* MUTATE's / ROLL's: + and - turned round, a bit for each of eight in turn */
+    uint8_t  lvl;         /* the walk: the generation being read, */
+    uint8_t  rule[GEN_GW_GMAX + 1u];   /* .. each level's string (0 the axiom, 1, 2 the rules), */
+    uint8_t  pos[GEN_GW_GMAX + 1u];    /* .. and the place in it */
+    uint8_t  deg;         /* the note: a degree 0..20 */
+    uint8_t  dir;         /* 1: turned round (|) */
+    uint8_t  pm;          /* the + and - read since the start (FLIP's bit) */
+    uint8_t  sp;          /* the branches open */
+    uint8_t  bk[GEN_GW_BR];   /* .. each one's note | dir << 7 */
+    uint8_t  lit;         /* the last step: 1 + its branch depth when it played, 0 a rest (the picture's, the role's) */
+    uint16_t n;           /* the steps (F and G) since the start */
+    uint32_t rs;          /* r and !'s stream */
+    uint8_t  age;         /* AGE: 0 OFF, 1..4: grows a generation after 1, 2, 4, 8 times through (the sheet's) */
+    uint8_t  grown;       /* .. the generations grown past GEN since PLAY (GEN + grown <= 5; at 5, round to GEN) */
+    uint8_t  thru;        /* .. the times through since the last one */
+} gen_grow_t;
+#endif
+
 /* 12. Chord pad: one chord at a time on a degree of the track's scale, from a progression, BARS long (tessera.c builds
  * its tones with the track's SCL CHORD: CHRD, VOIC). HIT: held for the chord, struck every beat, every step, or
  * short on the off-beats (OFF BEAT). WALK is
@@ -201,7 +293,10 @@ enum { GEN_CH_POP, GEN_CH_50S, GEN_CH_251, GEN_CH_CIRCLE, GEN_CH_TWO, GEN_CH_DRO
 /* CHORD HIT (saved: append only). DOUBLE and BUBBLE, the skank chops (Tessadub in Cosmati, step 6), an 8-track build's
  * (TESS_CHOPS): the record's 2 bits keep what an older or 4-track firmware plays for them (GEN_CH_SAVED: OFFBEAT, STEP),
  * the record's TSP_CHOP their own value; a section's snapshot (gen_chord_save) the same 2 bits and bit 7 set */
-enum { GEN_CH_HOLD, GEN_CH_BEAT, GEN_CH_STEP, GEN_CH_OFF, GEN_CH_DOUBLE, GEN_CH_BUBBLE };
+enum { GEN_CH_HOLD, GEN_CH_BEAT, GEN_CH_STEP, GEN_CH_OFF, GEN_CH_DOUBLE, GEN_CH_BUBBLE, GEN_CH_STAB };   /* STAB (the
+                                                     * genre tools): dub techno's chord stabs, a two-bar figure of 16ths
+                                                     * off the beat; saved as OFFBEAT, a section's as a chop's BEAT,
+                                                     * TSP_GENRE2 its own */
 #ifndef TESS_CHOPS
 #if defined(CORE_TRACKS) && CORE_TRACKS > 4
 #define TESS_CHOPS 1
@@ -209,9 +304,16 @@ enum { GEN_CH_HOLD, GEN_CH_BEAT, GEN_CH_STEP, GEN_CH_OFF, GEN_CH_DOUBLE, GEN_CH_
 #define TESS_CHOPS 0
 #endif
 #endif
-#define GEN_CH_HITS (TESS_CHOPS ? 6u : 4u)
+#ifndef TESS_GENRE2                                     /* (as core.h has it: gen.c also builds alone, tests/gen_test.c) */
+#if defined(CORE_TRACKS) && CORE_TRACKS > 4 && !TESSERA_MIDI_ONLY
+#define TESS_GENRE2 1
+#else
+#define TESS_GENRE2 0
+#endif
+#endif
+#define GEN_CH_HITS (TESS_CHOPS ? 6u + TESS_GENRE2 : 4u)   /* (STAB: TESS_GENRE2, core.h) */
 #if TESS_CHOPS
-#define GEN_CH_SAVED(h) ((h) == GEN_CH_DOUBLE ? GEN_CH_OFF : (h) == GEN_CH_BUBBLE ? GEN_CH_STEP : (h))   /* (the 2 bits) */
+#define GEN_CH_SAVED(h) ((h) == GEN_CH_DOUBLE || (h) == GEN_CH_STAB ? GEN_CH_OFF : (h) == GEN_CH_BUBBLE ? GEN_CH_STEP : (h))   /* (the 2 bits) */
 #define GEN_CH_CHOP(h) ((uint32_t)((h) >= GEN_CH_DOUBLE))   /* (a chop: a section's bit 7) */
 #else
 #define GEN_CH_SAVED(h) (h)                                 /* (no chops: the FM-1's image as it was) */
@@ -229,6 +331,17 @@ enum { GEN_CH_HOLD, GEN_CH_BEAT, GEN_CH_STEP, GEN_CH_OFF, GEN_CH_DOUBLE, GEN_CH_
 #define TESS_CH_QUAL 0
 #endif
 #endif
+/* START and RHYTHM (Tessera MIDI's, Cosmati's and the Daisy's: MELODEE_EXT, 2026-12-09): START is rot, set by hand (TX_CH_START); RHYTHM the chords' lengths (TX_CH_RHY,
+ * saved in TSP_CHRD; older firmware plays EVEN): EVEN BARS each; LONG-SHORT-SHORT, SHORT-SHORT-LONG, LONG-SHORT halves
+ * of BARS (2 1 1, 1 1 2, 3 1), each pattern two BARS long; PUSH each change a beat early (append only) */
+#ifndef TESS_CH_RHY
+#if (defined(TESSERA_MIDI_ONLY) && TESSERA_MIDI_ONLY) || (defined(MELODEE_EXT) && MELODEE_EXT)
+#define TESS_CH_RHY 1
+#else
+#define TESS_CH_RHY 0
+#endif
+#endif
+enum { GEN_CH_EVEN, GEN_CH_LSS, GEN_CH_SSL, GEN_CH_LS, GEN_CH_PUSH, GEN_CH_RHYS };
 typedef struct {
     uint8_t  prog;        /* GEN_CH_*: the progression */
     uint8_t  bars;        /* 0..3: 1/2, 1, 2, 4 bars a chord */
@@ -248,6 +361,9 @@ typedef struct {
     uint8_t  sk, sn;      /* this strike's place in the bar, the bar's strikes (MOVE WHEN: tessera.c) */
     uint8_t  slast;       /* 1: the chord's last strike before it changes */
     uint8_t  bar;         /* the bars since PLAY (WHEN RAND's draw) */
+#if TESS_CH_RHY
+    uint8_t  rhy;         /* GEN_CH_EVEN ..: RHYTHM, the chords' lengths */
+#endif
 } gen_chord_t;
 
 /* A FORM section's settings for the generator that made it (tessera.h tessera_sec_t keeps them and the phrase).

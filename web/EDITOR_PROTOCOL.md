@@ -63,7 +63,7 @@ watches (v2, `WATCH`), the device also sends push frames (cmds 23, 24, 26) at an
 | value (v14) | 2 bytes, LSB first, holding value + 8192, so the range is -8192..8191. `[lo, hi]`: value = (lo \| hi << 7) − 8192 |
 | u32 (v7) | 5 bytes, 7 bits each, LSB first; the last byte is 0..15. Used by the backup commands |
 | string | ASCII bytes, ended by a 0 byte |
-| scope | 0 = parameter of the selected track (`P_*`, 0..P_COUNT−1); 1 = global parameter (`G_*`, 0..G_COUNT−1) |
+| scope | 0 = parameter of the selected track (`P_*`, 0..P_COUNT−1); 1 = global parameter (`G_*`, 0..G_COUNT−1); 2 and up (Tessera MIDI only, INFO tag `58`): a Tessera setting of the selected track, `TX_*` = (scope − 2) × 128 + id, its central id 0x200 + that (docs/PARAMETERS_MIDI.md) |
 | track | 0..3: tracks 1..4 (synth parts) |
 | engine byte | 0..NENGINES−1 (firmware before 1.0: NENGINES = its drum track, no engine). The numbers are fixed, new engines are appended: 0 reserved (ANALOG before 2.0), 1 reserved (DIGITAL before 1.0: see below), 2 PHASE, 3 SID (LOFI before this change), 4 reserved (SAMPLE retired), 5 VOICE, 6 reserved (TRIO retired), 7 reserved (WHEEL retired), 8 reserved (GRAIN retired), 9 reserved (PHYS retired), 10 DRUM, 11 NOISE, 12 FM6, 13 reserved (SLICE retired), 14 reserved (OBXF retired), 15 CZ-1, 16–18 reserved, 19 PROPHET (NENGINES 20). The new-sound browser order is PROPHET FM6 PHASE CZ-1 SID VOICE NOISE DRUM (`ENGINE_ORDER`). 0 ANALOG is retired since 2.0 (its stored sounds keep the number and play silent); the numbers stay |
 
@@ -929,6 +929,15 @@ C4 + TRN. Recordings and STEP/NOTES keep these 7-bit addresses. MIDI OUT does no
 messages. See [the catalogue](../assets/scales/README.md) for mapping and register limits.
 
 
+### Tessera MIDI's settings (scope 2 and up)
+
+A Tessera MIDI build (`TESSERA_MIDI_ONLY`) appends `58 01 count_hi count_lo` to INFO, right after the user tunings'
+tag (tag X, version 1, `TX_COUNT` in two 7-bit halves). GET, SET and DESC then take scope 2 and up: the selected
+track's Tessera setting `TX_*` = (scope − 2) × 128 + id, read and written as `pid_get` / `pid_set` do (clamped to its
+range; a setting the project keeps once, as crow's or the scenes', is the same on every track). The MIDI pages'
+routing, MODULAR, crow, scenes, drum lanes (the lane picked on the device) and the arpeggiator's extras live there.
+They are not pushed: the editor reads them again with its DUMP poll. The Synth build answers no scope above 1.
+
 ### User tunings (command 80)
 
 INFO appends `54 01 slots degrees` (tag T, version 1, 4 slots, 64 degrees at most). A user tuning is a table in the
@@ -950,6 +959,98 @@ written to flash, so the transport keeps playing.
 | 2 put | slot, count 1..64, name (1..7 printable ASCII, the device upper-cases it, 0-ended), title (0..23, 0-ended), count x u32 | slot |
 | 3 clear | slot | slot (TUNING on that slot becomes OFF) |
 | 4 select | TUNING 0..slots | TUNING |
+
+### Device templates (command 77, Tessera MIDI)
+
+A Tessera MIDI build appends `44 02 slots params pads roles` to INFO (tag D, version 2: 8 slots, 40 parameters, 12 pads,
+10 roles; firmware before the roles sent `44 01 slots params pads`, version 1, and takes no roles).
+A device template describes another instrument, as OXI One's instrument definitions do: a name, up to 40 of its
+controls (a short name and a CC, a 14-bit CC or an NRPN number) and the notes and channels of its drum pads (the
+drum lanes 1..8, then the extra pads X1..X4). The editor builds them (its device library from midi.guide, or a
+user's `.oxiindef` or CSV file) and sends them; the device keeps them in its own flash (not a project's: every
+project sees the same eight), so a project names the template its tracks use and plays the same without it. The
+Synth build has no command 77 and no tag D.
+
+Request `77 op [args]`, reply `77 op rc [data]`; rc 0 done, 1 bad arguments (or an empty slot to get), 2 the flash
+write failed. PUT and ERASE write flash: they stop the transport first, as a user preset's PUT does.
+
+| op | request args | reply data (rc 0) |
+| --- | --- | --- |
+| 0 list | — | slots, params max, pads, then per slot: used (0/1), n, name string ("" empty) |
+| 1 get | slot 0..7 | slot, n, name string, 12 × pad, n × parameter, roles (version 2) |
+| 2 put | slot 0..7, n 0..40, name string, 12 × pad, n × parameter[, roles] | slot |
+| 3 erase | slot 0..7 | slot |
+
+- A **name** is a 0-ended string: a template's 1..8 characters, a parameter's 1..6, from a track name's set
+  (space, A..Z, 0..9, `- . _ / # +`); the device upper-cases a..z and drops trailing spaces; anything else (or a
+  leading space) refuses the PUT.
+- A **pad** is two bytes: note (0 leave the lane's own, 1..127) and channel (0 leave the lane's, 1..16).
+- A **parameter** is its name, then type (0 CC, 1 CC14, 2 NRPN), then its number as two 7-bit bytes, high first:
+  a CC 0..127, a CC14 its MSB 0..31 (the LSB is that + 32), an NRPN 0..16383 (MSB × 128 + LSB).
+- **roles** (version 2) are ten bytes (INFO's roles count), in the order CUTOFF, RESO, LEVEL, SEND, ATTACK, DECAY,
+  HOME1, HOME2, HOME3, HOME4: each the place 1..n of the parameter that does that job on the device, 0 none. HOMEn is
+  the control HOME's knob n takes on a track with this template while that knob is at its default (none: CUTOFF,
+  RESO, ATTACK, DECAY in turn; none of those either: CC 74, 71, 73, 72); an NRPN control can't go on a knob. Features that need "the filter" or "the level" of a track's
+  gear (HOME's knobs, ENTRIES' filter fade, BREATHE) take it from here. A PUT may leave them out (an older editor):
+  the template has no roles; a role past n refuses the PUT. GET always sends them on version 2.
+- A whole PUT (40 parameters) is under 450 bytes: one frame.
+- The flash record is TPL2 (8 × 364 B: each template's 354 B, then its roles). TPL2 firmware reads an older TPL1
+  record (8 × 354 B) with no roles; firmware before TPL2 reads a TPL2 record as empty, so going back to it loses the
+  templates (send them again).
+
+### The piece map (command 81, Tessera MIDI)
+
+A Tessera MIDI build appends `4C 01 cols` to INFO (tag L, version 1, 100 columns at most). Command 81 returns the piece
+GLO > MAP draws (`entries.c tessera_map_at`). The device works it out from PLAY with the settings as they are now:
+the CHAIN's letters, the tracks ENTRIES takes out (its rules, the arrangement grid, RELATE), and the PIECE's planned
+energy. While playing, it also returns the phrase playing and the next phrase line where something changes. Working
+the map out moves nothing live; while stopped, the device sets the plan's clock and the CHAIN's seed as PLAY would.
+A planned piece (a LENGTH set) is all its phrases. FREE is 32 phrases from PLAY, and the window grows while playing.
+The editor reads it a page at a time: up to 100 columns from any phrase, each column `per` phrases. Each request
+plays the piece from PLAY again up to the page, so a phrase's data is the same whichever page it is read on. The
+Synth build has no command 81 and no tag L.
+
+Request `81 first_lo first_hi per`: the first phrase (14 bits, LSB first), and phrases per column (1..127; 0: as
+many as fill 100 columns, the device page's own). Reply `81 rc` and, for rc 0 (rc 1: a request that is not 3 bytes):
+
+| Field | Bytes | |
+| --- | --- | --- |
+| n | u32 | phrases in the piece (or the FREE window) |
+| now | u32 | the phrase playing, 0xFFFFFFFF stopped |
+| next_p | u32 | while playing: the next phrase line where the letter or the tracks out change (0xFFFFFFFF none) |
+| first | 2 | the first column's first phrase (LSB first) |
+| per, cols, bars | 3 | phrases per column, columns in this reply, bars per phrase |
+| planned, moves | 2 | 1: a LENGTH is set; 1: Entries moves tracks (ENTRIES, the grid or RELATE) |
+| tracks | 1 | 8 |
+| used, anchors, muted, next_in, next_out | 5 × 2 | track masks, bits 0..6 then bit 7: tracks with something to play, the ANCHORs, those muted by hand, the tracks coming in and going out at next_p |
+| next_let | 1 | the letter at next_p (0 A, 1 B, 2 C, 3 FORM OFF) |
+| phrase ms | u32 | a phrase's length in ms at the tempo now |
+| roles | tracks | each track's ENTRIES ROLE as Entries takes it from PLAY: 0 AUTO, 1 BASS, 2 RHYTHM, 3 HARMONY, 4 MELODY, 5 ANCHOR, 6 TURNS (AUTO's tracks: the role it guessed) |
+| columns | cols × 4 | letter (0 A, 1 B, 2 C, 3 FORM OFF; + 64 where a section begins in the column), the tracks out through the whole column (2 bytes, as the masks), the planned energy 0..127 (0 none planned) |
+
+The column's letter is its first phrase's. A reply is at most 452 bytes. Nothing is written, so the transport keeps
+playing. What the map can't foresee: AUTO's guesses follow what has been heard (while playing it uses the live
+guesses), and a hand's mutes count as they are when asked.
+
+### Any track's Tessera settings (command 82, Tessera MIDI)
+
+For composing on the map, a Tessera MIDI build appends `57 01` (tag W, version 1) right after tag L. Command 82 reads
+and writes Tessera's settings (`TX_*`, as GET and SET do with scope 2 and up) on any track, not only the selected one.
+Settings the project keeps once (the CHAIN, ENTRIES, PIECE and ENERGY settings) read the same on every track, and
+writing one on any track sets it for the project. The names, ranges and choices come from DESC with scope 2.
+
+| Request | Reply |
+| --- | --- |
+| `82 track scope id` (track 0..7) | `82 rc track scope id v14` |
+| `82 track scope id v14` (a set: clamped to the setting's range, as `pid_set`) | `82 rc track scope id v14`, the value now |
+| `82 127 n (scope id) × n` (n 1..32) | `82 rc 127 n`, then for each setting its value on tracks 1..8 (v14 each) |
+
+rc is 0, or 1 for a track out of range, a setting the build doesn't have, or a malformed request. The editor's Map tab
+reads the CHAIN, ENTRIES, PIECE and ENERGY settings with two all-track reads. These are FORM, PHRASE, WANDER, REP1..4,
+KEY B/C, ENTRIES, DWELL, STYLE, FADE, FADE CC, THROW, LENGTH, SHAPE, PEAK, COUNT, END, USER1..8, LEVEL, ARC and RESTS,
+and each track's ROLE, ORDER, the grid's A/B/C cells, CHAIN (FOLLOW/OWN), SKIP and ENERGY DEPTH. With "Edit the FM-1"
+on, it sets them one at a time. A set counts as a write for the editor's read-only mode. Nothing is written to flash,
+so the project keeps the change until it is saved.
 
 ### Prophet native programs (engine 19)
 

@@ -376,6 +376,9 @@ static void answer_tick(const track_t *t, uint32_t tr, const gen_clock_t *clk, g
     for (uint32_t e = 0; e < TESS_AN_ECHOES; e++)       /* the echoes waiting: one step nearer */
         if (tess_an.e_left[tr][e] && !--tess_an.e_left[tr][e])
             answer_emit(out, tess_an.e_note[tr][e], tess_an.e_vel[tr][e]);
+#if TESS_MIDI_FX
+    tess_rl_now[tr] = (uint8_t)((1u << (out->gate ? 1u + out->more_n : 0u)) - 1u);   /* (VEL AT GEN: the echoes, first) */
+#endif
     if (a->mode == TESS_AN_BEND) {
         answer_bend_tick(t, tr, spb, out);
         return;

@@ -83,6 +83,7 @@ static void setup(void)
     memset(t->step, 0, sizeof t->step);
     t->p[P_AMODE] = 1; t->p[P_ARATE] = 2; t->p[P_AOCT] = 1; t->p[P_AGATE] = 64; t->p[P_ASWING] = 0;
     t->p[P_APROB] = 127; t->p[P_AHOLD] = 0; t->p[P_AORDER] = 0; t->p[P_VOICE] = V_POLY;
+    memset(tessera.ar_iv, 0, sizeof tessera.ar_iv);
     song.g[G_BPM] = 120; song.g[G_SWING] = 0; song.g[G_ROUTE] = 0;
     usb.config = 1; settings_midi_out = MIDI_OUT_ALL;
     memset(tessera.midi_ch, 0, sizeof tessera.midi_ch);
@@ -203,6 +204,10 @@ static void octaves(void)
     run(CE, 2, 4); seqn(s, 64);
     CHECK(s[0] == 60 && s[1] == 72 && s[2] == 84 && s[3] == 64 && s[4] == 76 && s[5] == 88 && s[6] == 60,
           "OCT MODE EACH: C4 C5 C6 E4 E5 E6");
+    setup(); trk[0].p[P_AOCT] = 3; tessera.ar_iv[0] = 7;
+    run(CE, 2, 4); seqn(s, 64);
+    CHECK(s[0] == 60 && s[1] == 64 && s[2] == 67 && s[3] == 71 && s[4] == 74 && s[5] == 78 && s[6] == 60,
+          "INTERVAL 7: C4 E4, a fifth up G4 B4, again D5 F#5 (%u %u %u %u %u %u)", s[0], s[1], s[2], s[3], s[4], s[5]);
 }
 
 /* the blocks between note ons (the first n) */
@@ -366,6 +371,82 @@ static void from_track(void)
     tessera.ar[0].src = 0; c->p[P_MUTE] = 0; memset(c->step, 0, sizeof c->step);
 }
 
+/* FROM AUTO: with no key held, while playing, the track's own steps (not sounded as steps), else a CHORD track's
+ * chord, else the scale's root triad; keys held take over; stopped, nothing; a new project and ARP picked: AUTO; a
+ * project from before: KEYS; saved */
+static uint32_t seqn_from(uint8_t *out, uint32_t m, uint32_t from)   /* (seqn from block `from` on) */
+{
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < ln; i++) if (is_on(i) && lt[i] >= from) { if (n < m) out[n] = (uint8_t)d1(i); n++; }
+    return n;
+}
+static uint32_t ons_at(uint32_t blk) { uint32_t n = 0; for (uint32_t i = 0; i < ln; i++) n += is_on(i) && lt[i] == blk; return n; }
+static void auto_src(void)
+{
+    track_t *t = &trk[0];
+    uint8_t s[64];
+    static const uint8_t DFA[3] = {62, 65, 69};
+    uint32_t n, i, most = 0;
+    setup();
+    tessera.ar[0].src = TESS_AR_AUTO;
+    t->p[P_SLEN] = 16; t->p[P_SDIV] = 2; t->p[P_SGATE] = 100; t->p[P_ROOT] = 0;
+    t->step[0].n = 3; t->step[0].note[0] = 60; t->step[0].note[1] = 64; t->step[0].note[2] = 67; t->step[0].vel = 100;
+    t->step[0].time = ST_NOTE;
+    run(GCE, 0, 2);
+    n = seqn(s, 64);
+    for (i = 0; i < ln; i++) if (is_on(i) && ons_at(lt[i]) > most) most = ons_at(lt[i]);
+    CHECK(n >= 7u && s[0] == 60 && s[1] == 64 && s[2] == 67 && s[3] == 60 && most == 1u && balanced(),
+          "AUTO: the track's own step chord arpeggiated, never sounded as a chord (%u notes, %u at once)", n, most);
+    run(DFA, 3, 2);
+    n = seqn_from(s, 64, t0);
+    CHECK(n >= 7u && s[0] == 62 && s[1] == 65 && s[2] == 69 && balanced(), "AUTO: keys held take over (%u notes, first %u)", n, s[0]);
+    memset(t->step, 0, sizeof t->step);
+    run(GCE, 0, 2);
+    n = seqn(s, 64);
+    CHECK(n >= 7u && s[0] == 60 && s[1] == 64 && s[2] == 67 && s[3] == 60 && balanced(),
+          "AUTO: no steps, no CHORD track: the scale's root triad (%u notes: %u %u %u)", n, s[0], s[1], s[2]);
+    {   /* a CHORD track (T2, muted): its chord, not the root triad (T1's root D: D F# A) */
+        track_t *c = &trk[1];
+        uint32_t hit = 0, d = 0;
+        t->p[P_ROOT] = 2;
+        tessera_param_set(1, TX_MODE, TESS_ENG_CHORD);
+        c->p[P_MUTE] = 1;
+        run(GCE, 0, 4);
+        n = seqn(s, 64);
+        for (i = 0; i < n && i < 64u; i++) { hit += s[i] % 12u == 0u; d += s[i] % 12u == 2u; }
+        CHECK(n >= 7u && tessera.mode[1] == TESS_ENG_CHORD && hit && balanced(),
+              "AUTO: a CHORD track's chord (%u notes, %u of them C, %u D)", n, hit, d);
+        tessera_param_set(1, TX_MODE, 0); c->p[P_MUTE] = 0; t->p[P_ROOT] = 0;
+    }
+    mo_r = mo_w = 0; mo_blk = 0; ln = 0;
+    blocks(2u * 44100u / CTL);
+    n = seqn(s, 64);
+    CHECK(!n, "AUTO: stopped, nothing sent (%u notes, playing %u, first %u)", n, song.playing, n ? s[0] : 0u);
+    tessera.ar[0].src = 0;
+    run(GCE, 0, 2);
+    CHECK(!seqn(s, 64), "KEYS: no key, nothing (as before)");
+    /* saved, and the defaults */
+    tessera.ar[0].src = TESS_AR_AUTO; tessera.ar[3].src = 0;
+    {
+        uint32_t len = rt_pack();
+        static uint8_t rec[sizeof proj_wire_u.raw];
+        memcpy(rec, proj_wire_u.raw, len);
+        tessera.ar[0].src = 0; tessera.ar[3].src = 5;
+        CHECK(len && !rt_load(rec, len) && tessera.ar[0].src == TESS_AR_AUTO && !tessera.ar[3].src,
+              "AUTO saved and loaded; KEYS kept (%u, %u)", tessera.ar[0].src, tessera.ar[3].src);
+    }
+    tessera_reset();
+    CHECK(tessera.ar[0].src == TESS_AR_AUTO && tessera.ar[7].src == TESS_AR_AUTO, "a new project: FROM AUTO");
+    tessera.ar[2].src = 0; trk[2].p[P_AMODE] = 0; tessera.mode[2] = TESS_ENG_OFF;
+    seqm_set(2, 1);
+    CHECK(trk[2].p[P_AMODE] && tessera.ar[2].src == TESS_AR_AUTO, "ARP picked on a KEYS track: AUTO");
+    tessera.ar[2].src = 0; seqm_set(2, 0); seqm_set(2, 1);
+    CHECK(tessera.ar[2].src == 0u, "..KEYS set since: kept when ARP is picked again");
+    trk[2].p[P_AMODE] = 0;
+    memset(tessera.ar, 0, sizeof tessera.ar);
+    setup();
+}
+
 /* the screen as DT_PPM/<name>.ppm (DT_PPM unset: nothing) */
 static void shot(const char *name)
 {
@@ -456,6 +537,12 @@ static void pages(void)
     shot("arp_seq_layer");
     octdn(0);
     CHECK(!ui.home && str_eq(cur_page()->title, "ARP SEQ"), "OCT- let go after the layer: still on ARP SEQ (no Back)");
+    octdn(1);
+    turn(EN_K3, 5);                                    /* INTERVAL OCT -> 5 */
+    help_find(2);
+    CHECK(tessera.ar_iv[0] == 5u && help.pid == PID_TESS(TX_AR_OCTM),
+          "OCT- held: KNOB 3 INTERVAL 5, its help OCT MODE's (%u)", tessera.ar_iv[0]);
+    octdn(0);
     help_find(0);
     CHECK(help.pid == PID_TESS(TX_AR_STEP), "  let go: KNOB 1 STEP again");
     setup();
@@ -471,20 +558,25 @@ static void saved(void)
     tessera.ar[0].fast = 8; tessera.ar[0].len = 5; tessera.ar[0].note[1] = TESS_AS_REST; tessera.ar[0].note[2] = -24;
     tessera.ar[0].fl[3] = 3u | TESS_AS_ACC | TESS_AG_TIE << TESS_AS_GSH;
     tessera.ar[7].src = 3; tessera.ar[7].octm = TESS_AO_EACH; tessera.ar[7].restart = TESS_AR_BAR;
+    tessera.ar_iv[6] = 11;
     trk[0].p[P_AMODE] = 13; trk[0].p[P_AOCT] = 8;
     len = rt_pack();
     memcpy(rec, proj_wire_u.raw, len);
     memset(tessera.ar, 0, sizeof tessera.ar); trk[0].p[P_AMODE] = 1; trk[0].p[P_AOCT] = 1;
+    memset(tessera.ar_iv, 0, sizeof tessera.ar_iv);
     CHECK(len && !rt_load(rec, len) && tessera.ar[0].fast == 8u && tessera.ar[0].len == 5u &&
           tessera.ar[0].note[1] == TESS_AS_REST && tessera.ar[0].note[2] == -24 &&
           tessera.ar[0].fl[3] == (3u | TESS_AS_ACC | TESS_AG_TIE << TESS_AS_GSH) && tessera.ar[7].src == 3u &&
           tessera.ar[7].octm == TESS_AO_EACH && tessera.ar[7].restart == TESS_AR_BAR && !tessera.ar[1].len &&
           trk[0].p[P_AMODE] == 13 && trk[0].p[P_AOCT] == 8, "saved and read back: T1's FAST and steps, T8's FROM, MODE PINKY, OCT 8");
+    CHECK(tessera.ar_iv[6] == 11u && tsp_seen.at[TSP_ARPIV], "  T7's INTERVAL 11 too (TSP_ARPIV)");
+    tessera.ar_iv[6] = 0;
     memset(tessera.ar, 0, sizeof tessera.ar);
     len = rt_pack();
     memcpy(rec, proj_wire_u.raw, len);
     tessera.ar[2].len = 9;
-    CHECK(len && !rt_load(rec, len) && !tsp_seen.at[TSP_ARP] && !tessera.ar[2].len,
+    tessera.ar_iv[3] = 4;
+    CHECK(len && !rt_load(rec, len) && !tsp_seen.at[TSP_ARP] && !tsp_seen.at[TSP_ARPIV] && !tessera.ar[2].len && !tessera.ar_iv[3],
           "all 0: no part saved, and a record without it reads as all 0");
     setup();
 }
@@ -501,6 +593,7 @@ int main(void)
     restart();
     steps();
     from_track();
+    auto_src();
     pages();
     saved();
 #endif

@@ -82,9 +82,9 @@ static uint32_t figure_keys(uint32_t frame, uint32_t fs)
 // is short), and calls into ITCM for the rest. The block is on the stack, in DTCM.
 static void AudioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, size_t size)
 {
-    (void)in;
     load.OnBlockStart();
     int32_t q15[2 * TESS_CORE_BLOCK];    // (mix_block clips to Q15 already: the float stays in -1..1)
+    tess_core_side(in[0], in[1], size, tess_core_rate());   // the line in's level: the MODS source SIDE
     for (size_t i = 0; i < size; i += TESS_CORE_BLOCK) {
         tess_core_keys(figure_keys(tess_core_frames(), tess_core_rate()));
         tess_core_block(q15);

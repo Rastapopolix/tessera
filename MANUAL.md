@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/brand/banner.png" alt="Tessera: generative firmware for the M-Vave FM-1" width="100%"></p>
 
-# Tessera manual
+# Tessera Synth manual
 
 Tessera is a generative firmware for the M-Vave FM-1. It grew out of Melodee (Tess), a fork of
 [Melodee](https://github.com/keremimo/melodee) by keremimo (itself built on *Felucca* by Leo Kuroshita / Hügelton
@@ -8,8 +8,8 @@ Instruments). Each of the four tracks can play its own steps, an arpeggio, or on
 pages around them evolve the phrases, build song forms, pass hits between tracks and modulate anything from
 anything.
 
-This manual covers the whole firmware: the step sequencer, the generators, the sounds, the effects, patterns and
-songs. **Tessera MIDI**, the build for driving other gear (8 tracks, no sound of its own), has [its own chapter](#tessera-midi). For recipes and tips, see **[RECIPES.md](RECIPES.md)**; every button and combination on one
+This manual covers Tessera Synth, the build with its own sounds: the step sequencer, the generators, the sounds, the effects, patterns and
+songs. **Tessera MIDI**, the build for driving other gear (8 tracks, no sound of its own), has [its own manual](MIDI.md). For recipes and tips, see **[RECIPES.md](RECIPES.md)**; every button and combination on one
 sheet, **[CHEATSHEET.md](CHEATSHEET.md)** (and [a printable PDF](docs/cheatsheet/tessera-cheatsheet.pdf)). Every
 setting, with its range and default, is listed in [docs/PARAMETERS.md](docs/PARAMETERS.md). To print this manual or
 read it offline, download it as **[a PDF](docs/manual/tessera-manual.pdf)**.
@@ -335,7 +335,7 @@ it until MIXER comes round).
 | **D4** | Holds the generators' line ([HOLD](#evolve)). |
 | **E4** | Holds FILL. |
 | **F4** | Taps the tempo. |
-| **SELECT** | Sets the tempo. (On the other GLO pages it turns the pages, past MIXER.) |
+| **SELECT** | Turns GLO's pages, as on every page. For the tempo, hold **GLO** and turn SELECT (or tap F4). |
 | **OCT+** held | MIXER's sheet: **Mutes**, when the mute keys take effect while playing (NOW, BAR or PHRASE), the same setting as MENU > MUTES. |
 
 - The keys work the same with GLO held on any other page. The line above the page tabs says so: a black key MUTE, a
@@ -432,7 +432,7 @@ key skips it.
 | Hold **OCT-** on GEN | KNOB 1 RANDOM; KNOB 2 to 4 the generator's second layer, for TURING, EUCLID, MARKOV, MORPH, QUAD, CHORD, ATLAS, CONSTELLATION and ANSWER (see [The GEN layer](#the-gen-layer)). Hold **OCT+** for the GEN sheet, where a generator has a setting past those. |
 | Hold **OCT-** on EVOLVE | KNOB 1 ROLL ALL; KNOB 3 PAT GEN; KNOB 4 a generator's GRAVITY (a STEP track: STEP EVOLVE's HOW) (see [EVOLVE](#evolve)). |
 | Hold **OCT-** on GEN or TWEAK, turn **KNOB 1** | **RANDOM**: turn right and the page's knobs get new values, each inside its range (GEN: the generator's KNOB 2 to 4; TWEAK: SHIFT, DROP and HUMAN). The screen says **RANDOMIZED**. Turn left to put back the values from before the last turn (**PUT BACK**, once). KNOB 2 to 4 of this layer are the generator's own ([The GEN layer](#the-gen-layer)); on TWEAK, FOLLOW's HOW, RHYTHM and HOLD. MODE, the seed, FOLLOW, QUAD's LINK and CONSTELLATION's AUTO never change. A STEP or ARP track says **NO GENERATOR**. |
-| Turn **SELECT** on HOME or MIXER, or with **GLO** held | Sets the tempo (BPM), as SEQ > TEMPO does; F4 with GLO held taps it. With CLK on USB or TRS the tempo is the clock's, and a Song Position from it (a DAW's PLAY from mid-song) starts the steps, the ARP and the generators where that song is, as if they had played from the top. |
+| Turn **SELECT** on HOME, or with **GLO** held on any page (MIXER too) | Sets the tempo (BPM), as SEQ > TEMPO does; F4 with GLO held taps it. With CLK on USB or TRS the tempo is the clock's, and a Song Position from it (a DAW's PLAY from mid-song) starts the steps, the ARP and the generators where that song is, as if they had played from the top. |
 | Turn **PRESETS** with **GLO** held, on any page | Browses the selected track's sounds as PRESETS does on HOME. The GLO map gives way to the sound: the track, the list and the place in it, the sounds before and after, the sound's name large and its engine (a fast turn: the name the knob will load when it stops, with its speed, X4). It stays while GLO is held; a GLO key or knob brings the map back. Without GLO, PRESETS keeps the page's own job (or does nothing), so a stray turn never changes the sound. GLO + OCT- does not put the sound back. |
 | **GLO** + **E4** (on MIXER, PERF or LANDSCAPE, E4) | Holds [FILL](#a-steps-condition-and-fill) for the steps whose condition is FILL or !FILL. |
 | **GLO** + **D4** (on MIXER, PERF or LANDSCAPE, D4) | **HOLD**: while the key is held every generator keeps the line it is playing. EVOLVE and STEP EVOLVE skip their rounds, TURING plays as PROB 0, MARKOV and MORPH replay their phrase as LOCK 100 (at LOCK 0, the last pass they played), CONSTELLATION replays its loop and ATLAS keeps this bar's CHAOS. Let go and they carry on from where they are. Tap D4 twice to latch it (**HOLD LATCHED**), tap it again to let go (**HOLD OFF**). The GLO map's D cell and D4's light show it. Not saved. |
@@ -1099,9 +1099,10 @@ The grid's columns can turn between the rows, so notes travel from track to trac
 | 3 | **LEN** (1–16) | The loop's length. |
 | 4 | **FILL** | OFF: the steps between stars rest. ARP: the last four stars again, low to high and softer. |
 | GEN sheet | **Size** (0–7) | How many rows either side of the crosshair a star still plays in. |
+| GEN sheet | **Planet** (Tessera MIDI) | ON: one sky in four has a planet, a ringed disc low in the sky, coming round at the same bars every time (every 4 to 16 bars at 1/16). Caught as a star is, it plays its chord in the scale over four steps (up, down or up and back), louder each, into the loop, while the sky's stars wait. NONE: this sky has none (ROLL for another). Off by default. |
 
 - **AUTO** steers the ship for you: OFF follows Y, 1 to 9 is a wander of its own (faster further up), and SEEK flies
-  to the next star. It has no knob: set it with a mod to **C AUTO** (a cord with no source is a fixed value; see
+  to the next star (or the planet). It has no knob: set it with a mod to **C AUTO** (a cord with no source is a fixed value; see
   [MODS](#mods-the-modulation-cords)).
 - **Colours:** in the MOSAIC, SUNSET, OCEAN and NEON palettes the sky takes all four colours. Each star has the colour
   of its size, the constellation and the crosshair have colours of their own, and the ship is white.
@@ -1594,6 +1595,9 @@ more bars.
 
 The piece comes from the tracks' SEEDs, so PLAY plays it again the same.
 
+**Tessera MIDI** draws it out on **GLO > MAP**, the page after PIECE: the sections, the planned energy and each track in
+and out, phrase by phrase, before you press PLAY, with a cursor on KNOB 1 to read any phrase ([its manual](MIDI.md)).
+
 ### LANDSCAPE: rain on water
 
 <p><a href="https://youtu.be/GRUcFFtM69U"><img src="assets/guides/r-landscape.png" width="240" alt="Video: A sea to watch"></a></p> <!-- guide videos -->
@@ -1619,7 +1623,7 @@ and the scene itself changes nothing.
 
 | What happens in the music | What you see |
 |---|---|
-| A track plays a note | A drop on the water. **Pitch** sets where it lands, low notes at the left, high at the right. **T1** lands far out, **T4** close by. Louder notes open wider rings, with a second ring inside. In the MOSAIC palette, each track's drops are in its own colour. |
+| A track plays a note | A drop on the water. **Pitch** sets where it lands, low notes at the left, high at the right. **T1** lands far out, **T4** close by. Louder notes open wider rings, with a second ring inside. In the MOSAIC palette, each track's drops are in its own colour. In busy music the rain is thinned so the rings can open: a track makes a drop at most every 0.4 s (a chord, one drop), the water at most about 7 a second, and a track that has been quiet for a second always rains at once. |
 | **ENERGY**'s tide | Moves the clouds: more and lower as it fills, a thin wisp as it falls sparse. |
 | A **rest** | Mist on the water. The moon's reflection fades into it until the notes come back. |
 | The music thins | **Stars** come out, and all of them once nothing has played for a few seconds. |
@@ -1634,8 +1638,8 @@ Each of these shows only when its layer is on. Nothing new moves on the water bu
 - While playing, the clouds drift with the wind: to the right while the tide builds, to the left while it thins,
   faster the steeper it is, and still at its turns. Without ENERGY they drift right, as the wind always blew.
 - At night a few stars are always out, however busy the music, and the next ones come and go dimly.
-- While playing, the moon's reflection shimmers, between notes too. Stopped, the water is still and the reflection lies
-  quiet.
+- While playing, the moon's reflection shimmers, between notes too. Stopped, the reflections still ripple, more
+  slowly.
 - On **GROUND LIGHT** it is day: a sun (a ring with short rays) takes the moon's place on the same arc, and no stars
   come out. Rain, clouds, hills and the water are the same.
 
@@ -1656,8 +1660,14 @@ A **PIECE** (LENGTH set) moves the moon across the sky, rising at the left as it
 #### Shores and places
 
 - **The CHAIN:** each section has its own shore. When the form moves on, the new shore comes in from the right, as if
-  you were travelling; back to A, you are home. Where two shores meet they run into each other, so a hill carries on
-  into the next. When the whole form comes round, a shooting star crosses the sky.
+  you were travelling, and the rain on the water is left behind with the old one; back to A, you are home. Where two
+  shores meet they run into each other, so a hill carries on into the next. When the whole form comes round, a shooting star crosses the sky.
+- **The boat (Tessera MIDI):** while the CHAIN plays, a small boat, a boatman in a kasa poling a roofed wasen, crosses the water
+  from left to right over each section, so you can see how much of it is left. A section is every phrase of its letter
+  in a row (two places of A in a row are one section), with WANDER's and a cue's moves taken into account. Its lantern
+  lights for the section's last bar; then the new shore comes in and the boat sets out again from the left. In a
+  PIECE, the last A runs to the end: the boat reaches the right as the piece ends (STOP, NEXT, LOOP or NEW). The far
+  track's rings open behind it, the nearer tracks' in front. Stopped, or with FORM OFF, there is no boat.
 - **A place of its own:** a project with a name gets its own landscape, made from the name: the shape of its hills,
   where its stars are, where the moon rests, and its kind of place. The same name is always the same place; renaming a
   project takes it somewhere else. An unnamed project keeps the old view: one long shore, with nothing on it.
@@ -3123,117 +3133,11 @@ channels 1 to 4 to one track each. The sample rate is 44.1 kHz; set the project 
 
 > **In short:** a second build of Tessera for driving other gear. It makes no sound of its own: every track goes out
 > over MIDI (USB, or the USB host with up to four devices and crow). In return it has 8 tracks, 32 mods, no
-> voice limit, MIDI effects, routing, scenes and the modular extras. Choose it in the installer; choose the standard
-> build to go back. Same version number, same projects.
+> voice limit, MIDI effects, routing, scenes and the modular extras. Choose it in the installer; choose Tessera Synth
+> (the standard build) to go back. It has its own version numbers; the projects open in both.
 
-Tessera MIDI is the same firmware with the sound engines and effects taken out and the room used for MIDI. The
-sequencer, the generators, the long form (EVOLVE, FORM, ENTRIES, CHAIN, PIECE, LANDSCAPE), ENERGY, harmony and the
-mods all work as this manual describes. What it adds:
-
-- **8 tracks**, four at a time: ALGORITHM picks the track (past T4: tracks 5 to 8); **PRESETS** on HOME picks the bank
-  (right 5-8, left 1-4), on MIDI OUT and MIDI IN too. The header shows the bank.
-- **32 mods** (16 in the standard build) and **no voice limit**: any track can send chords of up to six notes.
-- The 8-track features: the ATLAS genre banks, GEN LANE and RANGE, CHORD USER qualities, chord chops, FOLLOW KICK,
-  ENTRIES across 8 tracks, DROP, and the LFO's SLOPE.
-- The MIDI effects, routing, scenes, drum lanes and crow support below.
-
-Not in Tessera MIDI: the sounds (FM6, ORACLE, TRIO, PHYS, DRUM), the effects and sends, PRESETS' sound browser, the
-voice BUDGET, stems over USB, GENERATE, and SysEx sounds (DX7 voices and banks). The chapters about them carry a
-*Not in Tessera MIDI* note. USB audio still works (a computer or iPad plays through the FM-1), and so does the
-AUDIO CLICK.
-
-### What changes on the panel
-
-| Where | In Tessera MIDI |
-|---|---|
-| A track's name | Its MIDI channel (CH 3, or OFF) where the sound's name was; HOME shows what plays it (STEP, TURING ..) and POLY or MONO |
-| HOME's panel | Each shown track's latest note as a bar at its pitch (lit while it sounds), in place of the waveform |
-| **EDIT** | **VOICE**: POLY or MONO, BEND (your synth's bend range, for microtonal scales) and PRIO |
-| **ENV** | ENV (ATK DEC SUS REL, started by every note) and **ENV CC**: CC number, DEPTH, BASE, SMOOTH |
-| **LFO** | **LFO CC** in place of LFO DEST: the LFO as a CC swinging around BASE |
-| **FX** | The MIDI effects and routing, nine pages (below) |
-| **MENU > MIDI SETUP** | DEVICES, MIDI OUT, MIDI IN, THRU, MONITOR, LOOPBACK, CROW, CROW IN. OCT+ opens it, SELECT turns through them; it reopens on the page you used last |
-| **MIXER** | LEVEL goes out as CC 7 and PAN as CC 10 when you move them |
-| **GLO** | MIXER, PERF, ENTRIES, CHAIN, PIECE, LANDSCAPE, **SCENES** |
-| **SAVE** | PROJECT; hold SAVE to quick-save |
-| **MODS** | Only the destinations that do something over MIDI; ENV and LFO work as sources |
-| MENU > NOTES OUT | ALL by default: the sequencer's notes go out, not only the keys |
-
-**HOME KNOBS** (MENU): each of HOME's four knobs sends a CC, plays one of the track's own controls (GEN A to C, GATE)
-or turns the scenes' **XFADE**. **MENU > MASTER KNOB** plays ENERGY or a MACRO. **MIDI PANIC**: hold STOP, or GLO +
-PLAY while stopped. On STOP every note ends, then All Notes Off.
-
-### FX: the MIDI effects and the routing
-
-Each page is per track. Every one at 0 or OFF leaves the notes as played.
-
-| Page | Knobs | What it does |
-|---|---|---|
-| **ECHO** | ECHO, TIME, FADE, PITCH | Repeats each note up to 8 times, TIME apart (1/32 to 1/4, or ms), each FADE % softer and PITCH semitones apart |
-| **FEEL** | STRUM, DIR, VEL, HUMAN | STRUM spreads a chord's notes (up to 100 ms, up, down or random); VEL sends every note at one velocity; HUMAN plays notes a little late and softer or harder |
-| **VELOCITY** | LOW, HIGH, CURVE | Squeezes every note's velocity into a range |
-| **PITCH** | DOUBLE, VEL, LOW, HIGH | DOUBLE adds a note that many semitones away at VEL % velocity; LOW and HIGH fold notes into a range |
-| **TIMING** | NUDGE, CLOCK, STRUM CURVE | NUDGE moves the track -20 to +20 ms against your other gear; CLOCK sends clock notes on its channel (C2 a clock, C#2 run, D2 reset) for MIDI-to-CV modules |
-| **CHANNELS** | SPREAD, its channels, BASS | SPREAD sends a POLY track's notes over 2 to 8 channels (by chord, or one after another), for a polysynth with a voice per channel; BASS gives the bass note its own channel |
-| **ROUTE** | PORT, SPLIT LOW, HIGH, CH | PORT sends the track to ALL devices or one; SPLIT sends a note range on its own channel. Hold OCT- for a velocity layer: notes that hard or harder on their own channel |
-| **PROGRAM** | PROGRAM, BANK, SUB | A Program Change, sent when the project loads and when you set it. Hold OCT- for one per FORM section (A, B, C) |
-| **MODULAR** | ACC CC, SLIDE CC, FINE, GATE | A step's accent and slide as CCs (127 or 0, just before the note); FINE detunes the track -50 to +50 cents with pitch bend; GATE: PLAYED, TRIG (a 10 ms trigger) or HELD (on until the next note) |
-
-### MIDI SETUP: devices, clock and thru
-
-- **USB HOST** (MENU) on: up to four MIDI devices on a powered hub (DEV 1 to 4), plugged in or out while the others
-  play. Each keeps its number by its ID, over power-off and whichever hub port it is in. **DEVICES**: KNOB k picks
-  DEV k's device; hold OCT- to forget one that is away. PORT, THRU FROM and CLOCK TO show the device's name, and
-  MENU > ABOUT shows each one's name and ID.
-- **MIDI OUT** lists all 8 tracks with their channel and device; its OCT+ sheet sets each track's PORT. **MIDI IN**
-  sets what comes in: the port, the drum channel, the routing and the clock.
-- **MENU > CLOCK TO**: the clock, START and STOP to all devices or one.
-- **THRU**: OFF, TRACK (notes come in through the track that hears them and go out on its channel) or RAW (as they
-  came, to the other devices). FROM picks where from, PASS what passes (notes, CCs, bend, all), CH a new channel.
-- **MONITOR**: the last six MIDI events in and out. **LOOPBACK**: cable MIDI out back into MIDI in and leave the page
-  open to measure the timing.
-- **The CC map**: on MODS, pick a CC mod and hold OCT-: TYPE (CC, 14-bit CC, NRPN, BEND, PRESSURE), its number and
-  channel. To learn one, hold OCT- and move a knob on your gear.
-
-### Drum tracks and lanes
-
-A drum track's 8 lanes (and any track running ATLAS) can each have their own NOTE, channel and NUDGE, CHANCE and
-COND, and their own LEN, DIV, EUCL (with ROT) and RATCH: SEQ > **LANE** and **LANE+** (hold OCT- for COND and
-NUDGE); a black key picks the lane. Extra pads **X1 to X4** (white keys 1 to 4 on LANE) send a step's other notes,
-such as a crash recorded from MIDI IN, for gear with more than 8 pads. All at 0, the grid plays as before.
-
-### Chords and the arp
-
-Chords go up to six notes, with 9TH, 11TH, 13TH, MIN9, DIM, AUG, M7B5 and 6/9; VOIC adds DROP2 and DROP3; SCL >
-CHORD adds SPREAD and BASS. The CHORD generator's STEPS page takes a chord type and an inversion per step, and
-**CHORDS** (PROG USER) writes a progression a chord at a time. The arp has a **FAST** rate past 1/32 (10 to 60 notes a
-second), the modes SHUF, CONV, DIVG, THUMB and PINKY, octaves up to 8, **ARP+** (OCT MODE, RESTART, FROM another
-track's notes, LEN) and **ARP SEQ** (16 steps of offsets, rests, ratchets and accents).
-
-### SCENES: a crossfader
-
-**GLO > SCENES**: KNOB 1 picks scene **A**, KNOB 2 scene **B** (1 to 8), KNOB 3 is **XFADE**. A scene holds every
-track's HOME knob values, MIXER LEVEL and PAN, and ENV CC's and LFO CC's BASE and DEPTH. XFADE moves each value in a
-straight line from A to B and sends it as it changes. To store, rest XFADE at an end and turn the knobs: left stores
-into A, right into B. The white keys jump to a scene. XFADE is also a mod source and can sit on a HOME knob. A loaded
-project sends nothing until XFADE moves.
-
-### crow over the USB host
-
-- **monome crow** on the powered hub: **CROW** gives its four outputs each a job from a track (PITCH at 1 V per
-  octave, GATE, TRIG, ENV, LFO, MOD, CLOCK or RESET) with SLEW; hold OCT- for RANGE, TRANSPOSE and the reference note.
-  **CROW IN** takes crow's two inputs as CV (the mod sources CROW 1 and 2), GATE or CLOCK. Nothing goes to crow until
-  you set an output, so its own script keeps playing until then.
-
-### Projects and going back
-
-- Projects open in both builds. A standard project's sounds are kept unread in Tessera MIDI and saved back, so it
-  plays the same when you go back. Tracks 5 to 8 of a Tessera MIDI project are kept by the standard build and play in
-  Cosmati.
-- Tessera MIDI keeps big projects in the flash the user presets and FM6 voice banks used: once one is saved there,
-  those presets are gone when you go back to the standard build. **Back up with the web editor first.** A project of
-  more than about 38 KB opens only in Tessera MIDI.
-- The web editor's projects and steps work; its sound pages don't apply.
+Tessera MIDI has its own manual: **[the Tessera MIDI manual](MIDI.md)**. It lists what it adds and what it leaves out, and
+everything else in this manual works there too.
 
 ## Saving and older projects
 

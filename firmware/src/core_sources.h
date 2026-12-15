@@ -61,6 +61,7 @@ static void TESSERA_NOTE_HOOK(track_t *t, uint32_t note, uint32_t vel);
 #if MELODEE_SMF
 #include "smf.c"                                     /* a .mid of the notes played (Andamento) */
 #endif
+#include "tpl.c"                                      /* the device templates (Tessera MIDI; else nothing) */
 #ifdef TESSERA_NOTE_HOOK
 #undef trk_note_on
 #endif

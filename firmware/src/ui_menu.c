@@ -21,16 +21,53 @@
  * PRESETS scrolls from ABOUT through all credits. ui.menu: 1 list, 2 information. */
 /* ------------------------------------------------------------ menu --- */
 #define MENU_HEAD 24                     /* the menu's own title strip (Stage and the pages: H_HEAD) */
-/* the rows in groups (3.3): the screen, the controls, playing, MIDI, USB, then the tools and ABOUT. MI_CLICK .. MI_ADD stay
- * together (menu_value, menu_input take them as a range) */
-enum { MI_COLOR,
-#if MELODEE_LOOK
+/* the rows in groups (3.3): the screen, the controls, playing, MIDI, USB, then the tools and ABOUT (Tessera MIDI: its own
+ * order below). MI_CLICK .. MI_ADD stay together (menu_value, menu_input take them as a range) */
+#if TESSERA_MIDI_ONLY
+/* Tessera MIDI (3.7.7): MIDI first, then playing, the controls, the screen, and the device (USB, BATTERY, the tools,
+ * ABOUT). NOTE PREVIEW, NOTES OUT, CLOCK OUT and MIDI CC IN have no rows (MIDI SETUP > CLOCK has them): after MI_COUNT */
+enum { MI_SETUP,
+#if MELODEE_USB_HOST
+       MI_USB_HOST, MI_HOST_ASK,
+#endif
+       MI_MIDI_LEARN,
+       MI_MUTES, MI_CLICK, MI_CLICK_LEVEL, MI_COUNTIN, MI_ADD, MI_AUTOSAVE,
+       MI_TRACK_KNOB, MI_MASTER, MI_HOLD, MI_ACCEL,
+       MI_COLOR,
        MI_GROUND,
 #if !TESS_HOSTED
        MI_KNOBS, MI_LARGE,
 #endif
        MI_TEXT, MI_IDLE,
+       MI_LIGHTS, MI_NLIGHT,
+#if !TESS_HOSTED
+       MI_SCREEN,
+       MI_GAMMA,
 #endif
+#if MELODEE_USB_AUDIO && !TESS_HOSTED
+       MI_USB, MI_USB_VOLUME,
+#endif
+#if TESS_HAS_BATTERY
+       MI_BATTERY,
+#endif
+#if MELODEE_VOICE_BUDGET
+       MI_OVERLOAD,
+#endif
+#if !TESS_HOSTED
+       MI_SIM,
+       MI_PANEL,
+#endif
+       MI_ABOUT, MI_BACK,
+       MI_COUNT,
+       MI_PREVIEW, MI_MIDI_OUT, MI_CLOCK_OUT, MI_CC_IN   /* (no rows: never selected) */
+};
+#else
+enum { MI_COLOR,
+       MI_GROUND,
+#if !TESS_HOSTED
+       MI_KNOBS, MI_LARGE,
+#endif
+       MI_TEXT, MI_IDLE,
        MI_LIGHTS, MI_NLIGHT,
 #if !TESS_HOSTED
        MI_SCREEN,
@@ -45,26 +82,16 @@ enum { MI_COLOR,
        MI_GAMMA,
 #endif
        MI_HOLD, MI_ACCEL, MI_TRACK_KNOB,
-#if TESSERA_MIDI_ONLY
-       MI_MASTER,
-#endif
        MI_MUTES, MI_CLICK, MI_CLICK_LEVEL, MI_COUNTIN, MI_PREVIEW, MI_ADD, MI_AUTOSAVE,
-#if TESSERA_MIDI_ONLY
-       MI_SETUP,
-#endif
        MI_MIDI_OUT,
 #if !TESS_HOSTED
        MI_CLOCK_OUT,
 #endif
-#if TESSERA_MIDI_ONLY
-       MI_CLOCK_TO,
-#endif
-       MI_CC_IN, MI_MIDI_LEARN,
+       MI_CC_IN,
+       MI_MIDI_LEARN,
 #if MELODEE_USB_AUDIO && !TESS_HOSTED
        MI_USB,
-#if !TESSERA_MIDI_ONLY
        MI_USB_INPUT,
-#endif
        MI_USB_VOLUME,
 #endif
 #if MELODEE_USB_HOST
@@ -75,16 +102,50 @@ enum { MI_COLOR,
        MI_PANEL,
 #endif
        MI_ABOUT, MI_BACK,
-       MI_COUNT };
+       MI_COUNT
+};
+#endif
 static const char *const GAMMA_NAME[GAMMA_N] = {"G2.2", "G1.8", "G2.5", "G1.0", "TUNED", "TUNED+VCOM"};   /* (lcd.c) */
-static const char *const MI_NAME[MI_COUNT] = {"COLOR",
-#if MELODEE_LOOK
+#if TESSERA_MIDI_ONLY
+static const char *const MI_NAME[MI_COUNT] = {"MIDI SETUP",
+#if MELODEE_USB_HOST
+                                              "USB HOST", "HOST ASK",
+#endif
+                                              "MIDI LEARN",
+                                              "MUTES", "AUDIO CLICK", "CLICK LEVEL", "COUNT-IN", "CHORD ENTRY", "AUTOSAVE",
+                                              "TRACK KNOB", "MASTER KNOB", "HOLD", "KNOB ACCEL",
+                                              "COLOR",
                                               "GROUND",
 #if !TESS_HOSTED
                                               "KNOBS", "LARGE VALUE",
 #endif
                                               "TEXT", "IDLE",
+                                              "LIGHTS", "NOTE LIGHTS",
+#if !TESS_HOSTED
+                                              "SCREEN OFF",
+                                              "PANEL GAMMA",
 #endif
+#if MELODEE_USB_AUDIO && !TESS_HOSTED
+                                              "USB AUDIO", "USB VOLUME",
+#endif
+#if TESS_HAS_BATTERY
+                                              "BATTERY",
+#endif
+#if MELODEE_VOICE_BUDGET
+                                              "OVERLOAD",
+#endif
+#if !TESS_HOSTED
+                                              "SIM CONTROL",
+                                              "CALIBRATION",
+#endif
+                                              "ABOUT", "BACK"};
+#else
+static const char *const MI_NAME[MI_COUNT] = {"COLOR",
+                                              "GROUND",
+#if !TESS_HOSTED
+                                              "KNOBS", "LARGE VALUE",
+#endif
+                                              "TEXT", "IDLE",
                                               "LIGHTS", "NOTE LIGHTS",
 #if !TESS_HOSTED
                                               "SCREEN OFF",
@@ -99,27 +160,17 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR",
                                               "PANEL GAMMA",
 #endif
                                               "HOLD", "KNOB ACCEL", "TRACK KNOB",
-#if TESSERA_MIDI_ONLY
-                                              "MASTER KNOB",
-#endif
                                               "MUTES", "AUDIO CLICK", "CLICK LEVEL", "COUNT-IN", "NOTE PREVIEW", "CHORD ENTRY",
                                               "AUTOSAVE",
-#if TESSERA_MIDI_ONLY
-                                              "MIDI SETUP",
-#endif
                                               "NOTES OUT",
 #if !TESS_HOSTED
                                               "CLOCK OUT",
 #endif
-#if TESSERA_MIDI_ONLY
-                                              "CLOCK TO",
-#endif
-                                              "MIDI CC IN", "MIDI LEARN",
+                                              "MIDI CC IN",
+                                              "MIDI LEARN",
 #if MELODEE_USB_AUDIO && !TESS_HOSTED
                                               "USB AUDIO",
-#if !TESSERA_MIDI_ONLY
                                               "USB OUTPUT",
-#endif
                                               "USB VOLUME",
 #endif
 #if MELODEE_USB_HOST
@@ -130,7 +181,11 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR",
                                               "CALIBRATION",
 #endif
                                               "ABOUT", "BACK"};
-_Static_assert(MI_ADD - MI_CLICK == 4, "MI_CLICK .. MI_ADD in a row");
+#endif
+_Static_assert(MI_ADD - MI_CLICK == (TESSERA_MIDI_ONLY ? 3 : 4), "MI_CLICK .. MI_ADD in a row");
+#if MELODEE_USB_HOST
+static uint8_t settings_host_no;   /* MENU > HOST ASK OFF (Tessera MIDI): no USB HOST? at start (settings_persist.c) */
+#endif
 static uint8_t menu_cols;   /* Mono: the COLOR sheet open (KNOB 2 or OCT+ on COLOR; KNOB 1 off it, OCT- or closing folds it:
                              * HOME held shows the list first, beta3 Theo) */
 #if MELODEE_USB_AUDIO && !TESS_HOSTED
@@ -219,9 +274,13 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"", MC_TEXT},
     {"H\xFCgelton Instruments / OWN WORK", MC_TITLE},
     {"Leo Kuroshita", MC_TEXT},
+#if !TESSERA_MIDI_ONLY                                 /* (Tessera MIDI: no sound, so none of the engines, patches or
+                                                        * samples below are in its image; LICENSING.md lists them all) */
     {"CrispyZebra (PHASE waveforms), synthesized 808: GPL-3.0", MC_TEXT},
+#endif
     {"https://github.com/hugelton", MC_URL},
     {"", MC_TEXT},
+#if !TESSERA_MIDI_ONLY
     {"ZEN-1 AND FUMI-1 / FM6 PATCHES", MC_TITLE},
     {"aceyprime (ZEN-1), cartesive (FuMi-1): their own FM6 voices, SOFT PAD .. KUGO HARP / GPL-3.0", MC_TEXT},
     {"https://github.com/aceyprime/zen-1", MC_URL},
@@ -241,6 +300,7 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"msfa: Apache-2.0, Dexed: GPL-3.0", MC_TEXT},
     {"https://github.com/asb2m10/dexed", MC_URL},
     {"", MC_TEXT},
+#endif
 #if MELODEE_SID || MELODEE_SID_KIT
     {"RESID / SID MODEL", MC_TITLE},
     {"Dag Lem / GPL-2.0-or-later", MC_TEXT},
@@ -253,14 +313,21 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"https://github.com/pichenettes/eurorack", MC_URL},
     {"", MC_TEXT},
 #endif
+    {"GRIDS / ATLAS DRUM MAP", MC_TITLE},              /* (its 25 patterns and their reading: gen_grids.h, gen.c) */
+    {"Emilie Gillet / GPL-3.0", MC_TEXT},
+    {"https://github.com/pichenettes/eurorack", MC_URL},
+    {"", MC_TEXT},
+#if !TESSERA_MIDI_ONLY
     {"RINGS / PHYS PORT", MC_TITLE},
     {"Emilie Gillet / MIT", MC_TEXT},
     {"https://github.com/pichenettes/eurorack", MC_URL},
     {"", MC_TEXT},
+#endif
     {"CHAKRA PETCH / FONT", MC_TITLE},
     {"The Chakra Petch Project Authors", MC_TEXT},
     {"SIL Open Font License 1.1", MC_TEXT},
     {"https://github.com/m4rc1e/Chakra-Petch", MC_URL},
+#if !TESSERA_MIDI_ONLY
     {"", MC_TEXT},
     {"VSCO-2 CE + VCSL / SAMPLES", MC_TITLE},
     {"Versilian Studios / CC0 1.0", MC_TEXT},
@@ -272,9 +339,9 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"https://doi.org/10.1121/1.383940", MC_URL},
     {"Hillenbrand, Getty, Clark and Wheeler (1995)", MC_TEXT},
     {"https://doi.org/10.1121/1.411872", MC_URL},
+#endif
 };
 
-#if MELODEE_LOOK
 /* Mono: the 5 x 7 font, 19 characters a line (a word longer than that broken), 18 px apart as the detailed look's */
 static int32_t menu_text(const char *s, int32_t y, uint16_t col, int draw)
 {
@@ -297,37 +364,6 @@ static int32_t menu_text(const char *s, int32_t y, uint16_t col, int draw)
     }
     return y;
 }
-#else
-static int32_t menu_text(const char *s, int32_t y, uint16_t col, int draw)
-{
-    while (*s) {
-        char line[64];
-        uint32_t n = 0, space = 0, take, prev = 0;
-        int32_t pen = 0;                                 /* 1/16 px, as text_w adds it up */
-        while (s[n] && n < sizeof line - 1u) {
-            uint32_t c = (uint8_t)s[n];
-            line[n] = s[n];
-            line[n + 1u] = 0;
-            pen += (prev ? kern(&AF_S, prev, c) : 0) + AF_S.g[glyph(&AF_S, c)].adv;
-            prev = c;
-            if ((pen + 8) >> 4 > 226)
-                break;
-            if (s[n] == ' ')
-                space = n;
-            n++;
-        }
-        take = s[n] && space ? space : n;
-        if (!take) take = 1;                         /* progress even for an unusually wide glyph */
-        line[take] = 0;
-        if (draw && y + AF_S.h > 0 && y < MENU_DOC_H)
-            cv_text(6, y, &AF_S, line, col);
-        y += 18;
-        s += take;
-        while (*s == ' ') s++;
-    }
-    return y;
-}
-#endif
 
 #ifdef FM1_IRQ_TARGET
 static void space_report(uint32_t *flash, uint32_t *ram);   /* main.c */
@@ -335,7 +371,6 @@ static void space_report(uint32_t *flash, uint32_t *ram);   /* main.c */
 static int32_t menu_document(int32_t y, int draw)
 {
     uint32_t i;
-#if MELODEE_LOOK                                        /* (Mono: the name twice the size, the QR code under the tempo) */
 #ifdef TESS_EDITION
 #define ABOUT_MIDI_H 34                                 /* (SYNTH or MIDI under the name, as on the splash) */
 #else
@@ -363,25 +398,6 @@ static int32_t menu_document(int32_t y, int draw)
     y = menu_text("and Felucca by Leo Kuroshita, Hugelton Instruments", y, T_TEXT, draw);
     y = menu_text("GPL-3.0-only", y, T_TEXT, draw);
     y = menu_text("github.com/Rastapopolix/tessera", y, T_MID, draw) + 12;
-#else
-    if (draw) {
-        int32_t x;                                    /* (docs/design: mock/r6_pages About) */
-        cv_text(6, y + 4, &AF_L, "Tessera", T_THEME);
-        cv_text(6, y + 36, &AF_M, "for the FM-1", T_THEME);
-        x = cv_text(6, y + 62, &AF_M, TESS_VERSION_SHOWN, T_TEXT);
-        cv_text(x + 8, y + 67, &AF_X, __DATE__, T_MID);
-        draw_about_qr(158, y + 4);
-        cv_text(6, y + 94, &AF_S, "TESSERA by Theo Dainis (Rastapopolix)", T_TEXT);
-        cv_text(6, y + 112, &AF_S, "Thanks: Inputsignwave", T_SEC);
-        cv_text(6, y + 130, &AF_S, "Based on MELODEE by Kerem Kilic", T_TEXT);
-        cv_text(6, y + 148, &AF_S, "\xA9 2026 Kerem Kilic, Ellic Studio", T_SEC);
-        cv_text(6, y + 166, &AF_S, "and Felucca by Leo Kuroshita,", T_TEXT);
-        cv_text(6, y + 184, &AF_S, "H\xFCgelton Instruments", T_SEC);
-        cv_text(6, y + 202, &AF_S, "GPL-3.0-only", T_TEXT);
-        cv_text(6, y + 220, &AF_S, "github.com/Rastapopolix/tessera", T_MID);
-    }
-    y += 246;
-#endif
 #if TESS_HAS_BATTERY
     {                                                 /* the battery and power as read (ui_draw.c batt_ext), for a
                                                        * report: the raw ADC, 5 V in, the P33 bytes */
@@ -494,21 +510,9 @@ static int32_t menu_scroll_max(void)
 /* the menu's header (0..24): its title, the REC mark, the way back */
 static void menu_head(void)
 {
-#if MELODEE_LOOK
     mo_dhead(ui.menu == 2 ? "ABOUT" : "SETTINGS", 0, batt_head());
     cv_begin(240, MENU_HEAD - H_HEAD, MO_BG);           /* (the menu's strip is taller than the pages' header) */
     cv_blit(0, H_HEAD);
-    return;
-#endif
-    cv_begin(240, MENU_HEAD, T_BG);
-    cv_text(8, 2, &AF_M, ui.menu == 2 ? "About" : "Settings", T_TEXT);
-    if (ui.menu >= 2) {                               /* the way back at the right, the REC mark before it (then */
-        cv_icon_mid(226, MENU_HEAD / 2, 12, ICON_X_UNDO, T_MID, T_BG);   /* (OCT-) */
-        draw_rec_mark(204, T_BG);
-    } else {
-        draw_rec_mark(178, T_BG);
-    }
-    cv_blit(0, Y_HEAD);
 }
 
 /* the list (docs/design: mock/r5_pages, ref/settings): nine rows, 20 px, 22 apart from y 28: the name (S, secondary)
@@ -548,6 +552,30 @@ static void menu_words(char *d, const char *s, uint32_t n)
         if (!first && d[i] >= 'A' && d[i] <= 'Z') d[i] = (char)(d[i] + 32);
     }
 }
+#if TESSERA_MIDI_ONLY
+/* MIDI SETUP > CLOCK (the menu's NOTES OUT, CLOCK OUT, CLOCK TO and MIDI CC IN until tm14, Theo 2026-12-03): KNOB k
+ * row k's value, a step a detent; the device's, saved with the settings (settings_persist.c) */
+static const char *tm_clk_value(uint32_t k)
+{
+    if (k == 0u) return (const char *const[]){"KEYS", "ALL", "OFF"}[settings_midi_out % MIDI_OUT_N];
+    if (k == 1u) return settings_clock_out ? "ON" : "OFF";
+    if (k == 2u) return mo_clk_port ? tm_dev_nm[__builtin_ctz(mo_clk_port) & 3] : "ALL";   /* (the USB host's devices:
+                                                         * the device's name, midi_out.c mo_clk_port) */
+    return settings_cc_off ? "OFF" : "ON";
+}
+static void tm_clk_knob(uint32_t k, int32_t s)
+{
+    int32_t d = s > 0 ? 1 : -1;
+    if (!s) return;
+    if (k == 0u) settings_midi_out = (uint8_t)clamp((int32_t)(settings_midi_out % MIDI_OUT_N) + d, 0, MIDI_OUT_N - 1);
+    else if (k == 1u) settings_clock_out = s > 0;      /* (on: from the next PLAY; off: STOP goes out now) */
+    else if (k == 2u) {                                 /* ALL, DEV 1..4 */
+        int32_t v = clamp((mo_clk_port ? __builtin_ctz(mo_clk_port) + 1 : 0) + d, 0, 4);
+        mo_clk_port = (uint8_t)(v ? 1u << (v - 1) : 0u);
+    } else settings_cc_off = s < 0;                     /* (midi_cc.c: parameter CCs and NRPN) */
+    settings_save();                                    /* (written when stopped) */
+}
+#endif
 /* row i's value (menu_words makes it words), 0: none; b holds one made up ("0.4 s") */
 static const char *menu_value(uint32_t i, char *b, uint32_t size)
 {
@@ -562,10 +590,7 @@ static const char *menu_value(uint32_t i, char *b, uint32_t size)
 #if TESSERA_MIDI_ONLY
     if (i == MI_MASTER) value = TMM_NAME[tm_master_dest()];
 #endif
-#if MELODEE_LOOK
-#if MELODEE_LOOK
     if (i == MI_COLOR) value = pal_name(settings.palette);   /* (the screen reader says the ink too) */
-#endif
     if (i == MI_GROUND) value = ux_ground ? "LIGHT" : "DARK";
 #if !TESS_HOSTED
     if (i == MI_KNOBS) value = KNOBS_BAR ? "BAR" : "DIAL";
@@ -573,17 +598,15 @@ static const char *menu_value(uint32_t i, char *b, uint32_t size)
 #endif
     if (i == MI_TEXT) value = TEXT_IDLE(TEXT_IDLE_BOLD) ? "BOLD" : "NORMAL";
     if (i == MI_IDLE) value = TEXT_IDLE(TEXT_IDLE_LAND) ? "LANDSCAPE" : "OFF";
-#endif
+#if TESSERA_MIDI_ONLY
+    if (i == MI_SETUP) value = "OCT+";                  /* (opens its pages: ui.c tm_setup_open) */
+#else
     if (i == MI_MIDI_OUT) value = (const char *const[]){"KEYS", "ALL", "OFF"}[settings_midi_out % MIDI_OUT_N];
 #if !TESS_HOSTED
     if (i == MI_CLOCK_OUT) value = settings_clock_out ? "ON" : "OFF";
 #endif
-#if TESSERA_MIDI_ONLY
-    if (i == MI_SETUP) value = "OCT+";                  /* (opens its pages: ui.c tm_setup_open) */
-    if (i == MI_CLOCK_TO)                               /* (the USB host's devices: midi_out.c mo_clk_port) */
-        value = mo_clk_port ? tm_dev_nm[__builtin_ctz(mo_clk_port) & 3] : "ALL";   /* (the device's name: uh_names) */
-#endif
     if (i == MI_CC_IN) value = settings_cc_off ? "OFF" : "ON";
+#endif
     if (i == MI_MIDI_LEARN && mlearn_ask) return "FORGET? OCT+";   /* (KNOB 2 left: OCT+ forgets them all) */
     if (i == MI_MIDI_LEARN) {                           /* how many CCs are learned */
         uint32_t n = mlearn_count();
@@ -593,6 +616,9 @@ static const char *menu_value(uint32_t i, char *b, uint32_t size)
     }
 #if MELODEE_USB_HOST
     if (i == MI_USB_HOST) value = uh.want ? "ON" : "OFF";
+#if TESSERA_MIDI_ONLY
+    if (i == MI_HOST_ASK) value = settings_host_no ? "OFF" : "ON";
+#endif
 #endif
 #if !TESS_HOSTED
     if (i == MI_SIM) value = panel_out ? "OFF" : "NO SIM";   /* (on: the menu is out of reach, ui_input.c sim_input) */
@@ -629,16 +655,12 @@ static const char *menu_value(uint32_t i, char *b, uint32_t size)
     }
     return value;
 }
-#if !MELODEE_LOOK
-#define pal_shown(i) ((i) % NPALETTES)
-#endif
 static uint32_t menu_color_step(int32_t d)            /* COLOR's next ink, from the one shown (LIGHT skips the hidden) */
 {
     uint32_t p = pal_shown(settings.palette);
     do p = (p + (d > 0 ? 1u : NPALETTES - 1u)) % NPALETTES; while (pal_shown(p) != p);
     return p;
 }
-#if MELODEE_LOOK
 /* Mono: the rows 11 cells apart from row 12, the name at the left, the value at the right (dim), the row picked
  * inverted across the screen; a scroll bar a cell wide at the right. COLOR picked: its sheet in place of the rows below
  * it (menu_colors) */
@@ -688,6 +710,10 @@ static void menu_mono(void)
 {
     uint32_t first = ui.menu_sel >= MENU_VISIBLE ? ui.menu_sel - MENU_VISIBLE + 1u : 0u, i;
     int32_t top, hh = (int32_t)MENU_VISIBLE * 11;
+#if TESSERA_MIDI_ONLY
+    if (ui.menu_sel == MI_COLOR && menu_cols)           /* (the COLOR sheet draws below its row: COLOR on top) */
+        first = MI_COLOR;
+#endif
     UZ(uz_list_set(EN_K1, EN_K2, (int32_t)ui.menu_sel, (int32_t)first, 1));
     UZ(uz_begin(UZ_G_LIST));
     for (top = 0; top < 108; top += 54) {               /* (the rows below the menu's strip, in two canvases) */
@@ -722,10 +748,9 @@ static void menu_mono(void)
         cv_blit(0, (uint32_t)(MENU_HEAD + top * 2));
     }
 }
-#endif
 static void draw_menu(void)
 {
-    uint32_t i, pass, sig = ui.menu * 7u + ui.menu_sel * 131u + menu_cols * 557u + settings.palette * 1009u + settings.lowcut * 7919u +
+    uint32_t pass, sig = ui.menu * 7u + ui.menu_sel * 131u + menu_cols * 557u + settings.palette * 1009u + settings.lowcut * 7919u +
                             settings_hold * 3511u + settings_lights * 6151u + settings_autosave * 15485863u +
 #if MELODEE_USB_AUDIO
                             ua_off_want * 92821u + ua_tracks_want * 324161u +
@@ -766,7 +791,6 @@ static void draw_menu(void)
         }
         return;
     }
-#if MELODEE_LOOK
     menu_mono();
 #if TESS_HAS_POINTER
     if (MENU_TABS) {                                    /* SETUP's page: its tabs */
@@ -777,53 +801,6 @@ static void draw_menu(void)
         cv_blit(0, 216);
     }
 #endif
-    return;
-#endif
-    for (pass = 0; pass < 2u; pass++) {
-        int32_t top = pass ? MENU_SPLIT : MENU_HEAD;
-        cv_begin(240, (uint32_t)(pass ? 240 - MENU_SPLIT : MENU_SPLIT - MENU_HEAD), T_BG);
-        cv_oy = -top;                                 /* drawn in screen rows */
-        uint32_t first=ui.menu_sel>=MENU_VISIBLE?ui.menu_sel-MENU_VISIBLE+1u:0u;
-        for (i = first; i < first+MENU_VISIBLE && i<MI_COUNT; i++) {
-            int32_t y = MENU_Y0 + (int32_t)(i-first) * MENU_ROW, yt = y + 3;
-            int sel = i == ui.menu_sel;
-            uint16_t bg = sel ? T_LIFT : T_BG, val = sel ? T_THEME : T_MID;
-            const char *value = 0;
-            char b[24], w[24];
-            if (y + MENU_RH <= top || y >= top + (int32_t)cv_h)
-                continue;
-            if (sel) {
-                cv_rect(0, y, 240, MENU_RH, T_LIFT);
-                cv_rect(0, y, 3, MENU_RH, T_THEME);
-            }
-            menu_words(w, MI_NAME[i], sizeof w);
-            cv_text_on(12, yt, &AF_S, w, sel ? T_TEXT : T_SEC, bg);
-            value = menu_value(i, b, sizeof b);
-            if (i == MI_COLOR) {                        /* the palettes as swatches, the one chosen outlined */
-                uint32_t k;
-                int32_t x;
-                menu_words(w, UI_PALETTES[settings.palette % NPALETTES].name, sizeof w);
-                x = cv_text_r(228, yt, &AF_S, w, val, bg) - 10 - 12 * (int32_t)NPALETTES;   /* (cv_text_r: its left) */
-                for (k = 0; k < NPALETTES; k++) {
-                    int on = k == settings.palette % NPALETTES;
-                    cv_rrect(x + 12 * (int32_t)k, y + 5, 10, 10, 2, on ? T_THEME : T_MID, bg);
-                    cv_rrect(x + 12 * (int32_t)k + 1, y + 6, 8, 8, 2,   /* (GRAY, the tests': greys) */
-                             ux.mono ? ux_mix(T_BG, T_TEXT, 20u + 60u * k / (NPALETTES - 1u)) : UI_PALETTES[k].bg, on ? T_THEME : T_MID);
-                }
-            } else if (value) {
-                menu_words(w, value, sizeof w);
-                cv_text_r(228, yt, &AF_S, w, val, bg);
-            }
-        }
-        {   /* where the rows are in the list */
-            int32_t tw = 232 * (int32_t)MENU_VISIBLE / (int32_t)MI_COUNT;
-            int32_t tx = MI_COUNT > MENU_VISIBLE ? (232 - tw) * (int32_t)first / (int32_t)(MI_COUNT - MENU_VISIBLE) : 0;
-            cv_rrect(4, 228, 232, 2, 1, T_LINE, T_BG);
-            cv_rrect(4 + tx, 228, tw, 2, 1, T_THEME, T_LINE);
-        }
-        cv_oy = 0;
-        cv_blit(0, (uint32_t)top);
-    }
 }
 static void enc_drop(void)                             /* knob turns nobody takes */
 {
@@ -982,7 +959,8 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
         ok = 0;
     }
     if((s || ok) && ui.menu==1 && ui.menu_sel>=MI_CLICK && ui.menu_sel<=MI_ADD){
-        uint32_t id=ui.menu_sel-MI_CLICK,top=id<3?2:1;
+        uint32_t id=ui.menu_sel-MI_CLICK+(TESSERA_MIDI_ONLY&&ui.menu_sel==MI_ADD),top=id<3?2:1;   /* (Tessera MIDI: no
+                                                       * PREVIEW, 3) */
         uint32_t value=id==0?settings_click:id==1?settings_click_level:id==2?settings_countin:id==3?settings_preview:settings_chord_add;
         value=s>0?(value<top?value+1:value):s<0?(value?value-1:0):(value+1)%(top+1);
         if(id==0)settings_click=value;else if(id==1)settings_click_level=value;else if(id==2)settings_countin=value;else if(id==3)settings_preview=value;else settings_chord_add=value;
@@ -997,7 +975,6 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
         PREF_BITS = (uint8_t)(on ? PREF_BITS & ~PREF_ACCEL_OFF : PREF_BITS | PREF_ACCEL_OFF);
         ui.force=1; ok=0;
     }
-#if MELODEE_LOOK
     if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_GROUND) {     /* KNOB 2 right LIGHT, left DARK; OCT+ toggles */
         ux_ground = (uint8_t)(s > 0 ? 1 : s < 0 ? 0 : !ux_ground);
         palette_set(settings.palette);              /* (saved when the menu closes) */
@@ -1021,11 +998,11 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
         text_idle_put(bit, s > 0 ? 1 : s < 0 ? 0 : !TEXT_IDLE(bit));
         ui.force = 1; ok = 0;                          /* (ui_mono.c mo_text_s, screen.c scr_idle; saved with the favorites) */
     }
-#endif
     if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_TRACK_KNOB) {   /* KNOB 2 right RIGHT, left LEFT; OCT+ toggles */
         settings_knob_swap = (uint8_t)(s > 0 ? 0u : s < 0 ? 1u : !settings_knob_swap);
         ui.force = 1; ok = 0;                          /* (from the next turn: the menu itself uses KNOB 1 / 2) */
     }
+#if !TESSERA_MIDI_ONLY                                  /* (Tessera MIDI: MIDI SETUP > CLOCK, tm_clk_knob) */
     if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_MIDI_OUT) {   /* KNOB 2 steps KEYS ALL OFF, OCT+ wraps */
         uint32_t v = settings_midi_out % MIDI_OUT_N;
         settings_midi_out = (uint8_t)(s > 0 ? (v + 1u < MIDI_OUT_N ? v + 1u : v) : s < 0 ? (v ? v - 1u : 0u) : (v + 1u) % MIDI_OUT_N);
@@ -1037,23 +1014,22 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
         ui.force = 1; ok = 0;                          /* (on: from the next PLAY; off: STOP goes out now) */
     }
 #endif
-#if TESSERA_MIDI_ONLY
-    if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_CLOCK_TO) {   /* KNOB 2 ALL, DEV 1..4; OCT+ the next */
-        uint32_t v = mo_clk_port ? (uint32_t)__builtin_ctz(mo_clk_port) + 1u : 0u;
-        v = s > 0 ? (v < 4u ? v + 1u : 4u) : s < 0 ? (v ? v - 1u : 0u) : (v + 1u) % 5u;
-        mo_clk_port = (uint8_t)(v ? 1u << (v - 1u) : 0u);   /* (saved with the menu: settings_save) */
-        ui.force = 1; ok = 0;
-    }
-#endif
     if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_CC_IN) {      /* KNOB 2 right ON, left OFF; OCT+ toggles */
         settings_cc_off = (uint8_t)(s > 0 ? 0u : s < 0 ? 1u : !settings_cc_off);
         ui.force = 1; ok = 0;                          /* (midi_cc.c: parameter CCs and NRPN) */
     }
+#endif
 #if MELODEE_USB_HOST
     if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_USB_HOST) {   /* KNOB 2 right ON, left OFF; OCT+ toggles */
         uh.want = (uint8_t)(s > 0 ? 1u : s < 0 ? 0u : !uh.want);
         ui.force = 1; ok = 0;                          /* (not saved: the next boot is a USB device again; usb_host.c) */
     }
+#if TESSERA_MIDI_ONLY
+    if ((s || ok) && ui.menu == 1 && ui.menu_sel == MI_HOST_ASK) {   /* KNOB 2 right ON, left OFF; OCT+ toggles */
+        settings_host_no = (uint8_t)(s > 0 ? 0u : s < 0 ? 1u : !settings_host_no);
+        ui.force = 1; ok = 0;                          /* (saved as the menu closes: settings_persist.c) */
+    }
+#endif
 #endif
 #if !TESS_HOSTED
     if ((s > 0 || ok) && ui.menu == 1 && ui.menu_sel == MI_SIM) {   /* KNOB 2 right or OCT+: on, while the simulator */

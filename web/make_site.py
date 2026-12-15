@@ -7,7 +7,7 @@
                                     stays at webapp/installer/)
   media/gallery/, media/brand/      its pictures: assets/gallery (tests/gallery_render.c), assets/brand (tools/gen_brand.py)
   media/video/                      the demo video and its poster: assets/video (tools/demo_video.py)
-  manual/, start/, plugin/, cosmati/  MANUAL.md, GETTING_STARTED.md, PLUGIN.md and COSMATI.md as pages (web/make_manual.py: needs
+  manual/, start/, midi/, plugin/, cosmati/  MANUAL.md, GETTING_STARTED.md, MIDI.md, PLUGIN.md, COSMATI.md as pages (web/make_manual.py: needs
                                     markdown-it-py); plugin/ with the plugin's downloads (web/plugin_release.json)
   manual/tessera-manual.pdf         the manual as a PDF: docs/manual/tessera-manual.pdf (tools/gen_manual_pdf.py)
   firmware/tessera-VER.fwsc    the package, both cores (+ LICENSE, LICENSING.md, LICENSES/: the
@@ -21,7 +21,8 @@
                                     synth-only branch, one track, no sequencer), kept as published; optional
   webapp/synth-editor/              the synth-only branch's editor (publish_synth.py), kept as published
   webapp/installer/index.html       index_pkg.html, self-contained (fm1pkg.js, fm1ota.js, metadata inlined)
-  webapp/editor/index.html          editor.html (+ fukiai.ttf, FUKIAI-LICENSE.txt, fm1backup.js, demos/*.tsp)
+  webapp/editor/index.html          editor.html (+ fukiai.ttf, FUKIAI-LICENSE.txt, fm1backup.js, midi_guide.json,
+                                    demos/*.tsp)
   webapp/editor-beta/               the beta's editor, the same files from the beta's own web/ and demos/ (its Demo
                                     projects hold the CHK test projects); goes with the beta
   webapp/sim-beta/                  the beta's web simulator (web/sim/build.sh --release X.Y-betaN, publish_beta.py
@@ -29,6 +30,8 @@
   words/                            the screen reader's words files (web/words: tools/gen_words.py), every one ever
                                     made: a device points the reader at its own, so none is changed or dropped
   webapp/sim/                       the web simulator (web/sim/build.sh: build/sim/), when given; else kept as published
+  webapp/cosmati/                   online Cosmati (web/cosmati/build.sh: build/cosmati/), kept as published (a site PR
+                                    updates it)
   src/                              not touched
 
   web/make_site.py build/tessera-X.Y.fwsc build/tessera-X.Y-1core.fwsc X.Y OUT_DIR [build/sim]
@@ -143,8 +146,8 @@ def copy_editor(ed):
     ed.mkdir(parents=True, exist_ok=True)
     (ed / "index.html").write_text((HERE / "editor.html").read_text(encoding="utf-8").replace(
         'const WORDS_FILE = "";', f'const WORDS_FILE = "{words_file()}";', 1), encoding="utf-8")
-    for f in ("fukiai.ttf", "FUKIAI-LICENSE.txt", "fm1backup.js"):
-        if (HERE / f).exists():
+    for f in ("fukiai.ttf", "FUKIAI-LICENSE.txt", "fm1backup.js", "midi_guide.json"):   # (midi_guide.json: Tessera
+        if (HERE / f).exists():                                                         # MIDI's device library)
             shutil.copy(HERE / f, ed / f)
     (ed / "demos").mkdir(parents=True, exist_ok=True)
     for f in sorted((HERE.parent / "demos").glob("*.tsp")):
@@ -162,6 +165,27 @@ def copy_sim(sim, dest, version=None):
     dest.mkdir(parents=True, exist_ok=True)
     for f in ("index.html", "worklet.js", "melodee.wasm"):
         shutil.copy(sim / f, dest / f)
+
+
+def midi_release():
+    """Tessera MIDI's newest release, for the project page: the newest docs/RELEASE_MIDI_X.Y[.Z].md"""
+    vs = [tuple(int(n) for n in m.group(1).split(".")) for f in (HERE.parent / "docs").glob("RELEASE_MIDI_*.md")
+          if (m := re.fullmatch(r"RELEASE_MIDI_(\d+\.\d+(?:\.\d+)?)\.md", f.name))]
+    if not vs:
+        raise SystemExit("no docs/RELEASE_MIDI_X.Y.md: the project page names Tessera MIDI's release")
+    return ".".join(str(n) for n in max(vs))
+
+
+def home_page(out, version):
+    """the project page, for Tessera Synth's release `version` and Tessera MIDI's newest"""
+    v = re.sub(r'[^A-Za-z0-9.-]', '-', version)
+    home = (HERE / "home" / "index.html").read_text(encoding="utf-8")
+    for mark, value in (("@VERSION@", version), ("@MIDI@", midi_release()), ("@FWSC1@", f"tessera-{v}-1core.fwsc"),
+                        ("@FWSC@", f"tessera-{v}.fwsc")):
+        if mark not in home:
+            raise SystemExit(f"web/home/index.html has no {mark}; update make_site.py")
+        home = home.replace(mark, value)
+    (Path(out) / "index.html").write_text(home, encoding="utf-8")
 
 
 def version_key(version):
@@ -189,6 +213,7 @@ def main(pkg, single, version, out, nightly=None, installer_only=False, synth=No
     if raw1 == raw:
         raise SystemExit(f"{single} is {pkg}: the single-core package is built with MELODEE_DUAL_CORE=0")
     beta_editor = bool(beta)                        # (a beta published now: its editor is this checkout's)
+    midi_editor = bool(midi)                        # (Tessera MIDI published now: the same, at webapp/editor-midi)
     if beta is None:
         beta = published(out, "beta")
     if beta and version_key(beta["version"]) <= version_key(version):
@@ -204,7 +229,9 @@ def main(pkg, single, version, out, nightly=None, installer_only=False, synth=No
         raise SystemExit(f"Tessera MIDI version {midi['version']!r}: use X.Y[.Z] (a release's) or X.Y[.Z]-tmN (a test "
                          "build's, e.g. 3.7.7-tm1)")
     midi_files, midi_meta = (channel(midi, "midi", "tessera-midi", "develop" if "-tm" in midi["version"] else
-                                     "v" + midi["version"]) if midi else ({}, None))
+                                     "midi-v" + midi["version"]) if midi else ({}, None))
+    if midi_meta and (midi_editor or (out / "webapp" / "editor-midi" / "index.html").exists()):
+        midi_meta["editor"] = "../editor-midi/"     # (its editor: device templates, CROW II .. the release's lacks)
     if nightly is None:
         nightly = published(out, "nightly")
     nightly_files, nightly_meta = channel(nightly, "nightly", "melodee-nightly", "next") if nightly else ({}, None)
@@ -278,18 +305,18 @@ def main(pkg, single, version, out, nightly=None, installer_only=False, synth=No
         copy_editor(bed)
     elif not beta_meta and bed.exists():
         shutil.rmtree(bed)
+    med = out / "webapp" / "editor-midi"
+    if midi_meta and midi_editor:
+        copy_editor(med)
+    elif not midi_meta and med.exists():
+        shutil.rmtree(med)
     bsim = out / "webapp" / "sim-beta"
     if beta_meta and beta_sim:
         copy_sim(beta_sim, bsim, beta_meta["version"])
     elif bsim.exists() and (not beta_meta or beta_editor):   # (no beta, or a new one without its simulator)
         shutil.rmtree(bsim)
     if not installer_only:                          # the project page, its screens and the brand pictures
-        home = (HERE / "home" / "index.html").read_text(encoding="utf-8")
-        for mark in ("@VERSION@", "@FWSC@", "@FWSC1@"):
-            if mark not in home:
-                raise SystemExit(f"web/home/index.html has no {mark}; update make_site.py")
-        home = home.replace("@VERSION@", version).replace("@FWSC1@", name1).replace("@FWSC@", name)
-        (out / "index.html").write_text(home, encoding="utf-8")
+        home_page(out, version)
         for src, dest in ((HERE.parent / "assets/gallery", out / "media/gallery"),
                           (HERE.parent / "assets/brand", out / "media/brand"),
                           (HERE.parent / "assets/video", out / "media/video"),

@@ -37,7 +37,7 @@ const E = vm.runInNewContext(proto + `
 ;({ frame, unframe, parse, req, Link, parseWav, resample, normalize, takeSample, autoTrim, zoomView, rootFromName, buildSlot, makeMockDevice, CMD, SMP,
    UP, bank, nativeBank, capturePatch, auditionPatch, startWatch, libraryFile, readLibraryFile, paramKeys, patternFromSteps, stepsFromPattern, upName,
    mixer, parseNotes, parseHits, hitsText, gridFromSteps, LANE_NOTE, LANE_OF, readDevicePreferences, devicePresetRows, engineOrder, ENGINE_ORDER, aliasOf, fmtValue, FM6,
-   FM4, fromDigital, nativeImportTargets, scaleRows, SCALE_INFO, parseScala, tuneName, tuneValid, TUNE, STATS, statsFields, findDevicePorts, probeFm1, writesDevice, MidiRec, smfBytes })`,
+   FM4, fromDigital, nativeImportTargets, scaleRows, SCALE_INFO, parseScala, tuneName, tuneValid, TUNE, tplShort, tplName, tplFromGuide, tplFromFile, tplFromDevice, tplGuessRoles, tplRoleBytes, TPL_ROLES, STATS, statsFields, findDevicePorts, probeFm1, writesDevice, otherEditor, MidiRec, smfBytes, readSmf, smfSources, smfToSteps, MAP, mapRead, mapView, mapTime })`,
 { setTimeout, clearTimeout, setInterval, clearInterval, console, Date: TestDate });
 
 {
@@ -129,6 +129,168 @@ async function nativeTests() {
   link.close();m.stop();
 }
 await nativeTests();
+
+/* Tessera MIDI (?mock=tm): INFO's tag 0x58 and its TX settings by scope 2.. (editor.c ed_tx, tests/tm_editor_test.c);
+   no FM6 or native pools; the synth mock answers no scope 2 */
+/* the site's other editor for the connected unit (otherEditor): Tessera MIDI in the Synth or beta editor, the Synth
+   build in Tessera MIDI's; nothing for the right one or an editor off the site */
+{
+  const tm = { tx: { count: 246 } }, syn = { version: "TESSERA 3.7.7" };
+  ok(E.otherEditor("/tessera/webapp/editor/", tm) === "../editor-midi/" && E.otherEditor("/tessera/webapp/editor/index.html", tm) === "../editor-midi/"
+     && E.otherEditor("/tessera/webapp/editor-beta/", tm) === "../editor-midi/", "other editor: Tessera MIDI in the Synth or beta editor -> editor-midi/");
+  ok(E.otherEditor("/tessera/webapp/editor-midi/", syn) === "../editor/", "other editor: a Synth unit in Tessera MIDI's -> editor/");
+  ok(E.otherEditor("/tessera/webapp/editor/", syn) === null && E.otherEditor("/tessera/webapp/editor-midi/", tm) === null
+     && E.otherEditor("/C:/src/tessera/web/editor.html", tm) === null && E.otherEditor("/tessera/webapp/synth-editor/", tm) === null
+     && E.otherEditor("/tessera/webapp/editor/", null) === null, "other editor: none in the right editor, a local file or the synth-only editor");
+  ok(/showOtherEditor\(d\.info\)/.test(html) && /id="other-editor"/.test(html), "other editor: offered after INFO on connect");
+}
+async function editorTessMidi() {
+  const m = E.makeMockDevice({ auto: false, tm: true }), inp = [...m.access.inputs.values()][0], out = [...m.access.outputs.values()][0];
+  const link = new E.Link((d) => out.send(d), { timeout: 500 }); inp.onmidimessage = (e) => link.receive(e.data);
+  const rq = (r, o) => link.request(r, o);
+  const info = E.parse[E.CMD.INFO](await rq(E.req.info()));
+  ok(info.tx && info.tx.count === 256 && !info.fm6 && !info.native, "Tessera MIDI: INFO tag 0x58 (256 TX settings), no FM6 or native pools");
+  const gate = E.parse[E.CMD.DESC](await rq(E.req.desc(3, 0xF5 - 128)));
+  ok(gate.scope === 3 && gate.label === "GATE" && gate.names.join() === "PLAY,TRIG,HELD", "Tessera MIDI: DESC of MODULAR GATE by scope 3");
+  const set = E.parse[E.CMD.SET](await rq(E.req.set(3, 0xF5 - 128, 9)));
+  ok(set.value === 2 && E.parse[E.CMD.GET](await rq(E.req.get(3, 0xF5 - 128))).value === 2, "Tessera MIDI: SET clamps, GET reads it back");
+  await rq(E.req.track(1));
+  ok(E.parse[E.CMD.GET](await rq(E.req.get(3, 0xF5 - 128))).value === 0, "Tessera MIDI: TX settings are the selected track's");
+  let names = false; try { await rq(E.req.names(0), { timeout: 150, retries: 0, quiet: true }); } catch { names = true; }
+  ok(names, "Tessera MIDI: NAMES goes unanswered, as on the device");
+  const prefs = await E.readDevicePreferences((r, o) => rq(r, { ...o, timeout: 150, retries: 0 }), info, [], null);
+  ok(prefs && !(prefs.state.caps & 8) && !prefs.slots && E.devicePresetRows(info, [], prefs).length === 0,
+    "Tessera MIDI: preferences read with no user bank (UP_LIST unanswered: the connect stalled)");
+  /* the device templates, command 77 (editor_tpl.c, tests/tm_tpl_test.c) */
+  ok(info.tpl && info.tpl.ver === 2 && info.tpl.slots === 8 && info.tpl.params === 40 && info.tpl.pads === 12 && info.tpl.roles === 10,
+    "Tessera MIDI: INFO tag 0x44 version 2 (8 templates of 40 parameters, 12 pads, 10 roles: 6 jobs, 4 HOME knobs)");
+  const T = E.CMD.TEMPLATE, tp = async (r) => E.parse[T](await rq(r)), js0 = JSON.stringify;
+  const pads = Array.from({ length: 12 }, (_, i) => ({ note: 36 + i, ch: i < 8 ? 10 : 0 }));
+  const t = { name: "RYTM", pads, params: [{ name: "CUTOFF", type: 0, num: 74 }, { name: "PITCH", type: 2, num: 16300 }, { name: "FINE", type: 1, num: 31 }] };
+  let r = await tp(E.req.tplPut(2, t));
+  ok(!r.rc && r.slot === 2, "templates: put RYTM in slot 2");
+  r = await tp(E.req.tpl(1, 2));
+  ok(!r.rc && r.name === "RYTM" && r.pads[11].note === 47 && r.pads[0].ch === 10 && r.params.length === 3 && r.params[1].num === 16300 &&
+     r.params[2].type === 1 && r.params[0].name === "CUTOFF", "templates: get it back as sent");
+  ok(js0(r.roles) === js0(Array(10).fill(0)), "templates: sent with no roles (an older editor's PUT): none back");
+  r = await tp(E.req.tplPut(2, { ...t, roles: [1, 0, 0, 0, 0, 0, 3, 0, 0, 0] }));
+  ok(!r.rc && js0((await tp(E.req.tpl(1, 2))).roles) === js0([1, 0, 0, 0, 0, 0, 3, 0, 0, 0]), "templates: CUTOFF's role and HOME 1 sent and got back");
+  ok((await tp(E.req.tplPut(2, { ...t, roles: [4, 0, 0, 0, 0, 0, 0, 0, 0, 0] }))).rc === 1, "templates: a role past the controls refused");
+  r = await tp(E.req.tplPut(1, { ...t, name: "TOO LONG!" }));
+  ok(r.rc === 1, "templates: a 9-character name refused");
+  r = await tp(E.req.tplPut(1, { ...t, params: [{ name: "X", type: 0, num: 128 }] }));
+  ok(r.rc === 1, "templates: CC 128 refused");
+  r = await tp(E.req.tpl(0));
+  ok(!r.rc && r.list.length === 8 && r.list[2].used && r.list[2].n === 3 && r.list[2].name === "RYTM" && !r.list[1].used, "templates: the list");
+  r = await tp(E.req.tpl(3, 2));
+  ok(!r.rc && (await tp(E.req.tpl(1, 2))).rc === 1, "templates: erase empties the slot");
+  ok(E.writesDevice(E.req.tplPut(0, t)) && !E.writesDevice(E.req.tpl(0)) && !E.writesDevice(E.req.tpl(1, 0)), "templates: PUT writes, LIST and GET read");
+  /* the editor's side (S4): names, the library's controls, files */
+  ok(E.tplShort("Filter: Cutoff") === "CUTOFF" && E.tplShort("Resonance") === "RSNNC" &&
+     E.tplShort("Amp: Env Attack").length <= 6 && E.tplShort("Analog Rytm", 8) === "ANLGRYTM" && E.tplName("a~b c ", 8) === "AB C",
+     "templates: short names (CUTOFF, RSNNC, ANLGRYTM), the device's characters only");
+  const js = JSON.stringify;
+  ok(js(E.tplFromGuide(["Cutoff", 74, -1, 300])) === js({ full: "Cutoff", name: "CUTOFF", type: 0, num: 74 }) &&
+     E.tplFromGuide(["Fine", 7, 39, -1]).type === 1 && E.tplFromGuide(["X", 120, -1, 1000]).type === 2 && E.tplFromGuide(["X", 125, -1, -1]) === null,
+     "templates: a library control: CC14 where the fine part is cc + 32, CC, else NRPN; CC 120.. none");
+  const lib = JSON.parse(readFileSync(new URL("./midi_guide.json", import.meta.url), "utf8"));
+  const rytm = lib.devices.find((d) => d.d === "Analog Rytm MKII"), dr = E.tplFromDevice(rytm);
+  ok(lib.license.includes("CC BY-SA 4.0") && dr.name === "ANLGRYTM" && dr.pads.length === 12 && dr.pads[0].ch === 1 && dr.params.length > 40 &&
+     dr.params.filter((p) => p.on).length === dr.params.filter((p) => p.role).length,
+     "templates: the library (CC BY-SA 4.0): Analog Rytm MKII, its 12 drum sounds into the pads, only the roles' controls ticked");
+  /* roles guessed from the names: an amp envelope's before a filter's, the GM number breaking a tie */
+  const g = E.tplGuessRoles([["Filter Env Attack", 20], ["Filter Frequency", 74], ["Resonance", 71], ["LFO Reso Depth", 30], ["Amp Attack", 73],
+    ["Amp Decay", 75], ["Volume", 7], ["Reverb Send", 91], ["Osc 1 Level", 40]].map(([full, num]) => ({ full, name: "X", type: 0, num })));
+  const roleOf = (nm) => E.TPL_ROLES[(g.find((p) => p.full === nm).role | 0) - 1];
+  ok(roleOf("Filter Frequency") === "CUTOFF" && roleOf("Resonance") === "RESO" && roleOf("Volume") === "LEVEL" && roleOf("Reverb Send") === "SEND" &&
+     roleOf("Amp Attack") === "ATTACK" && roleOf("Amp Decay") === "DECAY" && !roleOf("Filter Env Attack") && !roleOf("Osc 1 Level") && !roleOf("LFO Reso Depth"),
+     "templates: roles guessed (CUTOFF RESO LEVEL SEND ATTACK DECAY), a filter envelope's attack and an oscillator's level left out");
+  g.forEach((p) => { p.on = p.full !== "Resonance"; });
+  g[8].home = 2;
+  ok(js0(E.tplRoleBytes(g)) === js0([2, 0, 6, 7, 4, 5, 0, 8, 0, 0]), "templates: the roles as places among the ticked controls (an unticked control's dropped), then HOME's");
+  const sid = E.tplFromDevice(lib.devices.find((d) => /Shruthi/i.test(d.d)) || rytm);
+  ok(sid.params.some((p) => p.role === 1), "templates: a library synth gets its cutoff's role");
+  const ep40 = E.tplFromDevice(lib.devices.find((d) => d.d === "EP-40 Riddim"));
+  ok(ep40.pads.length === 12 && ep40.pads.every((p) => p.ch === 0 && p.note >= 36 && p.note <= 47) && new Set(ep40.pads.map((p) => p.note)).size === 12 &&
+     js(ep40.pads.slice(0, 8).map((p) => p.note)) === js([36, 38, 39, 42, 46, 45, 37, 40]),
+     "templates: the EP-40 Riddim (added by Tessera): its 12 pads all in group A, the lanes on GM's pads, the bell off group B");
+  ok(js(ep40.params.filter((p) => p.on).map((p) => p.num)) === js([1, 12, 13]),
+     "templates: a device with no role guessed (the EP-40): its knob controls ticked for HOME (vibrato, FX X, FX Y; no bank select or sustain pedal)");
+  const csv = E.tplFromFile("x.csv", "manufacturer,device,section,parameter_name,cc_msb,cc_lsb,nrpn_msb,nrpn_lsb\nAcme,Box 1,F,\"Filter: Cutoff, hi\",74,,,\nAcme,Box 1,F,Res,,,1,2\n");
+  ok(csv.name === "BOX 1" && csv.params.length === 2 && csv.params[0].num === 74 && csv.params[1].type === 2 && csv.params[1].num === 130,
+     "templates: a midi.guide CSV file (quoted commas, an NRPN)");
+  const trig = E.tplFromFile("t.csv", "manufacturer,device,section,sound_name,sound_description,midi_channel,note_number_min_value,note_number_max_value,note_number_default_value\nA,B,G,Kick,,10,36,36,36\nA,B,G,Snare,,10,38,38,\n");
+  ok(trig.pads.length === 2 && trig.pads[1].note === 38 && trig.pads[0].ch === 10 && trig.pads[0].label === "Kick", "templates: a .triggers.csv into the pads");
+  const oxi = E.tplFromFile("my.oxiindef", JSON.stringify({ name: "Moog Sub", params: [{ name: "Cutoff", shortName: "CUT", type: "CC7", cc: 19 },
+    { name: "Fine", type: "CC14", cc: 3 }, { name: "Glide", type: "NRPN", msb: 1, lsb: 5 }] }));
+  const oxr = E.tplFromFile("r.json", JSON.stringify({ name: "R", params: [{ name: "Cutoff", cc: 19 }, { name: "Bright", cc: 20, role: "cutoff" },
+    { name: "Q", cc: 21, role: "Resonance" }] }));
+  ok(oxr.params[1].role === 1 && oxr.params[2].role === 2 && !oxr.params[0].role, "templates: a JSON file's own roles taken, none guessed over them");
+  ok(oxi.name === "MOOG SUB" && oxi.params.length === 3 && oxi.params[0].name === "CUT" && oxi.params[1].type === 1 && oxi.params[2].type === 2 && oxi.params[2].num === 133 && oxi.params.every((p) => p.on),
+     "templates: an instrument definition (JSON, read loosely): CC7, CC14, NRPN by msb/lsb");
+  let bad = false; try { E.tplFromFile("x.json", "{}"); } catch { bad = true; }
+  ok(bad, "templates: a file with no controls refused");
+  /* the piece map, command 81 (editor_map.c, tests/tm_edmap_test.c): the mock's piece (a 4-bar phrase at 120) */
+  ok(info.map && info.map.cols === 100, "Tessera MIDI: INFO tag 0x4C version 1 (the piece map, 100 columns)");
+  const mp = E.parse[E.CMD.MAP](await rq(E.req.map(0, 1)));
+  ok(!mp.rc && mp.n === 23 && mp.now === -1 && mp.nextP === -1 && mp.cols.length === 23 && mp.bars === 4 && mp.planned && mp.moves &&
+     mp.phraseMs === 8000 && mp.anchors === 0xC0 && mp.roles[6] === 5 && mp.cols[4].let === 1 && mp.cols[4].start && !mp.cols[3].start,
+     "piece map: a page of single phrases: 23 (3 minutes), stopped, B from phrase 5, the ANCHORs T7 T8");
+  const pg = E.parse[E.CMD.MAP](await rq(E.req.map(9, 4)));
+  ok(!pg.rc && pg.first === 9 && pg.per === 4 && pg.cols.length === 4 && pg.cols[0].let === 0 && pg.cols[0].start && pg.cols[1].let === 2 &&
+     pg.cols[0].out === (mp.cols[9].out & mp.cols[10].out & mp.cols[11].out & mp.cols[12].out),
+     "piece map: from phrase 10, 4 a column: C's start inside the first, the tracks out through all four");
+  ok(E.parse[E.CMD.MAP](await rq(E.req.map(0, 1).slice(0, 1).concat([[0, 0]]))).rc === 1, "piece map: a 2-byte request: rc 1");
+  ok(!E.writesDevice(E.req.map(0, 1)), "piece map: a read (allowed while the editor only reads)");
+  let asked = 0;
+  const whole = await E.mapRead((r, o) => { asked++; return rq(r, o); }), few = await E.mapRead((r, o) => rq(r, o), 10);
+  ok(whole.cols.length === 23 && whole.per === 1 && asked === 1 && few.per === 3 && few.cols.length === 8 && few.n === 23,
+     "piece map: read whole in one page; at most 10 columns: 3 phrases a column, 8 columns in pages");
+  const view = E.mapView(whole);
+  ok(view.sections.map((x) => "ABC"[x.let] + (x.to - x.from)).join(" ") === "A4 B4 A4 C4 A4 B3" && view.total === 184000 &&
+     view.marks.length === 3 && view.marks[0].col === 7.5, "piece map: the sections A4 B4 A4 C4 A4 B3, 3:04 with a mark each minute");
+  const t1 = view.tracks[0], t6 = view.tracks[5], t7 = view.tracks[6], isOut = (tr, p) => !!(whole.cols[p].out >> tr & 1);
+  ok(t6.role === 4 && [0, 1, 2, 21, 22].every((p) => isOut(5, p)) && t7.anchor && !t7.moves &&
+     whole.cols.every((c, p) => c.let !== 1 || isOut(0, p)),
+     "piece map: T6 (MELODY) out for the intro and the last two phrases; T7 the ANCHOR throughout; T1 out in every B (the grid)");
+  ok(E.mapTime(192000) === "3:12" && E.mapTime(3723000) === "1:02:03", "piece map: times as m:ss, h:mm:ss");
+  /* composing on the map: command 82, any track's TX settings (INFO tag 0x57) */
+  ok(info.map.edit, "Tessera MIDI: INFO tag 0x57 version 1 (any track's settings, command 82)");
+  const role3 = E.parse[E.CMD.TXT](await rq(E.req.txt(2, 0x7F)));
+  ok(!role3.rc && role3.track === 2 && role3.value === 3, "82: T3's ROLE read (HARMONY), whichever track is selected");
+  ok(E.writesDevice(E.req.txt(2, 0x7F, 5)) && !E.writesDevice(E.req.txt(2, 0x7F)) && !E.writesDevice(E.req.txtAll([0x72])),
+     "82: a set writes; a read and a read of all tracks do not");
+  const setA = E.parse[E.CMD.TXT](await rq(E.req.txt(2, 0xCC, 2)));      /* T3 OUT in every A (the grid) */
+  const all = E.parse[E.CMD.TXT](await rq(E.req.txtAll([0xCC, 0x72])));
+  const m3 = E.parse[E.CMD.MAP](await rq(E.req.map(0, 1)));
+  ok(!setA.rc && setA.value === 2 && all.values[0][2] === 2 && all.values[0][0] === 0 && all.values[1].every((x) => x === 2) &&
+     m3.cols.every((c) => c.let !== 0 || (c.out >> 2 & 1)), "82: T3's A cell set OUT, read back with all tracks; the map has T3 out in every A");
+  const setF = E.parse[E.CMD.TXT](await rq(E.req.txt(5, 0x72, 4)));      /* FORM AABA: the project's, from any track */
+  const all2 = E.parse[E.CMD.TXT](await rq(E.req.txtAll([0x72])));
+  ok(!setF.rc && all2.values[0].every((x) => x === 4), "82: FORM set from T6 is the project's: AABA on every track");
+  ok(E.parse[E.CMD.TXT](await rq(E.req.txt(9, 0x72))).rc === 1 && E.parse[E.CMD.TXT](await rq(E.req.txtAll(Array(33).fill(0x72)))).rc === 1,
+     "82: track 10 or 33 settings at once: rc 1");
+  await rq(E.req.txt(2, 0xCC, 0)); await rq(E.req.txt(0, 0x72, 2));
+  {
+    const m2 = E.makeMockDevice({ tm: true }), i2 = [...m2.access.inputs.values()][0], o2 = [...m2.access.outputs.values()][0];
+    const l2 = new E.Link((d) => o2.send(d), { timeout: 500 }); i2.onmidimessage = (e) => l2.receive(e.data);
+    const pl = E.parse[E.CMD.MAP](await l2.request(E.req.map(0, 1)));
+    const v2 = E.mapView(pl);
+    ok(pl.now === 0 && pl.nextP === 1 && v2.next && v2.next.in.join() === "3" && !v2.next.out.length,
+       "piece map: the demo mock plays: phrase 1 now, next phrase 2 brings T4 in");
+    m2.close?.();
+  }
+  link.close(); m.stop();
+  const s = E.makeMockDevice({ auto: false }), si = [...s.access.inputs.values()][0], so = [...s.access.outputs.values()][0];
+  const l2 = new E.Link((d) => so.send(d), { timeout: 200 }); si.onmidimessage = (e) => l2.receive(e.data);
+  const i2 = E.parse[E.CMD.INFO](await l2.request(E.req.info()));
+  let none = false; try { await l2.request(E.req.get(3, 0)); } catch { none = true; }
+  ok(!i2.tx && none, "Tessera MIDI: the Synth (mock) has no tag and no scope 2..");
+  let noTpl = false; try { await l2.request(E.req.tpl(0), { timeout: 150, retries: 0, quiet: true }); } catch { noTpl = true; }
+  ok(!i2.tpl && noTpl, "templates: the Synth (mock) has no tag 0x44 and no command 77");
+  l2.close(); s.stop();
+}
+await editorTessMidi();
 
 async function editorMock() {
   /* no simulated knobs: their 3 s timer would move parameters (33 and 35 among them) while a slow run reads them */
@@ -1139,6 +1301,112 @@ async function editorFm6() {
   ok(new E.MidiRec(120).smf().length === 0, "MIDI rec: nothing recorded, no file");
 }
 
+/* ------------------------------------------- .mid import (readSmf, smfSources, smfToSteps) --- */
+{
+  /* a .mid by hand: tracks of [delta, ...bytes], running status kept as written; ppq / division as given */
+  const vlq = (n) => { const b = [n & 127]; while ((n >>= 7) > 0) b.unshift(n & 127 | 128); return b; };
+  const mk = (format, div, tracks) => {
+    const out = [..."MThd"].map((c) => c.charCodeAt(0)).concat([0, 0, 0, 6, 0, format, 0, tracks.length, div >> 8, div & 255]);
+    for (const evs of tracks) {
+      const body = evs.flatMap(([d, ...x]) => [...vlq(d), ...x]).concat([0, 0xFF, 0x2F, 0]);
+      out.push(...[..."MTrk"].map((c) => c.charCodeAt(0)), body.length >>> 24, body.length >> 16 & 255, body.length >> 8 & 255, body.length & 255, ...body);
+    }
+    return Uint8Array.from(out);
+  };
+  const name = (s) => [0, 0xFF, 0x03, s.length, ...[...s].map((c) => c.charCodeAt(0))];
+  const tempo = (bpm) => { const us = Math.round(60e6 / bpm); return [0, 0xFF, 0x51, 3, us >> 16 & 255, us >> 8 & 255, us & 255]; };
+  const Q = 96, S = Q / 4;                             /* 96 a quarter: a 1/16 step is 24 ticks */
+  const plain = (s) => ({ n: s.n, notes: s.notes.slice(0, s.n), time: s.time, vel: s.vel });
+
+  /* 1. a single line, format 0, running status, note-on velocity 0 as the off: C D E G as 1/16 notes, the last held
+        3 steps (NOTE + 2 TIEs), then a rest to the bar */
+  let f = E.readSmf(mk(0, Q, [[tempo(90), name("BASS"), [0, 0x90, 48, 100], [S, 48, 0], [0, 50, 90], [S, 50, 0], [0, 52, 80], [S, 52, 0],
+    [0, 55, 127], [3 * S, 55, 0]]]));
+  let src = E.smfSources(f);
+  ok(f.format === 0 && f.ppq === 96 && src.length === 1 && src[0].ch === 0 && src[0].notes === 4 && src[0].name === "BASS" && !src[0].drum,
+    "MIDI import: format 0, running status, note-on 0 as off: one source, 4 notes");
+  let r = E.smfToSteps(f, src[0], { stepBeats: 0.25 });
+  ok(r.bpm === 90 && r.lens.length === 1 && r.lens[0] === 16 && r.steps.length === 64
+    && JSON.stringify(r.steps.slice(0, 7).map(plain)) === JSON.stringify([
+      { n: 1, notes: [48], time: 0, vel: 100 }, { n: 1, notes: [50], time: 0, vel: 90 }, { n: 1, notes: [52], time: 0, vel: 80 },
+      { n: 1, notes: [55], time: 0, vel: 127 }, { n: 0, notes: [], time: 1, vel: 0 }, { n: 0, notes: [], time: 1, vel: 0 },
+      { n: 0, notes: [], time: 2, vel: 0 }])
+    && r.steps.slice(6).every((s) => s.time === 2 && !s.n) && r.written === 4 && !r.lost.chord && !r.lost.offGrid,
+    "MIDI import: single line: pitch, velocity, a 3-step note as NOTE + 2 TIEs, rests, LEN one bar, the tempo");
+  /* the same at 1/8 steps: two 1/16 notes share a step (a chord), LEN 8 */
+  r = E.smfToSteps(f, src[0], { stepBeats: 0.5 });
+  ok(r.lens[0] === 8 && r.steps[0].n === 1 && plain(r.steps[1]).notes.join() === "50,52" && r.steps[2].notes[0] === 55 && r.lost.offGrid === 2,
+    "MIDI import: at 1/8 the off-grid 1/16 notes are moved (into chords) and counted");
+
+  /* 2. chords: a 6-note chord (lowest 4 kept, 2 lost), a 3-note chord whose notes differ in length (the longest),
+        a doubled pitch (one note), then CC, pitch bend and a program change (counted as lost) */
+  f = E.readSmf(mk(1, Q, [[tempo(120)], [name("PAD"),
+    ...[60, 64, 67, 71, 74, 77].map((n) => [0, 0x91, n, 100]), [2 * S, 0x81, 60, 0], ...[64, 67, 71, 74, 77].map((n) => [0, 0x81, n, 0]),
+    [2 * S, 0x91, 62, 70], [0, 0x91, 65, 110], [0, 0x91, 69, 90], [0, 0x91, 69, 50], [S, 0x81, 62, 0], [0, 0x81, 69, 0], [0, 0x81, 69, 0],
+    [3 * S, 0x81, 65, 0], [0, 0xB1, 74, 64], [0, 0xB1, 1, 3], [0, 0xE1, 0, 64], [0, 0xC1, 5]]]));
+  src = E.smfSources(f);
+  r = E.smfToSteps(f, src[0], { stepBeats: 0.25 });
+  ok(src.length === 1 && src[0].track === 1 && src[0].ch === 1 && plain(r.steps[0]).notes.join() === "60,64,67,71" && r.steps[1].time === 1
+    && r.steps[2].time === 2 && plain(r.steps[4]).notes.join() === "62,65,69" && r.steps[4].vel === 110
+    && [5, 6, 7].every((i) => r.steps[i].time === 1) && r.steps[8].time === 2
+    && r.lost.chord === 3 && r.lost.cc === 2 && r.lost.bend === 1 && r.lost.prog === 1 && r.written === 7,
+    "MIDI import: chords: lowest 4 kept, the longest length and loudest velocity, doubles merged; CC / bend / program counted lost");
+  /* the same with a track limit of 2 notes */
+  ok(E.smfToSteps(f, src[0], { maxNotes: 2 }).steps[0].n === 2, "MIDI import: the chord limit is the track's");
+
+  /* 3. several tracks and channels (format 1): a bass on ch 1, drums on ch 10 in their own track, a lead track with
+        two channels; drums to lanes with accents from velocity >= 100 */
+  f = E.readSmf(mk(1, Q, [[tempo(100)], [name("BASS"), [0, 0x90, 36, 100], [4 * S, 0x80, 36, 0]],
+    [name("DRUMS"), [0, 0x99, 36, 120], [0, 0x99, 42, 80], [S, 0x89, 36, 0], [0, 0x89, 42, 0], [S, 0x99, 38, 100], [0, 0x99, 42, 70],
+     [S, 0x89, 38, 0], [0, 0x89, 42, 0]],
+    [name("LEAD"), [0, 0x92, 72, 100], [S, 0x82, 72, 0], [0, 0x93, 76, 100], [S, 0x83, 76, 0]]]));
+  src = E.smfSources(f);
+  ok(src.length === 4 && src.map((s) => `${s.track}:${s.ch}`).join() === "1:0,2:9,3:2,3:3" && src[1].drum && src[1].notes === 4,
+    "MIDI import: format 1: a source per track and channel; channel 10 marked drums");
+  r = E.smfToSteps(f, src[1], { drums: true });
+  const K = 1, SN = 2, HH = 8;                         /* lanes KICK, SNARE, HATCL */
+  ok(r.steps[0].time === 0 && r.steps[0].hit === (K | HH) && r.steps[0].acc === K && r.steps[0].vel === 80 && !r.steps[0].n
+    && r.steps[1].time === 2 && r.steps[2].hit === (SN | HH) && r.steps[2].acc === SN && r.written === 4,
+    "MIDI import: drums to the grid's lanes, accents from velocity, no notes");
+  r = E.smfToSteps(f, src[2]);
+  ok(r.steps[0].notes[0] === 72 && r.steps[1].time === 2 && E.smfToSteps(f, src[3]).steps[1].notes[0] === 76,
+    "MIDI import: one channel of a two-channel track");
+
+  /* 4. odd lengths: a note in bar 3 (the empty bars before it left out), 3/4 time (LEN a 3/4 bar), a 72-step line
+        (two banks: 64 + a bar; a tie cut at the bank's end), a file longer than its room (lost past the end) */
+  const line = (n, len, gap = 0) => Array.from({ length: n }, (_, i) => [[i ? gap : 0, 0x90, 60 + i % 12, 100], [len, 0x80, 60 + i % 12, 0]]).flat();
+  f = E.readSmf(mk(0, Q, [[[0, 0xFF, 0x58, 4, 3, 2, 24, 8], [2 * 3 * Q, 0x90, 60, 100], [S, 0x80, 60, 0]]]));
+  r = E.smfToSteps(f, E.smfSources(f)[0]);
+  ok(r.steps[0].notes[0] === 60 && r.lens[0] === 12, "MIDI import: empty bars before the first note left out; 3/4: LEN 12");
+  f = E.readSmf(mk(0, Q, [[...line(63, S), [0, 0x90, 50, 100], [3 * S, 0x80, 50, 0], ...line(8, S)]]));
+  r = E.smfToSteps(f, E.smfSources(f)[0], { banks: 8 });
+  ok(r.lens.join() === "64,16" && r.steps.length === 128 && r.steps[63].notes[0] === 50 && r.steps[64].time === 2 && r.steps[65].time === 2
+    && r.steps[66].notes[0] === 60 && r.steps[73].n === 1 && r.steps[74].time === 2 && !r.lost.past,
+    "MIDI import: 72 steps: two banks (64 + a bar), the tie cut at the bank's end");
+  r = E.smfToSteps(f, E.smfSources(f)[0], { banks: 1 });
+  ok(r.lens.join() === "64" && r.lost.past === 8, "MIDI import: one pattern's room: the notes past it counted lost");
+  /* a 5-tuplet against 1/16 steps: moved to the nearest step and counted */
+  f = E.readSmf(mk(0, 120, [[...Array.from({ length: 5 }, (_, i) => [[i ? 0 : 0, 0x90, 60, 100], [24, 0x80, 60, 0]]).flat()]]));
+  r = E.smfToSteps(f, E.smfSources(f)[0]);
+  ok(r.lost.offGrid === 4 && r.onsets === 4 && r.lost.chord === 1, "MIDI import: quintuplets moved to the grid, counted off grid; two on one step merged");
+
+  /* 5. RECORD MIDI's own files come back: smfBytes -> readSmf, the same notes */
+  const ev = [{ beat: 0, s: 0x90, d1: 60, d2: 100 }, { beat: 0.5, s: 0x80, d1: 60, d2: 0 }, { beat: 1, s: 0x91, d1: 40, d2: 90 }, { beat: 1.25, s: 0x81, d1: 40, d2: 0 }];
+  f = E.readSmf(E.smfBytes(ev, 133, "Tessera", 4));
+  src = E.smfSources(f);
+  ok(src.length === 2 && src[0].name === "T1" && src[1].name === "T2" && Math.abs(f.tempos[0][1] - 133) < 0.01
+    && f.tracks[1].notes[0].len === 240 && f.tracks[2].notes[0].tick === 480, "MIDI import: RECORD MIDI's .mid read back note for note");
+  r = E.smfToSteps(f, src[0]);
+  ok(r.steps[0].notes[0] === 60 && r.steps[1].time === 1 && r.steps[2].time === 2 && r.bpm === 133, "MIDI import: and quantised back to steps");
+
+  /* 6. what is refused: not a MIDI file, SMPTE time */
+  let err = "";
+  try { E.readSmf(Uint8Array.from([1, 2, 3])); } catch (e) { err = e.message; }
+  let err2 = "";
+  try { E.readSmf(mk(1, 0xE728, [[]])); } catch (e) { err2 = e.message; }
+  ok(/Not a MIDI file/.test(err) && /SMPTE/.test(err2), "MIDI import: not a MIDI file, SMPTE time: refused with a message");
+}
+
 /* ------------------------------------------------- editor tabs and strings --- */
 async function editorSong() {
   const m = E.makeMockDevice({ auto: false });
@@ -1327,7 +1595,7 @@ async function editorSessions() {
     parse: { 1: r => r, 2: () => ({ used: false }), 3: () => ({}), 4: r => r },
     req: { info: () => "info", project: () => "project", smpInfo: () => "sample", dump: () => "dump" },
     paramKeys: noop, libAdopt: () => { adoptStarted?.(); return adopted || Promise.resolve(); },
-    buildUI: () => { shown++; }, renderPanels: noop, loadSteps: noop, readTunings: noop,
+    buildUI: () => { shown++; }, renderPanels: noop, loadSteps: noop, readTunings: noop, readTemplates: noop, readTxDesc: noop, readTx: noop, showOtherEditor: noop,
     startWatch: async () => false, renderLive: noop, renderLib: noop,
     renderBank: noop, updateBrowser: noop, renderSysinfo: noop, sayK: noop, report: noop, syncPreferences: noop,
     writesDevice: r => r === "write", t: k => k, maybeReload: noop, blockedReload: false, renderEdit: noop, setTimeout,
@@ -1398,7 +1666,7 @@ function editorTabs() {
   const tabs = [...html.matchAll(/<button role="tab" data-tab="(\w+)"/g)].map((x) => x[1]);
   const panels = [...html.matchAll(/<section class="panel" id="p-(\w+)" data-tab="(\w+)"/g)].map((x) => [x[1], x[2]]);
   const TABS = JSON.parse((/const TABS = (\[[^\]]*\]);/.exec(html) || [])[1] || "[]");
-  ok(tabs.length === 7 && js(tabs) === js(TABS) && js(panels.map((x) => x[1])) === js(TABS) && panels.every(([a, b]) => a === b),
+  ok(tabs.length === 8 && js(tabs) === js(TABS) && js(panels.map((x) => x[1])) === js(TABS) && panels.every(([a, b]) => a === b),
     `editor: ${tabs.length} tabs, one panel each (${tabs.join(" ")})`);
   ok(/localStorage\.setItem\(TAB_KEY/.test(html) && /try \{ localStorage/.test(html) && /history\.replaceState\([^)]*"#" \+ name\)/.test(html)
     && /addEventListener\("hashchange"/.test(html), "editor: last tab in localStorage (try/catch) and in the URL hash");
@@ -1481,6 +1749,11 @@ function editorTabs() {
   let err = null;
   try { new vm.Script(script); } catch (e) { err = e.message; }
   ok(!err, "editor: page script compiles" + (err ? ` (${err})` : ""));
+  /* the interface's own scope has the helpers it calls (clamp was only inside the mock's and a converter's: the Map tab's
+     energy points, arrow keys, SKIP and DEPTH threw, 2026-12-15) */
+  const uiPart = script.slice(script.indexOf("/*PROTO-END*/"));
+  const bare = ["clamp", "sleep", "el", "sv"].filter((f) => new RegExp(`[^.\\w]${f}\\(`).test(uiPart) && !new RegExp(`^const ${f} = `, "m").test(uiPart));
+  ok(!bare.length, "editor: the interface defines the helpers it calls" + (bare.length ? `, not ${bare}` : ""));
   ok(!/#[0-9a-f]{3,6}\b/i.test(html.slice(html.indexOf("[hidden]") - 6000, html.indexOf("[hidden]")).replace(/:root[^}]*\}/g, "")),
     "editor: no colours beyond the black / white tokens in the new styles");
 }
@@ -1864,7 +2137,9 @@ async function installerBuilds() {
       nightly:{version:"next-abcdef0",product:"FM-1_900",commit:"abcdef0123456789abcdef0123456789abcdef0123",builtAt:"2026-10-11T02:00:00Z",
         pkg:{dual:"melodee-nightly.fwsc",single:"melodee-nightly-1core.fwsc"}},
       synth:{version:"synth-1234567",product:"FM-1_900",branch:"synth-only",commit:"1234567890abcdef1234567890abcdef12345678",
-        builtAt:"2026-10-12T08:00:00Z",pkg:{dual:"melodee-synth.fwsc",single:"melodee-synth-1core.fwsc"},editor:"../synth-editor/"}}));
+        builtAt:"2026-10-12T08:00:00Z",pkg:{dual:"melodee-synth.fwsc",single:"melodee-synth-1core.fwsc"},editor:"../synth-editor/"},
+      midi:{version:"1.0.2-tm3",product:"FM-1_91002",branch:"develop",commit:"0123456789abcdef0123456789abcdef01234567",
+        builtAt:"2026-12-09T04:00:00Z",pkg:{dual:"tessera-midi.fwsc",single:"tessera-midi-1core.fwsc"},editor:"../editor-midi/"}}));
   const ALL = ["dual", "single", "beta-dual", "beta-single", "nightly-dual", "nightly-single", "synth-dual", "synth-single"];
   const fetched = [], installed = [], elements = new Map();
   const element = (id) => {
@@ -1939,6 +2214,16 @@ async function installerBuilds() {
   await element("build-dual").listeners.change();
   await element("go").listeners.click();
   ok(installed.at(-1)[1] === "FM-1_91002" && fetched.length === 8, "installer: returning from synth only restores the release without refetching");
+  /* the editor link under the install follows the chosen build: Tessera MIDI's goes to its own editor */
+  const nextFor = async (kind) => {
+    for (const k of [...ALL, "midi-dual", "midi-single"]) element("build-" + k).checked = k === kind;
+    await element("build-" + kind).listeners.change();
+    return element("next-editor").href;
+  };
+  ok(await nextFor("midi-dual") === "../editor-midi/" && await nextFor("midi-single") === "../editor-midi/"
+    && await nextFor("synth-dual") === "../synth-editor/" && await nextFor("nightly-dual") === "../editor/"
+    && await nextFor("beta-dual") === "../editor/" && await nextFor("dual") === "../editor/",
+    "installer: the editor link is the chosen build's (Tessera MIDI: editor-midi/), else the release's");
 }
 async function localBuild() {
   const script = readFileSync(join(HERE, "index_pkg.html"), "utf8").match(/<script type="module">([\s\S]*?)<\/script>/)[1]

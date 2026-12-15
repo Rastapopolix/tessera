@@ -537,6 +537,10 @@ static const preset_t SID_PRESETS[] = {
     SIDP("LASER FX",    1, 2, 5, 82,  96,  8, 0,  0,   0, 78,  40, 69,   0, 1,  0,  0, 0, 30),
     SIDP("NOISE SWEEP", 0, 3, 0, 64,  40, 12, 1, 60,  63, 97,  40, 97,  50, 0,  0,  0, 0, 36),
     SIDP("DATA STORM",  1, 3, 1, 64,  80, 10, 0, 40,   0, 85,  60, 78,   0, 0,  0, 18, 0, 28),
+#if TESS_SPRING   /* the dub sirens (8-track builds): their LFO on pitch, ECHO and SPRING from ui.c SIREN_X */
+    SIDP("DUB SIREN",   0, 2, 0, 40,  92,  4, 0, 20,   0, 63, 127, 60,   0, 1,  0,  0, 0,  0),
+    SIDP("PULL UP",     1, 1, 0, 64,  70,  6, 0, 10,   0, 63, 127, 70,   0, 1,  0,  0, 0,  0),
+#endif
 };
 #undef SIDP
 

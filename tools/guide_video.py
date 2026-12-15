@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Theo Dainis (melodee-tess)
 """The manual's guided clips, 16:9, from the firmware's own audio and screens, with a caption before every action.
 
-  build/host/demo_projects guide build/guide        (tests/demo_projects.c, built with -DMELODEE_LOOK=1)
+  build/host/demo_projects guide build/guide        (tests/demo_projects.c, built with)
   python3 tools/guide_video.py build/guide OUTDIR    (needs Pillow and imageio-ffmpeg, or ffmpeg on the PATH)
 
 OUTDIR gets <clip>.mp4, <clip>.srt and <clip>-thumb.png (1280 x 720, for YouTube) for each clip in build/guide/guide.tsv. A frame: the screen at the left, drawn

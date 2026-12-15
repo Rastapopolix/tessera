@@ -81,6 +81,28 @@ static int8_t fl_semi[NTRK];
 #ifndef TESS_GEN_FIT
 #define TESS_GEN_FIT TESS_FLOURISH
 #endif
+/* KIT FROM (user samples step 4; an 8-track build's, Cosmati and the Daisy): a DRUM track's hits play another DRUM
+ * track's kit (voice.c trk_note_on: the voices, pads, chokes and sound of that track), so several generators share one
+ * kit. Saved in the record's TSP_KFROM; the FM-1 and older firmware play the track's own kit */
+#ifndef TESS_KIT_FROM
+#define TESS_KIT_FROM (TESS_FLOURISH && !TESSERA_MIDI_ONLY)
+#endif
+/* SIDE (an 8-track build's with an audio input: Cosmati's sidechain, the Daisy's line in): a MODS source, the project's,
+ * following the input's level (cord.c cord_side_feed, fed by tess_core_side): 0..1, quick up, ~150 ms down. Its cord code
+ * (CS_SIDE 46) is new: the FM-1 and older firmware drop such a cord */
+#ifndef TESS_SIDE
+#define TESS_SIDE ((CORE_TRACKS > 4 || TESS_TARGET == TESS_T_DAISY) && !TESSERA_MIDI_ONLY && TESS_MIDI_FX && TESS_LFORM)   /* (with PIECE: ui_cords.c) */
+#endif
+/* HIT (the same builds): a MODS source, a short gate on each hit in the audio input (cord.c cord_side_feed's onset
+ * detector): onto a track's CLOCK, a contact mic or a drum loop steps the track. Its cord code (CS_HIT 49) is new */
+#ifndef TESS_HIT
+#define TESS_HIT TESS_SIDE
+#endif
+/* INPUT (the same builds as SIDE): FX > INPUT puts the audio input into a track, before its FX: heard through the
+ * track's inserts, LEVEL, PAN, sends and mutes (cord.c cord_in_*, mix.c mix_part). Saved in TSP_INPUT (88) */
+#ifndef TESS_INPUT
+#define TESS_INPUT TESS_SIDE
+#endif
 /* CHORD MOVE BY NOTES (an 8-track build's): each of the chord's four notes moved by its own offset on the strikes MOVE
  * WHEN picks (tessera.c tess_chord_move), in semitones or scale degrees; saved in the record's TSP_CHOFS */
 #ifndef TESS_CH_CARDS
@@ -110,6 +132,28 @@ static int8_t fl_semi[NTRK];
 #ifndef TESS_DLANES
 #define TESS_DLANES TESS_MIDI_FX
 #endif
+/* the tracks' names, the user's (Tessera MIDI's ALL screen and HOME, Cosmati's TRACKS, the Daisy's core): 8 characters a
+ * track, the NAME screen's set, the project's (tessera.tname, TSP_TNAME). The FM-1 Synth build has none: it skips the
+ * part */
+#ifndef TESS_TNAMES
+#define TESS_TNAMES (CORE_TRACKS > 4 || MELODEE_EXT)
+#endif
+#define TESS_TNAME_LEN 8u
+/* Tessera MIDI's long-form extras in every 8-track build (Cosmati's and the Daisy's too, Theo 2026-12-09): SCENES
+ * FOLLOW (scene.c), the SECTION / PHRASE / PIECE mod sources (cord.c), roll the form on PIECE (planner.c), a dub FORM
+ * on CHAIN (ui_popup.c). ENTRIES FADE CC and PIECE END NEXT stay Tessera MIDI's: Cosmati's own sound fades by its
+ * level, and a DAW owns the song */
+#ifndef TESS_LFORM
+#define TESS_LFORM (CORE_TRACKS > 4 || MELODEE_EXT)
+#endif
+/* Tessera MIDI's OXI One extras in Cosmati and the Daisy too (MELODEE_EXT, Theo 2026-12-09): TIMING SHAPE
+ * SWELL / FADE (seq_sub.c), a step's PRE / !PRE and RANDOM note (seq.c, TSP_STEPX), SEQ > TEMPO > GROOVE, KEY TRNS
+ * (midi_control.c) and ROLL. Tessera MIDI plays GROOVE, KEY TRNS and ROLL on its MIDI OUT (midi_out.c); Cosmati and the
+ * Daisy in the sequencer, so their own voices and an EXT track's MIDI both follow (seq_sub.c oxi_*). PATTERNS' CHANGE
+ * ON stays Tessera MIDI's (a device setting) */
+#ifndef TESS_OXI
+#define TESS_OXI (TESSERA_MIDI_ONLY || MELODEE_EXT)
+#endif
 #if TESS_DUB
 static uint8_t dub_throw;                /* the tracks thrown now (bit per track) */
 static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with them */
@@ -135,6 +179,9 @@ static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with th
  * project format. The Prophet's engine came back as ORACLE (2026-10-29, ID 19): its own sounds, no factory bank */
 #ifndef TESSERA_MIDI_ONLY
 #define TESSERA_MIDI_ONLY 0      /* Tessera MIDI (tools/build.py): no sound; the sequencer, generators and MIDI only */
+#endif
+#ifndef TESS_BIG_SCREEN
+#define TESS_BIG_SCREEN 0        /* the screen mirror (screen_mirror.c; melodee.c turns it on for Tessera MIDI) */
 #endif
 /* Tessera MIDI's per-note tables go in the pool: its static RAM is nearly full, and without voices and FX most of
  * the pool is free. Zeroed at boot like .bss (main.c), so only for tables that start at 0 */
@@ -171,6 +218,16 @@ static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with th
 #define MELODEE_SID_KIT 0        /* DRUM's SID KIT and SID DIGI (drum_sid.c, on eng_sid.c's chip); not on the FM-1 for flash
                                   * (a stored KIT SID loads clamped there: the 909); on in the plugin and the Daisy */
 #endif
+/* DRUM's KIT USER (user drum samples, tessera-notes docs/design/SAMPLES.md): 8 pads on the 8 lanes, each a sample a
+ * front end hands the core (tess_core_pad), EMPTY playing the 808's lane. Cosmati and Andamento (an 8-track build
+ * with the SID kit before it in KIT's list); the FM-1 plays such a track's KIT as 909 (its range ends there) */
+#ifndef TESS_KIT_USER
+#if CORE_TRACKS > 4 && MELODEE_SID_KIT
+#define TESS_KIT_USER 1
+#else
+#define TESS_KIT_USER 0
+#endif
+#endif
 #ifndef MELODEE_TRIO
 #define MELODEE_TRIO 1           /* TRIO (eng_trio.c), back 2026-10-17 */
 #endif
@@ -180,15 +237,7 @@ static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with th
 #ifndef MELODEE_ACCESS
 #define MELODEE_ACCESS 0         /* 1 (the device build, tools/build.py): the screen reader, no help cards (pid.h) */
 #endif
-#ifndef MELODEE_LOOK
-#define MELODEE_LOOK 1           /* 1: Mono (ui_mono.c), what ships and the host tests build; 0: the detailed look,
-                                  * no longer kept up (2026-10-31; branch detailed-look) */
-#endif
-#if MELODEE_LOOK
-#define LOOK(d, m) (m)           /* the look's own of two (a string the 5 x 7 face fits, a position) */
-#else
-#define LOOK(d, m) (d)
-#endif
+/* (the UI has one look, Mono (ui_mono.c); the detailed look's last state is the branch detailed-look) */
 #ifndef MELODEE_PLAITS
 #define MELODEE_PLAITS 0         /* MACRO (eng_macro.c): Plaits' synthesis, C++ (macro_glue.cc, third_party/mi); never on the
                                   * FM-1, on in the plugin and the Daisy (Andamento CORE_MIGRATION step 5) */
@@ -314,11 +363,43 @@ enum {                          /* per-track parameters */
 #ifndef MELODEE_ECHO_SYNC
 #define MELODEE_ECHO_SYNC 1       /* FX type SYNC ECHO: ECHO on note values at the tempo playing (fx.c) */
 #endif
+#ifndef TESS_SPRING               /* FX type SPRING (13, after SYNC ECHO): a dub spring tank (fx.c fx_reverb's spring
+                                   * branch), Cosmati's and Andamento's 8-track builds; the FM-1 and older firmware play
+                                   * SYNC ECHO's clamp (DRIVE without it) in its place */
+#define TESS_SPRING (CORE_TRACKS > 4 && !TESSERA_MIDI_ONLY && MELODEE_ECHO_SYNC)
+#endif
+#ifndef TESS_PECHO                /* FX types PITCH ECHO (14) and REVERSE (15), after SPRING: ECHO with each repeat a
+                                   * pitch away, or played backwards (fx.c fx_pecho); the same builds as SPRING. Older
+                                   * firmware and the FM-1 play the clamp (SPRING, SYNC ECHO) in their place */
+#define TESS_PECHO TESS_SPRING
+#endif
+#ifndef TESS_RCRUSH               /* FX types RING (16) and CRUSH (17), after REVERSE: a ring modulator, a bit and rate
+                                   * crusher (fx.c fx_rcrush); the same builds as SPRING. Older firmware and the FM-1
+                                   * play the clamp (REVERSE, SYNC ECHO) in their place */
+#define TESS_RCRUSH TESS_SPRING
+#endif
 #ifndef MELODEE_ECHO_RING
-#define MELODEE_ECHO_RING 4096u   /* SYNC ECHO's ring at FS/4, a power of two: 4096 (the FM-1's ECHO, 371 ms; longer note
-                                   * values fold to the longest that fits), 32768 in the plugin (~3 s) */
+#define MELODEE_ECHO_RING 4096u   /* SYNC ECHO's ring at the echo's rate (fx.c FX_TDEC: FS/4 on the FM-1, FS/2 in the
+                                   * 8-track builds), a power of two: 4096 (the FM-1's ECHO, 371 ms; longer note values
+                                   * fold to the longest that fits), 65536 in the plugin (~3 s at FS/2) */
 #endif
 _Static_assert((MELODEE_ECHO_RING & (MELODEE_ECHO_RING - 1u)) == 0 && MELODEE_ECHO_RING >= 4096u, "MELODEE_ECHO_RING");
+/* ECHO's TIME past the FM-1's 367 ms (an 8-track build with the long ring, at FS/2: the plugin): 0..127 as on the FM-1
+ * (110 + 31 v quarter-rate samples, 10..367 ms), 128..255 on in 20 ms steps to 2.9 s (fx.c ECHO in SYNC ECHO's ring).
+ * The FM-1 clamps a longer TIME to 127 */
+#ifndef TESS_ECHO_LONG
+#define TESS_ECHO_LONG (CORE_TRACKS > 4 && MELODEE_ECHO_RING >= 65536u)
+#endif
+#if TESS_ECHO_LONG
+#define ECHO_TIME_MAX 255
+#define ECHO_LONG_MAX(d, type) do { if ((type) == 6u || (TESS_PECHO && (type) >= 14u && (type) <= 15u)) (d).max = ECHO_TIME_MAX; } while (0)   /* (params.c:
+                                                                                                     * TIME's range) */
+static inline uint32_t echo_q(uint32_t v) { return v <= 127u ? 110u + 31u * v : 4047u + (v - 127u) * 218u; }   /* (FS/4) */
+#else
+#define ECHO_TIME_MAX 127
+#define ECHO_LONG_MAX(d, type) ((void)0)
+#define echo_q(v) (110u + 31u * (uint32_t)(v))
+#endif
 #define FX_CHAIN_COUNT (NPART+1u)
 #define FX_STATE_COUNT (FX_CHAIN_COUNT*FX_SLOTS)
 static int param_fx(uint32_t id) { return id>=P_FXTYPE && id<=P_FX3CHAR; }
@@ -413,6 +494,27 @@ static int param_master_fx(uint32_t id){return id>=G_MFXTYPE && id<=G_MFX3CHAR;}
 #define P_MCLKN P_FM4_REL        /* CLOCK: the clock, run and reset as notes on the track's channel (TMC_*) */
 enum { TMC_OFF, TMC_4, TMC_8, TMC_16, TMC_32, TMC_PPQN, TMC_N };
 #endif
+#ifndef TESS_GENRE2                     /* genre tools 6 and 8 (tessera.h: HAT ROLLS, GROOVE's AMOUNT and SHUF16, 2STEP, JUNGLE,
+                                         * CHORD HIT STAB, ECHO CC and LOUD): Cosmati and the Daisy; out of Tessera MIDI for
+                                         * its flash (Theo 2026-12-12), which skips their part (TSP_GENRE2) */
+#if defined(CORE_TRACKS) && CORE_TRACKS > 4 && !TESSERA_MIDI_ONLY
+#define TESS_GENRE2 1
+#else
+#define TESS_GENRE2 0
+#endif
+#endif
+#ifndef TESS_STAGES
+#define TESS_STAGES (TESS_MIDI_FX && TESS_LFORM)   /* MODS > STAGES (cord.c stg_src): a stepped mod source on its own clock
+                                         * (Elta Solar's 5-step sequencer); Tessera MIDI, Cosmati, the Daisy */
+#endif
+#ifndef TESS_BREATH
+#define TESS_BREATH (TESS_STAGES && CORE_TRACKS > 4)   /* MODS > BREATH (cord.c br_src): an uneven breath, 4 to 64 bars, as
+                                         * a mod source; the 8-track builds (docs: BREATHE) */
+#endif
+#ifndef TESS_MAP
+#define TESS_MAP TESSERA_MIDI_ONLY             /* GLO > MAP (entries.c tessera_map, ui_mono.c mo_pic_map): the piece worked out
+                                         * from its settings, a row a track; Tessera MIDI (the FM-1 Synth: no flash left) */
+#endif
 #if TESS_MIDI_FX
 static int param_reserved(uint32_t id) { (void)id; return 0; }
 #else
@@ -427,8 +529,27 @@ static int param_reserved(uint32_t id)
 #define G_THRUPASS G_RESERVED7             /* what: NOTES, +CC, +BEND (and pressure), ALL (and Program Change) */
 #define G_THRUCH G_RESERVED8               /* RAW: AS IN, or onto channel 1..16 */
 enum { THRU_OFF, THRU_TRACK, THRU_RAW };
+#endif
+#if TESS_OXI
+/* MIDI SETUP > KEY TRNS (midi_control.c, midi_out.c): a keyboard's notes on channel IN transpose the playing tracks
+ * (OXI One style); NOW the transpose they set, semitones from C4. Two more retired slots, the device's: IN saved apart
+ * (settings_ktrn), NOW not saved (0 at power-on); older firmware reads them from a project as nothing */
+#define G_KTRNIN G_RESERVED9               /* OFF, or the channel 1..16 whose notes transpose */
+#define G_KTRN G_RESERVED10                /* -24..+24: what the last such note set */
+/* SEQ > TEMPO > GROOVE (midi_out.c mo_groove): a 16-step timing and accent template over every track's sequenced
+ * notes. A retired slot, the project's: older firmware reads it from a project as nothing (no groove) */
+#define G_GROOVE G_RESERVED11
+/* MIDI SETUP > KEY TRNS's RUN (midi_control.c krun_shut): HELD, the tracks KEY TRNS moves sound only while a key is held
+ * on IN (Elta Solar's keyboard-run sequencer); they keep their place in time underneath. A retired slot, the
+ * project's: older firmware reads it from a project as nothing (FREE) */
+#define G_KRUN G_RESERVED24
+#endif
+#if TESSERA_MIDI_ONLY
 static int global_reserved(uint32_t id)
-{ return (id>=G_RESERVED9 && id<=G_RESERVED11) || (id>=G_RESERVED24 && id<=G_RESERVED26); }
+{ return (id>=G_RESERVED25 && id<=G_RESERVED26); }
+#elif TESS_OXI                             /* (Cosmati, the Daisy: KEY TRNS and GROOVE the project's, saved with it) */
+static int global_reserved(uint32_t id)
+{ return (id>=G_RESERVED5 && id<=G_RESERVED8) || (id>=G_RESERVED25 && id<=G_RESERVED26); }
 #else
 static int global_reserved(uint32_t id)
 { return (id>=G_RESERVED5 && id<=G_RESERVED11) || (id>=G_RESERVED24 && id<=G_RESERVED26); }
@@ -574,7 +695,7 @@ enum { ST_NOTE, ST_TIE, ST_REST };
 #define SF_ACCENT 1u
 #define SF_SLIDE 2u
 #define SF_RECORDED 4u                         /* step is a view of timed notes, played by recording.c */
-#define SF_COND_SHIFT 3u                       /* bits 3..6: the step's condition (SC_*), 0 every pass; bit 7 spare */
+#define SF_COND_SHIFT 3u                       /* bits 3..6: the step's condition (SC_*), 0 every pass; bit 7 SF_PRE */
 #define SF_COND (15u << SF_COND_SHIFT)
 /* a step's condition (Elektron's trig conditions, Tessera 2.1): a:b plays in pass a of every b of its pattern, counted
  * from PLAY (a pattern change or a song's section starts again at the first); FILL while FILL is held (GLO + E4),
@@ -655,8 +776,8 @@ typedef struct {                 /* acid-style step: up to 4 notes (POLY), time,
     uint8_t acc;                 /* hit != 0: lane accents; hit == 0: recorded gate, 1..255 of a step (0 legacy) */
     uint8_t probability;         /* 0 = legacy 100%; 1..100 = percent, 101 = silent */
     uint8_t sub;                 /* SUB (Tessera): bits 0..1 and 6 RATCH - 1 (x1..x8; bit 6 its high bit, x5..x8),
-                                  * 2..5 NUDGE in 16ths of the step, -8..+7 (two's complement); 7 spare. 0: once, on the
-                                  * step (every older step) */
+                                  * 2..5 NUDGE in 16ths of the step, -8..+7 (two's complement); 7 Tessera MIDI's
+                                  * STEP_RND (else spare). 0: once, on the step (every older step) */
 } step_t;
 _Static_assert(sizeof(step_t) == 12u, "step v2 (docs/design/PROJECT_FORMAT.md in tessera-notes)");
 static uint32_t step_ratch(const step_t *s) { return ((s->sub & 3u) | (s->sub >> 4 & 4u)) + 1u; }   /* the hits, 1..8 */
@@ -682,6 +803,24 @@ static void step_set_cond(step_t *s, uint32_t c)
 {
     s->flags = (uint8_t)((s->flags & ~SF_COND) | ((c < SC_COUNT ? c : 0u) << SF_COND_SHIFT));
 }
+#if TESS_OXI
+/* Tessera MIDI's step extras (OXI style; Cosmati's and the Daisy's too; saved apart, project_tsp.c TSP_STEPX: older firmware plays the step plainly):
+ * PRE / !PRE, the condition SF_PRE marks (its SC_ bits 0 / 1): the step plays when the track's last step with a
+ * condition of its own played (PRE) or did not (!PRE), seq.c seq_cond_step; RANDOM (sub bit 7): one of the step's
+ * notes, or with one note one of the scale's within the octave from it, picked each time it plays */
+#define SF_PRE 128u
+#define STEP_RND 128u
+enum { SC_PRE = SC_COUNT, SC_NPRE, SC_XCOUNT };
+#define SF_COND_KEEP (SF_COND | SF_PRE)
+static uint32_t step_condx(const step_t *s) { return s->flags & SF_PRE ? SC_PRE + (step_cond(s) & 1u) : step_cond(s); }
+static void step_set_condx(step_t *s, uint32_t c)
+{
+    step_set_cond(s, c >= SC_PRE ? (c - SC_PRE) & 1u : c);
+    s->flags = (uint8_t)(c >= SC_PRE && c < SC_XCOUNT ? s->flags | SF_PRE : s->flags & ~SF_PRE);
+}
+#else
+#define SF_COND_KEEP SF_COND
+#endif
 static int step_acc_valid(const step_t *s) { return s->hit ? !(s->acc & ~s->hit) : s->time != ST_REST || !s->acc; }
 #define MOTION_MAX 64u
 /* Four tracks x64 steps fit one byte. Values retain their signed parameter range. */

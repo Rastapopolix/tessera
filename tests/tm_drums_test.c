@@ -236,6 +236,36 @@ static void nudge(void)
     k = first_on(KICK); h = first_on(HAT);
     CHECK(k != ~0u && h != ~0u && (k - h) * CTL >= 400u && (k - h) * CTL <= 480u && balanced(),
           "NUDGE -10 ms: the kick %u samples after the hat", (k - h) * CTL);
+    tessera.dl[0][3].len = 4;                          /* a FREE lane early: as early */
+    play(2);
+    k = first_on(KICK); h = first_on(HAT);
+    CHECK(k != ~0u && h != ~0u && (k - h) * CTL >= 400u && (k - h) * CTL <= 480u && balanced(),
+          "  on a lane with its own LEN: the kick %u samples after the hat", (k - h) * CTL);
+    tessera.dl[0][3].len = 0; tessera.dl[0][3].div = 1u + 2u;
+    play(2);
+    k = first_on(KICK); h = first_on(HAT);
+    CHECK(k != ~0u && h != ~0u && (k - h) * CTL >= 400u && (k - h) * CTL <= 480u && balanced(),
+          "  .. its own DIV: the kick %u samples after the hat", (k - h) * CTL);
+    {   /* the step's NUDGE early (a quarter of a step): a FREE lane's hit as early as the grid's */
+        static const uint8_t LEN[3] = {8, 0, 0}, DIV[3] = {0, 1u + 2u, 0}, RAT[3] = {0, 0, 1};   /* (LEN 8: its step 4
+                                                         * the grid's step 4) */
+        static const char *const HOW[3] = {"its own LEN (8)", "its own DIV (1/16)", "its own RATCH x1"};
+        uint32_t span = 44100u * 15u / 120u, i;
+        for (i = 0; i < 3u; i++) {
+            setup();
+            hits(0, 0x0010u); hits(3, 0x0011u);
+            step_set_nudge(&trk[0].step[4], -4);
+            tessera.dl[0][3].len = LEN[i]; tessera.dl[0][3].div = DIV[i]; tessera.dl[0][3].ratch = RAT[i];
+            play(6);
+            k = first_on(KICK);
+            h = ~0u;
+            for (uint32_t j = 0, n = 0; j < ln; j++)       /* (the hat's second on: step 4's) */
+                if (is_on(j) && d1(j) == HAT && ++n == 2u) { h = lt[j] - t0; break; }
+            CHECK(k != ~0u && h != ~0u && (k > h ? k - h : h - k) * CTL <= 2u * CTL && balanced(),
+                  "a step NUDGE -4 on %s: the hat with the kick, a quarter step early (%d samples apart; %u early)",
+                  HOW[i], (int)(h - k) * (int)CTL, 4u * span - k * CTL);
+        }
+    }
 }
 
 static void params(void)
@@ -304,10 +334,73 @@ static void atlas_lanes(void)
     song.sel = 4;
     for (i = 0; i < NPAGES; i++) seen += dl_page(&PAGES[i]) && page_visible(i);
     CHECK(seen == 2u, "  T5 ATLAS: LANE and LANE+ show (%u)", seen);
+    {   /* a black key on LANE says which ATLAS part plays that lane (Theo 2026-12-04: the fourth part on a Rytm) */
+        uint32_t bk[NLANE], k;
+        for (k = 0; k < 27u; k++) if (key_black(k) && key_place(k) < NLANE) bk[key_place(k)] = k;
+        tessera.grids[4].bank = GEN_AB_ALL; tessera.grids[4].part4 = 0; tessera.grids[4].toms = 50;
+        dl_keys(1u << bk[5]);
+        CHECK(!strcmp(ui.msg, "TOM: ATLAS P4") && tessera.dl_sel[4] == 5u, "  LANE TOM on ATLAS: \"%s\"", ui.msg);
+        dl_keys(1u << bk[0]);
+        CHECK(!strcmp(ui.msg, "KICK: ATLAS KICK"), "  LANE KICK: \"%s\"", ui.msg);
+        dl_keys(1u << bk[2]);
+        CHECK(!strcmp(ui.msg, "CLAP: NOT ATLAS'S"), "  LANE CLAP, no part on it: \"%s\"", ui.msg);
+        tessera.grids[4].bank = GEN_AB_REGGAE;      /* (REGGAE's snare a rim) */
+        dl_keys(1u << bk[6]);
+        CHECK(!strcmp(ui.msg, "RIM: ATLAS SNARE"), "  REGGAE: LANE RIM is the snare: \"%s\"", ui.msg);
+        tessera.grids[4].part4 = 3; tessera.grids[4].toms = 0;   /* (the fourth on the rim too, TOMS 0) */
+        dl_keys(1u << bk[6]);
+        CHECK(!strcmp(ui.msg, "RIM: ATLAS SNARE+P4 OFF"), "  the snare and the fourth on RIM, TOMS 0: \"%s\"", ui.msg);
+        CHECK(tessera_grids_lane_parts(4, 1) == 0u && tessera_grids_lane_parts(0, 0) == 0u,
+              "  REGGAE: nothing on SNARE; a track not ATLAS: none");
+        tessera.grids[4].bank = GEN_AB_ALL; tessera.grids[4].part4 = 0;
+        tessera.dl_sel[4] = 0;
+    }
     tessera_param_set(4, TX_MODE, TESS_ENG_OFF);
     for (i = 0, seen = 0; i < NPAGES; i++) seen += dl_page(&PAGES[i]) && page_visible(i);
     CHECK(!seen && dl_lane(t, 4, KICK) == TESS_DL_N, "  T5 MODE OFF: no lane pages, its lanes do nothing");
     song.sel = 0;
+    memset(tessera.midi_ch, 0, sizeof tessera.midi_ch);
+    lanes_off();
+}
+
+/* EUCL lanes on an ATLAS track (drum_lanes.c dl_gen, Theo 2026-12-09): a lane with EUCL plays its hits on ATLAS's
+ * steps on top of the groove (its NOTE, CH; 96 at HUMAN 0); LEN alone plays nothing there (no grid); another
+ * generator: none */
+static uint32_t ons_note(uint32_t note, uint32_t *vel)
+{
+    uint32_t i, n = 0;
+    for (i = 0; i < ln; i++)
+        if (is_on(i) && d1(i) == note) n++, *vel = d2(i);
+    return n;
+}
+static void atlas_euclid(void)
+{
+    track_t *t = &trk[4];
+    uint32_t cb, rs, k, v = 0, v2 = 0;
+    const uint32_t CB = 56, RS = 37;                    /* (lanes 7, 6: eng_drum.c DRUM_LANE_NOTE) */
+    setup();
+    memset(t->step, 0, sizeof t->step);
+    t->eng_req = ENGI_FM6;
+    t->p[P_SLEN] = 16; t->p[P_SDIV] = 2;
+    tessera_param_set(4, TX_MODE, TESS_ENG_GRIDS);
+    tessera.evolve[4].human = 0;
+    tessera.midi_ch[4] = 5;
+    play(16);
+    CHECK(!ons_note(CB, &v) && ons(4, KICK), "ATLAS on T5, no lane set: no bell, its kick (%u)", ons(4, KICK));
+    tessera.dl[4][7].eucl = 5;                          /* (LEN 0: the track's 16) */
+    tessera.dl[4][6].len = 3;                           /* (LEN alone: a grid's lane, none on ATLAS) */
+    play(16);
+    cb = ons_note(CB, &v); rs = ons_note(RS, &v2); k = ons(4, KICK);
+    CHECK(cb == 5u && v == 96u && !rs && k && balanced(),
+          "  BELL EUCL 5: 5 bells in 16 steps at 96, on top of the kicks (%u, vel %u; kicks %u); RIM LEN 3 alone: none (%u)",
+          cb, v, k, rs);
+    tessera.dl[4][7].len = 8; tessera.dl[4][7].eucl = 3;
+    play(16);
+    CHECK(ons_note(CB, &v) == 6u, "  EUCL 3 over LEN 8: 6 bells in 16 steps (%u)", ons_note(CB, &v));
+    tessera_param_set(4, TX_MODE, TESS_ENG_EUCLID);
+    play(16);
+    CHECK(!ons_note(CB, &v), "  T5 EUCLID (not ATLAS): its lanes play nothing");
+    tessera_param_set(4, TX_MODE, TESS_ENG_OFF);
     memset(tessera.midi_ch, 0, sizeof tessera.midi_ch);
     lanes_off();
 }
@@ -502,6 +595,7 @@ int main(void)
     chance_ratch_cond();
     nudge();
     atlas_lanes();
+    atlas_euclid();
     hit_lanes();
     extra_pads();
     params();

@@ -25,7 +25,11 @@ static const char *const PRESET_CAT[NENGINES] = {
     [11] = "FFFF",                                      /* NOISE */
 #endif
 #if MELODEE_SID
-    [3] = "OLBBBBBBLLLLLLLLPSPPGGKKUUERFFFF",          /* SID */
+    [3] = "OLBBBBBBLLLLLLLLPSPPGGKKUUERFFFF"           /* SID */
+#if TESS_SPRING
+          "FF"                                          /* (DUB SIREN, PULL UP) */
+#endif
+    ,
 #endif
 #if TRIO_ON
     [6] = "BLLEPPSPPBLWFRPP",                           /* TRIO: FAT BASS .. CHIP CHOIR, then the warm set (WARM PAD .. SWEEP PAD) */
@@ -44,7 +48,11 @@ static const char *const PRESET_CAT[NENGINES] = {
     [21] = "OBPLKEBGUEE",                          /* MACRO (eng_macro.c MC_PRESETS) */
 #endif
 #if MELODEE_PHASE
-    [15] = "RGSLEURRSPPPGGBBBBUUKKEEEPFLLLFLF",    /* PHASE (eng_phase.c PHASE_PRESETS): BRASS .. WIRE, FANFARE .. ORBIT */
+    [15] = "RGSLEURRSPPPGGBBBBUUKKEEEPFLLLFLF"     /* PHASE (eng_phase.c PHASE_PRESETS): BRASS .. WIRE, FANFARE .. ORBIT */
+#if TESS_SPRING
+           "F"                                     /* (WAIL SIREN) */
+#endif
+    ,
 #endif
 };
 static uint32_t cat_of_engine(uint32_t e) { return e == ENGI_DRUM ? CAT_DRUM : e == 11u ? CAT_FX : CAT_OTHER; }

@@ -105,8 +105,10 @@ Build options (environment; most use `0` or `1`; defaults in `firmware/src/build
 | `MELODEE_FS` | 44100 | the sample rate, read by `tools/gen_tables.py` into `FS` (`melodee_tables.h`); every rate-dependent number in the firmware is derived from it. The FM-1 is 44.1 kHz; 48000 is for other hardware (a Daisy Seed runs its codec at 48 or 96 kHz). `tests/fs_test.py` checks every engine plays in tune at 48 kHz |
 | `MELODEE_ECHO_SYNC` | 1 | FX type SYNC ECHO (fx.c FX_SYNC: ECHO on note values at the tempo playing; appended after DRIVE, so firmware without it plays it as DRIVE) |
 | `MELODEE_ECHO_RING` | 4096 (plugin: 32768) | SYNC ECHO's ring at FS/4, a power of two: 4096 holds 371 ms (longer note values halve until they fit), 32768 about 3 s (the host arena grows by a ring per FX slot) |
+| `TESS_BIG_SCREEN` | `TESSERA_MIDI_ONLY` | BIG SCREEN (`firmware/src/screen_mirror.c`, pfkellogg's, MIT): while his FM-1 Big Screen app asks (a hello about once a second over USB SysEx), the screen and the project's name go out to it, the rows only while no note waits. Tessera MIDI only (about 1.1 KB of flash, a 6 KB buffer in the pool): the Synth has no flash for it |
 | `TESS_PC_IN` | 0 (plugin: 1) | Program Change in (a DAW's, any channel; `form_chain.c tessera_pc_in`): 0..2 cue the CHAIN's section A..C for the next phrase line, 8..15 every track's pattern bank 1..8 as PATTERNS queues it. `0` (the FM-1) ignores Program Change as before |
 | `TESS_LFO_SLOPE` | 0 (plugin, Daisy: 1) | The track LFO as a function generator: WAVE values SLOPE, EXP and LOG (a rise and a fall; PHS shown as SKEW), TRIG value ONCE (one cycle, then held: an envelope), cord sources 38 LFO 90 and 39 LFO X2, destination 134 LFO RST. No new parameter ID or save part. `0` (the FM-1): a project's SLOPE waves load as TRI and ONCE as NOTE (project.c, about 20 B), unknown cord codes are dropped |
+| `TESS_SIDE` | 0 (plugin, Daisy: 1) | The MODS source 46 SIDE: an envelope follower on an audio input (`tess_core_side`; the plugin's Sidechain input port, the Daisy's line in), 0..1, quick up, ~150 ms down. No new parameter ID or save part; the FM-1 and older firmware drop a SIDE cord (SAVE FOR FM-1 keeps it in XTRK) |
 | `TESS_MPE` | 0 (plugin: 1) | Per-note expression: each note from MIDI keeps its channel and key, its own pitch bend (its channel's, a CLAP note's TUNING; MPE's MCM, not FM6), and its own pressure and slide (an MPE member channel's pressure and CC74, Poly AT, a CLAP note's PRESSURE and BRIGHTNESS: `tess_core_note_expr`). The mods' AT becomes each note's own on a voice destination, and cord source 35 SLIDE is added. `0` (the FM-1): AT one value a track, no SLIDE, as before |
 | `TESS_GENERATE` | 0 (plugin: 1) | GENERATE (`firmware/src/generate.c`): a whole piece in one press from a style and a seed (LEMONADE SANDWICH's fifteen rolls), on the core API (`tess_core_generate`). One .tsp record of RAM (the project before the press, 34 KB); `0` (the FM-1, Tessera MIDI) leaves the file empty |
 
@@ -216,6 +218,20 @@ packages checked as the site checks them, and a GitHub release with both package
 Actions tab with a version, it builds and checks without publishing. A tag's packages also get a GitHub build
 provenance attestation, verified before the release is published; anyone can check a download with
 `gh attestation verify tessera-X.Y.fwsc --repo Rastapopolix/tessera`.
+
+**Tessera MIDI** has version numbers of its own: a tag `midi-vX.Y[.Z]` runs the same workflow with
+`TESSERA_MIDI_ONLY=1` and makes a release "Tessera MIDI X.Y" with `tessera-midi-X.Y.fwsc`, `tessera-midi-X.Y-1core.fwsc`
+and the notes in `docs/RELEASE_MIDI_X.Y.md` (by hand: the version `midi-X.Y`). GitHub's *Latest* stays on Tessera Synth.
+Its identity is `FM-1_8` and its own X and Y (1.0 is `FM-1_810`). On the site, from the release's packages:
+
+```
+python3 web/publish_midi.py docs --dual tessera-midi-1.0.fwsc --single tessera-midi-1.0-1core.fwsc --pages \
+    --version 1.0 --commit SHA --built-at 2026-12-16T08:00:00Z --notes docs/RELEASE_MIDI_1.0.md
+```
+
+`--pages` also makes the project page, Tessera MIDI's manual and the editor again; Tessera Synth's and Cosmati's pages and
+packages stay. The workflow does this itself after a `midi-v` tag and opens the pull request from `site-midi-X.Y`. A later test
+build (`beta/X.Y-tmN`) takes the release's place on the installer until the next release.
 
 The site is GitHub Pages from `main`'s `docs/`: publish a release there with the `make_site.py` line above into
 `docs/` (the test pages go into `docs/test/VERSION/` the same way), in a pull request.

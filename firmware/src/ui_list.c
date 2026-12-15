@@ -9,7 +9,7 @@
  * them: CS_CAPTURE); a page's picture under its rows (SCL: the octave, the scale lit; CHORD, LFO 2: their graphs).
  * Included by ui_draw.c */
 typedef struct { const char *page; uint8_t slot; } lrow_t;
-enum { LP_NONE, LP_SCALE, LP_GRAPH };
+enum { LP_NONE, LP_SCALE, LP_GRAPH, LP_VOICE };
 typedef struct { const char *title; uint8_t pic, n; lrow_t row[16]; } list_t;
 static const list_t LISTS[] = {
     {"SCL", LP_SCALE, 10, {{"SCL", 0}, {"KEY", 0}, {"SCALES", 1}, {"SCL", 2}, {"KEY", 3}, {"MPC", 0}, {"SCL", 3},
@@ -17,7 +17,7 @@ static const list_t LISTS[] = {
                                                         /* (KEY: KEY LINK, QNT LINK after QNT, the CHAIN's KEY B / C;
                                                          * MPC: QNT MPC's pad degree) */
 #if TESSERA_MIDI_ONLY
-    {"VOICE", LP_NONE, 4, {{"VOICE", 0}, {"VOICE", 3}, {"VOICE 2", 0}, {"VOICE 2", 3}}},   /* (Tessera MIDI: how a part
+    {"VOICE", LP_VOICE, 4, {{"VOICE", 0}, {"VOICE", 3}, {"VOICE 2", 0}, {"VOICE 2", 3}}},   /* (Tessera MIDI: how a part
                                                          * plays on the gear: VOICE, PRIO, ALLOC, MUTE; no sound) */
 #else
     {"VOICE", LP_NONE, 10, {{"PRESETS", 1}, {"VOICE", 0}, {"VOICE", 1}, {"VOICE", 2}, {"VOICE", 3}, {"VOICE 2", 0},
@@ -255,26 +255,6 @@ static void list_enter(void)
 }
 
 /* the octave under SCL's rows: the scale's notes lit in the track's colour, the root in text */
-static void list_scale_pic(int32_t y, int32_t h)
-{
-    static const uint8_t WHITE[7] = {0, 2, 4, 5, 7, 9, 11}, BLACK[5][2] = {{1, 0}, {3, 1}, {6, 3}, {8, 4}, {10, 5}};
-    uint32_t mask = scale_mask(TSEL), root = (uint32_t)TSEL->p[P_ROOT] % 12u, i;
-    cv_begin(240, (uint32_t)h, T_BG);
-    cv_rrect(PV_PANEL_X, 0, PV_PANEL_W, h, 6, T_PANEL, T_BG);
-    for (i = 0; i < 7u; i++) {
-        uint32_t n = WHITE[i], on = (mask >> ((n + 12u - root) % 12u)) & 1u;
-        uint16_t c = n == root ? T_TEXT : on ? T_THEME : T_SURF;
-        cv_rrect(20 + 29 * (int32_t)i, 8, 27, h - 16, 4, c, T_PANEL);
-    }
-    for (i = 0; i < 5u; i++) {
-        uint32_t n = BLACK[i][0], on = (mask >> ((n + 12u - root) % 12u)) & 1u;
-        uint16_t c = n == root ? T_TEXT : on ? ux_mix(T_BG, T_THEME, 75) : T_BG;
-        int32_t x = 20 + 29 * BLACK[i][1] + 19;
-        cv_rrect(x, 8, 16, (h - 16) * 58 / 100, 3, T_LINE, T_PANEL);
-        cv_rrect(x + 1, 9, 14, (h - 16) * 58 / 100 - 2, 2, c, T_LINE);
-    }
-    cv_blit(0, (uint32_t)y);
-}
 
 static const list_t *list_drawn;                        /* (list_text) */
 static int list_text(uint32_t r, char *lb, char *v, uint16_t *vc);   /* (below) */
@@ -282,47 +262,7 @@ static int list_text(uint32_t r, char *lb, char *v, uint16_t *vc);   /* (below) 
  * + vis shown, where they are as a bar at the right */
 static void list_rows(uint32_t n, uint32_t row, uint32_t first, uint32_t vis)
 {
-    uint32_t r;
-    int32_t top;
-    char lb[16], v[16];
-    uint16_t vc;
-#if MELODEE_LOOK
     mo_list_rows(n, row, first, vis);
-    return;
-#endif
-    for (top = 0; top < (int32_t)vis * LIST_ROW; ) {   /* in slices between rows */
-        int32_t sh = (int32_t)vis * LIST_ROW - top <= 110 ? (int32_t)vis * LIST_ROW - top : 110;
-        cv_begin(240, (uint32_t)sh, T_BG);
-        cv_oy = -top;
-        for (r = first; r < n && r < first + vis; r++) {
-            int32_t y = (int32_t)(r - first) * LIST_ROW;
-            int on = r == row, more;
-            uint16_t bg = on ? T_LIFT : T_BG;
-            if (y + LIST_ROW <= top || y >= top + sh)
-                continue;
-            more = list_text(r, lb, v, &vc);
-            if (on) {
-                cv_rect(0, y, 240, 20, T_LIFT);
-                cv_rect(0, y, 3, 20, T_THEME);
-            }
-            cv_text_on(12, y + 3, &AF_S, lb, on ? T_TEXT : T_SEC, bg);
-            {
-                int32_t w = text_w(&AF_S, v), x = 228 - (w < 104 ? w : 104);
-                cv_free_text(x, y + 3, &AF_S, v, vc == T_DIM ? T_DIM : on ? T_THEME : T_MID, bg, 104);
-            }
-            if (more)
-                cv_text_on(230, y + 2, &AF_S, ">", on ? T_THEME : T_DIM, bg);
-        }
-        if (n > vis) {
-            int32_t th = (int32_t)vis * LIST_ROW * (int32_t)vis / (int32_t)n;
-            int32_t ty = (int32_t)((vis * LIST_ROW - (uint32_t)th) * first / (n - vis));
-            cv_rect(237, 0, 2, (int32_t)vis * LIST_ROW, T_LINE);
-            cv_rect(237, ty, 2, th, T_THEME);
-        }
-        cv_oy = 0;
-        cv_blit(0, (uint32_t)(LIST_Y0 + top));
-        top += sh;
-    }
 }
 static int list_text(uint32_t r, char *lb, char *v, uint16_t *vc)
 {
@@ -333,7 +273,11 @@ static void list_draw(void)
 {
     const list_t *l = list_on();
     uint32_t r, sig, vis;
+#if TESSERA_MIDI_ONLY
+    int32_t pic_y = l->pic == LP_SCALE ? 142 : l->pic == LP_GRAPH ? 96 : l->pic == LP_VOICE ? 112 : PV_SOUND_Y;
+#else
     int32_t pic_y = l->pic == LP_SCALE ? 142 : l->pic == LP_GRAPH ? 96 : PV_SOUND_Y;
+#endif
     char lb[16], v[16];
     uint16_t vc;
     if (ui.force) {
@@ -359,29 +303,25 @@ static void list_draw(void)
         lst.sig = sig;
         list_drawn = l;
         list_rows(list_n(l), lst.row, lst.first, vis);
-#if MELODEE_LOOK
         mo_foot_line();                                 /* (the line over the page tabs) */
-#endif
     }
     if (l->pic == LP_SCALE) {
         static uint32_t ps;
         uint32_t s2 = scale_mask(TSEL) * 13u + (uint32_t)TSEL->p[P_ROOT] + ux.gen * 977u + ux.pal * 31u + song.sel * 7u;
         if (ui.force || s2 != ps) {
             ps = s2;
-#if MELODEE_LOOK
             mo_scale_pic(pic_y, PV_SOUND_Y - 2 - pic_y);   /* (over the tabs' line) */
-#else
-            list_scale_pic(pic_y, PV_SOUND_Y - pic_y);
-#endif
         }
     }
-#if !MELODEE_LOOK                                       /* (no list has one yet; Mono would draw its own) */
-    else if (l->pic == LP_GRAPH) {                      /* (the page's graph, as the panel draws it) */
-        graph_y = pic_y;
-        graph_h = PV_SOUND_Y - pic_y;
-        draw_graph();
-        graph_y = Y_GRAPH;
-        graph_h = H_GRAPH;
+#if TESSERA_MIDI_ONLY
+    else if (l->pic == LP_VOICE) {                      /* (Tessera MIDI's VOICE: the notes in and out, the row's) */
+        static uint32_t pv;
+        uint32_t s2 = lst.row * 7u + (uint32_t)TSEL->p[P_VOICE] * 31u + (uint32_t)TSEL->p[P_PRIO] * 131u +
+                      (uint32_t)TSEL->p[P_ALLOC] * 523u + (uint32_t)TSEL->p[P_MUTE] * 1031u + ux.gen * 977u + ux.pal * 61u + song.sel * 7919u;
+        if (ui.force || s2 != pv) {
+            pv = s2;
+            mo_voice_pic(pic_y, PV_SOUND_Y - 2 - pic_y, lst.row);
+        }
     }
 #endif
 }

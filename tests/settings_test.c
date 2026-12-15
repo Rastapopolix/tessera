@@ -21,10 +21,11 @@ static void lcd_sync(void) {}
 static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c) { (void)x; (void)y; (void)w; (void)h; (void)c; }
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p)
 { (void)x; (void)y; (void)w; (void)h; (void)p; }
+static int str_eq(const char *a, const char *b) { return !strcmp(a, b); }
 #include "../firmware/src/gfx.c"
 #include "../firmware/src/panel.c"
 static void settings_save(void) {}
-static uint8_t settings_boot, settings_drumch = 0;   /* (params.c) */
+static uint8_t settings_boot, settings_boot_last, settings_drumch = 0;   /* (params.c) */
 enum { MIDI_OUT_KEYS, MIDI_OUT_ALL, MIDI_OUT_OFF, MIDI_OUT_N };
 static uint8_t settings_midi_out, settings_clock_out;     /* (midi_out.c) */
 static uint8_t settings_cc_off;                           /* (midi_cc.c) */
@@ -66,7 +67,9 @@ int main(void)
         for (uint32_t i = 0; i < 72u; i++) assert(palette_from_stored(i) == UI_DEFAULT_INDEX && !palette_stored_ok(i));
         assert(palette_stored_ok(palette_to_stored(3)));
         assert(palette_stored_ok(UI_PAL_TAG + 1u) && palette_from_stored(UI_PAL_TAG + 1u) == UI_DEFAULT_INDEX);  /* DAY */
-        assert(palette_to_stored(UI_DEFAULT_INDEX) == UI_PAL_TAG + 3u);       /* SMALTI keeps its stored id */
+        assert(palette_to_stored(UI_DEFAULT_INDEX) == UI_PAL_TAG + 6u);       /* YELLOW keeps its stored id */
+        assert(palette_stored_ok(UI_PAL_TAG + 3u) && palette_from_stored(UI_PAL_TAG + 3u) == UI_DEFAULT_INDEX);  /* (the
+                                                                     * retired detailed look's SMALTI: the default) */
         q.palette = palette_to_stored(2);
         assert(settings_import(&q, sizeof q) == 1 && settings.palette == 2u);
         p = original; assert(settings_import(&p, sizeof p) == 1); settings_init();
@@ -183,7 +186,6 @@ int main(void)
         assert(p.bold == 0u && settings_import(&p, sizeof p) == 1 && settings_hold == HOLD_DEF);
         assert(!hold_stored_ok(2u) && !hold_stored_ok(HOLD_TAG + 4u) && hold_stored_ok(HOLD_TAG | 2u));
     }
-#if MELODEE_LOOK
     {   /* GROUND (#557): LIGHT tagged in row 8 byte 29, the palette id as it was (older firmware keeps the ink on black);
          * any other byte DARK; LIGHT takes each palette's light inks on paper, DARK the palette exactly */
         uint32_t i, j;
@@ -219,7 +221,6 @@ int main(void)
             for (j = 0; j < 4u; j++) assert(T_TRK(j) == UI_PALETTES[i].trk[j]);
         }
     }
-#endif
     assert(settings_import(&p, 3) == 0 && settings_import(&p, -1) == 0);
     assert(settings_import(&p, sizeof p - 1) == 0);
     puts("Settings: PER5 only, palette ids, calibration, HOLD, AUTOSAVE, GROUND, ext and independent feature preservation passed.");

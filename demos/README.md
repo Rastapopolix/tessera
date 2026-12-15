@@ -208,7 +208,7 @@ LIGHT and the LANDSCAPE in MOSAIC with the moon crossing. Each clip is levelled 
 with the sound at every card and cut. The intro's line under TESSERA is the tagline on two lines, with the version.
 
 ```
-cc -O2 -w -DMELODEE_LOOK=1 -DMELODEE_SID=0 -DMELODEE_SID_KIT=0 -DMELODEE_PLAITS=0 -DMELODEE_ACCESS=1 -Ibuild/gen \
+cc -O2 -w -DMELODEE_SID=0 -DMELODEE_SID_KIT=0 -DMELODEE_PLAITS=0 -DMELODEE_ACCESS=1 -Ibuild/gen \
    -Ifirmware/src -Itests -DMELODEE_PHYS=0 -DTRK_START_TESS=1 -o build/dp tests/demo_projects.c -lm
 build/dp tour35 build/t35                        # every clip's WAV and frames
 python3 tools/tour_video.py demo35 build/t35 INTRO build/tessera-3.5-demo.mp4
@@ -221,7 +221,7 @@ the FM-1 draws it), chapter cards and captions. The same clips make the narrated
 (`tools/tour_video.py build/tour OUTDIR`).
 
 ```
-cc -O2 -w -DMELODEE_LOOK=1 -Ibuild/gen -Ifirmware/src -Itests -DMELODEE_PHYS=0 -DTRK_START_TESS=1 \
+cc -O2 -w -Ibuild/gen -Ifirmware/src -Itests -DMELODEE_PHYS=0 -DTRK_START_TESS=1 \
    -o build/dp tests/demo_projects.c -lm
 build/dp tour build/tour                         # every clip's WAV and frames (TOUR_ONLY=prefix: some)
 python3 tools/tour_video.py demo build/tour INTRO build/tessera-3.3-demo.mp4   # Pillow, imageio-ffmpeg, fontTools
@@ -235,7 +235,7 @@ knobs turned through the real UI (`ui_input`, as a hand turns them), then what i
 LOW HARBOUR again under the end card, fading out.
 
 ```
-cc -O2 -w -DMELODEE_LOOK=1 -Ibuild/gen -Ifirmware/src -Itests -DMELODEE_PHYS=0 -DTRK_START_TESS=1 \
+cc -O2 -w -Ibuild/gen -Ifirmware/src -Itests -DMELODEE_PHYS=0 -DTRK_START_TESS=1 \
    -o build/dp tests/demo_projects.c -lm                     # (after ./build.sh or tools/build.py's generate(): build/gen)
 build/dp video build/video                      # each clip's WAV, frames and captions (about 1.8 GB of frames)
 python3 tools/demo_video.py build/video build/tessera-3.0-demo.mp4   # needs Pillow and imageio-ffmpeg (or ffmpeg)

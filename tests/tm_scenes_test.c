@@ -111,11 +111,46 @@ int main(void)
     /* XFADE as a mod source, and on a HOME knob */
     set(TX_SC_X, 127);
     CHECK(cord_src(CS_XFADE, 0) == 32767 && !strcmp(cord_src_name(CS_XFADE), "XFADE"), "XFADE: a mod source, 0..1");
+    /* SECTION, PHRASE, PIECE: where the piece is, the project's sources (cord.c cord_where), in MODS' list after XFADE */
+    {
+        uint8_t tr;
+        cord_t c = {0};
+        song.playing = 0;
+        CHECK(!cord_src(CS_SECTION, 0) && !cord_src(CS_PHRASE, 0) && !cord_src(CS_PIECE, 0), "SECTION, PHRASE, PIECE: 0 stopped");
+        song.playing = 1;
+        tessera.fc_form = 2; fchain.ok = 1;             /* (ABAC) */
+        fchain.now.pos = 1;
+        CHECK(cord_src(CS_SECTION, 0) == 16383, "  SECTION: B halfway (%d)", (int)cord_src(CS_SECTION, 0));
+        fchain.now.pos = 3;
+        CHECK(cord_src(CS_SECTION, 0) == 32767, "  C: 1 (%d)", (int)cord_src(CS_SECTION, 0));
+        bar_n = fc_bars() + fc_bars() / 2u; beat_n = 0; beat_pos = 0;
+        CHECK(cord_src(CS_PHRASE, 0) >= 16300 && cord_src(CS_PHRASE, 0) <= 16400, "  PHRASE: halfway through the second (%d)",
+              (int)cord_src(CS_PHRASE, 0));
+        CHECK(!cord_src(CS_PIECE, 0), "  PIECE: 0 with LENGTH FREE");
+        CHECK(!strcmp(cord_src_name(CS_SECTION), "SECTION") && !strcmp(cord_src_name(CS_PIECE), "PIECE") && CS_PROJECT(CS_PHRASE),
+              "  named, the project's");
+        c.src = CS_PIECE;
+        CHECK(cu_src_at(cu_src_of(&c), &tr) == CS_PIECE && cu_src_of(&c) == CU_NSRC - 1u - 2u * TESS_KICK_SRC - TESS_STAGES - TESS_BREATH, "  MODS' list: PIECE its last (before KICK, BUILD, STAGES)");
+        song.playing = 0; tessera.fc_form = 0; fchain.ok = 0; bar_n = 0;
+    }
     trk[0].p[P_HK4] = TMK_XFADE;
     {
         char w[8];
         tmk_words(w, TMK_XFADE);
         CHECK(!strcmp(w, "XFADE") && tmk_what(&trk[0], 3) == TMK_XFADE, "HOME KNOB 4: XFADE");
+    }
+    {                                                   /* the picture's words: XFADE turned says the scenes too */
+        char w[48];
+        ui.home = 0; go_title("SCENES");
+        tessera.sc_a = 1; tessera.sc_b = 4u ^ 1u; tessera.sc_x = 40;
+        sp.turned = 3;
+        CHECK(sp_knob(2, w, sizeof w) && !strcmp(w, "XFADE 40, A 2, B 5"), "SCENES: XFADE turned says \"%s\"", w);
+        sp.turned = 0;
+        CHECK(sp_knob(2, w, sizeof w) && !strcmp(w, "XFADE 40"), "  the page read: XFADE alone (\"%s\")", w);
+        tessera.lf[LF_SCF] = SCF_ARC; song.playing = 1;
+        CHECK(scf_target() < 0, "  FOLLOW ARC: no mark (the thumb moves itself)");
+        tessera.lf[LF_SCF] = 0; song.playing = 0;
+        frame();                                        /* (drawn: the picture) */
     }
     printf(fails ? "tm scenes test: %d FAILED\n" : "tm scenes test: ok\n", fails);
     return fails != 0;

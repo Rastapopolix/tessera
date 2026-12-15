@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ENGINE_FLAGS = ("MELODEE_FM6", "MELODEE_PHYS", "MELODEE_TRIO", "MELODEE_ACCESS", "MELODEE_LOOK")
+ENGINE_FLAGS = ("MELODEE_FM6", "MELODEE_PHYS", "MELODEE_TRIO", "MELODEE_ACCESS")
 
 
 def main():

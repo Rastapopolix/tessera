@@ -239,8 +239,18 @@ static int32_t entry_gain[NPART]={32768,32768,32768,32768,32768,32768,32768,3276
 static int32_t entry_gain[NPART]={32768,32768,32768,32768};   /* Tessera: Entries' level of each track (entries.c) */
 #endif
 /* the gain MUTE, SOLO and Entries set (SOLO: heard whatever Entries says); inline: .dsp_text calls it from RAM */
+#if TESS_KIT_FROM
+static inline __attribute__((always_inline)) int32_t mix_to(const track_t *t,uint32_t ti)
+{
+    uint32_t lend=kit_lend(ti);                        /* (KIT FROM: a kit lent to other tracks plays their hits too; its
+                                                        * own MUTE, SOLO and ENTRIES stop its own as they start) */
+    if(lend)return !track_solo||((track_solo>>ti)&1u)||(track_solo&lend)?32768:0;
+    return t->p[P_MUTE]?0:!track_solo?entry_gain[ti]:((track_solo>>ti)&1u)?32768:0;
+}
+#else
 static inline __attribute__((always_inline)) int32_t mix_to(const track_t *t,uint32_t ti)
 { return t->p[P_MUTE]?0:!track_solo?entry_gain[ti]:((track_solo>>ti)&1u)?32768:0; }
+#endif
 /* A part no one can hear (LEVEL 0 as the cords leave it, or faded out by MUTE, SOLO or Entries) for MIX_QUIET blocks
  * (~46 ms: not a cord's or a fade's passing zero) renders nothing and its insert effects rest: on a busy project the
  * time goes to the parts that sound (#586). Its sequencer, LFO and FOLLOW leads go on; a part whose ENV a cord reads
@@ -305,6 +315,10 @@ static __attribute__((noinline)) void mix_prepare_batch(uint32_t n)
     audio_batch_flush();audio_batch_active=0;batch_ready=1;
 }
 #endif
+#if TESS_INPUT
+static void cord_in_block(uint32_t n);                  /* cord.c: FX > INPUT */
+static int cord_in_add(const track_t *t,int32_t *b,int32_t *spread,uint32_t n,int rendered);
+#endif
 static __attribute__((noinline)) void mix_part(track_t *t,uint32_t n)
 {
     uint32_t extra=0;
@@ -341,6 +355,9 @@ static __attribute__((noinline)) void mix_part(track_t *t,uint32_t n)
     if(extra){memcpy(fx_bus_sum_l,mix_l,n*sizeof *mix_l);memcpy(fx_bus_sum_r,mix_r,n*sizeof *mix_r);}
 #if defined(MELODEE_FX_PROFILE) && MELODEE_FX_PROFILE && defined(FM1_IRQ_TARGET)
     if(fx_profile_control>>30u && fx_profile_track((uint32_t)(t-trk))){for(uint32_t i=0;i<n;i++)part_buf[i]=((i&8u)?-8000:8000)+(int32_t)i*97;rendered=1;unheard=0;spread_on=0;}
+#endif
+#if TESS_INPUT
+    if(!unheard && cord_in_add(t,part_buf,spread_on?spread_buf:0,n,rendered) && !rendered)rendered=1;   /* (FX > INPUT) */
 #endif
     AP_START(mix_start);
     if(!unheard && (rendered || fx_active(t))){
@@ -397,7 +414,8 @@ static __attribute__((noinline,section(".dsp_text"))) void master_samples(int32_
     fx_bus_mix=gain;
 }
 #if TESSERA_MIDI_ONLY
-static void mfx_tick(uint32_t n), tm_mod_tick(uint32_t n), mo_block_end(void);   /* midi_out.c */
+static void mfx_tick(uint32_t n), tm_mod_tick(uint32_t n), mo_block_end(void), ac_render(int32_t *out, uint32_t n);
+                                                        /* midi_out.c */
 #elif TESS_MIDI_FX
 static void mfx_tick(uint32_t n);                       /* midi_out.c */
 #endif
@@ -410,6 +428,7 @@ static __attribute__((noinline)) void mix_block(int32_t *out,uint32_t n)
     tm_mod_tick(n);                                     /* (ENV and LFO, and their CCs: midi_out.c) */
     cord_tick();
     mo_block_end();                                     /* (the block's MIDI in its send order: midi_out.c) */
+    ac_render(out,n);                                   /* (AUDIO CLK: the clock's pulses on the headphone jack) */
     return;
 #endif
 #if defined(MELODEE_FX_PROFILE) && MELODEE_FX_PROFILE && defined(FM1_IRQ_TARGET)
@@ -430,6 +449,9 @@ static __attribute__((noinline)) void mix_block(int32_t *out,uint32_t n)
     mfx_tick(n);                                        /* (an EXT track's MIDI FX: midi_out.c) */
 #endif
     cord_tick();                                        /* (Tessera: DRIFT's clock, cord.c) */
+#if TESS_INPUT
+    cord_in_block(n);                                   /* (FX > INPUT: the input's block, cord.c) */
+#endif
     fx_bus_select();fx_send_on=(uint8_t)fx_bus_active();if(fx_send_on){memset(fx_send_l,0,n*sizeof *fx_send_l);memset(fx_send_r,0,n*sizeof *fx_send_r);
         if(fx_bus_separate){memset(fx_send_extra_l,0,sizeof fx_send_extra_l);memset(fx_send_extra_r,0,sizeof fx_send_extra_r);}}
 #if MELODEE_BATCH_AUDIO && !MELODEE_LEGACY_EXTRAS

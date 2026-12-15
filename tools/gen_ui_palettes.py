@@ -45,7 +45,7 @@ PALETTES = [
     ("VITRO",    (8, 25, 30),     (17, 41, 47),    (232, 244, 242), (255, 255, 255),     # glass
      ((62, 210, 222), (250, 232, 100), (236, 120, 236), (170, 222, 92))),
 ]
-# The Mono look (MELODEE_LOOK 1): one ink on black, the Settings' COLOR its ink (Theo 2026-10-28: yellow as the yellow
+# The Mono look: one ink on black, the Settings' COLOR its ink (Theo 2026-10-28: yellow as the yellow
 # OLED of early norns units by default; white, green, blue, red; 2026-10-29: orange, pink and hot pink, the FM-1's
 # shells, and lilac, the lavender shell's). Its track colours are the ink (one ink: no track colours, so
 # Melodee's are not near any); its own slots, so a detailed build's stored id reads as Mono's default and back
@@ -300,8 +300,8 @@ def main():
                   ", ".join(str(LINE_PCT.get(p[0], PCT["LINE"])) for p in pals) + ",",
                   "#ifdef UI_TEST_PALETTE", f"    {LINE_PCT.get(TEST_GRAY[0], PCT['LINE'])},", "#endif", "};"]
             return t
-        out = out[:-1] + ["#if MELODEE_LOOK                /* the Mono look: COLOR is its ink on black */",
-                          "static const ui_pal_t UI_PALETTES[] = {"] + table(MONO_PALETTES, MONO_SLOTS, MONO_DEFAULT, mono_names)
+        out = out[:-1] + ["static const ui_pal_t UI_PALETTES[] = {      /* the Mono look: COLOR is its ink on black */"] + \
+            table(MONO_PALETTES, MONO_SLOTS, MONO_DEFAULT, mono_names)
         _li = [x[0] for x in LIGHT_INKS]
         assert len(_li) <= 8
         out += ["/* GROUND LIGHT (src/gfx.c palette_set): paper, and each palette's light inks (UI_LIGHT_INKS' index for",
@@ -318,7 +318,6 @@ def main():
                 ", ".join(str(mono_names.index(LIGHT_AS.get(n, n))) for n in mono_names) + "};",
                 f"#define UI_LIGHT_RENAME_I {mono_names.index(LIGHT_RENAME[0])}u      /* {LIGHT_RENAME[0]} */",
                 f'#define UI_LIGHT_RENAME "{LIGHT_RENAME[1]}"']
-        out += ["#else", "static const ui_pal_t UI_PALETTES[] = {"] + table(PALETTES, SLOTS, DEFAULT, names) + ["#endif"]
         out += [f"#define UI_PAL_TAG {PAL_TAG}u          /* stored id = UI_PAL_TAG + UI_PAL_SLOTS[index] */"]
         out += [f"#define UI_{k}_PCT {v}" for k, v in PCT.items()] + [f"#define UI_RAISE_PCT {RAISE_PCT}   /* SURF -> TEXT */"]
         out += [f"#define UI_REC_DARK 0x{to565(REC_DARK):04x}u", f"#define UI_REC_LIGHT 0x{to565(REC_LIGHT):04x}u",

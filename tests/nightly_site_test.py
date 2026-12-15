@@ -12,6 +12,7 @@ from make_site import main
 from publish_nightly import publish
 from publish_synth import publish as publish_synth
 from publish_beta import publish as publish_beta
+from publish_midi import publish as publish_midi
 
 
 def package(path, product, variant):
@@ -184,6 +185,75 @@ class NightlySite(unittest.TestCase):
             self.assertFalse(any(site.glob("firmware/tessera-3.4-beta*.fwsc")))
             self.assertFalse((site / "webapp/editor-beta").exists())
 
+
+    def test_midi_editor(self):
+        """Tessera MIDI's test build comes with its own editor (device templates ..) at webapp/editor-midi, linked from
+        its choice; the release's editor is left alone; --off takes both away"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dual = package(root / "release.fwsc", "FM-1_83773022", 1)
+            single = package(root / "single.fwsc", "FM-1_83773022", 2)
+            tm = package(root / "tm.fwsc", "FM-1_833", 3)
+            tm1 = package(root / "tm-1core.fwsc", "FM-1_833", 4)
+            site = root / "site"
+            main(dual, single, "3.7.7", site)
+            editor, installer = site / "webapp/editor/index.html", site / "webapp/installer/index.html"
+            editor.write_text("existing published editor")
+            publish_midi(site, str(tm), str(tm1), "3.7.7-tm19", "abcdef1" * 5 + "abcde", "2026-12-07T19:00:00Z")
+            self.assertEqual(editor.read_text(), "existing published editor")
+            med = site / "webapp/editor-midi"
+            self.assertIn("devtpl", (med / "index.html").read_text())
+            self.assertTrue((med / "fm1backup.js").exists())
+            self.assertIn('"editor": "../editor-midi/"', installer.read_text())
+            main(dual, single, "3.7.7", site, installer_only=True)   # (a later run that keeps the channel keeps it)
+            self.assertTrue((med / "index.html").exists())
+            self.assertIn('"editor": "../editor-midi/"', installer.read_text())
+            publish_midi(site, off=True)
+            self.assertFalse(med.exists())
+            self.assertNotIn("editor-midi", json.dumps(json.loads((site / "firmware/release.json").read_text())))
+
+    def test_midi_manual_editor(self):
+        """the Tessera MIDI manual's EDITOR leads to Tessera MIDI's editor while the site has it; the Synth pages keep
+        the release's"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dual = package(root / "release.fwsc", "FM-1_83773022", 1)
+            single = package(root / "single.fwsc", "FM-1_83773022", 2)
+            tm = package(root / "tm.fwsc", "FM-1_833", 3)
+            tm1 = package(root / "tm-1core.fwsc", "FM-1_833", 4)
+            site = root / "site"
+            main(dual, single, "3.7.7", site)
+            midi, manual = site / "midi/index.html", site / "manual/index.html"
+            self.assertIn('href="../webapp/editor/">EDITOR', midi.read_text(encoding="utf-8"))
+            publish_midi(site, str(tm), str(tm1), "3.7.7-tm19", "abcdef1" * 5 + "abcde", "2026-12-07T19:00:00Z")
+            main(dual, single, "3.7.7", site)                         # (the next release's site keeps the channel)
+            self.assertIn('href="../webapp/editor-midi/">EDITOR', midi.read_text(encoding="utf-8"))
+            self.assertIn('href="../webapp/editor/">EDITOR', manual.read_text(encoding="utf-8"))
+
+    def test_midi_release(self):
+        """a release of Tessera MIDI (X.Y): its tag and its release notes on the installer, and with --pages the project
+        page names it; Tessera Synth's packages stay"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dual = package(root / "release.fwsc", "FM-1_837", 1)
+            single = package(root / "single.fwsc", "FM-1_837", 2)
+            tm = package(root / "tm.fwsc", "FM-1_810", 3)
+            tm1 = package(root / "tm-1core.fwsc", "FM-1_810", 4)
+            site = root / "site"
+            main(dual, single, "3.7.7", site)
+            before = (site / "firmware/release.json").read_text()
+            notes = root / "notes.md"
+            notes.write_text("**Intro**\n\n### The Map\n* **Draws** [the piece](https://example.com)\n")
+            publish_midi(site, str(tm), str(tm1), "1.0", "abcdef1" * 5 + "abcde", "2026-12-15T19:00:00Z", notes=notes,
+                         pages=True)
+            midi = json.loads((site / "firmware/midi.json").read_text())
+            self.assertEqual((midi["branch"], midi["product"]), ("midi-v1.0", "FM-1_810"))
+            self.assertEqual(midi["notes"], [["The Map", ["Draws the piece"]]])
+            self.assertEqual((site / "firmware/release.json").read_text(), before)
+            home = (site / "index.html").read_text(encoding="utf-8")
+            self.assertNotIn("@MIDI@", home)
+            self.assertIn("FM-1 firmware · 1.", home)
+            self.assertNotIn("BETA</span></a>", (site / "midi/index.html").read_text(encoding="utf-8"))
 
 if __name__ == "__main__":
     unittest.main()

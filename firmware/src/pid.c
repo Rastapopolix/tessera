@@ -7,19 +7,39 @@
 #include "pid.h"
 
 static const char *const TX_N_MODE[] = {"STEP", "TURING", "EUCLID", "MARKOV", "MORPH", "ATLAS", "BOUNCE", "AWAKE", "POLY", "QUAD", "CONSTL", "SERIES",
-                                        "CHORD", "ANSWER"};
+                                        "CHORD", "ANSWER",
+#if TESS_CELLS
+                                        "CELLS",   /* (Tessera MIDI's: tessera.h TESS_ENG_CELLS) */
+#endif
+#if TESS_GROW
+                                        "GROW",   /* (Tessera MIDI's: tessera.h TESS_ENG_GROW) */
+#endif
+};
 static const char *const TX_N_QDIR[] = {"FWD", "BACK", "PEND", "RAND", "HOLD"};
 static const char *const TX_N_DIV[] = {"OFF", "/1", "/2", "/3", "/4", "/5", "/6", "/7", "/8", "/9", "/10", "/11", "/12",
                                          "/13", "/14", "/15", "/16"};   /* (every n steps: no unit, "st" read as semitones) */
 static const char *const TX_N_EVERY[] = {"OFF", "1", "2", "4", "8", "16"};
-static const char *const TX_N_MDGATE[] = {"PLAYED", "TRIG", "HELD"};   /* (FX > MODULAR's GATE: midi_out.c mo_gate) */
+static const char *const TX_N_SCFOL[] = {"OFF", "ARC", "FORM", "1 BAR", "2 BAR", "4 BAR", "8 BAR"};   /* (SCENES FOLLOW: scene.c) */
+static const char *const TX_N_ETFCC[] = {"OFF", "CC 7", "CC 11", "CUTOFF"};   /* (ENTRIES FADE CC: cord.c cord_mix_tick) */
+#if TESS_CH_RHY   /* (gen.h) */
+static const char *const TX_N_CHRHY[] = {"EVEN", "2-1-1", "1-1-2", "3-1", "PUSH"};   /* (CHORD RHYTHM: halves of BARS;
+                                                     * gen.c gen_chord_slot) */
+#endif
+static const char *const TX_N_MDGATE[] = {"PLAY", "TRIG", "HELD"};   /* (five letters at most: a knob shows five) */   /* (FX > MODULAR's GATE: midi_out.c mo_gate) */
 static const char *const TX_N_FORM[] = {"OFF", "AB", "ABAC", "ABCB", "AABA", "ABCA", "AABC"};
 #if CORE_TRACKS > 4
 static const char *const TX_N_FOLLOW[] = {"OFF", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"};
 #else
 static const char *const TX_N_FOLLOW[] = {"OFF", "T1", "T2", "T3", "T4"};
 #endif
-static const char *const TX_N_SDSRC[] = {"OFF", "T1", "T2", "T3", "T4", "KEYS"};
+static const char *const TX_N_SDSRC[] = {"OFF", "T1", "T2", "T3", "T4",
+#if TESSERA_TRACKS > 4
+                                         "T5", "T6", "T7", "T8",   /* (Tessera MIDI: SOURCE any of the eight; KEYS is
+                                                         * TESS_SD_KEYS, TESSERA_TRACKS + 1. Four names only, the knobs
+                                                         * reached T5..T8 and showed KEYS and past the list) */
+#endif
+                                         "KEYS"};
+_Static_assert(sizeof TX_N_SDSRC / sizeof TX_N_SDSRC[0] == TESS_SD_KEYS + 1u, "SOURCE: a name each, OFF .. KEYS");
 static const char *const TX_N_BRMODE[] = {"COIN", "TOGGLE", "LATCH"};
 static const char *const TX_N_LOGIC[] = {"OFF", "AND", "OR", "XOR", "NOT"};
 static const char *const TX_N_COND[] = {"OFF", "1:2", "2:2", "1:4", "2:4", "3:4", "4:4", "1:8", "8:8", "FIRST", "!FIRST"};
@@ -33,11 +53,20 @@ static const char *const TX_N_QLINK[] = {"OFF", "T1", "T2", "T12", "T3", "T13", 
 static const char *const TX_N_QRANGE[] = {"3 OCT", "1 OCT", "2 OCT", "+-1"};
 static const char *const TX_N_QMOVE[] = {"STOP", "DOWN", "UP", "RAND"};
 static const char *const TX_N_CSFILL[] = {"OFF", "ARP"};
+#if GEN_CS_PLANET
+static const char *const TX_N_CSPLAN[] = {"OFF", "ON"};
+#endif
+#if TESSERA_MIDI_ONLY
+static const char *const TX_N_PCSTEPS[] = {"OFF", "2", "3", "4", "5", "6", "7", "8"};   /* (PC SEQ's STEPS) */
+#endif
 static const char *const TX_N_CHPROG[] = {"POP", "50S", "2-5-1", "CIRCLE", "TWO", "DRONE", "WALK", "USER"};   /* (GEN_CH_*) */
 static const char *const TX_N_CHBARS[] = {"1/2", "1", "2", "4"};
 static const char *const TX_N_CHHIT[] = {"HOLD", "BEAT", "STEP", "OFFBEAT"
 #if TESS_CHOPS
                                          , "DOUBLE", "BUBBLE"   /* (the chops: an 8-track build's) */
+#if TESS_GENRE2
+                                         , "STAB"   /* (genre tools 8: not Tessera MIDI) */
+#endif
 #endif
                                         };   /* (GEN_CH_*) */
 _Static_assert(sizeof TX_N_CHHIT / sizeof TX_N_CHHIT[0] == GEN_CH_HITS, "CHORD HIT: a name a value");
@@ -51,6 +80,10 @@ _Static_assert(sizeof TX_N_GRBANK / sizeof TX_N_GRBANK[0] == GEN_AB_N, "ATLAS BA
 static const char *const TX_N_FLWHERE[] = {"OFF", "BAR 2", "BAR 4", "BAR 8"};
 static const char *const TX_N_FLWHAT[] = {"DOUBLE", "DROP", "ECHO", "OCTAVE"};   /* (FL_*) */
 static const char *const TX_N_FLHEAT[] = {"1", "2", "3"};
+#endif
+#if TESS_KIT_FROM
+static const char *const TX_N_KFROM[] = {"OWN", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"};
+_Static_assert(sizeof TX_N_KFROM / sizeof TX_N_KFROM[0] == TESSERA_TRACKS + 1u, "KIT FROM: a name a track");
 #endif
 #if TESS_GEN_FIT
 static const char *const TX_N_GNLANE[] = {"ALL", "BD", "SD", "CP", "CH", "OH", "TM", "RS", "CB"};   /* (DV_* lanes) */
@@ -66,10 +99,17 @@ static const char *const TX_N_FRHY[] = {"OWN", "SOURCE", "BOTH"
 #if TESS_FR_KICKS
                                         , "KICK"   /* (an 8-track build's: an ATLAS source's kick part) */
 #endif
+#if TESS_GENRE
+                                        , "NOKICK", "AFTER"   /* (the genre tools: off the kicks, the step after one) */
+#endif
                                        };   /* (TESS_FR_*) */
 _Static_assert(sizeof TX_N_FRHY / sizeof TX_N_FRHY[0] == TESS_FR_COUNT, "FOLLOW RHYTHM: a name a value");
 static const char *const TX_N_RATCH[] = {"x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8"};
+#if TESS_OXI
+static const char *const TX_N_SHAPE[] = {"EVEN", "ACCEL", "DECEL", "SWELL", "FADE"};   /* (SUB_EVEN ..) */
+#else
 static const char *const TX_N_SHAPE[] = {"EVEN", "ACCEL", "DECEL"};   /* (SUB_EVEN ..) */
+#endif
 static const char *const TX_N_KEYLINK[] = {"OWN", "LINKED"};
 static const char *const TX_N_MIDICH[] = {"AUTO", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                           "14", "15", "16", "OFF"};   /* (TESS_MIDI_OFF) */
@@ -82,9 +122,14 @@ static const char *const TX_N_SVHOW[] = {"DRIFT", "ADORN", "SERIAL"};   /* (TESS
 static const char *const TX_N_SOUND[] = {"ON", "OFF"};
 static const char *const TX_N_PATGEN[] = {"OFF", "ON"};
 static const char *const TX_N_DMAP[] = {"GM", "ROW"};
-static const char *const TX_N_PHRASE[] = {"4", "8", "16"};   /* (form_chain.c FC_PHRASE_BARS) */
+static const char *const TX_N_PHRASE[] = {"4", "8", "16"
+#if TESS_PHRASE_LONG
+                                          , "32", "64"   /* (an 8-track build's) */
+#endif
+                                         };   /* (form_chain.c FC_PHRASE_BARS) */
 static const char *const TX_N_FCFOLLOW[] = {"FOLLOW", "OWN"};
 static const char *const TX_N_ETSTYLE[] = {"CUT", "FADE"};   /* (entries.c) */
+static const char *const TX_N_MVSTYLE[] = {"DUB", "TECHNO", "HOUSE", "HIP-HOP", "DNB"};   /* (entries.c MV_RULES) */
 static const char *const TX_N_ETROLE[] = {"AUTO", "BASS", "RHYTHM", "HARMONY", "MELODY", "ANCHOR",
 #if TESSERA_TRACKS > 4
                                           "TURNS",   /* (tracks 5..8: turns with the track four below, entries.c) */
@@ -102,10 +147,10 @@ static const char *const TX_N_CBY[] = {"-2 ST", "-1 ST", "+1 ST", "+2 ST", "+3 S
                                        };   /* (TESS_CB_*) */
 _Static_assert(sizeof TX_N_CBY / sizeof TX_N_CBY[0] == TESS_CB_N, "CHORD MOVE BY: a name a move");
 #if TESS_DLANES                                         /* (a drum lane's: SEQ > LANE, LANE+) */
-static const char *const TX_N_DLDIV[] = {"TRACK", "1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/2", "1/1", "2BAR", "4BAR"};
+static const char *const TX_N_DLDIV[] = {"TRK", "1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/2", "1/1", "2BAR", "4BAR"};
 static const char *const TX_N_DLRAT[] = {"STEP", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8"};
 static const char *const TX_N_DLCOND[] = {"OFF", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "1:8",
-                                          "8:8", "FILL", "!FILL", "FIRST", "!FIRST"};   /* (core.h SC_*) */
+                                          "8:8", "FILL", "!FILL", "1ST", "!1ST"};   /* (core.h SC_*; five letters) */
 #endif
 #if TESS_CH_NOTES
 static const char *const TX_N_CHODEG[] = {"ST", "DEG"};
@@ -128,18 +173,22 @@ static const char *const TX_N_RTCH[] = {"OFF", "1", "2", "3", "4", "5", "6", "7"
                                         "14", "15", "16"};
 static const char *const TX_N_CRMODE[] = {"OFF", "PITCH", "GATE", "TRIG", "ENV", "LFO", "MOD", "CLOCK", "RESET"};
 static const char *const TX_N_CRRANGE[] = {"AUTO", "5V BI", "0-10V", "0-5V"};   /* (tessera.h CR_R_*) */
-static const char *const TX_N_CRIN[] = {"OFF", "CV", "GATE", "CLOCK"};          /* (CR_IN_*) */
+static const char *const TX_N_CRIN[] = {"OFF", "CV", "GATE", "CLOCK", "NOTE T1", "NOTE T2", "NOTE T3", "NOTE T4",
+                                         "NOTE T5", "NOTE T6", "NOTE T7", "NOTE T8"};   /* (CR_IN_*) */
+static const char *const TX_N_II[] = {"OFF", "JF", "JF 1", "JF 2", "JF 3", "JF 4", "JF 5", "JF 6", "W/", "W/ 1", "W/ 2",
+                                      "W/ 3", "W/ 4", "JF UNI", "W/ UNI", "JF KIT"};   /* (II_*) */
+static const char *const TX_N_IINOTES[] = {"HELD", "PLUCK"};
 #endif
 #endif
 #if TESS_ARP_X
 static const char *const TX_N_ARFAST[] = {"OFF", "10HZ", "12HZ", "15HZ", "20HZ", "25HZ", "30HZ", "40HZ", "50HZ", "60HZ"};
-static const char *const TX_N_AROCT[] = {"UP", "BOUNCE", "EACH"};   /* (TESS_AO_*) */
+static const char *const TX_N_AROCT[] = {"UP", "UP/DN", "EACH"};   /* (TESS_AO_*; five letters: a knob shows five) */
 static const char *const TX_N_ARRST[] = {"OFF", "CHORD", "BAR"};    /* (TESS_AR_*) */
 static const char *const TX_N_ARSRC[] = {"KEYS", "T1", "T2", "T3", "T4"
 #if TESSERA_TRACKS > 4
                                          , "T5", "T6", "T7", "T8"
 #endif
-                                         };
+                                         , "AUTO"};                         /* (TESS_AR_AUTO) */
 static const char *const TX_N_ARRAT[] = {"x1", "x2", "x3", "x4"};
 static const char *const TX_N_ARACC[] = {"OFF", "ON"};
 static const char *const TX_N_ARGATE[] = {"AUTO", "10%", "25%", "50%", "75%", "100%", "TIE"};
@@ -161,7 +210,11 @@ static const char *const TX_N_PLLEN[] = {"FREE", "1", "2", "3", "4", "5", "6", "
                                          "40", "45", "60", "75", "90", "120", "180", "240"};   /* (planner.c PL_MIN) */
 static const char *const TX_N_PLSHAPE[] = {"ARCH", "RISE", "FALL", "PLATEAU", "VALLEY", "WAVES", "BUILDS", "STEPS",
                                            "FLAT", "USER"};
+#if TESSERA_MIDI_ONLY
+static const char *const TX_N_PLEND[] = {"STOP", "LOOP", "NEW", "FREE", "NEXT"};   /* (NEXT: Tessera MIDI's, planner.c) */
+#else
 static const char *const TX_N_PLEND[] = {"STOP", "LOOP", "NEW", "FREE"};
+#endif
 static const char *const TX_N_TUNE[] = {"OFF", "USR1", "USR2", "USR3", "USR4"};   /* (tune.h: the slots' own names
                                                                                    * where shown, params.c) */
 static const char *const TX_N_ACCMODE[] = {"WRAP", "PING", "CLAMP"};    /* (TESS_ACC_*) */
@@ -239,6 +292,13 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_QD_EVERY4] = PE("EVERY 4", TX_N_QEVERY, 3),
     [TX_CS_LEN] = PD("LEN", F_INT, 1, 16, 16),
     [TX_CS_FILL] = PE("FILL", TX_N_CSFILL, 0),
+#if GEN_CS_PLANET
+    [TX_CS_PLANET] = PE("PLANET", TX_N_CSPLAN, 0),
+#endif
+#if TESSERA_MIDI_ONLY
+    [TX_PC_STEPS] = PE("STEPS", TX_N_PCSTEPS, 0),
+    [TX_PC_EVERY] = PD("EVERY", F_INT, 1, 64, 1),
+#endif
     [TX_CH_PROG] = PE("PROG", TX_N_CHPROG, 0),
     [TX_CH_BARS] = PE("BARS", TX_N_CHBARS, 1),
     [TX_CH_HIT] = PE("HIT", TX_N_CHHIT, 0),
@@ -282,7 +342,7 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_TUNE] = PE("TUNE", TX_N_TUNE, 0),
     [TX_SOUND] = PE("SOUND", TX_N_SOUND, 0),
     [TX_FC_FORM] = PE("FORM", TX_N_FORM, 0),
-    [TX_FC_PHRASE] = {"PHRASE", F_ENUM, 0, 2, 1, TX_N_PHRASE, "bar"},
+    [TX_FC_PHRASE] = {"PHRASE", F_ENUM, 0, TESS_FC_PHRASES - 1, 1, TX_N_PHRASE, "bar"},
     [TX_FC_WANDER] = PD("WANDER", F_PCT, 0, 100, 0),
     [TX_FC_REP1] = {"REP1", F_INT, 1, 8, 1, 0, "x"},
     [TX_FC_REP2] = {"REP2", F_INT, 1, 8, 1, 0, "x"},
@@ -351,6 +411,9 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_FL_WHAT] = PE("WHAT", TX_N_FLWHAT, 0),
     [TX_FL_HEAT] = PE("HEAT", TX_N_FLHEAT, 0),
 #endif
+#if TESS_KIT_FROM
+    [TX_KIT_FROM] = PE("FROM", TX_N_KFROM, 0),
+#endif
 #if TESS_GEN_FIT
     [TX_GN_LANE] = PE("LANE", TX_N_GNLANE, 0),
     [TX_GN_RANGE] = PE("RANGE", TX_N_GNRANGE, 0),
@@ -373,7 +436,7 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_RT_SPLO] = PD("LO", F_RTNOTE, 0, 127, 0),
     [TX_RT_SPHI] = PD("HI", F_RTNOTE, 0, 127, 127),
     [TX_RT_SPCH] = PE("SPLIT", TX_N_RTCH, 0),
-    [TX_RT_VLAT] = PD("VEL AT", F_DLOFF, 0, 127, 0),
+    [TX_RT_VLAT] = PD("VEL AT", F_RTVEL, 0, TESS_RT_GEN, 0),
     [TX_RT_VLCH] = PE("VEL CH", TX_N_RTCH, 0),
     [TX_RT_PROG] = PD("PROG", F_DLOFF, 0, 128, 0),
     [TX_RT_BANKM] = PD("BANK", F_RTBANK, 0, 128, 0),
@@ -381,13 +444,14 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_RT_PROGA] = PD("A", F_DLOFF, 0, 128, 0),
     [TX_RT_PROGB] = PD("B", F_DLOFF, 0, 128, 0),
     [TX_RT_PROGC] = PD("C", F_DLOFF, 0, 128, 0),
-    [TX_MD_ACC] = PD("ACC CC", F_DLOFF, 0, 119, 0),
-    [TX_MD_SLIDE] = PD("SLD CC", F_DLOFF, 0, 119, 0),
+    [TX_MD_ACC] = PD("ACC", F_DLOFF, 0, 119, 0),
+    [TX_MD_SLIDE] = PD("SLIDE", F_DLOFF, 0, 119, 0),
     [TX_MD_FINE] = {"FINE", F_INT, -50, 50, 0, 0, "ct"},
     [TX_MD_GATE] = {"GATE", F_ENUM, 0, 2, 0, TX_N_MDGATE, ""},
 #endif
 #if TESSERA_MIDI_ONLY
     [TX_DL_NOTE] = PD("NOTE", F_DLNOTE, 0, 127, 0),
+    [TX_TPL] = PD("DEVICE", F_TPL, 0, 8, 0),
     [TX_DL_CH] = PE("CH", TX_N_CHBCH, 0),
 #endif
 #if TESS_DLANES
@@ -430,6 +494,25 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
     [TX_SC_B] = PD("B", F_INT, 1, TESS_SC_N, 2),
     [TX_SC_X] = PD("XFADE", F_INT, 0, 127, 0),
 #endif
+#if TESS_FLOURISH                                    /* (an 8-track build's, as TESSERA_TRACKS > 4) */
+    [TX_ET_THROW] = PE("THROW", TX_N_PATGEN, 0),    /* (OFF / ON) */
+    [TX_MV_AMOUNT] = PD("MOVES", F_PCT, 0, 100, 50),
+    [TX_MV_STYLE] = PE("STYLE", TX_N_MVSTYLE, 0),
+#endif
+#if TESS_MIDI_FX && TESS_LFORM
+    [TX_SC_FOLLOW] = PE("FOLLOW", TX_N_SCFOL, 0),
+#endif
+#if TESSERA_MIDI_ONLY
+    [TX_ET_FCC] = PE("FADE CC", TX_N_ETFCC, 0),
+#endif
+#if TESS_CH_RHY   /* (gen.h) */
+    [TX_CH_START] = PD("START", F_INT, 0, 7, 0),
+    [TX_CH_RHY] = PE("RHYTHM", TX_N_CHRHY, 0),
+#endif
+#if TESSERA_MIDI_ONLY
+    [TX_II] = PE("TO", TX_N_II, 0),
+    [TX_II_NOTES] = PE("NOTES", TX_N_IINOTES, 0),
+#endif
 #if TESS_ARP_X
     [TX_AR_NOTE] = PD("NOTE", F_ARNOTE, TESS_AS_REST, 24, 0),
     [TX_AR_RATCH] = PE("RATCH", TX_N_ARRAT, 0),
@@ -439,7 +522,7 @@ static const param_desc_t TX_DESC[TX_COUNT] = {
 };
 #if TESS_ARP_X
 _Static_assert(sizeof TX_N_ARFAST / sizeof TX_N_ARFAST[0] == TESS_AF_N + 1u && sizeof TX_N_ARSRC / sizeof TX_N_ARSRC[0] ==
-               TESSERA_TRACKS + 1u && sizeof TX_N_ARGATE / sizeof TX_N_ARGATE[0] == TESS_AG_TIE + 1u, "the arp's: a name a value");
+               TESS_AR_AUTO + 1u && sizeof TX_N_ARGATE / sizeof TX_N_ARGATE[0] == TESS_AG_TIE + 1u, "the arp's: a name a value");
 #endif
 #if TESS_DLANES
 _Static_assert(sizeof TX_N_DLCOND / sizeof TX_N_DLCOND[0] == SC_COUNT && sizeof TX_N_DLDIV / sizeof TX_N_DLDIV[0] == 11u,
@@ -459,6 +542,15 @@ _Static_assert(sizeof TX_N_DLCOND / sizeof TX_N_DLCOND[0] == SC_COUNT && sizeof 
 #endif
 
 static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks it) */
+#if TESSERA_MIDI_ONLY
+#define MIDI_OUT_AT "MIDI SETUP > MIDI OUT"                 /* (in PIDS for tools/gen_help.py; the help's way to MIDI OUT: Tessera MIDI's is MIDI SETUP's) */
+#define NOTES_OUT_AT "MIDI SETUP > CLOCK's NOTES"           /* (NOTES OUT: the menu's in the Synth) */
+#define MIDI_CH_ALSO "; the selected track's also on FX > CHANNELS, KNOB 4"   /* (TX_MIDI_CH's other place) */
+#else
+#define MIDI_OUT_AT "GLO > MIDI OUT"
+#define NOTES_OUT_AT "the menu's NOTES OUT"
+#define MIDI_CH_ALSO ""
+#endif
     T_(P_LEVEL, "LEVEL", "The track's volume in the mix."),
     T_(P_ATK, "ENV ATTACK", "How long a note takes to reach full level."),
     T_(P_DEC, "ENV DECAY", "How long it then takes to fall to SUSTAIN."),
@@ -675,7 +767,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     G_(G_PPQN, 0, "CLOCK PPQN",
         "MIDI clock pulses per beat, for the clock the FM-1 follows and CLOCK OUT. 24 is the MIDI standard; 48 for a "
         "clock that plays twice as fast; 4, 8 or 12 for gear that sends or expects fewer. MIDI IN, OCT- held: KNOB 4."),
-#if !TESSERA_MIDI_ONLY   /* (Tessera MIDI: after THRU, in id order) */
+#if !TESSERA_MIDI_ONLY && !TESS_OXI   /* (Tessera MIDI, Cosmati, the Daisy: after THRU, KEY TRNS, GROOVE, in id order) */
     G_(G_MIDI, 0, "MIDI INPUT", "Which MIDI input plays the tracks: USB or TRS."),
 #endif
 #if TESSERA_MIDI_ONLY
@@ -683,13 +775,39 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                           "it (its channel, TRANSPOSE, MIDI FX and PORT: playing a synth from a keyboard "
                                           "through the FM-1); RAW, as it came, on its channel or CH's, to every device "
                                           "but the one it came from; OFF, nothing (a computer that sends the notes back). "
-                                          "GLO > THRU."),
+                                          "MIDI SETUP > THRU."),
     G_(G_THRUFROM, PID_F_DEVICE, "THRU FROM", "Which input THRU passes on: ALL, USB (a computer), TRS, or one device on "
-                                              "the USB HOST. GLO > THRU."),
+                                              "the USB HOST. MIDI SETUP > THRU."),
     G_(G_THRUPASS, PID_F_DEVICE, "THRU PASS", "What THRU passes on: NOTES; +CC, notes and controllers (the pedal too); "
-                                              "+BEND, also pitch bend and pressure; ALL, also Program Change. GLO > THRU."),
+                                              "+BEND, also pitch bend and pressure; ALL, also Program Change. MIDI SETUP > THRU."),
     G_(G_THRUCH, PID_F_DEVICE, "THRU CHANNEL", "RAW THRU onto one channel, 1 to 16: a keyboard on any channel plays one "
-                                               "synth. AS IN: each on its own. GLO > THRU."),
+                                               "synth. SAME: each on its own channel. MIDI SETUP > THRU."),
+    G_(G_KTRNIN, PID_F_DEVICE, "KEY TRANSPOSE IN", "A keyboard transposes the playing tracks: its notes on this channel "
+                                                   "play nothing, each one moves every track but the drums by its distance "
+                                                   "from C4, until the next. OFF: none. MIDI SETUP > KEY TRNS."),
+    G_(G_KTRN, PID_F_DEVICE, "KEY TRANSPOSE", "The transpose the last note on KEY TRANSPOSE IN set, in semitones (C4: "
+                                              "none); turn it by hand too. Not saved. MIDI SETUP > KEY TRNS."),
+#elif TESS_OXI
+    G_(G_KTRNIN, 0, "KEY TRANSPOSE IN", "A keyboard transposes the playing tracks: its notes on this channel play "
+                                        "nothing, each one moves every track but the drums by its distance from C4, "
+                                        "until the next. OFF: none. Saved with the project. SETUP > KEY TRNS."),
+    G_(G_KTRN, 0, "KEY TRANSPOSE", "The transpose the last note on KEY TRANSPOSE IN set, in semitones (C4: none); turn "
+                                   "it by hand too. SETUP > KEY TRNS."),
+#endif
+#if TESS_OXI
+#if TESS_GENRE2
+    G_(G_GROOVE, 0, "GROOVE", "A feel over every track's sequenced notes, a 16-step template of small delays and "
+                              "accents from PLAY: LAID (2 and 4 behind), DRAG, SHUF8 (eighths swung), DILLA, SAMBA, "
+                              "SKANK (the offbeat late), HUMAN, ACCNT (accents, velocity only), SHUF16 (16ths swung), "
+                              "2STEP (garage's heavy 16th swing), JUNGLE (a break's ghost notes soft and late). Live keys "
+                              "stay as played. Its AMOUNT (OCT+ held: the sheet) scales the delays and accents. Saved with "
+                              "the project; older firmware plays SHUF16, 2STEP and JUNGLE as OFF. SEQ > TEMPO."),
+#else
+    G_(G_GROOVE, 0, "GROOVE", "A feel over every track's sequenced notes, a 16-step template of small delays and "
+                              "accents from PLAY: LAID (2 and 4 behind), DRAG, SHUF8 (eighths swung), DILLA, SAMBA, "
+                              "SKANK (the offbeat late), HUMAN, ACCNT (accents, velocity only). Live keys stay as played. "
+                              "Saved with the project. SEQ > TEMPO."),
+#endif
     G_(G_MIDI, 0, "MIDI INPUT", "Which MIDI input plays the tracks: USB or TRS."),
 #endif
     G_(G_DRUMCH, PID_F_DEVICE, "DRUM MIDI CHANNEL", "The MIDI channel the first drum track listens to and sends on (MIDI OUT). "
@@ -706,6 +824,15 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     G_(G_CLRSEQ, PID_F_ACTION, "CLEAR SEQUENCE",
         "Empties the selected track's pattern (it asks first)."),
     G_(G_INITSND, PID_F_ACTION, "INIT SOUND", "Resets the selected track's sound to its engine's starting point."),
+#if TESSERA_MIDI_ONLY
+    G_(G_KRUN, 0, "KEY RUN", "HELD: the tracks KEY TRANSPOSE moves play only while a key is held on its IN channel, "
+                             "and keep their place in time while silent; the drums play on. Letting go of the last key "
+                             "ends their notes. FREE: they always play. Saved with the project. MIDI SETUP > KEY TRNS."),
+#elif TESS_OXI
+    G_(G_KRUN, 0, "KEY RUN", "HELD: the tracks KEY TRANSPOSE moves play only while a key is held on its IN channel, "
+                             "and keep their place in time while silent; the drums play on. Letting go of the last key "
+                             "ends their notes. FREE: they always play. Saved with the project. SETUP > KEY TRNS."),
+#endif
     G_(G_MFXTYPE, 0, "SEND FX 1 TYPE", "Send effect 1, shared by every track."),
     G_(G_MFXTYPE + 1, 0, "SEND FX 1 MIX", "How much of send effect 1 is heard."),
     G_(G_MFXTYPE + 2, 0, "SEND FX 1 RATE", "Send effect 1's speed (its time or size, by the effect)."),
@@ -726,6 +853,28 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
         "CHAIN: one send through all three effects in a row; SPLIT: a send to each effect of its own."),
     G_(G_BUDGET, PID_F_DEVICE, "VOICE BUDGET",
        "How much sound work the FM-1 shares out between the tracks; lower leaves more headroom, higher allows more voices."),
+#if TESS_GROW
+    X_(TX_MODE, "GENERATOR MODE", "SEQ and ARP show the pages of the MODE only. STEP plays the track's own steps; ARP the "
+                                  "keys held, as an arpeggio; CHORD plays a progression's chords in the track's scale "
+                                  "(QNT CHRD: the other tracks follow them); TURING, EUCLID, MARKOV and MORPH make its notes; "
+                                  "ATLAS plays kick, snare, hat and toms (best on a DRUM track); BOUNCE plays where a ball "
+                                  "hits the walls of its box; AWAKE adds two loops of its own lengths; POLY steps four notes on four rhythms; "
+                                  "QUAD plays the track's row of a four by four grid the tracks share; CONSTL (CONSTELLATION) "
+                                  "plays the stars of a passing sky as they cross a ship's crosshair; SERIES plays Per Norgard's infinity "
+                                  "series; CELLS plays a row of cells that lives by a rule, a new generation each time "
+                                  "round; GROW plays a plant as it grows, its branches going up and down from the trunk; "
+                                  "ANSWER answers what you play on its keys."),
+#elif TESS_CELLS
+    X_(TX_MODE, "GENERATOR MODE", "SEQ and ARP show the pages of the MODE only. STEP plays the track's own steps; ARP the "
+                                  "keys held, as an arpeggio; CHORD plays a progression's chords in the track's scale "
+                                  "(QNT CHRD: the other tracks follow them); TURING, EUCLID, MARKOV and MORPH make its notes; "
+                                  "ATLAS plays kick, snare, hat and toms (best on a DRUM track); BOUNCE plays where a ball "
+                                  "hits the walls of its box; AWAKE adds two loops of its own lengths; POLY steps four notes on four rhythms; "
+                                  "QUAD plays the track's row of a four by four grid the tracks share; CONSTL (CONSTELLATION) "
+                                  "plays the stars of a passing sky as they cross a ship's crosshair; SERIES plays Per Norgard's infinity "
+                                  "series; CELLS plays a row of cells that lives by a rule, a new generation each time "
+                                  "round; ANSWER answers what you play on its keys."),
+#else
     X_(TX_MODE, "GENERATOR MODE", "SEQ and ARP show the pages of the MODE only. STEP plays the track's own steps; ARP the "
                                   "keys held, as an arpeggio; CHORD plays a progression's chords in the track's scale "
                                   "(QNT CHRD: the other tracks follow them); TURING, EUCLID, MARKOV and MORPH make its notes; "
@@ -734,6 +883,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                   "QUAD plays the track's row of a four by four grid the tracks share; CONSTL (CONSTELLATION) "
                                   "plays the stars of a passing sky as they cross a ship's crosshair; SERIES plays Per Norgard's infinity "
                                   "series; ANSWER answers what you play on its keys."),
+#endif
     X_(TX_TUR_LEN, "TURING LENGTH", "How many steps the register loops over before it comes round again."),
     X_(TX_TUR_PROB, "TURING PROB",
        "The chance a step changes as it comes round: 0 locks the loop, 100 is new every pass."),
@@ -830,6 +980,21 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                   "higher wider leaps (folded back into two octaves)."),
     X_(TX_SR_LOOP, "SERIES LOOP", "OFF lets the series run on, never repeating; 1 to 16 plays that many steps of it "
                                   "round and round."),
+#if GEN_CS_PLANET                                      /* (0x23D: between SERIES LOOP and QUAD RANGE) */
+    X_(TX_CS_PLANET, "CONSTELLATION PLANET", "ON: one sky in four has a planet, coming round at the same bars every "
+                                             "time (every 4 to 16 bars at 1/16). Caught as a star is, it plays its "
+                                             "chord in the scale over four steps, up, down or up and back, louder each, "
+                                             "into the loop; the sky waits meanwhile. AUTO SEEK steers for it. The GEN "
+                                             "sheet says NONE when this sky has none: ROLL for another. OFF: no planet."),
+#endif
+#if TESSERA_MIDI_ONLY                                   /* (0x23C, 0x23D: PC SEQ, after the PLANET) */
+    X_(TX_PC_STEPS, "PC SEQ STEPS", "A Program Change sequence: 2 to 8 programs taken in turn, the next one every EVERY "
+                                    "notes the track plays (a chord counts once), from PLAY; each step's PROG (KNOB 3 the "
+                                    "step, KNOB 4 its program; AUTO: PROGRAM plus the step's place). One synth that "
+                                    "switches patches fast plays several sounds in turn. OFF: none. FX > PC SEQ."),
+    X_(TX_PC_EVERY, "PC SEQ EVERY", "How many notes the track plays (1 to 64; a chord counts once) before PC SEQ sends "
+                                    "its next program. FX > PC SEQ."),
+#endif
     X_(TX_QD_RANGE, "QUAD RANGE", "The octaves the row's notes fold into: 3 OCT as they are, 1 OCT or 2 OCT from the "
                                   "root up, +-1 an octave either side of it. The GEN sheet (OCT+ held), Range."),
 #define QD_MOVE_TEXT "How a column of QUAD's grid moves its cells between the four rows: STOP, DOWN (each note a track " \
@@ -856,10 +1021,20 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                  "down to the scale; letting OCT- go ends it). SCL CHORD's CHRD and VOIC shape the "
                                  "chords (CHRD OFF: triads); they are on the GEN sheet, OCT on OCT- held, KNOB 4."),
     X_(TX_CH_BARS, "CHORD BARS", "How long each chord lasts: half a bar, 1, 2 or 4 bars."),
+#if TESS_GENRE2
+    X_(TX_CH_HIT, "CHORD HIT", "How the chord plays: HOLD once, held to the next chord; BEAT struck again every beat; "
+                               "STEP every step, for the step's GATE; OFFBEAT a short stab on the off-beats, the \"and\" halfway between "
+                               "the beats (reggae's skank), for the step's GATE: at 1/8 an eighth at most, at 1/16 a "
+                               "sixteenth, and SWING moves it with the step (at 1/8 the \"and\" is the swung step). "
+                               "DOUBLE and BUBBLE chop the skank; STAB plays dub techno's stabs, a two-bar figure of "
+                               "16ths off the beat (at 1/16; at 1/8 OFFBEAT's), for MIDI ECHO to carry. Older firmware "
+                               "plays STAB as OFFBEAT."),
+#else
     X_(TX_CH_HIT, "CHORD HIT", "How the chord plays: HOLD once, held to the next chord; BEAT struck again every beat; "
                                "STEP every step, for the step's GATE; OFFBEAT a short stab on the off-beats, the \"and\" halfway between "
                                "the beats (reggae's skank), for the step's GATE: at 1/8 an eighth at most, at 1/16 a "
                                "sixteenth, and SWING moves it with the step (at 1/8 the \"and\" is the swung step)."),
+#endif
     X_(TX_CH_OCT, "CHORD OCT", "The chords' register, -2 to +2 octaves from their home around C3. OCT- held on GEN, "
                                "KNOB 4; SCL CHORD's CHRD and VOIC are on the GEN sheet."),
     X_(TX_GRD_KICK, "ATLAS KICK", "How much of DENSITY the kick gets: 100 all of it, 50 half, 0 none (the kick "
@@ -919,19 +1094,26 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                     "without a key ends the phrase you play. The GEN sheet (OCT+ held), Space."),
     X_(TX_AN_LEN, "ANSWER LEN", "With FADE at 100, the lengths of the four loops the notes play on, in steps: SHORT "
                                 "5 7 11 13, MID 13 17 23 29, LONG 23 29 31 37. FADE turned past 16."),
+#if TESS_OXI
+    X_(TX_SUB_SHAPE, "TIMING SHAPE", "Where a ratchet's hits fall in their step: EVEN in equal parts, ACCEL closer and "
+                                     "closer (a roll that speeds up), DECEL further and further apart (a bounce). SWELL "
+                                     "and FADE: in equal parts, each hit louder (from 30 %) or softer (down to 30 %). The "
+                                     "track's, for its RATCH and for every step's Ratchet on a STEP track."),
+#else
     X_(TX_SUB_SHAPE, "TIMING SHAPE", "Where a ratchet's hits fall in their step: EVEN in equal parts, ACCEL closer and "
                                      "closer (a roll that speeds up), DECEL further and further apart (a bounce). The "
                                      "track's, for its RATCH and for every step's Ratchet on a STEP track."),
+#endif
     X_(TX_MIDI_CH, "MIDI OUT CHANNEL", "The MIDI channel this track's notes go out on over USB, so each track can play "
                                        "its own instrument. AUTO follows MIDI IN's ROUT (CH1-4: tracks on 1 to 4), a drum "
                                        "track the DRUM channel; OFF sends none of its notes. Saved with the project. "
-                                       "Which notes go out at all is the menu's NOTES OUT: KEYS, ALL or OFF. GLO > MIDI OUT, "
-                                       "a knob for each track."),
+                                       "Which notes go out at all is " NOTES_OUT_AT ": KEYS, ALL or OFF. " MIDI_OUT_AT ", "
+                                       "a knob for each track" MIDI_CH_ALSO "."),
     XP_(TX_KEY_LINK, "KEY LINK", "LINKED: one key for the whole project. Changing ROOT on any melodic track sets it on "
                                 "the others too, as the scale always is; drum tracks keep theirs. OWN: each track its "
                                 "own ROOT. Turning it on gives every track the selected track's key. SCL's Key link row; "
                                 "on in a new project, saved with it."),
-    X_(TX_SD_SOURCE, "SOURCE", "A STEP pattern for TURING, EUCLID, MARKOV or MORPH to play from: T1 to T4 is that "
+    X_(TX_SD_SOURCE, "SOURCE", "A STEP pattern for TURING, EUCLID, MARKOV or MORPH to play from: a track (T1 to T4; Tessera MIDI T1 to T8) is that "
                                "track's pattern playing now (this track's own too), which stays as written. KEYS: a take "
                                "played on this track's keys or MIDI IN (up to 16 notes; a bar without a key ends it, "
                                "the next note starts a new one; REC held prints it to STEP). TURING "
@@ -978,7 +1160,7 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                          "semitones (12 an octave), for an instrument or a MIDI-to-CV module that "
                                          "plays them too high or too low. The track's own sound is unchanged; a note "
                                          "moved past MIDI's range is not sent. 0: as played. Saved with the project. "
-                                         "OCT- held on GLO > MIDI OUT, a knob for each track."),
+                                         "OCT- held on " MIDI_OUT_AT ", a knob for each track."),
     XP_(TX_TUNE, "TUNING", "A tuning of your own for the whole project, as the scale is: USR1 to USR4 play the "
                            "Scala (.scl) files sent from the web editor (PROJECTS, Tunings), saved with the project. The "
                            "keys, the generators, QNT and chords play its degrees; ROOT and TRN move it. OFF, or an "
@@ -990,8 +1172,13 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     XP_(TX_FC_FORM, "CHAIN FORM", "One FORM for the whole project: on each phrase line it moves to its next letter, and "
                                   "every generator track that FOLLOWs moves with it to its own A, B or C, so the tracks' "
                                   "sections line up. OFF: each track as set (its own FORM, or none). GLO > CHAIN, KNOB 1."),
+    #if TESS_PHRASE_LONG
+    XP_(TX_FC_PHRASE, "CHAIN PHRASE", "How long a phrase of the CHAIN is: 4, 8, 16, 32 or 64 bars, counted from PLAY. "
+                                      "The letters change on its lines. MOVES' bars repeat every 16. GLO > CHAIN, KNOB 2."),
+#else
     XP_(TX_FC_PHRASE, "CHAIN PHRASE", "How long a phrase of the CHAIN is: 4, 8 or 16 bars, counted from PLAY. The "
                                       "letters change on its lines. GLO > CHAIN, KNOB 2."),
+#endif
     XP_(TX_FC_WANDER, "CHAIN WANDER", "0 plays the CHAIN's FORM as written, round and round. Up, the next letter is "
                                       "more often chosen than read: A comes back the longer the music is away, a "
                                       "new letter only after a return to A, and each phrase away makes the next new "
@@ -1039,9 +1226,16 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                   "(62 %: the golden section). GLO > PIECE, KNOB 3."),
     XP_(TX_PL_COUNT, "PIECE COUNT", "How many swells (WAVES), builds (BUILDS) or terraces (STEPS), 2 to 8. GLO > PIECE, "
                                     "KNOB 3."),
+#if TESSERA_MIDI_ONLY
+    XP_(TX_PL_END, "PIECE END", "At the end of the LENGTH: STOP lets the tracks fade and the tails ring, then stops; "
+                                "LOOP plays the same piece again; NEW draws new SEEDs and plays a new piece; FREE plays "
+                                "on unplanned; NEXT fades out as STOP, then loads the next saved project and plays it "
+                                "(older firmware: LOOP). GLO > PIECE, KNOB 4."),
+#else
     XP_(TX_PL_END, "PIECE END", "At the end of the LENGTH: STOP lets the tracks fade and the tails ring, then stops; "
                                 "LOOP plays the same piece again; NEW draws new SEEDs and plays a new piece; FREE plays "
                                 "on unplanned. GLO > PIECE, KNOB 4."),
+#endif
     XP_(TX_PL_USER1, "PIECE USER 1", "SHAPE USER: the level at the piece's start. GLO > PIECE, OCT- held: KNOB 1 point 1, KNOB 2 its level."),
     XP_(TX_PL_USER2, "PIECE USER 2", "SHAPE USER: the level a seventh in. GLO > PIECE, OCT- held: KNOB 1 point 2, KNOB 2 its level."),
     XP_(TX_PL_USER3, "PIECE USER 3", "SHAPE USER: the level two sevenths in. GLO > PIECE, OCT- held: KNOB 1 point 3, KNOB 2 its level."),
@@ -1080,10 +1274,19 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                  "that many notes back. HARM: each note of the scale up the other track goes, the "
                                  "next note up of the chord a CHORD track plays, SHIFT chord notes away (no CHORD "
                                  "track: as SAME). TWEAK, OCT- held, KNOB 2."),
+#if TESS_GENRE
+    X_(TX_TW_FRHY, "FOLLOW RHYTHM", "When a following track plays. OWN: on its own hits. SOURCE: only when the "
+                                    "followed track has played a note, so the two move together (a lower track "
+                                    "number lands on the same step). BOTH: its own hits and the other's. KICK: only "
+                                    "on an ATLAS source's kicks. NOKICK: its own hits, but never on a kick (a bass "
+                                    "between the kicks). AFTER: only the step after each kick (a rolling bass). "
+                                    "TWEAK, OCT- held, KNOB 3."),
+#else
     X_(TX_TW_FRHY, "FOLLOW RHYTHM", "When a following track plays. OWN: on its own hits. SOURCE: only when the "
                                     "followed track has played a note, so the two move together (a lower track "
                                     "number lands on the same step). BOTH: its own hits and the other's. TWEAK, OCT- "
                                     "held, KNOB 3."),
+#endif
     X_(TX_PAT_GEN, "PAT GEN", "ON: each of the track's 8 patterns keeps its own MODE, the generator's knobs, "
                               "SEED and EVOLVE's EVERY, AMOUNT and LOCK, so switching pattern (by hand, "
                               "PATTERNS, SONG) switches the generator, which starts again from the pattern's "
@@ -1178,11 +1381,18 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                   "its fullest, so the grid never leaves the genre. DUB, REGGAE and AFRO play the "
                                   "snare part on the rim, TECHNO, HOUSE and ELECTRO on the clap. GEN sheet."),
 #endif
+#if TESS_KIT_FROM                                   /* (an 8-track build's: tools/gen_help.py leaves it out) */
+    X_(TX_KIT_FROM, "KIT FROM", "On a DRUM track, another DRUM track's kit plays its hits: that track's sounds, samples, "
+                                "chokes, level and FX, so several generators can share one kit (a EUCLID on the "
+                                "kick, another on the hats). OWN: its own kit. A track that is not DRUM: its own. "
+                                "The track's mute, ENTRIES and velocity still act on its hits. SOUND sheet."),
+#endif
 #if TESS_FLOURISH                                   /* (an 8-track build's: tools/gen_help.py leaves them out) */
     X_(TX_FL_WHERE, "FLOURISH WHERE", "When the track plays its FLOURISH: on the last bar of every 2, 4 or 8 bars since "
                                       "PLAY, every time, so the piece stays a composition. OFF: never. TIMING sheet."),
     X_(TX_FL_WHAT, "FLOURISH WHAT", "The move, after whatever the generator or the steps play: DOUBLE each note twice "
-                                    "(drums a roll), DROP silent, ECHO the track thrown to the echo, OCTAVE an octave "
+                                    "(drums a roll), DROP silent, ECHO the track thrown to the echo (over MIDI: its notes "
+                                    "repeat, as FX > ECHO), OCTAVE an octave "
                                     "away (bass down, the rest up; drums a roll). Always in key. TIMING sheet."),
     X_(TX_FL_HEAT, "FLOURISH HEAT", "How much: 1 the bar's last step, 2 its last two, 3 the last two harder (a faster "
                                     "roll, ECHO with REPEAT lifted). TIMING sheet."),
@@ -1238,44 +1448,51 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
 #if TESS_DLANES
     X_(TX_DL_LEN, "LANE LENGTH", "A drum lane's own length, 1 to 64 steps, against the track's: a lane of 3 or 7 steps "
                                  "drifts over a bar of 16 (polymeter). It reads the grid's steps from the first. 0: the "
-                                 "track's LEN. SEQ > LANE."),
+                                 "track's LEN (TRK). SEQ > LANE."),
     X_(TX_DL_DIV, "LANE DIVISION", "A drum lane's own step length, 1/4 to 4 bars, against the track's DIV: hats in 1/32 "
-                                   "over a kick in 1/16. TRACK: the track's DIV and swing. SEQ > LANE."),
+                                   "over a kick in 1/16. TRK: the track's DIV and swing. SEQ > LANE."),
     X_(TX_DL_EUCL, "LANE EUCLID", "Plays this many hits spread as evenly as they go over the lane's length (a Euclidean "
                                   "rhythm) in place of the lane's hits on the grid, which stay as they were. 0: the grid. "
-                                  "SEQ > LANE+."),
+                                  "On an ATLAS track: played on top of its groove, the lane's LEN, DIV, ROT and RATCH "
+                                  "with it (without EUCL they do nothing there). SEQ > LANE+."),
     X_(TX_DL_ROT, "LANE ROTATE", "Turns the lane's Euclidean rhythm this many steps on. Only with EUCL. SEQ > LANE+."),
     X_(TX_DL_CHANCE, "LANE CHANCE", "The chance each hit of the lane plays, on top of the step's own CHANCE. 100: every "
                                     "hit. SEQ > LANE+."),
     X_(TX_DL_RATCH, "LANE RATCHET", "Plays each hit of the lane 1 to 8 times in equal parts of its step, in place of the "
                                     "step's RATCH: rolls on the hats only. STEP: the step's own. SEQ > LANE+."),
     X_(TX_DL_COND, "LANE CONDITION", "A condition the lane's hits must meet as well as the step's: 1:2 every other pass of "
-                                     "the lane, FILL while FILL is held, FIRST the first pass. OFF: every pass. SEQ > LANE+ "
+                                     "the lane, FILL while FILL is held, 1ST the first pass (!1ST all but). OFF: every pass. SEQ > LANE+ "
                                      "(Tessera MIDI: OCT- held)."),
 #endif
 #if TESSERA_MIDI_ONLY
     X_(TX_DL_NUDGE, "LANE NUDGE", "Sends the lane's notes up to 20 ms late or early, on top of the step's NUDGE and the "
                                   "track's: a hat a little behind the beat, or a slow machine lined up. Early makes the "
                                   "others wait (as the track's NUDGE). SEQ > LANE+, OCT- held."),
+#define ET_PART_TEXT "A drum or ATLAS track: there, white keys 1 to 4 (KICK, SNARE, HAT, PART 4) or 1 to 8 (its lanes) " \
+                     "take parts out or back in, in the letter white key 9, 10 or 11 picks (A, B, C)."
 #define ET_CELL_TEXT "AUTO: ENTRIES decides. IN: the track always plays there. OUT: never. FADE: it plays, fading in " \
                      "over the section's first phrase and out over its last. GLO > ENTRIES with OCT- held, the "     \
                      "selected track's"
-    X_(TX_ET_CELLA, "ENTRIES A", "What the track does in the FORM's A sections. " ET_CELL_TEXT ", KNOB 2."),
-    X_(TX_ET_CELLB, "ENTRIES B", "What the track does in the FORM's B sections. " ET_CELL_TEXT ", KNOB 3."),
-    X_(TX_ET_CELLC, "ENTRIES C", "What the track does in the FORM's C sections. " ET_CELL_TEXT ", KNOB 4."),
+    X_(TX_ET_CELLA, "ENTRIES A", "What the track does in the FORM's A sections. " ET_CELL_TEXT ", KNOB 2. " ET_PART_TEXT),
+    X_(TX_ET_CELLB, "ENTRIES B", "What the track does in the FORM's B sections. " ET_CELL_TEXT ", KNOB 3. " ET_PART_TEXT),
+    X_(TX_ET_CELLC, "ENTRIES C", "What the track does in the FORM's C sections. " ET_CELL_TEXT ", KNOB 4. " ET_PART_TEXT),
 #undef ET_CELL_TEXT
+#undef ET_PART_TEXT
 #endif
 #if TESS_ARP_X
     X_(TX_AR_FAST, "ARP FAST", "The arp at 10 to 60 notes a second, whatever the tempo: chords that buzz as one tone. "
                                "Turn ARP's RATE past 1/32. At the top of GATE each note is tied to the next, so a LEGATO "
                                "synth slides without starting its envelope again. OFF: RATE's division."),
     X_(TX_AR_OCTM, "ARP OCTAVE MODE", "How the arp goes through its octaves: UP, all the notes an octave at a time, then "
-                                      "the next; BOUNCE, up and back down; EACH, each note through all its octaves before "
-                                      "the next. ARP+."),
+                                      "the next; UP/DN, up and back down; EACH, each note through all its octaves before "
+                                      "the next. ARP+. ARP SEQ with OCT- held, KNOB 3, INTERVAL: OCT, or each repeat "
+                                      "climbs 1 to 11 semitones (7: in fifths) in place of an octave."),
     X_(TX_AR_RESTART, "ARP RESTART", "When the arp's pattern (and its steps) starts again from the top: OFF, only at the "
                                      "first key; CHORD, at each new note or chord; BAR, on each bar line. ARP+."),
     X_(TX_AR_SRC, "ARP FROM", "What the arp plays: KEYS, the notes held (or from MIDI IN); T1 to T8, the notes that track "
-                              "plays, such as a CHORD track's chord (mute that track to hear only the arp). ARP+."),
+                              "plays, such as a CHORD track's chord (mute that track to hear only the arp); AUTO, the "
+                              "keys while held, else, while playing, the track's own steps, a CHORD track's chord or "
+                              "the scale's root chord. ARP+."),
     X_(TX_AR_LEN, "ARP STEPS LENGTH", "The arp's own sequence, 1 to 16 steps: each arp note takes the next step's offset, "
                                       "ratchet, accent and gate; a rest leaves a gap and the note waits. OFF: none. ARP+, "
                                       "ARP SEQ with OCT- held."),
@@ -1299,7 +1516,11 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                     "the track's: a bass on one synth and chords on another from one part. OFF: no split. "
                                     "FX > ROUTE."),
     X_(TX_RT_VLAT, "VELOCITY LAYER", "Notes played this hard or harder (1 to 127) go out on VEL CH instead: a second sound "
-                                     "for the loud notes. Over the SPLIT. OFF: none. FX > ROUTE, OCT- held."),
+                                     "for the loud notes. Past 127, GEN: the generator's second part instead: TURING's "
+                                     "changed notes, SERIES' half-speed line, MARKOV's leaps (under LOCK, with MORPH: the "
+                                     "fresh notes), AWAKE's lifts, POLY's other rhythms, BOUNCE's other balls, FALL's bass "
+                                     "leaves, ANSWER's echoes, CELLS' newborn cells, GROW's branches. Over the SPLIT. "
+                                     "OFF: none. FX > ROUTE, OCT- held."),
     X_(TX_RT_VLCH, "VELOCITY LAYER CHANNEL", "The channel of the VELOCITY LAYER's notes. OFF: none. FX > ROUTE, OCT- held."),
     X_(TX_RT_PROG, "PROGRAM", "A Program Change (1 to 128) the track sends on its channel when the project loads and when "
                               "set, after its BANK: the sound or pattern the gear should play. OFF: none. FX > PROGRAM."),
@@ -1314,28 +1535,35 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
                                  "SECTION PC's. FX > PROGRAM, OCT- held."),
 #endif
 #if TESSERA_MIDI_ONLY
-    X_(TX_CR_OUT, "CROW OUTPUT", "Which of crow's four outputs FX > CROW sets. crow (monome) on the USB host's hub takes "
+    X_(TX_CR_OUT, "CROW OUTPUT", "Which of crow's four outputs MIDI SETUP > CROW sets. crow (monome) on the USB host's hub takes "
                                  "lines of Lua over USB: the FM-1 plays its outputs and reads its inputs."),
     X_(TX_CR_MODE, "CROW MODE", "What the output plays. PITCH: the track's latest note, 1 V an octave (REF 0 V). GATE: "
-                                "5 V while a note of the track sounds. TRIG: a short pulse at each of its notes. ENV, "
-                                "LFO: the track's envelope or LFO as a voltage. MOD: a mod's value. CLOCK: a pulse each "
-                                "division from PLAY. RESET: a pulse at PLAY. OFF: nothing (all OFF: nothing goes to "
-                                "crow). The first one set stops crow's own script. FX > CROW."),
+                                "5 V while a note of the track sounds. TRIG: a short pulse at each of its notes. ENV: "
+                                "the track's envelope, drawn by crow (crow 3 or later). LFO: its LFO. MOD: a mod's value. CLOCK: a pulse each "
+                                "division from PLAY. RESET: a pulse at PLAY and as its FROM. OFF: nothing (all OFF: nothing goes to "
+                                "crow). The first one set stops crow's own script. MIDI SETUP > CROW."),
     X_(TX_CR_SRC, "CROW FROM", "PITCH to LFO: the track (T1 to T8). MOD: the mod (MOD 1 to 32). CLOCK: the division, "
-                               "1/4 to 1/32 or each clock pulse (PPQN). FX > CROW."),
-    X_(TX_CR_SLEW, "CROW SLEW", "PITCH: the glide to each note. ENV, LFO, MOD: the smoothing (at least 9 ms). OFF: none. "
-                                "FX > CROW."),
+                               "1/4 to 1/32, each clock pulse (PPQN), 1/2, a BAR, or the triplets 1/4T to 1/16T, all "
+                               "kept to the bar lines. RESET: when it fires besides PLAY. PLAY: only then. SECT: a new "
+                               "FORM section. PHRASE: every phrase line. ENTRY: ENTRIES takes a track out or brings one "
+                               "in. LOOP T1 to T8: the track's STEP pattern starts again. MIDI SETUP > CROW."),
+    X_(TX_CR_SLEW, "CROW SLEW", "PITCH: the glide from a note still held to the next; after a rest it jumps. LFO, MOD: the "
+                                "smoothing (at least 9 ms). ENV: none. OFF: none. "
+                                "MIDI SETUP > CROW."),
     X_(TX_CR_RANGE, "CROW RANGE", "ENV, LFO, MOD: the voltage they span. AUTO: 0 to 5 V, or -5 to 5 V for a two-way "
-                                  "source (the LFO); 5V BI (-5 to 5 V), 0-10V, 0-5V. FX > CROW, OCT- held."),
-    X_(TX_CR_TR, "CROW TRANSPOSE", "PITCH: semitones added to the notes, -24 to 24 (the track's TRANSPOSE too). FX > "
-                                   "CROW, OCT- held."),
-    X_(TX_CR_REF, "CROW REFERENCE", "The note PITCH outputs play at 0 V, every output's (C4 by default). FX > CROW, OCT- "
+                                  "source (the LFO); 5V BI (-5 to 5 V), 0-10V, 0-5V. MIDI SETUP > CROW, OCT- held."),
+    X_(TX_CR_TR, "CROW TRANSPOSE", "PITCH: semitones added to the notes, -24 to 24 (the track's TRANSPOSE too). MIDI "
+                                   "SETUP > CROW, OCT- held."),
+    X_(TX_CR_REF, "CROW REFERENCE", "The note PITCH outputs play at 0 V, every output's (C4 by default). MIDI SETUP > CROW, OCT- "
                                     "held."),
     X_(TX_CR_IN1, "CROW INPUT 1", "What crow's input 1 does. CV: its voltage, 50 times a second, as the mod source CROW "
                                   "1 (-5 to 5 V). GATE: 1 while it is above 1 V (into a track's CLOCK mod, each gate steps "
                                   "the track). CLOCK: each rising edge a MIDI clock pulse from crow (MENU's clock in "
-                                  "follows it at its PPQN: 4 for sixteenths). OFF: none. FX > CROW IN."),
-    X_(TX_CR_IN2, "CROW INPUT 2", "As INPUT 1, for crow's input 2 (the mod source CROW 2). FX > CROW IN."),
+                                  "follows it at its PPQN: 4 for sixteenths). NOTE T1 to T8: its voltage as notes on the "
+                                  "track, 1 V an octave (crow's REF NOTE at 0 V), as a MIDI keyboard plays it (its "
+                                  "QUANT, its chord): with the other input on GATE, the note at each gate, held while "
+                                  "the gate is high; else each new note, until the next. OFF: none. MIDI SETUP > CROW IN."),
+    X_(TX_CR_IN2, "CROW INPUT 2", "As INPUT 1, for crow's input 2 (the mod source CROW 2). MIDI SETUP > CROW IN."),
     X_(TX_DX_IN, "EXTRA PAD IN", "On a drum or ATLAS track, an extra pad X1 to X4 (SEQ > LANE, white keys 1 to 4): the "
                                  "note in the steps it catches, beside the 8 lanes (a crash, another pad recorded from "
                                  "MIDI IN). It goes out as NOTE (AUTO: the same) on CH. OFF: none."),
@@ -1366,10 +1594,67 @@ static const pid_entry_t PIDS[] = {             /* in id order (pid_test checks 
     X_(TX_MD_FINE, "FINE TUNE", "Tunes the track's notes -50 to +50 cents, as a pitch bend sent before them (EDIT > "
                                 "VOICE's BEND sets the synth's bend range), to tune an oscillator by ear. FX > MODULAR."),
 #endif
-    X_(TX_MD_GATE, "GATE MODE", "How long the track's notes stay on. PLAYED: as the steps and keys play them. TRIG: "
+    X_(TX_MD_GATE, "GATE MODE", "How long the track's notes stay on. PLAY: as the steps and keys play them. TRIG: "
                                 "10 ms each, for an envelope or drum module that wants a trigger. HELD: until the "
                                 "track's next note, a gate always open between notes (LEGATO or UNISON: the next note "
                                 "first, so the gear glides). FX > MODULAR."),
+#endif
+#if TESS_MIDI_FX && TESS_LFORM
+    XP_(TX_SC_FOLLOW, "SCENES FOLLOW", "Moves XFADE by itself while the piece plays. ARC: with the ENERGY tide (with a "
+                                       "PIECE LENGTH, its shape), sparse at scene A, full at B. FORM: with the CHAIN's "
+                                       "section, A at scene A, B at scene B, C halfway, on the section's line; 1 to 8 BAR: "
+                                       "the same, gliding there over that many bars. OFF: XFADE as you set it. GLO > "
+                                       "SCENES, KNOB 4."),
+#endif
+#if TESSERA_MIDI_ONLY
+    XP_(TX_ET_FCC, "ENTRIES FADE CC", "How a track's ENTRIES FADE reaches the gear. OFF: by the notes' velocity. CC 7: "
+                                      "its MIXER LEVEL sent lower and higher as it fades (a held pad or drone fades too). "
+                                      "CC 11: an expression CC from 0 to 127, LEVEL left alone. CUTOFF: the filter "
+                                      "opens as a track comes in and closes as it goes (the track's DEVICE's CUTOFF, else "
+                                      "CC 74), up to its HOME knob's value on that CC. GLO > ENTRIES, OCT+ held."),
+#endif
+#if TESS_FLOURISH                                    /* (an 8-track build's, as TESSERA_TRACKS > 4) */
+    XP_(TX_ET_THROW, "ENTRIES THROW", "ON: when ENTRIES cuts a track out on a phrase line (STYLE CUT, a grid OUT, or a "
+                                      "drum part going out in the next section), the track's last step before the line "
+                                      "is thrown into the echo, so its ghost rings on after it stops. OFF: a plain cut. "
+                                      "GLO > ENTRIES, OCT+ held."),
+    XP_(TX_MV_AMOUNT, "MOVES", "How many bars DRAW (KNOB 4) takes out of each section's phrase: 0 none, 100 the STYLE's "
+                               "most. Half as many in section A, the home. Bass and drums are never all out at once; "
+                               "an ANCHOR is never cut. GLO > MOVES, KNOB 2."),
+    XP_(TX_MV_STYLE, "MOVES STYLE", "The rules DRAW follows, by each track's ROLE. DUB: the bass out the bar before the "
+                                    "return, drum fake-outs, the skank out for runs with the leads only in its gaps. "
+                                    "TECHNO: the bass out at the start, the kick out before the drop. HOUSE: kick and "
+                                    "bass out together. HIP-HOP: the beat and bass drop together at the end. DNB: drums "
+                                    "out at the start, the bass drop at the end. GLO > MOVES, KNOB 3."),
+#endif
+#if TESS_CH_RHY   /* (gen.h) */
+    X_(TX_CH_START, "CHORD START", "How many chords into its progression the loop begins, 0 to 7 (past its last: round "
+                                   "again): POP from 2 plays vi IV I V, the anthem order. EVOLVE turns it on. Older "
+                                   "firmware plays it too. GEN sheet."),
+    X_(TX_CH_RHY, "CHORD RHYTHM", "The chords' lengths, in halves of BARS: EVEN each BARS long; 2-1-1 one long, two "
+                                  "short; 1-1-2 two short, one long; 3-1 long, short; each pattern two BARS long, so the "
+                                  "bars stay in step. PUSH: each change a beat early. Older firmware plays EVEN. GEN sheet."),
+#endif
+#if TESSERA_MIDI_ONLY                                  /* (ids in order: pid_find's binary search) */
+    X_(TX_TPL, "DEVICE TEMPLATE", "The gear the track plays, from the device templates the web editor sends (up to 8, "
+                                  "from its library or an OXI or CSV file): its drum pads' notes and channels go into the "
+                                  "drum lanes (a pad left 0 keeps the lane's), its controls' names show on the MODS CC "
+                                  "map (OCT- + KNOB 3 steps through them). The project keeps the name. NONE: none. FX > "
+                                  "PROGRAM."),
+    X_(TX_II, "CROW II TO", "Where the track's notes go over crow's ii bus: Just Friends or W/ on it (crow powers the "
+                            "bus). JF: Just Friends' synth mode, a free voice of six for each note (the oldest stolen); "
+                            "JF 1 to JF 6: that voice alone. W/: W/ synth's four voices; W/ 1 to W/ 4: that voice. "
+                            "Velocity sets the level (127: 5 V); pitch 1 V an octave, C3 at 0 V, with the track's "
+                            "TRANSPOSE. The first track set turns JF's synth mode on (its six voices ring once), the "
+                            "last one off. JF UNI, W/ UNI: every voice plays each note (one big voice, the last note "
+                            "wins). JF KIT: JF as six drums, synth mode off: a drum track's lanes 1 to 6 (else C3 to "
+                            "F3, again each six semitones) trigger IDENTITY to 6N at the velocity, their pitch JF's "
+                            "own; while a track is on JF KIT the other JF tracks send nothing. OFF: none. MIDI SETUP > "
+                            "CROW II."),
+    X_(TX_II_NOTES, "CROW II NOTES", "How the ii notes end, every track's. HELD: a note holds until its note-off, then "
+                                     "lets go (JF's switch on SUSTAIN; W/ gated). PLUCK: no note-offs (JF on "
+                                     "TRANSIENT; W/ in its attack-release mode, set from here). STOP and MIDI PANIC "
+                                     "let every voice go. MIDI SETUP > CROW II."),
 #endif
 #undef FC_KEY_TEXT
 #undef QD_MOVE_TEXT
@@ -1415,51 +1700,98 @@ const pid_entry_t *pid_find(uint32_t pid)
     return 0;
 }
 
+#if TESS_ARP_X
+/* ARP SEQ, OCT- held, KNOB 3: the arp's INTERVAL (tessera.ar_iv), a page cell, no parameter of its own (params.c
+ * PG_ARIV): OCT, or 1..11 semitones each of OCT's repeats climbs (Elta Solar's VARIATION; arp_tm.c arp_list) */
+static const char *const TX_N_ARIV[] = {"OCT", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"};
+static __attribute__((noinline)) const param_desc_t *ariv_cell_desc(uint32_t slot, int16_t **valp)
+{
+    static const param_desc_t IV = PE("IVL", TX_N_ARIV, 0);
+    tmx_cell[slot & 3u] = (int16_t)(tessera.ar_iv[song.sel % TESSERA_TRACKS] % 12u);
+    *valp = &tmx_cell[slot & 3u];
+    return &IV;
+}
+#endif
 #if TESS_MIDI_FX
 _Static_assert(TXID_CH_RR == TX_CH_RR && TXID_CH_RRN == TX_CH_RRN, "FX > CHANNELS: its ids (params.c)");
 _Static_assert(TXID_SC_A == TX_SC_A && TXID_SC_B == TX_SC_B && TXID_SC_X == TX_SC_X, "SCENES: their ids (params.c)");
+#if TESS_LFORM
+_Static_assert(TXID_SC_F == TX_SC_FOLLOW && NELEM(TX_N_SCFOL) == SCF_N && NELEM(TX_N_ETFCC) == FCC_N, "SCENES FOLLOW (params.c)");
+#endif
 _Static_assert(TXID_RT_PORT == TX_RT_PORT && TXID_RT_SPCH == TX_RT_SPCH && TXID_RT_PROG == TX_RT_PROG &&
                TXID_RT_BANKL == TX_RT_BANKL && TXID_RT_SPLO == TX_RT_SPLO && TXID_RT_SPHI == TX_RT_SPHI &&
                TXID_RT_BANKM == TX_RT_BANKM, "ROUTE, PROGRAM: their ids (params.c)");
 _Static_assert(TXID_MD_ACC == TX_MD_ACC && TXID_MD_SLIDE == TX_MD_SLIDE && TXID_MD_FINE == TX_MD_FINE &&
                TXID_MD_GATE == TX_MD_GATE, "MODULAR: its ids (params.c)");
+#if TESSERA_MIDI_ONLY
+_Static_assert(TXID_TPL == TX_TPL && TX_TPL == 0xFD, "PROGRAM's DEVICE: its id (params.c); ids are stored: never renumbered");
+#endif
 #endif
 #if TESS_ARP_X
 _Static_assert(TXID_AR_OCTM == TX_AR_OCTM && TXID_AR_LEN == TX_AR_LEN && TXID_AR_STEP == TX_AR_STEP &&
                TXID_AR_ACC == TX_AR_ACC, "ARP+, ARP SEQ: their ids (params.c)");
 #endif
 #if TESSERA_MIDI_ONLY
-_Static_assert(TXID_CH_BASSCH == TX_CH_BASSCH, "FX > CHANNELS: its ids (params.c)");
+_Static_assert(TXID_CH_BASSCH == TX_CH_BASSCH && TXID_MIDI_CH == TX_MIDI_CH, "FX > CHANNELS: its ids (params.c)");
 _Static_assert(TXID_DL_NOTE == TX_DL_NOTE && TXID_DL_DIV == TX_DL_DIV && TXID_DL_EUCL == TX_DL_EUCL &&
                TXID_DL_RATCH == TX_DL_RATCH, "SEQ > LANE, LANE+: their ids (params.c)");
 static int dl_layer_on(void), ar_layer_on(void), rt_layer_on(void);   /* (ui_graph.c) */
 static int dx_on(void) { return song.sel < TESSERA_TRACKS && tessera.dl_sel[song.sel] >= TESS_DL_N; }   /* (LANE on X1..X4) */
 _Static_assert(TXID_CR_OUT == TX_CR_OUT && TXID_CR_MODE == TX_CR_MODE && TXID_CR_SRC == TX_CR_SRC &&
-               TXID_CR_SLEW == TX_CR_SLEW && TXID_CR_IN1 == TX_CR_IN1 && TXID_CR_IN2 == TX_CR_IN2,
-               "CROW, CROW IN: their ids (params.c)");
-static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc) */
+               TXID_CR_SLEW == TX_CR_SLEW && TXID_CR_IN1 == TX_CR_IN1 && TXID_CR_IN2 == TX_CR_IN2 && TXID_II == TX_II &&
+               NELEM(TX_N_II) == II_N, "CROW, CROW IN, CROW II: their ids (params.c)");
+static const param_desc_t *crow_set_desc(int16_t *pos);   /* (crow.c: CROW's SET) */
+static void crow_set_end(void);
+static __attribute__((noinline)) uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_desc; noinline:
+                                                         * called from every drawing and knob path, flash) */
 {
+    if (pg->scope == SC_TMTX && pg->id[0] == TX_CR_OUT && !rt_layer_on()) crow_set_end();   /* (CROW drawn without
+                                                         * OCT-: SET's choice kept, the knob back at --) */
+    if (pg->scope == SC_TMTX && pg->id[0] == TX_II)    /* (CROW II: TO, NOTES; 0xFF cannot be a page's id) */
+        return (slot & 3u) > 1u ? PG_NOTX : TX_II + (slot & 1u);
     if (pg->scope == SC_TMTX && (pg->id[0] == TX_DL_NOTE || pg->id[0] == TX_DL_EUCL) && dx_on())   /* (an extra pad:
                                                          * LANE NOTE CH IN, LANE+ nothing) */
-        return pg->id[0] == TX_DL_NOTE && (slot & 3u) < 3u ? ((slot & 3u) == 2u ? TX_DX_IN : pg->id[slot & 3u]) : 0xFFu;
-    if (pg->scope == SC_TMTX && pg->id[0] == TX_AR_STEP && ar_layer_on())   /* (ARP SEQ, OCT- held: LEN, GATE) */
-        return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_AR_GATE : TX_AR_LEN;
+        return pg->id[0] == TX_DL_NOTE && (slot & 3u) < 3u ? ((slot & 3u) == 2u ? TX_DX_IN : pg->id[slot & 3u]) : PG_NOTX;
+    if (pg->scope == SC_TMTX && pg->id[0] == TX_AR_STEP && ar_layer_on())   /* (ARP SEQ, OCT- held: LEN, GATE,
+                                                         * INTERVAL) */
+        return (slot & 3u) > 2u ? PG_NOTX : (slot & 3u) == 2u ? PG_ARIV : (slot & 1u) ? TX_AR_GATE : TX_AR_LEN;
     if (pg->graph == GR_ARP && (slot & 3u) == 1u && song.sel < TESSERA_TRACKS && tessera.ar[song.sel].fast)
         return TX_AR_FAST;                              /* (ARP's RATE past 1/32: FAST, ui_input.c edit_param) */
     if (pg->scope == SC_TMTX && pg->id[0] == TX_DL_EUCL && dl_layer_on())   /* (LANE+, OCT- held: COND, NUDGE) */
-        return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_DL_NUDGE : TX_DL_COND;
+        return (slot & 3u) > 1u ? PG_NOTX : (slot & 1u) ? TX_DL_NUDGE : TX_DL_COND;
     if (pg->scope == SC_TMTX && rt_layer_on()) {        /* (ROUTE, OCT- held: VEL AT, VEL CH; PROGRAM: A, B, C; CROW:
-                                                         * OUT, RANGE, TRANSPOSE, REF) */
-        if (pg->id[0] == TX_CR_OUT) return (slot & 3u) ? TX_CR_RANGE + (slot & 3u) - 1u : TX_CR_OUT;
-        if (pg->id[0] == TX_RT_PORT) return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_RT_VLCH : TX_RT_VLAT;
-        return (slot & 3u) > 2u ? 0xFFu : TX_RT_PROGA + (slot & 3u);
+                                                         * SET, RANGE, TRANSPOSE, REF) */
+        if (pg->id[0] == TX_CR_OUT) return (slot & 3u) ? TX_CR_RANGE + (slot & 3u) - 1u : PG_CRSET;
+        if (pg->id[0] == TX_RT_PORT) return (slot & 3u) > 1u ? PG_NOTX : (slot & 1u) ? TX_RT_VLCH : TX_RT_VLAT;
+        return (slot & 3u) > 2u ? PG_NOTX : TX_RT_PROGA + (slot & 3u);
     }
+    if (pg->scope == SC_TMTX && pg->id[0] == TX_PC_STEPS && (slot & 3u) > 1u)   /* (PC SEQ: STEP, its PROG) */
+        return (slot & 1u) ? PG_PCPROG : PG_PCSTEP;
     if (pg->graph == GR_CHORD && (slot & 3u) >= 2u) return (slot & 1u) ? TX_CH_BASS : TX_CH_SPREAD;   /* (SCL > CHORD) */
-    if (pg->scope == SC_TMTX) return pg->id[slot & 3u];   /* (FX > CHANNELS) */
-    return 0xFFu;
+    if (pg->scope == SC_TMTX && pg->id[slot & 3u] != 0xFFu) return pg->id[slot & 3u];   /* (FX > CHANNELS) */
+    return PG_NOTX;
 }
-static const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **valp)
+/* PC SEQ's STEP (tessera.pcs_sel) and the step's PROG: page cells, no parameter of their own (ui_input.c pcs_cell_set) */
+static __attribute__((noinline)) const param_desc_t *pcs_cell_desc(uint32_t x, uint32_t slot, int16_t **valp)
 {
+    static const param_desc_t STEP = PD("STEP", F_INT, 1, TESS_PCS_N, 1), PROG = PD("PROG", F_PCPROG, 0, 128, 0);
+    uint32_t tr = song.sel % TESSERA_TRACKS, s = tessera.pcs_sel[tr] % TESS_PCS_N;
+    tmx_cell[slot & 3u] = (int16_t)(x == PG_PCSTEP ? s + 1u : tessera.pcs[tr].prog[s]);
+    *valp = &tmx_cell[slot & 3u];
+    return x == PG_PCSTEP ? &STEP : &PROG;
+}
+static __attribute__((noinline)) void pcs_cell_set(uint32_t x, int32_t v)
+{
+    uint32_t tr = song.sel % TESSERA_TRACKS;
+    if (x == PG_ARIV) { tessera.ar_iv[tr] = (uint8_t)clamp(v, 0, 11); return; }   /* (the arp's INTERVAL) */
+    if (x == PG_PCSTEP) tessera.pcs_sel[tr] = (uint8_t)(clamp(v, 1, TESS_PCS_N) - 1);
+    else tessera.pcs[tr].prog[tessera.pcs_sel[tr] % TESS_PCS_N] = (uint8_t)clamp(v, 0, 128);
+}
+static __attribute__((noinline)) const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **valp)
+{
+    if (x == PG_ARIV) return ariv_cell_desc(slot, valp);   /* (the arp's INTERVAL) */
+    if (x == PG_CRSET) { *valp = &tmx_cell[slot & 3u]; return crow_set_desc(*valp); }   /* (ui_input.c edit_param) */
+    if (x == PG_PCSTEP || x == PG_PCPROG) return pcs_cell_desc(x, slot, valp);   /* (PC SEQ's STEP and its PROG) */
     tmx_cell[slot & 3u] = (int16_t)tessera_param_get(song.sel % TESSERA_TRACKS, x);
     *valp = &tmx_cell[slot & 3u];
     return &TX_DESC[x];
@@ -1478,8 +1810,9 @@ static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_des
                                                          * ARP SEQ, ARP's FAST as Tessera MIDI's) */
 {
 #if TESS_ARP_X
-    if (pg->scope == SC_TMTX && pg->id[0] == TX_AR_STEP && ar_layer_on())   /* (ARP SEQ, OCT- held: LEN, GATE) */
-        return (slot & 3u) > 1u ? 0xFFu : (slot & 1u) ? TX_AR_GATE : TX_AR_LEN;
+    if (pg->scope == SC_TMTX && pg->id[0] == TX_AR_STEP && ar_layer_on())   /* (ARP SEQ, OCT- held: LEN, GATE,
+                                                         * INTERVAL) */
+        return (slot & 3u) > 2u ? 0xFFu : (slot & 3u) == 2u ? PG_ARIV : (slot & 1u) ? TX_AR_GATE : TX_AR_LEN;
     if (pg->graph == GR_ARP && (slot & 3u) == 1u && song.sel < TESSERA_TRACKS && tessera.ar[song.sel].fast)
         return TX_AR_FAST;                              /* (ARP's RATE past 1/32: FAST, ui_input.c edit_param) */
 #endif
@@ -1487,6 +1820,9 @@ static uint32_t page_tx(const page_t *pg, uint32_t slot)   /* (params.c page_des
 }
 static const param_desc_t *page_tx_desc(uint32_t x, uint32_t slot, int16_t **valp)
 {
+#if TESS_ARP_X
+    if (x == PG_ARIV) return ariv_cell_desc(slot, valp);   /* (the arp's INTERVAL) */
+#endif
     tmx_cell[slot & 3u] = (int16_t)tessera_param_get(song.sel % TESSERA_TRACKS, x);
     *valp = &tmx_cell[slot & 3u];
     return &TX_DESC[x];
@@ -1506,7 +1842,7 @@ int32_t pid_get(uint32_t pid, uint32_t tr)
     if (!pid_find(pid)) return 0;
     if (pid >= PID_TESS(0)) return tessera_param_get(tr, pid - PID_TESS(0));
     if (pid == PID_GLOBAL(G_A4)) return tuning_a4;          /* (the device's own: settings_persist.c) */
-    if (pid == PID_GLOBAL(G_BOOT)) return settings_boot;
+    if (pid == PID_GLOBAL(G_BOOT)) return settings_boot_last ? (int32_t)BOOT_LAST : settings_boot;
     if (pid == PID_GLOBAL(G_DRUMCH)) return settings_drumch;
     if (pid >= PID_GLOBAL(0)) return song.g[pid - PID_GLOBAL(0)];
     return trk[tr % NTRK].p[pid];

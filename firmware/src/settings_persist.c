@@ -30,7 +30,8 @@
  * ON. The old recording-preferences bit 6 is still written for older firmware, and no longer read.
  * favorites.factory[8] bytes 2..3: PPQN_TAG, then G_PPQN 1..4 (MIDI clock pulses a beat, the device's like CLK: project.c
  * glo_kept); untagged = 0, 24 pulses. Older firmware keeps them with the favorites, unread.
- * favorites.factory[8][24]: Tessera MIDI's MENU > MASTER KNOB (ui.c MASTER_TAG + 1..5); any other byte OFF.
+ * favorites.factory[8][24]: Tessera MIDI's MENU > MASTER KNOB (ui.c MASTER_TAG + 1..7: ENERGY, MACRO 1-4, USB VOL, XFADE);
+ * any other byte OFF.
  * favorites.factory[8][29]: tagged GROUND LIGHT (Mono, gfx.c ux_ground; since 3.5); any other byte DARK. The palette id
  * stays as it was, so older firmware keeps the ink (on black).
  * favorites.factory[8][31]: tagged NOTE LIGHTS STEP or ALL (ui.c NLIGHT_SAVED); any other byte OFF.
@@ -69,6 +70,24 @@ static int16_t settings_ppqn;                      /* G_PPQN as last used (proje
 #define THRU_TAG 0x7Eu
 #define CLKTO_TAG 0xD0u
 static uint8_t settings_thru[4] = {THRU_TRACK, 0, 0, 0};
+/* KEY TRNS's IN (G_KTRNIN), the device's: favorites.factory[1] (DIGITAL's, retired) byte 9, KTRN_TAG | 0..16 (OFF,
+ * CH1..16); untagged OFF. Older firmware keeps it with the favorites, unread */
+#define KTRN_TAG 0xE0u
+static uint8_t settings_ktrn;
+/* PATTERNS' CHANGE ON (seq.c settings_pat_q), the device's: favorites.factory[1] (DIGITAL's, retired) byte 10, PATQ_TAG
+ * | 0..2 (LOOP, BAR, PHRASE); untagged LOOP. Older firmware keeps it with the favorites, unread */
+#define PATQ_TAG 0xC4u
+/* AUDIO CLK (midi_out.c ac_rate, ac_right, ac_width, ac_inv), the device's: favorites.factory[1] (DIGITAL's, retired: no
+ * engine's stars) byte 0 ACLK_TAG | RATE (0..4) << 2 | RIGHT (0..2), byte 1 ACLK_TAG2 | INV << 5 | WIDTH (1..20);
+ * untagged: OFF, RESET, 5 MS, OFF. Older firmware keeps them with the favorites, unread */
+#define ACLK_TAG 0xA0u
+#define ACLK_TAG2 0x40u
+#if MELODEE_USB_HOST
+/* MENU > HOST ASK (Tessera MIDI's USB HOST? at start, ui_input.c uh_boot_ask), the device's: favorites.factory[1]
+ * (DIGITAL's, retired) byte 11 HOSTNO_TAG: never asks; any other byte asks. Older firmware keeps it, unread */
+#define HOSTNO_TAG 0xA7u
+static uint8_t settings_host_no;                        /* (1: HOST ASK OFF; ui_menu.c too) */
+#endif
 #if MELODEE_USB_HOST && UH_MULTI
 /* the USB host's ports (usb_host.c uh_mid: DEV 1..4's devices, VID:PID): favorites.factory[1] (DIGITAL's, retired:
  * no engine's stars) byte 8 DEVS_TAG, bytes 12..27 the four, low byte first. Untagged: none known (the devices take
@@ -77,6 +96,9 @@ static uint8_t settings_thru[4] = {THRU_TRACK, 0, 0, 0};
 static uint32_t settings_devs[UH_DEVS];                 /* as last saved (project.c glo_poll: uh_mid changed) */
 #endif
 #endif
+/* BOOT LAST (params.c settings_boot_last; Tessera MIDI's), the device's: favorites.factory[1] (DIGITAL's, retired)
+ * byte 2 BOOTLAST_TAG; any other byte OFF. ext.boot holds the slot it follows, so older firmware boots that slot */
+#define BOOTLAST_TAG 0xB7u
 /* Retired DIGITAL row, outside all live preset/settings bits. Kept by older
  * Melodee builds along with the other favorites; no layout or magic change. */
 static const uint8_t SETTINGS_OWNER[4] = {'M', 'D', 'S', 1};
@@ -109,6 +131,9 @@ static int settings_import(persist_t *p, int n)
     if (p->ext.boot > 4u)
         p->ext.boot = 0;
     settings_boot = (uint8_t)p->ext.boot;
+#if BOOT_LAST_ON
+    settings_boot_last = p->favorites.factory[1][2] == BOOTLAST_TAG;
+#endif
     if (p->ext.drumch > 17u)
         p->ext.drumch = 0;
     settings_drumch = (uint8_t)(p->ext.drumch == 17u || p->ext.drumch > 16u ? 0u : p->ext.drumch);   /* (0 or 17: OFF,
@@ -154,6 +179,22 @@ static int settings_import(persist_t *p, int n)
         for (uint32_t k = 0; k < 4u; k++)
             settings_thru[k] = (uint8_t)(u[18] == THRU_TAG && u[19 + k] <= HI[k] ? u[19 + k] :
                                          k ? 0u : settings_in_out ? THRU_TRACK : THRU_OFF);
+        settings_ktrn = (uint8_t)((p->favorites.factory[1][9] & 0xE0u) == KTRN_TAG && (p->favorites.factory[1][9] & 31u) <= 16u ?
+                                  p->favorites.factory[1][9] & 31u : 0u);
+        settings_pat_q = (uint8_t)((p->favorites.factory[1][10] & 0xFCu) == PATQ_TAG && (p->favorites.factory[1][10] & 3u) < PQ_N ?
+                                   p->favorites.factory[1][10] & 3u : PQ_LOOP);
+        {
+            const uint8_t a = p->favorites.factory[1][0], b = p->favorites.factory[1][1];
+            int ok = (a & 0xE0u) == ACLK_TAG && (a >> 2 & 7u) < AC_N && (a & 3u) < AC_R_N && (b & 0xC0u) == ACLK_TAG2 &&
+                     (b & 31u) >= 1u && (b & 31u) <= 20u;
+            ac_rate = ok ? (uint8_t)(a >> 2 & 7u) : AC_OFF;
+            ac_right = ok ? (uint8_t)(a & 3u) : AC_R_RESET;
+            ac_width = ok ? (uint8_t)(b & 31u) : 5u;
+            ac_inv = ok ? (uint8_t)(b >> 5 & 1u) : 0u;
+        }
+#if MELODEE_USB_HOST
+        settings_host_no = p->favorites.factory[1][11] == HOSTNO_TAG;
+#endif
         mo_clk_port = (uint8_t)((u[23] & 0xF0u) == CLKTO_TAG && (u[23] & 15u) && (u[23] & 15u) <= 4u ?
                                 1u << ((u[23] & 15u) - 1u) : 0u);
     }
@@ -183,9 +224,7 @@ static int settings_import(persist_t *p, int n)
     settings_preview = p->favorites.factory[8][27] != PREVIEW_OFF_TAG;   /* (rp bit 6: older firmware's, not read) */
     settings_ppqn = (int16_t)(p->favorites.factory[8][2] == PPQN_TAG && p->favorites.factory[8][3] <= PPQN_MAX
                               ? p->favorites.factory[8][3] : 0u);
-#if MELODEE_LOOK
     ux_ground = p->favorites.factory[8][29] == GROUND_LIGHT_TAG;
-#endif
     settings_chord_add = (uint8_t)((rp >> 7) & 1u);
     settings_hold = (uint8_t)hold_from_stored(p->bold);
 #ifdef MELODEE_FAVORITES
@@ -231,9 +270,7 @@ static void settings_export(persist_t *p)
     p->favorites.factory[8][27] = settings_preview ? 0u : PREVIEW_OFF_TAG;
     p->favorites.factory[8][2] = settings_ppqn ? PPQN_TAG : 0u;
     p->favorites.factory[8][3] = (uint8_t)settings_ppqn;
-#if MELODEE_LOOK
     p->favorites.factory[8][29] = ux_ground ? GROUND_LIGHT_TAG : 0u;
-#endif
     for (uint32_t k = 0; k < USCALE_SLOTS; k++) {
         uint8_t *u = p->favorites.factory[USB_VOLUME_ROW] + USCALE_BYTE + 2u * k;
         uint32_t m = uscale_mask[k] == USCALE_DEF ? 0u : uscale_mask[k];
@@ -256,6 +293,13 @@ static void settings_export(persist_t *p)
     p->favorites.factory[8][16] = settings_thru[0] == THRU_TRACK ? 0u : IN_OUT_OFF_TAG;   /* (older firmware's NOTES THRU) */
     p->favorites.factory[8][18] = THRU_TAG;
     for (uint32_t k = 0; k < 4u; k++) p->favorites.factory[8][19 + k] = settings_thru[k];
+    p->favorites.factory[1][9] = (uint8_t)(KTRN_TAG | settings_ktrn);
+    p->favorites.factory[1][10] = (uint8_t)(PATQ_TAG | settings_pat_q % PQ_N);
+    p->favorites.factory[1][0] = (uint8_t)(ACLK_TAG | (ac_rate % AC_N) << 2 | ac_right % AC_R_N);
+    p->favorites.factory[1][1] = (uint8_t)(ACLK_TAG2 | (ac_inv != 0u) << 5 | clamp(ac_width, 1, 20));
+#if MELODEE_USB_HOST
+    p->favorites.factory[1][11] = settings_host_no ? HOSTNO_TAG : 0u;
+#endif
     p->favorites.factory[8][23] = (uint8_t)(CLKTO_TAG | (mo_clk_port ? (uint32_t)__builtin_ctz(mo_clk_port) + 1u : 0u));
 #if MELODEE_USB_HOST && UH_MULTI
     p->favorites.factory[1][8] = DEVS_TAG;
@@ -267,6 +311,9 @@ static void settings_export(persist_t *p)
 #endif
     p->ext.usb_off=(p->ext.usb_off&3u)|(settings_budget!=VOICE_BUDGET_DEFAULT?WORK_BUDGET_TAG|((uint32_t)settings_budget<<8):0u);
     p->ext.boot = settings_boot;
+#if BOOT_LAST_ON
+    p->favorites.factory[1][2] = settings_boot_last ? BOOTLAST_TAG : 0u;   /* (the Synth build leaves the byte) */
+#endif
     p->ext.drumch = settings_drumch;                  /* (OFF 0; 10 now written as 10, so older firmware reads it too) */
     p->ext.lights = settings_lights == LIGHTS_MID ? 0u : settings_lights + 1u;
     p->ext.spare[1] = tuning_a4 == A4_DEFAULT ? 0u : A4_TAG | (uint32_t)tuning_a4;

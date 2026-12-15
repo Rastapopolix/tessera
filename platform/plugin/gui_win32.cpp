@@ -5,6 +5,7 @@
  * dragged off is an OLE drag of the clip's file (a DAW's track or Explorer takes a copy). */
 #include "gui.h"
 
+#include <cstring>
 #include <memory>
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -65,22 +66,28 @@ class GuiWin32 : public Gui
         panel.set_shell(l->shell());
         panel.set_keys(l->keys_on());
         panel.set_hover_help(l->hover_help_on());
+        panel.set_knob_speed(l->knob_speed());
         panel.set_inks(l->inks());
         panel.set_tracks(l->tracks());
         panel.set_version(tess_version());
+        panel.set_tall(l->tall());
         panel.set_expanded(l->expanded());
         pw = panel.width();
+        ph = panel.height();
     }
     GuiLink *link;   // this window's instance
     HWND wnd = nullptr;
     Panel panel;
     int wheel_acc = 0, hwheel_acc = 0;   // (WM_MOUSEWHEEL's, WM_MOUSEHWHEEL's deltas not yet a notch)
-    std::vector<uint32_t> px = std::vector<uint32_t>(Panel::W_MAX * Panel::H);
+    std::vector<uint32_t> px = std::vector<uint32_t>(Panel::W_MAX * Panel::H_MAX);
     int pct = 100;          // SIZE in % (75 to 200): the panel drawn at 1:1, stretched to the window
     int pw = Panel::W;      // the panel's width the window has (FM-1 or EXPANDED: panel.width())
+    int ph = Panel::H;           // and its height (TALL: Panel::H_TALL)
     tess_view_t view{};
     std::unique_ptr<tess_tracks_t> tracks{new tess_tracks_t()};   // TRACKS (EXPANDED)
     int at(int v) const { return v * 100 / pct; }   // a window pixel at 1:1
+    int ax(int x, int y) const { int a, b; panel.to_panel(x, y, pct, a, b); return a; }   // (J8: the screens' own)
+    int ay(int x, int y) const { int a, b; panel.to_panel(x, y, pct, a, b); return b; }
 
     ~GuiWin32() override
     {
@@ -96,7 +103,7 @@ class GuiWin32 : public Gui
         auto *g = reinterpret_cast<GuiWin32 *>(GetWindowLongPtrW(h, GWLP_USERDATA));
         if (!g)
             return DefWindowProcW(h, msg, wp, lp);
-        int x = g->at(GET_X_LPARAM(lp)), y = g->at(GET_Y_LPARAM(lp));
+        int x = g->ax(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)), y = g->ay(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
         switch (msg)
         {
         case WM_TIMER:
@@ -118,9 +125,14 @@ class GuiWin32 : public Gui
             g->panel.set_mods((wp & MK_CONTROL) != 0, (wp & MK_SHIFT) != 0, GetKeyState(VK_MENU) < 0);   // (Ctrl: type a value, Shift: fine)
             g->input(g->panel.down(x, y));
             return 0;
-        case WM_RBUTTONDOWN:   // a button or key latched
+        case WM_RBUTTONDOWN:   // a button or key latched (NOTES' steps: a right-drag, till the button is let go)
+            SetCapture(h);
             SetFocus(h);
             g->input(g->panel.latch(x, y));
+            return 0;
+        case WM_RBUTTONUP:
+            g->input(g->panel.right_up(x, y));
+            if (!(wp & MK_LBUTTON)) ReleaseCapture();
             return 0;
         case WM_MOUSEMOVE:
             g->panel.set_mods((wp & MK_CONTROL) != 0, (wp & MK_SHIFT) != 0, GetKeyState(VK_MENU) < 0);
@@ -148,12 +160,19 @@ class GuiWin32 : public Gui
         case WM_DROPFILES:
         {
             HDROP d = reinterpret_cast<HDROP>(wp);
-            UINT n = DragQueryFileW(d, 0, nullptr, 0);
-            std::wstring w(n + 1, L'\0');
-            DragQueryFileW(d, 0, &w[0], n + 1);
-            w.resize(n);
+            std::vector<std::string> paths;   // (every file dropped, and where: user samples, gui.h gui_drop_files)
+            for (UINT i = 0, files = DragQueryFileW(d, 0xFFFFFFFF, nullptr, 0); i < files; i++)
+            {
+                UINT n = DragQueryFileW(d, i, nullptr, 0);
+                std::wstring w(n + 1, L'\0');
+                DragQueryFileW(d, i, &w[0], n + 1);
+                w.resize(n);
+                paths.push_back(utf8(w));
+            }
+            POINT pt{};
+            DragQueryPoint(d, &pt);
             DragFinish(d);
-            g->panel.note(g->link->open_file(utf8(w)));
+            gui_drop_files(g->panel, g->link, g->ax(pt.x, pt.y), g->ay(pt.x, pt.y), paths);
             InvalidateRect(h, nullptr, FALSE);
             return 0;
         }
@@ -175,10 +194,11 @@ class GuiWin32 : public Gui
                 return 0;
             }
             if (msg == WM_KEYDOWN && GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0 &&
-                (wp == 'C' || wp == 'V' || wp == 'R' || wp == 'M' || wp == 'B') &&
-                g->panel.shortcut((wp == 'V' || wp == 'R') && GetKeyState(VK_SHIFT) < 0 ? (char)(wp + 32) : (char)wp))
+                (wp == 'C' || wp == 'V' || wp == 'R' || wp == 'M' || wp == 'B' || wp == 'K') &&
+                g->panel.shortcut((wp == 'V' || wp == 'R' || wp == 'B') && GetKeyState(VK_SHIFT) < 0 ? (char)(wp + 32) : (char)wp))
                 return 0;   // (TRACK: Ctrl+C copies, Ctrl+V pastes, Ctrl+Shift+V the sound alone; Ctrl+R DICE, + Shift MUTATE;
-                           // Ctrl+M the page map; Ctrl+B the sound browser)
+                           // Ctrl+M the page map; Ctrl+B the sound browser, + Shift the SAMPLES browser; Ctrl+K the
+                           // command palette)
             if (GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0)
                 break;
             int sc = (int)(lp >> 16 & 0xFF), code = sc;
@@ -225,7 +245,10 @@ class GuiWin32 : public Gui
             // was under some other point, often SELECT's knob, Theo 2026-11-27, beta 12)
             POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
             ScreenToClient(h, &p);
-            p.x = g->at(p.x), p.y = g->at(p.y);
+            {
+                const int cx = p.x;
+                p.x = g->ax(cx, p.y), p.y = g->ay(cx, p.y);
+            }
             g->wheel_acc += GET_WHEEL_DELTA_WPARAM(wp);   // (a touchpad's small deltas gathered into notches)
             int n = g->wheel_acc / WHEEL_DELTA;
             g->wheel_acc -= n * WHEEL_DELTA;
@@ -252,6 +275,59 @@ class GuiWin32 : public Gui
         std::wstring w(n, L'\0');
         MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), &w[0], n);
         return w;
+    }
+
+    // SAVE's dialog (and the standalone's on quitting: Gui::save_dialog), over owner: the path picked, false if none
+    static bool save_dialog_in(HWND owner, const std::string &file_name, std::string &out)
+    {
+        wchar_t path[MAX_PATH * 4] = {};
+        OPENFILENAMEW of{};
+        of.lStructSize = sizeof of;
+        of.hwndOwner = owner;
+        of.lpstrFile = path;
+        of.nMaxFile = (DWORD)(sizeof path / sizeof path[0]);
+        std::wstring presets = wide(projfile::presets_dir());   // (the DAW's preset browser lists what is saved there)
+        if (!presets.empty())
+            of.lpstrInitialDir = presets.c_str();
+        std::wstring name = wide(file_name);
+        wcsncpy(path, name.c_str(), sizeof path / sizeof path[0] - 1);
+        of.lpstrFilter = L"Tessera project (*.tsp)\0*.tsp\0";
+        of.lpstrDefExt = L"tsp";
+        of.lpstrTitle = L"Save the Tessera project";
+        of.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+        if (!GetSaveFileNameW(&of))
+            return false;
+        out = utf8(path);
+        return true;
+    }
+
+    // samples' folder picker (FILE_FOLDER, FILE_RELINK), over owner, from start: the folder picked, false if none
+    static bool folder_dialog_in(HWND owner, const std::string &start, const wchar_t *title, std::string &out)
+    {
+        bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE));
+        bool got = false;
+        IFileOpenDialog *d = nullptr;
+        if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&d))))
+        {
+            DWORD o = 0;
+            d->GetOptions(&o);
+            d->SetOptions(o | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+            d->SetTitle(title);
+            IShellItem *at = nullptr;
+            if (!start.empty() && SUCCEEDED(SHCreateItemFromParsingName(wide(start).c_str(), nullptr, IID_PPV_ARGS(&at))))
+                d->SetFolder(at), at->Release();
+            IShellItem *it = nullptr;
+            if (SUCCEEDED(d->Show(owner)) && SUCCEEDED(d->GetResult(&it)))
+            {
+                PWSTR w = nullptr;
+                if (SUCCEEDED(it->GetDisplayName(SIGDN_FILESYSPATH, &w)) && w)
+                    out = utf8(w), got = true, CoTaskMemFree(w);
+                it->Release();
+            }
+            d->Release();
+        }
+        if (com) CoUninitialize();
+        return got;
     }
 
     // MIDI dragged off (panel FILE_MIDI_DRAG): the clip as a file, the shell's data object for it (CF_HDROP and the rest
@@ -317,6 +393,15 @@ class GuiWin32 : public Gui
             panel.note(link->export_midi());
             return;
         }
+        if (req == Panel::FILE_FOLDER || req == Panel::FILE_RELINK)   // (samples: a folder)
+        {
+            std::string p;
+            if (folder_dialog_in(GetAncestor(wnd, GA_ROOT), link->sample_folder_now(),
+                                 req == Panel::FILE_FOLDER ? L"The sample folder" : L"Find the missing samples in", p))
+                panel.note(link->folder_picked(req, p));
+            InvalidateRect(wnd, nullptr, FALSE);
+            return;
+        }
         wchar_t path[MAX_PATH * 4] = {};
         OPENFILENAMEW of{};
         of.lStructSize = sizeof of;
@@ -336,14 +421,9 @@ class GuiWin32 : public Gui
         }
         else
         {
-            std::wstring name = wide(link->file_name());
-            wcsncpy(path, name.c_str(), sizeof path / sizeof path[0] - 1);
-            of.lpstrFilter = L"Tessera project (*.tsp)\0*.tsp\0";
-            of.lpstrDefExt = L"tsp";
-            of.lpstrTitle = L"Save the Tessera project";
-            of.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
-            if (GetSaveFileNameW(&of))
-                panel.note(link->save_file(utf8(path)));
+            std::string p;
+            if (save_dialog_in(of.hwndOwner, gui_save_name(link, req), p))
+                panel.note(gui_save(panel, link, req, p));
         }
         InvalidateRect(wnd, nullptr, FALSE);
     }
@@ -364,7 +444,7 @@ class GuiWin32 : public Gui
         BITMAPINFO bi{};
         bi.bmiHeader.biSize = sizeof bi.bmiHeader;
         bi.bmiHeader.biWidth = pw;
-        bi.bmiHeader.biHeight = -Panel::H;   // top row first
+        bi.bmiHeader.biHeight = -ph;   // top row first
         bi.bmiHeader.biPlanes = 1;
         bi.bmiHeader.biBitCount = 32;
         bi.bmiHeader.biCompression = BI_RGB;
@@ -372,9 +452,29 @@ class GuiWin32 : public Gui
         bool soft = pct % 100 != 0;
         SetStretchBltMode(dc, soft ? HALFTONE : COLORONCOLOR);
         if (soft) SetBrushOrgEx(dc, 0, 0, nullptr);
-        StretchDIBits(dc, 0, 0, pw * pct / 100, Panel::H * pct / 100, 0, 0, pw, Panel::H, px.data(), &bi,
+        StretchDIBits(dc, 0, 0, pw * pct / 100, ph * pct / 100, 0, 0, pw, ph, px.data(), &bi,
                       DIB_RGB_COLORS, SRCCOPY);
+        Panel::Crisp cr[2];   // (J8: the screens at whole dots, nearest pixel, centred in their place, black round)
+        const int ncr = panel.crisp_rects(pct, cr);
+        if (ncr)
+        {
+            SetStretchBltMode(dc, COLORONCOLOR);
+            for (int i = 0; i < ncr; i++)
+            {
+                const Panel::Crisp &c = cr[i];
+                RECT box{c.bx, c.by, c.bx + c.bw, c.by + c.bh};
+                FillRect(dc, &box, (HBRUSH)GetStockObject(BLACK_BRUSH));
+                crisp_px.resize((size_t)c.sw * c.sh);   // (the screen alone, whole: no partial source rect)
+                for (int y = 0; y < c.sh; y++)
+                    std::memcpy(&crisp_px[(size_t)y * c.sw], &px[(size_t)(c.sy + y) * pw + c.sx], sizeof(uint32_t) * c.sw);
+                BITMAPINFO cb = bi;
+                cb.bmiHeader.biWidth = c.sw, cb.bmiHeader.biHeight = -c.sh;
+                StretchDIBits(dc, c.dx, c.dy, c.sw * c.k / 2, c.sh * c.k / 2, 0, 0, c.sw, c.sh, crisp_px.data(), &cb,
+                              DIB_RGB_COLORS, SRCCOPY);
+            }
+        }
     }
+    std::vector<uint32_t> crisp_px;
 
     bool set_parent(const clap_window_t *w) override
     {
@@ -391,7 +491,7 @@ class GuiWin32 : public Gui
             RegisterClassExW(&wc);
         }
         wnd = CreateWindowExW(0, CLASS_NAME, L"Cosmati", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, pw * pct / 100,
-                              Panel::H * pct / 100,
+                              ph * pct / 100,
                               static_cast<HWND>(w->win32), nullptr, inst, nullptr);
         if (!wnd)
             return false;
@@ -410,11 +510,13 @@ class GuiWin32 : public Gui
     // the window at the panel's width (FM-1 or EXPANDED) and SIZE
     void resize()
     {
+        panel.set_tall(link->tall());
         panel.set_expanded(link->expanded());
         pw = panel.width();
+        ph = panel.height();
         if (wnd)
         {
-            SetWindowPos(wnd, nullptr, 0, 0, pw * pct / 100, Panel::H * pct / 100,
+            SetWindowPos(wnd, nullptr, 0, 0, pw * pct / 100, ph * pct / 100,
                          SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
             InvalidateRect(wnd, nullptr, FALSE);
         }
@@ -454,3 +556,15 @@ int Gui::screen_width()
     return GetSystemMetrics(SM_CXSCREEN);
 }
 std::unique_ptr<Gui> Gui::make(const clap_host_t *, GuiLink *link) { return std::make_unique<GuiWin32>(link); }
+
+// the standalone app quitting (gui.h): a Yes / No / Cancel box over the app's window (MessageBox has no Save / Don't
+// Save labels; the question says what Yes and No do)
+int Gui::ask_save_on_quit(const std::string &name)
+{
+    std::wstring q = L"Save the changes to " + (name.empty() ? std::wstring(L"this project") : L"\u201C" + GuiWin32::wide(name) + L"\u201D") +
+                     L" before quitting?\n\nIf you don't save, the changes since you last opened or saved it are lost.";
+    int r = MessageBoxW(GetActiveWindow(), q.c_str(), L"Cosmati", MB_YESNOCANCEL | MB_ICONWARNING | MB_DEFBUTTON1);
+    return r == IDYES ? QUIT_SAVE : r == IDNO ? QUIT_DONT : QUIT_CANCEL;
+}
+bool Gui::save_dialog(const std::string &name, std::string &path) { return GuiWin32::save_dialog_in(GetActiveWindow(), name, path); }
+void Gui::tell(const std::string &what) { MessageBoxW(GetActiveWindow(), GuiWin32::wide(what).c_str(), L"Cosmati", MB_OK | MB_ICONERROR); }

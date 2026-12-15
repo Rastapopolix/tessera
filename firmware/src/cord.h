@@ -64,7 +64,12 @@ enum { CK_VOICE, CK_BLOCK, CK_DEPTH, CK_STEP, CK_CC, CK_CLOCK, CK_PLAY, CK_SEQ, 
 #if TESS_LFO_SLOPE
        CK_LRST,
 #endif
-       CK_GLOBAL, CK_CORD, CK_FILL, CK_TEMPO, CK_BUS, CK_MDEPTH };
+       CK_GLOBAL, CK_CORD, CK_FILL, CK_TEMPO, CK_BUS, CK_MDEPTH,
+#if TESSERA_MIDI_ONLY
+       CK_II,                                                       /* a Just Friends / W/ setting on crow's ii bus
+                                                                     * (crow.c ii_mods): the project's */
+#endif
+};
 
 /* Destination codes. FROZEN: saved cords keep them; new ones at the end, a retired one stays as a gap */
 enum {
@@ -131,6 +136,11 @@ enum {
     CD_LFO_RST = 134,                                               /* the track's LFO started again (CK_LRST); 132-133
                                                                      * BUS C, BUS D (claimed) */
 #endif
+#if TESSERA_MIDI_ONLY
+    CD_JF_RUN = 135,                                                /* crow ii (CK_II): Just Friends' RUN, then W/ */
+    CD_WS_CURVE, CD_WS_RAMP, CD_WS_FMI, CD_WS_FME, CD_WS_LPGT, CD_WS_LPGS,   /* synth's CURVE, RAMP, FM INDEX, FM ENV,
+                                                                     * LPG TIME, LPG SYMMETRY (135..141) */
+#endif
     CD_N
 };
 
@@ -159,6 +169,8 @@ const cord_dest_t *cord_dest(uint32_t code);        /* 0: no such destination (a
  * track and block, so a cord crosses tracks (on its own track's voice destinations, ENV VEL KEY RAND: each voice its
  * own, as MOD's routes). Values Q15: bipolar -32768..32767 (LFO, KEY, RAND, S&H, SLEW, NOTE, DRIFT, SLOTH, OCHD), else 0..32767
  * (CV too) */
+/* SECTION, PHRASE, PIECE (CS_SECTION ..): Tessera MIDI's, Cosmati's and the Daisy's (beside SCENES' XFADE) */
+#define TESS_LF_SRC (TESS_MIDI_FX && TESS_LFORM)
 enum {
     CS_OFF,
     CS_LFO, CS_ENV, CS_VEL, CS_KEY, CS_RAND, CS_MODW, CS_AT, CS_EXPR, CS_SH, CS_SLEW,   /* mod.c's MS_LFO .. MS_SLEW */
@@ -197,16 +209,59 @@ enum {
     CS_XFADE = 42,                /* (Tessera MIDI; Cosmati, the Daisy) SCENES' XFADE, 0 (A) .. 1 (B), the project's
                                    * (scene.c); 40-41 CROW 1, 2 (Tessera MIDI's) */
 #endif
+#if TESS_LF_SRC
+    CS_SECTION = 43,              /* (Tessera MIDI; Cosmati, the Daisy) where the piece is, the project's, 0..1 (cord.c cord_src): the CHAIN's
+                                   * section (A 0, B 0.5, C 1; its FORM OFF or stopped: 0), */
+    CS_PHRASE,                    /* .. a ramp over each phrase (the CHAIN's PHRASE, from PLAY), */
+    CS_PIECE,                     /* .. the PIECE's time, start to LENGTH (FREE or stopped: 0) */
+#endif
+#if defined(CORE_TRACKS) && CORE_TRACKS > 4 && TESS_LF_SRC   /* (the genre tools: tessera.h TESS_GENRE) */
+#define TESS_KICK_SRC 1
+#else
+#define TESS_KICK_SRC 0
+#endif
+#define TESS_HITS TESS_BREATH                           /* (HITS, a track's pump: the 8-track builds') */
+#if TESS_SIDE
+    CS_SIDE = 46,                 /* (TESS_SIDE: Cosmati, the Daisy) the audio input's level, the project's, 0..1: an envelope
+                                   * follower (cord.c cord_side_feed: quick up, ~150 ms down) on the plugin's sidechain */
+#endif
+#if TESS_KICK_SRC
+    CS_KICK = 47,                 /* (the genre tools: Tessera MIDI, Cosmati, the Daisy) the project's, 0..1: 1 on each ATLAS
+                                   * kick (any track's, not muted), falling to 0 over an eighth note (cord.c): a pump; */
+    CS_BUILD,                     /* .. BUILD's rise, 0 to 1 over the build (entries.c), 0 elsewhere */
+#endif
+#if TESS_HIT
+    CS_HIT = 49,                  /* (TESS_HIT: Cosmati, the Daisy) a gate, 1 for a few ms on each hit in the audio input
+                                   * (cord.c cord_side_feed: a fast follower jumping over a slow one), else 0 */
+#endif
+#if TESS_STAGES
+    CS_STAGES = 50,               /* (Tessera MIDI, Cosmati, the Daisy) MODS > STAGES, the project's, 0..1: the stage playing
+                                   * (cord.c stg_src); 49 claimed (SIDE TRIG) */
+#endif
+#if TESS_BREATH
+    CS_BREATH = 51,               /* (the 8-track builds) MODS > BREATH, the project's, 0..1: an uneven breath (cord.c br_src) */
+#endif
+#if TESS_HITS
+    CS_HITS = 52,                 /* (the 8-track builds) a track's, 0..1: 1 on each of its notes (not muted), falling to 0
+                                   * over an eighth, as KICK: a pump from any track (cord.c cord_pump) */
+    CS_BUSY = 53,                 /* (the 8-track builds) a track's, 0..1: how many of the last bar's sixteenths it played
+                                   * (16: 1), eased bar to bar (tessera.c tessera_busy) */
+#endif
     CS_N
 };
-#if TESS_MPE && TESS_LFO_SLOPE
-#define CS_PROJECT(s) ((s) >= CS_ENERGY && (s) != CS_EOC && (s) != CS_IN && (s) != CS_SLIDE && (s) != CS_LFOQ && (s) != CS_LFO2X)
-#elif TESS_LFO_SLOPE
-#define CS_PROJECT(s) ((s) >= CS_ENERGY && (s) != CS_EOC && (s) != CS_IN && (s) != CS_LFOQ && (s) != CS_LFO2X)
-#elif TESS_MPE
-#define CS_PROJECT(s) ((s) >= CS_ENERGY && (s) != CS_EOC && (s) != CS_IN && (s) != CS_SLIDE)
+#if TESS_HITS
+#define CS_TRK_LATE(s) ((s) == CS_HITS || (s) == CS_BUSY)   /* (a track's sources numbered after the project's) */
 #else
-#define CS_PROJECT(s) ((s) >= CS_ENERGY && (s) != CS_EOC && (s) != CS_IN)
+#define CS_TRK_LATE(s) 0
+#endif
+#if TESS_MPE && TESS_LFO_SLOPE
+#define CS_PROJECT(s) ((s) >= CS_ENERGY && !CS_TRK_LATE(s) && (s) != CS_EOC && (s) != CS_IN && (s) != CS_SLIDE && (s) != CS_LFOQ && (s) != CS_LFO2X)
+#elif TESS_LFO_SLOPE
+#define CS_PROJECT(s) ((s) >= CS_ENERGY && !CS_TRK_LATE(s) && (s) != CS_EOC && (s) != CS_IN && (s) != CS_LFOQ && (s) != CS_LFO2X)
+#elif TESS_MPE
+#define CS_PROJECT(s) ((s) >= CS_ENERGY && !CS_TRK_LATE(s) && (s) != CS_EOC && (s) != CS_IN && (s) != CS_SLIDE)
+#else
+#define CS_PROJECT(s) ((s) >= CS_ENERGY && !CS_TRK_LATE(s) && (s) != CS_EOC && (s) != CS_IN)
 #endif   /* the project's sources (no track), not a track's */
 
 typedef struct {                  /* one cord, as saved (6 bytes: uni rides in src_trk's top two bits) */

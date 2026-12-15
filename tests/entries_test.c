@@ -427,7 +427,7 @@ static void test_roles(void)
     play();
     for (b = 0; b < 4u * bar_blocks(); b++) block();
     (void)tessera_entries_get(0, role);
-    printf("entries:   AUTO: %u %u %u %u (track 3 averages %u)\n", role[0], role[1], role[2], role[3], et.avg[2] / 16u);
+    printf("entries:   AUTO: %u %u %u %u (track 3 averages %u)\n", role[0], role[1], role[2], role[3], et_live.avg[2] / 16u);
     check("AUTO: CHORD harmony, GRIDS rhythm", role[0] == ET_HARMONY && role[1] == ET_RHYTHM);
     check("AUTO: the others bass or melody", (role[2] == ET_BASS || role[2] == ET_MELODY) && (role[3] == ET_BASS || role[3] == ET_MELODY));
     px(3, TX_ET_ROLE, ET_ANCHOR);
@@ -515,7 +515,7 @@ static void test_auto(void)
     check("..moved up mid-section: the guess holds", role[2] == ET_BASS);
     for (b = 0; b < 32u * bar_blocks(); b++) block();
     roles_now(role);
-    printf("entries:   AUTO after a section: %u %u %u %u (track 3 heard %u)\n", role[0], role[1], role[2], role[3], et.avg[2] / 16u);
+    printf("entries:   AUTO after a section: %u %u %u %u (track 3 heard %u)\n", role[0], role[1], role[2], role[3], et_live.avg[2] / 16u);
     check("..on the next section's line: looked at again (melody)", role[2] == ET_MELODY);
 }
 

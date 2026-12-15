@@ -105,11 +105,18 @@ static void sl_boot_v(char *b) { str_cpy(b, settings_boot == song.g[G_SLOT] ? "O
 static void sl_boot(void)
 {
     settings_boot = (uint8_t)(settings_boot == song.g[G_SLOT] ? 0 : song.g[G_SLOT]);
+#if BOOT_LAST_ON
+    settings_boot_last = 0;                             /* (a slot of its own: BOOT LAST off) */
+#endif
     settings_save();
     ui.force = 1;
 }
 static const sheet_row_t SHEET_PROJECT[] = {{"Load", 0, 0, sl_load, 0}, {"Save here", 0, 0, sl_save, 0},
     {"Rename", 0, 0, name_rename, 0}, {"Boot", sl_boot_v, 0, sl_boot, 0}, {"Erase", 0, 0, sl_erase, CF_ERASE_PROJ}};
+#if TESSERA_MIDI_ONLY
+static const sheet_row_t SHEET_RELOAD[] = {{"Reload", 0, 0, project_reload, 0}, {"Save here", 0, 0, sl_save, 0},   /* (the */
+    {"Rename", 0, 0, name_rename, 0}, {"Boot", sl_boot_v, 0, sl_boot, 0}, {"Erase", 0, 0, sl_erase, CF_ERASE_PROJ}};   /* music's slot) */
+#endif
 static const sheet_row_t SHEET_TEMPLATE[] = {{"Load template", 0, 0, sl_load, 0}, {"Save as template", 0, 0, sl_save, 0}};
 static const sheet_row_t SHEET_IMPORT[] = {{"Import here",0,0,sysex_choose,0},{"Cancel import",0,0,sysex_cancel,0}};
 static const sheet_row_t SHEET_BULK[] = {{"Send selected",0,0,bulk_send,0},{"Erase selected",0,0,bulk_erase_ask,CF_BULK_ERASE},{"Clear selection",0,0,bulk_clear,0}};
@@ -144,6 +151,10 @@ static void slot_enter(void)
     str_cpy(t + str_len(t), used ? nm : "Empty", sizeof t - str_len(t));
     if (k == SK_PROJECT && r + 1u == (uint32_t)PROJ_TMPL)
         sheet_open(t, used ? "saved" : "empty", SHEET_TEMPLATE, NELEM(SHEET_TEMPLATE));
+#if TESSERA_MIDI_ONLY
+    else if (k == SK_PROJECT && used && project_cur_is(r))
+        sheet_open(t, "saved", SHEET_RELOAD, NELEM(SHEET_RELOAD));
+#endif
     else if (k == SK_PROJECT)
         sheet_open(t, used ? "saved" : "empty", SHEET_PROJECT, NELEM(SHEET_PROJECT));
     else if (!TESSERA_MIDI_ONLY && k == SK_USER)
@@ -181,17 +192,13 @@ static void slot_draw(void)
           up_gen * 7919u + library_engine() * 104729u + bulk.on * 19u + bulk.anchor * 23u + bulk.end * 29u + sx_import.count * 37u;
     for (r = slv.first; r < slv.first + vis; r++)
         sig = str_hash(sig + (uint32_t)slot_row(k, r, tag, nm), nm);
-#if MELODEE_LOOK
     sound_name(TSEL, nm);
     sig = str_hash(sig + TSEL->eng_req * 3u, nm);       /* (the sound under the rows) */
-#endif
     if (!ui.force && sig == slv.sig)
         return;
     slv.sig = sig;
-#if MELODEE_LOOK
     mo_slot_sound();
     mo_foot_line();
-#endif
     UZ(uz_list_set(EN_K1, -1, (int32_t)cur, (int32_t)slv.first, 1));   /* (zones: KNOB 1 the slot, OCT+ its sheet) */
     UZ(uz_begin(UZ_G_LIST));
     for (r = slv.first, y = SL_Y0; r < slv.first + vis; r++) {
@@ -209,11 +216,9 @@ static void slot_draw(void)
             slot_detail(k, r, used, d);
             if(sx_import.count){fmt_int(d,sx_import.count);str_cpy(d+str_len(d)," incoming patches",20);}
             else if(bulk_has(r))str_cpy(d,"Selected",24);
-#if MELODEE_LOOK
             mo_slot_card(tag, used ? nm : "Empty", used, d, boot == r + 1u, y);
             y += SL_CARD;
             continue;
-#endif
             cv_text_on(16 + text_w(&AF_M, tag) + 8, 28, &AF_X, d, T_MID, T_LIFT);
             if (boot == r + 1u) {
                 cv_rrect(186, 10, 40, 18, 5, T_SURF, T_LIFT);
@@ -222,7 +227,6 @@ static void slot_draw(void)
             cv_blit(0, (uint32_t)y);
             y += SL_CARD;
         } else {
-#if MELODEE_LOOK
             {
                 int32_t span = (int32_t)(PV_SOUND_Y - 2 - SL_Y0), th = n > vis ? span * (int32_t)vis / (int32_t)n : 0;
                 mo_slot_row(tag, nm, used, boot == r + 1u, k != SK_PROJECT && bulk_has(r), y,
@@ -230,7 +234,6 @@ static void slot_draw(void)
             }
             y += SL_ROW;
             continue;
-#endif
             cv_begin(240, SL_ROW, T_BG);
             if(k!=SK_PROJECT && bulk_has(r))cv_rect(6,3,3,SL_ROW-6,T_THEME);
             cv_text_on(16, 5, &AF_S, tag, used ? T_MID : T_DIM, T_BG);

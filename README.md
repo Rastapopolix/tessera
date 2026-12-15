@@ -40,16 +40,20 @@ tiles arranged into a larger pattern. The word also meant a die, which suits the
 cut tiles into geometric patterns. Tessera for FM-1 is not
 related to the Tessera plugins for VCV Rack, nor to Audio Damage's Tessera.
 
-## Tessera MIDI: public beta
+## Tessera MIDI
 
 <p align="center"><b>The FM-1 as a sequencer for your other gear, and your modular.</b></p>
 
-**Tessera MIDI** is a second build of Tessera with the sound engines taken out and the room used for MIDI: everything
-on this page that makes music (the generators, the long form, harmony, the mods) now plays your synths, drum
-machines and modular instead. Choose it in the [web installer](https://rastapopolix.github.io/tessera/webapp/installer/);
-choose the standard build to go back. Projects open in both.
+**[Tessera MIDI 1.0](docs/RELEASE_MIDI_1.0.md)** is the first stable release of the second build of Tessera: the sound
+engines are taken out and the room is used for MIDI. Everything on this page that makes music (the generators, the long
+form, harmony, the mods) plays your synths, drum machines and modular instead. Choose it in the
+[web installer](https://rastapopolix.github.io/tessera/webapp/installer/); choose the standard build, Tessera Synth, to
+go back. Projects open in both. It has its own version numbers.
 
 - **8 tracks** (four at a time, or all eight on one screen), **32 mods**, **no voice limit**: chords of up to six notes.
+- **The Map** (new in 1.0): the whole piece on one page before you press PLAY. In the
+  [web editor](https://rastapopolix.github.io/tessera/webapp/editor-midi/) you compose on it: say which tracks play in
+  each section, change the form and the length, draw the energy curve, with undo.
 - **MIDI effects and routing** per track: echo, strum, humanise, velocity and pitch ranges, channel spread for
   polysynths, splits and velocity layers, Program Changes per section, a groove over every track.
 - **The USB host**: up to four MIDI devices on a powered hub, with clock, thru, a monitor and a timing check.
@@ -61,10 +65,16 @@ choose the standard build to go back. Projects open in both.
 - **Just Friends and W/** over crow's ii bus: played as polysynths (or a voice a track), with mods onto JF's RUN and
   W/'s wave, FM and low-pass gate, so the piece's ENERGY or form moves their sound.
 
-It is a **public beta**: back up with the web editor before you install it, and tell us what works and what doesn't
-in an [issue](https://github.com/Rastapopolix/tessera/issues) (say "Tessera MIDI" and its version). Read the
-**[Tessera MIDI manual](MIDI.md)** (also [on the site](https://rastapopolix.github.io/tessera/midi/)) and the
-[recipes for crow, Just Friends and W/](RECIPES.md#tessera-midi-crow-just-friends-and-w).
+<p align="center"><img src="assets/brand/midi_map.png" alt="The web editor's Map tab: the sections and the energy along the top, and a row for each of the eight tracks with bars where it plays" width="720"></p>
+
+**[Watch it in seven minutes](https://rastapopolix.github.io/tessera/#map)**: ATLAS and Euclid, GROW and CELLS,
+chords, the MIDI pages, STAGES and BREATH, crow, Just Friends and W/, ENTRIES, MOVES, MAP and LANDSCAPE,
+and a piece composed on the Map.
+
+Back up with the web editor before you install it: Tessera MIDI keeps big projects where Tessera Synth's user presets
+were. Read the **[Tessera MIDI manual](MIDI.md)** (also [on the site](https://rastapopolix.github.io/tessera/midi/)) and
+the [recipes for crow, Just Friends and W/](RECIPES.md#tessera-midi-crow-just-friends-and-w). Found a problem? Open an
+[issue](https://github.com/Rastapopolix/tessera/issues) and say "Tessera MIDI" and its version.
 
 ## New in 3.7
 
@@ -133,7 +143,8 @@ and sequences from the computer with the [web editor](https://rastapopolix.githu
 
 Each release has two builds: `tessera-X.Y.fwsc` (standard, dual core: start here) and
 `tessera-X.Y-1core.fwsc` (single core, for FM-1s that crash with the standard build).
-The installer also offers **Tessera MIDI**, the build for driving other gear, under its own heading.
+The installer also offers **Tessera MIDI**, the build for driving other gear, under its own heading. Its releases are
+tagged `midi-vX.Y` and hold `tessera-midi-X.Y.fwsc` and `tessera-midi-X.Y-1core.fwsc`.
 
 When a beta is out, the installer offers it as **Beta**, with what is new. Found a problem? Open an [issue](https://github.com/Rastapopolix/tessera/issues) with the firmware version (MENU > ABOUT), the steps, and what you expected.
 
@@ -173,7 +184,7 @@ later) works with Tessera 3.3 and later only: earlier Tessera reports an identit
 * **MIDI OUT** of every track and the generators, each on a channel of its own (GLO > MIDI OUT), and **CLOCK OUT**,
   over USB.
 * **Tessera MIDI**, a second build for driving other gear: 8 tracks, MIDI effects and routing, the USB host, and
-  crow, Just Friends and W/ for modulars ([above](#tessera-midi-public-beta)).
+  crow, Just Friends and W/ for modulars ([above](#tessera-midi)).
 * **USB audio**: stereo in and out with a computer, or the four tracks as separate stems (new in 3.5).
 * **Its own look**: one ink on black and a 5 x 7 pixel font, as on a monochrome OLED; YELLOW by default, or
   WHITE, GREEN, BLUE, RED, or ORANGE, PINK, HOT PINK or LILAC as the FM-1's shells, or MOSAIC, SUNSET, OCEAN or NEON: a colour per

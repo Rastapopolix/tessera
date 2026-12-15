@@ -64,7 +64,8 @@ int main(int argc, char **argv)
             gen_chord_save(&a, &s);
             memset(&b, 0, sizeof b);
             gen_chord_load(&b, &s);
-            CHECK(b.hit == h && ((s.p0 >> 5) & 3u) == GEN_CH_SAVED(h) && (s.p0 >> 7) == (h >= GEN_CH_DOUBLE),
+            CHECK(b.hit == h && ((s.p0 >> 5) & 3u) == (h == GEN_CH_STAB ? GEN_CH_BEAT : GEN_CH_SAVED(h)) &&   /* (STAB: a chop's BEAT) */
+                  (s.p0 >> 7) == (h >= GEN_CH_DOUBLE),
                   "a section's snapshot: HIT %u back as %u, others read %u", h, b.hit, (s.p0 >> 5) & 3u);
         }
     }

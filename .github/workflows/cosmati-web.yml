@@ -1,0 +1,60 @@
+name: Cosmati online
+
+# Online Cosmati (web/cosmati/README.md): the plugin's core and window built for a browser with Emscripten 6.0.12 (as
+# the web simulator), then both halves tested together without a browser (web/cosmati/test_cosmati.mjs). On pull
+# requests into develop that touch it or the plugin's sources, and by hand. build/cosmati/ is kept as the run's
+# artifact: unzip it and serve it (python3 -m http.server) to try it. Nothing is published.
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'web/cosmati/**'
+      - 'platform/plugin/**'
+      - 'platform/core/**'
+      - '.github/workflows/cosmati-web.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libharfbuzz-dev libfribidi-dev libraqm-dev
+          python -m pip install Pillow fonttools==4.68.0
+      - name: Generated headers (platform/plugin/gen.py)
+        run: python platform/plugin/gen.py
+      - uses: actions/cache@v4
+        with:
+          path: .nightly-deps/emsdk
+          key: emsdk-6.0.12-v1
+      - name: Build (Emscripten 6.0.12)
+        env:
+          EMSDK: ${{ github.workspace }}/.nightly-deps/emsdk
+        run: |
+          if [ ! -x "$EMSDK/upstream/emscripten/emcc" ]; then
+            git clone -q https://github.com/emscripten-core/emsdk.git "$EMSDK"
+            "$EMSDK/emsdk" install 6.0.12
+          fi
+          "$EMSDK/emsdk" activate 6.0.12 >/dev/null
+          web/cosmati/build.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Test both halves together
+        run: node web/cosmati/test_cosmati.mjs build/cosmati
+      - name: The pages keep the Mono face
+        run: python tools/gen_mono_webfont.py --check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cosmati-online
+          path: build/cosmati/

@@ -34,6 +34,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -42,6 +43,7 @@
 #include <mutex>
 #include <random>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <clap/ext/params.h>
@@ -51,12 +53,15 @@
 
 #include "core_copies.h"
 #include "gui.h"
+#include "fm1save.h"
 #include "midifile.h"
 #include "listen.h"
 #include "presets.h"
 #include "projfile.h"
 #include "pulse.h"
+#include "quit_ext.h"
 #include "resample.h"
+#include "samples.h"
 
 namespace
 {
@@ -89,9 +94,12 @@ struct Param
 
 constexpr uint32_t NSTEMS = NTRACKS;
 constexpr uint32_t NCH = 2 + NSTEMS;   // main L, R, then tracks 1..8 (the core's stems)
+constexpr clap_id SIDE_PORT_ID = 100;   // the input port's id: SIDECHAIN (its level: the MODS source SIDE)
 constexpr uint32_t CLOCK_PORT = 1 + NSTEMS;   // the port after TRACK 8: CLOCK (L the clock, R the reset)
 // CLOCK OUT (TESSERA's menu; setting "clock_out", the bits): MIDI clock in the standalone app, pulses on CLOCK
 enum : int { CLOCK_MIDI = 1, CLOCK_PULSE = 2 };
+
+static std::string upper(std::string s);   // (below: a name as the screen shows it)
 
 struct Tessera : GuiLink
 {
@@ -210,6 +218,9 @@ struct Tessera : GuiLink
     // OUTPUTS (MENU): the eight track ports mono (one channel each: the track before its pan) or stereo pairs (the same,
     // twice); fixed while the instance lives, from the setting when it was made, or the host's pick (audio-ports-config)
     bool mono_outs = projfile::setting_get("outputs") == "mono";
+    // SIDECHAIN: an audio input (not the main one) whose level the MODS source SIDE follows (tess_core_side). In a DAW's
+    // CLAP or VST3 only: not in the standalone app (it would open an audio input, and feeds only a main one) or an AU
+    bool side_in = true;
     // CLOCK OUT (MENU): CLOCK_MIDI | CLOCK_PULSE, this instance's (the setting: a new instance's)
     std::atomic<int> clock_bits{std::atoi(projfile::setting_get("clock_out").c_str()) & 3};
     int clock_out() override { return clock_bits.load(); }
@@ -288,6 +299,9 @@ struct Tessera : GuiLink
         if (in.track >= 0)
             pending.track = in.track;
         in.track = -1;
+        if (in.pattern >= 0)
+            pending.pattern = in.pattern;
+        in.pattern = -1;
         for (int r = 0; r < TESS_NE; r++)
         {
             pending.enc[r] += in.enc[r];
@@ -310,10 +324,18 @@ struct Tessera : GuiLink
     std::string open_file(const std::string &path) override;
     std::string save_file(const std::string &path) override;
     std::string file_name() override;
+    std::string save_for_fm1(const std::string &path_utf8, const int pick[4]) override;
+    std::string file_name_fm1() override;
     std::string export_midi() override;
     std::string midi_drag_file(std::string &path) override;
     std::string midi_clip(std::vector<uint8_t> &f, std::string &file);
     void changed_by_file(const char *what = "OPEN PROJECT");   // (what: the host's undo step's name)
+    // the standalone app's question on quitting (quit_ext): the project as it was last opened, saved, loaded or made
+    // new (a .tsp record), and whether the music differs from it now; quit_ok once the user has answered
+    std::vector<uint8_t> clean_rec;
+    bool quit_ok = false;
+    void mark_clean();
+    bool unsaved();
     // the shell (gui.h): the last one picked in any window, from the plugin's settings
     int shell_i = 0;
     int shell() override { return shell_i; }
@@ -336,19 +358,32 @@ struct Tessera : GuiLink
     int size_room = 0;                  // the screen's width less EXPANDED_ROOM (Gui::screen_width; 0 unknown)
     void size_pick(int pct) override;
     bool size_set(int pct);             // the window at that size (the host's set_size, a pick)
-    // MODE (gui.h): EXPANDED picked in any window (the setting `mode`); the window is EXPANDED in TESSERA's shell
-    std::atomic<bool> mode_expanded{false};
+    // MODE (gui.h): EXPANDED picked in any window, WIDE or TALL (the setting `mode`: fm1, expanded, tall); the window
+    // is EXPANDED in TESSERA's shell
+    std::atomic<bool> mode_expanded{false}, mode_tall{false};
     bool expanded() override { return mode_expanded.load(); }
+    bool tall() override { return mode_tall.load(); }
     bool win_expanded() const { return mode_expanded.load() && Panel::shell_native(shell_i); }
-    int win_w() const { return Panel::width_of(win_expanded()); }
-    void mode_pick(bool on) override;
+    bool win_tall() const { return win_expanded() && mode_tall.load(); }
+    int win_w() const { return Panel::width_of(win_expanded(), win_tall()); }
+    int win_h() const { return Panel::height_of(win_expanded(), win_tall()); }
+    void mode_pick(int mode) override;
+    void mode_load(const std::string &m)   // (the setting: "expanded" WIDE, "tall" TALL, else FM-1)
+    {
+        mode_expanded.store(m == "expanded" || m == "tall");
+        mode_tall.store(m == "tall");
+    }
     // no MODE picked yet: EXPANDED if a screen of width w (Gui::screen_width; 0 unknown: FM-1) has room for its window
-    // at the SIZE it would have, with EXPANDED_ROOM to spare for the DAW's frame; not remembered (a pick is)
+    // at the SIZE it would have, with EXPANDED_ROOM to spare for the DAW's frame: WIDE, else TALL (a squarer monitor,
+    // Cosmati audit F6), else FM-1; not remembered (a pick is)
     static constexpr int EXPANDED_ROOM = 100;
     void mode_default(int w)
     {
         int pct = Panel::size_fit(size_user ? size_user : size_host, true);
-        mode_expanded.store(w > 0 && w >= Panel::W_EXPANDED * pct / 100 + EXPANDED_ROOM);
+        bool wide = w > 0 && w >= Panel::W_EXPANDED * pct / 100 + EXPANDED_ROOM;
+        bool tall = !wide && w > 0 && w >= Panel::W_TALL * pct / 100 + EXPANDED_ROOM;
+        mode_expanded.store(wide || tall);
+        mode_tall.store(tall);
         tracks_on.store(win_expanded());
     }
     void resize_window();               // the window and the host to the mode's width at SIZE
@@ -378,6 +413,42 @@ struct Tessera : GuiLink
     std::string generate(int style, int variation) override;
     std::string gen_swap() override;
     std::string track_do(int what, int track) override;
+    // a word value's list (Cosmati audit J11): its words, as the core shows them, under the core's lock
+    bool word_list(const tess_zone_t &z, std::vector<std::string> &words, int &cur) override
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        return core && Panel::drop_words(*core, z, words, cur);
+    }
+    // a track's properties card (Cosmati audit J12): its rows, or the changed ones set, under the core's lock
+    bool track_props(int track, std::vector<Panel::PropRow> &rows, bool apply) override
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        if (!core) return false;
+        if (apply) return Panel::props_apply(*core, track, rows) > 0;
+        Panel::props_read(*core, track, rows);
+        return !rows.empty();
+    }
+    bool pad_props(int &track, int &pad, int sx, int sy, std::vector<Panel::PropRow> &rows, std::string &title,
+                   bool apply) override
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        if (!core) return false;
+        if (apply)
+        {
+            title = "T" + std::to_string(track + 1) + " PAD";
+            return Panel::pad_props_apply(*core, track, pad, rows) > 0;
+        }
+        if (!Panel::pad_props_read(*core, sx, sy, track, pad, rows, title)) return false;
+        const std::string &n = track >= 0 && track < 8 ? pad_name[track][pad] : std::string();
+        char ref[TESS_PAD_REF];
+        if (pad_data[track][pad] && !n.empty())
+            title += ": " + n;
+        else if (core->pad_ref((uint32_t)track, (uint32_t)pad, ref, sizeof ref, nullptr, nullptr))   // (samples 2c)
+            title += ": MISSING " + upper(samples::stem(ref)).substr(0, 15);
+        else
+            title += ": EMPTY";
+        return true;
+    }
     std::string gen_recall(int dir) override;
     void gen_pick(int style, int variation) override;
     Panel::GenState gen_state() override;
@@ -402,6 +473,82 @@ struct Tessera : GuiLink
     std::chrono::steady_clock::time_point toast_at;
     void toast(const std::string &text);
     std::string take_toast() override;
+    /* user samples (step 1b): the pads' data this instance's core plays (core_lock: set with tess_core_pad, let go
+     * after it), loaded by a thread of their own, one drop at a time */
+    samples::Data pad_data[8][samples::LANES];
+    /* samples 6: each pad's layers 2..4 (tess_core_pad_layer 1..3), as pad_data is the first's. held: a layer's data
+     * (0 pad_data's); pad_put: a layer given to the core (0: tess_core_pad with the name; none: EMPTY, the first's) and
+     * kept in held's place. Both under core_lock */
+    samples::Data pad_lay[8][samples::LANES][TESS_PAD_LAYERS - 1];
+    samples::Data &held(int t, int l, int ly) { return ly ? pad_lay[t][l][ly - 1] : pad_data[t][l]; }
+    void pad_put(int t, int l, int ly, const samples::Data &d, const std::string &name)
+    {
+        const int16_t *p = d ? d->data() : nullptr;
+        const uint32_t n = d ? (uint32_t)d->size() : 0u;
+        if (ly) core->pad_layer((uint32_t)t, (uint32_t)l, (uint32_t)ly, p, n);
+        else core->pad((uint32_t)t, (uint32_t)l, p, n, name.c_str());
+        held(t, l, ly) = d;
+    }
+    struct PadsUndo   // (UNDO SAMPLES, core_lock: the last drop's track as it was: its sound, its pads and their layers)
+    {
+        int track = -1;
+        std::vector<uint8_t> sound;
+        samples::Data data[samples::LANES][TESS_PAD_LAYERS];
+        std::string name[samples::LANES], ref[samples::LANES][TESS_PAD_LAYERS];
+        uint32_t size[samples::LANES][TESS_PAD_LAYERS] = {}, hash[samples::LANES][TESS_PAD_LAYERS] = {};
+        int32_t set[samples::LANES][TESS_PAD_LEN];
+    } pads_undo;
+    int samples_undo() override
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        return pads_undo.track;
+    }
+    std::string pad_name[8][samples::LANES];   // (core_lock: each pad's file's name, upper case, as on the card)
+    std::thread loader;
+    std::atomic<bool> loading{false};
+    std::string drop_samples(int track, int sx, int sy, const std::vector<std::string> &paths) override;
+    void load_pads(int track, int lane, const std::vector<std::string> &files, uint32_t rate);
+    void pads_clear();   // (the copy's next user must not play this one's data: before delete)
+    /* samples 2a: a project's load set the pads (their paths, no sample held: tess_core_pads_loaded steps, seen in
+     * process): on the main thread their files are found again (samples::find, the sample folder) and loaded */
+    uint32_t pads_seen = 0;   // (core_lock: the core's pads_loaded as last seen)
+    uint32_t pads_done = ~0u;   // (core_lock: the pads_loaded relink_pads last answered)
+    samples::Data embedded[8][samples::LANES][TESS_PAD_LAYERS];   // (core_lock: samples 2b, the DAW state's audio, till relink_pads)
+    std::atomic<bool> pads_relink{false};
+    void relink_pads();
+    /* G15 (Cosmati audit): the track outputs named for what each plays ("T1 PAD", "T4 DRUM", a track's own name), as
+     * tess_core_track_label has them: looked at once a second with the view (the audio thread: label_seen), handed to
+     * the host's thread under label_lock (port_label, read by ap_get) and the host asked to read the names again */
+    char label_seen[8][CLAP_NAME_SIZE] = {};
+    char port_label[8][CLAP_NAME_SIZE] = {};
+    std::mutex label_lock;
+    std::atomic<bool> labels_renamed{false};
+    uint32_t label_views = 0;
+    void labels_check();
+    static std::string sample_folder();   // (SETTINGS' sample folder: the setting, else Documents/Cosmati/Samples)
+    std::string kit_from;   // (core_lock; samples 2d: the opened .tsp's kit folder, looked in after the sample folder)
+    /* samples 2c: a pad is missing when the project names its file (tess_core_pad_ref) but no sample was found for it;
+     * FIND MISSING... (or a new sample folder) looks for them in a folder, their paths then where they were found */
+    uint32_t samples_missing() override;
+    std::string find_missing(const std::string &folder);
+    std::string folder_picked(int req, const std::string &path) override;
+    std::string sample_folder_now() override { return sample_folder(); }
+    bool embed_on() override;
+    void embed_set(bool on) override;
+    /* samples 5, the SAMPLES browser: its rows (samples::library, kit_files, find_files), and a file heard: decoded on
+     * hear_loader (the shared cache), then played once on the main output at -6 dB, over the music (hear_mix, on the
+     * audio thread, which only try_locks hear_lock: a block passed over while a new one is set). hear_hold keeps the
+     * data alive; hear_gen drops a decode overtaken by the next ask */
+    std::vector<Panel::SmpItem> samples_list(const std::string &dir, const std::string &find, std::string &folder) override;
+    std::string audition(const std::string &path) override;
+    void hear_mix(float *l, float *r, uint32_t n);
+    void hear_set(samples::Data d);
+    std::mutex hear_lock;
+    samples::Data hear_hold;
+    const int16_t *hear_data = nullptr;
+    uint32_t hear_len = 0, hear_pos = 0;
+    std::thread hear_loader;
+    std::atomic<uint32_t> hear_gen{0};
 };
 
 Tessera *self(const clap_plugin_t *p) { return static_cast<Tessera *>(p->plugin_data); }
@@ -439,12 +586,14 @@ std::string Tessera::open_file(const std::string &path)
         uint32_t r;
         {
             std::lock_guard<std::mutex> g(core_lock);
+            kit_from = samples::kit_dir(path);   // (samples 2d: its pads' files may be in MYSONG.samples)
             r = core->load(bytes.data(), (uint32_t)bytes.size());
         }
         if (r)
             return "A PROJECT THIS VERSION CANNOT READ";
         gen_before = false;
         changed_by_file();
+        mark_clean();
         return "OPENED " + (name.empty() ? std::string("THE PROJECT") : name);
     }
     projfile::Backup bk;   // an FM-1 backup: its slots A..D, then the music it was playing
@@ -460,6 +609,7 @@ std::string Tessera::open_file(const std::string &path)
     }
     projfile::tsp_name(bk.music, name);
     changed_by_file();
+    mark_clean();
     if (r)
         return "BACKUP: " + std::to_string(slots) + " SLOTS; ITS MUSIC THIS VERSION CANNOT READ";
     return "BACKUP: " + (name.empty() ? std::string("ITS MUSIC") : name) + ", " + std::to_string(slots) + " SLOTS";
@@ -473,7 +623,76 @@ std::string Tessera::save_file(const std::string &path)
         return "COULD NOT SAVE THE PROJECT";
     if (!projfile::write_file(path, b))
         return "CANNOT WRITE THAT FILE";
-    return "SAVED " + (name.empty() ? std::string("THE PROJECT") : name);
+    clean_rec = b;
+    std::string said = "SAVED " + (name.empty() ? std::string("THE PROJECT") : name);
+    std::vector<samples::KitFile> kit;   // (samples 2d: the pads' files in a folder next to it, MYSONG.samples)
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        const int tracks = (int)core->tracks() < 8 ? (int)core->tracks() : 8;
+        char ref[TESS_PAD_REF];
+        for (int t = 0; t < tracks; t++)
+            for (int l = 0; l < samples::LANES; l++)
+                for (int ly = 0; ly < TESS_PAD_LAYERS; ly++)   // (samples 6: every layer's file)
+                {
+                    uint32_t size = 0;
+                    if (held(t, l, ly) && core->pad_layer_ref((uint32_t)t, (uint32_t)l, (uint32_t)ly, ref, sizeof ref, &size, nullptr))
+                        kit.push_back({ref, size, held(t, l, ly), core->rate()});
+                }
+        kit_from = samples::kit_dir(path);
+    }
+    if (kit.empty()) return said;
+    std::string err;
+    const std::string dir = samples::kit_dir(path);
+    int n = samples::save_kit(kit, dir, sample_folder(), err);
+    if (n < 0) return said + ", " + err;
+    return said + " + " + std::to_string(n) + (n == 1 ? " SAMPLE IN " : " SAMPLES IN ") +
+           upper(std::filesystem::u8path(dir).filename().u8string());
+}
+
+// SAVE FOR FM-1 (Cosmati audit F5): the project with the four tracks picked as 1..4, in the order picked, written as a
+// .tsp the FM-1 opens (it reads tracks 1..4; the rest stay in the record and it skips them). Done on a spare copy of the
+// core (tess_core_track_swap: every reference renumbered, as a move); the instance's own project is untouched. What to
+// show under the keys
+std::string Tessera::save_for_fm1(const std::string &path, const int pick[4])
+{
+    std::vector<uint8_t> rec = record_of(this), out;
+    uint32_t copy = 0;
+    bool again;
+    {
+        std::lock_guard<std::mutex> c(copies_lock);   // (a spare copy, as render_bars)
+        while (copy < tess_copy_count() && copy_used[copy])
+            copy++;
+        if (copy >= tess_copy_count())
+            return "NO SPARE CORE: CLOSE AN INSTANCE";
+        copy_used[copy] = true;
+        again = copy_booted[copy];
+        copy_booted[copy] = true;
+    }
+    const tess_core_vt *c = tess_copy(copy);
+    c->boot();
+    if (again)
+        c->project_new();
+    else
+        copy_setup_n[copy] = c->setup_save(copy_setup[copy], sizeof copy_setup[0]);
+    std::string err = fm1_record(c, rec, pick, out);
+    {
+        std::lock_guard<std::mutex> g(copies_lock);
+        copy_used[copy] = false;
+    }
+    if (!err.empty()) return err;
+    if (!projfile::write_file(path, out)) return "CANNOT WRITE THAT FILE";
+    char said[48];
+    std::snprintf(said, sizeof said, "SAVED FOR FM-1: T%d T%d T%d T%d AS 1-4", pick[0] + 1, pick[1] + 1, pick[2] + 1,
+                  pick[3] + 1);
+    return said;
+}
+
+std::string Tessera::file_name_fm1()
+{
+    std::string name;
+    projfile::tsp_name(record_of(this), name);
+    std::string f = projfile::tsp_file_name(name);
+    return f.substr(0, f.size() - 4) + " FM-1.tsp";
 }
 
 // the project (a .tsp record) played from the top for bars bars on a spare copy of the core (midifile::render), as
@@ -578,6 +797,12 @@ std::string Tessera::midi_drag_file(std::string &path)
     return "";
 }
 
+void Tessera::mark_clean() { clean_rec = record_of(this); }
+
+// the music differs from the project last opened, saved or loaded (EVOLVE and the like change it as it plays, as
+// they would before a SAVE on the FM-1)
+bool Tessera::unsaved() { return record_of(this) != clean_rec; }
+
 std::string Tessera::file_name()
 {
     std::string name;
@@ -668,6 +893,388 @@ std::string Tessera::take_toast()
     return r;
 }
 
+// ---- user samples (step 1b): a drop's files decoded on the loader thread (samples.h: the shared cache), then handed
+// to the core under core_lock (a pad's old data let go only after); the result as a toast
+static std::string upper(std::string s)
+{
+    for (char &c : s) c = (char)std::toupper((unsigned char)c);
+    return s;
+}
+
+std::string Tessera::drop_samples(int track, int sx, int sy, const std::vector<std::string> &paths)
+{
+    if (loading.load())
+        return "STILL LOADING SAMPLES";
+    if (loader.joinable())
+        loader.join();
+    std::vector<std::string> files = samples::expand(paths);
+    if (files.empty())
+        return "NO WAV OR AIFF THERE";
+    int lane = -1;
+    uint32_t rate, tracks;
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        tracks = core->tracks(), rate = core->rate();
+        if (track < 0) track = (int)core->track();
+        if (sx >= 0 && sy >= 0 && (uint32_t)track == core->track()) lane = core->lane_at(sx, sy);
+    }
+    if (track < 0 || (uint32_t)track >= tracks || track >= 8)
+        return "NO SUCH TRACK";
+    loading = true;
+    loader = std::thread([this, track, lane, files, rate] {
+        load_pads(track, lane, files, rate);
+        loading = false;
+    });
+    return files.size() == 1 ? "LOADING " + upper(samples::stem(files[0])) : "LOADING " + std::to_string(files.size()) + " SAMPLES";
+}
+
+void Tessera::load_pads(int track, int lane, const std::vector<std::string> &files, uint32_t rate)
+{
+    std::array<std::vector<int>, samples::LANES> to;   // (each lane's files: its layers, in order)
+    if (files.size() == 1)   // one file: the lane it was dropped on, else the one its name says, else KICK
+    {
+        int l = lane >= 0 ? lane : samples::lane_of(files[0]);
+        to[(size_t)(l < 0 ? 0 : l)] = {0};
+    }
+    else   // a kit: by name, a lane's files its layers (samples.h assign_layers)
+        to = samples::assign_layers(files);
+    struct Got { samples::Data d; uint32_t size = 0, hash = 0; int file = -1; };
+    std::vector<Got> got[samples::LANES];   // (the layers read, in order; one that could not be read left out)
+    const std::string folder = sample_folder();
+    std::string err;
+    int n = 0, failed = 0;
+    for (int l = 0; l < samples::LANES; l++)
+    {
+        for (int f : to[(size_t)l])
+        {
+            Got g;
+            std::string e;
+            g.d = samples::load(files[(size_t)f], rate, e, &g.size, &g.hash), g.file = f;
+            if (g.d) got[l].push_back(g);
+            else failed++, err = e;
+        }
+        n += !got[l].empty();
+    }
+    if (!n)
+    {
+        toast(err.empty() ? "NO SAMPLE LOADED" : err);
+        return;
+    }
+    samples::Data old[samples::LANES][TESS_PAD_LAYERS];
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        {   // (UNDO SAMPLES: the track's sound and pads as they are now, every layer)
+            PadsUndo &u = pads_undo;
+            u.sound.resize(core->tsp_max());
+            uint32_t len = core->track_copy((uint32_t)track, u.sound.data(), (uint32_t)u.sound.size());
+            u.sound.resize(len);
+            u.track = len ? track : -1;
+            for (int l = 0; l < samples::LANES; l++)
+            {
+                u.name[l] = pad_name[track][l];
+                for (int ly = 0; ly < TESS_PAD_LAYERS; ly++)
+                {
+                    char ref[TESS_PAD_REF];
+                    u.data[l][ly] = held(track, l, ly);
+                    u.ref[l][ly] = core->pad_layer_ref((uint32_t)track, (uint32_t)l, (uint32_t)ly, ref, sizeof ref,
+                                                       &u.size[l][ly], &u.hash[l][ly]) ? ref : "";
+                }
+                for (int w = 0; w < TESS_PAD_LEN; w++) u.set[l][w] = core->pad_get((uint32_t)track, (uint32_t)l, (uint32_t)w);
+            }
+        }
+        core->kit_user((uint32_t)track);   // (a DRUM track playing KIT USER: made one when it is not)
+        for (int l = 0; l < samples::LANES; l++)
+            if (!got[l].empty())
+            {
+                const std::string name = upper(samples::stem(files[(size_t)got[l][0].file])).substr(0, 15);
+                pad_name[track][l] = name;
+                for (int ly = 0; ly < TESS_PAD_LAYERS; ly++)   // (the layers read; the rest none: a drop replaces them)
+                {
+                    const Got *e = ly < (int)got[l].size() ? &got[l][(size_t)ly] : nullptr;
+                    old[l][ly] = std::move(held(track, l, ly));
+                    pad_put(track, l, ly, e ? e->d : nullptr, name);
+                    if (e)   // (saved with the project: TSP_SMPL, layers 2..4 TSP_SLAYR)
+                        core->pad_layer_ref_set((uint32_t)track, (uint32_t)l, (uint32_t)ly,
+                                                samples::ref_of(files[(size_t)e->file], folder, TESS_PAD_REF).c_str(),
+                                                e->size, e->hash);
+                }
+            }
+    }   // (old: let go here, the core no longer reads it)
+    auto layers = [&](int l) { return got[l].size() > 1 ? " x" + std::to_string(got[l].size()) : std::string(); };
+    std::string msg;
+    if (n == 1)
+        for (int l = 0; l < samples::LANES; l++)
+            if (!got[l].empty())
+                msg = std::string(samples::lane_name(l)) + ": " + upper(samples::stem(files[(size_t)got[l][0].file])) + layers(l);
+    if (n > 1)
+    {
+        msg = std::to_string(n) + " PADS:";
+        for (int l = 0; l < samples::LANES; l++)
+            if (!got[l].empty()) msg += std::string(" ") + samples::lane_name(l) + layers(l);
+    }
+    if (failed) msg += " (" + std::to_string(failed) + " NOT READ: " + err + ")";
+    toast("T" + std::to_string(track + 1) + " " + msg + " (UNDO: ITS MENU)");
+}
+
+std::vector<Panel::SmpItem> Tessera::samples_list(const std::string &dir, const std::string &find, std::string &folder)
+{
+    folder = sample_folder();
+    std::vector<Panel::SmpItem> out;
+    auto lane = [](const std::string &f) {   // (where a file alone goes, as load_pads: its name's lane, else KICK)
+        int l = samples::lane_of(f);
+        return std::string("TO ") + samples::lane_name(l < 0 ? 0 : l);
+    };
+    if (!find.empty())
+        for (const samples::Entry &e : samples::find_files(folder, find))
+        {
+            const std::string k = samples::kit_of(e.path, folder);
+            out.push_back({e.path, e.name, k.empty() ? lane(e.path) : k, false});
+        }
+    else if (!dir.empty())
+        for (const samples::Entry &e : samples::kit_files(dir))
+            out.push_back({e.path, e.name, lane(e.path), false});
+    else
+        for (const samples::Entry &e : samples::library(folder))
+            out.push_back({e.path, e.name, e.kit ? std::to_string(e.files) + (e.files == 1 ? " FILE" : " FILES") : lane(e.path), e.kit});
+    return out;
+}
+
+void Tessera::hear_set(samples::Data d)
+{
+    samples::Data old;
+    {
+        std::lock_guard<std::mutex> g(hear_lock);
+        old = std::move(hear_hold);
+        hear_hold = std::move(d);
+        hear_data = hear_hold ? hear_hold->data() : nullptr;
+        hear_len = hear_hold ? (uint32_t)hear_hold->size() : 0;
+        hear_pos = 0;
+    }   // (old let go here: the audio thread no longer reads it)
+}
+
+std::string Tessera::audition(const std::string &path)
+{
+    const uint32_t gen = ++hear_gen;
+    if (hear_loader.joinable())
+        hear_loader.join();
+    if (path.empty())
+    {
+        hear_set(nullptr);
+        return "";
+    }
+    uint32_t rate;
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        rate = core->rate();
+    }
+    hear_loader = std::thread([this, path, rate, gen] {
+        std::string err;
+        samples::Data d = samples::load(path, rate, err);
+        if (hear_gen.load() != gen) return;   // (overtaken: the next one asked is heard)
+        if (!d) toast(err.empty() ? "NOT READ" : err);
+        hear_set(d);
+    });
+    return "";
+}
+
+// on the audio thread: the file heard added to the main output, once, at -6 dB; its end a 5 ms fade
+void Tessera::hear_mix(float *l, float *r, uint32_t n)
+{
+    std::unique_lock<std::mutex> g(hear_lock, std::try_to_lock);
+    if (!g.owns_lock() || !hear_data || !l || hear_pos >= hear_len)
+        return;
+    const uint32_t fade = (uint32_t)(rate * 0.005) + 1u;
+    for (uint32_t i = 0; i < n && hear_pos < hear_len; i++, hear_pos++)
+    {
+        const uint32_t left = hear_len - hear_pos;
+        float v = hear_data[hear_pos] * (0.5f / 32768.0f);
+        if (left < fade) v *= (float)left / (float)fade;
+        l[i] += v;
+        if (r) r[i] += v;
+    }
+}
+
+std::string Tessera::sample_folder()
+{
+    std::string f = projfile::setting_get("sample_folder");
+    if (!f.empty()) return f;
+    std::string pr = projfile::presets_dir();   // (Documents/Tessera/Presets: its Documents)
+    if (pr.empty()) return "";
+    return (std::filesystem::u8path(pr).parent_path().parent_path() / "Cosmati" / "Samples").u8string();
+}
+
+uint32_t Tessera::samples_missing()
+{
+    std::lock_guard<std::mutex> g(core_lock);
+    if (!core) return 0;
+    uint32_t m = 0;
+    const int tracks = (int)core->tracks() < 8 ? (int)core->tracks() : 8;
+    char ref[TESS_PAD_REF];
+    for (int t = 0; t < tracks; t++)
+        for (int l = 0; l < samples::LANES; l++)
+            for (int ly = 0; ly < TESS_PAD_LAYERS; ly++)
+                if (!held(t, l, ly) && core->pad_layer_ref((uint32_t)t, (uint32_t)l, (uint32_t)ly, ref, sizeof ref, nullptr, nullptr))
+                    m |= 1u << t;
+    return m;
+}
+
+std::string Tessera::find_missing(const std::string &folder)
+{
+    struct Want { int t, l, ly; std::string ref; uint32_t size; };
+    std::vector<Want> want;
+    uint32_t gen, rate;
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        gen = core->pads_loaded(), rate = core->rate();
+        const int tracks = (int)core->tracks() < 8 ? (int)core->tracks() : 8;
+        char ref[TESS_PAD_REF];
+        for (int t = 0; t < tracks; t++)
+            for (int l = 0; l < samples::LANES; l++)
+                for (int ly = 0; ly < TESS_PAD_LAYERS; ly++)
+                {
+                    uint32_t size = 0;
+                    if (!held(t, l, ly) && core->pad_layer_ref((uint32_t)t, (uint32_t)l, (uint32_t)ly, ref, sizeof ref, &size, nullptr))
+                        want.push_back({t, l, ly, ref, size});
+                }
+    }
+    if (want.empty()) return "NO PADS MISSING";
+    const std::string home = sample_folder();   // (the paths kept: relative to the sample folder when in it)
+    int found = 0;
+    for (const Want &w : want)
+    {
+        std::string path = samples::find(w.ref, w.size, folder), err;
+        uint32_t size = 0, hash = 0;
+        samples::Data d = path.empty() ? nullptr : samples::load(path, rate, err, &size, &hash);
+        if (!d) continue;
+        std::lock_guard<std::mutex> g(core_lock);
+        if (core->pads_loaded() != gen) return "";   // (another project since: its own relink follows)
+        const std::string name = upper(samples::stem(path)).substr(0, 15);
+        pad_put(w.t, w.l, w.ly, d, name);
+        core->pad_layer_ref_set((uint32_t)w.t, (uint32_t)w.l, (uint32_t)w.ly, samples::ref_of(path, home, TESS_PAD_REF).c_str(),
+                                size, hash);
+        if (!w.ly) pad_name[w.t][w.l] = name;
+        found++;
+    }
+    const int lost = (int)want.size() - found;
+    std::string said = found ? std::to_string(found) + (found == 1 ? " PAD FOUND" : " PADS FOUND") : "NONE FOUND THERE";
+    if (found && lost) said += ", " + std::to_string(lost) + " STILL MISSING";
+    return said;
+}
+
+std::string Tessera::folder_picked(int req, const std::string &path)
+{
+    if (path.empty()) return "";
+    if (req == Panel::FILE_FOLDER)
+    {
+        projfile::setting_put("sample_folder", path);
+        std::string name = upper(std::filesystem::u8path(path).filename().u8string());
+        if (samples_missing())   // (pads missing: looked for in the new folder at once)
+            return "SAMPLE FOLDER " + name + ": " + find_missing(path);
+        return "SAMPLE FOLDER: " + name;
+    }
+    if (req == Panel::FILE_RELINK) return find_missing(path);
+    return "";
+}
+
+static std::atomic<int> embed_cache{-1};   // (EMBED IN DAW PROJECT, every instance's: the setting as last read or set)
+bool Tessera::embed_on()
+{
+    int e = embed_cache.load();
+    if (e < 0) embed_cache = e = projfile::setting_get("embed_samples") != "0";
+    return e == 1;
+}
+void Tessera::embed_set(bool on)
+{
+    embed_cache = on ? 1 : 0;
+    projfile::setting_put("embed_samples", on ? "1" : "0");
+}
+
+void Tessera::relink_pads()
+{
+    struct Want { int t, l, ly; std::string ref; uint32_t size; };
+    std::vector<Want> want;
+    std::string kit;   // (samples 2d: the opened .tsp's kit folder)
+    samples::Data emb[8][samples::LANES][TESS_PAD_LAYERS];   // (the DAW state's audio: it wins over the files)
+    samples::Data let_go[8][samples::LANES][TESS_PAD_LAYERS];
+    uint32_t gen, rate;
+    {
+        std::lock_guard<std::mutex> g(core_lock);
+        gen = core->pads_loaded(), rate = core->rate();
+        if (gen == pads_done) return;   // (answered already: the DAW's state load and process both ask)
+        kit = kit_from;
+        pads_done = gen;
+        for (int t = 0; t < 8; t++)
+            for (int l = 0; l < samples::LANES; l++)
+                for (int ly = 0; ly < TESS_PAD_LAYERS; ly++) emb[t][l][ly] = std::move(embedded[t][l][ly]);
+        const int tracks = (int)core->tracks() < 8 ? (int)core->tracks() : 8;
+        for (int t = 0; t < 8; t++)
+            for (int l = 0; l < samples::LANES; l++)
+            {
+                pad_name[t][l].clear();
+                for (int ly = 0; ly < TESS_PAD_LAYERS; ly++)   // (samples 6: every layer's file)
+                {
+                    let_go[t][l][ly] = std::move(held(t, l, ly));   // (the core holds none of them since the load)
+                    char ref[TESS_PAD_REF];
+                    uint32_t size = 0;
+                    if (t < tracks && core->pad_layer_ref((uint32_t)t, (uint32_t)l, (uint32_t)ly, ref, sizeof ref, &size, nullptr))
+                        want.push_back({t, l, ly, ref, size});
+                }
+            }
+        pads_undo = PadsUndo{};   // (UNDO SAMPLES: a drop's undo no longer fits the loaded project)
+    }
+    if (want.empty()) return;
+    const std::string folder = sample_folder();
+    int found = 0;
+    std::string missing;
+    int kept = 0;
+    for (const Want &w : want)
+    {
+        samples::Data d = emb[w.t][w.l][w.ly];
+        std::string path = d ? w.ref : samples::find(w.ref, w.size, folder), err;
+        if (!d && path.empty() && !kit.empty())   // (then MYSONG.samples: its size, else its name alone, as SAVE put it)
+        {
+            path = samples::find(w.ref, w.size, kit);
+            if (path.empty()) path = samples::find(w.ref, 0, kit);
+        }
+        if (d) kept++;
+        else if (!path.empty()) d = samples::load(path, rate, err);
+        if (!d)
+        {
+            missing += (missing.empty() ? "" : " ") + upper(samples::stem(w.ref));
+            continue;
+        }
+        std::lock_guard<std::mutex> g(core_lock);
+        if (core->pads_loaded() != gen) return;   // (another project since: its own relink follows)
+        const std::string name = upper(samples::stem(path)).substr(0, 15);
+        pad_put(w.t, w.l, w.ly, d, name);
+        if (!w.ly) pad_name[w.t][w.l] = name;
+        found++;
+    }
+    const int lost = (int)want.size() - found;
+    toast(lost ? std::to_string(lost) + (lost == 1 ? " PAD MISSING: " : " PADS MISSING: ") + missing +
+                     " (FIND MISSING...: THE TRACK'S MENU)"
+               : std::to_string(found) + (found == 1 ? " PAD LOADED" : " PADS LOADED") +
+                     (kept == found ? " FROM THE PROJECT" : ""));
+}
+
+void Tessera::pads_clear()
+{
+    if (loader.joinable())
+        loader.join();
+    hear_gen++;
+    if (hear_loader.joinable())
+        hear_loader.join();
+    hear_set(nullptr);
+    std::lock_guard<std::mutex> g(core_lock);
+    for (uint32_t tr = 0; tr < 8; tr++)
+        for (uint32_t l = 0; l < samples::LANES; l++)
+        {
+            if (pad_data[tr][l])
+                core->pad(tr, l, nullptr, 0, ""), pad_data[tr][l].reset(), pad_name[tr][l].clear();   // (its layers too)
+            for (auto &d : pad_lay[tr][l]) d.reset();
+        }
+}
+
 // TRACK's copy: one for every Cosmati in this process (a track copied in one pastes into another; the copies are the
 // same build's, so each reads the others')
 static std::mutex track_clip_lock;
@@ -680,11 +1287,43 @@ std::string Tessera::track_do(int what, int track)
 {
     char said[64];
     const char *undo = nullptr;
+    samples::Data let_go[samples::LANES][TESS_PAD_LAYERS];   // (UNDO SAMPLES: the drop's samples, let go after the lock)
     {
         std::lock_guard<std::mutex> g(core_lock);
         int n = (int)core->tracks();
         if (track < 0 || track >= n)
             return "";
+        if (what == Panel::TR_RENAME)   // RENAME...: the screen's NAME for it (the keys type; Enter writes it)
+        {
+            core->track_rename((uint32_t)track);
+            return "";
+        }
+        if (what == Panel::TR_UNDO_SAMPLES)   // the track's sound and pads as before its last sample drop
+        {
+            PadsUndo &u = pads_undo;
+            if (u.track != track || track >= 8)
+                return "NOTHING TO UNDO";
+            if (core->track_paste((uint32_t)track, TESS_PASTE_SOUND, u.sound.data(), (uint32_t)u.sound.size()))
+                return "COULD NOT UNDO";
+            for (int l = 0; l < samples::LANES; l++)
+            {
+                for (int ly = 0; ly < TESS_PAD_LAYERS; ly++)   // (every layer and where its file is, as before)
+                {
+                    let_go[l][ly] = std::move(held(track, l, ly));
+                    pad_put(track, l, ly, u.data[l][ly], u.name[l]);
+                    if (u.data[l][ly])
+                        core->pad_layer_ref_set((uint32_t)track, (uint32_t)l, (uint32_t)ly, u.ref[l][ly].c_str(),
+                                                u.size[l][ly], u.hash[l][ly]);
+                }
+                for (int w = 0; w < TESS_PAD_LEN; w++) core->pad_set((uint32_t)track, (uint32_t)l, (uint32_t)w, u.set[l][w]);
+                pad_name[track][l] = u.name[l];
+            }
+            u = PadsUndo{};
+            std::snprintf(said, sizeof said, "T%d SAMPLES UNDONE", track + 1);
+            undo = "UNDO SAMPLES";
+        }
+        else if (what != Panel::TR_COPY)
+            pads_undo = PadsUndo{};   // (a paste or a move: the drop's undo no longer fits)
         if (what == Panel::TR_COPY)
         {
             std::vector<uint8_t> b(core->tsp_max());
@@ -698,7 +1337,9 @@ std::string Tessera::track_do(int what, int track)
             std::snprintf(said, sizeof said, "T%d COPIED", track + 1);
             return said;
         }
-        if (what == Panel::TR_PASTE || what == Panel::TR_PASTE_SOUND)
+        if (what == Panel::TR_UNDO_SAMPLES)
+            ;   // (done above)
+        else if (what == Panel::TR_PASTE || what == Panel::TR_PASTE_SOUND)
         {
             bool sound = what == Panel::TR_PASTE_SOUND;
             std::lock_guard<std::mutex> c(track_clip_lock);
@@ -1000,7 +1641,7 @@ void Tessera::resize_window()
         gui->set_scale(pct);
     auto *hg = static_cast<const clap_host_gui_t *>(host->get_extension(host, CLAP_EXT_GUI));
     if (hg && hg->request_resize)
-        hg->request_resize(host, (uint32_t)(win_w() * pct / 100), (uint32_t)(Panel::H * pct / 100));
+        hg->request_resize(host, (uint32_t)(win_w() * pct / 100), (uint32_t)(win_h() * pct / 100));
 }
 
 // SIZE picked in the menu: remembered for every window, the window that size
@@ -1011,13 +1652,15 @@ void Tessera::size_pick(int pct)
     resize_window();
 }
 
-// MODE picked in the menu: remembered for every window (EXPANDED: a SIZE over 150 shows at 150), the window that wide
-void Tessera::mode_pick(bool on)
+// MODE picked in the menu: remembered for every window (EXPANDED: a SIZE over 150 shows at 150), the window that size
+void Tessera::mode_pick(int mode)
 {
-    if (on == mode_expanded.load())
+    bool on = mode != Panel::MODE_FM1, tall = mode == Panel::MODE_TALL;
+    if (on == mode_expanded.load() && tall == mode_tall.load())
         return;
+    mode_tall.store(tall);
     mode_expanded.store(on);
-    projfile::setting_put("mode", on ? "expanded" : "fm1");
+    projfile::setting_put("mode", tall ? "tall" : on ? "expanded" : "fm1");
     resize_window();
 }
 
@@ -1455,6 +2098,12 @@ bool p_init(const clap_plugin_t *p)
     auto *t = self(p);
     if (t->core->tracks() != NTRACKS)   // (core_defs.txt and NTRACKS disagree: the ports and ids would be wrong)
         return false;
+    {   // what clap-wrapper wraps us in, if anything (its clapwrapper/wrapper_host.h, by its name)
+        struct wrap_info { const char *(*flavor)(const clap_host_t *); const char *(*name)(const clap_host_t *); };
+        auto *w = static_cast<const wrap_info *>(t->host->get_extension(t->host, "clap-wrapper.host-information/0"));
+        const char *f = w && w->flavor ? w->flavor(t->host) : nullptr;
+        t->side_in = !f || !std::strcmp(f, "vst3");
+    }
     std::lock_guard<std::mutex> g(t->core_lock);
     bool again;
     {
@@ -1507,7 +2156,7 @@ bool p_init(const clap_plugin_t *p)
         std::string sz = projfile::setting_get("size");
         if (!sz.empty()) t->size_user = Panel::size_fit(std::atoi(sz.c_str()), false);
     }
-    t->mode_expanded.store(projfile::setting_get("mode") == "expanded");   // MODE: the one last picked (none: gui_create)
+    t->mode_load(projfile::setting_get("mode"));   // MODE: the one last picked (none: gui_create)
     t->tracks_on.store(t->win_expanded());
     {   // GENERATE: the style (by name) and VARIATION last picked in any window
         std::string st = projfile::setting_get("gen_style"), var = projfile::setting_get("gen_variation");
@@ -1519,6 +2168,8 @@ bool p_init(const clap_plugin_t *p)
     t->params_make();
     t->rc_take();
     t->rc_changed = false;   // (the host asks for the first page itself)
+    t->clean_rec.resize(t->core->tsp_max());   // (a new project: nothing to save until it changes; core_lock is held)
+    t->clean_rec.resize(t->core->save(t->clean_rec.data(), (uint32_t)t->clean_rec.size()));
     return true;
 }
 
@@ -1526,6 +2177,7 @@ void p_destroy(const clap_plugin_t *p)
 {
     auto *t = self(p);
     t->gui.reset();
+    t->pads_clear();
     Fm1Link::get().closed(t);
     uint32_t copy = t->copy;
     delete t;
@@ -1636,6 +2288,9 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
             if (pi.track >= 0)
                 t->core->track_select((uint32_t)pi.track);
             pi.track = -1;
+            if (pi.pattern >= 0)   // (J15's transport row)
+                t->core->pattern((uint32_t)pi.pattern);
+            pi.pattern = -1;
             bool turned = master_turned || !pi.zones.empty();   // (a knob: the settings it moves are one undo step)
             for (int r = 0; r < TESS_NE; r++)
                 if (pi.enc[r])
@@ -1692,6 +2347,12 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
         }
     }
 
+    {   // SIDECHAIN: its level for SIDE, the block's ahead of it (none connected: silence)
+        const clap_audio_buffer_t *b = proc->audio_inputs_count ? &proc->audio_inputs[0] : nullptr;
+        const float *sl = b && b->data32 && b->channel_count ? b->data32[0] : nullptr;
+        const float *sr = sl && b->channel_count > 1 ? b->data32[1] : sl;
+        t->core->side(sl, sr, n, (uint32_t)t->rate);
+    }
     // events at their sample: render up to each, then hand it in
     uint32_t done = 0;
     bool set = false;
@@ -1712,6 +2373,7 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
     }
     if (done < n)
         t->render(out, done, n - done);
+    t->hear_mix(out[0], out[1], n);   // (samples 5: a file the SAMPLES browser plays)
     for (uint32_t port = 0; port < proc->audio_outputs_count && port < 1 + NSTEMS; port++)   // (mono into stereo)
     {
         const clap_audio_buffer_t &b = proc->audio_outputs[port];
@@ -1738,6 +2400,8 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
         {
             t->core->view(&t->shared_view);
             t->rc_take();   // (the controller knobs follow the page)
+            if (++t->label_views >= 30)   // (G15: the track outputs' names, once a second)
+                t->labels_check();
             if (t->tracks_on.load(std::memory_order_relaxed))   // (EXPANDED: TRACKS too)
                 t->core->tracks_view(t->shared_tracks.get(), TESS_TRACKS_W, TESS_TRACKS_H);
             t->view_due = (uint32_t)(t->rate / 30);
@@ -1745,6 +2409,12 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
     }
     else
         t->view_due -= n;
+    if (uint32_t pl = t->core->pads_loaded(); pl != t->pads_seen)   // (samples 2a: a project's pads: their files again)
+    {
+        t->pads_seen = pl;
+        if (!t->pads_relink.exchange(true) && t->host->request_callback)
+            t->host->request_callback(t->host);   // (p_on_main_thread)
+    }
     return CLAP_PROCESS_CONTINUE;
 }
 
@@ -1752,9 +2422,23 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
 // CLOCK (stereo however OUTPUTS is: the clock, the reset). The standalone app (clap_wrapper_standalone.patch) puts
 // CLOCK on the interface's outputs 3 and 4, by its name
 
-uint32_t ap_count(const clap_plugin_t *, bool is_input) { return is_input ? 0 : 2 + NSTEMS; }
+// The one input: SIDECHAIN (stereo, not main), when side_in
+
+uint32_t ap_count(const clap_plugin_t *p, bool is_input) { return is_input ? (self(p)->side_in ? 1 : 0) : 2 + NSTEMS; }
 bool ap_get(const clap_plugin_t *p, uint32_t index, bool is_input, clap_audio_port_info_t *info)
 {
+    if (is_input)
+    {
+        if (index || !self(p)->side_in)
+            return false;
+        info->id = SIDE_PORT_ID;
+        std::strncpy(info->name, "Sidechain", sizeof(info->name));
+        info->flags = 0;
+        info->channel_count = 2;
+        info->port_type = CLAP_PORT_STEREO;
+        info->in_place_pair = CLAP_INVALID_ID;
+        return true;
+    }
     const bool mono = index > 0 && index < CLOCK_PORT && self(p)->mono_outs;   // (OUTPUTS MONO: a track's port one
     if (is_input || index > CLOCK_PORT)                                          // channel)
         return false;
@@ -1764,7 +2448,14 @@ bool ap_get(const clap_plugin_t *p, uint32_t index, bool is_input, clap_audio_po
     else if (index == CLOCK_PORT)
         std::strncpy(info->name, "CLOCK", sizeof(info->name));
     else
-        std::snprintf(info->name, sizeof(info->name), "Track %u", index);
+    {   // (G15: "T1 PAD", as the track's sound or name has it; before the first look, "Track 1")
+        Tessera *t = self(p);
+        std::lock_guard<std::mutex> g(t->label_lock);
+        if (index <= 8 && t->port_label[index - 1][0])
+            std::snprintf(info->name, sizeof(info->name), "%s", t->port_label[index - 1]);
+        else
+            std::snprintf(info->name, sizeof(info->name), "Track %u", index);
+    }
     info->flags = index == 0 ? CLAP_AUDIO_PORT_IS_MAIN : 0;
     info->channel_count = mono ? 1 : 2;
     info->port_type = mono ? CLAP_PORT_MONO : CLAP_PORT_STEREO;
@@ -1775,13 +2466,13 @@ const clap_plugin_audio_ports_t audio_ports = {ap_count, ap_get};
 
 // ---- audio ports configs (a host that offers them: the track ports as stereo pairs, 0, or mono, 1; Main stereo)
 uint32_t apc_count(const clap_plugin_t *) { return 2; }
-bool apc_get(const clap_plugin_t *, uint32_t index, clap_audio_ports_config_t *config)
+bool apc_get(const clap_plugin_t *p, uint32_t index, clap_audio_ports_config_t *config)
 {
     if (index > 1)
         return false;
     config->id = index;
     std::strncpy(config->name, index ? "Tracks mono" : "Tracks stereo", sizeof(config->name));
-    config->input_port_count = 0;
+    config->input_port_count = self(p)->side_in ? 1 : 0;
     config->output_port_count = 2 + NSTEMS;
     config->has_main_input = false;
     config->has_main_output = true;
@@ -1848,6 +2539,7 @@ static const uint32_t LOCKS_MAX = 64;   // (tess_core.c LK_MAX)
 bool st_save(const clap_plugin_t *p, const clap_ostream_t *s)
 {
     auto *t = self(p);
+    const bool embed = t->embed_on();   // (EMBED IN DAW PROJECT: on unless set off; SAMPLES in the menu)
     std::vector<uint8_t> b(t->core->tsp_max());
     uint32_t len;
     {
@@ -1894,6 +2586,26 @@ bool st_save(const clap_plugin_t *p, const clap_ostream_t *s)
                 b.insert(b.begin() + len + n, tag, tag + 8);
                 len += n + 8;
             }
+            if (embed)   // (samples 2b: the pads' audio, last, when there is any and it fits EMBED_MAX)
+            {
+                std::vector<samples::Embedded> pe;
+                for (int tr = 0; tr < 8; tr++)
+                    for (int l = 0; l < samples::LANES; l++)
+                        for (int ly = 0; ly < TESS_PAD_LAYERS; ly++)   // (samples 6: every layer's audio)
+                            if (t->held(tr, l, ly) && t->core->pad_layer_ref((uint32_t)tr, (uint32_t)l, (uint32_t)ly, nullptr, 0, nullptr, nullptr))
+                                pe.push_back({tr, l, t->core->rate(), t->held(tr, l, ly), ly});
+                std::vector<uint8_t> sm = samples::pack_embedded(pe, samples::EMBED_MAX);
+                if (!pe.empty() && sm.empty())
+                    t->toast("SAMPLES OVER 32 MB: THE DAW PROJECT KEEPS THEIR PATHS ONLY");
+                if (!sm.empty())
+                {
+                    uint32_t n = (uint32_t)sm.size();
+                    const uint8_t tag[8] = {(uint8_t)n, (uint8_t)(n >> 8), (uint8_t)(n >> 16), (uint8_t)(n >> 24), 'T', 'S', 'M', 'P'};
+                    b.insert(b.begin() + len, sm.begin(), sm.end());
+                    b.insert(b.begin() + len + n, tag, tag + 8);
+                    len += n + 8;
+                }
+            }
         }
     }
     if (!len)
@@ -1915,10 +2627,13 @@ bool st_load(const clap_plugin_t *p, const clap_istream_t *s)
     std::vector<uint8_t> b(t->core->tsp_max() + 6 + 6 + 260 + 8 + TX58_ENTRY * (uint32_t)t->params.size() +
                            LOCKS_MAX * 3 + 6 + ab_max);
     uint32_t len = 0;
+    const size_t most = b.size() + samples::EMBED_MAX + 8;   // (samples 2b: the pads' audio past it all)
     for (;;)
     {
-        if (len == b.size())
+        if (len == b.size() && b.size() >= most)
             return false;   // larger than any record
+        if (len == b.size())
+            b.resize(std::min(most, b.size() * 2));
         int64_t got = s->read(s, b.data() + len, b.size() - len);
         if (got < 0)
             return false;
@@ -1929,6 +2644,19 @@ bool st_load(const clap_plugin_t *p, const clap_istream_t *s)
     bool ok;
     {
         std::lock_guard<std::mutex> g(t->core_lock);
+        for (auto &row : t->embedded)   // (samples 2b: the pads' audio, the very last part when there is any)
+            for (auto &pad : row)
+                for (auto &d : pad) d.reset();
+        if (len >= 8 && !std::memcmp(&b[len - 4], "TSMP", 4))
+        {
+            uint32_t n = b[len - 8] | (uint32_t)b[len - 7] << 8 | (uint32_t)b[len - 6] << 16 | (uint32_t)b[len - 5] << 24;
+            std::vector<samples::Embedded> pe;
+            if ((uint64_t)n + 8 > len || !samples::unpack_embedded(b.data() + len - 8 - n, n, pe))
+                return false;   // (not a state this build wrote)
+            for (const samples::Embedded &e : pe)
+                if (e.rate == t->core->rate()) t->embedded[e.track][e.lane][e.layer] = e.data;
+            len -= n + 8;
+        }
         bool ab = false;   // (A / B: the last part, once stored)
         if (len >= 8 && !std::memcmp(&b[len - 4], "TSNP", 4))
         {
@@ -1997,7 +2725,11 @@ bool st_load(const clap_plugin_t *p, const clap_istream_t *s)
     if (hp && hp->rescan)
         hp->rescan(t->host, CLAP_PARAM_RESCAN_VALUES);   // (the project's settings: the host reads them again)
     if (ok)
+    {
+        t->mark_clean();   // (the standalone's last session put back, or the DAW's: what is saved where it came from)
         t->toast("SONG PUT BACK BY THE DAW");   // (its undo or redo; a song opening has no window to show it)
+        t->relink_pads();   // (samples 2a/2b: the pads' audio, from the state or the files; on the main thread here)
+    }
     return ok;
 }
 const clap_plugin_state_t state = {st_save, st_load};
@@ -2016,6 +2748,7 @@ bool pl_from_location(const clap_plugin_t *p, uint32_t kind, const char *locatio
     {
         {
             std::lock_guard<std::mutex> g(t->core_lock);
+            t->kit_from = kind == CLAP_PRESET_DISCOVERY_LOCATION_FILE && location ? samples::kit_dir(location) : "";
             r = t->core->load(rec.data(), (uint32_t)rec.size());
         }
         if (r) err = "A PROJECT THIS VERSION CANNOT READ";
@@ -2027,6 +2760,7 @@ bool pl_from_location(const clap_plugin_t *p, uint32_t kind, const char *locatio
     }
     t->gen_before = false;
     t->changed_by_file("PRESET");   // (the DAW's undo: the preset loaded as one step)
+    t->mark_clean();
     std::string name;   // (the toast: a demo's name, or the file's)
     if (location) name = std::filesystem::u8path(location).stem().u8string();
     else for (size_t i = 0; i < presets::demo_count(); i++)
@@ -2162,9 +2896,9 @@ bool gui_set_scale(const clap_plugin_t *p, double scale)
     t->size_host = pct;
     if (projfile::setting_get("mode").empty())   // (no MODE picked: EXPANDED only if it still fits at this scale)
     {
-        bool wide = t->win_expanded();
+        bool wide = t->win_expanded(), tall = t->win_tall();
         t->mode_default(Gui::screen_width());
-        if (wide != t->win_expanded() && t->gui)
+        if ((wide != t->win_expanded() || tall != t->win_tall()) && t->gui)
             t->resize_window();
     }
     if (!was && t->gui && !t->size_user)
@@ -2176,7 +2910,7 @@ bool gui_get_size(const clap_plugin_t *p, uint32_t *w, uint32_t *h)
     auto *t = self(p);
     int pct = t->size_pct();
     *w = (uint32_t)(t->win_w() * pct / 100);
-    *h = (uint32_t)(Panel::H * pct / 100);
+    *h = (uint32_t)(t->win_h() * pct / 100);
     return true;
 }
 bool gui_can_resize(const clap_plugin_t *) { return true; }
@@ -2185,7 +2919,7 @@ bool gui_get_resize_hints(const clap_plugin_t *p, clap_gui_resize_hints_t *h)
     h->can_resize_horizontally = h->can_resize_vertically = true;
     h->preserve_aspect_ratio = true;
     h->aspect_ratio_width = (uint32_t)self(p)->win_w();
-    h->aspect_ratio_height = Panel::H;
+    h->aspect_ratio_height = (uint32_t)self(p)->win_h();
     return true;
 }
 // the SIZE (whole %, in the mode's range) whose width is nearest w
@@ -2198,14 +2932,14 @@ bool gui_adjust_size(const clap_plugin_t *p, uint32_t *w, uint32_t *h)
     auto *t = self(p);
     int pct = size_nearest(t, *w);
     *w = (uint32_t)(t->win_w() * pct / 100);
-    *h = (uint32_t)(Panel::H * pct / 100);
+    *h = (uint32_t)(t->win_h() * pct / 100);
     return true;
 }
 bool gui_set_size(const clap_plugin_t *p, uint32_t w, uint32_t h)
 {
     auto *t = self(p);
     int pct = size_nearest(t, w);
-    if (w == (uint32_t)(t->win_w() * pct / 100) && h == (uint32_t)(Panel::H * pct / 100))
+    if (w == (uint32_t)(t->win_w() * pct / 100) && h == (uint32_t)(t->win_h() * pct / 100))
         return t->size_set(pct);
     return false;
 }
@@ -2239,6 +2973,36 @@ void timer_tick(const clap_plugin_t *p, clap_id)   // (X11: the host's timer dri
 }
 const clap_plugin_timer_support_t timer_ext = {timer_tick};
 
+// ---- the standalone app's quit (clap_wrapper_standalone.patch asks before its window closes or the app quits; no DAW
+// asks: there the DAW keeps the project). Unsaved changes: SAVE (the save dialog; quits once saved), DON'T SAVE, or
+// CANCEL (Gui::ask_save_on_quit, the system's own box). Asked once: a yes holds for the rest of the quit
+bool sq_unsaved(const clap_plugin_t *p) { return self(p)->unsaved(); }
+bool sq_may_quit(const clap_plugin_t *p)
+{
+    auto *t = self(p);
+    if (t->quit_ok || !t->unsaved())
+        return t->quit_ok = true;
+    std::string name;
+    projfile::tsp_name(record_of(t), name);
+    int a = Gui::ask_save_on_quit(name);
+    if (a == Gui::QUIT_CANCEL)
+        return false;
+    if (a == Gui::QUIT_SAVE)
+    {
+        std::string path;
+        if (!Gui::save_dialog(t->file_name(), path))
+            return false;   // (the save dialog cancelled: stay)
+        std::string said = t->save_file(path);
+        if (said.rfind("SAVED", 0) != 0)
+        {
+            Gui::tell(said);   // (CANNOT WRITE THAT FILE ..: stay, the music still unsaved)
+            return false;
+        }
+    }
+    return t->quit_ok = true;
+}
+const tessera_standalone_quit_t quit_ext = {sq_may_quit, sq_unsaved};
+
 const void *p_get_extension(const clap_plugin_t *, const char *id)
 {
     if (!std::strcmp(id, CLAP_EXT_PARAMS)) return &params_ext;
@@ -2250,6 +3014,7 @@ const void *p_get_extension(const clap_plugin_t *, const char *id)
     if (!std::strcmp(id, CLAP_EXT_STATE)) return &state;
     if (!std::strcmp(id, CLAP_EXT_PRESET_LOAD) || !std::strcmp(id, CLAP_EXT_PRESET_LOAD_COMPAT)) return &preset_load_ext;
     if (!std::strcmp(id, CLAP_EXT_LATENCY)) return &latency_ext;
+    if (!std::strcmp(id, TESSERA_STANDALONE_QUIT)) return &quit_ext;
     if (!std::strcmp(id, CLAP_EXT_REMOTE_CONTROLS) || !std::strcmp(id, CLAP_EXT_REMOTE_CONTROLS_COMPAT))
         return &remote_controls_ext;
     return nullptr;
@@ -2257,9 +3022,44 @@ const void *p_get_extension(const clap_plugin_t *, const char *id)
 
 // a setting's values read differently now (a track's engine, an FX type, the scale): the host's lists and lanes
 // show the new names ("CUTOFF 2.1kHz", not "ENGINE 1 54")
+// G15: the tracks' labels now (the audio thread, with the view); any changed: handed on, the host's thread told
+void Tessera::labels_check()
+{
+    label_views = 0;
+    bool changed = false;
+    const uint32_t n = core->tracks() < 8 ? core->tracks() : 8;
+    for (uint32_t k = 0; k < n && k < NSTEMS; k++)
+    {
+        char b[CLAP_NAME_SIZE];
+        core->track_label(k, b, sizeof b);
+        if (std::strcmp(b, label_seen[k]))
+            std::memcpy(label_seen[k], b, sizeof b), changed = true;
+    }
+    if (!changed)
+        return;
+    std::unique_lock<std::mutex> g(label_lock, std::try_to_lock);
+    if (!g.owns_lock())
+    {
+        label_seen[0][0] = 0;   // (busy: tried again in a second)
+        return;
+    }
+    std::memcpy(port_label, label_seen, sizeof port_label);
+    if (!labels_renamed.exchange(true) && host->request_callback)
+        host->request_callback(host);   // (p_on_main_thread)
+}
+
 void p_on_main_thread(const clap_plugin_t *p)
 {
     auto *t = self(p);
+    if (t->labels_renamed.exchange(false))   // (G15: the track outputs' names changed: the host reads them again)
+    {
+        auto *hap = static_cast<const clap_host_audio_ports_t *>(t->host->get_extension(t->host, CLAP_EXT_AUDIO_PORTS));
+        if (hap && hap->rescan && (!hap->is_rescan_flag_supported ||
+                                   hap->is_rescan_flag_supported(t->host, CLAP_AUDIO_PORTS_RESCAN_NAMES)))
+            hap->rescan(t->host, CLAP_AUDIO_PORTS_RESCAN_NAMES);
+    }
+    if (t->pads_relink.exchange(false))   // (samples 2a: a loaded project's pads, their files found again)
+        t->relink_pads();
     if (uint64_t g = t->listen_gen.exchange(0))   // (a note under SPLIT on the LISTEN channel: GENERATE)
     {
         std::string said = t->gen_seed((uint32_t)g, (int)(g >> 32) - 1);

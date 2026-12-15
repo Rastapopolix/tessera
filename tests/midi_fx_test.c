@@ -178,6 +178,25 @@ int main(void)
     run(beat_samples() * 6u);
     mcheck("STOP: nothing left on", balanced() && mfx_n == 0u);
     t->p[P_MECHO] = 0;
+    /* FLOURISH's ECHO (seq_sub.c fl_step): with the track's ECHO off, 3 repeats a dotted 1/8 apart (HEAT 3: 6); on: its
+     * own, HEAT 3 all 8. Not thrown: nothing repeats */
+    {
+        uint32_t got_n[4], c;
+        t->p[P_MEFADE] = 0; t->p[P_MEPIT] = 0; t->p[P_METIME] = 5;
+        for (c = 0; c < 4u; c++) {
+            t->p[P_MECHO] = c < 2u ? 0 : 3;
+            fl_throw = c ? 1u : 0u; fl_throw_fb = c & 1u;   /* (0 not thrown, 1 HEAT 3, 2 ECHO 3, 3 ECHO 3 + HEAT 3) */
+            ngot = 0; clock_s = 0;
+            midi_out_note(t, 60, 100); drain(); run(64);
+            fl_throw = fl_throw_fb = 0;                     /* (the step's over: what was queued plays on) */
+            midi_out_note(t, 60, 0); drain(); run(beat_samples() * 8u);
+            for (i = got_n[c] = 0; i < ngot; i++) got_n[c] += (got[i].st & 0xF0u) == 0x90u && got[i].vel;
+            if (!balanced()) got_n[c] = 99u;
+        }
+        snprintf(line_buf, sizeof line_buf, "FLOURISH ECHO: %u %u %u %u notes", got_n[0], got_n[1], got_n[2], got_n[3]);
+        mcheck(line_buf, got_n[0] == 1u && got_n[1] == 7u && got_n[2] == 4u && got_n[3] == 9u);
+        t->p[P_MECHO] = 0;
+    }
     /* VELOCITY, PITCH: off as a project from before holds them (the OP ENV slots: 0, SUS and LVL 127, clamped) */
     {
         static const uint8_t ID[8] = {P_MVMIN, P_MVCURVE, P_MRLO, P_MVMAX, P_MDBL, P_MSMOOTH, P_MRHI, P_MDVEL};

@@ -5,7 +5,7 @@
  * firmware's name; the first HELLO says the whole screen; a page change says the page and its knobs once it
  * settles; a knob turning says its name and value once it is still; the menu's rows with their place; the
  * header's messages; PLAY and STOP; WHERE says the screen again; 5 s without a HELLO: silent again.
- * Built with -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1; run by tests/run_tests.sh. */
+ * Built with -DMELODEE_ACCESS=1; run by tests/run_tests.sh. */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 
@@ -369,7 +369,6 @@ int main(int argc, char **argv)
         c.src_trk = 0;
         cord_set(cord_ui_sel, &c);
     }
-#if MELODEE_LOOK
     {                                                   /* MOD SCOPE (mscope.c): OCT- held on MODS says it once */
         static const cord_t C2[2] = {{CS_LFO, 0, CD_CUTOFF, 2, 60, 0}, {CS_LFO, 0, CD_TW_DROP, 1, 100, 20, CU_GATE}};
         uint32_t b, k;
@@ -414,7 +413,6 @@ int main(int argc, char **argv)
         bad += check("speak: ..OCT- let go: MODS as before", !cu_scope && !ui.home && str_eq(PAGES[ui.page].title, "MODS"));
         cord_clear();
     }
-#endif
     {                                                   /* ANSWER, SOURCE its own track: OWN, said "OWN PATTERN" (beta7) */
         char b[48];
         uint8_t cs;

@@ -92,6 +92,10 @@ static int oct_dn_page(void)                            /* the page shown has an
         return song.sel < TESSERA_TRACKS && tessera.mode[song.sel] != TESS_ENG_OFF;   /* DEVELOP, CHAIN, SKIP, ROLE */
     if (g == GR_PIECE)
         return tessera.pl_shape == PL_USER;             /* USER's points */
+#if TESSERA_TRACKS > 4
+    if (g == GR_MOVES)
+        return song.sel < TESSERA_TRACKS && entries_parts_n(song.sel);   /* MOVES: a drum track's parts */
+#endif
     return g == GR_EVOLVE || g == GR_MIDICH || g == GR_ENTRIES || PAGES[ui.page].graph == GR_ARP ||   /* ROLL ALL,
                                                          * TRANSPOSE, ROLE, ARP's SWING PROB HOLD ORDER, */
            g == GR_TIMING || g == GR_ENERGY || g == GR_CHAIN || g == GR_TRK || g == GR_CORDS ||   /* SPLIT, DEPTH, REPEAT, PAN, CC, */
@@ -323,10 +327,18 @@ static void ui_leds(void)
     led_put(nl, panel.btn[B_OCTDN], (int)(k & 1u));
     led_put(nl, panel.btn[B_OCTUP], (int)(k >> 1));
     play = !pattern_keys_on() && !(name_on() && !ui.menu) && !ui.layer && !grid_on() && !awake_entry_on() && !land_calm() &&
-           !dl_keys_on() && !sc_keys_on();
+           !dl_keys_on() && !sc_keys_on() && !mv_keys_on();
     c = pattern_keys_on() ? pattern_leds(&pdim, &pbr) : name_on() && !ui.menu ? name_leds() : ui.layer || mixer_live() ? layer_leds() :
         grid_on() ? grid_leds() : awake_entry_on() ? awake_leds() :
-        dl_keys_on() || sc_keys_on() ? 0u : fm1_in.notes & ~kb_layer;   /* the patterns, NAME's keys, the map, the grid, the keys held */
+        dl_keys_on() || sc_keys_on() || mv_keys_on() ? 0u : fm1_in.notes & ~kb_layer;   /* the patterns, NAME's keys, the map, the grid, the keys held */
+#if TESSERA_TRACKS > 4
+    if (mv_keys_on() && !pattern_keys_on())             /* (MOVES: the keys of the selected track's bars out lit; OCT-
+                                                         * held on a drum track, its parts out) */
+        for (k = 0; k < 27u; k++)
+            if (!key_black(k) && (mv_parts_on() ? entries_part_out(mv_let % 3u, song.sel, key_place(k))
+                                                : key_place(k) < entries_moves_bars() && entries_bar_out(mv_let % 3u, song.sel, key_place(k))))
+                c |= 1u << k;
+#endif
 #if TESS_DLANES
     if (dl_keys_on() && !pattern_keys_on() && !ui.layer)   /* (SEQ > LANE: the lanes' keys, the one picked lit) */
         for (k = 0; k < 27u; k++) if (key_black(k) && key_place(k) == ui.lane % NLANE) c |= 1u << k;
@@ -435,7 +447,7 @@ static int32_t list_accel(uint32_t role, int32_t s, uint32_t total, uint32_t *fa
 static void tracks_edit(uint32_t slot, int32_t steps)
 {
     track_t *t = &trk[(UI_BASE + slot) % NTRK];
-#if TESS_SCR_COUNT > 1 && MELODEE_LOOK
+#if TESS_SCR_COUNT > 1
     if (mix_inspect()) {                                /* (the inspector: the selected track's LEVEL, PAN, SEND 1, 2) */
         uint32_t i = MIX_ID[slot & 3u];
         if (slot == 3u && !song.g[G_FXMODE]) return;   /* (CHAIN: one send) */
@@ -1037,6 +1049,35 @@ static void tm_knob_send(const track_t *t, uint32_t cc, uint32_t v)
     fm1_irq_on();
 }
 #endif
+#if TESSERA_MIDI_ONLY
+/* MIDI SETUP > TUNER's knobs: OUT (CROW's: the output AUTO, TRIM and STRETCH are for), AUTO (right: tune it; left:
+ * stop, or not running, its tuning cleared), TRIM, STRETCH (a tenth of a cent a detent, faster turned; crow.c tn) */
+static void tm_tuner_knob(uint32_t k, int32_t s)
+{
+    uint32_t o = tessera.cr_sel % TESS_CR_OUTS;
+    crow_tuner_keep();
+    if (!s) return;
+    if (k == 0u && !crow_tuner_busy()) tessera_param_set(0, TX_CR_OUT, (int32_t)o + 1 + (s > 0 ? 1 : -1));
+    else if (k == 1u && (s > 0 || crow_tuner_busy())) crow_tuner_auto(s);
+    else if (k == 1u) tessera.crt.trim[o] = tessera.crt.str[o] = 0;
+    else if (k >= 2u && !crow_tuner_busy()) {
+        int16_t *v = k == 2u ? &tessera.crt.trim[o] : &tessera.crt.str[o];
+        *v = (int16_t)clamp(*v + accel(EN_K1 + k, s, 2 * TESS_CRT_MAX), -TESS_CRT_MAX, TESS_CRT_MAX);
+    }
+}
+static const char *tm_tuner_value(uint32_t k, char *b)  /* (b: 8 bytes) */
+{
+    uint32_t o = tessera.cr_sel % TESS_CR_OUTS;
+    if (k == 0u) { fmt_int(b, (int32_t)o + 1); return b; }
+    if (k == 1u && crow_tuner_busy()) {                 /* (its step, "2/5") */
+        b[0] = (char)('1' + tn.step), b[1] = '/', b[2] = '5', b[3] = 0;
+        return b;
+    }
+    if (k == 1u) return tn.st == TN_FAIL ? "FAIL" : tessera.crt.trim[o] || tessera.crt.str[o] ? "ON" : "OFF";
+    tn_cents(b, k == 2u ? tessera.crt.trim[o] : tessera.crt.str[o], 1);
+    return b;
+}
+#endif
 static void edit_param(uint32_t slot, int32_t steps)
 {
     int16_t *vp;
@@ -1195,6 +1236,22 @@ static void edit_param(uint32_t slot, int32_t steps)
         ui.force = 1;
         return;
     }
+    if (tm_clk_page()) {                            /* CLOCK: KNOB k row k, a step a detent (ui_menu.c) */
+        tm_clk_knob(slot, steps);
+        ui.force = 1;
+        return;
+    }
+    if (tm_aclk_page()) {                           /* AUDIO CLK: KNOB k row k, a step a detent (midi_out.c) */
+        ac_knob(slot, steps);
+        if (steps) settings_save();                 /* (the device's: settings_persist.c ACLK_TAG; written when stopped) */
+        ui.force = 1;
+        return;
+    }
+    if (tm_tuner_page()) {                          /* TUNER: OUT, AUTO, TRIM, STRETCH (below) */
+        tm_tuner_knob(slot, steps);
+        ui.force = 1;
+        return;
+    }
 #endif
     if (pg->graph == GR_MIDICH && midi_layer_on()) {   /* MIDI OUT, OCT- held: KNOB k track k's TRANSPOSE, a semitone a
                                                         * detent (SOUND, DRUM MAP: the MIDI OUT sheet) */
@@ -1210,6 +1267,31 @@ static void edit_param(uint32_t slot, int32_t steps)
         ui.force = 1;
         return;
     }
+#if TESSERA_TRACKS > 4
+    if (pg->graph == GR_MOVES) {                    /* MOVES: KNOB 1 the section shown (A B C), 2 MOVES, 3 STYLE, 4 DRAW
+                                                     * (right: drawn; left: the last DRAW undone) */
+        if (slot == 0u) mv_let = (uint8_t)(steps > 0 ? (mv_let < 2u ? mv_let + 1u : 2u) : (mv_let ? mv_let - 1u : 0u));
+        else if (slot == 1u) tessera_param_set(0, TX_MV_AMOUNT, (int32_t)tessera.mv_amount + accel(EN_K1 + slot, steps, 50));
+        else if (slot == 2u) tessera_param_set(0, TX_MV_STYLE, (int32_t)tessera.mv_style + steps);
+        else if (steps > 0) {
+            char m[24] = "DRAWN: ";                     /* (the title bar holds 15 letters: "DRAWN: HIP-HOP" fits) */
+            static const char *const ST[TESS_MV_STYLES] = {"DUB", "TECHNO", "HOUSE", "HIP-HOP", "DNB"};
+            entries_moves_draw();
+            str_cpy(m + 7, ST[tessera.mv_style % TESS_MV_STYLES], sizeof m - 7);
+            ui_message(m);
+        } else
+            ui_message(entries_moves_undo() ? "MOVES UNDONE" : "NOTHING TO UNDO");
+        ui.force = 1;
+        return;
+    }
+#endif
+#if TESS_MAP
+    if (pg->graph == GR_MAP) {                      /* MAP: KNOB 1 the cursor, a column a detent (ui_map.c) */
+        map_knob(slot, steps);
+        ui.force = 1;
+        return;
+    }
+#endif
     if (pg->graph == GR_CHAIN) {                    /* CHAIN, the project's: FORM, PHRASE a step a detent, WANDER a
                                                      * percent; OCT+ held: KNOB k place k's REPEAT */
         int layer = chain_layer_on();
@@ -1296,6 +1378,66 @@ static void edit_param(uint32_t slot, int32_t steps)
         ui.force = 1;
         return;
     }
+#if TESS_INPUT
+    if (pg->graph == GR_INPUT) {                    /* INPUT: LEVEL (OFF 1..127), FROM (L+R, L, R) */
+        if (slot < 2u && song.sel < TESSERA_TRACKS) {
+            uint32_t tr = song.sel;
+            int32_t v;
+            if (slot == 0u) {
+                v = (int32_t)tessera.in_lvl[tr] + accel(EN_K1 + slot, steps, 127);
+                tessera.in_lvl[tr] = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v);
+            } else {
+                v = (int32_t)tessera.in_src[tr] + (steps > 0 ? 1 : steps < 0 ? -1 : 0);
+                tessera.in_src[tr] = (uint8_t)(v < 0 ? 0 : v >= (int32_t)TESS_IN_SRCS ? TESS_IN_SRCS - 1u : v);
+            }
+        }
+        ui.force = 1;
+        return;
+    }
+#endif
+#if TESS_BREATH
+    if (pg->graph == GR_BREATH) {                   /* BREATH: LEN (OFF 4..64 bars), IN %, HOLD %, DEPTH */
+        int32_t d = steps > 0 ? 1 : steps < 0 ? -1 : 0, v;
+        if (slot == 0u) {
+            v = (int32_t)tessera.bre_len + d;
+            tessera.bre_len = (uint8_t)(v < 0 ? 0 : v >= (int32_t)TESS_BR_LENS ? TESS_BR_LENS - 1u : v);
+        } else if (slot == 1u) {
+            v = (int32_t)tessera.bre_in + accel(EN_K1 + slot, steps, 30);
+            tessera.bre_in = (uint8_t)(v < (int32_t)TESS_BR_IN0 ? TESS_BR_IN0 : v > (int32_t)TESS_BR_IN1 ? TESS_BR_IN1 : v);
+        } else if (slot == 2u) {
+            v = (int32_t)tessera.bre_hold + accel(EN_K1 + slot, steps, 100);
+            tessera.bre_hold = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v);
+        } else if (slot == 3u) {
+            v = (int32_t)tessera.bre_depth + d;
+            tessera.bre_depth = (uint8_t)(v < 0 ? 0 : v >= (int32_t)TESS_BR_DEPTHS ? TESS_BR_DEPTHS - 1u : v);
+        }
+        ui.force = 1;
+        return;
+    }
+#endif
+#if TESS_STAGES
+    if (pg->graph == GR_STAGES) {                   /* STAGES: OFF 3..8, EVERY, the stage shown, its value (SKIP below 0) */
+        int32_t d = steps > 0 ? 1 : steps < 0 ? -1 : 0, v;
+        uint32_t s = tessera.stg_sel % TESS_STG_N;
+        if (slot == 0u) {
+            v = tessera.stg_n ? (int32_t)tessera.stg_n + d : d > 0 ? 3 : 0;
+            tessera.stg_n = (uint8_t)(v < 3 ? 0 : v > (int32_t)TESS_STG_N ? TESS_STG_N : v);
+        } else if (slot == 1u) {
+            v = (int32_t)tessera.stg_every + d;
+            tessera.stg_every = (uint8_t)(v < 0 ? 0 : v >= (int32_t)TESS_STG_EVN ? TESS_STG_EVN - 1u : v);
+        } else if (slot == 2u) {
+            uint32_t n = tessera.stg_n ? tessera.stg_n : TESS_STG_N;
+            v = (int32_t)s + d;
+            tessera.stg_sel = (uint8_t)(v < 0 ? 0 : v >= (int32_t)n ? n - 1u : v);
+        } else if (slot == 3u) {
+            v = tessera.stg_val[s] == TESS_STG_SKIP ? -1 : tessera.stg_val[s];
+            v += accel(EN_K1 + slot, steps, 127);
+            tessera.stg_val[s] = (uint8_t)(v < 0 ? TESS_STG_SKIP : v > 127 ? 127 : v);
+        }
+        ui.force = 1;
+        return;
+    }
+#endif
     if (pg->graph == GR_ORGANIC) {                  /* SLOTH SPEED, OCHD RATE (the others: none) */
         if (slot < 2u && song.sel < TESSERA_TRACKS) {
             uint32_t x = slot ? TX_ORG_RATE : TX_ORG_SPEED;
@@ -1314,12 +1456,10 @@ static void edit_param(uint32_t slot, int32_t steps)
     }
     if (pg->graph == GR_FORM) {
         tessera_form_knob(slot, steps);
-#if MELODEE_LOOK
         if (slot == 2u && song.sel < TESSERA_TRACKS) {   /* Mono: CLEAR says it acted, or why not */
             ui_message(tessera.evolve[song.sel].form ? "CLEARED" : "FORM OFF");
             mo_flash(2u);
         }
-#endif
         ui.force = 1;
         return;
     }
@@ -1393,10 +1533,6 @@ static void edit_param(uint32_t slot, int32_t steps)
             ui.uslot = (uint8_t)clamp((int32_t)ui.uslot + list_accel(EN_K1, steps, user_limit(), 0), 0, user_limit() - 1);
         return;
     }
-    if (!MELODEE_LOOK && pg->graph == GR_MOD && slot == 1u) { /* MOD: KNOB 2 the route; 1 its SRC, 3 DST, 4 AMT */
-        mod_ui_slot = (uint8_t)clamp((int32_t)mod_ui_slot + (steps > 0 ? 1 : -1), 0, 3);
-        return;
-    }
     d = page_desc(pg, slot, &vp);
     if (!d || !vp || d->max == d->min)
         return;
@@ -1420,7 +1556,20 @@ static void edit_param(uint32_t slot, int32_t steps)
         if (dl_layer_on() || ar_layer_on() || rt_layer_on()) oct_eat |= 2u, ui.oct_t0 |= 2u, oct_deferred = 0;   /* (LANE
                                                          * PLAY's, ARP SEQ's, ROUTE's, PROGRAM's
                                                          * layer: OCT- moves nothing) */
-        tessera_param_set(song.sel % TESSERA_TRACKS, page_tx(pg, slot), v);
+        if (page_tx(pg, slot) == PG_CRSET) crow_set(v); /* (CROW's SET: the outputs filled, crow.c) */
+        else if (page_tx(pg, slot) >= PG_PCSTEP) pcs_cell_set(page_tx(pg, slot), v);   /* (PC SEQ: STEP, PROG; pid.c) */
+        else {
+            uint32_t tr = song.sel % TESSERA_TRACKS, was = tessera.ii.to[tr], ch;
+            tessera_param_set(tr, page_tx(pg, slot), v);
+            if (page_tx(pg, slot) == TX_II && !was && tessera.ii.to[tr] &&
+                (ch = midi_out_channel(&trk[tr])) != MIDI_OUT_NONE) {   /* (OFF to JF or W/: its notes still go out
+                                                         * on its MIDI channel, so a synth there plays them too;
+                                                         * MIDI OUT's CH OFF stops that. Theo 2026-12-08) */
+                char m[16] = "ALSO MIDI CH ";
+                fmt_int(m + 13, (int32_t)ch + 1);
+                ui_message(m);
+            }
+        }
         return;
     }
     if (pg->scope == SC_TMHOME && vp == &tmk_cell[slot & 3u]) {
@@ -1434,6 +1583,7 @@ static void edit_param(uint32_t slot, int32_t steps)
     if (vp == &tmx_cell[slot & 3u]) {                   /* (a copy: an EXT track's routing, the arp's, pid.c page_tx) */
 #if TESS_ARP_X
         if (ar_layer_on()) oct_eat |= 2u, ui.oct_t0 |= 2u, oct_deferred = 0;   /* (ARP SEQ's layer: OCT- moves nothing) */
+        if (page_tx(pg, slot) == PG_ARIV) { tessera.ar_iv[song.sel % TESSERA_TRACKS] = (uint8_t)clamp(v, 0, 11); return; }
 #endif
         tessera_param_set(song.sel % TESSERA_TRACKS, page_tx(pg, slot), v);
         return;
@@ -1460,7 +1610,12 @@ static void edit_param(uint32_t slot, int32_t steps)
     }
 #endif
     if (pg->scope == SC_GLOBAL && pg->id[slot] == G_BOOT) {   /* BOOT: the device's (settings), saved */
-        settings_boot = (uint8_t)v;
+#if BOOT_LAST_ON
+        settings_boot_last = v == (int32_t)BOOT_LAST;
+#endif
+        settings_boot = (uint8_t)(!settings_boot_last ? v : song.g[G_SLOT] >= 1 && song.g[G_SLOT] <= 4 ? song.g[G_SLOT] : 0);
+                                                        /* (LAST: from SLOT, the music's; an empty one, or the
+                                                         * template, boots as OFF till a save or a load) */
         settings_save();
         return;
     }
@@ -2103,7 +2258,8 @@ static int tess_knob(const page_t *pg, uint32_t k)
     uint8_t g = pg->graph;
     return g == GR_EVOLVE || g == GR_FORM || g == GR_TWEAK || g == GR_TWEAK2 || g == GR_ORGANIC || g == GR_MATRIX ||
            g == GR_TIMING || g == GR_ENERGY || g == GR_MIDICH || g == GR_CHAIN || g == GR_ENTRIES || g == GR_PIECE ||
-           g == GR_LAND || g == GR_PERF || g == GR_KEYLINK || (g == GR_NOTELEN && k < 3u) ||
+           (CORE_TRACKS > 4 && g == GR_MOVES) || (TESS_INPUT && g == GR_INPUT) || (TESS_STAGES && g == GR_STAGES) || (TESS_BREATH && g == GR_BREATH) ||
+           g == GR_LAND || g == GR_PERF || g == GR_KEYLINK || (TESS_MAP && g == GR_MAP && k == 0u) || (g == GR_NOTELEN && k < 3u) ||
 #if TESS_CH_NOTES
            g == GR_CHCARDS || g == GR_CHSTEPS ||
 #endif
@@ -2123,7 +2279,7 @@ static void page_knob(uint32_t k, int32_t s)
     if (mlearn_on && !pop.on)                          /* MIDI LEARN: this knob's parameter waits for a CC (ui_learn.c) */
         mlearn_take(k);
     if ((ui.home || pg->scope == SC_STEP || pg->scope == SC_TRK || ((pg->scope==SC_DRUM || pg->scope==SC_DRUMHIT) && pg->id[k]!=255) || page_desc(pg, k, &hv) ||
-        (pg->graph == GR_USER && k == 0u) || (!MELODEE_LOOK && pg->graph == GR_MOD && k == 1u)
+        (pg->graph == GR_USER && k == 0u)
         || pg->graph == GR_SONG || pg->graph == GR_PATGRID || pg->graph == GR_SCALE_PICKER || (scale_settings_page(pg) && k == 1u)
         || (pg->graph == GR_SLICES && k < 2u) || tess_knob(pg, k))   /* (not an empty column; Tessera's own pages'
                                                          * values invert as the rest do) */
@@ -2213,7 +2369,22 @@ static void dl_keys(uint32_t pressed)
         if (key_black(k) && key_place(k) < NLANE) {
             ui.lane = (uint8_t)key_place(k);
             *sel = (uint8_t)(ui.lane % TESS_DL_N);
-            ui_message(drum_lane_name(TSEL, ui.lane));
+            if (song.sel < TESSERA_TRACKS && tessera.mode[song.sel] == TESS_ENG_GRIDS) {   /* (ATLAS: which part plays
+                                                                                          * it: "TOM: ATLAS P4") */
+                static const char *const PART[GEN_GRIDS_PARTS] = {"KICK", "SNARE", "HAT", "P4"};
+                char m[24];
+                uint32_t parts = tessera_grids_lane_parts(song.sel, ui.lane), p, n = 0;
+                str_cpy(m, drum_lane_name(TSEL, ui.lane), sizeof m);
+                str_cpy(m + str_len(m), parts ? ": ATLAS " : ": NOT ATLAS'S", sizeof m - str_len(m));
+                for (p = 0; p < GEN_GRIDS_PARTS; p++)
+                    if (parts >> p & 1u) {
+                        if (n++) str_cpy(m + str_len(m), "+", sizeof m - str_len(m));
+                        str_cpy(m + str_len(m), PART[p], sizeof m - str_len(m));
+                    }
+                if ((parts & 8u) && !tessera.grids[song.sel].toms) str_cpy(m + str_len(m), " OFF", sizeof m - str_len(m));
+                ui_message(m);
+            } else
+                ui_message(drum_lane_name(TSEL, ui.lane));
             ui.force = 1;
         }
 #if TESSERA_MIDI_ONLY
@@ -2246,6 +2417,65 @@ static void sc_keys(uint32_t pressed)
 }
 #else
 #define sc_keys(p) ((void)(p))
+#endif
+#if TESSERA_TRACKS > 4
+/* GLO > MOVES: white key n toggles bar n of the phrase, the selected track's, in the letter shown */
+static void mv_keys(uint32_t pressed)
+{
+    for (uint32_t k = 0; k < 27u; k++) {
+        uint32_t n = key_place(k), tr = song.sel;
+        char m[24];
+        if (mv_parts_on()) {                            /* (OCT- held, a drum track: its parts in the section shown) */
+            if (!(pressed >> k & 1u) || key_black(k) || n >= entries_parts_n(tr)) continue;
+            oct_eat |= 1u;                              /* (its release is no OCT-) */
+            m[0] = (char)('A' + mv_let % 3u), m[1] = ':', m[2] = ' ', m[3] = 0;
+            {
+                int out = entries_part_toggle(mv_let % 3u, tr, n);
+                str_cpy(m + 3, entries_part_name(tr, n), sizeof m - 3);
+                str_cpy(m + str_len(m), out ? " OUT" : " IN", sizeof m - str_len(m));
+            }
+            ui_message(m);
+            ui.force = 1;
+            continue;
+        }
+        if (!(pressed >> k & 1u) || key_black(k) || n >= entries_moves_bars()) continue;
+        m[0] = 'T', m[1] = (char)('1' + tr % 9u), m[2] = ' ', m[3] = (char)('A' + mv_let % 3u), m[4] = ' ';
+        str_cpy(m + 5, "BAR ", sizeof m - 5);
+        fmt_int(m + 9, (int32_t)n + 1);
+        str_cpy(m + str_len(m), entries_bar_toggle(mv_let % 3u, tr, n) ? " OUT" : " IN", sizeof m - str_len(m));
+        ui_message(m);
+        ui.force = 1;
+    }
+}
+#else
+#define mv_keys(p) ((void)(p))
+#endif
+#if TESSERA_MIDI_ONLY
+static void ep_keys(uint32_t pressed)
+{
+    for (uint32_t k = 0; k < 27u; k++) {
+        uint32_t n = key_place(k), tr = song.sel;
+        char m[24];
+        if (!(pressed >> k & 1u) || key_black(k)) continue;
+        oct_eat |= 1u;                                  /* (its release is no OCT-) */
+        m[0] = (char)('A' + ep_let % 3u), m[1] = ':', m[2] = ' ', m[3] = 0;
+        if (n >= 8u && n < 11u) {                       /* (white 9, 10, 11: the letter the keys set) */
+            ep_let = (uint8_t)(n - 8u);
+            str_cpy(m, "PARTS IN A", sizeof m);
+            m[9] = (char)('A' + ep_let);
+        } else if (n < entries_parts_n(tr)) {
+            int out = entries_part_toggle(ep_let % 3u, tr, n);
+            str_cpy(m + 3, entries_part_name(tr, n), sizeof m - 3);
+            str_cpy(m + str_len(m), out ? " OUT" : " IN", sizeof m - str_len(m));
+        } else {
+            continue;
+        }
+        ui_message(m);
+        ui.force = 1;
+    }
+}
+#else
+#define ep_keys(p) ((void)(p))
 #endif
 static void grids_part4_keys(uint32_t pressed)
 {
@@ -2290,6 +2520,10 @@ static void ui_confirm_accept(void)
     ui.confirm = 0;
     ui.force = 1;
     if(kind==CF_OLD_SETTINGS){settings_old_accept();settings_save();
+#if MELODEE_USB_HOST && TESSERA_MIDI_ONLY
+    } else if (kind == CF_USB_HOST) {                  /* USB HOST? at start: yes (uh_task switches the port) */
+        uh.want = 1;
+#endif
     } else if(kind==CF_OLD_TEMPLATE){settings_old_accept();template_save();
 #if !TESSERA_MIDI_ONLY                                  /* (Tessera MIDI: no presets, ui_slots.c slot_kind) */
     } else if(kind==CF_IMPORT){preset_old_allow(1);sysex_commit();preset_old_allow(0);
@@ -2352,6 +2586,40 @@ static void ui_confirm_accept(void)
         }
     }
 }
+
+#if MELODEE_USB_HOST && TESSERA_MIDI_ONLY
+/* USB HOST? at start (Tessera MIDI; main.c, every loop): every boot is a USB device (usb_host.c), so a computer can
+ * always update it. When no computer has taken the port UH_ASK_MS after the splash, it asks once whether to host the
+ * USB gear instead: OCT+ turns USB HOST on, OCT- leaves it off. A computer arriving while it asks calls it off; past
+ * UH_ASK_LATE (a menu or a dialog open all that time) it no longer asks. MENU > HOST ASK OFF: never */
+#define UH_ASK_MS 3000u
+#define UH_ASK_LATE 30000u
+static uint8_t uh_ask;                                  /* 0 not started, 1 waiting, 2 asking, 3 done */
+static uint32_t uh_ask_t0;
+static void uh_boot_ask(uint32_t now)
+{
+    if (uh_ask == 3u)
+        return;
+    if (!uh_ask) {
+        uh_ask = 1u;
+        uh_ask_t0 = now;
+    }
+    if (usb.config || uh.want || settings_host_no || now - uh_ask_t0 > UH_ASK_LATE) {
+        if (uh_ask == 2u && ui.confirm == CF_USB_HOST) {
+            ui.confirm = 0;
+            ui.force = 1;
+        }
+        uh_ask = 3u;
+    } else if (uh_ask == 2u) {
+        if (ui.confirm != CF_USB_HOST)
+            uh_ask = 3u;                                /* answered */
+    } else if (now - uh_ask_t0 >= UH_ASK_MS && !ui.menu && !ui.confirm && !ui.layer && !pop.on && !name_on() &&
+               !new_on()) {
+        confirm_open(CF_USB_HOST, 0);
+        uh_ask = 2u;
+    }
+}
+#endif
 
 /* SIM CONTROL (panel.c sim; the menu turns it on while the simulator mirrors the panel, panel_out): the keys go quiet
  * (seq.c kb_remote) and every note playing stops; the UI takes no input but the knobs' turns, which PANEL sends on
@@ -2650,7 +2918,8 @@ static void ui_input(void)
     if (name_on() && !ui.confirm) {                     /* NAME: the keys type, KNOB 1 / 2, OCT+ / OCT- (ui_name.c); */
         if (ui.save_t0)                                 /* SAVE does nothing */
             ui.save_t0 |= 2u;
-        if (((pressed >> panel.btn[B_PLAY]) & 1u) && (song.playing || seq_counting() || chain_busy()))
+        if (((pressed >> panel.btn[B_PLAY]) & 1u) && (song.playing || seq_counting() || chain_busy()) &&
+            !nm_track())                                /* (a track's name: written playing, PLAY left alone) */
             transport_req = 2;                          /* PLAY stops a transport started meanwhile (MIDI Start, the
                                                          * editor) so the name can be saved; it never starts one */
         ui.pg_down = 0;
@@ -2741,9 +3010,26 @@ static void ui_input(void)
     }
     if (home == BT_TAP) {                               /* HOME acts on release: a hold opens the menu */
 #if TESSERA_MIDI_ONLY
-        if (ui.home)                                    /* Tessera MIDI, on HOME already: the other bank (the selected */
-            track_select(song.sel ^ 4u);                /* track's twin: T2, T6) */
-        else
+        if (ui.home) {                                  /* Tessera MIDI, on HOME already: 1-4, 5-8 (the selected track's
+                                                         * twin: T2, T6), then ALL, then 1-4 again */
+            if (tm_all) {
+                tm_all = 0;
+                if (song.sel >= 4u) track_select(song.sel ^ 4u);
+            } else if (song.sel >= 4u) {
+                tm_all = 1;                             /* (the screen reader says ALL TRACKS: ui_speak.c) */
+            } else {
+                track_select(song.sel ^ 4u);
+            }
+            ui.force = 1;
+        } else
+#elif CORE_TRACKS > 4
+        if (ui.home) {                                  /* the other 8-track builds (Cosmati, the Daisy), on HOME
+                                                         * already: 1-4, 5-8 in turn (the selected track's twin), as
+                                                         * Tessera MIDI without its ALL (TRACKS shows the eight:
+                                                         * Theo 2026-12-10) */
+            track_select(song.sel ^ 4u);
+            ui.force = 1;
+        } else
 #endif
             go_home();
     }
@@ -2813,7 +3099,7 @@ static void ui_input(void)
                 oct_eat |= (uint8_t)bit;
                 break;
             }
-            if (MELODEE_LOOK && !ui.home && cur_page()->graph == GR_CORDS && cu_scope_bare() && !name_on() &&
+            if (!ui.home && cur_page()->graph == GR_CORDS && cu_scope_bare() && !name_on() &&
                 !new_on() && (b == B_OCTDN ? cu_pin : (fm1_in.buttons >> panel.btn[B_OCTDN]) & 1u)) {   /* MODS: OCT- held
                                                          * + OCT+ pins the scope, OCT- lets it go */
                 cu_pin = (uint8_t)(b == B_OCTUP && !cu_pin);   /* (no Back, no BI / UNI) */
@@ -2827,6 +3113,19 @@ static void ui_input(void)
             if (uz_key_words)                           /* (Smalti's BACK / OK: no octave; its OCT- / OCT+ step it,
                                                          * tess_core_buttons) */
                 break;
+#endif
+#if TESSERA_MIDI_ONLY
+            if (ui.home && tm_all) {                    /* ALL: OCT- back to the selected track's bank; OCT+ names the
+                                                         * selected track (ui_name.c NK_TRACK); no octave either */
+                if (b == B_OCTDN) {
+                    tm_all = 0;
+                    ui.force = 1;
+                } else {
+                    name_open(NK_TRACK, song.sel % TESSERA_TRACKS);
+                }
+                oct_eat |= (uint8_t)bit;
+                break;
+            }
 #endif
             if ((fm1_in.buttons & both) == both) {
 #if TESSERA_MIDI_ONLY
@@ -2947,6 +3246,12 @@ static void ui_input(void)
     } else if (ch_user_entry_on()) {                   /* CHORD USER, OCT- held: its chords */
         chord_user_keys(notes);
         seq_midi_events(0);
+    } else if (mv_keys_on()) {                         /* GLO > MOVES: the keys toggle the selected track's bars */
+        mv_keys(notes);
+        seq_midi_events(0);
+    } else if (ep_keys_on()) {                         /* ENTRIES, OCT- held, a drum track: its parts out per letter */
+        ep_keys(notes);
+        seq_midi_events(0);
     } else if (gr_layer_on()) {                        /* GRIDS, OCT- held: the fourth part's sound */
         grids_part4_keys(notes);
         seq_midi_events(0);
@@ -2987,7 +3292,10 @@ static void ui_input(void)
                                                         /* Tessera MIDI, no sounds to browse: PRESETS on HOME, MIDI OUT
                                                          * and MIDI IN picks the bank, right 5-8, left 1-4 (the selected
                                                          * track's twin: T2, T6) */
-        track_select(s > 0 ? song.sel % 4u + 4u : song.sel % 4u);
+        if (ui.home && tm_all)                          /* (ALL: the selection down or up the eight rows) */
+            track_select((uint32_t)clamp((int32_t)(song.sel % 8u) + (s > 0 ? 1 : -1), 0, 7));
+        else
+            track_select(s > 0 ? song.sel % 4u + 4u : song.sel % 4u);
 #endif
     } else if (!TESSERA_MIDI_ONLY && s && (ui.home || cur_page()->graph == GR_BROWSE)) {   /* (Tessera MIDI: HOME above) */
         /* PRESETS browses the selected part's sounds (all engines, then user presets) on HOME and the
@@ -3018,7 +3326,8 @@ static void ui_input(void)
             if (pattern_request(TSEL, (uint32_t)clamp((int32_t)from + s, 0, NPAT - 1u))) ui_message("STOP TO SWITCH");
             ui.force = 1;
         } else if (step_gesture(s)) {                   /* ENV / SCL / a key held: the note's length, its place */
-        } else if (ui.home) {                           /* HOME: the tempo (GLO held, or on MIXER: above) */
+        } else if (ui.home) {                           /* HOME: the tempo (GLO held, any page: above; MIXER
+                                                         * pages, #691) */
             bpm_turn(s);
         } else {                                        /* the section's pages (the notes, the hits: KNOB 1) */
             page_scroll(s);
@@ -3068,19 +3377,8 @@ static void ui_input(void)
 static void setup_title(void)
 {
     lcd_fill(0, 0, 240, 240, T_BG);
-#if MELODEE_LOOK
     draw_text_box(0, 8, 240, &AF_M, "CALIBRATION", T_TEXT, 1);
-#else
-    {   /* the title with its icon (the menu row's), centred together; M from y 8 as before */
-        const char *t = "HARDWARE CALIBRATION";
-        int32_t x = (240 - (16 + 6 + text_w(&AF_M, t))) / 2;
-        cv_begin(240, 24, T_BG);
-        cv_icon_on(x, 4, 16, ICON_X_DOCTOR, T_THEME, T_BG);
-        cv_text(x + 22, 3, &AF_M, t, T_TEXT);
-        cv_blit(0, 5);
-    }
-#endif
-    draw_text_box(0, 32, 240, &AF_S, LOOK("TEACH EACH BUTTON AND KNOB", "TEACH EACH CONTROL"), T_MID, 1);
+    draw_text_box(0, 32, 240, &AF_S, "TEACH EACH CONTROL", T_MID, 1);
     lcd_fill(16, 56, 208, 1, T_LINE);
 }
 static void setup_show(const char *what, const char *name)     /* "PRESS" / "TURN RIGHT", the control */

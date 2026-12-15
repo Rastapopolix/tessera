@@ -21,6 +21,7 @@ struct PanelInput
     int32_t enc[TESS_NE] = {};        // detents turned since the last take
     int32_t master = -1;              // 0..1023 when the knob was turned, else -1
     int32_t track = -1;               // a track to select (the 1-4 / 5-8 switch: T1 or T5), else -1
+    int32_t pattern = -1;             // the selected track to this pattern (0..7; J15's transport row), else -1
     // what the mouse did on the screen's zones (tess_view_t.zones), in order, for tess_core_zone_do; and on the TRACKS
     // screen's (tess_tracks_t.zones), for tess_core_tracks_do
     struct ZoneAct { tess_zone_t z; uint32_t action; int32_t n; };
@@ -39,11 +40,18 @@ struct PanelInput
 class Panel
 {
   public:
-    /* the panel's size at 1:1: W x H (FM-1 mode), EXPANDED's W_EXPANDED x H; width() the one it is now (a buffer of
-     * W_MAX x H holds either, row by row at width()) */
-    static constexpr int W = 1000, H = 624, W_EXPANDED = 1500, W_MAX = 1500;
-    static int width_of(bool expanded) { return expanded ? W_EXPANDED : W; }
-    int width() const { return width_of(expanded()); }
+    /* the panel's size at 1:1: W x H (FM-1 mode), EXPANDED's W_EXPANDED x H (WIDE) or W_TALL x H_TALL (TALL, Cosmati
+     * audit F6: the same parts for a squarer monitor, the knobs and sections in a band under the screens); width() x
+     * height() the one it is now (a buffer of W_MAX x H_MAX holds any, row by row at width()) */
+    static constexpr int W = 1000, H = 624, W_EXPANDED = 1500, W_TALL = 1120, H_TALL = 760, W_MAX = 1500, H_MAX = 760;
+    static int width_of(bool expanded, bool tall = false) { return expanded ? (tall ? W_TALL : W_EXPANDED) : W; }
+    /* KEYBED (TESSERA's menu, online Cosmati's for now): SHORT takes KEYS_CUT px off the keybed's height, and off the
+     * panel's (one panel a page: a flag for the class) */
+    static constexpr int KEYS_CUT = 96;
+    static inline bool keys_short = false;
+    static int height_of(bool expanded, bool tall = false) { return (expanded && tall ? H_TALL : H) - (keys_short ? KEYS_CUT : 0); }
+    int width() const { return width_of(expanded(), tall()); }
+    int height() const { return height_of(expanded(), tall()); }
     /* the window's size: SIZE in %, any whole number from PCT_MIN to PCT_MAX (EXPANDED: to PCT_MAX_EXPANDED, 2250 px
      * wide); TESSERA's menu has presets, a host's frame can be dragged to any size between; size_fit: pct held to the
      * mode's range. The panel draws at 1:1; a window shows it pct / 100 times as large and hands the mouse in at 1:1
@@ -54,13 +62,30 @@ class Panel
         const int hi = expanded ? PCT_MAX_EXPANDED : PCT_MAX;
         return pct < PCT_MIN ? PCT_MIN : pct > hi ? hi : pct;
     }
-    /* px (w x H) into out (w * pct / 100 x H * pct / 100): 100 % a copy, any other each window pixel the mean of the
+    /* px (w x h) into out (w * pct / 100 x h * pct / 100): 100 % a copy, any other each window pixel the mean of the
      * 1:1 pixels under its quarter points (200 %: each pixel doubled; the 1-bit lines stay even, a little soft) */
-    static void scale(const uint32_t *px, uint32_t *out, int w, int pct);
-    /* MODE (TESSERA's menu): FM-1 or EXPANDED, as the instance has it (set_expanded), and a pick asks
-     * (take_mode_request: 1 EXPANDED, 0 FM-1, -1 none). Only TESSERA's shell is EXPANDED: an FM-1 shell is FM-1 mode */
+    static void scale(const uint32_t *px, uint32_t *out, int w, int h, int pct);
+    static void scale(const uint32_t *px, uint32_t *out, int w, int pct) { scale(px, out, w, H, pct); }
+    /* J8 crisp pixels: at a SIZE that is no whole multiple (125 %, 150 %, 175 % ..) the screens, the FM-1's and (EXPANDED)
+     * TRACKS, fill their place, each window pixel the screen pixel under it (nearest, no blur; Theo 2026-12-10: the
+     * half steps, all dots alike, jumped in size with black round them as the window grew, so a dot may be one pixel
+     * wider than the next instead); the rest of the panel scales as before. Not under 100 %, at 100 / 200 %, or while a menu or card is open over them (it would be cut).
+     * crisp_rects: each screen's place in px (sx, sy, sw x sh, 1:1), its box in the window (bx, by, bw x bh) and the
+     * picture in it (dx, dy; k); how many (0..2). crisp_paint: them over out, a picture ow wide already scaled (scale);
+     * to_panel: a window pixel as the panel's (1:1), the screens' as the pixel shown there */
+    struct Crisp { int sx, sy, sw, sh, bx, by, bw, bh, dx, dy, k; };
+    int crisp_rects(int pct, Crisp r[2]) const;
+    void crisp_paint(const uint32_t *px, uint32_t *out, int ow, int pct) const;
+    void to_panel(int wx, int wy, int pct, int &x, int &y) const;
+    /* MODE (TESSERA's menu): FM-1, WIDE or TALL (EXPANDED, the two layouts), as the instance has it (set_expanded,
+     * set_tall), and a pick asks (take_mode_request: MODE_FM1, MODE_WIDE, MODE_TALL, -1 none). Only TESSERA's shell is
+     * EXPANDED: an FM-1 shell is FM-1 mode */
+    enum { MODE_FM1, MODE_WIDE, MODE_TALL };
     void set_expanded(bool on) { if (on != expanded_) { expanded_ = on; layout(); } }
+    void set_tall(bool on) { if (on != tall_) { tall_ = on; layout(); } }
     bool expanded() const { return expanded_ && native(); }
+    bool tall() const { return tall_ && expanded(); }
+    int mode_now() const { return expanded_ ? (tall_ ? MODE_TALL : MODE_WIDE) : MODE_FM1; }
     int take_mode_request() { int r = mode_req; mode_req = -1; return r; }
     /* SIZE (TESSERA's menu): what the window is (set_size_pct), and a pick asks (take_size_request: one of the presets
      * 75, 100, 150, 200 or EXPANDED's 75, 100, 125, 150; -1 none) */
@@ -78,8 +103,12 @@ class Panel
     bool down(int x, int y);
     bool move(int x, int y);
     bool up(int x, int y);
+    bool right_up(int x, int y);   // the right button let go (a right-drag on NOTES' steps ends: a click there, or a stroke)
     bool wheel(int x, int y, int notches);
     bool on_screen(int x, int y) const;
+    // where files dropped on the window at (x, y) go (user samples, step 1b): track a TRACKS row's (EXPANDED), else -1
+    // (the selected track); sx, sy the place on the FM-1's screen, else -1 -1 (for a DRUM grid's lane)
+    void drop_at(int x, int y, int &track, int &sx, int &sy) const;
     /* the wheel sideways (a tilt, a trackpad's swipe): the next page of the shown one's family (+ right), as its footer's
      * tab or arrow clicked; none past the last or before the first (the family's button wraps, this stops). One page a
      * call, and none within a quarter second of the last (one swipe, one page) */
@@ -103,7 +132,7 @@ class Panel
     // a character typed on the computer keyboard (the window's, as the layout gives it; TESS_TEXT_* for Backspace,
     // Enter, Esc, the arrows, Delete): while NAME is open it goes to the name (true: the panel's, not a key)
     bool text(uint32_t ch);
-    bool typing() const { return typing_ || entry_on; }
+    bool typing() const { return typing_ || entry_on || pal_open; }
     /* the modifier keys as the window has them at a click, a drag or a wheel (the GUIs call it first): type, Ctrl (Cmd on
      * a Mac): a click on a value opens a box to type it (Enter sets it, Esc not); fine, Shift: a drag or the wheel turns
      * a value a detent at a time, a drag four times as far a detent */
@@ -115,16 +144,225 @@ class Panel
      * elsewhere or Esc shuts it. ctx_rows: the rows shown (empty: none) */
     std::vector<std::string> ctx_rows() const { return ctx_kind ? ctx_row : std::vector<std::string>{}; }
     bool ctx_row_on(int r) const;   // row r of the open menu can be picked (PASTE VALUE, PUT BACK: when there is one)
+    // (J5) each row's letter, underlined: that key picks the row while the menu is open (-1: none; an index into the
+    // row's name); Up / Down light a row, Enter picks it
+    std::vector<int> ctx_letters() const { return ctx_kind ? ctx_hot : std::vector<int>{}; }
+    int ctx_lit() const { return ctx_kind ? ctx_hover : -1; }
+    // (J2) the menu's groups: a dotted line after each row in ctx_seps(); row r's middle on the window (the menu last
+    // opened, kept after it shuts, for a click's press and its let-go)
+    std::vector<int> ctx_seps() const { return ctx_kind ? ctx_sep : std::vector<int>{}; }
+    int ctx_row_mid(int r) const;
+    // (J1) each row's key, drawn right-aligned in DIM ("" none; Ctrl on a Mac is Cmd, Alt Option), and the menu's width
+    std::vector<std::string> ctx_keys() const { return ctx_kind ? ctx_key : std::vector<std::string>{}; }
+    int ctx_width() const { return ctx_kind ? ctx_w : 0; }
+    /* a word value's list (Cosmati audit J11): a click on a value whose values are words (SCALE, ENGINE, an LFO's
+     * SHAPE, FX TYPE ..) opens them all under it, in even columns of DROP_ROWS at most, the one it has now inverted; a click on one,
+     * or Up / Down (Left / Right: a column) and Enter, sets it (as that word typed: tess_core_zone_type), the wheel
+     * moves the cursor, Esc or a click elsewhere shuts it. The panel can't ask the core: a click on a value waits for
+     * the window's tick (take_drop_request), which answers drop_show with its words (drop_words, from the core under the
+     * instance's lock) or none: then the click goes on as before (a boxed value's next, a two-value word's other). A
+     * click while a help card is pinned only closes the card. Mouse and window only (the core's part, the whole words:
+     * tess_core_param_word, TESS_HAS_POINTER) */
+    static constexpr int DROP_ROWS = 12, DROP_MAX = 96, DROP_TALL = 120;   // (TALL: a value's column is 82 px; a zone
+                                                                          // taller is a page's own picker: SCALE's)
+    bool take_drop_request(tess_zone_t &z)
+    {
+        if (!drop_req) return false;
+        z = drop_req_zone, drop_req = false;
+        return true;
+    }
+    void drop_show(const tess_zone_t &z, const std::vector<std::string> &words, int cur);
+    std::vector<std::string> drop_rows() const { return drop_on ? drop_word : std::vector<std::string>{}; }
+    int drop_now() const { return drop_on ? drop_cur : -1; }      // the word the value has (inverted)
+    int drop_cursor() const { return drop_on ? drop_sel : -1; }   // the mouse's or the arrows' word (outlined)
+    bool drop_place(int i, int &x, int &y) const;                 // (tests) word i's middle, false if not shown
+    bool drop_card(int &x, int &y, int &w, int &h) const          // (tests) the card, false if not shown
+    {
+        x = drop_x, y = drop_y, w = drop_w, h = drop_h;
+        return drop_on;
+    }
+    /* a value's words, if its values are words: a value's column (not a page's picker, taller than DROP_TALL), its
+     * parameter settable, 3..DROP_MAX values, most of them
+     * starting with a letter ("SAW", "MAJ", "C#"; not "1/16", "OFF 1 2 .."), each once (the first kept: a pick types
+     * it); cur the one it has now. core: any table with the core API's names (the plugin's copy, tess_core_vt) */
+    template <class Core>
+    static bool drop_words(const Core &core, const tess_zone_t &z, std::vector<std::string> &words, int &cur)
+    {
+        words.clear(), cur = -1;
+        uint32_t pid = 0, tr = 0;
+        tess_param_t in{};
+        if (z.kind != TESS_ZONE_KNOB || z.h > DROP_TALL || !core.zone_param(&z, &pid, &tr) || !core.param_info(pid, tr, &in) || !in.settable ||
+            in.max - in.min < 2 || in.max - in.min >= DROP_MAX)
+            return false;
+        const int32_t now = core.param_get(pid, tr);
+        int letters = 0;
+        for (int32_t v = in.min; v <= in.max; v++)
+        {
+            char t[24] = "";
+            core.param_word(pid, tr, v, t, sizeof t);   // (a name whole: "PHASER", not the FM-1's "PHASE")
+            std::string w = t;
+            while (!w.empty() && w.back() == ' ') w.pop_back();
+            while (!w.empty() && w[0] == ' ') w.erase(0, 1);
+            int seen = w.empty() ? -2 : -1;
+            for (size_t i = 0; i < words.size() && seen == -1; i++)
+                if (words[i] == w) seen = (int)i;
+            if (seen != -1)   // (none, or a word listed already: a pick of it types the first)
+            {
+                if (v == now && seen >= 0) cur = seen;
+                continue;
+            }
+            letters += (w[0] >= 'A' && w[0] <= 'Z') || (w[0] >= 'a' && w[0] <= 'z');
+            if (v == now) cur = (int)words.size();
+            words.push_back(w);
+        }
+        if (words.size() < 3 || letters * 2 <= (int)words.size())
+        {
+            words.clear(), cur = -1;
+            return false;
+        }
+        return true;
+    }
+    /* a track's properties card (Cosmati audit J12): its settings as aligned rows, the last few under an ADVANCED fold;
+     * changed on the card (the wheel, Left / Right), set together by OK, dropped by CANCEL or Esc. The panel can't ask
+     * the core: opening it, and OK, wait for the window's tick (take_props_request), which reads the rows (props_read,
+     * from the core under the instance's lock) or sets the changed ones (props_apply) and answers props_show. Mouse and
+     * window only */
+    struct PropRow { std::string name; uint32_t pid = 0; int32_t now = 0, v = 0, min = 0, max = 0; bool adv = false;
+                     std::vector<std::string> text; };   // (text: each value's, min..max, as the screen shows it)
+    enum { PROPS_NONE, PROPS_READ, PROPS_APPLY, PROPS_PAD_READ };
+    template <class Core>
+    static void props_read(const Core &core, int track, std::vector<PropRow> &rows)
+    {
+        static const char *const MAIN[] = {"LEVEL", "PAN", "MIDI OUT CHANNEL", "VOICE MODE", "GENERATOR MODE"},
+                                 *const ADV[] = {"TRANSPOSE", "PATTERN SWING", "PATTERN LENGTH", "PATTERN DIVISION", "GLIDE"};
+        rows.clear();
+        for (int pass = 0; pass < 2; pass++)
+            for (const char *want : pass ? ADV : MAIN)
+            {
+                if (!want) continue;
+                tess_param_t in{};
+                for (uint32_t n = 0; n < core.param_count(); n++)
+                {
+                    uint32_t pid = core.param_at(n, (uint32_t)track, &in);
+                    if (!in.name || std::strcmp(in.name, want) || !in.settable || !in.per_track || in.max - in.min > 255) continue;
+                    PropRow r;
+                    r.name = want, r.pid = pid, r.min = in.min, r.max = in.max, r.adv = pass == 1;
+                    r.now = r.v = core.param_get(pid, (uint32_t)track);
+                    for (int32_t v = in.min; v <= in.max; v++)
+                    {
+                        char t[24] = "";
+                        core.param_word(pid, (uint32_t)track, v, t, sizeof t);   // (whole words: LEGATO, not LEG)
+                        std::string w = t;
+                        while (!w.empty() && w.back() == ' ') w.pop_back();
+                        while (!w.empty() && w[0] == ' ') w.erase(0, 1);
+                        r.text.push_back(w.empty() ? std::to_string(v) : w);
+                    }
+                    rows.push_back(r);
+                    break;
+                }
+            }
+    }
+    template <class Core>
+    static int props_apply(const Core &core, int track, const std::vector<PropRow> &rows)   // (how many it set)
+    {
+        int n = 0;
+        for (const PropRow &r : rows)
+            if (r.v != r.now) n += core.param_set(r.pid, (uint32_t)track, r.v) != 0;
+        return n;
+    }
+    /* a pad's card (user samples, step 1c): a right-click on a lane's name in a KIT USER track's GRID asks for it
+     * (PROPS_PAD_READ, the place on the screen: props_pad_place); the window's tick reads the pad's settings
+     * (pad_props_read: the selected track, the lane at the place) and answers props_show_pad; OK sets the changed ones
+     * (PROPS_APPLY with props_pad() >= 0: pad_props_apply). Rows' pid: tess_core.h's TESS_PAD_* */
+    template <class Core>
+    static bool pad_props_read(const Core &core, int sx, int sy, int &track, int &pad, std::vector<PropRow> &rows,
+                               std::string &title)
+    {
+        static const char *const LANE[8] = {"KICK", "SNARE", "CLAP", "HAT C", "HAT O", "TOM", "RIM", "BELL"};
+        rows.clear(), title.clear();
+        track = (int)core.track(), pad = -1;
+        tess_param_t in{};
+        if (!(core.param_info(0x6F, (uint32_t)track, &in) && in.min == 4))   // (0x6F: P_E0, a DRUM track's KIT, 808 4)
+            return false;
+        pad = (int)core.lane_at(sx, sy);
+        if (pad < 0 || pad > 7) return false;
+        if (core.param_get(0x6F, (uint32_t)track) != 7) { title = "PADS: KIT USER ONLY"; return false; }
+        title = "T" + std::to_string(track + 1) + " " + LANE[pad];
+        auto row = [&](const char *name, uint32_t which, int32_t lo, int32_t hi, auto word) {
+            PropRow r;
+            r.name = name, r.pid = which, r.min = lo, r.max = hi;
+            r.now = r.v = core.pad_get((uint32_t)track, (uint32_t)pad, which);
+            for (int32_t v = lo; v <= hi; v++) r.text.push_back(word(v));
+            rows.push_back(r);
+        };
+        auto num = [](int32_t v) { return std::to_string(v); };
+        row("TUNE", TESS_PAD_TUNE, -24, 24, [](int32_t v) { return v > 0 ? "+" + std::to_string(v) : std::to_string(v); });
+        row("LEVEL", TESS_PAD_LEVEL, 0, 127, num);
+        row("DECAY", TESS_PAD_DECAY, 0, 127, [](int32_t v) { return v == 127 ? std::string("END") : std::to_string(v); });
+        row("START", TESS_PAD_START, 0, 100, [](int32_t v) { return std::to_string(v) + "%"; });
+        row("VELOCITY", TESS_PAD_VEL, 0, 127, num);
+        row("CHOKE", TESS_PAD_CHOKE, 0, 2, [](int32_t v) { return std::string(v == 1 ? "A" : v == 2 ? "B" : "OFF"); });
+        row("REVERSE", TESS_PAD_REV, 0, 1, [](int32_t v) { return std::string(v ? "ON" : "OFF"); });
+        const int32_t nl = core.pad_get((uint32_t)track, (uint32_t)pad, TESS_PAD_NLAYER);
+        if (nl > 1)   // (samples 6: a pad with layers: which one a hit plays)
+        {
+            row("LAYERS", TESS_PAD_MODE, 0, 1, [](int32_t v) { return std::string(v ? "CYCLE" : "VELOCITY"); });
+            title += " (" + std::to_string(nl) + " LAYERS)";
+        }
+        return true;
+    }
+    template <class Core>
+    static int pad_props_apply(const Core &core, int track, int pad, const std::vector<PropRow> &rows)   // (how many)
+    {
+        int n = 0;
+        for (const PropRow &r : rows)
+            if (r.v != r.now) n += core.pad_set((uint32_t)track, (uint32_t)pad, r.pid, r.v) == 0;
+        return n;
+    }
+    void props_pad_place(int &sx, int &sy) const { sx = props_sx, sy = props_sy; }
+    int props_pad() const { return props_pad_; }
+    void props_show_pad(int track, int pad, const std::string &title, const std::vector<PropRow> &rows);
+    int take_props_request(int &track, std::vector<PropRow> &rows)
+    {
+        int w = props_req;
+        props_req = PROPS_NONE;
+        track = props_track;
+        if (w == PROPS_APPLY) rows = props_row;
+        return w;
+    }
+    void props_show(const std::vector<PropRow> &rows);   // (the rows read: the card shown; none: not)
+    void props_open_track(int track);                    // (asks for the rows: shown at the window's next tick)
+    /* SAVE FOR FM-1 (Cosmati audit F5; a right-click on SAVE, or the palette): a card of four rows, FM-1 TRACK 1..4, each
+     * a track of the project (T1..T4 first); OK asks for FILE_SAVE_FM1 with them (fm1_pick), the save dialog next */
+    void fm1_card_open();
+    bool fm1_card() const { return props_on && props_fm1_; }
+    const int *fm1_pick() const { return fm1_pick_; }
+    bool props_shown() const { return props_on; }
+    std::vector<PropRow> props_rows() const { return props_on ? props_row : std::vector<PropRow>{}; }
+    int props_lit() const { return props_on ? props_sel : -1; }
     /* the standalone app (no DAW: tessera_clap.cpp's free-running host): Space plays and stops, Ctrl+O / Ctrl+S (Cmd on
      * a Mac) open and save; in a DAW those keys stay the DAW's */
     void set_standalone(bool on) { if (on != standalone_) { standalone_ = on; layout(); } }   // (PLAY's card)
     bool standalone() const { return standalone_; }
+    /* online Cosmati (web/cosmati): TESSERA's menu without the rows a browser has no use for (SIZE, FM-1 USB, LISTEN,
+     * SPLIT, OUTPUTS, CLOCK, SAMPLES); the plugin leaves it off */
+    void set_web(bool on);
     bool shortcut(char c);   // 'O' or 'S' with Ctrl / Cmd: true if taken (then the window's files()); and TRACK's (below)
     /* TRACK (TESSERA's menu, and keys): the selected track copied, a copy pasted onto it (the track whole, or its sound
      * alone), or the track moved a place up or down (swapped with its neighbour). Ctrl+C, Ctrl+V, Ctrl+Shift+V,
      * Alt+Up, Alt+Down (Cmd and Option on a Mac): shortcut 'C', 'V', 'v', '^', '_'. A pick asks (take_track_request);
      * the instance answers with a note under the keys. Ctrl+B (Cmd+B): the sound browser on the selected track ('B') */
-    enum { TR_NONE, TR_COPY, TR_PASTE, TR_PASTE_SOUND, TR_UP, TR_DOWN };
+    enum { TR_NONE, TR_COPY, TR_PASTE, TR_PASTE_SOUND, TR_UP, TR_DOWN, TR_UNDO_SAMPLES, TR_RENAME };   // (RENAME...: the screen's NAME for it)
+    /* UNDO SAMPLES (user samples): the track whose last sample drop can be undone (-1 none), from the instance each
+     * tick; that track's menu then ends UNDO SAMPLES (TR_UNDO_SAMPLES: its sound and its pads as before the drop) */
+    void set_samples_undo(int track) { samples_undo_ = track; }
+    /* samples 2c: the tracks (a bit each) with pads whose files were not found; such a track's menu ends FIND
+     * MISSING... (FILE_RELINK). The menu's SAMPLES row: EMBED (the pads' audio in the DAW's state: set_embed, a click
+     * asks take_embed_request 1 on, 0 off, -1 none) and FOLDER... (FILE_FOLDER) */
+    void set_samples_missing(uint32_t tracks) { samples_missing_ = tracks; }
+    void set_embed(bool on) { embed_on_ = on; }
+    bool embed_on() const { return embed_on_; }
+    int take_embed_request() { int r = embed_req; embed_req = -1; return r; }
     struct TrackRequest { int what = TR_NONE, track = 0; };
     TrackRequest take_track_request() { TrackRequest r = track_req; track_req = TrackRequest{}; return r; }
     bool release_keys();
@@ -137,6 +375,16 @@ class Panel
     bool hover_help() const { return hover_help_; }
     int take_hover_request() { int r = hover_req; hover_req = -1; return r; }
     bool keys_on() const { return keys_on_; }
+    /* KNOBS (TESSERA's menu): how far a drag turns a knob or a value, SLOW (a detent every 8 px, as before), MID (4) or
+     * FAST (2); Shift stays fine. A click asks (take_knob_request: KNOB_SLOW .. KNOB_FAST, -1 none); remembered */
+    enum { KNOB_SLOW, KNOB_MID, KNOB_FAST };
+    void set_knob_speed(int s) { knob_speed_ = s < KNOB_SLOW ? KNOB_SLOW : s > KNOB_FAST ? KNOB_FAST : s; }
+    int knob_speed() const { return knob_speed_; }
+    int take_knob_request() { int r = knob_req; knob_req = -1; return r; }
+    /* KEYBED (the menu's row in online Cosmati, Panel::set_web): FULL or SHORT (keys_short). A click asks
+     * (take_keybed_request: 1 SHORT, 0 FULL, -1 none); the page sets keys_short and calls relayout */
+    int take_keybed_request() { int r = keybed_req; keybed_req = -1; return r; }
+    void relayout() { layout(); }
     int take_keys_request() { int r = keys_req; keys_req = -1; return r; }
     /* LISTEN (TESSERA's menu): the MIDI channel whose notes set the key and GENERATE (listen.h), 0 OFF, 1..16. < and >
      * step it, its value turns it OFF or back on (16 if never on); a click asks (take_listen_request: the channel, -1
@@ -167,8 +415,9 @@ class Panel
      * shell: a toast under the screen, Cosmati audit G9; the FM-1's: beside the swatches). MIDI asks
      * when let go (FILE_MIDI: the clip saved), or once dragged 8 px off its press (FILE_MIDI_DRAG: the window starts
      * the system's drag of the clip, a .mid file, into a DAW's track or a folder, then calls up()) */
-    enum { FILE_NONE, FILE_OPEN, FILE_SAVE, FILE_MIDI, FILE_MIDI_DRAG, FILE_MANUAL };   // (FILE_MANUAL: MANUAL in the menu; the window
-    // opens manual_url() in the browser)
+    enum { FILE_NONE, FILE_OPEN, FILE_SAVE, FILE_MIDI, FILE_MIDI_DRAG, FILE_MANUAL, FILE_FOLDER, FILE_RELINK, FILE_SAVE_FM1 };
+    // (FILE_MANUAL: MANUAL in the menu; the window opens manual_url() in the browser. FILE_FOLDER: SAMPLES' FOLDER...,
+    // FILE_RELINK: a track menu's FIND MISSING...: the window's folder picker, the folder to GuiLink::folder_picked)
     static const char *manual_url() { return "https://rastapopolix.github.io/tessera/cosmati/"; }
     int take_file_request() { int r = file_req; file_req = FILE_NONE; return r; }
     int peek_file_request() const { return file_req; }
@@ -258,14 +507,16 @@ class Panel
     SnapState snaps;
     SnapRequest snap_req;
     int snap_value(int x) const;
-    int snap_b_x() const;
+    int snap_b_x() const, snap_a_x() const, snap_m_x() const, snap_y() const;
     // TESSERA's shell (shell 0): its own drawing, its layout of the buttons and files, and its menu
     void layout();
     void key_words();
     void draw_native(uint32_t *px, const tess_view_t &v, double breath, const tess_tracks_t *t2);
     bool menu_open = false;
+    bool t2_shown_ = false;   // (J8: TRACKS drawn this frame)
     // the page map (Cosmati audit G11): Ctrl+M or a click on the screen's title opens it over the panel, each section's
-    // pages by name (the view's map_*), the shown one lit; a click goes there, Esc or a click outside closes it
+    // pages by name (the view's map_*), the shown one lit; a click goes there, Esc or a click outside closes it. The
+    // arrows move the lit page (the one under the mouse, shared), Enter goes there, M closes it too
     bool map_open = false;
     int map_hover = -1;   // (map_rects' index under the mouse)
     struct MapRect { int x, y, w, h, sec, at; };
@@ -274,9 +525,89 @@ class Panel
     char map_name[TESS_SEC_N][16][12] = {};
     void draw_map(uint32_t *px);
     bool map_click(int x, int y);
+    void map_go(int i);              // (map_rects' i: its page shown, the map shut; -1 only shuts it)
+    void map_step(int dx, int dy);   // (the arrows: the lit page to the nearest one that way, G11 x G12)
+    // the command palette (Cosmati audit J6): Ctrl+K (Cmd+K) opens a card over the panel with a line to type in; what is
+    // typed filters every action (DICE, MUTATE, COPY TRACK .., OPEN, SAVE), track and page (the page map's), and offers
+    // the browser's FIND with it (the sounds). Up / Down or the mouse light a row, Enter or a click does it; Esc, Ctrl+K
+    // again or a click outside closes it
+    struct PalItem { std::string label, kind; int what, a, b; };
+    enum { PAL_DICE, PAL_MUTATE, PAL_PUTBACK, PAL_TRACKREQ, PAL_MAP, PAL_BROWSER, PAL_FILE, PAL_TRACK, PAL_PAGE, PAL_FIND,
+           PAL_SAMPLES };
+    bool pal_open = false;
+    std::string pal_text;
+    int pal_sel = 0, pal_top = 0;
+    std::vector<PalItem> pal_all;   // (every row there is, built when it opens)
+    std::vector<int> pal_hit;       // (pal_all's rows the text keeps, in order)
+    struct PalRect { int x, y, w, h, row; };
+    std::vector<PalRect> pal_rects;
+    std::string find_pending;       // (a FIND asked: typed into the browser's FIND once its count is on the screen)
+    int find_wait = 0;
+    void pal_build();
+    void pal_filter();
+    void pal_go(int row);           // (pal_hit's row done, the palette shut)
+    void draw_pal(uint32_t *px);
+    // the SAMPLES browser (user samples, step 5): a card as the palette's over the panel, the sample folder's library
+    // (samples::library: its kits, then its loose files); a kit opened shows BACK, LOAD THE KIT ONTO Tn and its files.
+    // What is typed FINDs files anywhere in the folder. A file lit by the arrows or a click is heard (an audition,
+    // SMP_HEAR); Enter or a double-click loads it (SMP_LOAD: onto the lane its name says, else KICK, as a drop) and the
+    // card stays for the next; a kit's LOAD loads the folder (a kit, by name, as a dropped folder) and shuts it. Left or
+    // Backspace (nothing typed) up a level, Right into a kit; Esc or a click outside shuts it (SMP_STOP)
+    struct SmpRow { std::string label, kind, path; int what; };
+    enum { SR_UP, SR_KIT, SR_FILE, SR_LOADKIT };
+    bool smp_open = false;
+    std::string smp_folder_, smp_dir, smp_text;   // (the library as the window said it; the kit open, "" none; FIND)
+    int smp_sel = 0, smp_top = 0, smp_heard = -1, smp_click_row = -1;
+    bool smp_list_due = false;
+    double smp_click_t = 0;
+    std::vector<SmpRow> smp_rows;
+    std::vector<PalRect> smp_rects;
+    void smp_list() { smp_list_due = true; input.changed = true; }   // (the rows asked for again)
+    void smp_go(int row);           // (a row done: up, into a kit, a file or the kit loaded)
+    void smp_lit(int row, bool hear);
+    void smp_close();
+    void draw_samples(uint32_t *px);
   public:
+    enum { SMP_NONE, SMP_LOAD, SMP_HEAR, SMP_STOP };
+    struct SmpRequest { int what = SMP_NONE; std::string path; int track = 0; };
+    SmpRequest take_samples_request() { SmpRequest r = smp_req; smp_req = SmpRequest{}; return r; }
+    /* the listing (the panel reads no files): asked for (take_samples_list: the kit open, "" the folder's top; what is
+     * typed, "" none: false when nothing is asked), the window answers with samples_show (the GuiLink's samples_list:
+     * a kit's path, a file's whole path; label as shown; kind the right column: a kit's files, a file's lane or kit) */
+    struct SmpItem { std::string path, label, kind; bool kit = false; };
+    bool take_samples_list(std::string &dir, std::string &find)
+    {
+        if (!smp_list_due) return false;
+        smp_list_due = false, dir = smp_dir, find = smp_text;
+        return true;
+    }
+    void samples_show(const std::vector<SmpItem> &items, const std::string &folder);
+    void samples_toggle();          // (Ctrl+Shift+B, the palette's SAMPLE BROWSER, TESSERA's menu SAMPLES > BROWSE)
+    bool samples_shown() const { return smp_open; }
+    // (tests) the rows shown now as "LABEL|KIND", the lit one, the kit open
+    std::vector<std::string> samples_rows() const
+    {
+        std::vector<std::string> r;
+        if (smp_open)
+            for (const SmpRow &s : smp_rows) r.push_back(s.label + "|" + s.kind);
+        return r;
+    }
+    int samples_lit() const { return smp_open ? smp_sel : -1; }
+  private:
+    SmpRequest smp_req;
+  public:
+    void pal_toggle();
+    bool pal_shown() const { return pal_open; }
+    // (tests) the rows shown now, their labels, and the lit one
+    std::vector<std::string> pal_rows() const
+    {
+        std::vector<std::string> r;
+        for (int i : pal_hit) r.push_back(pal_all[i].label);
+        return pal_open ? r : std::vector<std::string>{};
+    }
+    int pal_lit() const { return pal_open ? pal_sel : -1; }
     bool map_shown() const { return map_open; }
-    void map_toggle() { map_open = !map_open && map_has(); map_hover = -1; }
+    void map_toggle() { map_open = !map_open && map_has(); map_hover = -1; drop_on = false; }
     void open_browser(int track);   // the sound browser (SOUND's PRESETS) on that track: Ctrl+B, a track's SOUNDS...
     bool map_has() const { for (int s = 0; s < TESS_SEC_N; s++) if (map_n[s]) return true; return false; }
     // (tests) where the map last drew section sec's page named name: its middle, false if not there
@@ -290,26 +621,83 @@ class Panel
     bool typing_ = false;   // the view's: NAME open
     bool mod_type = false, mod_fine = false, mod_alt = false;   // (set_mods)
     int roll_way = 0, roll_x0 = 0, roll_y0 = 0, paint_x = 0;   // (a drag on NOTES' steps: which way, from where)
-    enum { CTX_VALUE = 1, CTX_TRACK, CTX_GRID };   // (GRID: ENTRIES grid's letter head: AUTO, DROP, the dub FORMs)
+    bool roll_right = false;   // (that drag is the right button's: across erases, up or down its velocity)
+    bool roll_hov = false;     // (the mouse over NOTES' steps, sent to the core as TESS_ZA_HOVER; where, and the zone)
+    int roll_hx = -1, roll_hy = -1;
+    tess_zone_t roll_hz = {};
+    void roll_hover(int x, int y);
+    enum { CTX_VALUE = 1, CTX_TRACK, CTX_GRID };   // (GRID: ENTRIES grid's letter head: AUTO, DROP, the dub FORMs;
+                                                   // a drum track's cell: AUTO, its parts)
     bool ctx_locked = false;          // (the value right-clicked is LOCKed: UNLOCK in its menu)
     uint64_t locked = 0;              // the view's: zones LOCKed (a mark on each), and a DICE / MUTATE to put back
     bool dice_back = false;
     static constexpr int MUTATE_PCT = 8;   // MUTATE: each sound value nudged up to 8 % of its range
     int ctx_kind = 0, ctx_x = 0, ctx_y = 0, ctx_track = 0, ctx_hover = -1;   // (the right-click's menu: none, a value's, a track's)
     tess_zone_t ctx_zone = {};
-    std::vector<std::string> ctx_row;
+    std::vector<std::string> ctx_row, ctx_key;
+    // (J15) the transport row under the screen: first, previous, PLAY, next, last, stepping the selected track's pattern;
+    // the view's pattern (0..7) and the one waiting (0xFF none); the button pressed (-1 none)
+    uint8_t pat_now = 0, pat_next = 0xFF;
+    bool pat_playing = false;
+    int pat_held = -1;
+    struct PatRect { int x, y, w, h; };
+    PatRect pat_btn[5] = {};
+    void pat_layout();
+    int pat_at(int x, int y) const;
+    void pat_draw(uint32_t *px);
+  public:
+    // (tests) the transport row's button i (0 first .. 4 last): its middle, false if not shown
+    bool pat_place(int i, int &x, int &y) const
+    {
+        if (i < 0 || i > 4 || !pat_btn[i].w) return false;
+        x = pat_btn[i].x + pat_btn[i].w / 2, y = pat_btn[i].y + pat_btn[i].h / 2;
+        return true;
+    }
+  private:
+    // (J12) the properties card: its rows, the lit one (props_row.size(): ADVANCED's fold), ADVANCED open, what to ask
+    bool props_on = false, props_adv = false, props_fm1_ = false;
+    int fm1_pick_[4] = {0, 1, 2, 3};   // (SAVE FOR FM-1's tracks, as last picked)
+    int samples_undo_ = -1;   // (UNDO SAMPLES' track, -1 none)
+    uint32_t samples_missing_ = 0;   // (FIND MISSING...'s tracks)
+    bool embed_on_ = true;
+    int embed_req = -1;
+    int props_pad_ = -1, props_sx = -1, props_sy = -1;   // (samples 1c: a pad's card, its pad; the place asked at)
+    std::string props_title;
+    int props_req = PROPS_NONE, props_track = 0, props_sel = 0, props_x = 0, props_y = 0, props_w = 0, props_h = 0;
+    std::vector<PropRow> props_row;
+    std::vector<int> props_vis;   // (the rows shown, in order: props_row's index, -1 the ADVANCED fold)
+    struct PropsHit { int x, y, w, h, what; };   // (what: a props_vis place, or -2 OK, -3 CANCEL)
+    std::vector<PropsHit> props_hits;
+    void props_layout();
+    void props_close(bool ok);
+    void props_step(int d);   // (the lit row's value d steps)
+    void draw_props(uint32_t *px);
+    std::vector<int> ctx_hot;   // (J5: each row's underlined letter, its place in the name; -1 none)
+    int ctx_w = 0;
+    std::vector<int> ctx_sep;         // (J2: the rows a group ends after, a dotted line under each)
+    int ctx_top(int r) const;         // (row r's top on the window, the lines above it counted)
     std::string clip_value;   // (COPY VALUE: the value as shown, PASTE VALUE types it)
     void ctx_open(int kind, int x, int y);
     int ctx_row_at(int x, int y) const;
     void ctx_do(int row);
     void ctx_draw(uint32_t *px);
+    // a word value's list (J11): asked (a click let go on a value), open (its zone, words, the one now, the cursor),
+    // where it is (columns of drop_rn words, DROP_ROWS at most, each drop_cw wide); drop_keep: the click that shut it was on its own value
+    // (not opened again when let go)
+    bool drop_req = false, drop_on = false, drop_keep = false;
+    tess_zone_t drop_req_zone = {}, drop_zone = {};
+    std::vector<std::string> drop_word;
+    int drop_cur = -1, drop_sel = -1, drop_x = 0, drop_y = 0, drop_w = 0, drop_h = 0, drop_cw = 0, drop_rn = 1;
+    int drop_at(int x, int y) const;
+    void drop_pick(int i);
+    void drop_draw(uint32_t *px);
     bool entry_on = false;  // a value's box open: its zone, the text typed so far
     tess_zone_t entry_zone = {};
     std::string entry_text;
     bool entry_find = false;   // the box is the browser's FIND: each key filters at once, Esc clears
-    bool expanded_ = false;
+    bool expanded_ = false, tall_ = false;
     int mode_req = -1;
-    int mode_seg_at(int x) const;   // MODE's row: 0 FM-1, 1 EXPANDED, -1 none
+    int mode_seg_at(int x) const;   // MODE's row: MODE_FM1, MODE_WIDE, MODE_TALL, -1 none
     int size_now = 100, size_req = -1;
     int menu_sub = 0, menu_hover = -1, sub_hover = -1;   // menu_sub: 0 none, 1 SHELL's list, 2 INK's swatches
     int menu_row_at(int x, int y) const;
@@ -363,6 +751,7 @@ class Panel
     char key_short[TESS_KEYS][4] = {}, key_long[TESS_KEYS][16] = {};   // the view's: each key's job on the page
     void draw_key_labels(uint32_t *px, uint32_t col);
     int pitch = 0, kw = 0, kh = 0, sw = 0, kb_w = 928;   // (kb_w: the keybed's width, as wide as the window less 72)
+    int KEYBED[4] = {36, 332, 928, 256};   // the keybed: x, y, w, h (TALL: under the knobs' band, shorter keys; layout)
     // held by the mouse and by the computer keyboard, apart (input.keys / input.buttons: the two together)
     uint32_t mouse_keys = 0, mouse_buttons = 0, kbd_keys = 0, kbd_buttons = 0, latch_keys = 0, latch_buttons = 0;
     bool keys_on_ = true;
@@ -384,6 +773,7 @@ class Panel
     bool sheet_ = false;     // the view's: the page has a sheet (OK held)
     bool standalone_ = false;
     bool hover_help_ = false;
+    int knob_speed_ = KNOB_MID, knob_req = -1, keybed_req = -1;
     int hover_req = -1;
     tess_zone_t hover_now = {};   // (the zone sent to the core, and since when; the view's help text for it)
     double hover_t = 0;

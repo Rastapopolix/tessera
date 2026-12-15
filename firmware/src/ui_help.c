@@ -22,6 +22,19 @@ enum {
 #if TESS_CH_SQ
     HP_CH_STYPE, HP_CH_SINV,                            /* STEPS, OCT- held: a step's chord type, inversion (8 tracks) */
 #endif
+#if TESSERA_MIDI_ONLY
+    HP_TM_KNOB, HP_TM_DEV, HP_CHAIN_NOW, HP_EN_REST,    /* HOME KNOBS' columns, DEVICES' ports, CHAIN's and ENERGY's KNOB 4 */
+    HP_CLK_NOTES, HP_CLK_OUT, HP_CLK_TO, HP_CLK_CCIN,   /* MIDI SETUP > CLOCK's (ui_menu.c tm_clk_knob) */
+    HP_AC_RATE, HP_AC_RIGHT, HP_AC_WIDTH, HP_AC_INV,    /* MIDI SETUP > AUDIO CLK's (midi_out.c ac_knob) */
+    HP_CR_SET,                                          /* MIDI SETUP > CROW, OCT- held: SET (crow.c crow_set) */
+    HP_TN_OUT, HP_TN_AUTO, HP_TN_TRIM, HP_TN_STR,       /* MIDI SETUP > TUNER's (ui_input.c tm_tuner_knob) */
+#if TESS_CELLS
+    HP_CL_RULE, HP_CL_DENS, HP_CL_SPAN,                 /* GEN in CELLS: KNOB 2..4 (no ids: tessera.c tess_knob_body) */
+#endif
+#if TESS_GROW
+    HP_GW_PLANT, HP_GW_GEN, HP_GW_ANGLE,                /* GEN in GROW: KNOB 2..4 (likewise) */
+#endif
+#endif
     HP_FMOP,                                            /* FM6's operator pages: FP_R1 .. FP_OP from here */
     HP_FMVOICE = HP_FMOP + FP_OP + 1,                   /* .. the voice's: FP_PR1 .. FP_TRNSP */
     HP_FMFN = HP_FMVOICE + FP_TRNSP + 1 - FP_PR1,       /* .. the functions: FN_PBUP .. FN_ENGINE */
@@ -30,6 +43,26 @@ enum {
                                                          * SYMP BUZZ (SYMP): PHYS_HELP */
     HP_COUNT = HP_PHYS + 13
 };
+/* the texts past the FM-1's (its pack, tools/gen_help.py, is HP_COUNT long; these are the 8-track builds' own, plain) */
+enum {
+    HP_X0 = HP_COUNT - 1,
+#if TESS_FLOURISH
+    HP_MV_LETTER, HP_MV_DRAW,                           /* GLO > MOVES' KNOB 1 and 4 (entries.c) */
+#endif
+#if TESS_INPUT
+    HP_INPUT,                                           /* FX > INPUT's knobs (cord.c cord_in_add) */
+#endif
+#if TESS_STAGES
+    HP_STAGES,                                          /* MOD > STAGES' knobs (cord.c stg_at) */
+#endif
+#if TESS_BREATH
+    HP_BREATH,                                          /* MOD > BREATH's knobs (cord.c br_src) */
+#endif
+#if TESS_MAP
+    HP_MAP_CUR,                                         /* GLO > MAP's KNOB 1 (ui_map.c) */
+#endif
+    HP_ALL
+};
 #if MELODEE_HELP_PACKED
 typedef struct { const char *name; } help_t;
 #define H_(id, n, t) [id] = {n}
@@ -37,7 +70,7 @@ typedef struct { const char *name; } help_t;
 typedef struct { const char *name, *text; } help_t;
 #define H_(id, n, t) [id] = {n, t}
 #endif
-static const help_t HELP_PAGE[HP_COUNT] = {
+static const help_t HELP_PAGE[HP_ALL] = {
     H_(HP_NONE, "KNOB", "No help text for this one yet."),
     H_(HP_UNUSED, "KNOB", "Does nothing on this page."),
     H_(HP_LIST_ROW, "LIST ROW", "Which row of the list KNOB 2 sets. OCT+ on a row opens its whole list of values (on "
@@ -54,9 +87,15 @@ static const help_t HELP_PAGE[HP_COUNT] = {
                                         "note or takes it out (the root stays)."),
     H_(HP_SCALE_FAV, "SCALE FAVOURITE", "Right marks the track's scale a favourite, left unmarks it; SCALES lists the "
                                         "favourites together."),
+#if TESSERA_MIDI_ONLY
+    H_(HP_SLOT_PROJECT, "PROJECT SLOT", "Which project slot, A to D, then the template and New song. OCT+ opens its "
+                                        "sheet: Load (Reload on the project's own slot: back as saved, playing on the "
+                                        "next bar line), Save here, Rename, Boot, Erase; on New song it starts one."),
+#else
     H_(HP_SLOT_PROJECT, "PROJECT SLOT", "Which project slot, A to D, then the template and New song. OCT+ opens its "
                                         "sheet: Load, Save here, Rename, Boot (the project the FM-1 starts with), "
                                         "Erase; on New song it starts one."),
+#endif
     H_(HP_SLOT_USER, "USER SLOT", "Which user preset slot. OCT+ opens its sheet: Load, Save here, Rename, Send (over "
                                   "USB), Erase."),
     H_(HP_SLOT_STORE, "STORE SLOT", "Which user preset slot the FM6 sound goes to. OCT+ opens its sheet: Save here, "
@@ -156,6 +195,115 @@ static const help_t HELP_PAGE[HP_COUNT] = {
                                        "STEPS, OCT- held."),
     H_(HP_CH_SINV, "STEP INVERSION", "How many times this step's chord has its lowest note moved an octave up: ROOT none, "
                                      "INV1 to INV3. STEPS, OCT- held."),
+#endif
+#if TESS_FLOURISH
+    H_(HP_MV_LETTER, "MOVES SECTION", "Which FORM section's bar moves the page shows and the keys set: A, B or C. Each "
+                                      "section has its own: a track's bars of the phrase left out, counted from the "
+                                      "phrase's start. White key n: bar n of the selected track. A drum or ATLAS track "
+                                      "with OCT- held: white keys 1 to 4 (or 1 to 8, its lanes) its parts out there."),
+    H_(HP_MV_DRAW, "MOVES DRAW", "Turn right: every section's bar moves drawn from MOVES and STYLE, by each track's ROLE, "
+                                 "from the project's SEEDs (the same seeds, the same moves). They replace what was "
+                                 "there; edit them with the keys after. Turn left: the moves from before the last DRAW "
+                                 "back."),
+#endif
+#if TESS_MAP
+    H_(HP_MAP_CUR, "MAP CURSOR", "A phrase of the piece to look at: the foot says its number, its section, when it "
+                                 "plays from PLAY and the tracks out there. It hides 4 seconds after the knob rests."),
+#endif
+#if TESS_INPUT
+    H_(HP_INPUT, "INPUT", "The audio input into the selected track, before its FX: heard through its inserts, LEVEL, "
+                          "PAN and sends, muted with it. KNOB 1 how loud (OFF: none), KNOB 2 FROM: both sides, the left "
+                          "or the right. In a DAW, route audio to the plugin's sidechain input; on Andamento, the line "
+                          "in."),
+#endif
+#if TESS_STAGES
+    H_(HP_STAGES, "STAGES", "A stepped mod source: 3 to 8 values played in turn, one stage EVERY 1/16 to 4 bars "
+                            "counted from PLAY, then round again. KNOB 1 how many stages (OFF: none), 2 EVERY, 3 the "
+                            "stage shown, 4 its VALUE, 0 to 127; turned below 0, SKIP: the stage is passed over. Route "
+                            "it in MODS from the source STAGES."),
+#endif
+#if TESS_BREATH
+#if TESSERA_MIDI_ONLY
+    H_(HP_BREATH, "BREATH", "A mod source that breathes: each breath LEN 4 to 64 bars long, give or take a quarter, "
+                            "rising over IN percent of it and falling slower over the rest, now and then held at the "
+                            "top (HOLD: how often). No two breaths alike, the same each time the piece plays. DEPTH: "
+                            "FIXED, ENERGY (deeper as the piece builds) or PIECE (quiet at its start and end). Route it "
+                            "in MODS from the source BREATH, to a track's level and filter, for a bed that ebbs and "
+                            "flows. OCT+ held: MAKE BED, the mods written for you: Bed (a track), Amount, Style "
+                            "AMBIENT or DUB; and Refresh, the selected track's held notes struck again every 1 to "
+                            "16 bars, so a sample or a fading patch keeps going."),
+#else
+    H_(HP_BREATH, "BREATH", "A mod source that breathes: each breath LEN 4 to 64 bars long, give or take a quarter, "
+                            "rising over IN percent of it and falling slower over the rest, now and then held at the "
+                            "top (HOLD: how often). No two breaths alike, the same each time the piece plays. DEPTH: "
+                            "FIXED, ENERGY (deeper as the piece builds) or PIECE (quiet at its start and end). Route it "
+                            "in MODS from the source BREATH, to a track's level and filter, for a bed that ebbs and "
+                            "flows."),
+#endif
+#endif
+#if TESSERA_MIDI_ONLY
+    H_(HP_TM_KNOB, "HOME KNOB", "What this knob plays on HOME, for the selected track (saved with the project): CC 1 "
+                                "to 119 on the track's channel, GEN A to C (the generator's own knobs), GATE, or the "
+                                "scenes' XFADE."),
+    H_(HP_TM_DEV, "DEVICE", "Which device on the hub this DEV number is: a detent moves it to another port (the two "
+                            "swap). OCT- held: forgets one that is away, its number free again."),
+    H_(HP_CHAIN_NOW, "CHAIN NOW", "Shows the FORM's section playing now. Nothing to set."),
+    H_(HP_EN_REST, "ENERGY REST", "Shows how long the rest playing now lasts, in seconds. Nothing to set."),
+    H_(HP_CLK_NOTES, "NOTES OUT", "Which notes go out: KEYS only the ones you play on the keys, ALL the steps, the "
+                                  "arps, recordings and generators too, OFF none. Each track on its own channel (MIDI "
+                                  "OUT). Saved with the FM-1's settings."),
+    H_(HP_CLK_OUT, "CLOCK OUT", "ON sends MIDI clock (24 pulses a beat, or MIDI IN's PPQN) with START and STOP while "
+                                "the clock is INT. Saved with the FM-1's settings."),
+    H_(HP_CLK_TO, "CLOCK TO", "Where the clock, START and STOP go: ALL devices, or one of the hub's DEV 1 to 4 (its "
+                              "name). Saved with the FM-1's settings."),
+    H_(HP_AC_RATE, "AUDIO CLOCK", "Clock pulses on the headphone jack's left while playing: OFF, 1/4 (a pulse a beat), "
+                                  "PO (two a beat: a Pocket Operator's or a Volca's SYNC IN), 1/16 or 24 (24 a beat). "
+                                  "Turn the FM-1's volume up. Kept on the FM-1, for every project."),
+    H_(HP_AC_RIGHT, "AUDIO CLOCK RIGHT", "The headphone jack's right: RESET a pulse on PLAY, CLOCK the same pulses as "
+                                         "the left, OFF nothing."),
+    H_(HP_AC_WIDTH, "AUDIO CLOCK WIDTH", "How long each pulse lasts, 1 to 20 ms. Longer for an input that misses short "
+                                         "ones; shorter than the time between pulses."),
+    H_(HP_AC_INV, "AUDIO CLOCK INVERT", "ON: the pulses go negative, for an input that reacts to the other edge."),
+    H_(HP_CR_SET, "CROW SET", "Fills crow's four outputs at once, from the selected track (A) and the next (B). 2 VOICE: "
+                              "1 PITCH A, 2 GATE A, 3 PITCH B, 4 GATE B. 2V ENV: the same with ENV for GATE. 4 GATE: "
+                              "the selected track and the next three. CLK RST: 1 CLOCK 1/16, 2 RESET, 3 CLOCK 1/4, "
+                              "4 CLOCK 1/8. Only MODE and FROM change. Turn back to -- for the outputs as they were; "
+                              "let OCT- go to keep them."),
+    H_(HP_TN_OUT, "TUNER OUT", "The crow output AUTO, TRIM and STRETCH are for (CROW's OUT): a PITCH output patched "
+                               "to the oscillator's 1 V/oct. Patch the oscillator's output to crow's input 1: while "
+                               "TUNER is open, input 1 listens to it; left, input 1 does what CROW IN says again."),
+    H_(HP_TN_AUTO, "TUNER AUTO", "Turn right: crow plays the output at 0, 1 and 2 V, hears the oscillator, and sets "
+                                 "TRIM and STRETCH so its notes land in tune (in the oscillator's own octave); then "
+                                 "checks the REF note and two octaves up. About 8 seconds: the page shows BEFORE and "
+                                 "AFTER, the worst cents off. Turn left to stop it; stopped, left clears the output's "
+                                 "tuning. No steady signal: the old tuning stays."),
+    H_(HP_TN_TRIM, "TUNER TRIM", "Moves the output's notes up or down, in cents (a tenth a detent, faster turned). "
+                                 "AUTO sets it. Saved with the project."),
+    H_(HP_TN_STR, "TUNER STRETCH", "Widens or narrows the output's octaves, in cents an octave from the REF note, for "
+                                   "an oscillator that does not track 1 V an octave exactly. AUTO sets it. Saved "
+                                   "with the project."),
+#if TESS_CELLS
+    H_(HP_CL_RULE, "CELLS RULE", "The rule the cells live by, one of nine elementary automata by Wolfram's number: "
+                                 "each time round, each cell's next life comes from it and its two neighbours. "
+                                 "30 and 45 churn, 90 and 150 make patterns that fold, 110 grows, 184 flows. "
+                                 "A new rule sows a new row from the seed."),
+    H_(HP_CL_DENS, "CELLS DENS", "How full a new row is sown: each cell's chance to start alive. A row that dies "
+                                 "out or stops changing is sown again."),
+    H_(HP_CL_SPAN, "CELLS SPAN", "How many octaves of the scale the notes spread over. A cell crowded by live "
+                                 "neighbours plays higher and louder than one alone."),
+#endif
+#if TESS_GROW
+    H_(HP_GW_PLANT, "GROW PLANT", "The plant that grows: its rules, rewritten GEN times, then read a step at a "
+                                   "time. WEED, BUSH, FERN and VINE branch; TWIG rests between; STAR and KOCH wind "
+                                   "with no branches; WILD wanders. A new plant starts from its seed."),
+    H_(HP_GW_GEN, "GROW GEN", "How many times the rules are rewritten: each more makes the plant several times "
+                               "longer before it comes round, the same shape inside itself."),
+    H_(HP_GW_ANGLE, "GROW ANGLE", "How many degrees of the scale each turn moves the note. Branch notes are "
+                                   "softer, and ROUTE's VEL AT GEN sends them to a channel of their own."),
+#endif
+    H_(HP_CLK_CCIN, "MIDI CC IN", "ON: CCs and NRPNs coming in set the tracks' parameters. OFF: they move nothing, for a "
+                                  "sequencer that sends CCs to other gear on the same channels. Bend, mod wheel, "
+                                  "sustain and aftertouch always play. Saved with the FM-1's settings."),
 #endif
     H_(HP_SV_CLEAR, "STEP EVOLVE CLEAR", "Turn: the steps play as written again; the next round starts afresh. REC "
                                          "held instead keeps the changes playing: they become the steps (EDIT held "
@@ -380,7 +528,7 @@ static const char *help_page_text(uint32_t hp)
     _Static_assert(HP_COUNT == HELP_PAGE_N, "build/gen/pid_help.h is another ui_help.c's (tools/gen_help.py)");
     return pid_help_at(PID_HELP_N + hp % HP_COUNT);
 #else
-    return HELP_PAGE[hp % HP_COUNT].text;
+    return HELP_PAGE[hp % HP_ALL].text;
 #endif
 }
 #endif
@@ -423,8 +571,14 @@ static void help_find(uint32_t k)
     k &= 3u;
     help_tr = song.sel;
 #if TESSERA_MIDI_ONLY
-    if (!ui.home && page_tx(pg, k) != 0xFFu) {         /* (Tessera's own setting on a page: params.c page_tx) */
-        help.pid = (uint16_t)PID_TESS(page_tx(pg, k));
+    if (!ui.home && page_tx(pg, k) == PG_CRSET) {        /* (CROW's SET: an action, crow.c) */
+        help_hp(HP_CR_SET);
+        return;
+    }
+    if (!ui.home && page_tx(pg, k) != PG_NOTX) {         /* (Tessera's own setting on a page: params.c page_tx) */
+        help.pid = (uint16_t)PID_TESS(page_tx(pg, k) == PG_ARIV ? TX_AR_OCTM : page_tx(pg, k) >= PG_PCSTEP ? TX_PC_STEPS :
+                                      page_tx(pg, k));   /* (PC SEQ's STEP,
+                                                         * PROG: STEPS' text, which tells of them) */
         return;
     }
 #endif
@@ -469,7 +623,7 @@ static void help_find(uint32_t k)
     if (pg->scope == SC_TRK) {                          /* MIXER: KNOB k track k's LEVEL, OCT- held its PAN */
         help.pid = (uint16_t)PID_TRACK(oct_dn_only() ? P_PAN : P_LEVEL);
         help_tr = k;
-#if TESS_SCR_COUNT > 1 && MELODEE_LOOK
+#if TESS_SCR_COUNT > 1
         if (mix_inspect())                              /* (the inspector: the selected track's LEVEL, PAN, SENDs) */
             help.pid = (uint16_t)PID_TRACK(MIX_ID[k & 3u]), help_tr = song.sel;
 #endif
@@ -547,7 +701,42 @@ static void help_find(uint32_t k)
         help.pid = (uint16_t)PID_TESS(k == 3u ? TX_ET_ROLE : k == 2u ? TX_FC_SKIP : k ? TX_FC_FOLLOW : TX_FM_DEVELOP);
         return;
     }
-    if (pg->graph == GR_PERF) {                        /* (the project's MACROs) */
+#if TESSERA_MIDI_ONLY
+    if (pg->scope == SC_TMKNOBS) {                     /* HOME KNOBS: KNOB k what HOME's knob k plays (no parameter:
+                                                        * the track's p, params.c tmk_desc) */
+        help_hp(HP_TM_KNOB);
+        str_cpy(help_nbuf, "HOME KNOB 1", sizeof help_nbuf);
+        help_nbuf[10] = (char)('1' + k);
+        help.name = help_nbuf;
+        return;
+    }
+    if (tm_devs_page()) {                              /* DEVICES: KNOB k DEV k's port (ui_input.c) */
+        help_named(HP_TM_DEV, "DEV 1 ", k);
+        return;
+    }
+    if (tm_clk_page()) {
+        help_hp(HP_CLK_NOTES + k);
+        return;
+    }
+    if (tm_aclk_page()) {
+        help_hp(HP_AC_RATE + k);
+        return;
+    }
+    if (tm_tuner_page()) {
+        help_hp(HP_TN_OUT + k);
+        return;
+    }
+    if (pg->graph == GR_CHAIN && !chain_layer_on() && k == 3u) {
+        help_hp(HP_CHAIN_NOW);
+        return;
+    }
+    if (pg->graph == GR_ENERGY && !en_layer_on() && k == 3u) {
+        help_hp(HP_EN_REST);
+        return;
+    }
+#endif
+    if (pg->graph == GR_PERF || (TESSERA_MIDI_ONLY && pg->graph == GR_LAND)) {   /* (the project's MACROs; LANDSCAPE's knobs
+                                                        * are them too) */
         help.pid = (uint16_t)PID_TESS(TX_MACRO1 + k);
         return;
     }
@@ -575,6 +764,21 @@ static void help_find(uint32_t k)
             help.pid = (uint16_t)PID_TESS(k == 3u ? TX_ET_FADE : k == 2u ? TX_ET_STYLE : k ? TX_ET_DWELL : TX_ET_AMOUNT);
         return;
     }
+#if TESS_MAP
+    if (pg->graph == GR_MAP) {                         /* (KNOB 1 the cursor; the rest nothing) */
+        if (k == 0u) help_hp(HP_MAP_CUR);
+        else help_unused(k);
+        return;
+    }
+#endif
+#if TESSERA_TRACKS > 4
+    if (pg->graph == GR_MOVES) {                       /* (KNOB 1 the section shown, 2 MOVES, 3 STYLE, 4 DRAW) */
+        if (k == 0u) help_hp(HP_MV_LETTER);
+        else if (k == 3u) help_hp(HP_MV_DRAW);
+        else help.pid = (uint16_t)PID_TESS(k == 1u ? TX_MV_AMOUNT : TX_MV_STYLE);
+        return;
+    }
+#endif
     if (pg->graph == GR_CHAIN) {                       /* (the project's: FORM, PHRASE, WANDER; OCT- held the REPEATs) */
         if (chain_layer_on()) help.pid = (uint16_t)PID_TESS(TX_FC_REP1 + k);
         else if (k == 3u) help_unused(k);
@@ -613,6 +817,24 @@ static void help_find(uint32_t k)
                                                                                                     * track k's) */
     else if (pg->graph == GR_KEYLINK) x = k == 3u ? TX_QNT_LINK : k ? TX_FC_KEYB + k - 1u : TX_KEY_LINK;
     else if (pg->graph == GR_ORGANIC && k < 2u) x = k ? TX_ORG_RATE : TX_ORG_SPEED;
+#if TESS_INPUT
+    else if (pg->graph == GR_INPUT) {
+        help_hp(HP_INPUT);
+        return;
+    }
+#endif
+#if TESS_STAGES
+    else if (pg->graph == GR_STAGES) {
+        help_hp(HP_STAGES);
+        return;
+    }
+#endif
+#if TESS_BREATH
+    else if (pg->graph == GR_BREATH) {
+        help_hp(HP_BREATH);
+        return;
+    }
+#endif
     else if (pg->graph == GR_FORM) {
         x = FM[k];
         if (x == 0xFFu) {
@@ -634,6 +856,18 @@ static void help_find(uint32_t k)
             help_hp(HP_POLY_RHY);
             return;
         }
+#if TESS_CELLS
+        if (tessera.mode[tr] == TESS_ENG_CELLS && k) {  /* (RULE, DENS, SPAN: no ids of their own) */
+            help_hp(HP_CL_RULE + k - 1u);
+            return;
+        }
+#endif
+#if TESS_GROW
+        if (tessera.mode[tr] == TESS_ENG_GROW && k) {  /* (PLANT, GEN, ANGLE: likewise) */
+            help_hp(HP_GW_PLANT + k - 1u);
+            return;
+        }
+#endif
         if (k && quad_cols_on()) {                      /* (QUAD, OCT- held: the columns') */
             uint32_t c = tessera.qcol_sel & 3u;
             help.pid = (uint16_t)PID_TESS(k == 1u ? TX_QD_MOVE1 + c : k == 2u ? TX_QD_EVERY1 + c : TX_QD_RANGE);
@@ -718,17 +952,10 @@ static void help_value(const pid_entry_t *e, char *val, uint32_t size)
 #define HELP_H 214
 #define HELP_TW 204                                     /* (the text's width) */
 #define HELP_FONT (&AF_M)
-#if MELODEE_LOOK                                        /* (Mono: the 5 x 7 font, 17 characters a line, 9 cells apart) */
 #define HELP_T0 30
 #define HELP_T1 190
 #define HELP_LH 18u
 #define HELP_TEXT_W(f, s) (mo_tw(s) * 2)
-#else
-#define HELP_T0 34                                      /* (the text's first line, its last above HELP_T1) */
-#define HELP_T1 188
-#define HELP_LH (AF_M.h + 2u)                           /* (a line's height) */
-#define HELP_TEXT_W(f, s) text_w(f, s)
-#endif
 #define HELP_ROWS ((HELP_T1 - HELP_T0) / HELP_LH)       /* (the lines the card shows) */
 
 /* text's words wrapped to lines of HELP_TW px in font f: each line's start and length (at most max of them); returns
@@ -838,12 +1065,7 @@ static void help_draw(void)
         return;
     help.card = 0;
     help_value(e, val, sizeof val);
-#if MELODEE_LOOK
     mo_help(e ? e->name : help.name, val, help_text());
-    return;
-#endif
-    help_strip(0, 124, e ? e->name : help.name, val, help_text());
-    help_strip(124, HELP_H - 124, e ? e->name : help.name, val, help_text());
 }
 #else                                                   /* the accessible build: ARP held + a knob turns it as ever */
 static int help_knob(uint32_t k, int32_t s) { (void)k; (void)s; return 0; }

@@ -56,7 +56,8 @@ set(CLAP_WRAPPER_DOWNLOAD_DEPENDENCIES ON CACHE BOOL "" FORCE)
 # v0.18.0: its Windows standalone snaps the window to the plugin's sizes while it is dragged (WM_SIZING through
 # adjust_size), as our patch did for v0.17.0 (now gone). clap_wrapper_standalone.patch, for the standalone app:
 # MIDI out sent at the moment its frame is heard (it went out a block at a time when a 1 ms poll woke; 15.6 ms on
-# Windows), and the ports past the mix on the interface's next outputs (CLOCK first, then the tracks)
+# Windows), the ports past the mix on the interface's next outputs (CLOCK first, then the tracks), and the plugin asked
+# before the window closes or the app quits (quit_ext.h: unsaved work, SAVE / DON'T SAVE / CANCEL)
 FetchContent_Declare(clap-wrapper GIT_REPOSITORY https://github.com/free-audio/clap-wrapper GIT_TAG v0.18.0
                      GIT_SHALLOW TRUE
                      PATCH_COMMAND ${CMAKE_COMMAND} -DPATCH=${CMAKE_CURRENT_SOURCE_DIR}/clap_wrapper_standalone.patch
@@ -147,7 +148,7 @@ if (WIN32)
 elseif (APPLE)
     target_link_libraries(tessera-fm1 PUBLIC "-framework CoreMIDI" "-framework CoreFoundation")
 endif()
-add_library(tessera-impl STATIC tessera_clap.cpp projfile.cpp presets.cpp midifile.cpp midirender.cpp ${TESS_GUI})
+add_library(tessera-impl STATIC tessera_clap.cpp projfile.cpp presets.cpp midifile.cpp midirender.cpp samples.cpp ${TESS_GUI})
 target_link_libraries(tessera-impl PUBLIC clap tessera-copies tessera-panel tessera-fm1)
 target_compile_definitions(tessera-impl PRIVATE TESS_VERSION_STR="${TESS_VERSION}")
 target_include_directories(tessera-impl PRIVATE ${TESS_ROOT}/build/gen)   # (plugin_demos.h: presets.cpp)
@@ -237,6 +238,7 @@ if (TESS_PLUGIN_TESTS)
     add_executable(tessera-pulse-test pulse_test.cpp)   # (CLOCK's pulses alone: pulse.h)
     add_executable(tessera-midifile-test midifile_test.cpp midifile.cpp)   # (the MIDI clip: midifile.h)
     add_executable(tessera-listen-test listen_test.cpp)   # (LISTEN alone: listen.h)
+    add_executable(tessera-samples-test samples_test.cpp samples.cpp)   # (user samples alone: samples.h)
     add_executable(tessera-projfile-test projfile_test.cpp projfile.cpp)
     target_link_libraries(tessera-projfile-test PRIVATE tessera-core)
     add_executable(tessera-sync-test sync_test.cpp)

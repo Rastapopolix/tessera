@@ -138,86 +138,13 @@ static void new_input(uint32_t oct, int home_tap)
 /* the scale in a word or two: "Natural minor" -> "Minor" (big: "minor", after the root) */
 static void new_scale_word(char *b, uint32_t n, int small)
 {
-    const char *t = SCALE_TITLE[nw.scale % SCALE_TOTAL];
+    const char *t = scale_title(nw.scale);
     if (!memcmp(t, "Natural ", 8))
         t += 8;
     str_cpy(b, t, n);
     if (small && b[0] >= 'A' && b[0] <= 'Z') b[0] = (char)(b[0] + 32);
     if (!small && b[0] >= 'a' && b[0] <= 'z') b[0] = (char)(b[0] - 32);
 }
-/* a sound's name as words: "FUNK BASS II" -> "Funk Bass II" (two letters or fewer kept: II, EP) */
-static void new_words(char *d, const char *s, uint32_t n)
-{
-    uint32_t i, w = 0;
-    str_cpy(d, s, n);
-    for (i = 0; d[i]; i++) {
-        uint32_t e = i;
-        while (d[e] && d[e] != ' ') e++;
-        if (e - i > 2u)
-            for (w = i + 1u; w < e; w++)
-                if (d[w] >= 'A' && d[w] <= 'Z') d[w] = (char)(d[w] + 32);
-        i = d[e] ? e : e - 1u;
-    }
-}
-/* the keys under NEW SONG (mock/r6_pages NEW SONG): OCT- back on the left, OCT+ on the right in the track's colour
- * (go, its icon) */
-static void new_keys_row(const char *go, uint32_t icon)
-{
-    int32_t gw = text_w(&AF_S, go) + 30;
-    cv_begin(240, 24, T_BG);
-    cv_rrect(6, 2, 40, 20, 5, T_SURF, T_BG);
-    cv_icon_mid(20, 12, 12, ICON_X_UNDO, T_MID, T_SURF);
-    cv_rrect(234 - gw, 2, gw, 20, 5, T_THEME, T_BG);
-    cv_icon_mid(234 - gw + 8, 12, 12, icon, T_INK, T_THEME);
-    cv_text_on(234 - gw + 22, 4, &AF_S, go, T_INK, T_THEME);
-    cv_blit(0, 212);
-}
-static void new_keys(int create) { new_keys_row(create ? "Create" : "Roles", create ? ICON_X_CHECK : ICON_X_RIGHT); }
-/* a role's column: the track's colour bar, "Track 1", the role in its colour, the sound it gets (two lines), its
- * engine; KEEP: the template's sound, dim; the knob turning: outlined */
-static void new_role_col(uint32_t k)
-{
-    uint32_t kk, src = nw.role[k] ? new_role_sound(nw.role[k], &kk) : USER_NONE, e, n, cut;
-    int hot = ui.hot_t && ui.hot_col == k, on = nw.role[k] != 0u;
-    uint16_t bg = hot ? T_LIFT : T_PANEL;
-    char nm[16], tag[6], l[8] = "Track 1", w[16];
-    int32_t x = 4;
-    cv_begin(CARD_W, 184, T_BG);
-    cv_rrect(0, 0, CARD_W, 184, 6, hot ? T_THEME : T_PANEL, T_BG);
-    cv_rrect(1, 1, CARD_W - 2, 182, 5, bg, hot ? T_THEME : T_PANEL);
-    cv_rect(6, 3, CARD_W - 12, 3, on ? T_TRK(k) : T_LINE);
-    l[6] = (char)('1' + k);
-    cv_text_on(x, 12, &AF_X, l, T_MID, bg);
-    {
-        const aafont_t *rf = text_w(&AF_M, NR_NAME[nw.role[k]]) <= CARD_W - 6 ? &AF_M : &AF_S;
-        cv_text_on(rf == &AF_M ? 3 : x, rf == &AF_M ? 30 : 33, rf, NR_NAME[nw.role[k]], on ? T_TRK(k) : T_DIM, bg);
-    }
-    if (src == USER_NONE) {
-        str_cpy(nm, nw.role[k] || !template_used() ? "--" : "Template", sizeof nm);
-        e = 0xFFu;
-    } else {
-        entry_label(src, kk, tag, nm);
-        e = src_engine(src, kk);
-    }
-    new_words(w, nm, sizeof w);                         /* "Funk Bass II", in two lines: at the last space that fits */
-    n = str_len(w);
-    cut = n;
-    if (text_w(&AF_S, w) > CARD_W - 8)
-        for (cut = n; cut-- > 0u;)
-            if (w[cut] == ' ') {
-                w[cut] = 0;
-                if (text_w(&AF_S, w) <= CARD_W - 8 || !cut) break;
-                w[cut] = ' ';
-            }
-    if (!cut) cut = n;
-    cv_free_text(x, 62, &AF_S, w, on ? T_TEXT : T_DIM, bg, CARD_W - 8);
-    if (cut > 0u && cut < n)
-        cv_free_text(x, 77, &AF_S, w + cut + 1u, on ? T_TEXT : T_DIM, bg, CARD_W - 8);
-    if (e != 0xFFu)
-        cv_free_text(x, 96, &AF_X, ENGINES[eng_idx(e)]->name, T_MID, bg, CARD_W - 8);
-    cv_blit((uint32_t)CARD_X(k), 24);
-}
-#if MELODEE_LOOK
 /* Mono: KEY's ROOT SCALE TEMPO as the knob pages' dials, the key twice the size under them and the tempo; ROLES a column
  * a track (30 cells): T1 (inverted while its knob turns), the role (KEEP dim), the sound it gets in two words, its
  * engine. BACK (OCT-) outlined, ROLES or CREATE (OCT+) filled. Drawn whole under the header, in two canvases */
@@ -332,14 +259,11 @@ static void mo_new(void)
         cv_blit(0, s ? 120u : 18u);
     }
 }
-#endif
 static void new_draw(void)
 {
     static uint32_t sig;
     uint32_t k, s = nw.on * 7u + nw.root * 131u + nw.scale * 1031u + (uint32_t)nw.bpm * 40503u + ux.gen * 977u +
                     (ui.hot_t ? ui.hot_col + 1u : 0u) * 7u + ux.pal * 31u;
-    char v[12];
-    const char *unit;
     for (k = 0; k < NTRK; k++)
         s = s * 33u + nw.role[k];
 #if TESSERA_MIDI_ONLY
@@ -353,42 +277,7 @@ static void new_draw(void)
         return;
     }
     sig = s;
-#if MELODEE_LOOK
     mo_new();
-    ui.force = 0;
-    if (ui.hot_t) ui.hot_t--;
-    return;
-#endif
-    if (nw.on == 1) {                               /* KEY: ROOT SCALE TEMPO as rings, the key large under them */
-        char key[32];
-        const aafont_t *f = &AF_L;
-        uint8_t cs = col_style;
-        col_style = CS_RING;
-        param_format(&TP[P_ROOT], nw.root, v, &unit);
-        draw_column(0, "ROOT", v, unit, VAL(0u), nw.root * 1000 / 11, ICON_AUTO);
-        new_scale_word(key, 12, 0);
-        draw_column(1, "SCALE", key, "", VAL(1u), -1, ICON_NONE);
-        fmt_int(v, nw.bpm);
-        draw_column(2, "TEMPO", v, "BPM", VAL(2u), RATIO(&GP[G_BPM], nw.bpm), ICON_AUTO);
-        draw_column(3, "", "", "", T_THEME, -1, ICON_NONE);
-        col_style = cs;
-        param_format(&TP[P_ROOT], nw.root, key, &unit);
-        str_cpy(key + str_len(key), " ", 2);
-        new_scale_word(key + str_len(key), sizeof key - str_len(key), 1);   /* "A minor" */
-        if (text_w(f, key) > 216) f = &AF_M;
-        cv_begin(240, 100, T_BG);
-        cv_rrect(PV_PANEL_X, 0, PV_PANEL_W, 100, 6, T_PANEL, T_BG);
-        cv_text_c(120, f == &AF_L ? 22 : 32, f, key, T_TEXT, T_PANEL);
-        fmt_int(key, nw.bpm);
-        str_cpy(key + str_len(key), " bpm \xB7 4/4", 14);
-        cv_text_c(120, 66, &AF_S, key, T_MID, T_PANEL);
-        cv_blit(0, 108);
-        new_keys(0);
-    } else {                                        /* ROLES: a column each */
-        for (k = 0; k < NTRK; k++)
-            new_role_col(k);
-        new_keys(1);
-    }
     ui.force = 0;
     if (ui.hot_t) ui.hot_t--;
 }

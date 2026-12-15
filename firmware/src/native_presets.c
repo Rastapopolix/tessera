@@ -6,7 +6,7 @@
 #define NATIVE_FM_MAGIC 0x314D464Eu /* NFM1 */
 typedef struct { uint32_t magic; uint16_t ver, slots; uint32_t used; uint8_t tone[16][FM6_PACKED]; } native_fm_t;
 _Static_assert(sizeof(native_fm_t)==2060u, "native DX7 preset object");
-static uint32_t native_limit(uint32_t e) { return e==ENGI_FM6 ? NATIVE_FM_SLOTS : 0u; }
+static uint32_t native_limit(uint32_t e) { return !TESSERA_MIDI_ONLY && e==ENGI_FM6 ? NATIVE_FM_SLOTS : 0u; }   /* (Tessera MIDI: no FM6, no presets: the flash is the projects')*/
 #if MELODEE_FLASH
 static uint32_t native_fm_obj(uint32_t b) { return b<2u ? OBJ_NATIVEFM0+b : b==2u ? OBJ_FM6BANK : OBJ_UPFM6_EXT; }
 #endif
@@ -176,6 +176,7 @@ static int native_fm_import32(uint32_t first, const uint8_t *raw, uint32_t *save
 }
 static int native_load(uint32_t e,uint32_t k,uint32_t tr)
 {
+    if(TESSERA_MIDI_ONLY)return 1;
     if(tr>=NTRK || e!=ENGI_FM6 || !native_used(e,k))return 1;
     uint8_t loaded[FM6_PACKED];memcpy(loaded,native_raw(e,k),native_size(e));
     track_t *t=&trk[tr];load_begin(t,UNDO_SOUND);panic_req|=(uint8_t)(1u<<tr);fm1_irq_off();
@@ -241,6 +242,7 @@ static void user_label(char *out,uint32_t k)
 }
 static void user_ui_named(uint32_t op,uint32_t k,const char *name)
 {
+    if(TESSERA_MIDI_ONLY)return;                       /* (Tessera MIDI: no user presets, their flash is the projects')*/
     uint32_t e=TSEL->eng_req;if(!native_limit(e)){up_ui_named(op,k,name);return;}
     int rc;
     preset_old_write = (uint8_t)(op != 0u);

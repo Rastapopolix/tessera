@@ -156,6 +156,11 @@ OUT=build/host
 LOG=$OUT/log
 CC="${CC:-cc} -O1 -ffp-contract=off -Wall -Wno-unused-function"
 FW="-w -Ibuild/gen -Ifirmware/src"
+# Cosmati's options (platform/plugin/core_defs.txt) for a host test with the FM-1 UI: MACRO (C++), the DAW clock and
+# the track outputs left out (the plugin's own tests have them)
+COSM="-Iplatform/core -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_FM6=1 -DMELODEE_PHYS=1 \
+-DMELODEE_SID=1 -DMELODEE_SID_KIT=1 -DMELODEE_PHASE=1 -DMELODEE_EXT=1 -DMELODEE_ECHO_RING=65536 -DCORE_TRACKS=8 \
+-DMELODEE_VOICE_BUDGET=0 -DTESS_GENERATE=1 -DTESS_PC_IN=1 -DTESS_MPE=1 -DTESS_LFO_SLOPE=1"
 SOUND=${SOUND:-1}
 PARALLEL=${PARALLEL:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
 case $SOUND in 0 | 1 | only) ;; *) echo "SOUND=0, 1 or only"; exit 2 ;; esac
@@ -172,9 +177,9 @@ start=$(date +%s)
 
 # ------------------------------------------------------------------ QUICK ---
 # qmap FILE: the jobs (QSEL) and regress's engines (QENG) for a changed file; returns 1 when no rule covers it.
-G_UI="ui_renders ui_test speak_test layer_screen_test theme_test text_ref_test text_spacing_test msg_len_test"
+G_UI="ui_renders ui_test speak_test layer_screen_test theme_test msg_len_test"
 G_SEQ="seq_edit_test seq_notes_test pattern_test note_tools_test swing_test split_test follow_test cordclock_test motion_test recording_test lfo_seek_test lfo_seek_test_8"
-G_GEN="gen_test tessera_test chain_test entries_test planner_test split_test follow_test cordclock_test recipes_test generate_test"
+G_GEN="gen_test gen_planet_test tessera_test chain_test entries_test planner_test split_test follow_test cordclock_test recipes_test generate_test tm_cells_test tm_grow_test"
 G_STORE="storage_test storage_midi_test persistence_test upgrade_test backup_test demo_projects settings_test upreset_test storage_safety_test
     settings_origin_test preset_boot_reset_test fm6_preset_test tsp_cross"
 G_MIDI="midi_control_test midi_out_test seq_dir_test midi_timing_test midi_scale_test midi_uart_test recording_test"
@@ -191,6 +196,7 @@ qmap() {
         web/sim/build.sh | tools/build.py) QSEL="$QSEL sim_flags_test web_tests" ;;
         docs/* | web/*) QSEL="$QSEL web_tests nightly_site_test" ;;
         demos/*) QSEL="$QSEL demo_projects" ;;
+        firmware/src/gen_atlas_* | firmware/src/boot_lzma.h | tools/gen_atlas_banks.py) QSEL="$QSEL atlas_pack_test" ;;
         firmware/words.tsv | firmware/words_allow.txt) QSEL="$QSEL speak_test" ;;
         firmware/src/eng_fm6* | firmware/src/fm6_core.c) eng FM6 fm6_test fm6_ams_test synth_fpu_test dual_core_test ;;
         firmware/src/eng_phys.c | firmware/src/phys_*) eng PHYS phys_test phys_ref ;;
@@ -200,17 +206,19 @@ qmap() {
         firmware/src/eng_trio.c) eng TRIO dual_core_test ;;
         firmware/src/eng_wheel.c) eng WHEEL ;;
         firmware/src/eng_formant.c) eng VOICE ;;
-        firmware/src/fx.c) QREG=1; QSEL="$QSEL $G_AUDIO fx_test echo_sync_test echo_sync_test_plugin fx_performance no_effects_test" ;;
+        firmware/src/fx.c) QREG=1; QSEL="$QSEL $G_AUDIO fx_test echo_sync_test echo_sync_test_plugin fx_performance no_effects_test cosmati_spring_test cosmati_pecho_test" ;;
         firmware/src/mod.c) QREG=1; QSEL="$QSEL $G_AUDIO mod_test mod_spread_test mpe_test" ;;
         firmware/src/voice.c | firmware/src/mix.c | firmware/src/dsp.c | firmware/src/audio*.[ch] | firmware/src/engines.c | \
             firmware/src/resources.c | firmware/src/native_presets.c) QREG=1; QSEL="$QSEL $G_AUDIO" ;;
         firmware/src/ui_cords.c | firmware/src/cord.[ch]) QSEL="$QSEL $G_UI cord_test mod_test recipes_test" ;;
         firmware/src/ui_speak.c) QSEL="$QSEL $G_UI" ;;
+        firmware/src/ui_map.c) QSEL="$QSEL $G_UI tm_map_ui_test" ;;
         firmware/src/ui_help.c | firmware/src/pid.[ch] | firmware/src/pid_help_unpack.h | firmware/src/params.c)
             QSEL="$QSEL $G_UI pid_test pid_midi_test help_pack_test cord_test" ;;
         firmware/src/ui*.c | firmware/src/gfx.c | firmware/src/icons.c | firmware/src/screen.c | firmware/src/splash.c | \
             firmware/src/panel.c | firmware/src/browse.c) QSEL="$QSEL $G_UI" ;;
-        firmware/src/lcd.c) QSEL="$QSEL $G_UI lcd_overlap_test" ;;
+        firmware/src/lcd.c) QSEL="$QSEL $G_UI lcd_overlap_test tm_bigscreen_test" ;;
+        firmware/src/screen_mirror.c | tests/tm_bigscreen_test.c) QSEL="$QSEL tm_bigscreen_test" ;;
         firmware/src/chord.c) QSEL="$QSEL chord_test chord_test_8 chord_test_ext4" ;;
         firmware/src/seq*.c | firmware/src/step_*.[ch] | firmware/src/note_*.c | firmware/src/pattern.c | \
             firmware/src/recording*) QSEL="$QSEL $G_SEQ" ;;
@@ -218,13 +226,16 @@ qmap() {
         firmware/src/gen*.[ch] | firmware/src/tessera.[ch] | firmware/src/pat_gen.c | firmware/src/answer.c | \
             firmware/src/organic.c | firmware/src/vary.c | firmware/src/page_random.c) QSEL="$QSEL $G_GEN" ;;
         firmware/src/form_chain.c) QSEL="$QSEL chain_test chain_test_pc entries_test planner_test" ;;
-        firmware/src/entries.c | firmware/src/energy.c | firmware/src/planner.c) QSEL="$QSEL entries_test planner_test generate_test" ;;
+        firmware/src/entries.c | firmware/src/energy.c | firmware/src/planner.c) QSEL="$QSEL entries_test planner_test generate_test tm_longform_test tm_formroll_test tm_longform_cosmati tm_formroll_cosmati tm_eparts_test tm_ethrow_test tm_ebars_test tm_genre_test tm_relate_test tm_map_test tm_map_ui_test tm_edmap_test" ;;
+        firmware/src/scene.c) QSEL="$QSEL tm_scenes_test tm_longform_test tm_longform_cosmati" ;;
         firmware/src/generate.c | tests/generate_test.c) QSEL="$QSEL generate_test" ;;
         firmware/src/storage*.c | firmware/src/project*.c | firmware/src/settings_persist.c | firmware/src/fm6_store.c | \
             firmware/src/upreset.c | firmware/src/favorites.c) QSEL="$QSEL $G_STORE" ;;
         firmware/src/midi_*.c) QSEL="$QSEL $G_MIDI" ;;
         firmware/src/usb*) QSEL="$QSEL $G_USB" ;;
-        firmware/src/editor*.c | firmware/src/sysex_library.c) QSEL="$QSEL editor_test fm6_sysex_test web_tests" ;;
+        web/midi_guide.json | tools/gen_midi_guide.py) QSEL="$QSEL web_tests" ;;
+        firmware/src/editor*.c | firmware/src/sysex_library.c) QSEL="$QSEL editor_test tm_editor_test tm_tpl_test tm_edmap_test fm6_sysex_test web_tests" ;;
+        firmware/src/tpl.[ch]) QSEL="$QSEL tm_tpl_test tm_tpl_mods_test storage_midi_test" ;;
         firmware/src/scale*.[ch] | firmware/src/microtonal.h | firmware/src/tun*.h | firmware/src/uscale.h) QSEL="$QSEL $G_SCALE" ;;
         tests/golden.txt | tests/cpu_baseline.txt | tests/regress.c) QREG=1; QSEL="$QSEL regress" ;;
         tests/tessera_baseline.txt) QSEL="$QSEL tessera_test" ;;
@@ -392,6 +403,7 @@ web_tests() {                                     # the editor mock's tables mus
     if command -v node >/dev/null 2>&1; then
         step "web pages: editor protocol, package builder, update protocol" node web/test_web.mjs
         step "web backup: capture, validation before writes, restore order" node web/test_backup.mjs
+        step "device library: web/midi_guide.json's shape, credit and licence" python3 tools/gen_midi_guide.py --check
         if python3 -c "import fontTools" 2>/dev/null; then
             step "web pages: Tessera Mono is the firmware's 5 x 7 font" python3 tools/gen_mono_webfont.py --check
         fi
@@ -400,6 +412,15 @@ web_tests() {                                     # the editor mock's tables mus
     fi
 }
 desc_json() { "$OUT/descdump" > "$OUT/desc.json"; }
+tm_pv_check() {                                   # tools/project_video.py's renderer: a new project saved, loaded, 4 s drawn
+    _pv=$OUT/tm_project_video
+    "$_pv" pages | grep -qx LANDSCAPE &&
+        "$_pv" new "$OUT/pv_new.tsp" &&
+        "$_pv" "$OUT/pv_new.tsp" 4 LANDSCAPE 0 "$OUT/pv_log.csv" > "$OUT/pv.rgb" &&
+        [ "$(wc -c < "$OUT/pv.rgb")" -eq $((120 * 240 * 240 * 3)) ] &&
+        grep -q '^form,0.0000,' "$OUT/pv_log.csv" &&
+        "$_pv" "$OUT/pv_new.tsp" 1 HOME58 > /dev/null && "$_pv" "$OUT/pv_new.tsp" 1 GEN 3 > /dev/null
+}
 demo_tests() {                                    # the demos made again, the shipped ones loaded, and put into a backup
     mkdir -p build/demos &&
         "$OUT/demo_projects" make build/demos 20 &&
@@ -441,7 +462,7 @@ ui_renders() {
         python3 tests/ui_render.py build/ui_new build/ui_slot || fail "tests/ui_render.py"
         python3 tools/ui_mockcmp.py build/ui_new build/ui_mock || fail "tools/ui_mockcmp.py" # redesign parity (docs/design): a report, no gate yet
     fi
-    # (a second render built with -DMELODEE_LOOK=1 into build/ui_mono ran here until 2026-11-10: the same look as this
+    # (a second render built with into build/ui_mono ran here until 2026-11-10: the same look as this
     # one since Mono became the default, the same pictures byte for byte, ~730 MB written again)
 }
 oled_render() {
@@ -453,14 +474,14 @@ oled_render() {
 }
 and_keys() {                                      # (the headers at the Seed's 48 kHz, as web/andamento/build.sh)
     sh web/andamento/build.sh --headers > /dev/null || { fail "web/andamento/build.sh --headers"; return; }
-    build and_keys and_keys_test -w -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_LOOK=1 -DMELODEE_FM6=1 \
+    build and_keys and_keys_test -w -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_FM6=1 \
         -DMELODEE_PHYS=1 -Ibuild/andamento/gen -Ifirmware/src -Itests || return
     step "Andamento keys (platform/andamento/and_keys.c): SCALE, CHROM, STEP, MUTE, their RGB lights, ENERGY, activity" \
         "$OUT/and_keys"
 }
 and_home() {                                      # (the headers as and_keys: web/andamento/build.sh --headers)
     sh web/andamento/build.sh --headers > /dev/null || { fail "web/andamento/build.sh --headers"; return; }
-    build and_home and_home_test -w -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_LOOK=1 -DMELODEE_FM6=1 \
+    build and_home and_home_test -w -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_FM6=1 \
         -DMELODEE_PHYS=1 -Ibuild/andamento/gen -Ifirmware/src -Itests || return
     mkdir -p build/oled/ppm
     step "Andamento home (platform/andamento/and_home.c): HOME and NO, DEPTH, the 8 lanes, ENERGY's arc FREE and planned, a rest" \
@@ -469,7 +490,7 @@ and_home() {                                      # (the headers as and_keys: we
 }
 and_ext() {                                       # (the headers as and_keys: web/andamento/build.sh --headers)
     sh web/andamento/build.sh --headers > /dev/null || { fail "web/andamento/build.sh --headers"; return; }
-    build and_ext and_ext_test -w -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_LOOK=1 -DMELODEE_FM6=1 \
+    build and_ext and_ext_test -w -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_FM6=1 \
         -DMELODEE_PHYS=1 -Ibuild/andamento/gen -Ifirmware/src -Itests || return
     mkdir -p build/oled/ppm
     step "Andamento tracks 5..8 (platform/andamento/and_ext.c): MIDI 5..8, CV / gate, STOP, MUTE, ENERGY, keys, pages, 1..4 unchanged" \
@@ -498,7 +519,7 @@ tsp_cross() {                                     # (its own builds: tests/tsp_c
 }
 and_ui() {                                        # (the headers as and_keys: web/andamento/build.sh --headers)
     sh web/andamento/build.sh --headers > /dev/null || { fail "web/andamento/build.sh --headers"; return; }
-    build and_ui and_ui_test -w -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_LOOK=1 -DMELODEE_FM6=1 \
+    build and_ui and_ui_test -w -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_FM6=1 \
         -DMELODEE_PHYS=1 -Ibuild/andamento/gen -Ifirmware/src -Itests || return
     mkdir -p build/oled/ppm
     step "Andamento screens (platform/andamento/and_ui.c): the page and dial screens on every page, their layout, a setting turned" \
@@ -507,14 +528,14 @@ and_ui() {                                        # (the headers as and_keys: we
 }
 and_master() {                                    # (the headers as and_keys: web/andamento/build.sh --headers)
     sh web/andamento/build.sh --headers > /dev/null || { fail "web/andamento/build.sh --headers"; return; }
-    build and_master and_master_test -w -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_LOOK=1 -DMELODEE_FM6=1 \
+    build and_master and_master_test -w -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_FM6=1 \
         -DMELODEE_PHYS=1 -Ibuild/andamento/gen -Ifirmware/src -Itests || return
     step "Andamento master bus (platform/andamento/and_master.c): MIX 0 bit-identical, bypass, compressor, release, makeup, tilt, determinism" \
         "$OUT/and_master"
 }
 and_texture() {                                   # (the headers as and_keys: web/andamento/build.sh --headers)
     sh web/andamento/build.sh --headers > /dev/null || { fail "web/andamento/build.sh --headers"; return; }
-    build and_texture and_texture_test -w -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_LOOK=1 -DMELODEE_FM6=1 \
+    build and_texture and_texture_test -w -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_FM6=1 \
         -DMELODEE_PHYS=1 -Ibuild/andamento/gen -Ifirmware/src -Itests || return
     step "Andamento texture engine (platform/andamento/and_texture.c): MIX 0 bit-identical, capture, FREEZE, DENS, AT_GRAINS bound, determinism" \
         "$OUT/and_texture"
@@ -545,7 +566,7 @@ phys_ref() {
 sound && t "FX performance: all effects, four-track mixer, shared send bus and ordered three-effect chains" fx_performance -O2 $FW -- "$OUT/fx_performance" full
 sound && t "FX: three-slot chains, reverb decay/density/rate conversion, smooth Tape, track ownership, dry bypass and frozen legacy storage" fx_test -O1 $FW
 sound && t "SYNC ECHO: note values at the tempo, folded into the FM-1's 371 ms ring" echo_sync_test -O2 $FW
-sound && t "SYNC ECHO: note values at the tempo, the plugin's ~3 s ring" echo_sync_test_plugin:echo_sync_test -O2 $FW -DMELODEE_ECHO_RING=32768u -DCORE_TRACKS=8
+sound && t "SYNC ECHO: note values at the tempo, the plugin's ~3 s ring" echo_sync_test_plugin:echo_sync_test -O2 $FW -DMELODEE_ECHO_RING=65536u -DCORE_TRACKS=8
 core && t "LFO SYNC + FREE after a Song Position: on the bar, as from the top (a DAW's start, loop, locate)" lfo_seek_test -O1 $FW
 core && t "LFO SYNC + FREE after a Song Position, at the plugin's 8 tracks" lfo_seek_test_8:lfo_seek_test -O1 $FW -DCORE_TRACKS=8
 core && t "LFO SLOPE (the plugin's TESS_LFO_SLOPE): SLOPE EXP LOG and SKEW, TRIG ONCE, LFO 90 / X2, LFO RST" lfo_slope_test_plugin:lfo_slope_test -O1 $FW -DTESS_LFO_SLOPE=1 -DCORE_TRACKS=8
@@ -643,22 +664,16 @@ if core && [ $TABLES = 1 ]; then
     t "MIDI IN through the scale layouts (WHITE, ALL, MPC), shared SCL / QNT" midi_scale_test -O1 $FW
     t "Concert pitch: A4 frequency, engines, modulation, held notes and project-independent settings" tuning_test \
         -DMELODEE_LEGACY_EXTRAS=1 -O1 -DMELODEE_USB_AUDIO=1 $FW
-    t "themes: contrast, text blending and font metrics" theme_test -O1 $FW
-    t "text: pens, kerning and pixels equal the reference renderer" text_ref_test -O1 $FW
-    if [ $PIL = 1 ]; then
-        run "text spacing: glyph gaps against the font's own (16x supersampled), S M <= 0.25 px, L <= 0.5 px" \
-            python3 tests/text_spacing_test.py build/gen/ui_fonts.h
-    fi
+    t "themes: the Mono inks on black, GRAY gray" theme_test -O1 $FW
     t "settings: PER5 records, palette ids and preference preservation" settings_test -O1 -w -Ibuild/gen
-    # (ui_test's own checks still draw the detailed look: built with it until they are moved to Mono)
     t "UI: sounds keep steps, undo, recording, MIDI overflow, pending saves, panel recovery, drum grid, song chain, MONO gray" \
-        ui_test -DMELODEE_USB_AUDIO=1 -DMELODEE_LOOK=0 $FW
+        ui_test -DMELODEE_USB_AUDIO=1 $FW
     t "UI, accessible build (MELODEE_ACCESS 1): no help cards, ARP held turns the knob, help_find still finds (MIDI LEARN)" \
-        ui_test_access:ui_test -DMELODEE_USB_AUDIO=1 -DMELODEE_LOOK=0 -DMELODEE_ACCESS=1 $FW
+        ui_test_access:ui_test -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=1 $FW
     t "screen reader (MELODEE_ACCESS, ui_speak.c): silent until HELLO, the screen, pages, knobs, menu rows, messages, PLAY/STOP, WHERE" \
-        speak_test -DMELODEE_USB_AUDIO=1 -DMELODEE_LOOK=1 -DMELODEE_ACCESS=1 -Itests $FW
+        speak_test -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=1 -Itests $FW
     t "screen reader against the screen: every knob, every page, engine and MODE, said as drawn (tools/speak_screen.py)" \
-        speak_screen:speak_test -DMELODEE_USB_AUDIO=1 -DMELODEE_LOOK=1 -DMELODEE_ACCESS=1 -Itests $FW -- \
+        speak_screen:speak_test -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=1 -Itests $FW -- \
         sh -c "\"$OUT/speak_screen\" compare \"$OUT/speak_screen.tsv\" && python3 tools/speak_screen.py \"$OUT/speak_screen.tsv\""
     t "Sequencer: tied length/move/delete, eight-level undo/redo, MIDI step entry and playing-step recording" seq_edit_test \
         -DMELODEE_USB_AUDIO=1 $FW
@@ -693,6 +708,22 @@ if core && [ $TABLES = 1 ]; then
     t "engines off (PHYS, CZ-1, ORACLE left out; SID and MACRO removed): never offered, their tracks FM6's first voice, the parts play" \
         engine_switch_fm:engine_switch_test $FW -DMELODEE_PHYS=0 -DMELODEE_CZ=0 -DMELODEE_ORACLE=0
     t "editor: real C protocol, malformed transfers and queue recovery" editor_test $FW
+    t "editor, Tessera MIDI: TX settings by scope 2.. (GET, SET, DESC) for the web editor's MIDI pages" tm_editor_test \
+        -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0
+    t "editor, Tessera MIDI: device templates, command 77 (LIST, GET, PUT, ERASE; names, ranges, lengths refused)" tm_tpl_test \
+        -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0
+    t "editor, Tessera MIDI: the piece map, command 81 (as GLO > MAP, a page of phrases from any phrase)" tm_edmap_test \
+        -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0
+    t "MODS, Tessera MIDI: a device template's controls by name on the CC map, OCT- + KNOB 3 steps through them" \
+        tm_tpl_mods_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 \
+        -DMELODEE_USB_AUDIO=0 -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 \
+        -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "DX7 librarian: USB voice/bank receive, dump replies and malformed frame recovery" fm6_sysex_test $FW
     t "SWING: track + global at most 100, sequencer step lengths, the SWG display" swing_test -O2 $FW
     t "upgrade: a project with a generator on each track saved, booted, loaded (tests/upgrade_check.sh: from an older build)" \
@@ -717,97 +748,252 @@ if core && [ $TABLES = 1 ]; then
         planner_test -O2 $FW
     t "GENERATE: every style repeatable, before / after exact, plays in key, no clipping or hanging notes (the plugin's build)" \
         generate_test -O1 $FW -Iplatform/core -DTESS_GENERATE=1 -DTESS_TARGET=TESS_T_PLUGIN -DTESS_HOST_CLOCK=1 \
-        -DTESS_PLUGIN_IO=1 -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_LOOK=1 -DMELODEE_FM6=1 -DMELODEE_PHYS=1 \
+        -DTESS_PLUGIN_IO=1 -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 -DMELODEE_FM6=1 -DMELODEE_PHYS=1 \
         -DMELODEE_SID=1 -DMELODEE_SID_KIT=1 -DMELODEE_PHASE=1 -DMELODEE_EXT=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 \
         '-DMELODEE_VERSION="plugin"'
     t "GENERATE, 4 tracks with a voice budget: the cost rules; repeatable, before / after exact" \
         generate_test_4:generate_test -O1 $FW -Iplatform/core -DTESS_GENERATE=1 -DMELODEE_USB_AUDIO=1 -DMELODEE_ACCESS=0 \
-        -DMELODEE_LOOK=1 -DMELODEE_FM6=1 -DMELODEE_PHYS=1 '-DMELODEE_VERSION="web"' -- env GEN_SEEDS=10 GEN_PLAY=1 \
+        -DMELODEE_FM6=1 -DMELODEE_PHYS=1 '-DMELODEE_VERSION="web"' -- env GEN_SEEDS=10 GEN_PLAY=1 \
         "$OUT/generate_test_4"
     t "Tessera MIDI's MIDI FX: ECHO, STRUM, VEL, HUMAN, VELOCITY, PITCH, SMOOTH; every note ends" \
         midi_fx_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
-        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's LANDSCAPE boat: across a 48-bar section, drawn, its lantern on the last bar, none stopped" \
+        tm_boat_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "GLO > MAP (Tessera MIDI): the piece worked out before PLAY is the one played, phrase by phrase; mid-piece the same" \
+        tm_map_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "GLO > MAP's page (Tessera MIDI): drawn without the knobs' columns, KNOB 1 a cursor, the foot stopped, playing, said" \
+        tm_map_ui_test -O1 $FW -Itests -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 \
+        -DMELODEE_USB_AUDIO=0 -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's FEEL, NUDGE and PITCH pictures: their words as mfx_tick, mo_lead and mfx_on play the notes" \
+        tm_feel_pic_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Tessera MIDI's ENV CC and LFO CC: the envelope and LFO out as CCs, quiet at DEPTH 0" \
         tm_mod_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
-        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
-    t "Tessera MIDI's ENTRIES, OCT- held: the selected track's ROLE and A, B, C cells"         tm_entries_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0         -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's ENTRIES, OCT- held: the selected track's ROLE and A, B, C cells"         tm_entries_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0         -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's Roll the form: CHAIN, ENTRIES, PIECE, ENERGY drawn in their ranges, the tracks kept, undo" \
+        tm_formroll_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Cosmati's Roll the form and CHAIN's dub FORM sheet (Tessera MIDI's, in the plugin's build)" \
+        tm_formroll_cosmati:tm_formroll_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Tessera MIDI's HOME: a tap toggles 1-4 / 5-8; its knobs CCs or GEN; MASTER KNOB picks up" \
         tm_home_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
-        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Tessera MIDI's STOP: 8 tracks of chords, a slow or stalled device, every note ends; CC 123" \
         tm_stop_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
-        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Tessera MIDI's project: each track's MIDI settings saved and back (tracks 1 and 7); keys on a track's channel" \
         tm_save_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
-        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's RELOAD: the music's slot back as saved; stopped at once, playing on the bar line" \
+        tm_reload_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's BOOT LAST: power-on loads the slot last saved or loaded; ext.boot the slot, LAST tagged" \
+        tm_bootlast_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's PC SEQ: Program Changes in turn every N notes (a chord once), from PLAY, saved; OFF none" \
+        tm_pcseq_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Tessera MIDI's MIDI PANIC: every note ends, CC 123 / 120 / 121 on 16 channels; STOP held, GLO + PLAY stopped" \
         tm_panic_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
-        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Tessera MIDI's notes out: MONO one at a time (PRIO), every note ends" \
         tm_voice_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
-        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Tessera MIDI: MIDI IN notes out on their track channel (NOTES THRU), OFF sends none, saved" \
         tm_midi_in_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
-        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Tessera MIDI's microtonal notes: 19EDO's nearest semitones, MONO's pitch bends before their notes, centred at STOP" \
         tm_micro_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
-        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Tessera MIDI's CHORD pages: CHORDS (USER a chord at a time) and STEPS (a transpose a strike), saved" \
         tm_chords_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
-        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's CHORD START and RHYTHM: the chords' lengths, PUSH, START kept, saved (TSP_CHRD)" \
+        tm_chordrhy_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Cosmati's CHORD START and RHYTHM (the plugin's build): the chords' lengths, saved" \
+        tm_chordrhy_cosmati:tm_chordrhy_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's CONSTELLATION PLANET (the plugin's build): saved 8 tracks wide, back after a load; LANDSCAPE's night" \
+        cosmati_planet_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's EUCL lanes on ATLAS (the plugin's build): on top of the groove, LEN alone nothing" \
+        cosmati_atlas_eucl_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's SPRING FX and the dub sirens (the plugin's build): a bounded tail unlike REVERB's, a siren's LFO and FX" \
+        cosmati_spring_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's PITCH ECHO and REVERSE FX (the plugin's build): repeats an octave up, at pitch, down; backwards" \
+        cosmati_pecho_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's RING and CRUSH FX (the plugin's build): sidebands and no tone left; steps, held samples" \
+        cosmati_rcrush_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's MODS source HIT (the plugin's build): an edge for each hit in the audio input, none for hiss or a held note" \
+        cosmati_hit_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's FX > INPUT (the plugin's build): the audio input through a track, FROM, resampled, muted, saved" \
+        cosmati_input_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Tessera MIDI's timing: the send order, CC thinning, NUDGE, CLOCK NOTES, Song Position, the smoother clock in" \
         tm_timing_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
-        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Tessera MIDI's chords and voices: six-note chords, the new qualities, SPREAD, drops, BASS, channel spread, palette" \
         tm_voicing_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
-        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Tessera MIDI's drum lanes: each lane's NOTE, CH, LEN, DIV, EUCL, CHANCE, RATCH, COND, NUDGE; saved; the pages" \
         tm_drums_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
-        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Tessera MIDI's arp: as before at 0; FAST, the arp steps, the new MODEs, OCT 8, RESTART, FROM; saved; the pages" \
         tm_arp_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
-        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Tessera MIDI's routing: as before at 0; PORT, SPLIT, VEL LAYER, PROGRAM and BANK, PROGRAM A B C; saved; the pages" \
         tm_routing_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
-        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's USB HOST? at start: no computer 3 s on, OCT+ on / OCT- off, a computer never sees it, HOST ASK kept" \
+        tm_hostask_test -O1 $FW -DMELODEE_USB_HOST=1 -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's BIG SCREEN: hello, the screen and the name over SysEx, rows never ahead of a note, lost rows drawn again"         tm_bigscreen_test -O1 $FW -DTESS_BIG_SCREEN=1 -DMELODEE_OTA=1 -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0         -DMELODEE_USB_AUDIO=0 -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1         -DTESS_PC_IN=1 -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's AUDIO CLK: pulses on the headphone jack (1/4, PO, 1/16, 24), reset or clock on the right, WIDTH, INV" \
+        tm_aclk_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Tessera MIDI's crow: nothing sent while all OFF; PITCH GATE TRIG ENV LFO CLOCK RESET, NUDGE, STOP, inputs; saved" \
         tm_crow_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
-        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
-    t "Tessera MIDI's grid: nothing sent without one; the drum lanes lit, the changed rows sent, a press a hit, LEN, the track" \
-        tm_grid_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
-        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+    t "Tessera MIDI's KEY TRNS: a keyboard channel transposes every track but the drums, latched; IN saved, NOW not" \
+        tm_keytrn_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "STAGES (Tessera MIDI): a mod source of 3 to 8 values, a stage EVERY 1/16 to 4 bars, SKIP; its page; saved" \
+        tm_stages_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "BREATH (Tessera MIDI): an uneven breath of 4 to 64 bars as a mod source, the same on replay; its page; saved" \
+        tm_breath_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Relational tracks (Tessera MIDI): Make room, Fill gaps, Keep out from another track; the GEN sheet; saved" \
+        tm_relate_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's CHANGE ON: a pattern waiting starts at the loop's end, on the bar or on the phrase; saved" \
+        tm_patq_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's GROOVE: a template's delays and accents over the sequenced notes, lengths kept; OFF as played" \
+        tm_groove_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's ROLL: GLO + D5 / E5 held repeats the selected track's last step at 1/16 or 1/32, its own notes held back" \
+        tm_roll_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's DICE: a roll in key at the density and range, EDIT held undoes, drum lanes, the dice drawn" \
+        tm_dice_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's ratchet ramp: TIMING SHAPE SWELL and FADE, each hit louder or softer; EVEN unchanged" \
+        tm_ramp_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's step PRE, !PRE and RANDOM: played as their last conditional step did, one note at random, saved" \
+        tm_steppre_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "Tessera MIDI's scenes: A and B take the HOME knobs, an end follows them, XFADE between, saved" \
         tm_scenes_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
-        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Tessera MIDI's long-form extras: SCENES FOLLOW (ARC, FORM, glides), ENTRIES FADE CC, PIECE END NEXT, saved" \
+        tm_longform_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Cosmati's long-form extras: SCENES FOLLOW, the SECTION, PHRASE, PIECE mods, saved (the plugin's build)" \
+        tm_longform_cosmati:tm_longform_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's ratchet ramp (the plugin's build): TIMING SHAPE SWELL and FADE" \
+        tm_ramp_cosmati:tm_ramp_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's step PRE, !PRE and RANDOM (the plugin's build), saved" \
+        tm_steppre_cosmati:tm_steppre_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's GROOVE (the plugin's build): the sequencer's notes late and accented" \
+        tm_groove_cosmati:tm_groove_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's KEY TRNS (the plugin's build): a channel moves the sequenced notes, the project's, a SETUP page" \
+        tm_keytrn_cosmati:tm_keytrn_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's STAGES (the plugin's build): the same source, page and save" \
+        tm_stages_cosmati:tm_stages_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's genre tools 6 and 8 (the plugin's build; out of Tessera MIDI): hat rolls, GROOVE SHUF16 / 2STEP / JUNGLE and its amount, STAB, ECHO CC, TSP_GENRE2" \
+        tm_genre_cosmati:tm_genre_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's BREATH (the plugin's build): the same source, page and save" \
+        tm_breath_cosmati:tm_breath_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's relational tracks (the plugin's build): Make room, Fill gaps, Keep out" \
+        tm_relate_cosmati:tm_relate_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's ROLL (the plugin's build): GLO + F5 / G5 repeat the selected track's last step" \
+        tm_roll_cosmati:tm_roll_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Tessera MIDI's project video (tools/project_video.py): a .tsp loaded as SLOT A, played, its frames and form log" \
+        tm_project_video -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"' -- tm_pv_check
+    t "ENTRIES' drum-part mutes: an ATLAS track's parts or a drum track's lanes out per FORM letter, keys, saved" \
+        tm_eparts_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "ENTRIES THROW: a cut exit's last step before the line thrown to the echo (rules, grid OUT, drum parts), saved" \
+        tm_ethrow_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Bar moves: a FORM letter's bars of the phrase out per track (GLO > MOVES), THROW before one, saved" \
+        tm_ebars_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "Genre tools: PHRASE 32/64, the genre FORMs and feel, BUILD (roll, cut, source), NOKICK / AFTER, KICK, saved" \
+        tm_genre_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "CELLS (Tessera MIDI's MODE): rows a generation, crowd to pitch and velocity, knobs, saved as TURING + mark, PAT GEN" \
+        tm_cells_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
+    t "GROW (Tessera MIDI's MODE): a plant read as it grows, branches marked, knobs, saved as TURING + marks, PAT GEN" \
+        tm_grow_test -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"'
     t "GEN: each generator on its own (gen.c alone): ranges, rests, draws per step, determinism, mutation, sections" \
         gen_test -O2 $FW
+    t "GEN, Tessera MIDI's: CONSTELLATION's PLANET (one sky in four; its figure, caught, missed, SEEK; OFF as before)" \
+        gen_planet_test:gen_test -O2 $FW -DGEN_CS_PLANET=1
     t "LONG-FORM: 8 hours of 10 patches: no long silence, one-note collapse, frozen loop or thinning out" longform_test \
         -O2 $FW -- env LF_JOBS=2 "$OUT/longform_test" 8 build/longform_report.txt
     t "PARAMETER IDS: every setting numbered, ranges, get/set, frozen against tests/pid_ids.txt" pid_test \
         -O1 $FW -- "$OUT/pid_test" tests/pid_ids.txt docs/PARAMETERS.md
     t "PARAMETER IDS, Tessera MIDI: its reference docs/PARAMETERS_MIDI.md up to date" pid_midi_test:pid_test \
         -O1 $FW -DTESSERA_MIDI_ONLY=1 -DMELODEE_PHYS=0 -DMELODEE_ORACLE=0 -DMELODEE_TRIO=0 -DMELODEE_USB_AUDIO=0 \
-        -DMELODEE_ACCESS=1 -DMELODEE_LOOK=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
+        -DMELODEE_ACCESS=1 -DCORE_TRACKS=8 -DMELODEE_VOICE_BUDGET=0 -DTESS_LFO_SLOPE=1 -DTESS_PC_IN=1 \
         -DTESS_GENERATE=0 '-DMELODEE_VERSION="midi"' -- "$OUT/pid_midi_test" - docs/PARAMETERS_MIDI.md
     t "HELP: the device's packed help texts expand to pid.c's (tools/gen_help.py)" help_pack_test -O1 $FW
+    t "ATLAS's genre banks: Tessera MIDI's packed copy unpacks to them (tools/gen_atlas_banks.py, boot_lzma.h)" \
+        atlas_pack_test -O1 $FW
     t "TABLES: the computed readouts (TIME, LFO Hz, CUTOFF, dB) equal the tables they replace" tables_test -O1 $FW
     t "CORDS: the destination table, frozen against tests/cord_dests.txt" cord_test \
         -O1 $FW -- "$OUT/cord_test" tests/cord_dests.txt

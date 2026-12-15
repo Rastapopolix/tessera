@@ -20,6 +20,7 @@
 #include <cctype>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "tess_core.h"
 #include "sim_demos.h"   // (build/gen: SIM_DEMO_A, demos/still-tide.tsp)
@@ -46,12 +47,19 @@ static void run(int blocks)   // 10 ms blocks
         tess_core_render(L, R, nullptr, tess_core_rate() / 100);
     tess_core_view(&v);
 }
-static void tap(int b)
+static void tap_once(int b)
 {
     tess_core_buttons(1u << b | TESS_BTN_POINTER);   // (the window's: a mouse's click)
     run(5);
     tess_core_buttons(0);
     run(20);
+}
+static void tap(int b)   // HOME: to HOME in the bank it was in (on HOME already, HOME flips 1-4 / 5-8: again, back)
+{
+    if (b == B_HOME) run(1);   // (a track_select just asked for: taken)
+    uint32_t bank = tess_core_track() & 4u;
+    tap_once(b);
+    if (b == B_HOME && (tess_core_track() & 4u) != bank) tap_once(b);
 }
 static int count(uint32_t kind)
 {
@@ -84,10 +92,12 @@ static void act(int i, uint32_t a, int n = 0, int blocks = 30)
 }
 
 static tess_tracks_t tv;
-static int tfind(uint32_t kind, int track)
+static int tfind(uint32_t kind, int track, int role = -2)   // (a row: its whole, not its name's part, role 1)
 {
     for (uint32_t i = 0; i < tv.zone_count; i++)
-        if (tv.zones[i].kind == kind && tv.zones[i].row == track) return (int)i;
+        if (tv.zones[i].kind == kind && tv.zones[i].row == track &&
+            (role == -2 ? !(kind == TESS_ZONE_TRACK && tv.zones[i].role == 1) : tv.zones[i].role == role))
+            return (int)i;
     return -1;
 }
 static void tact(uint32_t kind, int track, uint32_t a, int n = 0)
@@ -114,8 +124,9 @@ static void tracks(const char *ppm)
     for (uint32_t i = 0; i < tv.zone_count; i++)
     {
         uint32_t k = tv.zones[i].kind;
-        rows += k == TESS_ZONE_TRACK;
-        ms += k == TESS_ZONE_MUTE || k == TESS_ZONE_SOLO || k == TESS_ZONE_LEVEL;
+        rows += k == TESS_ZONE_TRACK && tv.zones[i].role != 1;   // (role 1: the name's place in a row)
+        ms += (k == TESS_ZONE_MUTE || k == TESS_ZONE_SOLO || k == TESS_ZONE_LEVEL) && tv.zones[i].row >= 0;   // (J14:
+                                                                                          // the header's M S, row -1)
         if (k == TESS_ZONE_TRACK) seen_row = true;
         else if (seen_row) order = false;
     }
@@ -157,6 +168,61 @@ static void tracks(const char *ppm)
           tval(TESS_ZONE_LEVEL, 3).c_str());
     tact(TESS_ZONE_LEVEL, 3, TESS_ZA_TURN, 12);
     CHECK(tval(TESS_ZONE_LEVEL, 3) == before, "and back (%s)", tval(TESS_ZONE_LEVEL, 3).c_str());
+
+    {   // the tracks' names: the API, the row's name, a double-click on its place names it (NAME, typed), OK writes
+        char nb[16];
+        static uint8_t keep[1u << 16];
+        uint32_t kept = tess_core_save(keep, sizeof keep);   // (put back after: the checks below see the project as it was)
+        CHECK(tess_core_track_name_set(4, "pad two") == 0 && tess_core_track_name(4, nb, sizeof nb) == 7 &&
+                  !std::strcmp(nb, "PAD TWO"), "names: T5 set PAD TWO (%s)", nb);
+        CHECK(tess_core_track_name_set(nt, "X") == 1, "names: no such track, refused");
+        CHECK(tess_core_track_name(4, nb, 4) == 3 && !std::strcmp(nb, "PAD"), "names: cut to the room given (%s)", nb);
+        tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+        int nz = tfind(TESS_ZONE_TRACK, 1, 1), row = tfind(TESS_ZONE_TRACK, 1);
+        CHECK(nz >= 0 && row >= 0 && nz < row, "names: T2's row has a name zone before the row's (%d, %d)", nz, row);
+        tact(TESS_ZONE_TRACK, 1, TESS_ZA_CLICK);
+        tess_zone_t z = tv.zones[tfind(TESS_ZONE_TRACK, 1, 1)];
+        tess_core_tracks_do(&z, TESS_ZA_DOUBLE, 0);
+        run(10);
+        CHECK(v.typing && tess_core_track() == 1, "names: its name double-clicked: NAME open for T2 (typing %u, T%u)",
+              v.typing, tess_core_track() + 1);
+        for (const char *c = "Bass 1"; *c; c++) tess_core_text((uint32_t)(uint8_t)*c), run(1);
+        tess_core_text(TESS_TEXT_OK);
+        run(20);
+        CHECK(!v.typing && tess_core_track_name(1, nb, sizeof nb) == 6 && !std::strcmp(nb, "BASS 1"),
+              "names: typed and OK: T2 BASS 1 (%s, typing %u)", nb, v.typing);
+        tess_core_track_rename(5);   // (Cosmati's RENAME...: T6 selected, NAME open for it, typed, OK)
+        run(10);
+        CHECK(v.typing && tess_core_track() == 5, "names: rename T6: NAME open for T6 (typing %u, T%u)", v.typing,
+              tess_core_track() + 1);
+        for (const char *c = "dub"; *c; c++) tess_core_text((uint32_t)(uint8_t)*c), run(1);
+        tess_core_text(TESS_TEXT_OK);
+        run(20);
+        CHECK(!v.typing && tess_core_track_name(5, nb, sizeof nb) == 3 && !std::strcmp(nb, "DUB"),
+              "names: rename T6, typed and OK: DUB (%s)", nb);
+        tess_core_track_name_set(5, "");
+        tess_core_track_select(1);
+        run(10);
+        static uint8_t rec[1u << 16];
+        uint32_t len = tess_core_save(rec, sizeof rec);
+        tess_core_track_name_set(1, "");
+        CHECK(len && tess_core_load(rec, len) == 0, "names: saved and loaded");
+        run(10);
+        CHECK(tess_core_track_name(1, nb, sizeof nb) == 6 && !std::strcmp(nb, "BASS 1") &&
+                  tess_core_track_name(4, nb, sizeof nb) == 7, "names: back after the load (T2 %s)", nb);
+        CHECK(tess_core_track_swap(1, 4) == 0, "names: T2 and T5 swapped");
+        tess_core_track_name(1, nb, sizeof nb);
+        CHECK(!std::strcmp(nb, "PAD TWO"), "names: a move carries the name (T2 now %s)", nb);
+        static uint8_t cp[1u << 16];
+        uint32_t cl = tess_core_track_copy(4, cp, sizeof cp);
+        CHECK(cl && tess_core_track_paste(6, TESS_PASTE_TRACK, cp, cl) == 0, "names: T5 copied onto T7");
+        tess_core_track_name(6, nb, sizeof nb);
+        CHECK(!std::strcmp(nb, "BASS 1"), "names: a pasted track's name comes with it (T7 %s)", nb);
+        CHECK(kept && tess_core_load(keep, kept) == 0, "names: the project as it was");
+        run(10);
+        tess_core_track_select(2);
+        run(5);
+    }
 
     tess_core_tracks_view(&tv, 128, 64);   // Andamento's screen: 21 characters a row, no zones
     lit = 0;
@@ -295,7 +361,9 @@ static std::string tab_now()   // the footer's tab of the page on the screen
 static void glo_clicks()   // GLO clicked twice quickly by the mouse: two pages, no LOCK; held by it: the layer stays open
 {
     tap(B_HOME);
-    tap(B_GLO);
+    for (int k = 0; k < 16 && tab_now() != "CHAIN"; k++) tap(B_GLO);   // (GLO's page CHAIN: the taps below go on to
+    tap(B_HOME);                                                        // PIECE, then LANDSCAPE, whose keys are the
+    tap(B_GLO);                                                         // layer's, as the checks were written)
     std::string a = tab_now();
     tap(B_GLO);
     std::string b = tab_now();
@@ -536,10 +604,11 @@ static void drop_button()   // TRACKS's DROP (Tessadub in Cosmati, step 2): stop
 static void dub_forms()   // the dub FORMs (Tessadub step 3) by name, in the order panel.cpp's grid menu lists them
 {
     if (tess_core_tracks() < 8) return;
-    static const char *const N[5] = {"VERSION", "SHOWCASE", "ROCKERS", "ROOTS", "STEPPERS"};
-    bool same = !tess_core_dub_form(5)[0];
-    for (uint32_t i = 0; same && i < 5u; i++) same = !std::strcmp(tess_core_dub_form(i), N[i]);
-    CHECK(same, "dub FORMs: VERSION SHOWCASE ROCKERS ROOTS STEPPERS, as the grid head's menu has them");
+    static const char *const N[13] = {"VERSION", "SHOWCASE", "ROCKERS", "ROOTS", "STEPPERS", "TECHNO", "HOUSE",
+                                      "DUB TECHNO", "DNB", "BREAKS", "GARAGE", "ELECTRO", "HIP-HOP"};
+    bool same = !tess_core_dub_form(13)[0];
+    for (uint32_t i = 0; same && i < 13u; i++) same = !std::strcmp(tess_core_dub_form(i), N[i]);
+    CHECK(same, "dub and genre FORMs: VERSION .. STEPPERS, TECHNO .. HIP-HOP, as the grid head's menu has them");
 }
 static void keys8()   // MIXER's keys with 8 tracks (Cosmati audit I2): the lower octave's mute / solo T1-T4, the upper's T5-T8
 {
@@ -731,7 +800,7 @@ static void sections()   // Cosmati's section buttons (key words on): a section'
               t.find("MIXER|") == std::string::npos, "..its tabs PIECE's, not GLO's (%s)", t.c_str());
     CHECK(v.lit_buttons & TESS_BTN_SECTION(TESS_SEC_PIECE), "..PIECE lit");
     press_section(TESS_SEC_PIECE);
-    CHECK(page_now() == "CHAIN", "PIECE again: the next (%s)", page_now().c_str());
+    CHECK(page_now() == "MOVES", "PIECE again: the next (8 tracks: MOVES after ENTRIES) (%s)", page_now().c_str());
     press_section(TESS_SEC_SETUP);
     t = tabs_now();
     CHECK(page_now() == "SETTINGS" && t.find("SETTINGS|TEMPO|SYSTEM|") != std::string::npos,
@@ -746,7 +815,7 @@ static void sections()   // Cosmati's section buttons (key words on): a section'
     CHECK(t.find("SYSTEM|") != std::string::npos && t.find("PATTERNS|") == std::string::npos, "..with SYSTEM, MIDI (%s)",
           t.c_str());
     press_section(TESS_SEC_PIECE);
-    CHECK(page_now() == "CHAIN", "PIECE from elsewhere: the page last used there (%s)", page_now().c_str());
+    CHECK(page_now() == "MOVES", "PIECE from elsewhere: the page last used there (%s)", page_now().c_str());
     press_section(TESS_SEC_MIX);
     CHECK(page_now() == "MIXER" && !(v.lit_buttons & TESS_BTN_SECTION(TESS_SEC_PIECE)) &&
               (v.lit_buttons & TESS_BTN_SECTION(TESS_SEC_MIX)), "MIX: MIXER, MIX lit (%s)", page_now().c_str());
@@ -787,16 +856,16 @@ static void sections()   // Cosmati's section buttons (key words on): a section'
     tess_core_key_words(2);   // (an FM-1 on USB playing Cosmati: its OCT- / OCT+, the section buttons theirs still)
     tap(B_HOME);
     std::string seq;
-    for (int i = 0; i < 6; i++)   // (SETTINGS one of them since #1058; SETUP opens on its last page, TEMPO here)
+    for (int i = 0; i < 7; i++)   // (SETTINGS one of them since #1058; KEY TRNS since #1301; SETUP opens on its last page, TEMPO here)
     {
         press_section(TESS_SEC_SETUP);
         seq += page_now() + " ";
     }
     t = tabs_now();
-    CHECK(seq == "TEMPO SYSTEM MIDI IN MIDI OUT SETTINGS TEMPO ", "FM-1 on USB: SETUP round its pages (%s)", seq.c_str());
+    CHECK(seq == "TEMPO SYSTEM MIDI IN MIDI OUT KEY TRNS SETTINGS TEMPO ", "FM-1 on USB: SETUP round its pages (%s)", seq.c_str());
     CHECK(t.find("SYSTEM|") != std::string::npos && t.find("PATTERNS|") == std::string::npos &&
               t.find("CHAIN|") == std::string::npos, "..its tabs SETUP's, not the FM-1 families' (%s)", t.c_str());
-    for (int i = 0; i < 6 && page_now() != "SETTINGS"; i++) press_section(TESS_SEC_SETUP);
+    for (int i = 0; i < 7 && page_now() != "SETTINGS"; i++) press_section(TESS_SEC_SETUP);
     tap(B_HOME);
     CHECK(page_now() != "SETTINGS" && find("GROUND", TESS_ZONE_ROW) < 0, "HOME on SETTINGS: its list shut too (%s)",
           page_now().c_str());
@@ -897,12 +966,85 @@ static void egrid()   // ENTRIES' arrangement grid (8 tracks): a cell a track an
               !std::strcmp(v.zones[find("T8 SECTION C", TESS_ZONE_EGRID)].value, "FADE") &&
               !std::strcmp(v.zones[find("T2 SECTION B", TESS_ZONE_EGRID)].value, "AUTO"),
           "the project keeps the grid");
+    {   // (dub mutes 2: a head's menu THROW ON EXITS turns ENTRIES THROW (PID_TESS(TX_ET_THROW) 0x2F8), saved)
+        int h = find("SECTION A", TESS_ZONE_EGRID);
+        CHECK(h >= 0 && tess_core_param_get(0x2F8, 0) == 0, "ENTRIES THROW starts OFF");
+        act(h, TESS_ZA_DUB, TESS_DUB_THROW);
+        run(2);
+        CHECK(tess_core_param_get(0x2F8, 0) == 1, "THROW ON EXITS: ON");
+        uint32_t len3 = tess_core_save(rec, sizeof rec);
+        act(find("SECTION A", TESS_ZONE_EGRID), TESS_ZA_DUB, TESS_DUB_THROW);
+        run(2);
+        CHECK(tess_core_param_get(0x2F8, 0) == 0, "again: OFF");
+        tess_core_load(rec, len3);
+        run(20);
+        CHECK(tess_core_param_get(0x2F8, 0) == 1, "the project keeps THROW ON");
+        tess_core_param_set(0x2F8, 0, 0);
+        run(2);
+    }
+    {   // (dub mutes 1: a drum or ATLAS track's cell, its parts: the menu's list, PART turns one, the picture marks it)
+        int j = find("T3 SECTION B", TESS_ZONE_EGRID);
+        int32_t m0 = tess_core_param_get(0x200, 2);
+        const char *nm[8];
+        uint8_t out[8] = {0};
+        CHECK(j >= 0 && !tess_core_egrid_parts(v.zones[j].row, nm, out, 8), "a melodic track's cell: no parts");
+        tess_core_param_set(0x200, 2, 5);   // (T3 ATLAS: PID_TESS(TX_MODE), TESS_ENG_GRIDS)
+        run(2);
+        j = find("T3 SECTION B", TESS_ZONE_EGRID);
+        CHECK(tess_core_egrid_parts(v.zones[j].row, nm, out, 8) == 4 && !std::strcmp(nm[0], "KICK") &&
+                  !std::strcmp(nm[3], "PART 4") && !out[0],
+              "ATLAS's cell: KICK SNARE HAT PART 4, all playing");
+        CHECK(!tess_core_egrid_parts(v.zones[find("SECTION B", TESS_ZONE_EGRID)].row, nm, out, 8), "a head: no parts");
+        act(j, TESS_ZA_PART, 0);
+        run(2);
+        j = find("T3 SECTION B", TESS_ZONE_EGRID);
+        tess_core_egrid_parts(v.zones[j].row, nm, out, 8);
+        CHECK(out[0] && !out[1], "PART 0: the kick out in B");
+        CHECK(!tess_core_egrid_parts(v.zones[find("T3 SECTION A", TESS_ZONE_EGRID)].row, nm, out, 8) || !out[0],
+              "A: the kick plays");
+        uint32_t len2 = tess_core_save(rec, sizeof rec);
+        act(j, TESS_ZA_PART, 0);
+        run(2);
+        tess_core_load(rec, len2);
+        run(20);
+        j = find("T3 SECTION B", TESS_ZONE_EGRID);
+        tess_core_egrid_parts(v.zones[j].row, nm, out, 8);
+        CHECK(j >= 0 && out[0], "the project keeps the part mutes");
+        act(j, TESS_ZA_PART, 0);
+        tess_core_param_set(0x200, 2, m0);
+        run(2);
+    }
     for (int k = 0; k < 3; k++)   // (back to every cell AUTO)
     {
         char nm[16];
         std::snprintf(nm, sizeof nm, "SECTION %c", 'A' + k);
         act(find(nm, TESS_ZONE_EGRID), TESS_ZA_HELP);
     }
+    tap(B_HOME);
+    run(20);
+}
+static void moves_page()   // GLO > MOVES (8 tracks, the bar moves): a row selects its track, the selected row's bars
+{                          // toggle; saved with the project
+    tap(B_HOME);
+    int i = -1;
+    for (int k = 0; k < 16 && (i = find("T1 A BAR 1", TESS_ZONE_EBAR)) < 0; k++) tap(B_GLO);
+    CHECK(i >= 0 && count(TESS_ZONE_EBAR) >= 4, "MOVES: the selected track's bars, a zone each (%d)", count(TESS_ZONE_EBAR));
+    if (i < 0) { dump("moves"); tap(B_HOME); return; }
+    act(find("T1 A BAR 2", TESS_ZONE_EBAR), TESS_ZA_CLICK);
+    CHECK(!std::strcmp(v.zones[find("T1 A BAR 2", TESS_ZONE_EBAR)].value, "OUT"), "a click: T1's bar 2 OUT in A");
+    act(find("T3", TESS_ZONE_TRACK), TESS_ZA_CLICK);
+    run(4);
+    CHECK(find("T3 A BAR 1", TESS_ZONE_EBAR) >= 0 && find("T1 A BAR 1", TESS_ZONE_EBAR) < 0,
+          "a click on T3's row: its bars to set");
+    static uint8_t rec[1 << 17];
+    uint32_t len = tess_core_save(rec, sizeof rec);
+    act(find("T3 A BAR 1", TESS_ZONE_EBAR), TESS_ZA_CLICK);
+    tess_core_load(rec, len);
+    run(20);
+    act(find("T1", TESS_ZONE_TRACK), TESS_ZA_CLICK);
+    run(4);
+    CHECK(!std::strcmp(v.zones[find("T1 A BAR 2", TESS_ZONE_EBAR)].value, "OUT"), "the project keeps the bar moves");
+    act(find("T1 A BAR 2", TESS_ZONE_EBAR), TESS_ZA_CLICK);
     tap(B_HOME);
     run(20);
 }
@@ -1654,6 +1796,86 @@ static bool glit(int cx, int cy)   // the grid's cell drawn in (against the gap 
 }
 static bool lane_hit(int step, int lane) { return glit(18 + step * 6 + step / 4 + 1, 15 + lane * 10 + 2); }
 static bool lane_acc(int step, int lane) { return glit(18 + step * 6 + step / 4, 15 + lane * 10 + 1); }
+static int roll_bars(int step)   // NOTES' roll: the ink rows of step's column (a chord: more lines than a bar alone)
+{
+    int x = 3 + step * 7 + step / 4 * 2, n = 0;
+    for (int cy = 60; cy < 91; cy++) n += lit(x, cy) || lit(x + 4, cy);
+    return n;
+}
+static int roll_notes(int step)   // NOTES' roll: the notes drawn on step (the bar, a line over it a chord's note above, a
+{                                 // notch cut in it one below: ui_mono.c mo_pic_notes)
+    int x = 3 + step * 7 + step / 4 * 2, n = 0;
+    bool was = false;
+    for (int cy = 62; cy < 91; cy++)   // (under the page tabs and LEN)
+    {
+        bool on = lit(x, cy);
+        n += on && !was;                     // (a run of the bar's edge: the bar, or a line)
+        n += on && was && !lit(x + 2, cy);   // (a notch in the bar)
+        was = on;
+    }
+    return n;
+}
+static std::string foot()   // the words on NOTES' foot (row 101), as the screen shows them: the cells lit, a string
+{                           // of the 5x7 glyphs is too much here, so: how many cells are lit along it
+    int n = 0;
+    for (int cx = 1; cx < 119; cx++) for (int cy = 101; cy < 108; cy++) n += lit(cx, cy);
+    return std::to_string(n);
+}
+static void roll_gestures()   // STEP > NOTE under a mouse (2026-12-10): a double-click a chord in key, again a 7th, again
+{                             // one note; a right-click above a step's notes clears it; a drag from a note paints copies;
+                              // the mouse over the roll: steady rows, the foot says what a click does
+    tess_core_project_new();
+    run(50);
+    tess_core_track_select(0);
+    int i = reach(B_SEQ, "NOTES", TESS_ZONE_ROLL);
+    CHECK(i >= 0, "gestures: NOTES' roll");
+    if (i < 0) return;
+    rdo(1, 80, TESS_ZA_CLICK);   // a note on step 2 (the double-click's first click)
+    int one = roll_notes(1);
+    rdo(1, 80, TESS_ZA_DOUBLE);   // the second: a triad on it
+    int three = roll_notes(1);
+    CHECK(one == 1 && three == 3, "a double-click on step 2's note: a triad (%d note, then %d)", one, three);
+    rdo(1, 80, TESS_ZA_DOUBLE);   // again: its 7th (the click on the root: its bar's top is lower now, so where it is)
+    int four = roll_notes(1);
+    rdo(1, 80, TESS_ZA_DOUBLE);   // again, a full chord: one note
+    int back = roll_notes(1);
+    CHECK(four == 4 && back == 1, "double-clicks: its 7th (%d notes), then one note again (%d)", four, back);
+    rdo(4, 80, TESS_ZA_DOUBLE);   // an empty step double-clicked: a note and its triad at once
+    CHECK(roll_notes(4) == 3, "a double-click on empty step 5: a triad there (%d)", roll_notes(4));
+    rdo(6, 86, TESS_ZA_CLICK);   // step 7: a note, then a double-click higher up on its column: the first click puts a
+    rdo(6, 70, TESS_ZA_CLICK);   // note more there, the second takes it back and builds the triad on that pitch
+    rdo(6, 70, TESS_ZA_DOUBLE);
+    CHECK(roll_notes(6) == 3, "a double-click on an empty row of a one-note step: a triad there (%d notes)", roll_notes(6));
+    rdo(6, 57, TESS_ZA_HELP);
+    rdo(4, 57, TESS_ZA_HELP);   // a right-click above its notes: the step cleared
+    CHECK(!roll_has(4), "a right-click above step 5's notes clears the step");
+    rdo(1, 80, TESS_ZA_DOUBLE);   // step 2 a triad again, then a drag from it across 3..4: copies
+    rdo(1, 90, TESS_ZA_GRAB);
+    rdo(3, 90, TESS_ZA_PAINT);
+    rdo(3, 90, TESS_ZA_DROP);
+    CHECK(roll_notes(1) == 3 && roll_notes(2) == 3 && roll_notes(3) == 3,
+          "a drag from step 2's chord to 4: copies of it (%d %d %d notes)", roll_notes(1), roll_notes(2), roll_notes(3));
+    // the mouse over the roll: the foot says what a click does; the rows stay put as notes come (without the mouse, a
+    // page's one note is drawn by its place in the whole range, and a second note re-fits the rows)
+    std::string f0 = foot();
+    rdo(8, 70, TESS_ZA_HOVER, 1);
+    std::string f1 = foot();
+    CHECK(f1 != f0, "the mouse over step 9: the foot's words change (%s, %s)", f0.c_str(), f1.c_str());
+    rdo(8, 70, TESS_ZA_HOVER, 0);
+    CHECK(foot() == f0, "the mouse gone: the foot as before (%s)", foot().c_str());
+    tess_core_project_new();
+    run(50);
+    reach(B_SEQ, "NOTES", TESS_ZONE_ROLL);
+    rdo(0, 80, TESS_ZA_HOVER, 1);
+    rdo(0, 80, TESS_ZA_CLICK);
+    int h1 = roll_bars(0);
+    rdo(2, 76, TESS_ZA_HOVER, 1);
+    rdo(2, 76, TESS_ZA_CLICK);
+    int h2 = roll_bars(0);
+    rdo(2, 76, TESS_ZA_HOVER, 0);
+    CHECK(h1 > 0 && h2 == h1 && roll_bars(2) > h1, "steady rows: step 1's bar kept (%d, %d) as a higher note goes on step 3 (%d)",
+          h1, h2, roll_bars(2));
+}
 static void paint()   // G3: a drag across NOTES' steps paints or erases a run; Alt-drags a note's length, velocity; the
 {                     // drum grid the same, a hit for a note, up or down its accent
     tess_core_project_new();
@@ -1671,10 +1893,10 @@ static void paint()   // G3: a drag across NOTES' steps paints or erases a run; 
     rdo(6, 80, TESS_ZA_DROP);
     CHECK(roll_has(6) && roll_has(7) && roll_has(8) && roll_has(9) && !roll_has(5) && !roll_has(10),
           "a drag from step 10 back to 7 in one go: all four painted");
-    rdo(1, 90, TESS_ZA_GRAB);   // pressed on step 2's note: erasing, steps 2 and 3
-    rdo(2, 90, TESS_ZA_PAINT);
+    rdo(1, 90, TESS_ZA_GRAB);   // a right-drag from step 2's note: erasing, steps 2 and 3
+    rdo(2, 90, TESS_ZA_PAINT, -1);
     rdo(2, 90, TESS_ZA_DROP);
-    CHECK(roll_has(0) && !roll_has(1) && !roll_has(2) && roll_has(3), "a drag from step 2's note to 3: both erased, 1 and 4 kept");
+    CHECK(roll_has(0) && !roll_has(1) && !roll_has(2) && roll_has(3), "a right-drag from step 2's note to 3: both erased, 1 and 4 kept");
     // the whole stroke one undo step: EDIT held, OCT-
     tess_core_buttons(1u << B_EDIT);
     run(60);
@@ -1731,10 +1953,15 @@ static void paint()   // G3: a drag across NOTES' steps paints or erases a run; 
     ldo(5, 1, TESS_ZA_PAINT);
     ldo(5, 1, TESS_ZA_DROP);
     CHECK(lane_hit(2, 1) && lane_hit(3, 1) && lane_hit(4, 1) && lane_hit(5, 1) && !lane_hit(6, 1), "a drag from 3 to 6: four hits");
-    ldo(3, 1, TESS_ZA_GRAB);   // on a hit: erasing
-    ldo(4, 1, TESS_ZA_PAINT);
+    ldo(5, 1, TESS_ZA_GRAB);   // a left drag from a hit: still drawing (7 on)
+    ldo(6, 1, TESS_ZA_PAINT);
+    ldo(6, 1, TESS_ZA_DROP);
+    CHECK(lane_hit(5, 1) && lane_hit(6, 1), "a drag from a hit: hits drawn on");
+    ldo(6, 1, TESS_ZA_HELP);
+    ldo(3, 1, TESS_ZA_GRAB);   // a right-drag: erasing
+    ldo(4, 1, TESS_ZA_PAINT, -1);
     ldo(4, 1, TESS_ZA_DROP);
-    CHECK(lane_hit(2, 1) && !lane_hit(3, 1) && !lane_hit(4, 1) && lane_hit(5, 1), "a drag from a hit: erased");
+    CHECK(lane_hit(2, 1) && !lane_hit(3, 1) && !lane_hit(4, 1) && lane_hit(5, 1), "a right-drag across hits: erased");
     ldo(2, 1, TESS_ZA_GRAB);   // up on a hit: accented; down: not
     ldo(2, 1, TESS_ZA_TURN, 1);
     ldo(2, 1, TESS_ZA_DROP);
@@ -1836,6 +2063,17 @@ static void macro_mods()   // PERF: a MACRO's row clicked opens its mod in MODS 
         act(nx, TESS_ZA_CLICK);
     }
     CHECK(page_now() == "PERF", "MIX: PERF reached (%s)", page_now().c_str());
+    int xy = find("MCR1 / MCR2", TESS_ZONE_POINT);   // the XY pad: MACRO 1 across, MACRO 2 up, a click puts the point there
+    CHECK(xy >= 0 && (v.zones[xy].row & 0x1000) && v.zones[xy].w >= 36 && v.zones[xy].h >= 36, "PERF: an XY pad");
+    if (xy >= 0)
+    {
+        act(xy, TESS_ZA_SET, 1000 << 11 | 0);   // (MACRO 1, 2: 0x28D, 0x28E, the project's)
+        CHECK(tess_core_param_get(0x28D, 0) == 100 && tess_core_param_get(0x28E, 0) == 100, "XY: the top right, both 100 (%d %d)",
+              (int)tess_core_param_get(0x28D, 0), (int)tess_core_param_get(0x28E, 0));
+        act(find("MCR1 / MCR2", TESS_ZONE_POINT), TESS_ZA_SET, 250 << 11 | 1000);
+        CHECK(tess_core_param_get(0x28D, 0) == 25 && tess_core_param_get(0x28E, 0) == 0, "XY: a quarter across at the bottom: 25, 0 (%d %d)",
+              (int)tess_core_param_get(0x28D, 0), (int)tess_core_param_get(0x28E, 0));
+    }
     int row = -1;
     for (uint32_t i = 0; i < v.zone_count; i++)
         if (v.zones[i].kind == TESS_ZONE_CELL && !std::strcmp(v.zones[i].name, "MCR2")) row = (int)i;
@@ -2032,6 +2270,131 @@ static void dice_mutate()   // G6: MUTATE nudges a track's sound, a LOCK keeps i
     CHECK(!tess_core_locks(nullptr, 0), "locks cleared");
 }
 
+static void track_toggles()   // J14: TRACKS rows' M S L toggles; the header's set all eight, again none; a LOCKed track
+{                             // left alone by MUTATE and DICE, its lock kept with the locks
+    tess_core_project_new();
+    run(50);
+    tess_core_locks_load(nullptr, 0);
+    tap(B_HOME);
+    run(20);
+    const int nt = (int)tess_core_tracks();
+    tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+    int l3 = tfind(TESS_ZONE_TLOCK, 2), hm = tfind(TESS_ZONE_MUTE, -1), hs = tfind(TESS_ZONE_SOLO, -1),
+        hl = tfind(TESS_ZONE_TLOCK, -1);
+    CHECK(l3 >= 0 && hm >= 0 && hs >= 0 && hl >= 0, "J14: a row's L, the header's M S L (%d %d %d %d)", l3, hm, hs, hl);
+    if (l3 < 0 || hm < 0 || hs < 0 || hl < 0) return;
+    int lr = 0;
+    for (uint32_t i = 0; i < tv.zone_count; i++) lr += tv.zones[i].kind == TESS_ZONE_TLOCK && tv.zones[i].row >= 0;
+    CHECK(lr == nt, "J14: an L a track (%d of %d)", lr, nt);
+    const tess_zone_t &m3 = tv.zones[tfind(TESS_ZONE_MUTE, 2)], &t3 = tv.zones[tfind(TESS_ZONE_TRACK, 2)],
+                      &zl = tv.zones[l3], &zh = tv.zones[hm];
+    CHECK(t3.x + t3.w <= m3.x && m3.x < zl.x && zh.x == m3.x && zh.y + zh.h <= m3.y,
+          "J14: the row ends before M; L right of M; the header's M over the rows' (%d+%d %d %d %d)", t3.x, t3.w, m3.x,
+          zl.x, zh.x);
+    tact(TESS_ZONE_TLOCK, 2, TESS_ZA_CLICK);
+    CHECK(tval(TESS_ZONE_TLOCK, 2) == "ON" && tval(TESS_ZONE_TLOCK, 1) == "OFF", "J14: L LOCKs T3 (%s)",
+          tval(TESS_ZONE_TLOCK, 2).c_str());
+    {   // MUTATE on the LOCKed track: nothing moves; the lock is in the locks' state, and comes back
+        const uint32_t atk = 1 /* P_ATK */;
+        int32_t a0 = tess_core_param_get(atk, 2);
+        tess_zone_t z{};
+        z.kind = TESS_ZONE_TRACK;
+        z.row = 2;
+        for (int i = 0; i < 4; i++) { tess_core_zone_do(&z, TESS_ZA_DICE, 30); run(5); }
+        CHECK(tess_core_param_get(atk, 2) == a0, "J14: MUTATE leaves a LOCKed track alone (%d)", tess_core_param_get(atk, 2));
+        uint8_t out[48];
+        uint32_t n = tess_core_locks(out, sizeof out);
+        CHECK(n == 3 && out[0] == 0xFF && out[1] == 0xFF && out[2] == 2, "J14: the track's lock saved with the locks (%u)", n);
+        tess_core_locks_load(nullptr, 0);
+        tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+        CHECK(tval(TESS_ZONE_TLOCK, 2) == "OFF", "J14: locks cleared, L off");
+        tess_core_locks_load(out, n);
+        tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+        CHECK(tval(TESS_ZONE_TLOCK, 2) == "ON", "J14: and loaded back, on");
+        z.row = 1;   // (any of the track's own values: MUTATE draws which; ATK alone missed it after #1329)
+        tess_core_param_set(atk, 1, 64);   // (mid-range: at 0, half of MUTATE's moves clamp back to 0)
+        auto snap = [](uint32_t tr) {
+            std::vector<int32_t> s;
+            tess_param_t in{};
+            for (uint32_t i = 0, np = tess_core_param_count(); i < np; i++) {
+                uint32_t pid = tess_core_param_at(i, tr, &in);
+                s.push_back(in.per_track ? tess_core_param_get(pid, tr) : 0);
+            }
+            return s;
+        };
+        int moved = 0;
+        for (int i = 0; i < 6; i++) { std::vector<int32_t> b = snap(1); tess_core_zone_do(&z, TESS_ZA_DICE, 30); run(5);
+                                      moved += snap(1) != b; }
+        CHECK(moved > 0, "J14: an unlocked track still MUTATEs (%d of 6)", moved);
+    }
+    tact(TESS_ZONE_TLOCK, 2, TESS_ZA_CLICK);
+    CHECK(tval(TESS_ZONE_TLOCK, 2) == "OFF", "J14: L again unlocks it");
+    // the header: all, again none (stopped: mutes at once)
+    tact(TESS_ZONE_MUTE, 4, TESS_ZA_CLICK);   // (one muted already: the header mutes the rest)
+    tact(TESS_ZONE_MUTE, -1, TESS_ZA_CLICK);
+    int on = 0;
+    for (int k = 0; k < nt; k++) on += tval(TESS_ZONE_MUTE, k) == "ON";
+    CHECK(on == nt && tval(TESS_ZONE_MUTE, -1) == "ON", "J14: the header's M mutes all (%d of %d, %s)", on, nt,
+          tval(TESS_ZONE_MUTE, -1).c_str());
+    tact(TESS_ZONE_MUTE, -1, TESS_ZA_CLICK);
+    on = 0;
+    for (int k = 0; k < nt; k++) on += tval(TESS_ZONE_MUTE, k) == "ON";
+    CHECK(on == 0 && tval(TESS_ZONE_MUTE, -1) == "OFF", "J14: again, none (%d)", on);
+    tact(TESS_ZONE_SOLO, -1, TESS_ZA_CLICK);
+    run(30);
+    tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+    on = 0;
+    for (int k = 0; k < nt; k++) on += tval(TESS_ZONE_SOLO, k) == "ON";
+    CHECK(on == nt, "J14: the header's S solos all, and they stay (%d of %d)", on, nt);
+    tact(TESS_ZONE_SOLO, -1, TESS_ZA_CLICK);
+    on = 0;
+    for (int k = 0; k < nt; k++) on += tval(TESS_ZONE_SOLO, k) == "ON";
+    CHECK(on == 0, "J14: again, none soloed (%d)", on);
+    tact(TESS_ZONE_TLOCK, -1, TESS_ZA_CLICK);
+    on = 0;
+    for (int k = 0; k < nt; k++) on += tval(TESS_ZONE_TLOCK, k) == "ON";
+    CHECK(on == nt && tess_core_locks(nullptr, 0) == 3u * (uint32_t)nt, "J14: the header's L LOCKs all (%d of %d)", on, nt);
+    auto snap = [&]() {
+        std::vector<int32_t> r;
+        for (int k = 0; k < nt; k++) for (uint32_t p = 1; p < 0x300; p++) r.push_back(tess_core_param_get(p, (uint32_t)k));
+        return r;
+    };
+    auto differ = [](const std::vector<int32_t> &x, const std::vector<int32_t> &y) {
+        int n = 0;
+        for (size_t i = 0; i < x.size(); i++) n += x[i] != y[i];
+        return n;
+    };
+    int knobs = 0;   // (a track's EDIT page with values to DICE: the first that has some)
+    for (int k = 0; k < nt && !knobs; k++)
+    {
+        tact(TESS_ZONE_TRACK, k, TESS_ZA_DOUBLE);
+        run(30);
+        tess_core_view(&v);
+        for (uint32_t i = 0; i < v.zone_count; i++)
+        {
+            uint32_t pid = 0, tr = 0;
+            tess_param_t in;
+            knobs += v.zones[i].kind == TESS_ZONE_KNOB && tess_core_zone_param(&v.zones[i], &pid, &tr) &&
+                     tess_core_param_info(pid, tr, &in) && in.per_track && in.settable && in.max > in.min;
+        }
+    }
+    CHECK(knobs > 0, "J14: an EDIT page with values to DICE (%d)", knobs);
+    std::vector<int32_t> s0 = snap();
+    tess_core_zone_do(nullptr, TESS_ZA_DICE, 0);
+    run(5);
+    CHECK(differ(s0, snap()) == 0, "J14: DICE leaves every LOCKed track alone (%d changed)", differ(s0, snap()));
+    tact(TESS_ZONE_TLOCK, -1, TESS_ZA_CLICK);
+    on = 0;
+    for (int k = 0; k < nt; k++) on += tval(TESS_ZONE_TLOCK, k) == "ON";
+    CHECK(on == 0 && !tess_core_locks(nullptr, 0), "J14: again, none LOCKed (%d)", on);
+    tess_core_zone_do(nullptr, TESS_ZA_DICE, 0);
+    run(5);
+    CHECK(differ(s0, snap()) > 0, "J14: unlocked, DICE rolls the page again (%d changed)", differ(s0, snap()));
+    tess_core_tracks_view(&tv, 128, 64);   // Andamento's screen: none of it
+    CHECK(tv.zone_count == 0, "J14: Andamento's 128 x 64 TRACKS has no zones (%u)", tv.zone_count);
+}
+
+static float loud(int blocks);
 static float loud(int blocks)   // the loudest sample over 10 ms blocks
 {
     float pk = 0;
@@ -2044,6 +2407,284 @@ static float loud(int blocks)   // the loudest sample over 10 ms blocks
     tess_core_view(&v);
     return pk;
 }
+static void kit_from()   // samples step 4: KIT FROM, a DRUM track's hits on another DRUM track's kit
+{
+    tess_core_project_new();
+    run(50);
+    int dt = -1, mt = -1;
+    tess_param_t in{};
+    for (uint32_t tr = 0; tr < tess_core_tracks(); tr++)
+        if (tess_core_param_info(0x6F, tr, &in) && in.min == 4) { if (dt < 0) dt = (int)tr; }
+        else if (mt < 0) mt = (int)tr;
+    CHECK(dt >= 0 && mt >= 0, "KIT FROM: a DRUM track and another (%d %d)", dt, mt);
+    if (dt < 0 || mt < 0) return;
+    const uint32_t KF = 0x2B1, mute = pid_named("MUTE");
+    CHECK(tess_core_param_info(KF, (uint32_t)mt, &in) && in.min == 0 && in.max == 8 && in.per_track,
+          "KIT FROM: a track's, OWN..T8 (%d..%d)", in.min, in.max);
+    static int16_t zero[4410], sine[4410];   // (short: no tail into the next hit)
+    for (int i = 0; i < 4410; i++) sine[i] = (int16_t)(20000.0 * std::sin(i * 2.0 * 3.14159265 * 220.0 / 44100.0));
+    tess_core_param_set(0x6F, (uint32_t)dt, 7);
+    tess_core_pad((uint32_t)dt, 0, sine, 4410, "SINE");   // (the kit track's KICK: a sine)
+    tess_core_kit_user((uint32_t)mt);                       // (the other: DRUM too, its KICK a silent sample)
+    tess_core_pad((uint32_t)mt, 0, zero, 4410, "ZERO");
+    tess_core_track_select((uint32_t)mt);
+    run(20);
+    tap(B_HOME);
+    auto kick = [&]() {
+        loud(20);
+        tess_core_keys(1u << 7);
+        float pk = loud(5);
+        tess_core_keys(0);
+        return std::max(pk, loud(20));
+    };
+    float own = kick();
+    CHECK(own < 0.001f, "KIT FROM OWN: its own kit's silent KICK (%.4f)", own);
+    tess_core_param_set(KF, (uint32_t)mt, dt + 1);
+    char w[24] = "";
+    tess_core_param_word(KF, (uint32_t)mt, dt + 1, w, sizeof w);
+    CHECK(tess_core_param_get(KF, (uint32_t)mt) == dt + 1 && w[0] == 'T' && w[1] == '1' + dt,
+          "KIT FROM set to T%d (%d, %s)", dt + 1, tess_core_param_get(KF, (uint32_t)mt), w);
+    float from = kick();
+    CHECK(from > 0.05f, "KIT FROM T%d: the hit plays that kit's sine (%.3f)", dt + 1, from);
+    tess_core_param_set(mute, (uint32_t)dt, 1);
+    float km = kick();
+    CHECK(km > 0.05f, "..the kit's track muted: the borrower still plays (%.3f)", km);
+    tess_core_param_set(mute, (uint32_t)dt, 0);
+    tess_core_param_set(mute, (uint32_t)mt, 1);
+    float mm = kick();
+    CHECK(mm < 0.001f, "..the borrower muted: silent (%.4f)", mm);
+    tess_core_param_set(mute, (uint32_t)mt, 0);
+    tess_core_param_set(KF, (uint32_t)dt, dt + 1);
+    CHECK(tess_core_param_get(KF, (uint32_t)dt) == 0, "KIT FROM itself: OWN");
+    static uint8_t rec[40000];
+    uint32_t n = tess_core_save(rec, sizeof rec);
+    tess_core_project_new();
+    run(20);
+    CHECK(tess_core_param_get(KF, (uint32_t)mt) == 0, "a new project: KIT FROM OWN");
+    CHECK(n && !tess_core_load(rec, n), "KIT FROM: the project loaded back");
+    run(20);
+    CHECK(tess_core_param_get(KF, (uint32_t)mt) == dt + 1, "..KIT FROM T%d back (%d)", dt + 1, tess_core_param_get(KF, (uint32_t)mt));
+    CHECK(!tess_core_track_swap((uint32_t)dt, (uint32_t)mt), "the two tracks swapped");
+    CHECK(tess_core_param_get(KF, (uint32_t)dt) == mt + 1 && tess_core_param_get(KF, (uint32_t)mt) == 0,
+          "..KIT FROM follows: T%d now from T%d (%d; T%d %d)", dt + 1, mt + 1, tess_core_param_get(KF, (uint32_t)dt), mt + 1,
+          tess_core_param_get(KF, (uint32_t)mt));
+    static uint8_t cp[65536];
+    uint32_t cl = tess_core_track_copy((uint32_t)dt, cp, sizeof cp);
+    CHECK(cl && !tess_core_track_paste((uint32_t)mt, TESS_PASTE_TRACK, cp, cl) && tess_core_param_get(KF, (uint32_t)mt) == 0,
+          "a copy pasted on the kit's own track: KIT FROM never itself (%d)", tess_core_param_get(KF, (uint32_t)mt));
+    tess_core_pad((uint32_t)dt, 0, nullptr, 0, nullptr);
+    tess_core_pad((uint32_t)mt, 0, nullptr, 0, nullptr);
+    tess_core_project_new();
+    run(20);
+}
+
+static void kit_user()   // samples step 1a: DRUM's KIT USER: a pad with a sample plays it, EMPTY the 808's lane
+{
+    tess_core_project_new();
+    run(50);
+    int dt = -1;
+    tess_param_t in{};
+    for (uint32_t tr = 0; tr < tess_core_tracks() && dt < 0; tr++)
+        if (tess_core_param_info(0x6F, tr, &in) && in.min == 4) dt = (int)tr;   // (ENGINE 1 a DRUM track's KIT: 808 is 4)
+    CHECK(dt >= 0, "KIT USER: a DRUM track in a new project (%d)", dt);
+    if (dt < 0) return;
+    CHECK(tess_core_param_info(0x6F, (uint32_t)dt, &in) && in.max == 7, "KIT goes to 7, USER (max %d)", in.max);
+    char w[24] = "";
+    tess_core_param_word(0x6F, (uint32_t)dt, 7, w, sizeof w);
+    CHECK(!std::strcmp(w, "USER"), "KIT 7 reads USER (%s)", w);
+    tess_core_param_set(0x6F, (uint32_t)dt, 7);
+    tess_core_track_select((uint32_t)dt);
+    run(20);
+    tap(B_HOME);
+    auto kick = [&]() {   // (the kick key, 7: C2 36, a moment held, then how loud it rings)
+        loud(20);
+        tess_core_keys(1u << 7);
+        float pk = loud(5);
+        tess_core_keys(0);
+        return std::max(pk, loud(20));
+    };
+    static int16_t zero[4410], sine[44100];
+    for (int i = 0; i < 44100; i++) sine[i] = (int16_t)(20000.0 * std::sin(i * 2.0 * 3.14159265 * 220.0 / 44100.0));
+    CHECK(!tess_core_pad((uint32_t)dt, 0, zero, 4410, "ZERO") && tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_LEN) == 4410,
+          "a pad given a sample: its length (%d)", tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_LEN));
+    float silent = kick();
+    CHECK(silent < 0.001f, "KICK's pad a silent sample: the hit is silent, the 808 doesn't play (%.4f)", silent);
+    tess_core_pad((uint32_t)dt, 0, sine, 44100, "SINE");
+    float sn = kick();
+    CHECK(sn > 0.05f, "KICK's pad a sine: heard (%.3f)", sn);
+    tess_core_pad((uint32_t)dt, 0, nullptr, 0, nullptr);
+    float empty = kick();
+    CHECK(tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_LEN) == 0 && empty > 0.01f, "EMPTY: the 808's kick plays (%.3f)", empty);
+    tess_core_pad((uint32_t)dt, 0, sine, 44100, "SINE");
+    CHECK(!tess_core_pad_set((uint32_t)dt, 0, TESS_PAD_LEVEL, 0) && tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_LEVEL) == 0,
+          "LEVEL set to 0");
+    float lv0 = kick();
+    CHECK(lv0 < 0.001f, "LEVEL 0: silent (%.4f)", lv0);
+    tess_core_pad_set((uint32_t)dt, 0, TESS_PAD_LEVEL, 100);
+    tess_core_pad_set((uint32_t)dt, 0, TESS_PAD_TUNE, 99);
+    CHECK(tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_TUNE) == 24 && tess_core_pad_get((uint32_t)dt, 3, TESS_PAD_CHOKE) == 1 &&
+              tess_core_pad_get((uint32_t)dt, 4, TESS_PAD_CHOKE) == 1 && tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_CHOKE) == 0,
+          "TUNE clamps to 24; HAT C and HAT O in choke group A, KICK none");
+    tess_core_pad_set((uint32_t)dt, 0, TESS_PAD_TUNE, 0);
+    tess_core_pad_set((uint32_t)dt, 0, TESS_PAD_REV, 1);
+    float rv = kick();
+    CHECK(rv > 0.05f, "REVERSE: still heard (%.3f)", rv);
+    tess_core_pad_set((uint32_t)dt, 0, TESS_PAD_REV, 0);
+    tess_core_pad((uint32_t)dt, 0, nullptr, 0, nullptr);   // (the sample goes: the core reads it no more)
+    // samples 1b: the lane a drop on the DRUM grid lands on (tess_core_lane_at), none off the grid
+    CHECK(tess_core_lane_at(120, 150) == -1, "lane_at on HOME: none");
+    int gi = reach(B_SEQ, "GRID", TESS_ZONE_ROLL);
+    CHECK(gi >= 0 && (v.zones[gi].row & 0x4000), "the DRUM track's grid: its lanes (zone %d row %X, T%u, %s)", gi, gi >= 0 ? v.zones[gi].row : 0, tess_core_track() + 1, page_now().c_str());
+    if (gi >= 0)
+    {
+        const tess_zone_t z = v.zones[gi];
+        int first = -2, last = -2, back = 0, seen = 0;
+        for (int y = z.y; y < z.y + z.h; y++)
+        {
+            int l = tess_core_lane_at(z.x + z.w / 2, y);
+            if (l < 0) continue;
+            if (first < -1) first = l;
+            if (last > l) back++;
+            seen |= 1 << l, last = l;
+        }
+        CHECK(first == 0 && last == 7 && !back && seen == 0xFF, "lane_at down the grid: KICK .. BELL in order (%d .. %d, %02X)",
+              first, last, seen);
+    }
+    tap(B_HOME);
+    // a sample dropped on a track that is not DRUM: tess_core_kit_user makes it one, KIT USER
+    int mt = -1;
+    for (uint32_t tr = 0; tr < tess_core_tracks() && mt < 0; tr++)
+        if (!(tess_core_param_info(0x6F, tr, &in) && in.min == 4)) mt = (int)tr;
+    static uint8_t snd[65536];   // (UNDO SAMPLES: the track's sound kept before, pasted back after)
+    uint32_t sl = mt >= 0 ? tess_core_track_copy((uint32_t)mt, snd, sizeof snd) : 0;
+    CHECK(sl > 0, "kit_user: the track's sound copied first (%u B)", sl);
+    CHECK(mt >= 0 && tess_core_kit_user((uint32_t)mt) == 0, "kit_user on T%d (not DRUM)", mt + 1);
+    run(20);
+    CHECK(mt >= 0 && tess_core_param_info(0x6F, (uint32_t)mt, &in) && in.min == 4 && tess_core_param_get(0x6F, (uint32_t)mt) == 7,
+          "..now a DRUM track playing KIT USER (%d)", mt >= 0 ? tess_core_param_get(0x6F, (uint32_t)mt) : -1);
+    CHECK(tess_core_kit_user(99) == 1, "kit_user: no such track refused");
+    if (mt >= 0 && sl)
+    {
+        CHECK(!tess_core_track_paste((uint32_t)mt, TESS_PASTE_SOUND, snd, sl), "UNDO SAMPLES: the sound pasted back");
+        run(20);
+        CHECK(!(tess_core_param_info(0x6F, (uint32_t)mt, &in) && in.min == 4), "..T%d no longer DRUM", mt + 1);
+    }
+    // samples 2a: the pads saved with the project (TSP_SMPL): their settings and where their files are; a load sets
+    // them (no sample held: pads_loaded steps, the front end loads the files again); a project without the part:
+    // every pad EMPTY, defaults
+    {
+        tess_core_param_set(0x6F, (uint32_t)dt, 7);
+        tess_core_pad((uint32_t)dt, 0, sine, 44100, "SINE");
+        CHECK(!tess_core_pad_ref_set((uint32_t)dt, 0, "DUBKIT/KICK.WAV", 88200, 0xA1B2C3D4u), "2a: KICK's path set");
+        static char longp[200];
+        std::memset(longp, 'x', sizeof longp - 1);
+        CHECK(tess_core_pad_ref_set((uint32_t)dt, 1, longp, 1, 1) == 1, "2a: a path too long refused");
+        tess_core_pad_set((uint32_t)dt, 2, TESS_PAD_LEVEL, 90);
+        tess_core_pad_set((uint32_t)dt, 2, TESS_PAD_REV, 1);
+        static uint8_t rec[40000];
+        uint32_t n = tess_core_save(rec, sizeof rec);
+        CHECK(n > 0, "2a: saved (%u B)", n);
+        const uint32_t before = tess_core_pads_loaded();
+        tess_core_project_new();
+        run(20);
+        char path[TESS_PAD_REF];
+        CHECK(!tess_core_pad_ref((uint32_t)dt, 0, path, sizeof path, nullptr, nullptr), "2a: a new project: no paths");
+        CHECK(n && !tess_core_load(rec, n), "2a: the project loaded back");
+        run(20);
+        uint32_t sz = 0, h = 0;
+        CHECK(tess_core_pads_loaded() != before, "2a: pads_loaded stepped (%u, was %u)", tess_core_pads_loaded(), before);
+        CHECK(tess_core_pad_ref((uint32_t)dt, 0, path, sizeof path, &sz, &h) && !std::strcmp(path, "DUBKIT/KICK.WAV") &&
+                  sz == 88200 && h == 0xA1B2C3D4u,
+              "2a: KICK's path, size and hash back (%s %u %08X)", path, sz, h);
+        CHECK(tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_LEN) == 0, "2a: ..no sample held till the front end loads it");
+        CHECK(tess_core_pad_get((uint32_t)dt, 2, TESS_PAD_LEVEL) == 90 && tess_core_pad_get((uint32_t)dt, 2, TESS_PAD_REV) == 1 &&
+                  tess_core_pad_get((uint32_t)dt, 3, TESS_PAD_CHOKE) == 1,
+              "2a: CLAP's LEVEL 90 and REVERSE back, HAT C's choke default");
+        CHECK(tess_core_param_get(0x6F, (uint32_t)dt) == 7, "2a: KIT USER back");
+        bool part = false;   // (the record holds a part 0xC1, version 1)
+        for (uint32_t pos = 12, i = 0, parts = rec[8] | rec[9] << 8; i < parts && pos + 4 <= n; i++)
+        {
+            part = part || (rec[pos] == 0xC1 && rec[pos + 1] == 1);
+            pos += 4u + (rec[pos + 2] | rec[pos + 3] << 8);
+        }
+        CHECK(part, "2a: the record holds TSP_SMPL (0xC1)");
+        tess_core_pad((uint32_t)dt, 0, nullptr, 0, nullptr);
+        CHECK(!tess_core_pad_ref((uint32_t)dt, 0, path, sizeof path, nullptr, nullptr), "2a: EMPTY: the path gone");
+        tess_core_pad_set((uint32_t)dt, 2, TESS_PAD_LEVEL, 100);
+        tess_core_pad_set((uint32_t)dt, 2, TESS_PAD_REV, 0);
+        n = tess_core_save(rec, sizeof rec);
+        part = false;
+        for (uint32_t pos = 12, i = 0, parts = rec[8] | rec[9] << 8; i < parts && pos + 4 <= n; i++)
+        {
+            part = part || rec[pos] == 0xC1;
+            pos += 4u + (rec[pos + 2] | rec[pos + 3] << 8);
+        }
+        CHECK(!part, "2a: nothing on the pads: no part");
+    }
+    // samples 6: a pad's layers: MODE VELOCITY picks by the hit's velocity (the first the softest), CYCLE each hit the
+    // next in order; saved (TSP_SLAYR 0xC2: MODE and the layers' paths); EMPTY loses them
+    {
+        tess_core_param_set(0x6F, (uint32_t)dt, 7);
+        static int16_t blip[2205];   // (a short sine: gone before the next hit is heard)
+        for (int k = 0; k < 2205; k++) blip[k] = (int16_t)(20000.0 * std::sin(k * 2.0 * 3.14159265 * 220.0 / 44100.0));
+        tess_core_pad((uint32_t)dt, 0, zero, 4410, "SOFT");   // (the soft layer silent, the hard one a sine)
+        CHECK(!tess_core_pad_layer((uint32_t)dt, 0, 1, blip, 2205) && tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_NLAYER) == 2,
+              "6: two layers (%d)", tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_NLAYER));
+        CHECK(tess_core_pad_layer((uint32_t)dt, 0, 4, sine, 44100) == 1 && tess_core_pad_layer((uint32_t)dt, 0, 0, sine, 9) == 1,
+              "6: layer 0 and 4 refused");
+        float hard = kick();
+        CHECK(hard > 0.05f, "6: VELOCITY: a key's hit (velocity 64 up) plays the second layer (%.3f)", hard);
+        CHECK(!tess_core_pad_set((uint32_t)dt, 0, TESS_PAD_MODE, TESS_PAD_CYCLE) &&
+                  tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_MODE) == TESS_PAD_CYCLE, "6: MODE CYCLE");
+        float c1 = kick(), c2 = kick(), c3 = kick();
+        CHECK(c1 < 0.001f && c2 > 0.05f && c3 < 0.001f, "6: CYCLE: first, second, first (%.4f %.3f %.4f)", c1, c2, c3);
+        tess_core_pad_layer((uint32_t)dt, 0, 3, sine, 44100);   // (a gap at layer 3: only the first two play)
+        CHECK(tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_NLAYER) == 2, "6: layers in a row only");
+        tess_core_pad_layer((uint32_t)dt, 0, 3, nullptr, 0);
+        CHECK(!tess_core_pad_layer_ref_set((uint32_t)dt, 0, 1, "DUBKIT/KICK_2.WAV", 4321, 0x11223344u), "6: layer 2's path set");
+        tess_core_pad_ref_set((uint32_t)dt, 0, "DUBKIT/KICK_1.WAV", 1234, 0x55667788u);
+        static uint8_t rec[40000];
+        uint32_t n = tess_core_save(rec, sizeof rec);
+        bool part = false;
+        for (uint32_t pos = 12, i = 0, parts = rec[8] | rec[9] << 8; i < parts && pos + 4 <= n; i++)
+        {
+            part = part || (rec[pos] == 0xC2 && rec[pos + 1] == 1);
+            pos += 4u + (rec[pos + 2] | rec[pos + 3] << 8);
+        }
+        CHECK(n && part, "6: the record holds TSP_SLAYR (0xC2)");
+        tess_core_project_new();
+        run(20);
+        CHECK(n && !tess_core_load(rec, n), "6: loaded back");
+        run(20);
+        char path[TESS_PAD_REF];
+        uint32_t sz = 0, h = 0;
+        CHECK(tess_core_pad_layer_ref((uint32_t)dt, 0, 1, path, sizeof path, &sz, &h) && !std::strcmp(path, "DUBKIT/KICK_2.WAV") &&
+                  sz == 4321 && h == 0x11223344u,
+              "6: layer 2's path, size, hash back (%s %u %08X)", path, sz, h);
+        CHECK(tess_core_pad_layer_ref((uint32_t)dt, 0, 0, path, sizeof path, nullptr, nullptr) && !std::strcmp(path, "DUBKIT/KICK_1.WAV"),
+              "6: layer 0's ref is the pad's (%s)", path);
+        CHECK(!tess_core_pad_layer_ref((uint32_t)dt, 0, 2, path, sizeof path, nullptr, nullptr), "6: no layer 3");
+        CHECK(tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_MODE) == TESS_PAD_CYCLE && tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_NLAYER) == 0,
+              "6: MODE CYCLE back, no sample held yet");
+        tess_core_pad((uint32_t)dt, 0, sine, 44100, "S");
+        tess_core_pad_layer((uint32_t)dt, 0, 1, sine, 44100);
+        tess_core_pad((uint32_t)dt, 0, nullptr, 0, nullptr);
+        CHECK(!tess_core_pad_layer_ref((uint32_t)dt, 0, 1, path, sizeof path, nullptr, nullptr) &&
+                  tess_core_pad_get((uint32_t)dt, 0, TESS_PAD_NLAYER) == 0, "6: EMPTY: the layers gone too");
+        tess_core_pad_set((uint32_t)dt, 0, TESS_PAD_MODE, TESS_PAD_VELOCITY);
+        n = tess_core_save(rec, sizeof rec);
+        part = false;
+        for (uint32_t pos = 12, i = 0, parts = rec[8] | rec[9] << 8; i < parts && pos + 4 <= n; i++)
+        {
+            part = part || rec[pos] == 0xC2;
+            pos += 4u + (rec[pos + 2] | rec[pos + 3] << 8);
+        }
+        CHECK(!part, "6: no layers, MODE VELOCITY: no part");
+    }
+    tess_core_param_set(0x6F, (uint32_t)dt, 4);
+    run(20);
+}
+
 static void audition_find()   // G5: a sound clicked in the browser while stopped is heard; FIND filters the list by name
 {
     tess_core_project_new();
@@ -2256,6 +2897,17 @@ static void page_knobs()   // G14: the shown page's eight knobs for a DAW's cont
           "G14: MIXER as it was after asking (OCT- only pretended)");
     tap(B_HOME);
 }
+static void home_banks()   // HOME on HOME: tracks 1-4, 5-8 in turn (the selected track's twin), as Tessera MIDI, no ALL
+{
+    tap(B_HOME);
+    uint32_t t = v.track;
+    CHECK(t < 4u, "HOME: tracks 1-4 first (T%u)", t + 1u);
+    tap_once(B_HOME);
+    CHECK(v.track == (t ^ 4u) && find("T5", TESS_ZONE_TRACK) >= 0 && find("T1", TESS_ZONE_TRACK) < 0,
+          "HOME on HOME: 5-8, the selected track's twin (T%u, T5's zone %d)", v.track + 1u, find("T5", TESS_ZONE_TRACK));
+    tap_once(B_HOME);
+    CHECK(v.track == t && find("T1", TESS_ZONE_TRACK) >= 0, "HOME again: 1-4 (no third screen; T%u)", v.track + 1u);
+}
 int main(int argc, char **argv)
 {
     tess_core_boot();
@@ -2265,6 +2917,7 @@ int main(int argc, char **argv)
 
     // ---- HOME: the tracks
     CHECK(count(TESS_ZONE_TRACK) == 4, "HOME: a zone a track (%d)", count(TESS_ZONE_TRACK));
+    home_banks();
     sheet_track();
     tabs();
     glo_clicks();
@@ -2336,6 +2989,32 @@ int main(int argc, char **argv)
               "a double-click on Scale opens SCALES (its OK, the scales' knob)");
         act(find("OK", TESS_ZONE_KEY), TESS_ZA_CLICK, 0, 40);
         CHECK(find("Scale", TESS_ZONE_ROW) >= 0, "SCALES' OK goes back to SCL's list");
+        // SCALES' families and scales: a click picks one, a scale's double-click is OK (Theo 2026-12-10)
+        act(find("Scale", TESS_ZONE_ROW), TESS_ZA_DOUBLE, 0, 40);
+        auto cell = [](int role, int d, const char *value) {   // (the cell d rows from the one picked, or by its value)
+            for (uint32_t i = 0; i < v.zone_count; i++)
+                if (v.zones[i].kind == TESS_ZONE_CELL && v.zones[i].role == role &&
+                    (value ? !std::strcmp(v.zones[i].value, value) : (int8_t)(v.zones[i].row & 0xFF) == d))
+                    return (int)i;
+            return -1;
+        };
+        int edo = cell(3, 0, "EDO");
+        CHECK(edo >= 0 && cell(3, 0, nullptr) >= 0, "SCALES: a cell a family");
+        act(edo, TESS_ZA_CLICK, 0, 40);
+        edo = cell(3, 0, "EDO");
+        CHECK(edo >= 0 && (v.zones[edo].row & 0xFF) == 0, "SCALES: EDO clicked, EDO picked");
+        int below = cell(4, 1, nullptr);
+        std::string next = below >= 0 ? v.zones[below].value : "";
+        CHECK(below >= 0 && !next.empty(), "SCALES: a scale cell below the one picked");
+        act(below, TESS_ZA_CLICK, 0, 40);
+        int picked = cell(4, 0, nullptr);
+        CHECK(picked >= 0 && next == v.zones[picked].value, "SCALES: a scale clicked, it is picked (%s, %s)", next.c_str(),
+              picked >= 0 ? v.zones[picked].value : "");
+        below = cell(4, 1, nullptr);
+        act(below, TESS_ZA_CLICK, 0, 2);   // (a double-click: its first click, then the second before a redraw)
+        act(below, TESS_ZA_DOUBLE, 0, 40);
+        CHECK(find("Scale", TESS_ZONE_ROW) >= 0 && find("OK", TESS_ZONE_KEY) < 0,
+              "SCALES: a scale double-clicked is OK, SCL's list back");
     }
 
     // ---- a whole list: Quantize's
@@ -2372,6 +3051,7 @@ int main(int argc, char **argv)
     tracks(argc > 1 ? argv[1] : nullptr);
     mosaic(argc > 2 ? argv[2] : nullptr);
     roll();
+    roll_gestures();
     send_lane();
     paint();
     drop_sound();
@@ -2381,12 +3061,16 @@ int main(int argc, char **argv)
     macro_mods();
     scale_keys();
     dice_mutate();
+    kit_user();
+    kit_from();
+    track_toggles();
     audition_find();
     smap();
     chord_user();
     sections();
     menu_unlocked();
     egrid();
+    moves_page();
     hosted_words();
     atlas_map();
     midi_rows();

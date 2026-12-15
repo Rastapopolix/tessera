@@ -14,6 +14,70 @@ It's a beta: expect some rough edges. Found a problem? Open an issue:
 <https://github.com/Rastapopolix/tessera/issues> (the plugin's version, your DAW and its version, your system, the
 steps, what you expected and what happened).
 
+## New in beta 17
+- **New effects:** **SPRING**, a dub spring tank; **PITCH ECHO** (each repeat shifted -12 to +12 semitones) and
+  **REVERSE** (the echo played backwards); **RING**, a ring modulator (FREQ, SHAPE), and **CRUSH** (HOLD, BITS). Plain
+  ECHO's TIME goes on to 2.9 s. Three dub siren sounds under FX in the browser: DUB SIREN, PULL UP and WAIL SIREN.
+- **Brighter effects:** PHASER, WIDTH, FORMANT, SPIT and TAPE run at the full rate, ECHO, SYNC ECHO, ROOM, REVERB and
+  SPRING's tank at half (the FM-1 runs them at a quarter and an eighth): the same settings, the highs kept.
+- **Audio in:** **FX > INPUT** puts the plugin's sidechain input through the selected track (its FX, LEVEL, PAN and
+  sends; it mutes with the track). The mod sources **SIDE** (the sidechain's level, for ducking) and **HIT** (a gate on
+  each hit: onto a track's CLOCK, tap a table and the generator plays along).
+- **More mods:** **STAGES** (MOD > STAGES), a stepped source of 3 to 8 values; the **XY pad** on PERF plays MACRO 1
+  across and MACRO 2 up.
+- **Genre tools** (from Tessera MIDI): PHRASE 32 and 64, the genre FORMs (TECHNO, HOUSE, DUB TECHNO, DNB, BREAKS, GARAGE,
+  ELECTRO, HIP-HOP) and their feel, BUILD into a section, FOLLOW RHYTHM NOKICK and AFTER, the KICK mod source, Hat rolls,
+  GROOVE SHUF16, 2STEP and JUNGLE with a Groove amount, and CHORD HIT STAB. Also KEY TRNS **RUN HELD** (the tracks play
+  only while a key is held) and the arp's **INTERVAL** (OCT's repeats climb 1 to 11 semitones).
+- **Drums:** **KIT FROM** (a DRUM track's SOUND sheet) plays this track's hits on another DRUM track's kit: several
+  generators on one kit, the hats still choking.
+- **Editing with the mouse:** on NOTES, double-click a note for a chord in key (again for the 7th), drag from a note to
+  paint copies, right-drag to erase or set velocity, right-click above the notes to clear a step. SCALES: click a family
+  or scale, double-click for OK. HOME again on HOME switches tracks 1-4 and 5-8.
+- **Tracks and the DAW:** **RENAME...** a track (its right-click menu, the Ctrl+K palette, or double-click its name);
+  track outputs are named after their tracks; **SAVE FOR FM-1** picks which four tracks the FM-1 gets as its 1 to 4.
+- **The window:** EXPANDED comes as **WIDE** or **TALL** (1120 x 760, for a squarer monitor), and the screens stay crisp
+  at in-between sizes (125 %, 150 % ..).
+- Projects that use any of these open on older betas and the FM-1 without them (new effects play as an older type).
+
+## New in beta 16
+- **More from Tessera MIDI:** SCENES FOLLOW (XFADE follows the PIECE shape or the FORM), the SECTION, PHRASE and PIECE
+  mod sources, Roll the form on PIECE, a step's PRE / !PRE and Random note, TIMING SHAPE SWELL and FADE, GROOVE (SEQ >
+  TEMPO), ROLL (GLO + F5 / G5 held), KEY TRNS (SETUP), CHORD START and RHYTHM, CONSTELLATION's PLANET, EUCL drum lanes
+  on ATLAS, and LANDSCAPE alive while stopped. [COSMATI.md](https://github.com/Rastapopolix/tessera/blob/main/COSMATI.md#from-tessera-midi)
+  has each one. Projects that use them open on older betas and the FM-1 without them.
+
+## New in beta 15
+- **Dropdowns for word values:** click a value made of words (an FX's TYPE, GEN's MODE, an LFO's WAVE, FORM, FOLLOW,
+  VOICING ...) and its whole list opens under it; click a word, or the arrows and Enter. Esc or a click away closes it.
+- **Ctrl+K (Cmd+K): GO TO.** Type to find any page, action (DICE, MUTATE, COPY TRACK, SAVE ...) or track, Enter goes
+  there or does it; the last row searches the sounds.
+- **Right-click menus:** each row's shortcut at its right, dotted lines between the groups, an underlined letter to pick
+  a row from the keyboard (Up / Down and Enter too), and **PROPERTIES...** on a track's menu: a card with its LEVEL,
+  PAN, MIDI OUT CHANNEL, VOICE and GENERATOR MODE and an ADVANCED fold (TRANSPOSE, SWING, LENGTH, DIVISION, GLIDE);
+  OK sets them all, CANCEL leaves the track as it was.
+- **TRACKS (EXPANDED):** M, S and a new **L (LOCK)** on every row; DICE and MUTATE leave a locked track alone. The
+  header's M S L set all eight at once.
+- **A pattern row under the screen:** the track's pattern (P3, or P3>4 while the next one waits for the bar), buttons
+  for the first, previous, next and last pattern, and PLAY / STOP.
+- **PAGES card (Ctrl+M):** arrows move, Enter goes, M or Esc closes. Typed values and FIND have a proper text field.
+- **EXT, a track that only sends MIDI** (last in the engine list): its notes go out on its MIDI OUT channel for
+  another instrument. EXT tracks get MIDI FX pages (ECHO, FEEL, VELOCITY, PITCH, TIMING), channel routing (SPREAD,
+  SPLIT, VEL LAYER), PROGRAM changes, and MODULAR accent / slide CCs and GATE modes.
+- **SCENES:** two scenes of every track's LEVEL, PAN and sends plus the four MACROs, with XFADE between them (on the
+  SCENES page, as a mod source too).
+- **From Tessera MIDI:** six-note chords and new shapes (9TH, 11TH, 13TH, MIN9, DIM, AUG, M7B5, 6/9), CHRD USER,
+  DROP2 / DROP3 voicing, and on STEPS a step's own chord type and inversion; the bigger arp (more MODEs, OCT up to 8,
+  FAST rates, ARP+ and a 16-step ARP SEQ); DRUM lanes with their own LEN, DIV, EUCL + ROT, CHANCE, RATCH and COND.
+  A four-note chord with +OCT now keeps its fifth.
+- **Your own drum samples (early):** DRUM's KIT has a fourth kit, **USER**. Drop a WAV or AIFF on a drum lane of the
+  grid, on the screen or on a TRACKS row, or drop a whole folder for a kit (files go to lanes by name: kick, snare,
+  hat ...). Empty pads play the 808. **Not saved yet:** a reopened song plays the 808 again, and there's no pad page
+  yet. No file drop on Linux.
+- The big value readout names a knob in full (ACC: ACCENT, PROG: PROGRAM).
+- Projects with an EXT track don't open in beta 14 or earlier, or on the FM-1. The FM-1 plays the other new things
+  without them (KIT USER as 909).
+
 ## New in beta 14
 - **The section buttons in a new order.** Top row, the notes (what plays), from the smallest to the largest: HOME,
   SCALE, GEN, SHAPE, PIECE. Bottom row, the sound (how it sounds), in signal-flow order: SOUND, MOD, FX, MIX, SETUP.

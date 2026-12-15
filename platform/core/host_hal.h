@@ -51,9 +51,15 @@ static void host_put(uint32_t i, uint16_t v)
 #else
 static void host_put(uint32_t i, uint16_t v) { (void)i; (void)v; }
 #endif
+#if TESS_BIG_SCREEN
+static void bs_lcd(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px, uint16_t c);   /* screen_mirror.c */
+#endif
 static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 {
     uint32_t i, j;
+#if TESS_BIG_SCREEN
+    if (w && h) bs_lcd(x, y, w, h, 0, c);         /* (as lcd.c on the FM-1: tests/tm_bigscreen_test.c) */
+#endif
     if (host_blit_trace) fprintf(stderr, " [fill %u,%u %ux%u]", x, y, w, h);
     if (x < 240u && y < 240u)
         host_sent += (uint64_t)(w < 240u - x ? w : 240u - x) * (h < 240u - y ? h : 240u - y);
@@ -72,6 +78,9 @@ static uint32_t scope_w;
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p)
 {
     uint32_t i, j;
+#if TESS_BIG_SCREEN
+    if (w && h) bs_lcd(x, y, w, h, p, 0);
+#endif
     host_sent += (uint64_t)w * h;
     if (host_blit_trace) fprintf(stderr, " [blit %u,%u %ux%u]", x, y, w, h);
     for (j = 0; j < h && y + j < 240u; j++)

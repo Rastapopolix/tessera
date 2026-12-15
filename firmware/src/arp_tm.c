@@ -10,7 +10,8 @@
  *   ARP_GMIN (an on and its off in different halves: one USB packet is a note of no length to most synths) and leave
  *   ARP_GROOM before the next (MIDI OUT's retrigger gap and its half: midi_out.c MFX_GAP); GATE at its top ties.
  *   RESTART: the pattern and the arp steps from the top at each new note (CHORD) or bar line (BAR, on time).
- *   FROM: the notes another track plays (the last it sounded, kept while it rests; none while stopped).
+ *   FROM: the notes another track plays (the last it sounded, kept while it rests; none while stopped). AUTO: the
+ *   keys while held, else, playing, the track's own steps, a CHORD track's chord or the scale's root triad (arp_auto).
  *   LEN: the arp steps. Each fire takes the next: a REST leaves its time empty (the note order waits), else its
  *   offset, ratchet (equal parts, each at least ARP_RMIN apart: a same-note retrigger), accent (velocity 127), gate. */
 static uint32_t beat_samples(void);                   /* (mix.c) */
@@ -62,29 +63,78 @@ static void arp_end(track_t *t, uint32_t note)      /* an arp note ends (arp_off
     if (rec_on(t))
         rec_release(t, note);
 }
-/* the notes the arp plays into h: the keys held, or FROM's track's */
+/* FROM's notes: the source track s's notes sounding (the last it sounded, kept while it rests; none while stopped),
+ * into the track's copy (ar_src_h) and h. A new chord: RESTART CHORD starts again; the first: at once, as a first key */
+static uint32_t arp_follow(track_t *t, uint32_t tr, const track_t *s, uint8_t *h)
+{
+    uint32_t i, m = s->seq_n < 16u ? s->seq_n : 16u, same = m == ar_src_n[tr];
+    if (!song.playing) ar_src_n[tr] = 0;
+    else if (m) {
+        for (i = 0; i < m; i++) same &= ar_src_h[tr][i] == s->seq_notes[i];
+        if (!same) {
+            for (i = 0; i < m; i++) ar_src_h[tr][i] = s->seq_notes[i];
+            if (ar_src_n[tr] && tessera.ar[tr].restart == TESS_AR_CHORD) arp_restart(t, tr);
+            if (!ar_src_n[tr]) { t->arp_pos = 0xFFFFFFF; arp_restart(t, tr); }
+            ar_src_n[tr] = (uint8_t)m;
+        }
+    }
+    for (i = 0; i < ar_src_n[tr]; i++) h[i] = ar_src_h[tr][i];
+    return ar_src_n[tr];
+}
+/* FROM AUTO with no key held, while playing (arp_held): the track's own steps' notes (arp_auto_step: each step's notes,
+ * latched to the next step with notes), else the first other CHORD track's chord, else the scale's root triad
+ * from middle C's octave (a scale of 5 to 7 notes: its own; else major), so picking ARP plays at once. Stopped: nothing (a stopped Tessera sends no notes) */
+static uint8_t ar_auto_n[NTRK], ar_auto_h[NTRK][4];   /* the track's last step chord (AUTO) */
+static int32_t tess_scale_steps(const track_t *t, int32_t n, int32_t k);   /* (tessera.c) */
+static uint32_t arp_auto(track_t *t, uint32_t tr, uint8_t *h)
+{
+    uint32_t i, x;
+    if (!song.playing) { ar_auto_n[tr] = 0; ar_src_n[tr] = 0; return 0; }
+    if (ar_auto_n[tr]) {
+        for (i = 0; i < ar_auto_n[tr]; i++) h[i] = ar_auto_h[tr][i];
+        return ar_auto_n[tr];
+    }
+    for (x = 0; x < TESSERA_TRACKS; x++)
+        if (x != tr && tessera.mode[x] == TESS_ENG_CHORD) {
+            uint32_t n = arp_follow(t, tr, &trk[x], h);
+            if (n) return n;
+            break;                                     /* (the chord not played yet: the root triad meanwhile) */
+        }
+    {
+        int32_t r = 60 + t->p[P_ROOT] % 12;
+        uint32_t m = scale_mask(t) & 0xFFFu, k = 0;
+        for (; m; m &= m - 1u) k++;                   /* (a scale of 5..7 notes: its own triad; else major) */
+        h[0] = (uint8_t)r;
+        h[1] = (uint8_t)clamp(k >= 5u && k <= 7u ? tess_scale_steps(t, r, 2) : r + 4, 0, 127);
+        h[2] = (uint8_t)clamp(k >= 5u && k <= 7u ? tess_scale_steps(t, r, 4) : r + 7, 0, 127);
+        if (ar_src_n[tr] != 3u) { t->arp_pos = 0xFFFFFFF; arp_restart(t, tr); ar_src_n[tr] = 3u; }   /* (at once) */
+    }
+    return 3u;
+}
+/* a step of an AUTO ARP track (seq.c seq_step): its notes become the arp's chord, not sounded. 1: taken */
+static int arp_auto_step(track_t *t, const step_t *s)
+{
+    uint32_t tr = trk_index(t), i, n = s->n < 4u ? s->n : 4u, same;
+    if (tr >= TESSERA_TRACKS || !t->p[P_AMODE] || tessera.ar[tr].src != TESS_AR_AUTO || !n) return 0;
+    same = n == ar_auto_n[tr];
+    for (i = 0; i < n; i++) same &= ar_auto_h[tr][i] == s->note[i];
+    if (!same) {
+        for (i = 0; i < n; i++) ar_auto_h[tr][i] = s->note[i];
+        if (!t->nheld) {                               /* (keys held play on: the steps wait under them) */
+            if (!ar_auto_n[tr]) { t->arp_pos = 0xFFFFFFF; arp_restart(t, tr); }   /* (the first: at once) */
+            else if (tessera.ar[tr].restart == TESS_AR_CHORD) arp_restart(t, tr);
+        }
+        ar_auto_n[tr] = (uint8_t)n;
+    }
+    return 1;
+}
+/* the notes the arp plays into h: the keys held, or FROM's track's, or AUTO's (arp_auto) */
 static uint32_t arp_held(track_t *t, uint32_t tr, uint8_t *h)
 {
     uint32_t i, n = t->nheld, src = tr < TESSERA_TRACKS ? tessera.ar[tr].src : 0u;
-    const uint8_t *from = t->held;
-    if (src && src - 1u != tr && src - 1u < NTRK) {
-        const track_t *s = &trk[src - 1u];
-        uint32_t m = s->seq_n < 16u ? s->seq_n : 16u, same = m == ar_src_n[tr];
-        if (!song.playing) ar_src_n[tr] = 0;
-        else if (m) {                                  /* (a new chord: RESTART CHORD starts again) */
-            for (i = 0; i < m; i++) same &= ar_src_h[tr][i] == s->seq_notes[i];
-            if (!same) {
-                for (i = 0; i < m; i++) ar_src_h[tr][i] = s->seq_notes[i];
-                if (ar_src_n[tr] && tessera.ar[tr].restart == TESS_AR_CHORD) arp_restart(t, tr);
-                if (!ar_src_n[tr]) { t->arp_pos = 0xFFFFFFF; arp_restart(t, tr); }   /* (the
-                                                         * first chord: at once, as a first key) */
-                ar_src_n[tr] = (uint8_t)m;
-            }
-        }
-        n = ar_src_n[tr];
-        from = ar_src_h[tr];
-    }
-    for (i = 0; i < n; i++) h[i] = from[i];
+    if (src == TESS_AR_AUTO && !n) return arp_auto(t, tr, h);
+    if (src && src != TESS_AR_AUTO && src - 1u != tr && src - 1u < NTRK) return arp_follow(t, tr, &trk[src - 1u], h);
+    for (i = 0; i < n; i++) h[i] = t->held[i];
     return n;
 }
 /* which of the list's len notes plays at ix (arp_idx less the rests) in MODE m */
@@ -120,6 +170,7 @@ static uint32_t arp_list(const track_t *t, uint32_t tr, const uint8_t *h, uint32
 {
     uint32_t i, j, o, len = 0, oct = (uint32_t)clamp(t->p[P_AOCT], 1, 8), om = tr < TESSERA_TRACKS ? tessera.ar[tr].octm : 0u;
     uint32_t no = om == TESS_AO_BOUNCE && oct > 1u ? 2u * oct - 2u : oct;   /* (BOUNCE: up and back, the ends once) */
+    int32_t iv = tr < TESSERA_TRACKS && tessera.ar_iv[tr] ? (int32_t)tessera.ar_iv[tr] % 12 : 12;
     uint8_t base[16];
     for (i = 0; i < cnt; i++) base[i] = h[i];
     if (!t->p[P_AORDER] && t->p[P_AMODE] != 5)       /* (ORD: always as pressed) */
@@ -133,7 +184,7 @@ static uint32_t arp_list(const track_t *t, uint32_t tr, const uint8_t *h, uint32
             uint32_t note = micro_degree_map(t, (int32_t)base[n] - 60 + (int32_t)scale_note_period(t) * (int32_t)oc, 0, 1);
             if (note < 128u) list[len++] = (uint8_t)note;
         } else {
-            list[len++] = (uint8_t)clamp((int32_t)base[n] + 12 * (int32_t)oc, 0, 127);
+            list[len++] = (uint8_t)clamp((int32_t)base[n] + iv * (int32_t)oc, 0, 127);   /* (INTERVAL: OCT's 12 or less) */
         }
     }
     return len;

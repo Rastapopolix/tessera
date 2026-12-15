@@ -43,7 +43,12 @@
  * never validates as a project (st_head checks the type).
  * User samples are disabled: this area must never accept sample uploads. U33..U64 use E5000..E8FFF; owned FM6
  * U01..U32 reuse the old bank pair, U33..U64 use E9000/FA000. E0000..E4FFF remains reserved for OTA loader staging. */
-enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + 4, OBJ_FM6BANK = OBJ_UPRESET0 + 2, OBJ_BANK0, OBJ_CZBANK0 = OBJ_BANK0 + 4, OBJ_UPRESET_EXT0 = OBJ_CZBANK0 + 8, OBJ_UPFM6_EXT = OBJ_UPRESET_EXT0 + 2, OBJ_NATIVEFM0, OBJ_P5BANK0 = OBJ_NATIVEFM0 + 2, OBJ_LEARN = OBJ_P5BANK0 + 5, OBJ_PROJ0, OBJ_COUNT = OBJ_PROJ0 + 4 };
+enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + 4, OBJ_FM6BANK = OBJ_UPRESET0 + 2, OBJ_BANK0, OBJ_CZBANK0 = OBJ_BANK0 + 4, OBJ_UPRESET_EXT0 = OBJ_CZBANK0 + 8, OBJ_UPFM6_EXT = OBJ_UPRESET_EXT0 + 2, OBJ_NATIVEFM0, OBJ_P5BANK0 = OBJ_NATIVEFM0 + 2, OBJ_LEARN = OBJ_P5BANK0 + 5, OBJ_PROJ0, OBJ_TPL = OBJ_PROJ0 + 4,
+#if TESSERA_MIDI_ONLY
+       OBJ_COUNT = OBJ_TPL + 1 };                     /* (OBJ_TPL: the device templates, tpl.c; the flash map below) */
+#else
+       OBJ_COUNT = OBJ_TPL };
+#endif
 #define OBJ_SLOT(slot) (OBJ_PROJ0 + ((slot) & 3u))   /* a project slot's object */
 #if TESSERA_MIDI_ONLY
 /* Tessera MIDI (2026-11-28, Theo): no sound, so the sound's storage is idle: the native FM6 voices (0xD8000..0xDBFFF),
@@ -53,7 +58,11 @@ enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + 4, OBJ_FM6BANK 
  * inside FL_STORE_OK and the update loader's scan, each project sector's tail kept erased as before. The first ten
  * sectors of every copy are the standard build's, so a record of ten sectors or fewer reads the same in either build;
  * a longer one is too long for the standard build (st_head: len > ST_PROJ_MAX), its slot empty there. Going back to
- * the standard build, the presets kept in those sectors are gone once a long project was saved over them. */
+ * the standard build, the presets kept in those sectors are gone once a long project was saved over them.
+ * The device templates (OBJ_TPL, tpl.c) take the one sector still idle, the owned FM6 U33..U64's B copy 0xFA000: one
+ * sector for both copies, so a save rewrites it in place (st_save alternates the header's copy number; st_head reads
+ * the one whose number the header holds). A save cut off by power loss loses the templates (the editor sends them
+ * again), never a project. Back in the standard build, that copy's header names another object: copy A is used. */
 #define ST_PROJ_RUNS 3u
 static const struct { uint32_t at; uint8_t n; } ST_PROJ_RUN[8][ST_PROJ_RUNS] = {
     {{0xA0000u, 10}, {0xD8000u, 2}, {0, 0}}, {{0xAA000u, 10}, {0xDA000u, 2}, {0, 0}},   /* slot A (+ native FM6) */
@@ -120,6 +129,9 @@ static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy 
 {
     if (st_proj(obj)) return st_proj_sector(obj, copy, 0);
     if (obj == OBJ_LEARN) return 0x9D000u + copy * ST_SECTOR;       /* the free pair below the FM6 patch bank */
+#if TESSERA_MIDI_ONLY
+    if (obj == OBJ_TPL) return 0xFA000u;                            /* one sector (the flash map, above) */
+#endif
     if (obj >= OBJ_P5BANK0) return 0x93000u+(obj-OBJ_P5BANK0)*2u*ST_SECTOR+copy*ST_SECTOR;
     if (obj >= OBJ_NATIVEFM0) return 0xD8000u + (obj - OBJ_NATIVEFM0) * 2u * ST_SECTOR + copy * ST_SECTOR;
     if (obj == OBJ_UPFM6_EXT) return copy ? 0xFA000u : 0xE9000u;
@@ -262,6 +274,149 @@ static int st_load(uint32_t obj, void *dst, uint32_t max)
     return (int)h.len;
 }
 
+#if TESSERA_MIDI_ONLY
+/* n bytes at off of the object's current copy, its whole body checked first: 0 done (tpl.c reads one template) */
+static int st_load_at(uint32_t obj, uint32_t off, void *dst, uint32_t n)
+{
+    st_hdr_t h;
+    int cur;
+    if (obj >= OBJ_COUNT || (cur = st_current(obj, &h)) < 0 || off > h.len || n > h.len - off) return -1;
+    return st_read_range(obj, (uint32_t)cur, off, dst, n);
+}
+
+/* The official firmware's VM (its settings and the radio's calibration: a log after the magic 55 AA AA 55, at 0xE8000
+ * on an FM-1, 0xE7000 a candidate; Melodee 1.6 ble/ble_vm.c, Optimist's MEMORY-MAP.md) lies under slot C's B copy, its
+ * Bluetooth records (BTIF, 0xE9000) under slot D's A copy. Tessera never reads them; the official firmware does after
+ * going back. So a copy of the VM's log is kept in the settings sectors' unused bytes 32..255 (after the commit record,
+ * before the payload at ST_PAYLOAD_OFF; no firmware reads them): taken at boot while the VM is whole (st_vm_keep),
+ * carried by every settings save (st_save), written back when the official firmware is installed (st_vm_put, ota.c).
+ * The copy: "TVMC", the log's length (2 B), its area / 4 KiB (2 B), the log's CRC-32, then the log: the area's bytes
+ * up to the log's end when they fit, else the magic and the four RF records 106, 107, 108, 187 as they were.
+ * A record: [low byte of CRC-16/XMODEM of the data] [id 7:0] [id 11:8 | len 3:0 << 4] [len 11:4], the data; the log
+ * ends at the first failing check; the last record of an id wins. */
+#define VM_KEEP_AT 32u
+#define VM_KEEP_HDR 12u
+#define VM_KEEP_SIZE (ST_PAYLOAD_OFF - VM_KEEP_AT)                  /* 224 B */
+#define VM_KEEP_MAX (VM_KEEP_SIZE - VM_KEEP_HDR)                    /* the log: 212 B */
+#define VM_KEEP_MARK 0x434D5654u                                   /* "TVMC" */
+static const uint16_t VM_ID[4] = {106, 107, 108, 187};
+static const uint8_t VM_LEN[4] = {2, 7, 20, 68};
+
+static uint32_t vm_crc16(const uint8_t *p, uint32_t n, uint32_t crc)   /* CRC-16/XMODEM (poly 0x1021, init 0) */
+{
+    while (n--) {
+        crc ^= (uint32_t)*p++ << 8;
+        for (uint32_t k = 0; k < 8u; k++) crc = (crc & 0x8000u ? (crc << 1) ^ 0x1021u : crc << 1) & 0xFFFFu;
+    }
+    return crc;
+}
+static uint32_t vm_rd32(const uint8_t *b) { return b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24; }
+static void vm_wr32(uint8_t *b, uint32_t v) { b[0] = (uint8_t)v; b[1] = (uint8_t)(v >> 8); b[2] = (uint8_t)(v >> 16); b[3] = (uint8_t)(v >> 24); }
+
+/* the VM at area holds a whole RF set (the four records, 187's own CRC): the log's end, at[] each record's offset;
+ * 0 not (st_buf: scratch) */
+static uint32_t vm_scan(uint32_t area, uint32_t at[4])
+{
+    uint8_t h[4];
+    uint32_t off = 4, have = 0, id, len, crc, k, n, i;
+    if (st_read(area, h, 4) || vm_rd32(h) != 0x55AAAA55u)
+        return 0;
+    while (off + 4u <= ST_SECTOR && !st_read(area + off, h, 4)) {
+        id = h[1] | (h[2] & 15u) << 8;
+        len = (uint32_t)(h[2] >> 4) | (uint32_t)h[3] << 4;
+        if (off + 4u + len > ST_SECTOR)
+            break;
+        for (crc = 0, k = 0; k < len; k += n) {
+            n = len - k > sizeof st_buf ? sizeof st_buf : len - k;
+            if (st_read(area + off + 4u + k, st_buf, n)) return 0;
+            crc = vm_crc16(st_buf, n, crc);
+        }
+        if ((crc & 0xFFu) != h[0])
+            break;
+        for (i = 0; i < 4u && VM_ID[i] != id; i++)
+            ;
+        if (i < 4u) {
+            have = len == VM_LEN[i] ? have | 1u << i : have & ~(1u << i);
+            at[i] = off;
+        }
+        off += 4u + len;
+    }
+    if (have != 15u || st_read(area + at[3] + 4u, st_buf, 68) || vm_crc16(st_buf, 64, 0) != (st_buf[64] | (uint32_t)st_buf[65] << 8))
+        return 0;
+    return off;
+}
+
+/* the copy of the VM at area, built in st_buf: its size, 0 when that VM is not whole */
+static uint32_t vm_copy(uint32_t area)
+{
+    uint32_t at[4], end = vm_scan(area, at), n = 4, i;
+    uint8_t *d = st_buf + VM_KEEP_HDR;
+    if (!end)
+        return 0;
+    if (end <= VM_KEEP_MAX) {
+        if (st_read(area, d, n = end)) return 0;
+    } else {
+        vm_wr32(d, 0x55AAAA55u);
+        for (i = 0; i < 4u; n += 4u + VM_LEN[i], i++)
+            if (st_read(area + at[i], d + n, 4u + VM_LEN[i])) return 0;
+    }
+    vm_wr32(st_buf, VM_KEEP_MARK);
+    vm_wr32(st_buf + 4, n | (area >> 12) << 16);
+    vm_wr32(st_buf + 8, st_crc32(d, n));
+    return VM_KEEP_HDR + n;
+}
+
+/* settings copy c's kept copy, read into st_buf: its size, 0 none (or damaged) */
+static uint32_t vm_kept(uint32_t c)
+{
+    uint32_t n, area;
+    if (st_read(st_sector(OBJ_SETTINGS, c) + VM_KEEP_AT, st_buf, VM_KEEP_SIZE) || vm_rd32(st_buf) != VM_KEEP_MARK)
+        return 0;
+    n = st_buf[4] | (uint32_t)st_buf[5] << 8;
+    area = vm_rd32(st_buf + 4) >> 16 << 12;
+    return n >= 8u && n <= VM_KEEP_MAX && (area == 0xE8000u || area == 0xE7000u) &&
+           vm_rd32(st_buf + 8) == st_crc32(st_buf + VM_KEEP_HDR, n) ? VM_KEEP_HDR + n : 0;
+}
+
+/* at boot, after the settings load, before anything saves a project: the current settings copy keeps a copy (the
+ * other copy's, else the VM's, if whole) in its bytes still erased; no erase, nothing else written. On a unit whose
+ * VM is already gone there is nothing to keep */
+static void st_vm_keep(void)
+{
+    st_hdr_t h;
+    uint32_t n, i;
+    int cur = st_current(OBJ_SETTINGS, &h);
+    if (cur < 0 || vm_kept((uint32_t)cur))
+        return;
+    for (i = 0; i < VM_KEEP_SIZE && st_buf[i] == 0xFFu; i++)     /* (vm_kept read them) */
+        ;
+    if (i < VM_KEEP_SIZE)
+        return;                                    /* not erased: the next settings save gives a clean copy */
+    if ((n = vm_kept((uint32_t)cur ^ 1u)) || (n = vm_copy(0xE8000u)) || (n = vm_copy(0xE7000u)))
+        st_prog(st_sector(OBJ_SETTINGS, (uint32_t)cur) + VM_KEEP_AT, st_buf, n);
+}
+
+/* the official firmware is being installed (ota.c, once the host confirmed): the kept VM back where it was taken
+ * from, unless a whole VM is there. A long slot C record's B copy loses its last sector (its A copy stays).
+ * -> 0 written or nothing to do */
+static int st_vm_put(void)
+{
+    uint32_t at[4], n, area;
+    int c;
+    for (c = 0; c < 2 && !vm_kept((uint32_t)c); c++)
+        ;
+    if (c == 2)
+        return 0;
+    area = vm_rd32(st_buf + 4) >> 16 << 12;
+    if (vm_scan(area, at) || !(n = vm_kept((uint32_t)c)))   /* (the scan used st_buf: read the copy again) */
+        return 0;
+    if (st_erase(area) || st_prog(area, st_buf + VM_KEEP_HDR, n - VM_KEEP_HDR))
+        return -1;
+    return vm_scan(area, at) ? 0 : -1;
+}
+#define OTA_VM_PUT() st_vm_put()
+#endif
+
 /* a committed record is there, whatever it holds (st_load: -1 for one too big for its buffer too) */
 static int st_exists(uint32_t obj)
 {
@@ -282,8 +437,15 @@ static int st_save(uint32_t obj, const void *src, uint32_t len)
     cur = st_current(obj, &h);
     seq = cur < 0 ? 0u : h.seq;
     base = st_sector(obj, cur == 0 ? 1u : 0u);       /* write the other copy */
-    uint32_t crc = st_crc32(src, len);
-    for (off = 0; off < st_sectors(obj); off++)         /* the copy's sectors, its first (the commit record's) first */
+    uint32_t crc = st_crc32(src, len), used = st_sectors(obj);
+#if TESSERA_MIDI_ONLY
+    if (st_proj(obj) && len > ST_SECTOR - ST_TAIL - sizeof h)   /* only the sectors the record takes: a short project
+                                                     * in slot C / D leaves the official firmware's VM and BTIF alone */
+        used = 2u + (len - (ST_SECTOR - ST_TAIL - sizeof h) - 1u) / (ST_SECTOR - ST_TAIL);
+    else if (st_proj(obj))
+        used = 1u;
+#endif
+    for (off = 0; off < used; off++)                     /* the copy's sectors, its first (the commit record's) first */
         if ((rc = st_erase(st_proj(obj) ? st_proj_sector(obj, cur == 0 ? 1u : 0u, off) : base)) != 0) return rc;
     for (off = 0; off < len;) {                         /* (a piece never runs past its sector's payload, span, or a page) */
         uint32_t span, addr = st_address(obj, cur == 0 ? 1u : 0u, off, &span);
@@ -302,6 +464,11 @@ static int st_save(uint32_t obj, const void *src, uint32_t len)
     h.crc = crc;
     h.rsv[0] = h.rsv[1] = 0xFFFFFFFFu;
     h.hcrc = st_crc32(&h, sizeof h - 4u);
+#if TESSERA_MIDI_ONLY
+    if (obj == OBJ_SETTINGS && cur >= 0 && (off = vm_kept((uint32_t)cur)) != 0 &&
+        (rc = st_prog(base + VM_KEEP_AT, st_buf, off)) != 0)   /* the kept VM goes with the settings */
+        return rc;
+#endif
     if ((rc = st_prog(base, &h, sizeof h)) != 0)       /* the commit record, last */
         return rc;
     {   /* read back: a write-protected or failing part must not report SAVED */

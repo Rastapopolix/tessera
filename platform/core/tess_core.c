@@ -30,6 +30,7 @@ uint32_t tess_core_tracks(void) { return NTRK; }
 
 static uint32_t core_booted, core_last_frame, core_samples_due;
 static uint32_t core_track_req = 0xFFu;           /* tess_core_track_select: the track asked for (0xFF none) */
+static uint32_t core_rename_req = 0xFFu;          /* tess_core_track_rename: the track to name (0xFF none) */
 
 /* every track its seed now (a new project's tracks 1..4 have none until first used; tessera_reset gives 5..8 theirs):
  * EVOLVE ROLL in its range 1..128, not 0, for a DAW that reads the start's values as the parameters' defaults */
@@ -91,6 +92,7 @@ _Static_assert(TESS_ZONES == UZ_MAX, "tess_core.h TESS_ZONES is ui_zones.c's UZ_
 _Static_assert(TESS_ZONE_ROLL == UZ_ROLL, "tess_core.h TESS_ZONE_ROLL is ui_zones.c's UZ_ROLL");
 _Static_assert(TESS_ZONE_DROP == UZ_DROP, "tess_core.h TESS_ZONE_DROP is ui_zones.c's UZ_DROP");
 _Static_assert(TESS_ZONE_SEND == UZ_SEND, "tess_core.h TESS_ZONE_SEND is ui_zones.c's UZ_SEND");
+_Static_assert(TESS_ZONE_EBAR == UZ_EBAR, "tess_core.h TESS_ZONE_EBAR is ui_zones.c's UZ_EBAR");
 enum { ZQ_STEP = 1, ZQ_DETENT, ZQ_PRESS, ZQ_RELEASE, ZQ_PAGE, ZQ_HELP, ZQ_EDIT, ZQ_PICK, ZQ_PICK_DONE, ZQ_SOUNDS, ZQ_SECTION,
        ZQ_FINE, ZQ_MAP, ZQ_SHEET };
 #define ZQ_N 256u
@@ -351,7 +353,7 @@ static void core_ui_input(void)
     ui_input();
 }
 
-#if TESS_HAS_POINTER || (TESS_SCR_COUNT > 1 && MELODEE_LOOK)
+#if TESS_HAS_POINTER || (TESS_SCR_COUNT > 1)
 /* track tr's M (GLO's black key: MENU MUTES' now, bar or phrase) or S (its solo latched, or let go), as TRACKS' and
  * MIXER's zones click them */
 static void core_mute_solo(uint32_t kind, uint32_t tr)
@@ -446,7 +448,10 @@ static void core_egrid(int32_t row, uint32_t action, int32_t n)
     if (action == TESS_ZA_DUB && row >= 0 && (row & 0x100)) {   /* (a head's menu: the section a DROP, or a dub FORM
                                                                   * for the piece; entries.c) */
         s = (uint32_t)row & 0xFFu;
-        if (n == 0 && s < ET_G_SECS && (g = dub_drop_column()) != 0u) {
+        if (n == TESS_DUB_THROW) {                    /* (ENTRIES THROW: on, or off) */
+            tessera_param_set(0, TX_ET_THROW, !tessera.et_throw);
+            ui_say("THROW ON EXITS ", tessera.et_throw ? "ON" : "OFF");
+        } else if (n == 0 && s < ET_G_SECS && (g = dub_drop_column()) != 0u) {
             TESS_IRQ_OFF();
             tessera.et_grid[s] = (uint16_t)g;
             TESS_IRQ_ON();
@@ -456,6 +461,12 @@ static void core_egrid(int32_t row, uint32_t action, int32_t n)
         } else {
             ui_say("NO BASS OR DRUMS", "");
         }
+        ui.force = 1;
+        return;
+    }
+    if (action == TESS_ZA_PART) {                     /* (a cell's menu: a drum part out there, or back in) */
+        if (row < 0 || (row & 0x100) || s >= ET_G_SECS || tr >= TESSERA_TRACKS || (uint32_t)n >= entries_parts_n(tr)) return;
+        ui_say(entries_part_name(tr, (uint32_t)n), entries_part_toggle(s, tr, (uint32_t)n) ? " OUT" : " IN");
         ui.force = 1;
         return;
     }
@@ -494,6 +505,28 @@ static int lk_at(uint32_t pid, uint32_t tr)
             return (int)i;
     return -1;
 }
+/* a whole track LOCKed (Cosmati audit J14, TRACKS' L): a lock on this ID, no parameter's, so it rides in the same list
+ * and state (an older plugin keeps it and finds no value of it to skip) */
+#define LK_TRACK 0xFFFFu
+static uint32_t lk_track(uint32_t tr) { return lk_at(LK_TRACK, tr) >= 0; }
+static void lk_sync(void)                               /* TRACKS' L (ui_tracks.c t2_lock) */
+{
+#if TESS_SCR_COUNT > 1
+    uint32_t k, m = 0;
+    for (k = 0; k < NTRK; k++)
+        m |= lk_track(k) << k;
+    t2_lock = (uint8_t)m;
+#endif
+}
+static void lk_track_set(uint32_t tr, uint32_t on)
+{
+    int at = lk_at(LK_TRACK, tr);
+    if (!on && at >= 0)
+        lk[at] = lk[--lk_n];
+    else if (on && at < 0 && lk_n < LK_MAX)
+        lk[lk_n].pid = (uint16_t)LK_TRACK, lk[lk_n].trk = (uint8_t)(tr % NTRK), lk_n++;
+    lk_sync();
+}
 static uint32_t dk_rand(uint32_t n)                     /* 0 .. n - 1 */
 {
     dk_seed ^= fm1_ms * 2654435761u;
@@ -531,7 +564,8 @@ static void dice_page(void)
         memset(&z, 0, sizeof z);
         z.kind = uz[i].kind, z.group = uz[i].group, z.role = uz[i].role, z.vrole = uz[i].vrole, z.row = uz[i].row;
         if (!tess_core_zone_param(&z, &pid, &tr) || !tess_core_param_info(pid, tr, &in) || !in.settable ||
-            !in.per_track || in.max <= in.min || pid == P_MUTE || pid == P_LEVEL || pid == P_SLEN || lk_at(pid, tr) >= 0)
+            !in.per_track || in.max <= in.min || pid == P_MUTE || pid == P_LEVEL || pid == P_SLEN || lk_at(pid, tr) >= 0 ||
+            lk_track(tr))
             continue;
         span = (in.max - in.min) * 2 / 5;
         lo = in.def - span < in.min ? in.min : in.def - span;
@@ -551,6 +585,11 @@ static void mutate(uint32_t tr, int32_t pct)
                                     P_FM4_ATK, P_FM4_DEC, P_FM4_SUS, P_FM4_REL, P_FM4_LEVEL};
     uint32_t i, n = 0, fm = trk[tr].eng_req == ENGI_FM6;
     tess_param_t in;
+    if (lk_track(tr)) {                                 /* (J14: the track LOCKed; the last DICE can still go back) */
+        ui_say("TRACK LOCKED", "");
+        ui.force = 1;
+        return;
+    }
     dk_n = 0;
     for (i = 0; i < sizeof SOUND; i++) {
         uint32_t pid = SOUND[i];
@@ -593,6 +632,7 @@ void tess_core_locks_load(const uint8_t *in, uint32_t len)
             lk[lk_n].pid = (uint16_t)(in[i] | (uint32_t)in[i + 1u] << 8), lk[lk_n].trk = in[i + 2u];
             lk_n++;
         }
+    lk_sync();
 }
 #else
 uint32_t tess_core_locks(uint8_t *out, uint32_t cap) { (void)out, (void)cap; return 0; }
@@ -659,10 +699,12 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
     }
     if (z && (action == TESS_ZA_CLICK || action == TESS_ZA_DOUBLE) && help_unpin())
         return;                                       /* a pinned help card: any click closes it, and does no more */
-    if (z && action == TESS_ZA_DOUBLE && z->kind == TESS_ZONE_CELL && z->group == UZ_G_PIC && z->role == EN_K2 &&
-        !ui.home && cur_page()->graph == GR_BROWSE) {
+    if (z && action == TESS_ZA_DOUBLE && z->role == EN_K2 && !ui.home &&
+        ((z->kind == TESS_ZONE_CELL && z->group == UZ_G_PIC && cur_page()->graph == GR_BROWSE) ||
+         (cur_page()->graph == GR_SCALE_PICKER && (z->group == UZ_G_PIC || z->group == UZ_G_SIDES)))) {
         zq_key(B_OCTUP);                              /* the browser: a sound double-clicked (its first click went there;
-                                                       * its zone moved with it): kept, OK */
+                                                       * its zone moved with it): kept, OK. SCALES: a scale, the same
+                                                       * (anywhere in its column: never its knob's default) */
         return;
     }
     if (action == TESS_ZA_DROP) {                     /* (a drag let go: wherever the screen is now) */
@@ -675,6 +717,11 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
             zq_put(ZQ_MAP, (uint32_t)z->role * 16u + (uint32_t)z->row, 1);
         return;
     }
+    if (z && z->kind == TESS_ZONE_ROLL && action == TESS_ZA_HOVER) {   /* (the mouse over NOTES' roll, or gone: let go
+                                                       * even when the roll is no longer on the screen) */
+        if (!(z->row & 0x4000) || n <= 0) roll_do(ROLL_HOVER, z->x, z->y, (z->row & 0x4000) ? 0 : n);
+        return;
+    }
     if (!z || !zone_live(z))
         return;
     if (z->kind == TESS_ZONE_ROLL) {                  /* NOTES' steps: the note at the mouse's place (ui_roll.c); a
@@ -684,6 +731,8 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
                       TESS_ZA_TURN_CHORD ? ROLL_MOVE_ALL : action == TESS_ZA_PAINT ? ROLL_PAINT : action ==
                       TESS_ZA_LENGTH ? ROLL_LEN : action == TESS_ZA_VELOCITY ? ROLL_VEL : 0u;
         int lanes = (z->row & 0x4000) != 0;
+        if (action == TESS_ZA_DOUBLE)                 /* (a double-click: a chord in key; the grid's hit toggled) */
+            op = lanes ? ROLL_ADD : ROLL_CHORD;
         if (action == TESS_ZA_WHEEL) {
             if (lanes) lane_do(ROLL_GRAB, z->x, z->y, 0);
             else roll_do(ROLL_GRAB, z->x, z->y, 0);
@@ -728,7 +777,8 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
         return;
     }
     if (action == TESS_ZA_WHEEL && (z->kind == TESS_ZONE_SCROLL || z->group == UZ_G_SIDES ||
-                                    (z->group == UZ_G_PIC && !ui.home && cur_page()->graph == GR_BROWSE))) {
+                                    (z->group == UZ_G_PIC && !ui.home && (cur_page()->graph == GR_BROWSE ||
+                                                                             cur_page()->graph == GR_SCALE_PICKER)))) {
         action = TESS_ZA_TURN;                        /* (a text, the browser's and SCALES' two lists: wheel up, up */
         n = -n;                                       /* them, as every list) */
     } else if (action == TESS_ZA_WHEEL) {             /* (anything else: as a turn; a marker: up-down) */
@@ -786,6 +836,14 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
     case TESS_ZONE_POINT:                             /* a picture's marker: left-right one knob, up-down another */
         if ((z->row & 0x1000) && action == TESS_ZA_SET) {   /* (a map: the place clicked, n = across << 11 | down,
                                                        * each 0..1000 of its knob's range) */
+            if (z->row & 4) {                         /* (row bit 2: PERF's XY pad, MACRO 1 across, MACRO 2 up: the
+                                                       * MACROs have no parameter of their own to place) */
+                uint32_t x = n >> 11, y = n & 2047;
+                tessera_param_set(0, TX_MACRO1, (int32_t)((x > 1000u ? 1000u : x) + 5u) / 10);
+                tessera_param_set(0, TX_MACRO1 + 1, (int32_t)(1000u - (y > 1000u ? 1000u : y) + 5u) / 10);
+                ui.force = 1;
+                break;
+            }
             zone_place(z->role, n >> 11);
             zone_place(z->vrole, (z->row & 2) ? n & 2047 : 1000 - (n & 2047));
             ui.force = 1;
@@ -880,6 +938,13 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
 #if TESSERA_TRACKS > 4
     case TESS_ZONE_EGRID:                             /* ENTRIES' grid: a cell's next kind, or a column's */
         core_egrid(z->row, action, n);
+        break;
+    case TESS_ZONE_EBAR:                              /* MOVES: a bar out, or back in */
+        if (z->row >= 0 && (action == TESS_ZA_CLICK || action == TESS_ZA_DOUBLE)) {
+            uint32_t r = (uint32_t)z->row;
+            ui_say("BAR ", entries_bar_toggle(r >> 8, r >> 4 & 15u, r & 15u) ? "OUT" : "IN");
+            ui.force = 1;
+        }
         break;
 #endif
     case TESS_ZONE_SMAP:                              /* EDIT's map: the tile's page (its row and tile, then OCT+) */
@@ -1040,6 +1105,15 @@ static void core_frame(void)
         track_select(core_track_req);
         core_track_req = 0xFFu;
     }
+#if TESS_TNAMES
+    if (core_rename_req < NTRK) {                 /* (NAME for it: not over a menu or a YES / NO) */
+        if (!ui.menu && !ui.confirm && !name_on()) {
+            if (core_rename_req != song.sel) pop_close(), track_select(core_rename_req);
+            name_open(NK_TRACK, core_rename_req);
+        }
+        core_rename_req = 0xFFu;
+    }
+#endif
     core_ui_input();
     ui_leds();
     ui_draw();
@@ -1335,6 +1409,15 @@ uint32_t tess_core_note_tune(int32_t ch, int32_t key, int32_t cents)
     return 0;
 #endif
 }
+void tess_core_side(const float *l, const float *r, uint32_t n, uint32_t rate)
+{
+#if TESS_SIDE
+    if (rate)
+        cord_side_feed(l, r ? r : l, n, rate);
+#else
+    (void)l; (void)r; (void)n; (void)rate;
+#endif
+}
 void tess_core_transport(int play)
 {
     if (play && !song.playing)
@@ -1433,6 +1516,10 @@ static void key_legend(uint32_t k, char *sh, char *lg)
             key_put(sh, lg, "DRP", "DROP (NEXT BAR)", 0);
         else if (!blk && (p == 12u || p == 13u))
             key_put(sh, lg, p == 12u ? "THR" : "THF", p == 12u ? "THROW (HELD)" : "THROW+REPEAT", 0);
+#endif
+#if TESS_OXI && CORE_TRACKS > 4
+        else if (!blk && (p == 14u || p == 15u))
+            key_put(sh, lg, p == 14u ? "R16" : "R32", p == 14u ? "ROLL 1/16 (HELD)" : "ROLL 1/32 (HELD)", 0);
 #endif
         return;
     }
@@ -1562,11 +1649,7 @@ void tess_core_view(tess_view_t *v)
             if (n > 16u) n = 16u;
             v->map_n[s] = (uint8_t)n;
             for (k = 0; k < n; k++) {
-#if MELODEE_LOOK
                 const char *t = mo_title(&PAGES[pg[k]]);
-#else
-                const char *t = PAGES[pg[k]].title;
-#endif
                 str_cpy(v->map_name[s][k], t, sizeof v->map_name[s][k]);
                 if (pg[k] == ui.page && !ui.home && !ui.menu) v->map_sec = (uint8_t)s, v->map_at = (uint8_t)k;
             }
@@ -1579,6 +1662,12 @@ void tess_core_view(tess_view_t *v)
     v->key_chord[0] = 0;
     memset(v->map_n, 0, sizeof v->map_n);
     v->map_sec = TESS_SEC_N, v->map_at = 0;
+#endif
+#if TESS_HAS_POINTER
+    v->pattern = (uint8_t)(TSEL->pattern % NPAT);     /* (J15: the transport row's P1..P8) */
+    v->pattern_next = TSEL->pattern_next;
+#else
+    v->pattern = 0, v->pattern_next = 0xFFu;
 #endif
     v->screen_draws = (uint32_t)host_sent;
     v->playing = song.playing;
@@ -1647,21 +1736,324 @@ void tess_core_view(tess_view_t *v)
 }
 
 uint32_t tess_core_track(void) { return song.sel; }
+void tess_core_pattern(uint32_t bank)
+{
+#if TESS_HAS_POINTER
+    char b[12] = "PATTERN ";
+    if (bank >= NPAT)
+        return;
+    if (pattern_request(TSEL, bank)) {
+        ui_message("STOP TO SWITCH");
+    } else {
+        b[8] = (char)('1' + bank), b[9] = 0;
+        ui_message(b);
+    }
+    ui.force = 1;
+#else
+    (void)bank;
+#endif
+}
+#if TESS_KIT_USER
+_Static_assert(TESS_PAD_TUNE == KPAD_TUNE && TESS_PAD_REV == KPAD_REV && TESS_PAD_MODE == KPAD_MODE &&
+               TESS_PAD_LAYERS == KPAD_LAYERS && TESS_PAD_CYCLE == KPAD_CYCLE, "tess_core.h's pad settings are eng_drum.c's");
+#endif
+uint32_t tess_core_pad(uint32_t tr, uint32_t pad, const int16_t *data, uint32_t len, const char *name)
+{
+#if TESS_KIT_USER
+    if (tr >= NTRK || pad >= DV_NLANE)
+        return 1;
+    kpads_init();
+    kplay[tr][pad].on = 0;                              /* (the sample may be going: nothing reads it from here) */
+    kpad[tr][pad].data = len ? data : 0;
+    kpad[tr][pad].len = data ? len : 0u;
+    if (!kpad[tr][pad].len)                             /* (EMPTY: no file either, nor layers) */
+        kpad[tr][pad].ref[0] = 0, kpad[tr][pad].fsize = kpad[tr][pad].fhash = 0,
+        memset(kpad[tr][pad].ly, 0, sizeof kpad[tr][pad].ly);
+    str_cpy(kpad[tr][pad].name, name && len ? name : "", sizeof kpad[tr][pad].name);
+    return 0;
+#else
+    (void)tr, (void)pad, (void)data, (void)len, (void)name;
+    return 1;
+#endif
+}
+int32_t tess_core_pad_get(uint32_t tr, uint32_t pad, uint32_t which)
+{
+#if TESS_KIT_USER
+    const kpad_t *p;
+    if (tr >= NTRK || pad >= DV_NLANE)
+        return 0;
+    kpads_init();
+    p = &kpad[tr][pad];
+    switch (which) {
+    case TESS_PAD_TUNE: return p->tune;
+    case TESS_PAD_LEVEL: return p->level;
+    case TESS_PAD_DECAY: return p->decay;
+    case TESS_PAD_START: return p->start;
+    case TESS_PAD_VEL: return p->vel;
+    case TESS_PAD_CHOKE: return p->choke;
+    case TESS_PAD_REV: return p->rev;
+    case TESS_PAD_MODE: return p->mode;
+    case TESS_PAD_LEN: return (int32_t)p->len;
+    case TESS_PAD_NLAYER: return (int32_t)kpad_layers(p);
+    default: return 0;
+    }
+#else
+    (void)tr, (void)pad, (void)which;
+    return 0;
+#endif
+}
+uint32_t tess_core_pad_set(uint32_t tr, uint32_t pad, uint32_t which, int32_t v)
+{
+#if TESS_KIT_USER
+    kpad_t *p;
+    if (tr >= NTRK || pad >= DV_NLANE)
+        return 1;
+    kpads_init();
+    p = &kpad[tr][pad];
+    switch (which) {
+    case TESS_PAD_TUNE: p->tune = (int8_t)clamp(v, -24, 24); break;
+    case TESS_PAD_LEVEL: p->level = (uint8_t)clamp(v, 0, 127); break;
+    case TESS_PAD_DECAY: p->decay = (uint8_t)clamp(v, 0, 127); break;
+    case TESS_PAD_START: p->start = (uint8_t)clamp(v, 0, 100); break;
+    case TESS_PAD_VEL: p->vel = (uint8_t)clamp(v, 0, 127); break;
+    case TESS_PAD_CHOKE: p->choke = (uint8_t)clamp(v, 0, 2); break;
+    case TESS_PAD_REV: p->rev = (uint8_t)clamp(v, 0, 1); break;
+    case TESS_PAD_MODE: p->mode = (uint8_t)clamp(v, 0, 1), p->rr = 0; break;
+    default: return 1;
+    }
+    return 0;
+#else
+    (void)tr, (void)pad, (void)which, (void)v;
+    return 1;
+#endif
+}
+#if TESS_KIT_USER
+_Static_assert(TESS_PAD_REF == KPAD_REF, "tess_core.h's pad path room is eng_drum.c's");
+#endif
+uint32_t tess_core_pad_ref_set(uint32_t tr, uint32_t pad, const char *path, uint32_t size, uint32_t hash)
+{
+#if TESS_KIT_USER
+    size_t n = path ? strlen(path) : 0;
+    if (tr >= NTRK || pad >= DV_NLANE || n >= KPAD_REF)
+        return 1;
+    kpads_init();
+    memcpy(kpad[tr][pad].ref, path ? path : "", n);
+    kpad[tr][pad].ref[n] = 0;
+    kpad[tr][pad].fsize = size, kpad[tr][pad].fhash = hash;
+    return 0;
+#else
+    (void)tr, (void)pad, (void)path, (void)size, (void)hash;
+    return 1;
+#endif
+}
+uint32_t tess_core_pad_ref(uint32_t tr, uint32_t pad, char *path, uint32_t cap, uint32_t *size, uint32_t *hash)
+{
+#if TESS_KIT_USER
+    if (tr >= NTRK || pad >= DV_NLANE)
+        return 0;
+    kpads_init();
+    if (path && cap) str_cpy(path, kpad[tr][pad].ref, cap);
+    if (size) *size = kpad[tr][pad].fsize;
+    if (hash) *hash = kpad[tr][pad].fhash;
+    return kpad[tr][pad].ref[0] != 0;
+#else
+    (void)tr, (void)pad, (void)size, (void)hash;
+    if (path && cap) path[0] = 0;
+    return 0;
+#endif
+}
+uint32_t tess_core_pad_layer(uint32_t tr, uint32_t pad, uint32_t layer, const int16_t *data, uint32_t len)
+{
+#if TESS_KIT_USER
+    if (tr >= NTRK || pad >= DV_NLANE || !layer || layer >= KPAD_LAYERS)
+        return 1;
+    kpads_init();
+    kplay[tr][pad].on = 0;                              /* (a hit may be playing it: nothing reads it from here) */
+    kpad[tr][pad].ly[layer - 1u].data = len ? data : 0;
+    kpad[tr][pad].ly[layer - 1u].len = data ? len : 0u;
+    if (!kpad[tr][pad].ly[layer - 1u].len)
+        kpad[tr][pad].ly[layer - 1u].ref[0] = 0, kpad[tr][pad].ly[layer - 1u].fsize = kpad[tr][pad].ly[layer - 1u].fhash = 0;
+    kpad[tr][pad].rr = 0;
+    return 0;
+#else
+    (void)tr, (void)pad, (void)layer, (void)data, (void)len;
+    return 1;
+#endif
+}
+uint32_t tess_core_pad_layer_ref_set(uint32_t tr, uint32_t pad, uint32_t layer, const char *path, uint32_t size, uint32_t hash)
+{
+#if TESS_KIT_USER
+    size_t n = path ? strlen(path) : 0;
+    if (!layer) return tess_core_pad_ref_set(tr, pad, path, size, hash);
+    if (tr >= NTRK || pad >= DV_NLANE || layer >= KPAD_LAYERS || n >= KPAD_REF)
+        return 1;
+    kpads_init();
+    memcpy(kpad[tr][pad].ly[layer - 1u].ref, path ? path : "", n);
+    kpad[tr][pad].ly[layer - 1u].ref[n] = 0;
+    kpad[tr][pad].ly[layer - 1u].fsize = size, kpad[tr][pad].ly[layer - 1u].fhash = hash;
+    return 0;
+#else
+    (void)tr, (void)pad, (void)layer, (void)path, (void)size, (void)hash;
+    return 1;
+#endif
+}
+uint32_t tess_core_pad_layer_ref(uint32_t tr, uint32_t pad, uint32_t layer, char *path, uint32_t cap, uint32_t *size,
+                                 uint32_t *hash)
+{
+#if TESS_KIT_USER
+    if (!layer) return tess_core_pad_ref(tr, pad, path, cap, size, hash);
+    if (path && cap) path[0] = 0;
+    if (tr >= NTRK || pad >= DV_NLANE || layer >= KPAD_LAYERS)
+        return 0;
+    kpads_init();
+    if (path && cap) str_cpy(path, kpad[tr][pad].ly[layer - 1u].ref, cap);
+    if (size) *size = kpad[tr][pad].ly[layer - 1u].fsize;
+    if (hash) *hash = kpad[tr][pad].ly[layer - 1u].fhash;
+    return kpad[tr][pad].ly[layer - 1u].ref[0] != 0;
+#else
+    (void)tr, (void)pad, (void)layer, (void)size, (void)hash;
+    if (path && cap) path[0] = 0;
+    return 0;
+#endif
+}
+uint32_t tess_core_pads_loaded(void)
+{
+#if TESS_KIT_USER
+    return kpads_loads;
+#else
+    return 0;
+#endif
+}
+uint32_t tess_core_kit_user(uint32_t tr)
+{
+#if TESS_KIT_USER
+    track_t *t;
+    if (tr >= NTRK)
+        return 1;
+    t = &trk[tr];
+    if (t->eng_req % NENGINES != ENGI_DRUM)
+        set_engine_of(t, ENGI_DRUM);                    /* (ui.c's engine change: DRUM's 808 kit, then USER) */
+    t->p[P_E0] = DK_USER;
+    ui.force = 1;
+    return 0;
+#else
+    (void)tr;
+    return 1;
+#endif
+}
+int32_t tess_core_lane_at(int32_t x, int32_t y)
+{
+#if TESS_KIT_USER && TESS_HAS_POINTER
+    return lane_at(x, y);
+#else
+    (void)x, (void)y;
+    return -1;
+#endif
+}
 void tess_core_track_select(uint32_t t)
 {
     if (t < NTRK)
         core_track_req = t;
 }
+_Static_assert(TESS_TRACK_NAME == TESS_TNAME_LEN, "tess_core.h's name length as core.h's");
+uint32_t tess_core_track_label(uint32_t tr, char *buf, uint32_t cap)
+{
+    char b[32], w[TESS_TRACK_NAME + 8u];
+    uint32_t n;
+    w[0] = 0;
+    if (tr < NPART) {
+#if TESS_TNAMES
+        tess_core_track_name(tr, w, sizeof w);
+#endif
+        if (!w[0]) {                                     /* (unnamed: its sound's category, browse.c, as TRACKS' role) */
+            uint32_t src, kk, cat;
+            stage_entry(tr, &src, &kk);
+            cat = entry_cat(src, kk) % CAT_N;
+            if (cat && cat != CAT_OTHER) str_cpy(w, CAT_NAME[cat], sizeof w);
+        }
+    }
+    b[0] = 'T';
+    fmt_int(b + 1, (int32_t)tr + 1);
+    if (w[0]) {
+        n = str_len(b);
+        b[n++] = ' ';
+        str_cpy(b + n, w, (unsigned)(sizeof b - n));
+    }
+    n = str_len(b);
+    if (!buf || !cap) return n;
+    if (n >= cap) n = cap - 1u;
+    memcpy(buf, b, n);
+    buf[n] = 0;
+    return n;
+}
+uint32_t tess_core_track_name(uint32_t tr, char *buf, uint32_t cap)
+{
+#if TESS_TNAMES
+    char b[TESS_TNAME_LEN + 1u];
+    uint32_t n = tess_tname(tr, b);
+    if (!buf || !cap) return n;
+    if (n >= cap) n = cap - 1u;
+    memcpy(buf, b, n);
+    buf[n] = 0;
+    return n;
+#else
+    (void)tr;
+    if (buf && cap) buf[0] = 0;
+    return 0;
+#endif
+}
+uint32_t tess_core_track_name_set(uint32_t tr, const char *name)
+{
+#if TESS_TNAMES
+    if (tr >= NTRK) return 1;
+    TESS_IRQ_OFF();
+    tess_tname_set(tr, name);
+    TESS_IRQ_ON();
+    ui.force = 1;
+    return 0;
+#else
+    (void)tr, (void)name;
+    return 1;
+#endif
+}
+void tess_core_track_rename(uint32_t tr)
+{
+#if TESS_TNAMES
+    if (tr < NTRK)
+        core_rename_req = tr;
+#else
+    (void)tr;
+#endif
+}
 
 /* ---- screen 2, TRACKS (ui_tracks.c) */
+#if TESS_SCR_COUNT > 1 && TESS_HAS_POINTER
+/* the header's M, S or L (Cosmati audit J14): every track's on, or, all on already, off. M: as each row's M (MENU MUTES'
+ * line; a track already waiting to change counts as changed) */
+static void core_all_tracks(uint32_t kind)
+{
+    uint32_t all = (1u << NTRK) - 1u, on = 0, k;
+    for (k = 0; k < NTRK; k++)
+        on |= (kind == TESS_ZONE_MUTE ? (uint32_t)((trk[k].p[P_MUTE] != 0u) ^ ((mute_waiting() >> k) & 1u)) :
+               kind == TESS_ZONE_SOLO ? ((uint32_t)track_solo >> k) & 1u : lk_track(k)) << k;
+    for (k = 0; k < NTRK; k++)
+        if (((on >> k) & 1u) == (on == all ? 1u : 0u)) {
+            if (kind == TESS_ZONE_TLOCK) lk_track_set(k, on != all);
+            else core_mute_solo(kind, k);
+        }
+    ui_say(kind == TESS_ZONE_MUTE ? "MUTE" : kind == TESS_ZONE_SOLO ? "SOLO" : "LOCK", on == all ? "NONE" : "ALL");
+    ui.force = 1;
+}
+#endif
 void tess_core_tracks_view(tess_tracks_t *v, uint32_t w, uint32_t h)
 {
-#if TESS_SCR_COUNT > 1 && MELODEE_LOOK
+#if TESS_SCR_COUNT > 1
     uint32_t i;
     _Static_assert(TESS_TRACKS_W == T2_W_MAX && TESS_TRACKS_H == T2_H_MAX && TESS_TRACKS_ZONES == T2_ZONES,
                    "tess_core.h's TRACKS sizes are ui_tracks.c's");
     _Static_assert(TESS_ZONE_MUTE == T2_Z_MUTE && TESS_ZONE_SOLO == T2_Z_SOLO && TESS_ZONE_LEVEL == T2_Z_LEVEL &&
-                   TESS_ZONE_PAN == T2_Z_PAN && TESS_ZONE_TRACK == UZ_TRACK, "tess_core.h's TRACKS zones are ui_tracks.c's");
+                   TESS_ZONE_PAN == T2_Z_PAN && TESS_ZONE_TRACK == UZ_TRACK && TESS_ZONE_TLOCK == T2_Z_TLOCK,
+                   "tess_core.h's TRACKS zones are ui_tracks.c's");
     tracks_draw((int32_t)(w < 1u ? 1u : w), (int32_t)(h < 1u ? 1u : h), (fm1_ms / 250u) & 1u);
     if (w >= TESS_TRACKS_W) t2_seen = 1, t2_seen_ms = fm1_ms;   /* (the large one: MIXER's strips there, ui.c mix_inspect) */
     v->w = (uint32_t)t2_w, v->h = (uint32_t)t2_h;
@@ -1691,6 +2083,22 @@ void tess_core_tracks_view(tess_tracks_t *v, uint32_t w, uint32_t h)
     v->zone_count = 0;
 #endif
 }
+uint32_t tess_core_egrid_parts(int32_t row, const char **names, uint8_t *out, uint32_t max)
+{
+#if TESSERA_TRACKS > 4
+    uint32_t s = (uint32_t)(row & 0xFF) / 16u, tr = (uint32_t)row & 15u, n, i;
+    if (row < 0 || (row & 0x100) || s >= ET_G_SECS || tr >= TESSERA_TRACKS) return 0;
+    n = entries_parts_n(tr);
+    for (i = 0; i < n && i < max; i++) {
+        if (names) names[i] = entries_part_name(tr, i);
+        if (out) out[i] = (uint8_t)entries_part_out(s, tr, i);
+    }
+    return n;
+#else
+    (void)row, (void)names, (void)out, (void)max;
+    return 0;
+#endif
+}
 const char *tess_core_dub_form(uint32_t n)
 {
 #if TESSERA_TRACKS > 4
@@ -1702,7 +2110,7 @@ const char *tess_core_dub_form(uint32_t n)
 }
 void tess_core_tracks_do(const tess_zone_t *z, uint32_t action, int32_t n)
 {
-#if TESS_SCR_COUNT > 1 && MELODEE_LOOK
+#if TESS_SCR_COUNT > 1
     uint32_t tr = z ? (uint32_t)z->row : NTRK, click = action != TESS_ZA_TURN;
     if (z && z->kind == TESS_ZONE_TEMPO) {            /* (the header's tempo: dragged, the wheel, double-click) */
         core_tempo(action, n);
@@ -1712,6 +2120,20 @@ void tess_core_tracks_do(const tess_zone_t *z, uint32_t action, int32_t n)
     if (z && z->kind == TESS_ZONE_DROP) {             /* (the header's DROP: a click, as GLO's D#4) */
         if (click && action != TESS_ZA_HELP) {
             dub_drop_message(dub_drop_press());
+            ui.force = 1;
+        }
+        return;
+    }
+#endif
+#if TESS_HAS_POINTER
+    if (z && z->row < 0 && click && action != TESS_ZA_HELP &&
+        (z->kind == TESS_ZONE_MUTE || z->kind == TESS_ZONE_SOLO || z->kind == TESS_ZONE_TLOCK)) {
+        core_all_tracks(z->kind);                     /* (J14: the header's M, S, L) */
+        return;
+    }
+    if (z && z->kind == TESS_ZONE_TLOCK && tr < NTRK) {
+        if (click && action != TESS_ZA_HELP) {
+            lk_track_set(tr, !lk_track(tr));
             ui.force = 1;
         }
         return;
@@ -1727,6 +2149,11 @@ void tess_core_tracks_do(const tess_zone_t *z, uint32_t action, int32_t n)
 #endif
     if (z->kind == TESS_ZONE_TRACK && click) {
         tess_core_track_select(tr);
+#if TESS_HAS_POINTER && TESS_TNAMES
+        if (action == TESS_ZA_DOUBLE && z->role == 1)
+            tess_core_track_rename(tr);               /* (a double-click on its name: NAME for it) */
+        else
+#endif
 #if TESS_HAS_POINTER
         if (action == TESS_ZA_DOUBLE)
             zq_put(ZQ_EDIT, 0, 1);                    /* (a double-click: and its EDIT page) */
@@ -1997,6 +2424,27 @@ uint32_t tess_core_param_text(uint32_t pid, uint32_t track, int32_t v, char *out
     return n;
 }
 
+#if TESS_HAS_POINTER
+uint32_t tess_core_param_word(uint32_t pid, uint32_t track, int32_t v, char *out, uint32_t cap)
+{
+    const param_desc_t *d = pid_find(pid) ? pid_desc(pid, track) : 0;
+    const char *w, *unit;
+    uint32_t n = 0, i;
+    if (!d || !cap || d->fmt != F_ENUM || !d->names || d->names == N_ROUTE ||
+        (d->names == N_SCALE && (tune_scale() || uscale_on())))   /* (as param_format: ROUTE's short forms; a TUNING
+                                                                  * or USER scale stands for every SCALE) */
+        return tess_core_param_text(pid, track, v, out, cap);
+    w = d->names[clamp(v, d->min, d->max)];
+    unit = d->unit ? d->unit : "";
+    for (i = 0; w[i] && n + 1u < cap; i++)
+        out[n++] = w[i];
+    for (i = 0; unit[i] && n + 1u < cap; i++)
+        out[n++] = unit[i];
+    out[n] = 0;
+    return n;
+}
+#endif
+
 /* ---- a value typed (Cosmati audit G1: Ctrl / Cmd-click a value, type it) */
 #if TESS_HAS_POINTER
 static void tt_norm(const char *s, char *d, uint32_t cap)   /* upper case, no spaces: "-6 dB" == "-6DB" */
@@ -2113,6 +2561,12 @@ uint32_t tess_core_zone_type(const tess_zone_t *z, const char *text)
         return 1;
     has_num = tt_num(want, &num);
     for (v = info.min; v <= info.max && v - info.min < 65536; v++) {   /* a name or a value as shown, else the nearest number */
+        tess_core_param_word(pid, tr, v, t, sizeof t);   /* (a name whole, as J11's list has it: "PHASER") */
+        tt_norm(t, got, sizeof got);
+        if (!strcmp(got, want)) {
+            bd = 0, best = v;
+            break;
+        }
         tess_core_param_text(pid, tr, v, t, sizeof t);
         tt_norm(t, got, sizeof got);
         if (!strcmp(got, want)) {
@@ -2137,7 +2591,6 @@ uint32_t tess_core_zone_type(const tess_zone_t *z, const char *text)
 /* ---- the Mono look's ink (MENU > COLOR; the plugin's shell picker, as web/sim/sim.c web_ink) */
 uint32_t tess_core_ink(const char *name)
 {
-#if MELODEE_LOOK
     uint32_t i;
     for (i = 0; name && i < NPALETTES; i++)
         if (!strcmp(UI_PALETTES[i].name, name)) {
@@ -2146,30 +2599,21 @@ uint32_t tess_core_ink(const char *name)
             ui.force = 1;
             return 1;
         }
-#else
-    (void)name;
-#endif
     return 0;
 }
 
 uint32_t tess_core_ground(int light)
 {
-#if MELODEE_LOOK
     if ((uint8_t)(light != 0) != ux_ground) {
         ux_ground = (uint8_t)(light != 0);
         palette_set(settings.palette);
         ui.force = 1;
     }
     return ux_ground;
-#else
-    (void)light;
-    return 0;
-#endif
 }
 
 uint32_t tess_core_ink_at(uint32_t i, const char **name, uint32_t rgb[4])
 {
-#if MELODEE_LOOK
     uint32_t k;
     if (i < NPALETTES) {
         if (name)
@@ -2180,10 +2624,6 @@ uint32_t tess_core_ink_at(uint32_t i, const char **name, uint32_t rgb[4])
         }
     }
     return NPALETTES;
-#else
-    (void)i; (void)name; (void)rgb;
-    return 0;
-#endif
 }
 
 /* ---- the DAW (TESS_HOST_CLOCK: mix.c int_clock_units asks tess_host_units while the DAW plays) */

@@ -32,9 +32,23 @@ static const char *const N_LTRIG[] = {"NOTE", "FREE",
 static const char *const N_LPOL[] = {"BI", "UNI"};
 static const char *const N_FX[] = {"OFF", "PHASER", "WIDTH", "FORMANT", "TAPE", "SPIT", "ECHO", "ROOM", "REVERB", "CHORUS", "FILTER", "DRIVE",
 #if MELODEE_ECHO_SYNC
-                                    "SYNC ECHO"
+                                    "SYNC ECHO",
+#endif
+#if TESS_SPRING
+                                    "SPRING",
+#endif
+#if TESS_PECHO
+                                    "PITCH ECHO", "REVERSE",
+#endif
+#if TESS_RCRUSH
+                                    "RING", "CRUSH",
 #endif
 };
+#if TESS_PECHO
+/* PITCH ECHO's CHARACTER (fx.c PE_RATIO): its 0..127 in 25 zones, -12 .. +12 semitones a repeat */
+static const char *const N_PESEMI[] = {"-12", "-11", "-10", "-9", "-8", "-7", "-6", "-5", "-4", "-3", "-2", "-1", "0",
+                                       "+1", "+2", "+3", "+4", "+5", "+6", "+7", "+8", "+9", "+10", "+11", "+12", 0};
+#endif
 /* SYNC ECHO's TIME (fx.c FX_SYNC_DIV): RATE's 0..127 in 14 zones, a knob's step a zone (ui_input.c zone_step) */
 static const char *const N_ECHODIV[] = {"1/32", "16T", "1/16", "8T", "16D", "1/8", "4T", "8D", "1/4", "2T", "4D", "1/2",
                                         "2D", "1/1", 0};
@@ -77,7 +91,12 @@ static const char *const N_ROUTE[] = {"CH1-4", "SEL", "CH5-8", "CH9-12", "CH13-1
 static const char *const N_NOTE[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const char *const N_DASH[] = {"--"};
 static const char *const N_GO[] = {"--", "GO"};
-static const char *const N_BOOT[] = {"OFF", "A", "B", "C", "D"};
+#define BOOT_LAST_ON TESSERA_MIDI_ONLY                /* (BOOT LAST: Tessera MIDI's; the Synth build has no flash for it) */
+static const char *const N_BOOT[] = {"OFF", "A", "B", "C", "D"
+#if BOOT_LAST_ON
+                                     , "LAST"           /* (settings_boot_last) */
+#endif
+                                     };
 static const char *const N_DRUMCH[] = {"OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14",
                                        "15", "16"};
 /* GLO > MIDI IN KNOB 2, DRUM: the MIDI channel that plays the first DRUM track within ROUT (none: normal
@@ -89,6 +108,14 @@ static int16_t drumch_cell;
 /* SAVE > PROJECT KNOB 2, BOOT: the project power-on loads (OFF, A..D; OFF or an empty slot: the template, if one is
  * saved). A device setting kept with the settings (ext.boot), not the project's: the column shows boot_cell */
 static uint8_t settings_boot;
+/* BOOT LAST: settings_boot follows the slot last saved to or loaded (project.c boot_last_follow), so power-on loads it;
+ * kept in favorites.factory[1] byte 2 (settings_persist.c BOOTLAST_TAG). Older firmware reads settings_boot, the slot */
+#if BOOT_LAST_ON
+static uint8_t settings_boot_last;
+#else
+#define settings_boot_last 0u
+#endif
+#define BOOT_LAST 5u                                    /* (BOOT's value for it) */
 static int16_t settings_budget = VOICE_BUDGET_DEFAULT;
 /* Device recording preferences: defaults preserve existing behavior. */
 #include "recording_preferences.h"
@@ -355,14 +382,31 @@ static const param_desc_t GP[G_COUNT] = {
     [G_RESERVED7] = PD("", F_INT, 0, 127, 0),
 #endif
 #if TESSERA_MIDI_ONLY
-    [G_THRUCH] = {"CH", F_ENUM, 0, 16, 0, (const char *const []){"AS IN", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10",
+    [G_THRUCH] = {"CH", F_ENUM, 0, 16, 0, (const char *const []){"SAME", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10",
                                                                  "11", "12", "13", "14", "15", "16"}, 0},
 #else
     [G_RESERVED8] = PD("", F_INT, 0, 127, 0),
 #endif
+#if TESS_OXI
+    [G_KTRNIN] = {"IN", F_ENUM, 0, 16, 0, (const char *const []){"OFF", "CH1", "CH2", "CH3", "CH4", "CH5", "CH6", "CH7",
+                                                                 "CH8", "CH9", "CH10", "CH11", "CH12", "CH13", "CH14",
+                                                                 "CH15", "CH16"}, 0},
+    [G_KTRN] = PD("NOW", F_SEMI, -24, 24, 0),
+#else
     [G_RESERVED9] = PD("", F_INT, 0, 127, 0),
     [G_RESERVED10] = PD("", F_INT, 0, 127, 0),
+#endif
+#if TESS_OXI
+#if TESS_GENRE2                                   /* (core.h TESS_GENRE2: SHUF16, 2STEP, JUNGLE) */
+    [G_GROOVE] = {"GRV", F_ENUM, 0, 11, 0, (const char *const []){"OFF", "LAID", "DRAG", "SHUF8", "DILLA", "SAMBA",
+                                                                  "SKANK", "HUMAN", "ACCNT", "SHUF16", "2STEP", "JUNGLE"}, 0},
+#else
+    [G_GROOVE] = {"GRV", F_ENUM, 0, 8, 0, (const char *const []){"OFF", "LAID", "DRAG", "SHUF8", "DILLA", "SAMBA",
+                                                                 "SKANK", "HUMAN", "ACCNT"}, 0},
+#endif
+#else
     [G_RESERVED11] = PD("", F_INT, 0, 127, 0),
+#endif
     [G_MIDI] = PE("MIDI", N_MIDI_INPUT, 0),
     [G_DRUMCH] = PE("DRUM", N_DRUMCH, 0),
     [G_ROUTE] = PE("ROUT", N_ROUTE, 0),          /* (was "--": stored 0 = CH1-4, as MIDI IN always was) */
@@ -375,7 +419,11 @@ static const param_desc_t GP[G_COUNT] = {
     [G_A4] = {"A4", F_INT, A4_MIN, A4_MAX, A4_DEFAULT, 0, "Hz"},
     [G_CLRSEQ] = PE("CLRSQ", N_GO, 0),
     [G_INITSND] = PE("INIT", N_GO, 0),
+#if TESS_OXI
+    [G_KRUN] = {"RUN", F_ENUM, 0, 1, 0, (const char *const []){"FREE", "HELD"}, 0},
+#else
     [G_RESERVED24] = PD("", F_INT, 0, 127, 0),
+#endif
     [G_RESERVED25] = PD("", F_INT, 0, 127, 0),
     [G_RESERVED26] = PD("", F_INT, 0, 127, 0),
     [G_MFXTYPE] = PE("TYPE", N_FX, 0),
@@ -415,10 +463,25 @@ static const param_desc_t *mfx_ed(uint32_t id)
 static const param_desc_t *global_desc(uint32_t id)
 {
     if(param_master_fx(id) && (id-G_MFXTYPE)%FX_PARAMS>=2u){
-        static param_desc_t d;static const char *const character[]={"CHAR","DEPTH","DEPTH","FOCUS","JITTER","BITE","REPEAT","DECAY","DEPTH","DEPTH","RES","FOLD","REPEAT"};
+        static param_desc_t d;static const char *const character[]={"CHAR","DEPTH","DEPTH","FOCUS","JITTER","BITE","REPEAT","DECAY","DEPTH","DEPTH","RES","FOLD","REPEAT",
+#if TESS_SPRING
+                                                  "DECAY",
+#endif
+#if TESS_PECHO
+                                                  "PITCH", "REPEAT",
+#endif
+#if TESS_RCRUSH
+                                                  "SHAPE", "BITS",
+#endif
+        };
         uint32_t base=G_MFXTYPE+(id-G_MFXTYPE)/FX_PARAMS*FX_PARAMS,type=(uint32_t)clamp(song.g[base],0,NELEM(N_FX)-1);d=GP[id];
-        if(id-base==3u)d.label=character[type];else if(type>=6u && type<=8u){d.label=type==6u?"TIME":"SIZE";d.fmt=type==6u?F_ECHOMS:F_PCT;}
+        if(id-base==3u){d.label=character[type];
+#if TESS_PECHO
+            if(type==14u){d.fmt=F_INT;d.names=N_PESEMI;d.unit="st";}
+#endif
+        }else if((type>=6u && type<=8u) || (TESS_SPRING && type==13u) || (TESS_PECHO && type>=14u && type<=15u)){d.label=type==6u || (TESS_PECHO && type>=14u && type<=15u)?"TIME":"SIZE";d.fmt=type==6u || (TESS_PECHO && type>=14u && type<=15u)?F_ECHOMS:F_PCT;ECHO_LONG_MAX(d,type);}
         else if(MELODEE_ECHO_SYNC && type==12u){d.label="TIME";d.fmt=F_INT;d.names=N_ECHODIV;}
+        else if(TESS_RCRUSH && type>=16u){d.label=type==16u?"FREQ":"HOLD";}
         else if(type==10u){d.label="CUT";d.fmt=F_CUTOFF;}else if(type==11u){d.label="DRIVE";d.fmt=F_PCT;}return &d;
     }
     return &GP[id];
@@ -428,13 +491,29 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 {
     if (param_fx(id) && ((id-P_FXTYPE)%FX_PARAMS)>=2u) {
         static param_desc_t fx_desc;
-        static const char *const character[] = {"CHAR", "DEPTH", "DEPTH", "FOCUS", "JITTER", "BITE", "REPEAT", "DECAY", "DEPTH", "DEPTH", "RES", "FOLD", "REPEAT"};
+        static const char *const character[] = {"CHAR", "DEPTH", "DEPTH", "FOCUS", "JITTER", "BITE", "REPEAT", "DECAY", "DEPTH", "DEPTH", "RES", "FOLD", "REPEAT",
+#if TESS_SPRING
+                                                "DECAY",  /* (SPRING) */
+#endif
+#if TESS_PECHO
+                                                "PITCH", "REPEAT",   /* (PITCH ECHO: -12..+12 st, REVERSE) */
+#endif
+#if TESS_RCRUSH
+                                                "SHAPE", "BITS",     /* (RING: sine to square; CRUSH: 16 bits to 2) */
+#endif
+        };
         uint32_t base=P_FXTYPE+(id-P_FXTYPE)/FX_PARAMS*FX_PARAMS;
         fx_desc=TP[id];uint32_t type=(uint32_t)clamp(t->p[base],0,NELEM(N_FX)-1);
-        if(id-base==3u)fx_desc.label=character[type];
-        else if(type>=6u && type<=8u){fx_desc.label=type==6u?"TIME":"SIZE";fx_desc.fmt=type==6u?F_ECHOMS:F_PCT;}
+        if(id-base==3u){fx_desc.label=character[type];
+#if TESS_PECHO
+            if(type==14u){fx_desc.fmt=F_INT;fx_desc.names=N_PESEMI;fx_desc.unit="st";}
+#endif
+        }
+        else if((type>=6u && type<=8u) || (TESS_SPRING && type==13u) || (TESS_PECHO && type>=14u && type<=15u)){fx_desc.label=type==6u || (TESS_PECHO && type>=14u && type<=15u)?"TIME":"SIZE";fx_desc.fmt=type==6u || (TESS_PECHO && type>=14u && type<=15u)?F_ECHOMS:F_PCT;ECHO_LONG_MAX(fx_desc,type);}
         else if(MELODEE_ECHO_SYNC && type==12u){fx_desc.label="TIME";fx_desc.fmt=F_INT;fx_desc.names=N_ECHODIV;}   /* (SYNC
                                                                     * ECHO: a note value, fx.c fx_echo_want) */
+        else if(TESS_RCRUSH && type>=16u){fx_desc.label=type==16u?"FREQ":"HOLD";}   /* (RING's pitch, CRUSH's sample
+                                                                    * hold: fx.c fx_rcrush) */
         else if(type==10u){fx_desc.label="CUT";fx_desc.fmt=F_CUTOFF;}   /* (FILTER: fx.c fx_svf) */
         else if(type==11u){fx_desc.label="DRIVE";fx_desc.fmt=F_PCT;}   /* (DRIVE: fx.c fx_drive) */
         return &fx_desc;
@@ -543,20 +622,32 @@ enum { TMK_GENA = 120, TMK_GENB, TMK_GENC, TMK_GATE, TMK_XFADE, TMK_MAX = TMK_XF
 #define F_DXIN (F_ECHOMS + 8)            /* an extra pad's IN: OFF, else the note */
 #define F_CRSRC (F_ECHOMS + 8)           /* FX > CROW's SOURCE: a track, a mod or a division, as its MODE says (crow.c) */
 #define F_CRSLEW (F_ECHOMS + 9)          /* .. its SLEW: OFF, else SMOOTH's times */
-static uint32_t crow_src_kind(void);     /* crow.c: 0 none, 1 a track, 2 a mod, 3 a division */
+#define F_TPL (F_ECHOMS + 10)            /* PROGRAM's DEVICE: NONE, else a device template's name (tpl.c) */
+#define F_PCPROG (F_ECHOMS + 11)         /* PC SEQ's PROG: AUTO, else the program */
+#define F_RTVEL (F_ECHOMS + 12)          /* ROUTE's VEL AT: OFF, the velocity, GEN at 128 (tessera.h TESS_RT_GEN) */
+static const char *tpl_name(uint32_t k);  /* tpl.c: slot k's name, NUL padded to 8, all NUL empty */
+static int tmk_tpl_name(char *b, uint32_t cc);   /* tpl.c: the selected track's template's name for CC cc, 1 there */
+static uint32_t tpl_home_cc(uint32_t tr, uint32_t k);   /* tpl.c: knob k's CC from track tr's template, 0 none */
+static uint32_t crow_src_kind(void);     /* crow.c: 0 none, 1 a track, 2 a mod, 3 a division, 4 RESET's when */
 static const uint8_t TMK_ASG[4] = {P_HK1, P_HK2, P_HK3, P_HK4};
 static const uint8_t TMK_VAL[4] = {P_HV1, P_HV2, P_HV3, P_HV4};
 static int16_t tmk_cell[4];
 static uint8_t *sc_xfade(void);                         /* scene.c: XFADE (tessera.sc_x) */
+/* knob k's job on track t: its own, else (at the default) the track's device template's HOME control (tpl.c
+ * tpl_home_cc: its HOMEk, else its CUTOFF, RESO, ATTACK, DECAY, else its next control), else CC 74, 71, 73, 72 */
 static uint32_t tmk_what(const track_t *t, uint32_t k)
 {
     static const uint8_t DEF[4] = {74, 71, 73, 72};
     int32_t v = clamp(t->p[TMK_ASG[k & 3u]], 0, TMK_MAX);
-    return v ? (uint32_t)v : DEF[k & 3u];
+    uint32_t c;
+    if (v) return (uint32_t)v;
+    c = tpl_home_cc((uint32_t)(t - trk) % NTRK, k);
+    return c ? c : DEF[k & 3u];
 }
 static uint32_t tmk_value(const track_t *t, uint32_t k) { return ((uint32_t)t->p[TMK_VAL[k & 3u]] & 127u) ^ TMK_XOR; }
-static void tmk_words(char *b, uint32_t what)       /* "CC74", "GEN A", "GATE", "XFADE" */
+static void tmk_words(char *b, uint32_t what)       /* "CC74" (or its template name), "GEN A", "GATE", "XFADE" */
 {
+    if (what < TMK_GENA && tmk_tpl_name(b, what)) return;
     if (what == TMK_XFADE) str_cpy(b, "XFADE", 8);
     else if (what >= TMK_GATE) str_cpy(b, "GATE", 8);
     else if (what >= TMK_GENA) {
@@ -574,6 +665,7 @@ static void tmk_words(char *b, uint32_t what)       /* "CC74", "GEN A", "GATE", 
 #endif
 #define F_RTNOTE (F_ECHOMS + 6)          /* SPLIT LO / HI: the note */
 #define F_RTBANK (F_ECHOMS + 7)          /* BANK: OFF, else the value - 1 (0..127) */
+#define F_RTVEL (F_ECHOMS + 12)          /* VEL AT: OFF, the velocity, GEN */
 #if TESS_ARP_X
 #define F_ARNOTE (F_ECHOMS + 5)          /* an arp step's NOTE: REST, else semitones (as Tessera MIDI's) */
 #endif
@@ -595,15 +687,22 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         fmt_named = 1;
         return;
     }
+    if (d->fmt == F_TPL) {                             /* (a device template: its name, six letters of it) */
+        str_cpy(val, !v ? "NONE" : tpl_name((uint32_t)v - 1u)[0] ? tpl_name((uint32_t)v - 1u) : "--", 7);
+        fmt_named = 1;
+        return;
+    }
     if (d->fmt == F_CRSRC) {                           /* (crow's SOURCE: T1, MOD 1, 1/16, as its MODE has it) */
-        static const char *const DIV[5] = {"1/4", "1/8", "1/16", "1/32", "PPQN"};
+        static const char *const DIV[10] = {"1/4", "1/8", "1/16", "1/32", "PPQN", "1/2", "BAR", "1/4T", "1/8T", "1/16T"};
+        static const char *const WHEN[4] = {"PLAY", "SECT", "PHRASE", "ENTRY"};   /* (tessera.h CR_CK_*, CR_RS_*) */
         uint32_t k = crow_src_kind();
         fmt_named = 1;
         if (!k) str_cpy(val, "--", 8);
-        else if (k == 3u) str_cpy(val, DIV[v % 5], 8);
+        else if (k == 3u) str_cpy(val, DIV[v % 10], 8);
+        else if (k == 4u && v < 4) str_cpy(val, WHEN[v], 8);
         else {
-            str_cpy(val, k == 1u ? "T" : "MOD", 8);
-            fmt_int(val + str_len(val), v + 1);
+            str_cpy(val, k == 1u ? "T" : k == 4u ? "LOOP T" : "MOD", 8);
+            fmt_int(val + str_len(val), v + 1 - (k == 4u ? 4 : 0));
         }
         return;
     }
@@ -614,13 +713,16 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         return;
     }
     if (d->fmt == F_DXIN && !v) { str_cpy(val, "OFF", 8); fmt_named = 1; return; }
-    if ((d->fmt == F_DLNOTE || d->fmt == F_DLLEN || d->fmt == F_DLOFF) && !v) {   /* (a drum lane's NOTE 0: the DRUM
-                                                         * MAP's; LEN 0: the track's; EUCL 0: the grid) */
-        str_cpy(val, d->fmt == F_DLNOTE ? "AUTO" : d->fmt == F_DLLEN ? "TRACK" : "OFF", 8);
+    if (d->fmt == F_RTVEL && (!v || v == 128)) { str_cpy(val, v ? "GEN" : "OFF", 8); fmt_named = 1; return; }
+    if (d->fmt == F_RTVEL) { fmt_int(val, v); return; }
+    if ((d->fmt == F_DLNOTE || d->fmt == F_DLLEN || d->fmt == F_DLOFF || d->fmt == F_PCPROG) && !v) {   /* (a drum
+                                                         * lane's NOTE 0: the DRUM MAP's; LEN 0: the track's; EUCL 0: the
+                                                         * grid; PC SEQ's PROG 0: PROGRAM + the step) */
+        str_cpy(val, d->fmt == F_DLNOTE || d->fmt == F_PCPROG ? "AUTO" : d->fmt == F_DLLEN ? "TRK" : "OFF", 8);
         fmt_named = 1;
         return;
     }
-    if (d->fmt == F_DLLEN || d->fmt == F_DLOFF) {
+    if (d->fmt == F_DLLEN || d->fmt == F_DLOFF || d->fmt == F_PCPROG) {
         fmt_int(val, v);
         return;
     }
@@ -665,12 +767,13 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #endif
 #if TESS_DLANES
     if (d->fmt == F_DLLEN) {                           /* (a drum lane's LEN: TRACK, else steps) */
-        if (!v) { str_cpy(val, "TRACK", 8); fmt_named = 1; return; }
+        if (!v) { str_cpy(val, "TRK", 8); fmt_named = 1; return; }
         fmt_int(val, v);
         return;
     }
 #endif
-    if (d->fmt == F_DLOFF || d->fmt == F_RTBANK) {    /* (an EXT track's routing, as Tessera MIDI's above) */
+    if (d->fmt == F_RTVEL && v == 128) { str_cpy(val, "GEN", 8); fmt_named = 1; return; }
+    if (d->fmt == F_DLOFF || d->fmt == F_RTBANK || d->fmt == F_RTVEL) {   /* (an EXT track's routing, as Tessera MIDI's above) */
         if (!v) { str_cpy(val, "OFF", 8); fmt_named = 1; return; }
         fmt_int(val, d->fmt == F_RTBANK ? v - 1 : v);
         return;
@@ -807,8 +910,9 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
     case F_FMFRQ:                                     /* an operator's frequency: CRS its step, FINE the result */
         fm6_freq_text(val, unit, d == &FM6_OPD[FP_FC]);
         break;
-    case F_ECHOMS:                                    /* ECHO's delay, 10..367 ms: (110 + 31 v) / 11.025, rounded */
-        fmt_int(val, (int32_t)(((110u + 31u * (uint32_t)v) * 80u + 441u) / 882u));
+    case F_ECHOMS:                                    /* ECHO's delay, 10..367 ms: (110 + 31 v) / 11.025, rounded (long:
+                                                       * on to 2.9 s, core.h echo_q) */
+        fmt_int(val, (int32_t)((echo_q((uint32_t)v) * 80u + 441u) / 882u));
         *unit = "ms";
         break;
     default:
@@ -847,9 +951,14 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #define TXID_SC_A 0xEFu                                  /* (the scenes: TX_SC_A ..) */
 #define TXID_SC_B 0xF0u
 #define TXID_SC_X 0xF1u
+#define TXID_SC_F 0xF6u                                  /* (SCENES FOLLOW, every 8-track build's: KNOB 4) */
 #endif
 #if TESSERA_MIDI_ONLY
 #define TXID_CH_BASSCH 0xBFu                             /* (tessera.h, after this: TX_CH_BASSCH ..; pid.c checks) */
+#define TXID_MIDI_CH 0x63u                               /* (FX > CHANNELS' KNOB 4: TX_MIDI_CH, MIDI OUT's channel) */
+#define TXID_TPL 0xFDu                                   /* (PROGRAM's DEVICE: TX_TPL) */
+#define TXID_PC_STEPS 0x3Cu                              /* (FX > PC SEQ: TX_PC_STEPS, TX_PC_EVERY) */
+#define TXID_PC_EVERY 0x3Du
 #endif
 #if TESS_DLANES
 #define TXID_DL_NOTE 0xC2u                               /* (a drum lane's: TX_DL_NOTE ..) */
@@ -879,6 +988,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 #define TXID_CR_SLEW 0xE8u
 #define TXID_CR_IN1 0xECu
 #define TXID_CR_IN2 0xEDu
+#define TXID_II 0xFEu                                    /* (crow ii's TO; its NOTES, 0x2FF: pid.c page_tx) */
 #endif
 enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE, FAM_ARP, FAM_SEQ, FAM_TRK,
        FAM_FX, FAM_COUNT };
@@ -895,7 +1005,8 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_ROLL, GR_BROWSE,
        GR_FMEG, GR_FMPEG, GR_FMSTORE, GR_SCALE_PICKER, GR_DRUMHIT, GR_PATGRID, GR_EVOLVE, GR_FORM, GR_TWEAK,
        GR_CORDS, GR_TWEAK2, GR_ORGANIC, GR_MATRIX, GR_NOTELEN, GR_TIMING, GR_ENERGY, GR_MIDICH, GR_KEYLINK, GR_CHAIN, GR_ENTRIES, GR_PIECE, GR_LAND, GR_PERF,
        GR_SETTINGS,
-       GR_CHCARDS, GR_CHSTEPS }; /* NOTES shares GR_ROLL for steps and recorded events */
+       GR_CHCARDS, GR_CHSTEPS,
+       GR_MOVES, GR_INPUT, GR_STAGES, GR_BREATH, GR_MAP }; /* NOTES shares GR_ROLL for steps and recorded events; GR_MOVES: an 8-track build's bar moves */
 
 typedef struct {
     const char *title;
@@ -912,6 +1023,10 @@ static const page_t PAGES[] = {
     {"FX 3", FAM_FX, SC_TRACK, GR_NONE, {P_FX3TYPE, P_FX3MIX, P_FX3RATE, P_FX3CHAR}},
     {"FX SEND", FAM_FX, SC_GLOBAL, GR_NONE, {G_TRK_SEND, G_FXRETURN, G_FXMODE, 0xFF}},
     {"FX SENDS", FAM_FX, SC_TRACK, GR_NONE, {P_FXSEND, P_FXSEND2, P_FXSEND3, 0xFF}},
+#if TESS_INPUT
+    {"INPUT", FAM_FX, SC_TRACK, GR_INPUT, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: the audio input into the track, LEVEL
+                                                                     * FROM (cord.c cord_in_add) */
+#endif
     {"SEND FX 1", FAM_FX, SC_GLOBAL, GR_NONE, {G_MFXTYPE, G_MFXMIX, G_MFXRATE, G_MFXCHAR}},
     {"SEND FX 2", FAM_FX, SC_GLOBAL, GR_NONE, {G_MFX2TYPE, G_MFX2MIX, G_MFX2RATE, G_MFX2CHAR}},
     {"SEND FX 3", FAM_FX, SC_GLOBAL, GR_NONE, {G_MFX3TYPE, G_MFX3MIX, G_MFX3RATE, G_MFX3CHAR}},
@@ -928,9 +1043,17 @@ static const page_t PAGES[] = {
     {"MATRIX", FAM_LFO, SC_GLOBAL, GR_MATRIX, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: the mods track by track (ui_matrix.c) */
     {"LFO", FAM_LFO, SC_TRACK, GR_LFO, {P_LRATE, P_LWAVE, P_LPHASE, P_LFADE}},
     {"LFO 2", FAM_LFO, SC_TRACK, GR_LFO, {P_LSYNC, P_LTRIG, P_LPOL, 0xFF}},
-    {"MOD", FAM_LFO, SC_TRACK, GR_MOD, {P_M1SRC, 0xFF, P_M1DST, P_M1AMT}},   /* KNOB 2: the route (mod_ui_slot); hidden (ui.c), its code
-                                                                      * only in the detailed look */
+    {"MOD", FAM_LFO, SC_TRACK, GR_MOD, {P_M1SRC, 0xFF, P_M1DST, P_M1AMT}},   /* hidden (ui.c): MODS has the routes; kept so the
+                                                                      * pages after it keep their numbers */
     {"ORGANIC", FAM_LFO, SC_TRACK, GR_ORGANIC, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: SLOTH SPEED, OCHD RATE (organic.c) */
+#if TESS_STAGES
+    {"STAGES", FAM_LFO, SC_GLOBAL, GR_STAGES, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: MODS > STAGES' 3..8 values, a stage
+                                                                         * EVERY so long (cord.c stg_at) */
+#endif
+#if TESS_BREATH
+    {"BREATH", FAM_LFO, SC_GLOBAL, GR_BREATH, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: MODS > BREATH's LEN, IN, HOLD, DEPTH
+                                                                         * (cord.c br_src) */
+#endif
 #if TESSERA_MIDI_ONLY
     {"LFO CC", FAM_LFO, SC_TRACK, GR_NONE, {P_LCC, P_LDEPTH, P_LBASE, P_MSMOOTH}},
 #else
@@ -1027,17 +1150,30 @@ static const page_t PAGES[] = {
                                                         * solo, FILL, TAP (ui_input.c tracks_edit) */
     {"PERF", FAM_GLO, SC_GLOBAL, GR_PERF, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: MACRO 1..4, the project's cord sources
                                                                    * (cord.c CS_MACRO1; the Mono look only) */
+#if TESSERA_MIDI_ONLY                                   /* (after PERF: the hands-on pages together, MIXER PERF SCENES) */
+    {"SCENES", FAM_GLO, SC_TMTX, GR_NONE, {TXID_SC_A, TXID_SC_B, TXID_SC_X, TXID_SC_F}},   /* A, B, XFADE, FOLLOW
+                                                                         * (scene.c) */
+#endif
     {"ENTRIES", FAM_GLO, SC_GLOBAL, GR_ENTRIES, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: ENTRIES DWELL STYLE FADE; OCT+
                                                                            * held each track's ROLE (entries.c) */
+#if CORE_TRACKS > 4                                     /* (tessera.h's TESSERA_TRACKS: not yet defined here) */
+    {"MOVES", FAM_GLO, SC_GLOBAL, GR_MOVES, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera, 8 tracks: the bar moves, a letter's
+                                                                       * bars of the phrase out per track (entries.c) */
+#endif
     {"CHAIN", FAM_GLO, SC_GLOBAL, GR_CHAIN, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: the project's FORM PHRASE WANDER; OCT+
                                                                        * held the REPEATs (form_chain.c) */
     {"PIECE", FAM_GLO, SC_GLOBAL, GR_PIECE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: LENGTH SHAPE PEAK / COUNT END; OCT+ /
                                                                        * OCT- held USER's levels (planner.c) */
+#if TESS_MAP
+    {"MAP", FAM_GLO, SC_GLOBAL, GR_MAP, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera MIDI: the piece worked out from its
+                                                                   * settings, KNOB 1 a cursor (ui_map.c) */
+#endif
     {"LANDSCAPE", FAM_GLO, SC_GLOBAL, GR_LAND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: rain on water, played by the
                                                                          * music (ui_land.c; the Mono look only) */
 #if TESS_MIDI_FX && !TESSERA_MIDI_ONLY
-    {"SCENES", FAM_GLO, SC_TMTX, GR_NONE, {TXID_SC_A, TXID_SC_B, TXID_SC_X, 0xFF}},   /* A, B, XFADE: every track's mix
-                                                         * and the MACROs (scene.c), on every track */
+    {"SCENES", FAM_GLO, SC_TMTX, GR_NONE, {TXID_SC_A, TXID_SC_B, TXID_SC_X, TESS_LFORM ? TXID_SC_F : 0xFF}},   /* A, B,
+                                                         * XFADE: every track's mix and the MACROs (scene.c), on every
+                                                         * track; FOLLOW */
 #endif
     {"SYSTEM", FAM_GLO, SC_GLOBAL, GR_NONE, {MELODEE_VOICE_BUDGET ? G_BUDGET : 0xFF, G_INFO, G_A4, G_TUNE}},   /* the voices and the CPU they cost,
                                                                                * the tuning (ui_mono.c mo_pic_system) */
@@ -1045,30 +1181,46 @@ static const page_t PAGES[] = {
                                                                                    * channel, ROUT, the clock
                                                                                    * (ui_mono.c mo_pic_midiin) */
     {"MIDI OUT", FAM_GLO, SC_GLOBAL, GR_MIDICH, {0xFF, 0xFF, 0xFF, 0xFF}},   /* Tessera: KNOB k track k's channel (midi_out.c) */
+#if TESS_OXI && !TESSERA_MIDI_ONLY
+    {"KEY TRNS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_KTRNIN, G_KTRN, G_KRUN, 0xFF}},   /* Cosmati, the Daisy: a keyboard
+                                                         * transposes the tracks (midi_control.c, seq.c), the project's */
+#endif
 #if TESSERA_MIDI_ONLY
     {"THRU", FAM_GLO, SC_GLOBAL, GR_NONE, {G_THRU, G_THRUFROM, G_THRUPASS, G_THRUCH}},   /* MIDI IN out again (midi_control.c) */
+    {"KEY TRNS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_KTRNIN, G_KTRN, G_KRUN, 0xFF}},   /* a keyboard transposes the tracks
+                                                         * (midi_control.c, midi_out.c) */
     {"DEVICES", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the USB host's DEV 1..4: KNOB k port k's
                                                          * device (midi_out.c tm_dev_knob, ui_mono.c mo_pic_devs) */
+    {"CLOCK", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* NOTES OUT, CLOCK OUT, CLOCK TO, CC IN: the
+                                                         * device's (the menu's rows until tm14, ui_menu.c tm_clk_knob) */
+    {"AUDIO CLK", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* RATE, RIGHT, WIDTH, INV: clock pulses
+                                                         * on the headphone jack (midi_out.c ac_knob; the device's, saved: settings_persist.c) */
     {"MONITOR", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the last MIDI in and out (midi_out.c mon,
                                                                        * ui_mono.c mo_pic_mon) */
     {"ECHO", FAM_GLO, SC_TRACK, GR_NONE, {P_MECHO, P_METIME, P_MEFADE, P_MEPIT}},   /* Tessera MIDI: the FX button's */
     {"FEEL", FAM_GLO, SC_TRACK, GR_NONE, {P_MSTRUM, P_MSDIR, P_MVEL, P_MHUMAN}},  /* (ui.c tm_midi_pages) */
     {"VELOCITY", FAM_GLO, SC_TRACK, GR_NONE, {P_MVMIN, P_MVMAX, P_MVCURVE, 0xFF}},
     {"PITCH", FAM_GLO, SC_TRACK, GR_NONE, {P_MDBL, P_MDVEL, P_MRLO, P_MRHI}},
-    {"TIMING", FAM_GLO, SC_TRACK, GR_NONE, {P_MNUDGE, P_MCLKN, P_MSCURVE, 0xFF}},
-    {"CHANNELS", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CH_RR, TXID_CH_RRN, TXID_CH_BASSCH, 0xFF}},   /* (TX_* ids: midi_out.c mo_route) */
+    {"NUDGE", FAM_GLO, SC_TRACK, GR_NONE, {P_MNUDGE, P_MCLKN, P_MSCURVE, 0xFF}},   /* (not TIMING: ARP's has that name) */
+    {"CHANNELS", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CH_RR, TXID_CH_RRN, TXID_CH_BASSCH, TXID_MIDI_CH}},   /* (TX_* ids: midi_out.c mo_route) */
     {"ROUTE", FAM_GLO, SC_TMTX, GR_NONE, {TXID_RT_PORT, TXID_RT_SPLO, TXID_RT_SPHI, TXID_RT_SPCH}},   /* PORT, SPLIT; OCT-
                                                          * held: VEL AT, VEL CH (pid.c page_tx; midi_out.c mo_route) */
-    {"PROGRAM", FAM_GLO, SC_TMTX, GR_NONE, {TXID_RT_PROG, TXID_RT_BANKM, TXID_RT_BANKL, 0xFF}},   /* OCT- held: PROGRAM A,
-                                                         * B, C (midi_out.c mo_prog_tick, form_chain.c fc_pc_tick) */
+    {"PROGRAM", FAM_GLO, SC_TMTX, GR_NONE, {TXID_RT_PROG, TXID_RT_BANKM, TXID_RT_BANKL, TXID_TPL}},   /* OCT- held: PROGRAM A,
+                                                         * B, C (midi_out.c mo_prog_tick, form_chain.c fc_pc_tick);
+                                                         * DEVICE: the track's device template (tpl.c) */
+    {"PC SEQ", FAM_GLO, SC_TMTX, GR_NONE, {TXID_PC_STEPS, TXID_PC_EVERY, 0xFF, 0xFF}},   /* STEPS, EVERY; STEP, PROG: the
+                                                         * step's program (pid.c page_tx PG_PCSTEP; midi_out.c pcs_note) */
     {"MODULAR", FAM_GLO, SC_TMTX, GR_NONE, {TXID_MD_ACC, TXID_MD_SLIDE, TXID_MD_FINE, TXID_MD_GATE}},   /* ACC CC, SLIDE CC,
                                                          * FINE (midi_out.c mo_mdcc, mo_centre) */
     {"CROW", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CR_OUT, TXID_CR_MODE, TXID_CR_SRC, TXID_CR_SLEW}},   /* crow's outputs (the
                                                          * project's; OCT- held: RANGE, TRANSPOSE, REF: pid.c page_tx) */
     {"CROW IN", FAM_GLO, SC_TMTX, GR_NONE, {TXID_CR_IN1, TXID_CR_IN2, 0xFF, 0xFF}},   /* its inputs (crow.c) */
+    {"CROW II", FAM_GLO, SC_TMTX, GR_NONE, {TXID_II, TXID_II, 0xFF, 0xFF}},   /* JF / W/ on its ii bus: the track's TO,
+                                                         * the project's NOTES (crow.c; pid.c page_tx) */
+    {"TUNER", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* OUT, AUTO, TRIM, STRETCH: an output tuned by
+                                                         * crow's input 1 (crow.c tn; ui_input.c tm_tuner_knob) */
     {"LOOPBACK", FAM_GLO, SC_GLOBAL, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the timing measured, MIDI OUT into MIDI IN
                                                                          * (midi_out.c lb_*, ui_mono.c mo_pic_loop) */
-    {"SCENES", FAM_GLO, SC_TMTX, GR_NONE, {TXID_SC_A, TXID_SC_B, TXID_SC_X, 0xFF}},   /* A, B, XFADE (scene.c) */
 #endif
     {"PRESETS", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* browser: KNOB 1 LIST, 2 / PRESETS the sounds */
     {"USER", FAM_SAVE, SC_GLOBAL, GR_USER, {0xFF, 0xFF, 0xFF, 0xFF}},       /* user presets: SLOT LOAD ERASE SAVE */
@@ -1111,8 +1263,13 @@ static const page_t PAGES[] = {
                                                          * OCT- held: LEN, the step's GATE (pid.c page_tx) */
 #endif
     {"PATTERN", FAM_SEQ, SC_TRACK, GR_STEPS, {P_SLEN, P_SDIV, P_SSWING, P_SGATE}},
-    {"TEMPO", FAM_SEQ, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_TRK_RECQ, 0xFF}},   /* the project's: saved with it; QNT: the
-                                                                                  * selected track's (TIMING's, folded in) */
+    /* TEMPO: the project's, saved with it; QNT: the selected track's (TIMING's, folded in); GROOVE: midi_out.c
+     * mo_groove (Tessera MIDI), seq_sub.c oxi_groove_* (Cosmati, the Daisy) */
+#if TESS_OXI
+    {"TEMPO", FAM_SEQ, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_TRK_RECQ, G_GROOVE}},
+#else
+    {"TEMPO", FAM_SEQ, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_TRK_RECQ, 0xFF}},
+#endif
     {"PATTERNS", FAM_SEQ, SC_GLOBAL, GR_PATGRID, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the 4 x 8 grid: KNOB k track k's (ui_stage.c) */
     {"SONG", FAM_SEQ, SC_GLOBAL, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},
     {"MOTION", FAM_SEQ, SC_TRACK, GR_MOTION, {0xFF, 0xFF, 0xFF, 0xFF}},
@@ -1122,7 +1279,6 @@ static const page_t PAGES[] = {
 #endif
 };
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))
-static uint8_t mod_ui_slot;      /* the MOD page: the matrix slot (0..3) KNOB 2..4 edit */
 
 /* FM6's pages: the value in column slot (a copy in fm6_cell) and its descriptor; 0 = none (not an FM6 track) */
 static const param_desc_t *fm6_page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
@@ -1208,8 +1364,10 @@ static const param_desc_t *tmk_desc(const page_t *pg, uint32_t slot, int16_t **v
         *valp = 0;
         return 0;
     }
-    str_cpy(name[k], "CC ", 8);
-    fmt_int(name[k] + 3, (int32_t)what);
+    if (!tmk_tpl_name(name[k], what)) {                 /* (a device template's control: its name) */
+        str_cpy(name[k], "CC ", 8);
+        fmt_int(name[k] + 3, (int32_t)what);
+    }
     d[k] = (param_desc_t){name[k], F_INT, 0, 127, 64, 0, 0};
     tmk_cell[k] = (int16_t)tmk_value(TSEL, k);
     return &d[k];
@@ -1228,6 +1386,16 @@ static uint32_t page_id(const page_t *pg, uint32_t slot)
 /* Tessera MIDI (and Cosmati's EXT track pages): a page's column that is one of Tessera's own settings (TX_*, the
  * selected track's), else 0xFF (pid.c page_tx). page_desc shows a copy of it (tmx_cell), ui_input.c edit_param writes
  * it back */
+#if TESSERA_MIDI_ONLY
+#define PG_NOTX 0x100u                                  /* (page_tx: none of Tessera's own; 0xFF is TX_II_NOTES) */
+#define PG_CRSET 0x101u                                 /* (CROW, OCT- held: SET, an action of crow.c's, no parameter) */
+#define PG_PCSTEP 0x102u                                /* (PC SEQ: the step KNOB 4 sets, tessera.pcs_sel; no parameter) */
+#define PG_PCPROG 0x103u                                /* (.. and its PROG, tessera.pcs[].prog; no parameter of its own) */
+#else
+#define PG_NOTX 0xFFu
+#endif
+#define PG_ARIV 0x104u                                  /* (ARP SEQ, OCT- held, KNOB 3: the arp's INTERVAL, tessera.ar_iv;
+                                                         * no parameter: pid.c ariv_cell_desc) */
 static uint32_t page_tx(const page_t *pg, uint32_t slot);
 #if TESS_DLANES
 /* SEQ > LANE, LANE+: a drum lane's pages (the lane tessera.dl_sel, ui.lane, picks) */
@@ -1250,12 +1418,12 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
 #if TESSERA_MIDI_ONLY
     if (pg->scope == SC_TMHOME || pg->scope == SC_TMKNOBS)
         return tmk_desc(pg, slot, valp);
-    if ((id = page_tx(pg, slot)) != 0xFFu)
+    if ((id = page_tx(pg, slot)) != PG_NOTX)
         return page_tx_desc(id, slot, valp);
     if (pg->scope == SC_TMTX) { *valp = 0; return 0; }   /* (an empty column: none of the track's own) */
     id = page_id(pg, slot);
 #elif TESS_MIDI_FX
-    if ((id = page_tx(pg, slot)) != 0xFFu)
+    if ((id = page_tx(pg, slot)) != PG_NOTX)
         return page_tx_desc(id, slot, valp);
     if (pg->scope == SC_TMTX) { *valp = 0; return 0; }
     id = page_id(pg, slot);
@@ -1283,7 +1451,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         return track_desc(TSEL, P_RECQ);
     }
     if (pg->scope == SC_GLOBAL && id == G_BOOT) {
-        boot_cell = settings_boot;                       /* (a copy: ui_input.c edit_param writes it back) */
+        boot_cell = settings_boot_last ? (int16_t)BOOT_LAST : settings_boot;   /* (a copy: ui_input.c edit_param writes it back) */
         *valp = &boot_cell;
         return global_desc(id);
     }
@@ -1304,8 +1472,6 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = &song.g[id];
         return global_desc(id);
     }
-    if (!MELODEE_LOOK && pg->graph == GR_MOD)         /* SRC DST AMT of the slot shown */
-        id += 3u * mod_ui_slot;
     *valp = &TSEL->p[id];
     return track_desc(TSEL, id);
 }

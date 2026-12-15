@@ -267,6 +267,9 @@ static void fm1_main(void)
      * (c1_pc_limit_err_r) while CPU0 waited for the ready handshake. */
     fm1_guard_enable(FM1_GUARD_PC);
 #endif
+#if TESSERA_MIDI_ONLY && TESS_ATLAS_BANKS
+    gen_atlas_unpack();                       /* (ATLAS's genre banks out of their packed copy, before the audio: gen.c) */
+#endif
     audio_init();
     usb_start();
 #if MELODEE_UART
@@ -310,11 +313,11 @@ static void fm1_main(void)
                 str_cpy(ui.msg2, "USB SCAN: ABOUT", sizeof ui.msg2);
             uh.msg = 0;
         }
-#if TESSERA_MIDI_ONLY && UH_CDC
-        grid_task(fm1_ms);                              /* (a grid's presses and LEDs: grid.c) */
-#endif
 #endif
         usb_retry(fm1_ms);
+#if MELODEE_USB_HOST && TESSERA_MIDI_ONLY
+        uh_boot_ask(fm1_ms);                            /* USB HOST? when no computer took the port (ui_input.c) */
+#endif
 #if MELODEE_USB_AUDIO
         if (ua_off_apply(fm1_ms)) {                     /* the menu switched Melodee Out / In: the host re-reads */
             settings_save();                            /* while off the bus: no USB deadline missed */
@@ -393,6 +396,9 @@ static void fm1_main(void)
 #if MELODEE_OTA
         ed_service();                                   /* web editor SysEx */
         ota_service();                                  /* M-UPGRADE handshake */
+#if TESS_BIG_SCREEN
+        bs_service(fm1_ms);                             /* BIG SCREEN: rows waiting, the name, redraws */
+#endif
         if (usb.ota_req) {                              /* M-UPGRADE upgrade command */
             usb.ota_req = 0;
             panic_req = (1u << NTRK) - 1u;               /* every track (bit per track) */

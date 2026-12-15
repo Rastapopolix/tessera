@@ -44,6 +44,19 @@ std::string dialog_command(int req, const std::string &name)
     for (char ch : (dir.empty() ? name : dir + "/" + name))
         q += ch == '\'' ? std::string("'\\''") : std::string(1, ch);
     q += "'";
+    if (req == Panel::FILE_FOLDER || req == Panel::FILE_RELINK)   // (samples: a folder; name: where to start)
+    {
+        std::string start = "'";
+        for (char ch : name) start += ch == '\'' ? std::string("'\\''") : std::string(1, ch);
+        start += "/'";
+        const char *title = req == Panel::FILE_FOLDER ? "The sample folder" : "Find the missing samples in";
+        if (have("zenity"))
+            return std::string("zenity --file-selection --directory --title='") + title + "'" +
+                   (name.empty() ? "" : " --filename=" + start) + " 2>/dev/null";
+        if (have("kdialog"))
+            return "kdialog --getexistingdirectory " + (name.empty() ? std::string(".") : start) + " 2>/dev/null";
+        return "";
+    }
     if (have("zenity"))
         return req == Panel::FILE_OPEN
                    ? "zenity --file-selection --title='Open a Tessera project' "
@@ -67,24 +80,30 @@ class GuiX11 : public Gui
     GC gc = nullptr;
     XImage *img = nullptr;
     Panel panel;
-    std::vector<uint32_t> px = std::vector<uint32_t>(Panel::W_MAX * Panel::H);
+    std::vector<uint32_t> px = std::vector<uint32_t>(Panel::W_MAX * Panel::H_MAX);
     std::vector<uint32_t> out;   // the window's pixels at SIZE (Panel::scale)
     int pct = 100;               // SIZE in % (75 to 200)
     int pw = Panel::W;           // the panel's width the window has (FM-1 or EXPANDED: panel.width())
+    int ph = Panel::H;           // and its height (TALL: Panel::H_TALL)
     tess_view_t view{};
     std::unique_ptr<tess_tracks_t> tracks{new tess_tracks_t()};   // TRACKS (EXPANDED)
     int at(int v) const { return v * 100 / pct; }   // a window pixel at 1:1
+    int ax(int x, int y) const { int a, b; panel.to_panel(x, y, pct, a, b); return a; }   // (J8: the screens' own)
+    int ay(int x, int y) const { int a, b; panel.to_panel(x, y, pct, a, b); return b; }
 
     GuiX11(const clap_host_t *h, GuiLink *l) : host(h), link(l)
     {
         panel.set_shell(l->shell());
         panel.set_keys(l->keys_on());
         panel.set_hover_help(l->hover_help_on());
+        panel.set_knob_speed(l->knob_speed());
         panel.set_inks(l->inks());
         panel.set_tracks(l->tracks());
         panel.set_version(tess_version());
+        panel.set_tall(l->tall());
         panel.set_expanded(l->expanded());
         pw = panel.width();
+        ph = panel.height();
     }
     GuiLink *link;   // this window's instance
     ~GuiX11() override
@@ -109,7 +128,7 @@ class GuiX11 : public Gui
         if (!(dpy = XOpenDisplay(nullptr)))
             return false;
         int scr = DefaultScreen(dpy);
-        wnd = XCreateSimpleWindow(dpy, (Window)w->x11, 0, 0, pw * pct / 100, Panel::H * pct / 100, 0, 0,
+        wnd = XCreateSimpleWindow(dpy, (Window)w->x11, 0, 0, pw * pct / 100, ph * pct / 100, 0, 0,
                                   BlackPixel(dpy, scr));
         XSelectInput(dpy, wnd, ExposureMask | ButtonPressMask | ButtonReleaseMask | PointerMotionMask | KeyPressMask |
                                    KeyReleaseMask | FocusChangeMask);
@@ -124,7 +143,7 @@ class GuiX11 : public Gui
     // the XImage over out, at the window's size
     void make_image()
     {
-        int w = pw * pct / 100, h = Panel::H * pct / 100, scr = DefaultScreen(dpy);
+        int w = pw * pct / 100, h = ph * pct / 100, scr = DefaultScreen(dpy);
         if (img)
         {
             img->data = nullptr;
@@ -144,15 +163,16 @@ class GuiX11 : public Gui
     // the window at the panel's width (FM-1 or EXPANDED) and SIZE, if it isn't
     void resize()
     {
+        panel.set_tall(link->tall());
         panel.set_expanded(link->expanded());
-        int w = panel.width();
-        if (!dpy || (w == pw && out.size() == (size_t)(w * pct / 100) * (Panel::H * pct / 100)))
+        int w = panel.width(), h = panel.height();
+        if (!dpy || (w == pw && h == ph && out.size() == (size_t)(w * pct / 100) * (h * pct / 100)))
         {
-            pw = w;
+            pw = w, ph = h;
             return;   // (set_parent makes the window at this size)
         }
-        pw = w;
-        XResizeWindow(dpy, wnd, pw * pct / 100, Panel::H * pct / 100);
+        pw = w, ph = h;
+        XResizeWindow(dpy, wnd, pw * pct / 100, ph * pct / 100);
         make_image();
         XFlush(dpy);
     }
@@ -195,7 +215,10 @@ class GuiX11 : public Gui
                 if (!ask->err.empty())
                     panel.note(ask->err);
                 else if (!ask->path.empty())
-                    panel.note(ask->req == Panel::FILE_OPEN ? link->open_file(ask->path) : link->save_file(ask->path));
+                    panel.note(ask->req == Panel::FILE_OPEN   ? link->open_file(ask->path)
+                               : ask->req == Panel::FILE_SAVE || ask->req == Panel::FILE_SAVE_FM1
+                                   ? gui_save(panel, link, ask->req, ask->path)
+                                                              : link->folder_picked(ask->req, ask->path));
                 ask.reset();
             }
             return;
@@ -215,7 +238,9 @@ class GuiX11 : public Gui
             panel.note(link->export_midi());
             return;
         }
-        std::string cmd = dialog_command(req, req == Panel::FILE_SAVE ? link->file_name() : std::string());
+        std::string cmd = dialog_command(req, req == Panel::FILE_SAVE || req == Panel::FILE_SAVE_FM1 ? gui_save_name(link, req)
+                                              : req == Panel::FILE_FOLDER || req == Panel::FILE_RELINK ? link->sample_folder_now()
+                                                                                                       : std::string());
         if (cmd.empty())
         {
             panel.note("NO FILE DIALOG: INSTALL ZENITY OR KDIALOG");
@@ -264,11 +289,11 @@ class GuiX11 : public Gui
                 XSetInputFocus(dpy, wnd, RevertToParent, CurrentTime);   // (the keyboard, once clicked)
                 panel.set_mods(e.xbutton.state & ControlMask, e.xbutton.state & ShiftMask, e.xbutton.state & Mod1Mask);   // (Ctrl: type, Shift: fine)
                 if (e.xbutton.button == Button1)
-                    changed |= panel.down(at(e.xbutton.x), at(e.xbutton.y));
+                    changed |= panel.down(ax(e.xbutton.x, e.xbutton.y), ay(e.xbutton.x, e.xbutton.y));
                 else if (e.xbutton.button == Button3)   // a button or key latched
-                    changed |= panel.latch(at(e.xbutton.x), at(e.xbutton.y));
+                    changed |= panel.latch(ax(e.xbutton.x, e.xbutton.y), ay(e.xbutton.x, e.xbutton.y));
                 else if (e.xbutton.button == Button4 || e.xbutton.button == Button5)
-                    changed |= panel.wheel(at(e.xbutton.x), at(e.xbutton.y), e.xbutton.button == Button4 ? 1 : -1);
+                    changed |= panel.wheel(ax(e.xbutton.x, e.xbutton.y), ay(e.xbutton.x, e.xbutton.y), e.xbutton.button == Button4 ? 1 : -1);
                 else if (e.xbutton.button == 6 || e.xbutton.button == 7)   // the wheel sideways: a page (7 right)
                     changed |= panel.hwheel(e.xbutton.button == 7 ? 1 : -1);
                 else if (e.xbutton.button == 8 || e.xbutton.button == 9)   // back / forward: BACK, OK
@@ -276,13 +301,15 @@ class GuiX11 : public Gui
                 break;
             case ButtonRelease:
                 if (e.xbutton.button == Button1)
-                    changed |= panel.up(at(e.xbutton.x), at(e.xbutton.y));
+                    changed |= panel.up(ax(e.xbutton.x, e.xbutton.y), ay(e.xbutton.x, e.xbutton.y));
+                else if (e.xbutton.button == Button3)   // (NOTES' steps: a right-drag's end)
+                    changed |= panel.right_up(ax(e.xbutton.x, e.xbutton.y), ay(e.xbutton.x, e.xbutton.y));
                 else if (e.xbutton.button == 8 || e.xbutton.button == 9)
                     changed |= panel.side_button(e.xbutton.button == 9, false);
                 break;
             case MotionNotify:
                 panel.set_mods(e.xmotion.state & ControlMask, e.xmotion.state & ShiftMask, e.xmotion.state & Mod1Mask);
-                changed |= panel.move(at(e.xmotion.x), at(e.xmotion.y));
+                changed |= panel.move(ax(e.xmotion.x, e.xmotion.y), ay(e.xmotion.x, e.xmotion.y));
                 break;
             case KeyPress:
             case KeyRelease:
@@ -295,7 +322,8 @@ class GuiX11 : public Gui
                     char c = ctrl && !alt && ks == XK_r   ? (shift ? 'r' : 'R')   // (DICE, MUTATE)
                              : ctrl && !alt && ks == XK_c ? 'C'
                              : ctrl && !alt && ks == XK_m ? 'M'   // (the page map)
-                             : ctrl && !alt && ks == XK_b ? 'B'   // (the sound browser)
+                             : ctrl && !alt && ks == XK_b ? (shift ? 'b' : 'B')   // (the sound browser; SAMPLES)
+                             : ctrl && !alt && ks == XK_k ? 'K'   // (the command palette)
                              : ctrl && !alt && ks == XK_v ? (shift ? 'v' : 'V')
                              : alt && !ctrl && ks == XK_Up   ? '^'
                              : alt && !ctrl && ks == XK_Down ? '_'
@@ -355,8 +383,9 @@ class GuiX11 : public Gui
             resize();
         bool t2 = panel.expanded() && link->tracks_view(*tracks);
         panel.draw(px.data(), view, t2 ? tracks.get() : nullptr);
-        Panel::scale(px.data(), out.data(), pw, pct);
-        XPutImage(dpy, wnd, gc, img, 0, 0, 0, 0, pw * pct / 100, Panel::H * pct / 100);
+        Panel::scale(px.data(), out.data(), pw, ph, pct);
+        panel.crisp_paint(px.data(), out.data(), pw * pct / 100, pct);   // (J8: the screens at whole dots)
+        XPutImage(dpy, wnd, gc, img, 0, 0, 0, 0, pw * pct / 100, ph * pct / 100);
         XFlush(dpy);
     }
 };
@@ -372,3 +401,8 @@ int Gui::screen_width()
     return w;
 }
 std::unique_ptr<Gui> Gui::make(const clap_host_t *host, GuiLink *link) { return std::make_unique<GuiX11>(host, link); }
+
+// the standalone app quitting (gui.h): there is no Linux standalone app yet, so nothing asks
+int Gui::ask_save_on_quit(const std::string &) { return QUIT_DONT; }
+bool Gui::save_dialog(const std::string &, std::string &) { return false; }
+void Gui::tell(const std::string &) {}
