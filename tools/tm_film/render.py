@@ -11,7 +11,15 @@ def Z(): return np.zeros((H,Wd,3),np.uint8)
 def dim(im,g): return im if g>=.999 else cv2.convertScaleAbs(im,alpha=g,beta=0)
 CAPS={
 'rig':[(.3,3.8,"No sound of its own"),(4.0,7.8,"It plays yours: a synth, over MIDI"),(8.0,11.8,"A drum machine, over USB"),(12.0,15.8,"crow, and a voice in your modular"),(16.0,21.6,"Just Friends and W/ on the ii bus"),(22.0,27.6,"One hub, one cable to the FM-1")],
-'dev':[(.4,3.9,"HOME: four tracks at a time"),(4.0,7.9,"Then the other four"),(8.0,13.8,"Or all eight on one screen"),(14.0,19.8,"Chords of up to six notes"),(20.0,25.8,"An echo made of MIDI notes"),(26.0,33.8,"GROW: a melody grown like a plant"),(34.0,39.6,"Each drum: its own note and channel")],
+'dev':[(.4,3.9,"HOME: four tracks at a time"),(4.0,7.9,"Then the other four"),(8.0,13.6,"Or all eight on one screen")],
+'drums':[(.3,3.8,"ATLAS: a map of drum patterns"),(4.2,8.2,"Thirteen genre banks: techno..."),(8.4,12.2,"...house, with its own kick and clap"),(12.4,16.0,"...breaks, DnB, garage, dub"),(16.2,19.6,"...and afro"),(20.0,25.6,"A fourth part fills the near misses"),(26.2,31.2,"Euclid on any drum, over the groove"),(31.6,35.8,"Seven cowbells, spread over sixteen"),(36.4,39.7,"Its own note, channel and length")],
+'grow':[(.3,4.9,"GROW: a melody grown like a plant"),(5.3,10.1,"Another plant, another melody"),(10.6,16.6,"CELLS: a new generation every bar"),(17.1,23.1,"Another rule, another tree")],
+'chords':[(.3,5.2,"Ninths, elevenths, up to six notes"),(5.5,10.6,"Open voicings: DROP2 and DROP3"),(11.0,16.0,"Spread it out, put the root below"),(16.6,21.6,"Write a progression, chord by chord"),(21.9,26.9,"Each chord has a type of its own"),(27.4,32.3,"STEPS: transpose and invert each hit")],
+'midi':[(.3,5.3,"Echoes and strums, made of notes"),(5.5,10.7,"Velocity curves, doubles, note ranges"),(10.9,16.1,"Push a track late, a channel per note"),(16.3,21.5,"Split the keys, step through patches"),(21.7,24.5,"An LFO, sent as a CC"),(24.8,30.9,"And the setup: ports, clocks, crow")],
+'slow':[(.3,4.6,"STAGES: up to eight values in turn"),(4.9,9.9,"Here they set the stabs' filter"),(10.2,14.6,"A step lasts a sixteenth, or 4 bars"),(15.3,20.4,"BREATH: one slow swell over bars"),(20.8,26.6,"It lifts the pad, then lets it go")],
+'entr':[(.3,5.0,"ENTRIES: who plays in A, B and C"),(5.3,9.2,"In, out, or fading in"),(9.5,13.6,"Set a piece up as a grid")],
+'moves':[(.3,4.9,"MOVES draws the small cuts, by bar"),(5.2,8.6,"In a style: dub, techno, house, DnB"),(8.9,13.6,"Or cut a bar yourself")],
+'land':[(.3,5.3,"MAP: the whole piece on the FM-1"),(5.9,11.5,"Scroll ahead to see who plays when"),(12.3,17.4,"LANDSCAPE: a boatman in every section"),(17.7,21.9,"He crosses as the section plays"),(22.4,26.6,"In its last bar his lantern lights"),(26.9,29.6,"Then the next shore")],
 'mod':[(.3,5.5,"crow turns a track into voltages"),(5.7,10.8,"Pitch on output 1, a gate on 2"),(11.4,16.8,"Just Friends plays the chords"),(17.0,22.4,"Six voices, no MIDI module between"),(22.8,28.3,"W/ plays a line over them"),(28.5,33.9,"Velocity sets each note's level"),(34.4,39.8,"Mods move their sound"),(40.0,45.7,"RUN and FM, with no patch cable"),(46.4,50.9,"And voltages come back in"),(51.1,58.8,"Random volts, played in key")],
 'map':[(.2,2.9,"Plug the FM-1 into a computer"),(3.3,9.2,"Click a track in B to take it out"),(9.8,15.7,"Drums, bass and wood sit B out"),(16.2,23.6,"The FM-1 plays what you drew"),(25.6,29.4,"Stabs out of C, the pad fading in"),(29.7,33.4,"Changed your mind? Undo"),(34.6,43.6,"Draw the energy, point by point"),(44.2,47.8,"Apply keeps it"),(48.3,54.6,"Save it, unplug, play it on your gear"),(55.0,61.6,"Eight tracks, 32 mods, one map")]}
 for k,v in CAPS.items():
@@ -60,15 +68,52 @@ TK={}
 def take(n):
     if n not in TK: TK[n]=Take(n)
     return TK[n]
+CARDS=dict(c_dev=("Eight tracks","Twice Tessera Synth's four"),c_drums=("Drums","ATLAS and Euclid"),c_grow=("Living melodies","GROW and CELLS"),
+ c_chords=("Chords","More types, more voicings"),c_midi=("Made for MIDI","Ten pages of effects, thirteen of setup"),c_slow=("Slow movement","STAGES and BREATH"),
+ c_mod=("Out to the modular","crow, Just Friends and W/"),c_form=("The long form","ENTRIES, MOVES, MAP and LANDSCAPE"),c_map=("The Map","The same piece, in your browser"))
+def ring(im,cx,cy,n,k,t,name,g):
+    """a lane's Euclid: n steps round, k of them struck, the one playing lit"""
+    l=np.zeros((440,440,3),np.uint8); now=(int(t/.125+1e-6)-(7 if n==12 else 0))%n; u=t/.125%1
+    cv2.circle(l,(220*16,220*16),150*16,(70,57,14),2,cv2.LINE_AA,4)
+    for i in range(n):
+        a=2*math.pi*i/n-math.pi/2; x,y=220+150*math.cos(a),220+150*math.sin(a); hit=(i+1)*k%n<k; on=i==now
+        r=(15 if hit else 5)+(7*(1-u) if on and hit else 0)
+        cv2.circle(l,(int(x*16),int(y*16)),int((r+5)*16),(0,0,0),-1,cv2.LINE_AA,4)
+        cv2.circle(l,(int(x*16),int(y*16)),int(r*16),(255,255,255) if on and hit else Y if hit else (150,122,30),-1,cv2.LINE_AA,4)
+    i=Image.fromarray(l); q=ImageDraw.Draw(i)
+    for j,(s,sc,c) in enumerate(((name,3,WARM),(f'{k} IN {n}',5,Y))): mono(q,220-text_w(s,sc)//2,180+j*36,s,sc,c)
+    add_at(im,np.asarray(i),cx-220,cy-220,g)
+def rings(im,t):
+    if t>26: ring(im,1620,480,16,0 if t<27.2 else 2 if t<27.6 else 3 if t<28 else 5,t,'OPEN HAT',ss((t-26)/.4))
+    if t>31.6: ring(im,300,480,12 if t>=37 else 16,0 if t<32.2 else 4 if t<32.7 else 7,t,'COWBELL',ss((t-31.6)/.4))
+def wall(t):
+    im=Z(); add(im,LOCK)
+    for k in range(15):
+        g=ss((t-.12-.13*k)/.3)
+        if g>0:
+            x,y=540+(k%5)*260,24+(k//5)*258; f=take('midi').frame(32+k+.8); im[y:y+240,x:x+240]=dim(f,g)
+            cv2.rectangle(im,(x-4,y-4),(x+243,y+243),tuple(int(v*g) for v in (62,50,12)),2)
+    return im
+def lake(tt):
+    im=Z(); f=take('form').frame(tt)[106:218]; s=cv2.resize(f,(240*6,112*6),interpolation=cv2.INTER_NEAREST)
+    im[90:90+112*6,240:1680]=s; cv2.rectangle(im,(235,85),(1684,90+112*6+4),(62,50,12),2); return im
 def frame(sec,t,d):
     if sec=='intro': return intro(t,d)
     if sec=='title': return still('t',title,t,d,.8)
-    if sec=='card1': return still('c1',lambda:card([("Eight tracks",14,False),("Twice Tessera Synth's four",6,True)],0),t,d)
-    if sec=='card2': return still('c2',lambda:card([("Out to the modular",14,False),("crow, Just Friends and W/",6,True)],0),t,d)
-    if sec=='card3': return still('c3',lambda:card([("The Map",14,False),("Compose the piece in your browser",6,True)],0),t,d)
+    if sec in CARDS: return still(sec,lambda:card([(CARDS[sec][0],14,False),(CARDS[sec][1],6,True)],0),t,d)
     if sec=='end': return still('e',endc,t,d,.6,2.5)
     if sec=='rig': im=Z(); rig(im,take('rig'),t,TR)
     if sec=='dev': im=Z(); device(im,take('rig'),28+t)
+    if sec in ('grow','chords','slow'): im=Z(); device(im,take(sec),t)
+    if sec=='drums': im=Z(); device(im,take('drums'),t); rings(im,t)
+    if sec=='midi':
+        if t<24.3: im=Z(); device(im,take('midi'),t); im=dim(im,ss((24.3-t)/.25))
+        else: im=dim(wall(t-24.3),ss((t-24.3)/.25+.02))
+    if sec=='entr': im=Z(); device(im,take('form'),t)
+    if sec=='moves': im=Z(); device(im,take('moves'),16+t)
+    if sec=='land':
+        if t<17.6: im=Z(); device(im,take('form'),14+t); im=dim(im,ss((17.6-t)/.25))
+        else: im=dim(lake(t+14),ss((t-17.6)/.25+.02))
     if sec=='mod': im=Z(); modular(im,take('modular'),t,TM)
     if sec=='map':
         if t<3.0: im=dim(laptop(t,take('map')),ss((3.0-t)/.25))
@@ -79,7 +124,7 @@ def frame(sec,t,d):
 if __name__=='__main__':
     for k,(sec,d) in enumerate(SEC):
         if len(sys.argv)>1 and sec not in sys.argv[1:]: continue
-        o=f'{W_}film/v{k}_{sec}.mp4'; n=round(d*30)
+        o=f'{W_}film/v{k:02d}_{sec}.mp4'; n=round(d*30)
         p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s','1920x1080','-framerate','30','-i','-','-c:v','libx264','-preset','veryfast','-crf','17','-pix_fmt','yuv420p','-color_range','tv','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',o[:-4]+'.tmp.mp4'],stdin=subprocess.PIPE)
         for i in range(n): p.stdin.write(frame(sec,i/30,d).tobytes())
         p.stdin.close(); assert p.wait()==0; os.replace(o[:-4]+'.tmp.mp4',o); print(sec,n,flush=True)
