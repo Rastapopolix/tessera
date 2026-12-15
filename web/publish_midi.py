@@ -36,9 +36,11 @@ def publish(out, dual=None, single=None, version=None, commit=None, built_at=Non
         out = Path(out)
         home_page(out, release)
         make_manual.make(out, only={"midi"})
-        for f in (HERE.parent / "assets" / "brand").glob("midi_*.png"):
-            (out / "media" / "brand").mkdir(parents=True, exist_ok=True)
-            shutil.copy(f, out / "media" / "brand" / f.name)
+        for kind, names in (("brand", "midi_*.png"), ("video", "tessera-midi-*")):   # (the .srt is for YouTube)
+            for f in (HERE.parent / "assets" / kind).glob(names):
+                if f.suffix != ".srt":
+                    (out / "media" / kind).mkdir(parents=True, exist_ok=True)
+                    shutil.copy(f, out / "media" / kind / f.name)
         copy_editor(out / "webapp" / "editor")
 
 
