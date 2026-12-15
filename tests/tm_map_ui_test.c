@@ -70,6 +70,17 @@ static void shot(const char *name)
     }
     fclose(f);
 }
+static int line_at(int32_t x)                           /* the cursor's dots at column x: lit in every gap between the rows */
+{
+    uint32_t r, n = 0;
+    for (r = 1; r < 8u; r++)
+        for (int32_t y = MAP_ROW0 + (int32_t)(r * MAP_DY) - 3; y <= MAP_ROW0 + (int32_t)(r * MAP_DY); y++)
+            if (host_screen[y * 2 * 240 + x * 2] != host_screen[y * 2 * 240 + 119 * 2]) {   /* (119: past the map) */
+                n++;
+                break;
+            }
+    return n == 7u;
+}
 static void setup(void)
 {
     static const uint8_t MODE[8] = {TESS_ENG_TURING, TESS_ENG_EUCLID, TESS_ENG_CHORD, TESS_ENG_MARKOV,
@@ -124,6 +135,10 @@ int main(int argc, char **argv)
     CHECK(sp_knob(0, w, sizeof w) && !strncmp(w, "PHRASE 6, SECTION A, 40 SECONDS", 31), "  said: \"%s\"", w);
     turn(EN_K1, -20);
     CHECK(mp.cur == 0, "  left past the start: the first column");
+    redraw();
+    shot("map_cursor_0");
+    CHECK(!strncmp(foot(), "P1 A 0:00", 9) && line_at(MAP_X - 1) && !line_at(MAP_X + (int32_t)(MAP_W / mp_map.cols / 2u)),
+          "  its line at the map's left edge, where 0:00 is (not in the column's middle)");
     turn(EN_K2, 3);
     CHECK(mp.cur == 0, "  KNOB 2: nothing");
     frames(4200);

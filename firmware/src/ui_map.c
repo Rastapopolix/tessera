@@ -206,13 +206,13 @@ static void mo_pic_map(void)
         mo_hl(x - 1, 26, 3, MO_HOT);
         mo_px(x, 27, MO_HOT);
     }
-    if (map_cur_on() && m->cols) {                      /* the cursor: a dotted line down the rows (cut into a bar) */
-        c = (uint32_t)mp.cur;
-        x = MAP_X + (int32_t)(c * cw + cw / 2u);
+    if (map_cur_on() && m->cols) {                      /* the cursor: a dotted line down the rows where its phrase starts */
+        c = (uint32_t)mp.cur;                           /* (the foot's time), left of it: cut into the bar before */
+        x = MAP_X + (int32_t)(c * cw) - 1;
         for (y = MAP_ROW0 - 1; y < MAP_ROW0 + (int32_t)(nr * MAP_DY); y += 2) {
             uint32_t tr = row[(uint32_t)(y - MAP_ROW0 + 1) / MAP_DY % MAP_ROWS], yy = (uint32_t)(y - MAP_ROW0) % MAP_DY;
-            uint32_t on = y >= MAP_ROW0 && yy >= 1u && yy <= 5u &&
-                          !(tr == 0xFFu ? (m->out[c] & bed) == bed : m->out[c] >> tr & 1u);
+            uint32_t on = c && y >= MAP_ROW0 && yy >= 1u && yy <= 5u &&
+                          !(tr == 0xFFu ? (m->out[c - 1u] & bed) == bed : m->out[c - 1u] >> tr & 1u);
             mo_px(x, y, on ? MO_BG : MO_HOT);
         }
     }
