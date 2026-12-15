@@ -2158,13 +2158,13 @@ async function installerBuilds() {
   });
   vm.runInContext(script, context);
   await new Promise(resolve => setImmediate(resolve));
-  ok(fetched.join() === "melodee-1.0.2.fwsc" && element("status").textContent === "Tessera 1.0.2 (standard)"
+  ok(fetched.join() === "melodee-1.0.2.fwsc" && element("status").textContent === "Tessera 1.0.2 (Tessera Synth, dual core)"
     && !element("go").disabled, "installer: the standard (dual-core) build is the default");
   element("build-dual").checked = false; element("build-single").checked = true;
   await element("build-single").listeners.change();
   const status = element("status").textContent;
   await element("go").listeners.click();
-  ok(status === "Tessera 1.0.2 (single core)" && installed.length === 1 && installed[0][0] === "melodee-1.0.2-1core.fwsc"
+  ok(status === "Tessera 1.0.2 (Tessera Synth, single core)" && installed.length === 1 && installed[0][0] === "melodee-1.0.2-1core.fwsc"
     && installed[0][1] === "FM-1_91002" && !element("build-dual").disabled, "installer: Single core installs the single-core package");
   element("build-single").checked = false; element("build-dual").checked = true;
   await element("build-dual").listeners.change();
@@ -2304,7 +2304,7 @@ async function installerBuildRaces() {
   const single = element("build-single").listeners.change();
   ok(element("go").disabled,"installer: Install is disabled while the selected package loads");
   finish("single");await single;finish("dual");await tick();
-  ok(element("status").textContent === "Tessera 1.0.2 (single core)","installer: a late standard download cannot replace the selected single-core build");
+  ok(element("status").textContent === "Tessera 1.0.2 (Tessera Synth, single core)","installer: a late standard download cannot replace the selected single-core build");
   const flash = element("go").listeners.click();await tick();
   ok(installed === "single" && element("build-dual").disabled && element("build-single").disabled,
     "installer: the selected package is fixed and build selection locked throughout writing");
