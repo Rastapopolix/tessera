@@ -1376,9 +1376,16 @@ static void cord_mix_tick(void)
     }
 }
 #endif
+/* a mod onto CC's share: a one-way source (0..1) at a negative AMOUNT closes the CC from the top, as onto PLAY and a
+ * mod's AMOUNT (KICK at -50 % onto CC 7: 127, down to 64 on the kick; from 0 down there was nothing to send). An OFFSET
+ * of its own (MAKE BED's) is the rest value as it is */
+static int32_t cord_cc_share(const cord_t *c)
+{
+    return cord_share(c) + (c->src && c->amount < 0 && !cord_bip(c) && !cord_offset(c) ? 32768 : 0);
+}
 /* each block with a mod onto CC (cord_tick): its value out on its track's MIDI OUT channel, when it changed and
  * at most every 12 blocks (~9 ms) a mod, so a fast LFO does not flood the cable. 0..127: a source both ways centred
- * on 64 (the whole range at 100 %), one way (and a fixed mod's OFFSET) from 0. Not with MIDI OUT OFF, the track's
+ * on 64 (the whole range at 100 %), one way (and a fixed mod's OFFSET) from 0 up, at a negative AMOUNT from 127 down. Not with MIDI OUT OFF, the track's
  * channel OFF or the track muted */
 static __attribute__((noinline)) void cord_cc_tick(void)
 {
@@ -1398,7 +1405,7 @@ static __attribute__((noinline)) void cord_cc_tick(void)
         t = &trk[c->dst_trk % NTRK];
         ch = midi_out_channel(t);
         if (ch == MIDI_OUT_NONE || t->p[P_MUTE]) continue;
-        s = cord_share(c);
+        s = cord_cc_share(c);
 #if TESSERA_MIDI_ONLY
         k = c->dst_trk % NTRK;
         ty = cord_cct[i];
