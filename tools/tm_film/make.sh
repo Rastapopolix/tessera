@@ -23,7 +23,7 @@ gcc $FW $MIDI '-DMELODEE_VERSION="v1.0"' -o "$TM_FILM/tm_film" tests/tm_film.c -
 gcc $FW $MIDI '-DMELODEE_VERSION="v1.0"' -o "$TM_FILM/intro" "$INTRO_C" -lm
 gcc $FW $COSM '-DMELODEE_VERSION="film"' -o "$TM_FILM/tm_voices" tests/tm_voices.c -lm
 gcc -O3 -ffast-math -w -o "$TM_FILM/tm_modules" tests/tm_modules.c -lm
-for s in rig modular map drums grow chords midi slow form moves; do "$TM_FILM/tm_film" $s "$TM_FILM/film/$s"; done
+for s in rig modular map drums grow chords midi slow form moves short; do "$TM_FILM/tm_film" $s "$TM_FILM/film/$s"; done
 "$TM_FILM/intro" "$TM_FILM/film/intro" "FM-1 FIRMWARE" yellow
 python3 tools/tm_film/mapfilm.py
 python3 tools/tm_film/mk_sound.py
@@ -34,3 +34,4 @@ python3 tools/tm_film/srt.py
     ffmpeg -y -loglevel error -f concat -safe 0 -i list.txt -i audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 256k \
         -ar 48000 -movflags +faststart ../tessera-midi-1.0.mp4)
 echo "$TM_FILM/tessera-midi-1.0.mp4"
+python3 tools/tm_film/short.py     # tessera-midi-1.0-short.mp4

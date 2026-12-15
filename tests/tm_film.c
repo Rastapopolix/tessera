@@ -6,7 +6,7 @@
  *             modular crow's outputs and inputs, Just Friends and W/ over ii, mods onto them
  *             map     the rig's piece under a FORM, composed as it plays (the web editor's Map tab's settings, set at the
  *                     times the film clicks them)
- *             drums grow chords midi slow form moves   the features' own small pieces, their pages turned as the film shows them
+ *             drums grow chords midi slow form moves short   the features' own small pieces, their pages turned as the film shows them
  *     OUTDIR/frames.rgb  240 x 240 RGB24 a frame, 30 a second (44100 / 1470)
  *     OUTDIR/log.csv     secs,on|off,channel,note,velocity   each MIDI note out
  *                        secs,cc,channel,number,value      CC 7 and 74 out
@@ -140,6 +140,12 @@ static void down(void) { btn_down(B_OCTUP); }
 static void up(void) { btn_up(B_OCTUP); }
 static void dn(void) { btn_down(B_OCTDN); }
 static void dnu(void) { btn_up(B_OCTDN); }
+/* short: the rig's piece for the short cut, its pages and the two Euclidean lanes on bar lines */
+static void s_e1(void) { tessera.dl_sel[0] = 4; tx(0, TX_DL_EUCL, 5); ui.force = 1; }
+static void s_e2(void) { tessera.dl_sel[0] = 7; tx(0, TX_DL_EUCL, 7); ui.force = 1; }
+static const step_t2 SHORT[] = {
+    {0, "ALL", 1, 0}, {14.0, "CROW II", 5, 0}, {20.0, "CROW II", 4, 0}, {26.0, "LANE+", 1, s_e1}, {31.0, 0, 0, s_e2},
+    {36.0, "GEN", 4, 0}, {1e9, 0, 0, 0}};
 static void shut(void) { pop_close(); }
 static void row1(void) { pop.sel = 1; ui.force = 1; }
 static void ink(const char *n) { for (uint32_t i = 0; i < NPALETTES; i++) if (str_eq(UI_PALETTES[i].name, n)) { settings.palette = (uint8_t)i; palette_set(i); } ui.force = 1; }
@@ -418,6 +424,7 @@ int main(int argc, char **argv)
     for (uint32_t i = 0; i < NPALETTES; i++) if (str_eq(UI_PALETTES[i].name, argc > 3 ? argv[3] : "YELLOW")) { settings.palette = (uint8_t)i; palette_set(i); }
     usb.config = 1; settings_midi_out = MIDI_OUT_ALL; uh_crow = 1;
     if (!strcmp(argv[1], "rig")) rig(), st = RIG, secs = 100;
+    else if (!strcmp(argv[1], "short")) rig(), st = SHORT, secs = 50;
     else if (!strcmp(argv[1], "modular")) modular(), st = MODULAR, secs = 75;
     else if (!strcmp(argv[1], "drums")) drums(), st = DRUMS, secs = 60;
     else if (!strcmp(argv[1], "grow")) grow(), st = GROW_S, secs = 50;
