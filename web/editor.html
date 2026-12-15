@@ -1132,6 +1132,7 @@ const req = {
     if (![0, 1, 2, 3].includes(op) || rows.length > 16 || rows.some((r) => !Number.isInteger(r.slot) || r.slot < 0 || r.slot > 3 || !Number.isInteger(r.repeat) || r.repeat < 1 || r.repeat > 16)) throw new Error("bad SONG rows");
     return [CMD.SONG, op === 1 ? [op, rows.length, ...rows.flatMap((r) => [r.slot, r.repeat])] : [op]];
   },
+  /* (motion records on tracks 1 to 4 only, core.h MOTION_TRACKS: ask hasMotion() first) */
   motion: (track, op = 0, arg = {}) => {
     if (!Number.isInteger(track) || track < 0 || track > 3 || ![0, 1, 2, 3, 4].includes(op)) throw new Error("Invalid motion request");
     return [CMD.MOTION, [track, ...(op === 0 ? [] : op === 1 ? [op, arg.on ? 1 : 0] : op === 2 ? [op] :
@@ -2436,14 +2437,14 @@ function makeMockDevice(opt = {}) {
   const enumOrig = (d, v) => d.fmt === F.ENUM && d.names ? aliasOf(d.names, v - d.min) + d.min : v;   /* params.c enum_orig */
   /* four tracks (firmware v3), four synth parts (1.0); engine / preset / p / step below are the selected track's */
   const SCALE_DEGREES = [12, 7, 7, 7, 7, 5, 5, 7, 7, 7, 7, 7, 6, 6, 8, 8, 5, 7, 9, 10, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 27, 29, 31, 34, 36, 41, 53, 7, 7, 12, 12, 7, 8, 16, 43, 8, 12, 12, 12, 12, 12, 12, 12, 12, 7, 8, 22, 5, 7, 13, 13, 7, 7, 7, 7, 7, 7, 5, 5, 5, 5, 5, 5, 5]; /* generated scale degree counts */
-  const NTRK = 4;
+  const NTRK = opt.tm ? 8 : 4;                     /* (Tessera MIDI's eight) */
   const newTrack = () => ({ engine: 0, preset: 0, fm6: FM6.INIT_PK.slice(),
     tx: Object.fromEntries(Object.entries(TM_TX).map(([x, d]) => [x, d.def])),
     p: TP.map((d) => d.def).concat(new Array(8).fill(0)),
     motion: {on: true, events: []},
     step: Array.from({ length: NSTEP }, () => ({ chance: 100, n: 0, notes: [0, 0, 0, 0], time: 2, flags: 0, vel: 0, hit: 0, acc: 0 })) });
   const st = {
-    tracks: [0, 1, 2, 3].map(newTrack), sel: 0, rec: 0,
+    tracks: Array.from({ length: NTRK }, newTrack), sel: 0, rec: 0,
     native:{12:Array(64).fill(null)},
     tunes: [null, null, null, null], tuneSel: 0,
     tpls: Array(8).fill(null),                        /* ?mock=tm: the device templates (command 77; the device's, not a project's) */
@@ -2530,6 +2531,7 @@ function makeMockDevice(opt = {}) {
      the power-on bass, track 4 with BEAT, pads left, lead right */
   st.sel = 3; loadDemo(1);
   st.sel = 0; loadDemo(0);
+  if (opt.sel) st.sel = opt.sel;                    /* (the track selected on the FM-1 as the editor connects: &mocksel=0..7) */
   st.tracks[1].p[39] = -24; st.tracks[2].p[39] = 20; st.tracks[2].p[0] = 92;
   const project = () => JSON.parse(JSON.stringify({ tracks: st.tracks, sel: st.sel, g: st.g, songRows: st.songRows, bankSongRows: st.bankSongRows || [],
                                                     tunes: st.tunes, tuneSel: st.tuneSel }));   /* (the tunings are the project's) */
@@ -6651,7 +6653,7 @@ async function connect() {
   sayK("connecting");
   try {
     if (!access) {
-      if (MOCK) { mock = makeMockDevice({ legacy: QS.get("legacy") === "1", tm: QS.get("mock") === "tm", auto: QS.get("mockauto") !== "0" }); access = mock.access; }
+      if (MOCK) { mock = makeMockDevice({ legacy: QS.get("legacy") === "1", tm: QS.get("mock") === "tm", sel: +QS.get("mocksel") & 7, auto: QS.get("mockauto") !== "0" }); access = mock.access; }
       else {
         try { access = await navigator.requestMIDIAccess({ sysex: true }); }
         catch (e) { sayK("denied"); return; }
@@ -7705,9 +7707,11 @@ $("pf-file").addEventListener("change", () => {
   });
 });
 
+/* Tessera MIDI's tracks 5 to 8 record no motion (the firmware's MOTION_TRACKS): nothing to ask for, and no panel */
+const hasMotion = (d) => !!d?.info?.motionMax && (d.sel ?? 0) < 4;
 async function readMotion(d = dev) {
   assertSession(d);
-  if (!d.info.motionMax) { $("motion-panel").hidden = true; return; }
+  if (!hasMotion(d)) { d.motion = null; $("motion-panel").hidden = true; return; }
   const selected = d.sel ?? 0;
   const m = parse[CMD.MOTION](await sessionRequest(d, req.motion(selected)));
   if (m.rc || m.track !== selected) throw new Error("Invalid motion state");
@@ -7715,7 +7719,7 @@ async function readMotion(d = dev) {
 }
 function renderMotion() {
   const d = dev, m = d?.motion;
-  $("motion-panel").hidden = !d?.info?.motionMax;
+  $("motion-panel").hidden = !hasMotion(d);
   if (!m) return;
   $("motion-on").checked = m.on;
   $("motion-count").textContent = `${m.count} / ${m.max}`;
@@ -7743,19 +7747,19 @@ function renderMotion() {
 }
 $("motion-on").addEventListener("change", () => op(async () => {
   const d = dev, track = d?.sel ?? 0;
-  if (!d?.info?.motionMax) return;
+  if (!hasMotion(d)) return;
   const r = parse[CMD.MOTION](await sessionRequest(d, req.motion(track, 1, {on:$("motion-on").checked})));
   if (r.rc) throw new Error("Motion edit refused"); d.motion = r; renderMotion();
 }));
 $("motion-clear").addEventListener("click", () => op(async () => {
   const d = dev;
-  if (!d?.info?.motionMax || !confirm(t("motionConfirm"))) return;
+  if (!hasMotion(d) || !confirm(t("motionConfirm"))) return;
   const r = parse[CMD.MOTION](await sessionRequest(d, req.motion(d.sel ?? 0, 2)));
   if (r.rc) throw new Error("Motion edit refused"); d.motion = r; renderMotion();
 }));
 setInterval(async () => {
   const d = dev;
-  if (!d?.info?.motionMax || busy || document.hidden || tab !== "sequencer" || !d.link.idle) return;
+  if (!hasMotion(d) || busy || document.hidden || tab !== "sequencer" || !d.link.idle) return;
   const release = beginBusy();
   try { await readMotion(d); } catch (e) { report(e); } finally { release(); }
 }, 1500);
@@ -7889,7 +7893,7 @@ $("clearseq").addEventListener("click", async () => {
       if (i % 8 === 0) sayK("applying", `${i}/${dev.info.nstep}`);
       dev.steps[i] = parse[CMD.STEP_SET](await rq(req.stepSet(i, { n: 0, notes: [0, 0, 0, 0], time: 2, flags: 0, vel: 0, hit: 0, acc: 0, ...(dev.info.chance ? {chance:100} : {}) })));
     }
-    if (dev.info.motionMax) { dev.motion = parse[CMD.MOTION](await rq(req.motion(dev.sel ?? 0, 2))); renderMotion(); }
+    if (hasMotion(dev)) { dev.motion = parse[CMD.MOTION](await rq(req.motion(dev.sel ?? 0, 2))); renderMotion(); }
     $("steptables").dataset.len = "";
     renderSteps();
     sayK("ready");
