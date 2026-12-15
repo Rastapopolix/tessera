@@ -230,5 +230,30 @@ class NightlySite(unittest.TestCase):
             self.assertIn('href="../webapp/editor-midi/">EDITOR', midi.read_text(encoding="utf-8"))
             self.assertIn('href="../webapp/editor/">EDITOR', manual.read_text(encoding="utf-8"))
 
+    def test_midi_release(self):
+        """a release of Tessera MIDI (X.Y): its tag and its release notes on the installer, and with --pages the project
+        page names it; Tessera Synth's packages stay"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dual = package(root / "release.fwsc", "FM-1_837", 1)
+            single = package(root / "single.fwsc", "FM-1_837", 2)
+            tm = package(root / "tm.fwsc", "FM-1_810", 3)
+            tm1 = package(root / "tm-1core.fwsc", "FM-1_810", 4)
+            site = root / "site"
+            main(dual, single, "3.7.7", site)
+            before = (site / "firmware/release.json").read_text()
+            notes = root / "notes.md"
+            notes.write_text("**Intro**\n\n### The Map\n* **Draws** [the piece](https://example.com)\n")
+            publish_midi(site, str(tm), str(tm1), "1.0", "abcdef1" * 5 + "abcde", "2026-12-15T19:00:00Z", notes=notes,
+                         pages=True)
+            midi = json.loads((site / "firmware/midi.json").read_text())
+            self.assertEqual((midi["branch"], midi["product"]), ("midi-v1.0", "FM-1_810"))
+            self.assertEqual(midi["notes"], [["The Map", ["Draws the piece"]]])
+            self.assertEqual((site / "firmware/release.json").read_text(), before)
+            home = (site / "index.html").read_text(encoding="utf-8")
+            self.assertNotIn("@MIDI@", home)
+            self.assertIn("FM-1 firmware · 1.", home)
+            self.assertNotIn("BETA</span></a>", (site / "midi/index.html").read_text(encoding="utf-8"))
+
 if __name__ == "__main__":
     unittest.main()

@@ -50,7 +50,9 @@ ROW = {  # (label, link, the page it is, or "dl" for a download, title)
               ("PDF", "../manual/tessera-manual.pdf", "dl", "The whole manual as a PDF, to print or read offline"),
               ("SHEET", REPO + "docs/cheatsheet/tessera-cheatsheet.pdf", "", "The buttons and combinations on one printable page"),
               ("RECIPES", REPO + "RECIPES.md", "", "Patches to try, step by step")],
-    "midi": [("MANUAL", "../midi/", "midi", "What Tessera MIDI adds and leaves out"),
+    "midi": [("START", "../midi/#first-steps", "", "First steps: install, connect your gear, play"),
+             ("MANUAL", "../midi/", "midi", "What Tessera MIDI adds and leaves out"),
+             ("RECIPES", REPO + "RECIPES.md#tessera-midi-crow-just-friends-and-w", "", "Patches for crow, Just Friends and W/, step by step"),
              ("SYNTH MANUAL", "../manual/", "", "Everything else works as the Tessera Synth manual describes")],
     "cosmati": [("START", "../plugin/", "plugin", "Download and install Cosmati"),
                 ("MANUAL", "../cosmati/", "cosmati", "The window, the mouse, the keyboard and the DAW"),
@@ -61,9 +63,9 @@ ROW = {  # (label, link, the page it is, or "dl" for a download, title)
 # FM-1's simulator
 TRY = {False: dict(try_href="../webapp/sim/", try_title="Tessera on an on-screen FM-1, in your browser", try_label="SIMULATOR"),
        True: dict(try_href="../webapp/cosmati/", try_title="Cosmati in your browser, no install", try_label="TRY IT")}
-BETA = {"midi"}   # (a product's tab marked BETA until it is released: take it out of this set then)
+BETA = set()   # (the products whose tab is marked BETA until they are released)
 TAGS = {"synth": "TESSERA SYNTH · FIRMWARE FOR THE FM-1, WITH ITS OWN SOUNDS",
-        "midi": "TESSERA MIDI · FM-1 FIRMWARE FOR YOUR OTHER GEAR · BETA",
+        "midi": "TESSERA MIDI · FM-1 FIRMWARE FOR YOUR OTHER GEAR",
         "cosmati": "COSMATI · TESSERA AS A CLAP, VST3 AND AU PLUGIN AND A STANDALONE APP"}
 
 
@@ -548,10 +550,25 @@ def editor_link(out, page):
     return "../webapp/editor/"
 
 
-def make(out):
+def retab(out, page):
+    """page's published header with this checkout's product tabs (a product's BETA gone): its words stay as published"""
+    f = Path(out) / page / "index.html"
+    if f.exists():
+        s = f.read_text(encoding="utf-8")
+        new, n = re.subn(r'(<nav class="products"[^>]*>).*?(</nav>)', lambda m: m[1] + header_links(page)[0] + m[2], s, count=1, flags=re.S)
+        if n != 1:
+            raise SystemExit(f"{f}: no product tabs")
+        f.write_text(new, encoding="utf-8")
+
+
+def make(out, only=None):
+    """the pages into the site out; only: these (the others' tabs are brought up to date)"""
     out = Path(out)
     face, dark, light = font_and_colours()
     for src, page in PAGES.items():
+        if only and page not in only:
+            retab(out, page)
+            continue
         text = videos((ROOT / src).read_text(encoding="utf-8"), "web")
         body, heads = convert(downloads(text) if page == "plugin" else text, page)
         tabs, row, prodname = header_links(page)
