@@ -962,14 +962,16 @@ and KNOB 2 changes it. The [Tessera MIDI manual](MIDI.md) has every setting.
 
 ### A bass between the kicks (NOKICK)
 
-1. Track 4 on MODE **ATLAS**, track 2 on **CHORD**. The bass goes on **track 5**: it has to have a higher number than the
-   drums, or it hears each kick a step late.
-2. Track 5: MODE **TURING**, then **TWEAK**: KNOB 4 **FOLLOW T4**. Hold **OCT-** and turn KNOB 3, RHYTHM, to **NOKICK**. The
-   bass keeps its own rhythm but never lands on a kick.
-3. **SEL > SCL**: KNOB 3 **QNT CHRD**. Following the drums, the bass takes its notes from their hits; CHRD moves each to the
-   nearest note of track 2's chord, low down, so it walks with the chords.
+1. Track 4 on MODE **ATLAS**, track 2 on **CHORD**, the bass on **track 5**: MODE **TURING**.
+2. Track 5, **TWEAK**: KNOB 4 **FOLLOW T4**. Hold **OCT-** and turn KNOB 3, RHYTHM, to **NOKICK**. The bass keeps its own
+   line but never lands on a kick.
+3. **SEL > SCL**: KNOB 3 **QNT CHRD**, so each note moves to the nearest one of track 2's chord, and KNOB 4 **TRN** down an
+   octave or two.
 4. **AFTER** in place of NOKICK plays only the step after each kick: a rolling techno bass.
 5. Move ATLAS's X and Y: the bass makes way for the new kicks by itself.
+
+On Tessera MIDI 1.1 and earlier the bass has to be on a higher track than the drums, as here, or it hears each kick a step
+late; and it takes its notes from the drum hits, which is why QNT CHRD matters there (leave TRN at 0).
 
 ### A pad that ducks on the kick (MAKE BED, or a bus)
 
@@ -982,17 +984,18 @@ A sidechain pump, for synths with no sidechain input.
    an eighth note later, and its filter (CC 74) opens and closes slowly.
 3. **Amount** sets how deep: at 100 % the volume halves on each kick.
 
-**On any track's notes.** To duck on a snare, or on a chord stab, build it on **LFO > MODS** from three mods. KNOB 2 picks
-the mod, KNOB 1 its source, KNOB 3 its destination, KNOB 4 its amount:
+**On any track's notes.** To duck on a snare, or on a chord stab, make one mod on **LFO > MODS**: source **T2 HITS** (the
+track that ducks it), destination **T3 CC**, its number 7 (OCT- held, KNOB 3), amount **−50 %**. The volume rests at full and
+halves on each of track 2's notes; −100 % drops it to nothing.
+
+On Tessera MIDI 1.1 and earlier that mod sends 0 all the time and the pad stays silent. There, build it from three mods
+(KNOB 2 picks the mod), with a bus to keep the volume up in between:
 
 | Mod | Source | Destination | Amount |
 |---|---|---|---|
 | 1 | `--` | **BUS A** | +100 % |
-| 2 | **T2 HITS** (the track that ducks it) | **BUS A** | −100 % |
-| 3 | **BUS A** | **T3 CC**, then OCT- held, KNOB 3: **7** | +100 % |
-
-The volume rests at full and halves on each of track 2's notes. −50 % on mod 2 ducks half as far. The bus is what keeps it
-up in between: HITS straight onto CC 7 at a negative amount sends 0 all the time, and the pad stays silent.
+| 2 | **T2 HITS** | **BUS A** | −100 % |
+| 3 | **BUS A** | **T3 CC** 7 | +100 % |
 
 ### A plant on two synths (GROW)
 
