@@ -8,7 +8,6 @@
 # the modules (tests/tm_modules.c), and light the cables. The Map tab is the real web editor. Needs gcc, ffmpeg, python3 with numpy, scipy,
 # Pillow, OpenCV and Playwright (CHROME=path: a browser of your own), build/gen (./build.sh), and the splash's drawing
 # code (INTRO_C: tessera-notes docs/video/3.3/intro_render.c).
-# (LANDSCAPE's rain leaving with the old shore needs PR #1395's ui_land.c.)
 set -e
 cd "$(dirname "$0")/../.."
 export TM_FILM="${TM_FILM:-$PWD/build/tm_film}"
