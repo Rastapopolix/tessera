@@ -123,7 +123,7 @@ static void map_knob(uint32_t k, int32_t s, int oct)
         map_pick(song.sel);
     } else if (oct) {
         if (!mp_map.planned || tessera.pl_shape != PL_USER) {
-            ui_message(mp_map.planned ? "SHAPE IS NOT USER" : "PIECE IS FREE");
+            ui_message(mp_map.planned ? "SHAPE NOT USER" : "PIECE IS FREE");
             map_touch(mp.pick ? MF_CELL : MF_LOOK);
             return;
         }
@@ -180,7 +180,7 @@ static void map_play(void)
     }
     if (!tessera_map_play(&mp_map, p)) return;
     transport_req = 4;
-    fmt_int(m + 12, (int32_t)p + 1);
+    fmt_int(p < 999u ? m + 12 : m + 6, (int32_t)p + 1);   /* (the header holds 15: "FROM P1200") */
     ui_message(m);
     mp.t = 0;                                           /* (the foot: what comes next) */
     ui.force = 1;
