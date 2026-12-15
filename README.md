@@ -67,6 +67,9 @@ go back. Projects open in both. It has its own version numbers.
 
 <p align="center"><img src="assets/brand/midi_map.png" alt="The web editor's Map tab: the sections and the energy along the top, and a row for each of the eight tracks with bars where it plays" width="720"></p>
 
+**[Watch it in three and a half minutes](https://rastapopolix.github.io/tessera/#map)**: eight tracks, crow, Just Friends and W/,
+and a piece composed on the Map.
+
 Back up with the web editor before you install it: Tessera MIDI keeps big projects where Tessera Synth's user presets
 were. Read the **[Tessera MIDI manual](MIDI.md)** (also [on the site](https://rastapopolix.github.io/tessera/midi/)) and
 the [recipes for crow, Just Friends and W/](RECIPES.md#tessera-midi-crow-just-friends-and-w). Found a problem? Open an

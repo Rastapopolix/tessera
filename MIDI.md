@@ -43,6 +43,8 @@ voice BUDGET, stems over USB, GENERATE, and SysEx sounds (DX7 voices and banks).
 [Tessera Synth manual](MANUAL.md) carry a *Not in Tessera MIDI* note. USB audio still works (a computer or iPad plays through the FM-1), and so does the
 AUDIO CLICK.
 
+**New here?** [The video](https://rastapopolix.github.io/tessera/#map) shows it in three and a half minutes.
+
 ## First steps
 
 1. **Back up**, then install. Connect the FM-1 directly by USB, open the
