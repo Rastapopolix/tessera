@@ -5,8 +5,8 @@
 > voice limit, MIDI effects, routing, scenes and the modular extras. Choose it in the installer; choose Tessera Synth
 > (the standard build) to go back. It has its own version numbers; the projects open in both.
 
-This manual describes **Tessera MIDI 1.0**, the first stable release
-([what's in it](docs/RELEASE_MIDI_1.0.md)). MENU > ABOUT shows the version on your FM-1.
+This manual describes **Tessera MIDI 1.1** ([what's new](docs/RELEASE_MIDI_1.1.md); the first stable release was
+[1.0](docs/RELEASE_MIDI_1.0.md)). MENU > ABOUT shows the version on your FM-1.
 
 Tessera MIDI is the same firmware with the sound engines and effects taken out and the room used for MIDI. The
 sequencer, the generators, the long form (EVOLVE, FORM, ENTRIES, CHAIN, PIECE, LANDSCAPE), ENERGY, harmony and the
