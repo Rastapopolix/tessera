@@ -170,6 +170,30 @@ static int clock_arp_and_boundaries(void)
     bad+=check("a followed master clock that stops still times out",!song.playing);
     return bad;
 }
+/* #1404: a clock that sends pulses and never a Start (a host whose transport never stops). Its pulses set the tempo
+ * (HOME's) without starting anything; PLAY on the FM-1 then follows them, locked, and the master's Start still claims
+ * the top; pulses that stop time out as ever */
+static int clock_ticks_only(uint32_t source)
+{
+    int bad = 0; clock_setup(source); song.g[G_BPM] = 80;
+    for (uint32_t i = 0; i < 96; i++) clock_packet(source, 0xF8, 10u + i * 25u);   /* (25 ms a pulse: 100 BPM) */
+    bad += check(source == 1 ? "USB pulses alone set the tempo" : "TRS pulses alone set the tempo", song.g[G_BPM] == 100);
+    bad += check("pulses alone start nothing", !song.playing && !midi_sync_active);
+    uint32_t ms = 10u + 96u * 25u;
+    transport_req = 1; fm1_ms = ms; events_block(CTL);
+    bad += check("PLAY follows pulses that came without a Start", song.playing && midi_sync_active == source && trk[0].seq_idx == 0u);
+    for (uint32_t i = 1; i <= 7; i++) clock_packet(source, 0xF8, ms + i * 25u);   /* (the first is the step's start, as after Start) */
+    bad += check("its pulses after PLAY advance exactly one 16th step", trk[0].seq_idx == 1u);
+    ms += 8u * 25u; clock_packet(source, 0xFA, ms); clock_to(source, ms, 7);
+    bad += check("the master's Start still restarts at its phase", song.playing && trk[0].seq_idx == 1u);
+    fm1_ms = ms + 700u; events_block(CTL);
+    bad += check("pulses that stop still time out", !song.playing);
+    clock_setup(source); song.g[G_BPM] = 80;
+    clock_packet(source == 1u ? 2u : 1u, 0xF8, 10);
+    for (uint32_t i = 0; i < 48; i++) clock_packet(source == 1u ? 2u : 1u, 0xF8, 10u + i * 25u);
+    bad += check("the other input's pulses leave the tempo alone", song.g[G_BPM] == 80);
+    return bad;
+}
 /* ARP HOLD latched on an external clock: a Stop or a lost clock must not leave the arp note sounding (the chord waits);
  * Continue plays the latched chord again; a tap while stopped latches and plays at the local tempo, as held keys do; the internal clock's free-running arp is unchanged by STOP */
 static void arp_latch(uint32_t mode)
@@ -532,7 +556,7 @@ static int song_position_test(uint32_t source)
 #ifndef MIDI_CONTROL_NO_MAIN
 int main(void)
 {
-    int bad = controls_test() + sustain_test() + ownership_test() + clock_test(1) + clock_test(2) + song_position_test(1) + song_position_test(2) + clock_arp_and_boundaries() +
+    int bad = controls_test() + sustain_test() + ownership_test() + clock_test(1) + clock_test(2) + clock_ticks_only(1) + clock_ticks_only(2) + song_position_test(1) + song_position_test(2) + clock_arp_and_boundaries() +
               arp_ext_stop_test() + arp_idle_live_test() + usb_burst_test() + routing_range_test() + drum_channel_test() + cc_test();
     printf("%s\n", bad ? "MIDI CONTROL/CLOCK TEST FAILED" : "MIDI control/clock integration tests passed"); return bad != 0;
 }
