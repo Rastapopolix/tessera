@@ -6,8 +6,10 @@
  *             modular crow's outputs and inputs, Just Friends and W/ over ii, mods onto them
  *             map     the rig's piece under a FORM, composed as it plays (the web editor's Map tab's settings, set at the
  *                     times the film clicks them)
+ *             drums grow chords midi slow form moves   the features' own small pieces, their pages turned as the film shows them
  *     OUTDIR/frames.rgb  240 x 240 RGB24 a frame, 30 a second (44100 / 1470)
  *     OUTDIR/log.csv     secs,on|off,channel,note,velocity   each MIDI note out
+ *                        secs,cc,channel,number,value      CC 7 and 74 out
  *                        secs,crow,"line"                    each line to crow
  *                        secs,map,n,now,letters,outs(hex),energies   the piece map, when it changes
  *                        secs,mod,n,value                    MODS n's share, 30 a second (-100..100 %)
@@ -132,6 +134,196 @@ static const step_t2 MODULAR[] = {
     {34.0, "MODS", 1, mods_on}, {34.1, 0, 0, pick1}, {40.0, 0, 0, pick2}, {46.0, "CROW IN", 5, 0}, {46.5, 0, 0, in_on},
     {57.0, "ALL", 1, 0}, {1e9, 0, 0, 0}};
 
+/* ---- the features' own takes: a piece each, its pages on the film's screen */
+static void knob(uint32_t role, int32_t n) { host_enc[panel.enc[role]] += n * panel.dir[role]; }
+static void down(void) { btn_down(B_OCTUP); }
+static void up(void) { btn_up(B_OCTUP); }
+static void dn(void) { btn_down(B_OCTDN); }
+static void dnu(void) { btn_up(B_OCTDN); }
+static void shut(void) { pop_close(); }
+static void row1(void) { pop.sel = 1; ui.force = 1; }
+static void ink(const char *n) { for (uint32_t i = 0; i < NPALETTES; i++) if (str_eq(UI_PALETTES[i].name, n)) { settings.palette = (uint8_t)i; palette_set(i); } ui.force = 1; }
+
+/* drums: ATLAS's banks, its fourth part, Euclidean lanes over it. D minor, 120 BPM */
+static void drums(void)
+{
+    static const uint8_t PROG[2] = {0, 3};
+    song.g[G_BPM] = 120;
+    key(2, F_MIN);
+    gen(0, TESS_ENG_GRIDS, 0);
+    tx(0, TX_GRD_BANK, GEN_AB_DUB); tx(0, TX_GRD_DENS, 55); tx(0, TX_GRD_HAT, 85); tx(0, TX_GRD_X, 90); tx(0, TX_GRD_Y, 110);
+    pp(0, P_SDIV, DIV_16);
+    chord(1, PROG, 2, 3, GEN_CH_HOLD, CH_DIA7, 0); types(1, CH_MIN9, CH_MIN9, 0, 0);
+    gen(2, TESS_ENG_EUCLID, 3);
+    tx(2, TX_EUC_STEPS, 16); tx(2, TX_EUC_PULSES, 3); tx(2, TX_EUC_ROT, 2); pp(2, P_SDIV, DIV_16); tx(2, TX_TW_FOLLOW, 2); pp(2, P_VOICE, V_MONO);
+    tx(1, TX_CH_BASS, 1);
+    name(0, "DRUM"); name(1, "PAD"); name(2, "BASS");
+}
+static void d_techno(void) { tx(0, TX_GRD_BANK, GEN_AB_TECHNO); ui.force = 1; }
+static void d_house(void) { tx(0, TX_GRD_BANK, GEN_AB_HOUSE); ui.force = 1; }
+static void d_breaks(void) { tx(0, TX_GRD_BANK, GEN_AB_BREAKS); ui.force = 1; }
+static void d_afro(void) { tx(0, TX_GRD_BANK, GEN_AB_AFRO); ui.force = 1; }
+static void d_four(void) { tx(0, TX_GRD_PART4, 0); pop.sel = 0; ui.force = 1; }
+static void d_f35(void) { tx(0, TX_GRD_TOMS, 50); ui.force = 1; }
+static void d_f70(void) { tx(0, TX_GRD_TOMS, 100); ui.force = 1; }
+static void d_lane(void) { tx(0, TX_GRD_TOMS, 0); tessera.dl_sel[0] = 4; ui.force = 1; }
+static void d_e1(void) { tx(0, TX_DL_EUCL, 2); ui.force = 1; }
+static void d_e2(void) { tx(0, TX_DL_EUCL, 3); ui.force = 1; }
+static void d_e3(void) { tx(0, TX_DL_EUCL, 5); ui.force = 1; }
+static void d_f0(void) { tessera.dl_sel[0] = 7; ui.force = 1; }
+static void d_f1(void) { tx(0, TX_DL_EUCL, 4); ui.force = 1; }
+static void d_f2(void) { tx(0, TX_DL_EUCL, 7); ui.force = 1; }
+static void d_n(void) { tx(0, TX_DL_NOTE, 56); tx(0, TX_DL_CH, 11); tx(0, TX_DL_LEN, 12); ui.force = 1; }
+static const step_t2 DRUMS[] = {
+    {0, "GEN", 1, 0},
+    {3.8, 0, 0, down}, {4.7, 0, 0, up}, {4.75, 0, 0, row1}, {5.0, 0, 0, d_techno}, {6.2, 0, 0, shut},
+    {7.8, 0, 0, down}, {8.7, 0, 0, up}, {8.75, 0, 0, row1}, {9.0, 0, 0, d_house}, {10.2, 0, 0, shut},
+    {11.8, 0, 0, down}, {12.7, 0, 0, up}, {12.75, 0, 0, row1}, {13.0, 0, 0, d_breaks}, {14.2, 0, 0, shut},
+    {15.8, 0, 0, down}, {16.7, 0, 0, up}, {16.75, 0, 0, row1}, {17.0, 0, 0, d_afro}, {18.2, 0, 0, shut},
+    {20.0, 0, 0, down}, {20.9, 0, 0, up}, {21.2, 0, 0, d_four}, {21.5, 0, 0, d_f35}, {22.0, 0, 0, d_f70}, {23.4, 0, 0, shut}, {23.6, 0, 0, dn}, {25.9, 0, 0, dnu},
+    {26.0, "LANE+", 1, d_lane}, {27.2, 0, 0, d_e1}, {27.6, 0, 0, d_e2}, {28.0, 0, 0, d_e3},
+    {31.6, 0, 0, d_f0}, {32.2, 0, 0, d_f1}, {32.7, 0, 0, d_f2}, {36.0, "LANE", 1, 0}, {37.0, 0, 0, d_n}, {1e9, 0, 0, 0}};
+
+/* grow: GROW, then CELLS, over a pad. E minor, 92 BPM */
+static void grow(void)
+{
+    static const uint8_t PROG[4] = {0, 5, 3, 4};
+    song.g[G_BPM] = 92;
+    key(4, F_MIN);
+    gen(0, TESS_ENG_GROW, 0);
+    tessera.grow[0].plant = 1; tessera.grow[0].gens = 3; tessera.grow[0].ang = 2;
+    pp(0, P_SDIV, DIV_8); pp(0, P_QUANT, F_CHORD_Q);
+    gen(1, TESS_ENG_CELLS, 21);
+    pp(1, P_SDIV, DIV_16); pp(1, P_QUANT, F_CHORD_Q); tx(1, TX_SOUND, 1);
+    chord(2, PROG, 4, 2, GEN_CH_HOLD, CH_DIA7, 0); types(2, CH_MIN9, CH_MAJ7, CH_MIN7, CH_MIN7);
+    name(0, "GROW"); name(1, "CELL"); name(2, "PAD");
+}
+static void g_fern(void) { tessera.grow[0].plant = 2; ui.force = 1; }
+static void g_30(void) { tessera.cells[1].rule = 30; ui.force = 1; }
+static const step_t2 GROW_S[] = {{0, "GEN", 1, 0}, {5.22, 0, 0, g_fern}, {10.43, "GEN", 2, 0}, {17.0, 0, 0, g_30}, {1e9, 0, 0, 0}};
+
+/* chords: the new types and voicings, a progression written, types a step. F minor, 88 BPM */
+static void chords(void)
+{
+    static const uint8_t PROG[2] = {0, 3};
+    song.g[G_BPM] = 88;
+    key(5, F_MIN);
+    chord(0, PROG, 2, 1, GEN_CH_BEAT, CH_MIN7, 0);
+    pp(0, P_VOICE, V_POLY);
+    gen(1, TESS_ENG_EUCLID, 2);
+    tx(1, TX_EUC_STEPS, 8); tx(1, TX_EUC_PULSES, 3); pp(1, P_SDIV, DIV_8); tx(1, TX_TW_FOLLOW, 1); pp(1, P_VOICE, V_MONO); tx(1, TX_MIDI_TR, -12);
+    gen(2, TESS_ENG_GRIDS, 0);
+    tx(2, TX_GRD_BANK, GEN_AB_DOWNTEMPO); tx(2, TX_GRD_DENS, 42); tx(2, TX_GRD_HAT, 90); pp(2, P_SDIV, DIV_16);
+    name(0, "KEYS"); name(1, "BASS"); name(2, "DRUM");
+}
+static void c_m9(void) { pp(0, P_CHRD, CH_MIN9); ui.force = 1; }
+static void c_d2(void) { pp(0, P_VOIC, 5); ui.force = 1; }
+static void c_d3(void) { pp(0, P_VOIC, 6); ui.force = 1; }
+static void c_sp(void) { pp(0, P_VOIC, 0); tx(0, TX_CH_SPREAD, 1); ui.force = 1; }
+static void c_ba(void) { tx(0, TX_CH_BASS, 1); ui.force = 1; }
+static void c_w1(void)                                  /* Fm9, Db6/9, Bbm9, Eb13: all in F minor */
+{
+    static const uint8_t P[4] = {0, 5, 3, 6};
+    tx(0, TX_CH_SPREAD, 0);
+    for (uint32_t i = 0; i < 4u; i++) tessera.chord[0].user[i] = P[i];
+    tessera.chord[0].ulen = 4; types(0, CH_MIN9, CH_69, CH_MIN9, CH_13); ui.force = 1;
+}
+static void c_st(void)                                  /* STEPS: each strike's transpose and inversion */
+{
+    static const int8_t D[4] = {0, 12, 0, -12};
+    static const uint8_t I[4] = {0, 1, 2, 1};
+    tessera.ch_by[0] = TESS_CB_STEPS;
+    for (uint32_t i = 0; i < 4u; i++) tessera.ch_stp[0][i] = D[i], tessera.ch_sq[0][i] = (uint8_t)(I[i] << TESS_SQ_INV);
+    ui.force = 1;
+}
+static const step_t2 CHORDS_S[] = {
+    {0, "CHORD", 1, 0}, {2.73, 0, 0, c_m9}, {5.45, 0, 0, c_d2}, {8.18, 0, 0, c_d3}, {10.91, 0, 0, c_sp}, {13.64, 0, 0, c_ba},
+    {16.36, "CHORDS", 1, c_w1}, {27.27, "STEPS", 1, c_st}, {1e9, 0, 0, 0}};
+
+/* slow: STAGES and BREATH, mods that take bars. C minor, 80 BPM */
+static void slow(void)
+{
+    static const uint8_t PROG[2] = {0, 5};
+    static const uint8_t V[5] = {20, 100, 55, 127, 75};
+    song.g[G_BPM] = 80;
+    key(0, F_MIN);
+    chord(0, PROG, 2, 3, GEN_CH_STEP, CH_MIN9, 0); types(0, CH_MIN9, CH_MAJ7, 0, 0); pp(0, P_SDIV, DIV_8);
+    chord(1, PROG, 2, 3, GEN_CH_HOLD, CH_DIA7, -1); types(1, CH_MIN9, CH_MAJ7, 0, 0); tx(1, TX_CH_SPREAD, 1);
+    gen(2, TESS_ENG_GRIDS, 0);
+    tx(2, TX_GRD_BANK, GEN_AB_DUB); tx(2, TX_GRD_DENS, 40); tx(2, TX_GRD_HAT, 60); pp(2, P_SDIV, DIV_16);
+    tessera.stg_n = 5; tessera.stg_every = 2;
+    for (uint32_t i = 0; i < 5u; i++) tessera.stg_val[i] = V[i];
+    tessera.bre_len = 1; tessera.bre_in = 40; tessera.bre_hold = 0;
+    cord(0, CS_STAGES, 0, CD_CC, 0, 100, 0); cord(1, CS_BREATH, 0, CD_CC, 1, 100, 0);   /* CC 74 of the stabs, CC 7 of the pad */
+    cord_ccn[0] = 74; cord_ccn[1] = 7;
+    name(0, "STAB"); name(1, "PAD"); name(2, "DRUM");
+}
+static const step_t2 SLOW_S[] = {{0, "STAGES", 1, 0}, {15.0, "BREATH", 2, 0}, {1e9, 0, 0, 0}};
+
+/* midi: the MIDI effects, the routing and the setup. A minor, 112 BPM */
+static void midi(void)
+{
+    static const uint8_t PROG[4] = {0, 5, 2, 4};
+    song.g[G_BPM] = 112;
+    key(9, F_MIN);
+    gen(0, TESS_ENG_GRIDS, 0);
+    tx(0, TX_GRD_BANK, GEN_AB_ELECTRO); tx(0, TX_GRD_DENS, 55); tx(0, TX_GRD_HAT, 85); pp(0, P_SDIV, DIV_16);
+    chord(1, PROG, 4, 2, GEN_CH_HOLD, CH_DIA7, 0); pp(1, P_VOICE, V_POLY);
+    gen(2, TESS_ENG_AWAKE, 5);
+    pp(2, P_SDIV, DIV_16); pp(2, P_QUANT, F_CHORD_Q); tx(2, TX_TW_DROP, 68);
+    gen(3, TESS_ENG_EUCLID, 1);
+    tx(3, TX_EUC_STEPS, 16); tx(3, TX_EUC_PULSES, 7); pp(3, P_SDIV, DIV_16); tx(3, TX_TW_FOLLOW, 2); pp(3, P_VOICE, V_MONO); tx(3, TX_MIDI_TR, -12);
+    pp(2, P_MECHO, 4); pp(2, P_METIME, 4); pp(2, P_MEFADE, 30);
+    pp(1, P_MSTRUM, 45); pp(1, P_MHUMAN, 25);
+    pp(2, P_MVMIN, 45); pp(2, P_MVMAX, 110); pp(2, P_MDBL, 12); pp(2, P_MDVEL, 60); pp(2, P_MRLO, 48); pp(2, P_MRHI, 84);
+    pp(1, P_MNUDGE, 8); tx(1, TX_CH_RR, 1); tx(1, TX_CH_RRN, 4);
+    tx(2, TX_PC_STEPS, 3); tx(2, TX_PC_EVERY, 7);
+    for (uint32_t i = 0; i < 4u; i++) tessera.pcs[2].prog[i] = (uint8_t[]){5, 18, 33, 47}[i];
+    pp(2, P_LCC, 74); pp(2, P_LDEPTH, 40); pp(2, P_LBASE, 70);
+    tx(1, TX_RT_SPLO, 36); tx(1, TX_RT_SPHI, 55); tx(1, TX_RT_SPCH, 9);
+    name(0, "DRUM"); name(1, "KEYS"); name(2, "LEAD"); name(3, "BASS");
+}
+#define MP(k) ((k) * 2.7)
+static const step_t2 MIDI_S[] = {
+    {MP(0), "ECHO", 3, 0}, {MP(1), "FEEL", 2, 0}, {MP(2), "VELOCITY", 3, 0}, {MP(3), "PITCH", 3, 0}, {MP(4), "NUDGE", 2, 0},
+    {MP(5), "CHANNELS", 2, 0}, {MP(6), "ROUTE", 2, 0}, {MP(7), "PC SEQ", 3, 0}, {MP(8), "LFO CC", 3, 0},
+#define W(k) (32.0 + (k))                                     /* (a second each: the film's wall of pages) */
+    {W(0), "DEVICES", 1, 0}, {W(1), "MIDI OUT", 1, 0}, {W(2), "MIDI IN", 1, 0}, {W(3), "CLOCK", 1, 0}, {W(4), "AUDIO CLK", 1, 0},
+    {W(5), "THRU", 1, 0}, {W(6), "KEY TRNS", 1, 0}, {W(7), "MONITOR", 1, 0}, {W(8), "LOOPBACK", 1, 0}, {W(9), "CROW", 1, 0},
+    {W(10), "CROW IN", 1, 0}, {W(11), "CROW II", 1, 0}, {W(12), "TUNER", 1, 0}, {W(13), "PROGRAM", 3, 0}, {W(14), "MODULAR", 3, 0}, {1e9, 0, 0, 0}};
+
+/* form: the rig's piece: ENTRIES' grid, MOVES, MAP and LANDSCAPE's boat */
+static void mapped(void);
+static void form(void)
+{
+    mapped();
+    tx(0, TX_FC_REP1, 1);
+    for (uint32_t k = 0; k < 8u; k++) for (uint32_t l = 0; l < 3u; l++) tx(k, TX_ET_CELLA + l, 0);
+    tx(0, TX_MV_AMOUNT, 60); tx(0, TX_MV_STYLE, 0);
+}
+static void f_g(uint32_t tr, uint32_t l, int32_t v) { track_select(tr); tx(tr, TX_ET_CELLA + l, v); ui.force = 1; }
+static void f_1(void) { f_g(0, 0, 1); }
+static void f_2(void) { f_g(0, 1, 2); }
+static void f_3(void) { f_g(0, 2, 1); }
+static void f_4(void) { f_g(1, 0, 1); }
+static void f_5(void) { f_g(1, 1, 2); }
+static void f_6(void) { f_g(1, 2, 1); }
+static void f_7(void) { f_g(2, 2, 2); }
+static void f_8(void) { f_g(4, 2, 3); }
+/* moves: the same piece in 8-bar phrases, the take filmed from B */
+static void moves(void) { mapped(); tx(0, TX_FC_PHRASE, 1); tx(0, TX_FC_REP1, 1); tx(0, TX_MV_AMOUNT, 90); tx(0, TX_MV_STYLE, 0);
+    for (uint32_t k = 0; k < 8u; k++) for (uint32_t l = 0; l < 3u; l++) tx(k, TX_ET_CELLA + l, 1); }
+static void f_b(void) { mv_let = 1; ui.force = 1; }
+static void f_draw(void) { entries_moves_draw(); ui.force = 1; }
+static void f_cur(void) { knob(EN_K1, 1); }
+static void f_mos(void) { ink("MOSAIC"); }
+static void f_tap(void) { entries_bar_toggle(1, 3, 2); entries_bar_toggle(1, 3, 3); ui.force = 1; }   /* (by hand: T4 out in bars 3 and 4) */
+static const step_t2 MOVES_S[] = {{0, "MOVES", 1, f_b}, {17.5, 0, 0, f_draw}, {24.0, 0, 0, f_tap}, {1e9, 0, 0, 0}};
+static const step_t2 FORM_S[] = {
+    {0, "ENTRIES", 1, 0}, {1.5, 0, 0, f_1}, {2.2, 0, 0, f_2}, {2.9, 0, 0, f_3}, {4.0, 0, 0, f_4}, {4.7, 0, 0, f_5}, {5.4, 0, 0, f_6}, {6.6, 0, 0, f_7},
+    {7.6, 0, 0, f_8}, {14.0, "MAP", 1, 0}, {20.0, 0, 0, f_cur}, {20.6, 0, 0, f_cur},
+    {21.2, 0, 0, f_cur}, {21.8, 0, 0, f_cur}, {22.4, 0, 0, f_cur}, {23.0, 0, 0, f_cur}, {26.0, "LANDSCAPE", 1, f_mos}, {1e9, 0, 0, 0}};
+
 /* the Map's edits, at the times the film's pointer makes them */
 #define CELL(nm, tr, x, v) static void nm(void) { tx(tr, x, v); }
 CELL(b1o, 0, TX_ET_CELLB, 2) CELL(b2o, 1, TX_ET_CELLB, 2)
@@ -173,6 +365,7 @@ static void midi_log(void)
 {
     for (; mo_r != mo_w; mo_r++) {
         uint32_t e = midi_out_q[mo_r % MQ], st = e >> 8 & 0xFFu, n = e >> 16 & 0x7Fu, v = e >> 24;
+        if ((st & 0xF0u) == 0xB0u && (n == 7u || n == 74u)) fprintf(fl, "%.5f,cc,%u,%u,%u\n", now_s, (st & 15u) + 1u, n, v);
         if ((st & 0xE0u) == 0x80u) fprintf(fl, "%.5f,%s,%u,%u,%u\n", now_s, (st & 0xF0u) == 0x90u && v ? "on" : "off", (st & 15u) + 1u, n, v);
     }
 }
@@ -216,7 +409,7 @@ int main(int argc, char **argv)
     double gate_next = 48.0, gate_at = 0;
     uint32_t rnd = 12345, gate = 0;
     FILE *v;
-    if (argc < 3) { fprintf(stderr, "tm_film rig|modular|map OUTDIR\n"); return 2; }
+    if (argc < 3) { fprintf(stderr, "tm_film SCENE OUTDIR\n"); return 2; }
     mkdir(argv[2], 0755);
     snprintf(path, sizeof path, "%s/log.csv", argv[2]); fl = fopen(path, "w");
     snprintf(path, sizeof path, "%s/frames.rgb", argv[2]); v = fopen(path, "wb");
@@ -226,6 +419,13 @@ int main(int argc, char **argv)
     usb.config = 1; settings_midi_out = MIDI_OUT_ALL; uh_crow = 1;
     if (!strcmp(argv[1], "rig")) rig(), st = RIG, secs = 100;
     else if (!strcmp(argv[1], "modular")) modular(), st = MODULAR, secs = 75;
+    else if (!strcmp(argv[1], "drums")) drums(), st = DRUMS, secs = 60;
+    else if (!strcmp(argv[1], "grow")) grow(), st = GROW_S, secs = 50;
+    else if (!strcmp(argv[1], "chords")) chords(), st = CHORDS_S, secs = 50;
+    else if (!strcmp(argv[1], "slow")) slow(), st = SLOW_S, secs = 50;
+    else if (!strcmp(argv[1], "midi")) midi(), st = MIDI_S, secs = 60;
+    else if (!strcmp(argv[1], "moves")) moves(), st = MOVES_S, secs = 40;
+    else if (!strcmp(argv[1], "form")) form(), st = FORM_S, secs = 80;
     else mapped(), st = MAP_S, secs = 84;
     for (uint32_t i = 0; i < 8u; i++) frame();
     for (uint32_t b = 0; b < 64u; b++) { mix_block(o, CTL); mo_r = mo_w; crow_log(); }

@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Theo Dainis (melodee-tess)
 # Tessera MIDI 1.0's video (assets/video/tessera-midi-1.0.mp4), made again from the code:
 #   tools/tm_film/make.sh        writes build/tm_film/tessera-midi-1.0.mp4 (about 8 minutes on two cores)
-# Tessera MIDI's firmware, built for this computer, plays the two pieces (tests/tm_film.c): its screens are the film's, the
+# Tessera MIDI's firmware, built for this computer, plays the pieces (tests/tm_film.c): its screens are the film's, the
 # MIDI and the crow lines it sends are played by Tessera Synth's engines (tests/tm_voices.c) and by approximations of
 # the modules (tests/tm_modules.c), and light the cables. The Map tab is the real web editor. Needs gcc, ffmpeg, python3 with numpy, scipy,
 # Pillow, OpenCV and Playwright (CHROME=path: a browser of your own), build/gen (./build.sh), and the splash's drawing
@@ -22,12 +22,13 @@ gcc $FW $MIDI '-DMELODEE_VERSION="v1.0"' -o "$TM_FILM/tm_film" tests/tm_film.c -
 gcc $FW $MIDI '-DMELODEE_VERSION="v1.0"' -o "$TM_FILM/intro" "$INTRO_C" -lm
 gcc $FW $COSM '-DMELODEE_VERSION="film"' -o "$TM_FILM/tm_voices" tests/tm_voices.c -lm
 gcc -O3 -ffast-math -w -o "$TM_FILM/tm_modules" tests/tm_modules.c -lm
-for s in rig modular map; do "$TM_FILM/tm_film" $s "$TM_FILM/film/$s"; done
+for s in rig modular map drums grow chords midi slow form moves; do "$TM_FILM/tm_film" $s "$TM_FILM/film/$s"; done
 "$TM_FILM/intro" "$TM_FILM/film/intro" "FM-1 FIRMWARE" yellow
 python3 tools/tm_film/mapfilm.py
 python3 tools/tm_film/mk_sound.py
 python3 tools/tm_film/render.py "$@"
 [ $# = 0 ] || exit 0
+python3 tools/tm_film/srt.py
 (cd "$TM_FILM/film" && ls v*.mp4 | grep -v tmp | sed "s/.*/file '&'/" > list.txt &&
     ffmpeg -y -loglevel error -f concat -safe 0 -i list.txt -i audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 256k \
         -ar 48000 -movflags +faststart ../tessera-midi-1.0.mp4)
