@@ -356,6 +356,7 @@ const TEXT = {
     localWhy: "テスト用の Tessera ビルドです。パソコンに保存した .fwsc（build/ や テストページのもの）を選んでください。tools/fm1pkg_make.py で作ったパッケージだけを受け付けます。ファイルはこのブラウザ内で確認し、サーバーへ送りません。テストビルドは未リリースで、正しく動かないことがあります。Tessera Synth を選んでインストールするとリリース版に戻せます。",
     localValid: "テストビルドを確認しました: ", localError: "このファイルは使えません: ",
     localConfirm: "このテストビルドをインストールしますか？ リリース版ではなく、正しく動かないことがあります。\n",
+    localOther: "これは Tessera ではなく、Tessera のプラットフォームで動く別のファームウェアです。戻すには、このページで Tessera Synth か Tessera MIDI を選んでもう一度インストールしてください。\n",
     stockTitle: "公式ファームウェアに戻す", stockFile: "公式 FM-1.fwsc（V15 または V16）", stockGo: "バックアップして公式ファームウェアへ戻す",
     stockBackup: "現在の曲・保存曲・音色バンク・サンプル・設定を先に保存します。バックアップできない場合は、Tessera を更新するか、データ消失を了承してバックアップを省略できます。復元は Tessera を再インストールしてエディタから行います。",
     stockSkipBackup: "バックアップを省略する（Tessera の曲・音色・設定が失われる可能性があります）",
@@ -429,6 +430,7 @@ const TEXT = {
     localWhy: "For testing: pick a Tessera .fwsc saved on this computer, such as one from build/ or a test page. Only packages made by tools/fm1pkg_make.py are accepted. The browser checks the file locally; it is not sent to a server. Test builds are unreleased and may not work; choose Tessera Synth and install again to go back to the release.",
     localValid: "Test build checked: ", localError: "Cannot use this file: ",
     localConfirm: "Install this test build? It is not a release and may not work.\n",
+    localOther: "This is not Tessera but another firmware built on Tessera's platform. To come back, choose Tessera Synth or Tessera MIDI on this page and install again.\n",
     stockTitle: "Return to the official firmware", stockFile: "Official FM-1.fwsc (V15 or V16)", stockGo: "Back up and return to the official firmware",
     stockBackup: "Current music, saved music, sound banks, samples and settings are saved first. If backups are unavailable, update Tessera or choose to skip the backup and accept possible data loss. To restore an archive later, reinstall Tessera and use the editor.",
     stockSkipBackup: "Skip backup (Tessera music, sounds and settings may be lost)",
@@ -518,6 +520,7 @@ const TEXT = {
     localValid: "Versión de prueba comprobada: ",
     localError: "No se puede usar este archivo: ",
     localConfirm: "¿Instalar esta versión de prueba? No es una versión publicada y puede que no funcione.\n",
+    localOther: "No es Tessera, sino otro firmware hecho sobre la plataforma de Tessera. Para volver, elige Tessera Synth o Tessera MIDI en esta página e instala de nuevo.\n",
     stockTitle: "Volver al firmware oficial",
     stockFile: "FM-1.fwsc oficial (V15 o V16)",
     stockGo: "Hacer copia y volver al firmware oficial",
@@ -625,6 +628,7 @@ const TEXT = {
     localValid: "Build di prova verificata: ",
     localError: "Impossibile usare questo file: ",
     localConfirm: "Installare questa build di prova? Non è una versione pubblicata e potrebbe non funzionare.\n",
+    localOther: "Non è Tessera, ma un altro firmware costruito sulla piattaforma di Tessera. Per tornare indietro, scegli Tessera Synth o Tessera MIDI in questa pagina e installa di nuovo.\n",
     stockTitle: "Torna al firmware ufficiale",
     stockFile: "FM-1.fwsc ufficiale (V15 o V16)",
     stockGo: "Fai il backup e torna al firmware ufficiale",
@@ -732,6 +736,7 @@ const TEXT = {
     localValid: "Testversion geprüft: ",
     localError: "Diese Datei ist nicht verwendbar: ",
     localConfirm: "Diese Testversion installieren? Sie ist keine veröffentlichte Version und funktioniert eventuell nicht.\n",
+    localOther: "Das ist nicht Tessera, sondern eine andere Firmware auf Tesseras Plattform. Zum Zurückkehren auf dieser Seite Tessera Synth oder Tessera MIDI wählen und erneut installieren.\n",
     stockTitle: "Zurück zur offiziellen Firmware",
     stockFile: "Offizielle FM-1.fwsc (V15 oder V16)",
     stockGo: "Sichern und zur offiziellen Firmware zurück",
@@ -839,6 +844,7 @@ const TEXT = {
     localValid: "Version de test vérifiée : ",
     localError: "Impossible d'utiliser ce fichier : ",
     localConfirm: "Installer cette version de test ? Ce n'est pas une version publiée et elle peut ne pas fonctionner.\n",
+    localOther: "Ce n'est pas Tessera, mais un autre firmware construit sur la plateforme de Tessera. Pour revenir, choisissez Tessera Synth ou Tessera MIDI sur cette page et installez à nouveau.\n",
     stockTitle: "Revenir au firmware officiel",
     stockFile: "FM-1.fwsc officiel (V15 ou V16)",
     stockGo: "Sauvegarder et revenir au firmware officiel",
@@ -946,6 +952,7 @@ const TEXT = {
     localValid: "Versão de teste verificada: ",
     localError: "Não é possível usar este arquivo: ",
     localConfirm: "Instalar esta versão de teste? Ela não é uma versão lançada e pode não funcionar.\n",
+    localOther: "Não é o Tessera, e sim outro firmware feito sobre a plataforma do Tessera. Para voltar, escolha Tessera Synth ou Tessera MIDI nesta página e instale de novo.\n",
     stockTitle: "Voltar ao firmware oficial",
     stockFile: "FM-1.fwsc oficial (V15 ou V16)",
     stockGo: "Fazer backup e voltar ao firmware oficial",
@@ -1053,6 +1060,7 @@ const TEXT = {
     localValid: "테스트 빌드 확인됨: ",
     localError: "이 파일은 사용할 수 없습니다: ",
     localConfirm: "이 테스트 빌드를 설치할까요? 정식 버전이 아니며 작동하지 않을 수 있습니다.\n",
+    localOther: "이것은 Tessera가 아니라 Tessera 플랫폼 위에서 만든 다른 펌웨어입니다. 되돌리려면 이 페이지에서 Tessera Synth 또는 Tessera MIDI를 선택해 다시 설치하세요.\n",
     stockTitle: "공식 펌웨어로 돌아가기",
     stockFile: "공식 FM-1.fwsc (V15 또는 V16)",
     stockGo: "백업하고 공식 펌웨어로 돌아가기",
@@ -1306,8 +1314,12 @@ async function flash(image, product, what) {
 }
 $("go").addEventListener("click", () => { if (!writing && image) { const {channel, kind} = selection(); return flash(image, channel.product, `${channel.version}/${kind}`); } });
 
-// a test build from this computer: only a Melodee package (fm1pkg_make.py: CRCs intact, an FM-1_8XY (FM-1_8377, FM-1_9 before) identity and
-// Melodee's loader, so never a vendor or patched official package), as web/make_site.py checks before publishing
+// a test build from this computer: only a Melodee package (fm1pkg_make.py: CRCs intact and Melodee's loader, so never a vendor or
+// patched official package). Its identity is Tessera's (FM-1_8XY; FM-1_8377, FM-1_9 before, as web/make_site.py checks before
+// publishing) or another app built on Tessera's platform with the same loader (tools/build.py --app, e.g. Soft Wax FM-1_382): FM-1_
+// and 1-3 digits, M-UPGRADE 3.11's rule, never with a leading 0 (the official firmware is FM-1_015 / FM-1_016)
+const TESSERA_ID = /^(FM-1_8\d\d|FM-1_8377\d{4}|FM-1_9\d{2,4})$/;
+const APP_ID = /^FM-1_[1-9]\d{0,2}$/;
 const LOADER_MARK = Array.from("FELUCCA-LOADER-1", (c) => c.charCodeAt(0));
 const hasLoader = (raw) => {
   for (let i = raw.indexOf(LOADER_MARK[0]); i >= 0; i = raw.indexOf(LOADER_MARK[0], i + 1))
@@ -1317,9 +1329,10 @@ const hasLoader = (raw) => {
 function checkLocal(raw) {
   new Package(raw);
   const product = productOf(raw);
-  if (!/^(FM-1_8\d\d|FM-1_8377\d{4}|FM-1_9\d{2,4})$/.test(product)) throw new Error(`identity ${JSON.stringify(product)} is not a Tessera package`);
+  const tessera = TESSERA_ID.test(product);
+  if (!tessera && !APP_ID.test(product)) throw new Error(`identity ${JSON.stringify(product)} is not a Tessera package`);
   if (!hasLoader(raw)) throw new Error("no Tessera loader in it (only tools/fm1pkg_make.py packages)");
-  return {image: logicalImage(raw), product};
+  return {image: logicalImage(raw), product, tessera};
 }
 $("local-file").addEventListener("change", async () => {
   const epoch = ++localFileEpoch, file = $("local-file").files[0]; local = null; lockInstaller(false);
@@ -1332,8 +1345,8 @@ $("local-file").addEventListener("change", async () => {
 });
 $("local-go").addEventListener("click", () => {
   if (writing || !local) return;
-  const {image, product, name} = local;
-  if (confirm(t("localConfirm") + `${name} (${product})`)) return flash(image, product);
+  const {image, product, name, tessera} = local;
+  if (confirm(t("localConfirm") + (tessera ? "" : t("localOther")) + `${name} (${product})`)) return flash(image, product);
 });
 
 $("stock-file").addEventListener("change", async () => {
