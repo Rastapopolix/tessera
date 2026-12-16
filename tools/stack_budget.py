@@ -123,22 +123,26 @@ def analyze(ir, dis, src):
     for n in taken:
         if n in asm:
             by_sig.setdefault(sig[n], set()).add(n)
-    engine_definition = re.search(
-        r'typedef struct\s*\{[^}]*\}\s*engine_t;', (src/'core.h').read_text(), re.S)[0]
-    callback_names = re.findall(r'\(\*(\w+)\)', engine_definition)
-    layout = re.search(r'^%struct.engine_t = type \{(.*)\}$', ir, re.M)[1]
-    engine_fields, _ = call_arguments('('+layout+')', 1)
-    callback_fields = [i for i, field in enumerate(
-        engine_fields)if '(' in field]
-    assert len(callback_fields) == len(callback_names)
-    engine_callbacks = {}
-    for source in src.glob('eng_*.c'):
-        for field, fn in re.findall(r'\.(\w+)\s*=\s*(\w+)\s*[,}]', source.read_text()):
-            if field in callback_names and fn in asm:
-                engine_callbacks.setdefault(
-                    callback_names.index(field), set()).add(fn)
-    field_targets = {field: engine_callbacks.get(
-        i, set())for i, field in enumerate(callback_fields)}
+    # Tessera's engines' callbacks (engine_t's function pointers) as call targets. Another app on the platform
+    # (tools/build.py --app) may build without engine_t: then there are none to follow.
+    field_targets = {}
+    layout = re.search(r'^%struct.engine_t = type \{(.*)\}$', ir, re.M)
+    if layout:
+        engine_definition = re.search(
+            r'typedef struct\s*\{[^}]*\}\s*engine_t;', (src/'core.h').read_text(), re.S)[0]
+        callback_names = re.findall(r'\(\*(\w+)\)', engine_definition)
+        engine_fields, _ = call_arguments('('+layout[1]+')', 1)
+        callback_fields = [i for i, field in enumerate(
+            engine_fields)if '(' in field]
+        assert len(callback_fields) == len(callback_names)
+        engine_callbacks = {}
+        for source in src.glob('eng_*.c'):
+            for field, fn in re.findall(r'\.(\w+)\s*=\s*(\w+)\s*[,}]', source.read_text()):
+                if field in callback_names and fn in asm:
+                    engine_callbacks.setdefault(
+                        callback_names.index(field), set()).add(fn)
+        field_targets = {field: engine_callbacks.get(
+            i, set())for i, field in enumerate(callback_fields)}
     indirect = {}
     missing = []
     unset_calls = []
