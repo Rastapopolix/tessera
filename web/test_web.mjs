@@ -2275,6 +2275,22 @@ async function localBuild() {
   ok(r.enabled && r.installed.length === 1 && r.installed[0][1] === "FM-1_833", "local: Tessera's three-digit identity (FM-1_8XY, M-UPGRADE 3.11) installs");
   r = await run(file("long.fwsc", "FM-1_8331"));
   ok(!r.enabled && r.installed.length === 0, "local: FM-1_8 and four digits is no Tessera identity");
+  r = await run(file("softwax.fwsc", "FM-1_382"));
+  ok(r.enabled && r.installed.length === 1 && r.installed[0][1] === "FM-1_382" && r.asked.length === 1
+    && r.asked[0].includes("not Tessera") && r.asked[0].endsWith("softwax.fwsc (FM-1_382)"),
+    "local: another app on Tessera's platform (Soft Wax FM-1_382, with the loader) installs, and the confirmation says it is not Tessera");
+  r = await run(file("tessera-3.3.fwsc", "FM-1_833"));
+  ok(!r.asked[0].includes("not Tessera"), "local: a Tessera package's confirmation has no not-Tessera line");
+  r = await run(file("app.fwsc", "FM-1_7"));
+  ok(r.enabled && r.installed.length === 1, "local: a platform app's identity may have 1 to 3 digits (M-UPGRADE 3.11)");
+  r = await run(file("app.fwsc", "FM-1_3821"));
+  ok(!r.enabled && r.installed.length === 0, "local: four digits outside Tessera's own identities are refused");
+  r = await run(file("app.fwsc", "FM-1_082"));
+  ok(!r.enabled && r.installed.length === 0, "local: a leading 0 (the official firmware's range) is refused");
+  r = await run(file("app.fwsc", "PERF-1_382"));
+  ok(!r.enabled && r.installed.length === 0, "local: another device's identity is refused");
+  r = await run(file("app.fwsc", "FM-1_382", {loader:false}));
+  ok(!r.enabled && r.status.includes("no Tessera loader") && r.installed.length === 0, "local: a platform app without the loader is refused");
   r = await run(file("t.fwsc", "FM-1_91029"), {answer:false});
   ok(r.enabled && r.installed.length === 0 && r.unlocked, "local: cancelling the confirmation never flashes");
   r = await run(file("FM-1.fwsc", "FM-1_015"));
