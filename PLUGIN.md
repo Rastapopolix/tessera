@@ -352,8 +352,31 @@ When a setting changes on the panel, by loading a project or by Cosmati itself (
 generator moving), the DAW hears about it: MASTER and the MACROs at once, the rest within a fraction of a second.
 
 Not parameters: the device's own settings (A4, the MIDI routing), and the MOD cords. Make those on the panel; the
-DAW project saves them: the cords in the Tessera project, and ROUT, DRUM's channel, NOTES OUT and TUNE beside it
-(they stay out of the `.tsp`, as on the FM-1, where they belong to the device and not to a project).
+DAW project saves them: the cords in the Tessera project, and ROUT, DRUM's channel, NOTES OUT, TUNE and
+[MIDI LEARN](#midi-learn-your-controllers-knobs)'s bindings beside it (they stay out of the `.tsp`, as on the FM-1, where they belong to the device and not to a project).
+
+## MIDI LEARN: your controller's knobs
+
+Cosmati can learn your MIDI controller itself, in any DAW:
+
+1. Open **SETTINGS** (hold HOME), go to **MIDI LEARN** and press **OCT+**. The menu closes and the screen says
+   **LEARN: A KNOB**.
+2. Turn a knob on any page: a PERF MACRO, a track's LEVEL, a generator's setting. The screen names it and asks
+   **SEND A CC**.
+3. Move a knob or fader on your controller. The two are bound: the screen shows **CC 21 =**, then **T1 CUTOFF**.
+4. Go on with the next knob, up to 16. **OCT-** ends it.
+
+- The DAW has to send your controller's MIDI to Cosmati's track (armed or monitored, as for playing notes).
+- The bindings are saved **with the song in your DAW**, each Cosmati with its own. They aren't in a `.tsp` file. Songs
+  saved by a beta from before this open with no bindings.
+- A binding is to one track's setting, whatever page is shown and whatever channel the CC comes on. The controller's
+  range covers the setting's whole range, its steps included.
+- To change one, learn the knob or the CC again: the new binding replaces the old. To forget them all, go to MIDI LEARN,
+  turn **KNOB 2** left and press **OCT+**.
+- These CCs can't be learned, they play the sound: 1 (mod wheel), 11 (expression), 64 (sustain), the data and parameter
+  numbers (6, 32, 38, 96 to 101) and 120 up.
+- **Not yet:** MASTER can't be learned, and there's no way to clear a single binding. For MASTER, automate it from the
+  DAW, or use the DAW's own MIDI learn if it has one.
 
 ## Track outputs and MIDI out
 

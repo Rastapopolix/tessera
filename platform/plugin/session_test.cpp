@@ -70,6 +70,7 @@ union Ev
     clap_event_header_t h;
     clap_event_note_t note;
     clap_event_param_value_t param;
+    clap_event_midi_t midi;
 };
 struct Events
 {
@@ -87,6 +88,13 @@ struct Events
         e.note.key = key;
         e.note.channel = channel;
         e.note.velocity = 0.8;
+        ev.push_back(e);
+    }
+    void cc(uint8_t n, uint8_t v)
+    {
+        Ev e = {};
+        e.midi.header = {sizeof e.midi, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_MIDI, 0};
+        e.midi.data[0] = 0xB0, e.midi.data[1] = n, e.midi.data[2] = v;
         ev.push_back(e);
     }
     void param(clap_id id, double v)
@@ -515,6 +523,46 @@ int main(int argc, char **argv)
         }
         CHECK(held > 0 && !left, "a restart of processing: %d notes were on, %d left on", held, left);
         r.close();
+
+        // MIDI LEARN's bindings (issue #1421) go in the same part, after its first five bytes: loaded, they act and are
+        // saved back; a new instance has none; a state without any forgets those the instance had
+        {
+            Inst m;
+            CHECK(m.open(), "an instance opens for MIDI LEARN");
+            if (fails) return 1;
+            const std::vector<uint8_t> first = m.save();
+            CHECK(m.load(first), "its state loads");
+            const std::vector<uint8_t> none = m.save(), s5 = setup_of(none);   // (loaded once: saves settle)
+            CHECK(s5.size() == 5, "no bindings: the setup is the five bytes it was (%zu)", s5.size());
+            std::vector<uint8_t> with = none, map = {1, 85, 1, 0x01, 0x00};   // (CC 85: T2's P_ATK)
+            size_t at = with.size() - 6 - 5;
+            with[at] = (uint8_t)(s5.size() + map.size());   // (the part's length, before its tag)
+            with.insert(with.begin() + (long)at, map.begin(), map.end());
+            CHECK(m.load(with), "a state with a binding loads");
+            CHECK(m.save() == with, "..and saves back the same");
+            auto moved = [](Inst &i) {   // (the parameters CC 85 moves)
+                std::map<clap_id, double> v[2];
+                for (int k = 0; k < 2; k++)
+                {
+                    i.ev.cc(85, k ? 127 : 0);
+                    i.run(60, false);
+                    v[k] = i.values();
+                }
+                int n = 0;
+                for (auto &kv : v[0]) n += v[1][kv.first] != kv.second;
+                return n;
+            };
+            CHECK(moved(m) > 0, "the binding acts");
+            Inst w;
+            CHECK(w.open() && setup_of(w.save()) == s5 && !moved(w), "another instance has no binding");
+            w.close();
+            m.close();
+            Inst q;   // (on the copy m gave back)
+            CHECK(q.open() && setup_of(q.save()) == s5 && !moved(q), "a new instance after it has no binding");
+            CHECK(q.load(with) && moved(q) > 0, "the song opened again: the binding acts");
+            CHECK(q.load(none) && setup_of(q.save()) == s5 && !moved(q), "a song without bindings: none left");
+            q.close();
+        }
 
         // a state from before TGLO keeps the instance's own setup (here a fresh one's: ROUT SEL)
         Inst o;

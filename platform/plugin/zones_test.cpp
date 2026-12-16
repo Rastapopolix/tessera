@@ -1127,6 +1127,86 @@ static void typing()   // NAME (SAVE > PROJECT, Rename on slot A's sheet): a com
           c >= 0 ? v.zones[c].value : "?");
     tap(B_HOME);
 }
+// MIDI LEARN kept by the front end (issue #1421): learned as by hand (SETTINGS, a knob, a CC), the bindings are in
+// tess_core_setup_save's record, so the plugin's DAW state has them; a copy handed to a new instance (a new project and
+// the power-on record) has none of them
+static void cc(uint32_t n, uint32_t val)
+{
+    tess_core_midi(0xB0, n, val);
+    run(10);
+}
+static std::string knob1()   // the page's KNOB 1 value as shown
+{
+    for (uint32_t i = 0; i < v.zone_count; i++)
+        if (v.zones[i].kind == TESS_ZONE_KNOB && v.zones[i].role == 3) return v.zones[i].value;
+    return "?";
+}
+static bool moves(uint32_t n)   // CC n sets the page's KNOB 1
+{
+    cc(n, 0);
+    std::string lo = knob1();
+    cc(n, 127);
+    return lo != "?" && lo != knob1();
+}
+static void fx1()   // track 1's FX 1, whichever of FX's pages was last used
+{
+    tess_core_track_select(0);
+    run(5);
+    tap(B_HOME);
+    tap(B_FX);
+    act(find("FX1"), TESS_ZA_CLICK);
+}
+static void learn_kept()
+{
+    const uint32_t CC = 85;
+    uint8_t fresh[TESS_SETUP_MAX], with[TESS_SETUP_MAX], again[TESS_SETUP_MAX];
+    uint32_t nf = tess_core_setup_save(fresh, sizeof fresh);
+    fx1();
+    CHECK(nf && !moves(CC), "CC %u does nothing before it is learned", CC);
+    hold(B_HOME, 120);
+    for (int k = 0; k < 40 && find("MIDI LEARN", TESS_ZONE_ROW) < 0; k++) act(0, TESS_ZA_WHEEL, -1, 20);
+    act(find("MIDI LEARN", TESS_ZONE_ROW), TESS_ZA_CLICK, 0, 60);
+    tess_core_enc(4, 1);   // (KNOB 2 right: learning)
+    run(30);
+    if (find("COLOR", TESS_ZONE_ROW) >= 0 || find("MIDI LEARN", TESS_ZONE_ROW) >= 0) CHECK(false, "learning shuts the menu");
+    fx1();
+    tess_core_enc(3, 1);   // (KNOB 1: the knob to bind)
+    run(10);
+    cc(CC, 64);            // (the CC it takes)
+    tap(B_OCTDN);          // (learning ends)
+    CHECK(moves(CC), "the learned CC sets KNOB 1 (%s)", knob1().c_str());
+    uint32_t nw = tess_core_setup_save(with, sizeof with);
+    CHECK(nw > nf, "the setup record holds the binding (%u, %u bytes)", nf, nw);
+
+    tess_core_project_new();   // (the copy given back and taken by a new instance: tessera_clap.cpp p_init)
+    CHECK(tess_core_setup_load(fresh, nf) == 0, "the power-on setup loads");
+    run(10);
+    fx1();
+    CHECK(!moves(CC), "a new instance on a used copy has no binding of the last one's");
+    CHECK(tess_core_setup_save(again, sizeof again) == nf && !std::memcmp(again, fresh, nf), "..its record is a fresh one's");
+
+    CHECK(tess_core_setup_load(with, nw) == 0, "the song's setup loads");
+    run(10);
+    CHECK(moves(CC), "the song opened again: the CC sets KNOB 1 again");
+    CHECK(tess_core_setup_save(again, sizeof again) == nw && !std::memcmp(again, with, nw), "..and saves back the same");
+    CHECK(tess_core_setup_save(again, nw - 1u) == 0, "too small a buffer: refused, not cut");
+    if (nw > nf + 1u)          // (a cut record and one with a CC that plays, 64, or no such parameter: what adds up is taken)
+    {
+        CHECK(tess_core_setup_load(with, nw - 1u) == 0 && !moves(CC), "a cut binding is left out");
+        std::memcpy(again, with, nw);
+        again[nf + 1u] = 64;
+        tess_core_setup_load(again, nw);
+        CHECK(tess_core_setup_save(again, sizeof again) == nf, "a binding on the sustain pedal is left out");
+        std::memcpy(again, with, nw);
+        again[nw - 2u] = again[nw - 1u] = 0xFF;
+        tess_core_setup_load(again, nw);
+        CHECK(tess_core_setup_save(again, sizeof again) == nf, "a binding to no parameter is left out");
+    }
+    tess_core_project_new();
+    tess_core_setup_load(fresh, nf);
+    run(10);
+    tap(B_HOME);
+}
 static void settings()
 {
     tap(B_HOME);
@@ -3042,6 +3122,7 @@ int main(int argc, char **argv)
     }
 
     settings();
+    learn_kept();
     slots();
     grids();
     mixer();
