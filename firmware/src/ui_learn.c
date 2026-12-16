@@ -35,18 +35,11 @@ static const char *mlearn_prompt(void)
 #endif
     return "SEND A CC";
 }
-/* ui_input.c page_knob: KNOB k turned while learning */
-static void mlearn_take(uint32_t k)
+/* parameter pid of track tr moved by hand while learning: it waits for a CC */
+static void mlearn_pick(uint32_t tr, uint32_t pid)
 {
-    __typeof__(help) keep = help;                       /* (the help card's own state left as it was) */
-    uint32_t keep_tr = help_tr, pid, tr;
     const pid_entry_t *e;
     char b[28];
-    help_find(k);
-    pid = help.pid;
-    tr = help_tr % NTRK;                                /* (MIXER: KNOB k is track k's) */
-    help = keep;
-    help_tr = keep_tr;
     if (pid == PID_NONE || !(e = pid_find(pid)) || (e->flags & (PID_F_ACTION | PID_F_DEVICE)))
         return;                                         /* (no parameter, or not one a CC may set: midi_cc.c) */
     mlearn_want.on = 1;
@@ -55,6 +48,18 @@ static void mlearn_take(uint32_t k)
     mlearn_name(b, sizeof b, tr, pid);
     ui_say(b, "");                                      /* (the header has 15 cells: the name, then the ask) */
     str_cpy(ui.msg2, mlearn_prompt(), sizeof ui.msg2);
+}
+/* ui_input.c page_knob: KNOB k turned while learning */
+static void mlearn_take(uint32_t k)
+{
+    __typeof__(help) keep = help;                       /* (the help card's own state left as it was) */
+    uint32_t keep_tr = help_tr, pid, tr;
+    help_find(k);
+    pid = help.pid;
+    tr = help_tr % NTRK;                                /* (MIXER: KNOB k is track k's) */
+    help = keep;
+    help_tr = keep_tr;
+    mlearn_pick(tr, pid);
 }
 #if MLEARN_PLUS
 /* the front end: MASTER turned by hand while learning (tess_core.c tess_core_master_turned) */

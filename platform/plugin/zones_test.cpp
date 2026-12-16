@@ -1294,6 +1294,55 @@ static void learn_master_clear()
     run(10);
     tap(B_HOME);
 }
+// values set with the mouse and no knob turned are learned too, each change of the bindings is told once, for the host's
+// "song changed" (issue #1421)
+static void learn_mouse()
+{
+    uint8_t fresh[TESS_SETUP_MAX], b[TESS_SETUP_MAX];
+    uint32_t nf = tess_core_setup_save(fresh, sizeof fresh);
+    tess_core_setup_changed();
+    fx1();
+    learn_on();
+    CHECK(!tess_core_setup_changed(), "learning on: nothing changed yet");
+
+    tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+    tact(TESS_ZONE_LEVEL, 5, TESS_ZA_TURN, -3);   // (TRACKS: T6's level)
+    cc(85, 64);
+    tess_core_setup_save(b, sizeof b);
+    uint32_t level = (uint32_t)(b[8] | b[9] << 8);
+    CHECK(bindings() == 1 && b[7] == 5, "T6's level on TRACKS, then CC 85: bound to T6 (%u, track %u)", bindings(), b[7]);
+    CHECK(tess_core_setup_changed() && !tess_core_setup_changed(), "..a change, told once");
+    cc(86, 64);
+    CHECK(bindings() == 1 && !tess_core_setup_changed(), "a CC with no value waiting: no change");
+
+    fx1();
+    int k = -1;
+    for (uint32_t i = 0; i < v.zone_count; i++)
+        if (v.zones[i].kind == TESS_ZONE_KNOB && v.zones[i].role == 4) k = (int)i;   // (FX 1's MIX)
+    act(k, TESS_ZA_SET, 700);     // (as the plugin's slider sets it)
+    cc(87, 64);
+    CHECK(bindings() == 2, "a slider dragged, then CC 87: bound (%u)", bindings());
+    tess_zone_t z = v.zones[k];
+    tess_core_zone_type(&z, "40");
+    run(5);
+    tap(B_OCTUP);
+    CHECK(bindings() == 1, "its value typed, then OCT+: that binding cleared (%u)", bindings());
+    CHECK(tess_core_setup_changed(), "..a change told");
+    tap(B_OCTDN);
+
+    act(k, TESS_ZA_SET, 300);     // (learning over: an ordinary move)
+    cc(88, 64);
+    CHECK(bindings() == 1 && !tess_core_setup_changed(), "learning over: a slider binds nothing");
+    cc(85, 127);
+    int32_t hi = tess_core_param_get(level, 5);
+    cc(85, 0);
+    CHECK(tess_core_param_get(level, 5) < hi, "CC 85 moves T6's level");
+    tess_core_project_new();
+    tess_core_setup_load(fresh, nf);
+    CHECK(!tess_core_setup_changed(), "a setup loaded is no change of the user's");
+    run(10);
+    tap(B_HOME);
+}
 static void settings()
 {
     tap(B_HOME);
@@ -3211,6 +3260,7 @@ int main(int argc, char **argv)
     settings();
     learn_kept();
     learn_master_clear();
+    learn_mouse();
     slots();
     grids();
     mixer();

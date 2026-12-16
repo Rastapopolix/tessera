@@ -424,6 +424,8 @@ void tess_core_project_new(void);                                       /* a new
 #define TESS_SETUP_MAX 128u
 uint32_t tess_core_setup_save(uint8_t *out, uint32_t cap);
 uint32_t tess_core_setup_load(const uint8_t *in, uint32_t len);
+/* 1, once, when a MIDI LEARN binding was made, cleared or forgotten since last asked (a setup loaded: not a change) */
+uint32_t tess_core_setup_changed(void);
 
 /* ---- parameters by central ID (firmware/src/pid.h: a track's P_* 0x000.., the project's G_* 0x100.., Tessera's TX_*
  * 0x200..). track 0..3 for a per-track one (else ignored) */

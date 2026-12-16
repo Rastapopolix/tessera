@@ -269,6 +269,7 @@ struct Tessera : GuiLink
     std::mutex rc_lock;
     clap_remote_controls_page_t rc_page{};   // rc_lock
     std::atomic<bool> rc_changed{false};
+    std::atomic<bool> setup_changed{false};   // MIDI LEARN's bindings changed: the host's song has too (p_on_main_thread)
     clap_id rc_id(uint32_t pid, uint32_t track);
     void rc_take();
 
@@ -2394,6 +2395,8 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
     t->params_out(proc->out_events, n ? n - 1 : 0, set || t->listen_params);   // (a setting changed on the panel, by a
     t->listen_params = false;                                               // project, a cord's source or LISTEN)
     t->gestures_tick(proc->out_events, n);
+    if (t->core->setup_changed() && !t->setup_changed.exchange(true) && t->host->request_callback)
+        t->host->request_callback(t->host);   // (a binding made, cleared or forgotten: mark_dirty)
 
     if (t->view_due <= n)   // the view for the window, ~30 times a second
     {
@@ -3059,6 +3062,12 @@ void p_on_main_thread(const clap_plugin_t *p)
         if (hap && hap->rescan && (!hap->is_rescan_flag_supported ||
                                    hap->is_rescan_flag_supported(t->host, CLAP_AUDIO_PORTS_RESCAN_NAMES)))
             hap->rescan(t->host, CLAP_AUDIO_PORTS_RESCAN_NAMES);
+    }
+    if (t->setup_changed.exchange(false))   // (MIDI LEARN: saved with the song, and no parameter of the host's)
+    {
+        auto *hs = static_cast<const clap_host_state_t *>(t->host->get_extension(t->host, CLAP_EXT_STATE));
+        if (hs && hs->mark_dirty)
+            hs->mark_dirty(t->host);
     }
     if (t->pads_relink.exchange(false))   // (samples 2a: a loaded project's pads, their files found again)
         t->relink_pads();
