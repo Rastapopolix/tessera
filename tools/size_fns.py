@@ -23,7 +23,7 @@ SIZE_FILES = ["ui.c", "gfx.c", "favorites.c", "icons.c", "ui_graph.c", "ui_draw.
               "editor.c", "project_tsp.c", "editor_fm6.c", "editor_preferences.c", "editor_backup.c", "console.c",
               # main-loop only too: the boot and the main loop (main.c, not its ISR), parameters and their text, the
               # browser, the screen saver, calibration, the update entry
-              "main.c", "params.c", "oracle_pages.c", "browse.c", "screen.c", "panel.c", "ota.c", "favorites.c",
+              "main.c", "tessera_app.c", "params.c", "oracle_pages.c", "browse.c", "screen.c", "panel.c", "ota.c", "favorites.c",
               # the UI files other UI files #include (this list reads each file's own text, not what it includes):
               # the Mono look and its pages, the help lookup, the boot screens
               "ui_mono.c", "ui_land.c", "ui_cords.c", "ui_modsc.c", "ui_matrix.c", "ui_awake.c", "ui_learn.c",

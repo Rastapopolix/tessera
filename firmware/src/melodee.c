@@ -160,4 +160,5 @@ static int ann_wire_send(const uint8_t *p, uint32_t n)   /* never waits: no room
 #include "console.c"
 #endif
 #include "splash.c"             /* the boot screen (main.c) */
+#include "tessera_app.c"         /* Tessera as the platform's app: main.c's hooks */
 #include "main.c"
