@@ -1207,6 +1207,93 @@ static void learn_kept()
     run(10);
     tap(B_HOME);
 }
+static void learn_on()
+{
+    hold(B_HOME, 120);
+    for (int k = 0; k < 40 && find("MIDI LEARN", TESS_ZONE_ROW) < 0; k++) act(0, TESS_ZA_WHEEL, -1, 20);
+    act(find("MIDI LEARN", TESS_ZONE_ROW), TESS_ZA_CLICK, 0, 60);
+    tess_core_enc(4, 1);   // (KNOB 2 right: learning)
+    run(30);
+}
+static uint32_t bindings()   // as the setup record has them
+{
+    uint8_t b[TESS_SETUP_MAX];
+    return tess_core_setup_save(b, sizeof b) > 5u ? b[5] : 0u;
+}
+// MASTER learned as any knob, and one binding cleared with OCT+ while its knob waits (issue #1421)
+static void learn_master_clear()
+{
+    uint8_t fresh[TESS_SETUP_MAX], with[TESS_SETUP_MAX];
+    uint32_t nf = tess_core_setup_save(fresh, sizeof fresh), nw;
+    fx1();
+    tess_core_master(700);
+    tess_core_master_turned();   // (not learning: an ordinary turn)
+    cc(86, 10);
+    CHECK(!bindings() && tess_core_master_learned() == -1, "MASTER turned with learning off binds nothing");
+    learn_on();
+    tess_core_master(500);       // (the host's automation, not a hand: no knob waits)
+    run(5);
+    cc(86, 10);
+    CHECK(!bindings(), "MASTER automated while learning binds nothing");
+    tess_core_master(510);
+    tess_core_master_turned();
+    run(5);
+    cc(86, 10);
+    CHECK(bindings() == 1 && tess_core_master_learned() == -1, "MASTER turned, then CC 86: bound, not yet moved");
+    fx1();
+    tess_core_enc(3, 1);
+    run(10);
+    cc(85, 64);
+    CHECK(bindings() == 2, "KNOB 1 bound beside it (%u)", bindings());
+    tap(B_OCTDN);
+    cc(86, 127);
+    CHECK(tess_core_master_get() >= 1022, "CC 86 at 127: MASTER full (%u)", tess_core_master_get());
+    CHECK(tess_core_master_learned() == 1023 && tess_core_master_learned() == -1, "..handed to the front end once");
+    cc(86, 0);
+    CHECK(tess_core_master_get() == 0, "CC 86 at 0: MASTER down");
+    tess_core_master(700);
+    CHECK(tess_core_master_learned() == -1, "MASTER set after the CC: the older value is not handed out");
+    nw = tess_core_setup_save(with, sizeof with);
+
+    // clearing: OCT+ with no knob waiting clears nothing; with KNOB 1 waiting, its CC alone; learning goes on
+    learn_on();
+    fx1();
+    tap(B_OCTUP);
+    CHECK(bindings() == 2, "learning, no knob waiting: OCT+ clears nothing");
+    tap(B_OCTDN);                // (OCT+ opened an action on the page, maybe: learning ended, the octave as it was)
+    learn_on();
+    fx1();
+    tess_core_enc(3, 1);
+    run(10);
+    tess_core_buttons(1u << B_OCTUP);   // (held past a sheet's 0.7 s: no sheet opens)
+    run(120);
+    tess_core_buttons(0);
+    run(20);
+    CHECK(bindings() == 1 && knob1() != "?", "KNOB 1 waiting, OCT+: its CC alone is cleared (%u left), no sheet opens", bindings());
+    CHECK(!moves(85), "..CC 85 does nothing now");
+    tess_core_enc(4, 1);         // (learning still on: another knob takes a CC)
+    run(10);
+    cc(87, 64);
+    CHECK(bindings() == 2, "..learning goes on (%u)", bindings());
+    tess_core_master(700);
+    tess_core_master_turned();
+    run(5);
+    tap(B_OCTUP);
+    CHECK(bindings() == 1, "MASTER waiting, OCT+: cleared (%u left)", bindings());
+    tap(B_OCTDN);
+    tess_core_master(700);
+    cc(86, 0);
+    CHECK(tess_core_master_get() > 600, "..CC 86 leaves MASTER (%u)", tess_core_master_get());
+
+    CHECK(tess_core_setup_load(with, nw) == 0 && bindings() == 2, "the song's setup loads: MASTER's binding too");
+    cc(86, 127);
+    CHECK(tess_core_master_learned() == 1023, "..and acts");
+    tess_core_project_new();
+    tess_core_setup_load(fresh, nf);
+    tess_core_master(700);
+    run(10);
+    tap(B_HOME);
+}
 static void settings()
 {
     tap(B_HOME);
@@ -3123,6 +3210,7 @@ int main(int argc, char **argv)
 
     settings();
     learn_kept();
+    learn_master_clear();
     slots();
     grids();
     mixer();

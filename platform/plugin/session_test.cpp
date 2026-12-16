@@ -108,13 +108,24 @@ struct Events
         ev.push_back(e);
     }
 };
-// ---- events out: the MIDI ones kept (status, data 1, data 2), the rest let go
+// ---- events out: the MIDI ones kept (status, data 1, data 2), each parameter's last value, the rest let go
+struct Out
+{
+    std::vector<std::array<uint8_t, 3>> *midi;
+    std::map<clap_id, double> *params;
+};
 static bool out_try_push(const clap_output_events_t *l, const clap_event_header_t *h)
 {
+    auto *o = static_cast<Out *>(l->ctx);
+    if (h->space_id == CLAP_CORE_EVENT_SPACE_ID && h->type == CLAP_EVENT_PARAM_VALUE)
+    {
+        auto *v = reinterpret_cast<const clap_event_param_value_t *>(h);
+        (*o->params)[v->param_id] = v->value;
+    }
     if (h->space_id == CLAP_CORE_EVENT_SPACE_ID && h->type == CLAP_EVENT_MIDI)
     {
         auto *m = reinterpret_cast<const clap_event_midi_t *>(h);
-        static_cast<std::vector<std::array<uint8_t, 3>> *>(l->ctx)->push_back({m->data[0], m->data[1], m->data[2]});
+        o->midi->push_back({m->data[0], m->data[1], m->data[2]});
     }
     return true;
 }
@@ -156,7 +167,9 @@ struct Inst
     Events ev;
     clap_input_events_t in = {&ev, Events::size, Events::get};
     std::vector<std::array<uint8_t, 3>> midi;   // MIDI OUT so far
-    clap_output_events_t oe = {&midi, out_try_push};
+    std::map<clap_id, double> params;           // the values the plugin told the host
+    Out kept = {&midi, &params};
+    clap_output_events_t oe = {&kept, out_try_push};
     clap_process_t proc = {};
     double beats = 0;
 
@@ -561,6 +574,16 @@ int main(int argc, char **argv)
             CHECK(q.open() && setup_of(q.save()) == s5 && !moved(q), "a new instance after it has no binding");
             CHECK(q.load(with) && moved(q) > 0, "the song opened again: the binding acts");
             CHECK(q.load(none) && setup_of(q.save()) == s5 && !moved(q), "a song without bindings: none left");
+            std::vector<uint8_t> mast = with;   // (CC 85 on MASTER, parameter 0xFFF0)
+            mast[at + 2] = 0, mast[at + 3] = 0xF0, mast[at + 4] = 0xFF;
+            CHECK(q.load(mast) && q.save() == mast, "a state with MASTER bound loads and saves back the same");
+            q.ev.cc(85, 127);
+            q.run(2, false);
+            CHECK(q.values()[0] == 1023, "the CC sets the MASTER the host sees (%g)", q.values()[0]);
+            CHECK(q.params.count(0) && q.params[0] == 1023, "..and the host is told");
+            q.ev.param(0, 300);   // (the host's value after the CC's: the last one holds)
+            q.run(2, false);
+            CHECK(q.values()[0] == 300, "MASTER automated after the CC: the host's value (%g)", q.values()[0]);
             q.close();
         }
 

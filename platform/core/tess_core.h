@@ -72,6 +72,11 @@ void tess_core_enc(uint32_t role, int32_t n);
 /* MASTER 0..1023 (the FM-1's pot, squared) */
 void tess_core_master(uint32_t v);
 uint32_t tess_core_master_get(void);
+/* MASTER turned by hand (its knob, not the host's automation): while MIDI LEARN waits for a knob, this is the one. A
+ * plugin build only, as a CC learned to MASTER: it sets the core's, and master_learned hands the front end its value
+ * (0..1023) once, -1 none new, for the MASTER it keeps itself */
+void tess_core_master_turned(void);
+int32_t tess_core_master_learned(void);
 /* a MIDI channel message in, as from USB MIDI: 0 = the queue was full */
 uint32_t tess_core_midi(uint32_t status, uint32_t d1, uint32_t d2);
 /* per-note expression (a build with TESS_MPE; else nothing, 0): kind TESS_EXPR_PRESSURE or TESS_EXPR_SLIDE (MPE's

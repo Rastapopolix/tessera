@@ -10,10 +10,30 @@ static uint8_t mlearn_ask;                              /* the menu's MIDI LEARN
 /* "T1 CUTOFF" for parameter pid of track tr */
 static void mlearn_name(char *b, uint32_t n, uint32_t tr, uint32_t pid)
 {
-    const param_desc_t *d = pid_desc(pid, tr);
+    const param_desc_t *d;
+#if MLEARN_PLUS
+    if (pid == MLEARN_MASTER) {
+        str_cpy(b, "MASTER", n);
+        return;
+    }
+#endif
+    d = pid_desc(pid, tr);
     str_cpy(b, "T1 ", n);
     b[1] = (char)('1' + tr % NTRK);
     str_cpy(b + 3, d && d->label ? d->label : "", n - 3u);
+}
+/* the waiting knob's line, after its name: what it waits for; bound already, by turns that OCT+ clears it */
+static const char *mlearn_prompt(void)
+{
+#if MLEARN_PLUS
+    static uint8_t turn;
+    uint32_t k;
+    for (k = 0; k < MLEARN_N; k++)
+        if (mlearn[k].cc && mlearn[k].track == mlearn_want.track && mlearn[k].pid == mlearn_want.pid)
+            return (turn ^= 1u) ? "OCT+ CLEARS" : "SEND A CC";
+    turn = 0;
+#endif
+    return "SEND A CC";
 }
 /* ui_input.c page_knob: KNOB k turned while learning */
 static void mlearn_take(uint32_t k)
@@ -34,8 +54,48 @@ static void mlearn_take(uint32_t k)
     mlearn_want.pid = (uint16_t)pid;
     mlearn_name(b, sizeof b, tr, pid);
     ui_say(b, "");                                      /* (the header has 15 cells: the name, then the ask) */
-    str_cpy(ui.msg2, "SEND A CC", sizeof ui.msg2);
+    str_cpy(ui.msg2, mlearn_prompt(), sizeof ui.msg2);
 }
+#if MLEARN_PLUS
+/* the front end: MASTER turned by hand while learning (tess_core.c tess_core_master_turned) */
+static void mlearn_take_master(void)
+{
+    char b[28];
+    if (!mlearn_on || ui.menu)
+        return;
+    mlearn_want.on = 1;
+    mlearn_want.track = 0;
+    mlearn_want.pid = MLEARN_MASTER;
+    mlearn_name(b, sizeof b, 0, MLEARN_MASTER);
+    ui_say(b, "");
+    str_cpy(ui.msg2, mlearn_prompt(), sizeof ui.msg2);
+}
+/* ui_input.c: OCT+ pressed while a knob waits: its binding is cleared, learning goes on. 1 if so (the press is taken) */
+static int mlearn_clear_key(uint32_t pressed)
+{
+    uint32_t k, cc = 0;
+    char b[28];
+    if (!mlearn_on || !mlearn_want.on || ui.menu || !((pressed >> panel.btn[B_OCTUP]) & 1u))
+        return 0;
+    for (k = 0; k < MLEARN_N; k++)
+        if (mlearn[k].cc && mlearn[k].track == mlearn_want.track && mlearn[k].pid == mlearn_want.pid) {
+            cc = mlearn[k].cc;
+            mlearn[k].cc = 0;                           /* (one byte: the MIDI handler sees it whole) */
+            mlearn_dirty = 1;
+        }
+    mlearn_want.on = 0;
+    mlearn_name(b, sizeof b, mlearn_want.track, mlearn_want.pid);
+    ui_say(b, "");                                      /* "T1 CUTOFF", then "CC 85 CLEARED" */
+    if (cc) {
+        str_cpy(b, "CC ", sizeof b);
+        fmt_int(b + 3, (int32_t)cc);
+        str_cpy(b + str_len(b), " CLEARED", sizeof b - str_len(b));
+    } else
+        str_cpy(b, "HAS NO CC", sizeof b);
+    str_cpy(ui.msg2, b, sizeof ui.msg2);
+    return 1;
+}
+#endif
 static void mlearn_bind(uint32_t cc)
 {
     uint32_t k;
@@ -83,7 +143,7 @@ static void mlearn_show(void)
         char b[28];
         mlearn_name(b, sizeof b, mlearn_want.track, mlearn_want.pid);
         ui_say(b, "");
-        str_cpy(ui.msg2, "SEND A CC", sizeof ui.msg2);
+        str_cpy(ui.msg2, mlearn_prompt(), sizeof ui.msg2);
     } else {
         ui_say("MIDI LEARN ON", "");
         str_cpy(ui.msg2, "OCT- ENDS IT", sizeof ui.msg2);

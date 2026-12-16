@@ -2009,6 +2009,8 @@ void Tessera::param_event(const clap_output_events_t *out, uint32_t at, int i, i
 // rest PARAM_SCAN at a time round the list (a full round in ~20 blocks)
 void Tessera::params_out(const clap_output_events_t *out, uint32_t at, bool all)
 {
+    int32_t learned = core->master_learned();   // (a CC learned to MASTER moved it: the host hears below)
+    if (learned >= 0) master = learned;
     for (int i = 0; i < PARAM_LEGACY && i < (int)params.size(); i++)
     {
         int32_t v = param_core(i);
@@ -2283,7 +2285,7 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
             t->core->keys(t->win_keys | t->fm1_keys);
             bool master_turned = pi.master >= 0;
             if (pi.master >= 0)
-                t->master_set(pi.master);
+                t->master_set(pi.master), t->core->master_turned();
             pi.master = -1;
             if (pi.track >= 0)
                 t->core->track_select((uint32_t)pi.track);
@@ -2334,7 +2336,7 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
                 t->core->keys(t->win_keys | t->fm1_keys);
             }
             if (fi.master >= 0)
-                t->master_set(fi.master);
+                t->master_set(fi.master), t->core->master_turned();
             bool turned = fi.master >= 0;
             for (int r = 0; r < TESS_NE; r++)
                 if (fi.enc[r])

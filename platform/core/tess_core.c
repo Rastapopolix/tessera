@@ -1356,6 +1356,25 @@ void tess_core_master(uint32_t v)
 {
     uint32_t k10 = v > 1023u ? 1023u : v;
     song.master_q12 = (int32_t)((k10 * k10) >> 8);   /* (main.c: the pot, squared) */
+#if MLEARN_PLUS
+    mlearn_master = -1;                               /* (a learned CC's value not taken yet: this one is newer) */
+#endif
+}
+void tess_core_master_turned(void)
+{
+#if MLEARN_PLUS
+    mlearn_take_master();
+#endif
+}
+int32_t tess_core_master_learned(void)
+{
+#if MLEARN_PLUS
+    int32_t m = mlearn_master;
+    mlearn_master = -1;
+    return m;
+#else
+    return -1;
+#endif
 }
 uint32_t tess_core_master_get(void)
 {
@@ -2293,7 +2312,7 @@ static void setup_learn(const uint8_t *in, uint32_t len)
     for (k = 0; k < n && used < MLEARN_N && 1u + (k + 1u) * SETUP_MAP <= len; k++) {
         const uint8_t *b = in + 1u + k * SETUP_MAP;
         uint16_t pid = (uint16_t)(b[2] | b[3] << 8);
-        if (!mlearn_ok(b[0]) || b[1] >= NTRK || !pid_find(pid))
+        if (!mlearn_ok(b[0]) || b[1] >= NTRK || (!pid_find(pid) && !(MLEARN_PLUS && pid == MLEARN_MASTER)))
             continue;
         mlearn[used].track = b[1];
         mlearn[used].pid = pid;

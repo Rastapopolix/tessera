@@ -14,6 +14,7 @@ extern "C" {
 /* the API, by name: X(n) for each tess_core_n */
 #define TESS_CORE_API(X)                                                                                              \
     X(rate) X(boot) X(render) X(block) X(frames) X(keys) X(buttons) X(enc) X(master) X(master_get) X(midi)           \
+    X(master_turned) X(master_learned)                                                                               \
     X(transport) X(playing) X(midi_out) X(screen) X(view) X(save) X(load) X(tsp_max) X(slot_get) X(slot_put)         \
     X(slot_load) X(param_count) X(param_at) X(param_info) X(param_get) X(param_set) X(param_text) X(host) X(macro)   \
     X(macro_set) X(position) X(bpm) X(ink) X(ground) X(ink_at) X(tracks) X(track) X(track_select)  \

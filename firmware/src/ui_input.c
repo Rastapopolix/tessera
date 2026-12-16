@@ -2693,6 +2693,12 @@ static void ui_input(void)
 #endif
     if (mlearn_end_key(pressed))                        /* (learning: OCT- ends it, nothing else) */
         pressed &= ~(1u << panel.btn[B_OCTDN]);
+#if MLEARN_PLUS
+    if (mlearn_clear_key(pressed)) {                    /* (a knob waits: OCT+ clears its CC, nothing else, held too) */
+        pressed &= ~(1u << panel.btn[B_OCTUP]);
+        ui.oct_t0 = now | 3u;
+    }
+#endif
     mlearn_show();
     if (boot_work.state) {
         for (k = 0; k < NE; k++) (void)panel_enc(k);
