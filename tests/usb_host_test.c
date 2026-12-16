@@ -400,6 +400,7 @@ static void pump(int n);
 #endif
 #define UH_NAME8_TEST 1                                 /* (usb_host.c uh_name8: Tessera MIDI's, tested here) */
 #include "../firmware/src/usb.c"
+#include "../firmware/src/tessera_midi.c"
 
 #define IN1(p) ((p) | (UH_MULTI ? 0x10u : 0u))       /* an event in from device 1 (UH_MULTI: its cable bits) */
 static int midi_track_emit(uint32_t pkt)                /* upstream's name: 1 when the packet was queued */

@@ -76,6 +76,7 @@ static void mock_write(uint32_t r, uint32_t v)
 #define MELODEE_CDC 0
 #define MELODEE_OTA 0
 #include "../firmware/src/usb.c"
+#include "../firmware/src/tessera_midi.c"
 
 static void frame(uint16_t n)
 {

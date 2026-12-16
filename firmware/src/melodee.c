@@ -88,6 +88,7 @@
 #define MIDI_TIME_NOW() fm1_ticks()
 #define MIDI_TICKS_PER_MS (1000u * FM1_TICKS_PER_US)
 #include "usb.c"
+#include "tessera_midi.c"          /* Tessera's SysEx (usb.c's app hooks) */
 #if MELODEE_ACCESS && MELODEE_OTA                /* the screen reader (issue #430): fm1-reader's protocol, said by ui_speak.c */
 #define ANN_NAME "Tessera " MELODEE_VERSION
 #define ANN_MAX 160u                            /* (a SAY, (160 + 9) / 3 packets, fits usb.c's SysEx queue of 64 as it is) */
