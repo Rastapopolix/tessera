@@ -1601,8 +1601,20 @@ static void seq_advance(uint32_t n)
     chain_tick(n);
     entries_tick(n);                               /* (Entries: a phrase line before its downbeat's steps) */
     cord_seq_begin();                              /* (GATE, SWING, GLIDE, ARP as their mods make them: cord.c) */
+#if TESS_GENRE
+    {   /* (a FOLLOW RHYTHM NOKICK or AFTER track right after the ATLAS track it follows: this step's kick) */
+        uint32_t k, late = tessera_kick_after();
+        for (i = 0; i < NTRK; i++) {
+            if (late >> i & 1u) continue;
+            seq_tick(&trk[i], n);
+            for (k = 0; late && k < i; k++)
+                if ((late >> k & 1u) && tessera.evolve[k].follow == i + 1u) seq_tick(&trk[k], n);
+        }
+    }
+#else
     for (i = 0; i < NTRK; i++)
         seq_tick(&trk[i], n);
+#endif
     for (i = 0; i < NPART; i++)
         /* held keys and a HOLD chord play at the local tempo while the selected master is stopped; a chord its
          * Stop (or a lost clock) stopped waits for the transport (arp_wait) */

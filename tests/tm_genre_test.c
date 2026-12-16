@@ -280,6 +280,111 @@ static void kick_test(void)
 #endif
 }
 
+/* NOKICK and AFTER as played (mix_block), the bass before and after its ATLAS track: never on a kick / only the step after
+ * each, and its own generator's notes, not the drums' */
+static int32_t fk_out[2 * CTL];
+static void kicks_run(uint32_t d, uint32_t b, uint32_t mode, uint32_t rhy, uint8_t *kick, uint8_t *hit)
+{
+    uint32_t i, kc, fc, pos;
+    ui_power_on();
+    for (i = 0; i < NTRK; i++) memset(trk[i].step, 0, sizeof trk[i].step);
+    tessera_reset();
+    cord_clear();
+    song.g[G_BPM] = 120;
+    mix_block(fk_out, CTL);
+    tessera_param_set(d, TX_MODE, TESS_ENG_GRIDS);
+    tessera_param_set(b, TX_MODE, (int32_t)mode);
+    tessera.seed[d] = 5, tessera.seed[b] = 77;
+    if (rhy) {
+        tessera.evolve[b].follow = (uint8_t)(d + 1u);
+        tessera_param_set(b, TX_TW_FRHY, (int32_t)rhy);
+    }
+    memset(kick, 0, 128), memset(hit, 0, 128);
+    transport_req = 1;
+    kc = tessera.k_cnt[d], fc = tessera.f_cnt[b];
+    for (i = 0; i < FS / CTL * 17u; i++) {
+        mix_block(fk_out, CTL);
+        pos = bar_n * 16u + beat_n * 4u + beat_pos * 4u / MIDI_BEAT_UNITS;
+        if (pos < 128u) {
+            if (tessera.k_cnt[d] != kc) kick[pos] = 1;
+            if (tessera.f_cnt[b] != fc) hit[pos] = tessera.last_note[b];
+        }
+        kc = tessera.k_cnt[d], fc = tessera.f_cnt[b];
+    }
+    transport_req = 2;
+    mix_block(fk_out, CTL);
+    mix_block(fk_out, CTL);
+}
+static void kicks_test(void)
+{
+    static const uint8_t ORD[2][2] = {{0, 1}, {3, 0}};  /* (drums, bass: before it, after it) */
+    static uint8_t k[128], own[128], h[128], k2[128];
+    uint32_t o, i, on, off, same, after, n, kn;
+    for (o = 0; o < 2u; o++) {
+        uint32_t d = ORD[o][0], b = ORD[o][1];
+        kicks_run(d, b, TESS_ENG_TURING, 0, k, own);
+        kicks_run(d, b, TESS_ENG_TURING, TESS_FR_NOKICK, k2, h);
+        for (on = off = same = kn = i = 0; i < 128u; i++) {
+            kn += k2[i];
+            on += h[i] && k2[i];
+            off += own[i] && !k2[i] && !h[i];
+            same += h[i] && h[i] == own[i];
+        }
+        for (n = i = 0; i < 128u; i++) n += h[i] != 0;
+        CHECK(kn > 8u && n > 8u && !on && !off && same == n && !memcmp(k, k2, sizeof k),
+              "NOKICK played, drums T%u, bass T%u: off all %u kicks, its other hits (%u) and their notes its own", d + 1u, b + 1u, kn, n);
+        kicks_run(d, b, TESS_ENG_TURING, TESS_FR_AFTER, k2, h);
+        for (on = after = n = i = 0; i < 128u; i++) {
+            n += h[i] != 0;
+            after += i && h[i] && k2[i - 1u];
+            on += h[i] && k2[i];
+        }
+        CHECK(n > 8u && after == n && !on, "AFTER played, drums T%u, bass T%u: %u hits, each the step after a kick", d + 1u, b + 1u, n);
+    }
+}
+
+/* a one-way source onto a CC at a negative AMOUNT: from the top down (KICK onto CC 7, the pump); up from 0 as before; with
+ * an OFFSET (MAKE BED's) as before; a two-way source round 64 */
+static int cc_now(void)
+{
+    uint32_t i;
+    for (i = 0; i < 60u; i++) cord_tick();
+    return cord_cc_was[0];
+}
+static void cc_run(uint32_t src, int amount, int offset, int *rest, int *kick)
+{
+    cord_t c = {0};
+    cord_clear();
+    c.src = (uint8_t)src, c.dst = CD_CC, c.dst_trk = 2, c.amount = (int8_t)amount, c.offset = (int8_t)offset;
+    cord_set(0, &c);
+    cord_cc_set(0, 7u);
+    tessera.kick_at = 0;
+    at(9, 0, 0);
+    *rest = cc_now();
+    tessera.kick_at = tess_beat_units();
+    *kick = cc_now();
+}
+static void pump_test(void)
+{
+    int r, k, was = settings_midi_out;
+    tessera_reset();
+    song.playing = 1;
+    settings_midi_out = MIDI_OUT_ALL;
+    cc_run(CS_KICK, -50, 0, &r, &k);
+    CHECK(r == 127 && k == 64, "KICK onto a CC at -50 %%: 127 at rest, 64 on the kick (%d, %d)", r, k);
+    cc_run(CS_KICK, -100, 0, &r, &k);
+    CHECK(r == 127 && k == 0, "  at -100 %%: down to 0 (%d, %d)", r, k);
+    cc_run(CS_KICK, 50, 0, &r, &k);
+    CHECK(r == 0 && k == 63, "  at +50 %%: from 0 up, as before (%d, %d)", r, k);
+    cc_run(CS_KICK, -50, 100, &r, &k);
+    CHECK(r == 127 && k == 64, "  with an OFFSET (MAKE BED's): as before (%d, %d)", r, k);
+    cc_run(CS_BUSA, -50, 0, &r, &k);
+    CHECK(r == 64, "  a two-way source (BUS A) rests at 64 (%d)", r);
+    cord_clear();
+    song.playing = 0;
+    settings_midi_out = (uint8_t)was;
+}
+
 static void save_test(void)
 {
     uint32_t n;
@@ -483,6 +588,8 @@ int main(void)
     build_test();
     follow_test();
     kick_test();
+    kicks_test();
+    pump_test();
     save_test();
     g2_out_test();
 #endif

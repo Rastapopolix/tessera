@@ -1503,6 +1503,25 @@ static int32_t tess_follow_note(uint32_t tr)
     }
     return (int32_t)tessera.hold_mem[tr] - 1;
 }
+#if TESS_GENRE
+/* track tr follows an ATLAS track's kicks only (RHYTHM NOKICK, AFTER): the notes are its own, the drums' say nothing */
+static int tess_follow_kicks(uint32_t tr)
+{
+    uint32_t src = (uint32_t)tessera.evolve[tr].follow - 1u;
+    return tessera.follow_rhy[tr] >= TESS_FR_NOKICK && src < TESSERA_TRACKS && tessera.mode[src] == TESS_ENG_GRIDS;
+}
+/* seq.c seq_advance: the tracks to step after their source, a bit each: such a track before its ATLAS track would see
+ * each kick a step late */
+uint32_t tessera_kick_after(void)
+{
+    uint32_t tr, m = 0;
+    for (tr = 0; tr < TESSERA_TRACKS; tr++)
+        if (tessera.evolve[tr].follow > tr + 1u && tess_follow_kicks(tr)) m |= 1u << tr;
+    return m;
+}
+#else
+#define tess_follow_kicks(tr) 0
+#endif
 /* FOLLOW's RHYTHM and BASS: whether this step plays. SOURCE: only when the followed track has played since this track
  * last looked (a lower track's note is this step's, a higher one's the step before, as LOGIC); BOTH: its own hits too;
  * KICK (8-track builds): as SOURCE, only the source's kicks counted (an ATLAS track's part 0; any other: never).
@@ -1533,7 +1552,7 @@ static int tess_follow_gate(const track_t *t, uint32_t tr, int g, uint8_t *vel)
             else g = !kick && (tessera.k_aft & b);
             tessera.k_aft = (uint8_t)(kick ? tessera.k_aft | b : tessera.k_aft & ~b);
             if (g && !*vel) *vel = 100;
-            return g && (!TESS_FH_IS_CANON(h) || tess_follow_note(tr) >= 0);
+            return g && (!TESS_FH_IS_CANON(h) || tess_follow_kicks(tr) || tess_follow_note(tr) >= 0);
         }
 #endif
         g = rhy == TESS_FR_SOURCE ? fresh : g || fresh;
@@ -2273,7 +2292,7 @@ static void tess_clock_step_body(track_t *t, uint32_t tr)
         const tessera_evolve_t *tw2 = &tessera.evolve[tr];
         int32_t base_note = (int32_t)note + tess_key(t, tr);
         int following = 0;
-        if (tw2->follow) {          /* harmony: the other track's pitch in this scale, SHIFT scale degrees away */
+        if (tw2->follow && !tess_follow_kicks(tr)) {   /* harmony: the other track's pitch in this scale, SHIFT scale degrees away */
             int32_t src_note = tess_follow_note(tr);
             if (src_note >= 0) {
                 base_note = tess_follow_how(t, tr, tessera_snap_plain(t, src_note - fc_key(tr)), tw2->shift);   /* (KEY: in A's) */

@@ -2506,7 +2506,8 @@ an LFO, TIDE, SWARM or a generator's CV can play an outside synth's filter, or a
 - **The CC number:** hold **OCT-** and turn **KNOB 3** (0 to 119). A new one starts on 1, the mod wheel. The
   destination shows it: **T2 CC 74**.
 - **The values:** a +- source sends 0 to 127 around 64 (its whole range at 100 %). A + source, and a fixed mod with no
-  source, send from 0 up.
+  source, send from 0 up. A + source at a negative amount sends from 127 down: GATE at −50 % rests at 127 and drops to
+  64 while the gate is open (firmware from before this fix sends 0 all the time).
 - A value goes out only when it changes, and at most about every 9 ms.
 - Nothing is sent with NOTES OUT OFF, with the track's channel OFF, or with the track muted.
 - **A CC lane:** a track at SOUND OFF with its channel set plays nothing itself and only sends its CCs.

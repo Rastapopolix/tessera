@@ -767,6 +767,9 @@ void tessera_hold_hit(uint32_t tr);
 #if TESS_BREATH
 uint32_t tessera_busy(uint32_t tr);                     /* BUSY (cord.c): 0..32767 */
 #endif
+#if TESS_GENRE
+uint32_t tessera_kick_after(void);              /* seq.c: the tracks to step after the ATLAS track they follow */
+#endif
 void tessera_follow_key(uint32_t tr, uint32_t note);   /* seq.c: a key on tr, to the tracks that FOLLOW it */
 void tessera_fm_layer_knob(uint32_t k, int32_t s);   /* OCT- held on FORM: KNOB 1 DEVELOP, 2 FOLLOW, 3 SKIP, 4 ROLE */
 void tessera_en_layer_knob(uint32_t k, int32_t s);   /* OCT- held on ENERGY: KNOB 1 the track's DEPTH */
