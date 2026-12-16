@@ -118,6 +118,7 @@ static int ann_wire_send(const uint8_t *p, uint32_t n)   /* never waits: no room
 #if MELODEE_SMF
 #include "smf.c"                 /* a .mid of the notes played: never on the FM-1 (no files), off */
 #endif
+#include "tessera_audio.c"         /* Tessera's part of the audio interrupt (audio.c's hooks) */
 #include "audio.c"
 
 /* -------------------------------------------------------------- UI --- */
