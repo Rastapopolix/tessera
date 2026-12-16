@@ -31,6 +31,7 @@ static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 static void fm1_wdt_feed(void);                       /* (usb_host.c's waits; the build defines it) */
 #endif
 #include "usb.c"
+#include "tessera_midi.c"          /* Tessera's SysEx (usb.c's app hooks) */
 #include "midi_uart.c"                                /* TRS MIDI IN: its parser (um_byte) feeds midi_in_q */
 #include "tessera.h"
 #include "gen.c"

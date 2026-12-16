@@ -594,16 +594,22 @@ stall:
     sie_wr(S_CSR0, 0x60);
 }
 
-/* SysEx assembly: only short commands matter here */
-#if TESS_BIG_SCREEN
-static void bs_hello_in(uint32_t k);                   /* screen_mirror.c: an app watching the screen */
+/* The app's SysEx (Tessera's: tessera_midi.c, included after this file): each byte as it comes (a status byte
+ * included: it ends an unfinished message), and a short complete message the platform did not take (1: taken).
+ * The UBOOT key, the update and its frames stay the platform's. The update loader has no app. */
+#ifdef MELODEE_LOADER
+static void app_sysex_byte(uint8_t b) { (void)b; }
+static int app_sysex_short(const uint8_t *m, uint32_t n) { (void)m; (void)n; return 0; }
+#else
+static void app_sysex_byte(uint8_t b);
+static int app_sysex_short(const uint8_t *m, uint32_t n);
 #endif
+
+/* SysEx assembly: only short commands matter here */
 static void sysex_byte(uint8_t b)
 {
     static const uint8_t UBOOT_KEY[6] = {0xF0, 0x22, 0x24, 0x35, 0x7D, 0xF7};
-#if defined(FM6_RX) && !TESSERA_MIDI_ONLY             /* (Tessera MIDI: no sounds to take in) */
-    fm6_sx_byte(b);                                    /* DX7 voices, banks, parameter changes (eng_fm6.c) */
-#endif
+    app_sysex_byte(b);                                 /* (Tessera: FM6's DX7 voices, banks, parameter changes) */
     if (b >= 0xF8u)
         return;                                        /* realtime may occur anywhere in SysEx */
     if ((b & 0x80u) && b != 0xF0u && b != 0xF7u) {
@@ -639,10 +645,9 @@ static void sysex_byte(uint8_t b)
             ok = usb.sysex[i] == UBOOT_KEY[i];
         if (ok)
             usb.uboot_req = 1;
-#if TESS_BIG_SCREEN
-        else if (usb.sx_len == 6u && usb.sysex[1] == 0x7Du && usb.sysex[2] == 'F' && usb.sysex[3] == 'S')
-            bs_hello_in(usb.sysex[4]);                  /* BIG SCREEN's hello (screen_mirror.c) */
-#endif
+        else if (app_sysex_short(usb.sysex, usb.sx_len)) {
+                                                        /* (Tessera MIDI: BIG SCREEN's hello) */
+        }
 #if MELODEE_OTA
         else if (usb.sx_len == 6u && usb.sysex[1] == 0x22 && usb.sysex[2] == 0x24 && usb.sysex[3] == 0x35 &&
                  usb.sysex[4] == 0x7F)
@@ -675,9 +680,7 @@ static void midi_in_event(uint32_t pkt)
         return;
     }
     if (st >= 0x80u && st < 0xF8u) {
-#if defined(FM6_RX) && !TESSERA_MIDI_ONLY
-        fm6_sx_byte((uint8_t)st);                       /* abort DX7 assembly across USB packets too */
-#endif
+        app_sysex_byte((uint8_t)st);                    /* ends the app's unfinished SysEx too (FM6's DX7) */
         usb.sx_on = 0;                                 /* channel/system common also ends SysEx */
 #if MELODEE_OTA
         sx_collect = 0;
