@@ -68,7 +68,7 @@ namespace
 // the copies of the core: which an instance holds, and which have booted (their power-on done once)
 std::mutex copies_lock;
 bool copy_used[16], copy_booted[16];
-uint8_t copy_setup[16][64];   // each copy's MIDI setup at its power-on (tess_core_setup_save), for the next instance
+uint8_t copy_setup[16][TESS_SETUP_MAX];   // each copy's MIDI setup at its power-on (tess_core_setup_save), for the next instance
 uint32_t copy_setup_n[16];
 constexpr uint32_t MIDI_BARS = 16;   // (MIDI while stopped: the bars rendered from the top)
 
@@ -2113,7 +2113,7 @@ bool p_init(const clap_plugin_t *p)
     }
     t->core->boot();
     if (again)                 // (a copy an instance gave back: a new project, as a fresh copy starts with, and its
-    {                          // power-on MIDI setup, not the last instance's ROUT, NOTES OUT ..)
+    {                          // power-on MIDI setup, not the last instance's ROUT, MIDI LEARN ..)
         t->core->project_new();
         t->core->setup_load(copy_setup[t->copy], copy_setup_n[t->copy]);
     }
@@ -2506,8 +2506,8 @@ bool np_get(const clap_plugin_t *, uint32_t index, bool is_input, clap_note_port
 const clap_plugin_note_ports_t note_ports = {np_count, np_get};
 
 // ---- state: the project as a .tsp record (tracks 1..4 in the parts an FM-1 reads, tracks 5..8 in its XTRK part,
-// project_tsp.c), then the device's MIDI setup (ROUT, DRUM's channel, NOTES OUT, TUNE: tess_core_setup_save, never
-// in the .tsp) as its bytes, their count and "TGLO", then MASTER (the device's, not the project's) as "TMST" and 2
+// project_tsp.c), then the device's MIDI setup (ROUT, DRUM's channel, NOTES OUT, TUNE, MIDI LEARN's bindings:
+// tess_core_setup_save, never in the .tsp) as its bytes, their count and "TGLO", then MASTER (the device's, not the project's) as "TMST" and 2
 // bytes, then while LISTEN is on or its SPLIT moved "TLSN", its channel and SPLIT (1 byte each; a plugin build before
 // LISTEN cannot open such a state, one with LISTEN off at SPLIT 48 is as before). A state of a plugin build before XTRK may also hold "TX58" (tracks 5..8's settings by central ID: the count and the tag), read as before; none
 // is written now (XTRK holds them, with the steps, voices and generators).
@@ -2547,7 +2547,7 @@ bool st_save(const clap_plugin_t *p, const clap_ostream_t *s)
         len = t->core->save(b.data(), (uint32_t)b.size());
         if (len)
         {
-            uint8_t setup[64];
+            uint8_t setup[TESS_SETUP_MAX];
             uint32_t ns = t->core->setup_save(setup, sizeof setup);
             b.resize(len);
             if (ns)

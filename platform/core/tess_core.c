@@ -2250,18 +2250,55 @@ void tess_core_project_new(void)
 }
 
 /* the device's own MIDI and tuning setup (project.c GLO_KEPT: a project load leaves it as it is), for a front end to
- * keep beside the project: version 1, ROUT, DRUM's channel, NOTES OUT, TUNE (-50..50, +128) */
+ * keep beside the project: version 1, ROUT, DRUM's channel, NOTES OUT, TUNE (-50..50, +128); then, only while MIDI
+ * LEARN has any (midi_learn.c), their count and each one's CC, track and parameter (2 bytes, low first). Still version
+ * 1: a build before the bindings reads the first five bytes and leaves the rest, so it opens the song without them */
 #define SETUP_LEN 5u
+#define SETUP_MAP 4u
+_Static_assert(SETUP_LEN + 1u + MLEARN_N * SETUP_MAP <= TESS_SETUP_MAX, "tess_core.h TESS_SETUP_MAX holds every binding");
 uint32_t tess_core_setup_save(uint8_t *out, uint32_t cap)
 {
-    if (cap < SETUP_LEN)
+    uint32_t k, n = mlearn_count(), len = SETUP_LEN + (n ? 1u + n * SETUP_MAP : 0u);
+    if (cap < len)
         return 0;
     out[0] = 1u;
     out[1] = (uint8_t)song.g[G_ROUTE];
     out[2] = settings_drumch;
     out[3] = settings_midi_out;
     out[4] = (uint8_t)(song.g[G_TUNE] + 128);
-    return SETUP_LEN;
+    if (!n)
+        return len;
+    out += SETUP_LEN;
+    *out++ = (uint8_t)n;
+    for (k = 0; k < MLEARN_N; k++)
+        if (mlearn[k].cc) {
+            out[0] = mlearn[k].cc;
+            out[1] = mlearn[k].track;
+            out[2] = (uint8_t)mlearn[k].pid;
+            out[3] = (uint8_t)(mlearn[k].pid >> 8);
+            out += SETUP_MAP;
+        }
+    return len;
+}
+/* MIDI LEARN's bindings from a setup's bytes past the first five, in place of those there are (no bytes: none). One
+ * that does not check out, as project.c mlearn_load: left out. Learning, if on, ends */
+static void setup_learn(const uint8_t *in, uint32_t len)
+{
+    uint32_t k, n = len ? in[0] : 0u, used = 0;
+    mlearn_forget();
+    mlearn_on = 0;
+    mlearn_want.on = 0;
+    mlearn_ask = 0;
+    mlearn_seen = -1;
+    for (k = 0; k < n && used < MLEARN_N && 1u + (k + 1u) * SETUP_MAP <= len; k++) {
+        const uint8_t *b = in + 1u + k * SETUP_MAP;
+        uint16_t pid = (uint16_t)(b[2] | b[3] << 8);
+        if (!mlearn_ok(b[0]) || b[1] >= NTRK || !pid_find(pid))
+            continue;
+        mlearn[used].track = b[1];
+        mlearn[used].pid = pid;
+        mlearn[used++].cc = b[0];
+    }
 }
 uint32_t tess_core_setup_load(const uint8_t *in, uint32_t len)
 {
@@ -2277,6 +2314,7 @@ uint32_t tess_core_setup_load(const uint8_t *in, uint32_t len)
     tune = (int32_t)in[4] - 128;
     if (tune >= -50 && tune <= 50)
         song.g[G_TUNE] = (int16_t)tune;
+    setup_learn(in + SETUP_LEN, len - SETUP_LEN);
     ui.force = 1;
     return 0;
 }
