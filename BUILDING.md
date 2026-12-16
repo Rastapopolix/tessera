@@ -112,6 +112,25 @@ Build options (environment; most use `0` or `1`; defaults in `firmware/src/build
 | `TESS_MPE` | 0 (plugin: 1) | Per-note expression: each note from MIDI keeps its channel and key, its own pitch bend (its channel's, a CLAP note's TUNING; MPE's MCM, not FM6), and its own pressure and slide (an MPE member channel's pressure and CC74, Poly AT, a CLAP note's PRESSURE and BRIGHTNESS: `tess_core_note_expr`). The mods' AT becomes each note's own on a voice destination, and cord source 35 SLIDE is added. `0` (the FM-1): AT one value a track, no SLIDE, as before |
 | `TESS_GENERATE` | 0 (plugin: 1) | GENERATE (`firmware/src/generate.c`): a whole piece in one press from a style and a seed (LEMONADE SANDWICH's fifteen rolls), on the core API (`tess_core_generate`). One .tsp record of RAM (the project before the press, 34 KB); `0` (the FM-1, Tessera MIDI) leaves the file empty |
 
+### Another app on the platform
+
+`tools/build.py --app DIR` builds the app that `DIR/app.json` describes in place of Tessera, with the same boot stub,
+update loader, toolchain, checks and packager; another firmware can keep this repository as a git submodule. Its
+paths are relative to `DIR`, which may be outside this repository (a Docker build mounts it at `/app`):
+
+```
+{"name": "softwax", "source": "app/app.c", "include": ["app"], "words": "app/words.tsv",
+ "generate": [["tools/gen_ui_palettes.py", "{gen}/ui_palettes.h"]],
+ "identity": "FM-1_382", "release_identity": "FM-1_382", "package": "softwax"}
+```
+
+`source` is the app's unity build; `generate` lists generators run before it (a script in `DIR`, or else this
+repository's; `{gen}` is `build/gen`, `{src}` this repository, `{app}` `DIR`); `release_identity` is the identity of a
+release X.Y[.Z], with `{X}` and `{Y}` its first two digits (Tessera's: `FM-1_8{X}{Y}`). The app needs its own
+identity: the installer and M-UPGRADE tell firmwares apart by it. Without `--app`, the build is Tessera's, as before.
+For now an app still has to provide what Tessera's `main.c` does (boot, update entry, the main loop): the platform's
+own hooks are the next steps of the split.
+
 ## Samples
 
 The CC0 instrument samples that the SAMPLE engine uses are in `assets/samples-cc0/`

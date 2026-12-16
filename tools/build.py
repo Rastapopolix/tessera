@@ -61,6 +61,69 @@ PRODUCT = "FM-1_800"                # package identity (Tessera's own 8xx): FM-1
                                     # 3.11 (2026-11-03) refuses any identity but a name, "_" and 1 to 3 digits (FM-1_8377XYYZ before 3.3)
 VERSION = None                      # MELODEE_VERSION for release builds (default: firmware/src/melodee.c)
 
+# The app built on the platform: by default Tessera itself. --app DIR builds another from DIR/app.json (paths in it
+# relative to DIR), e.g. one that has this repository as a submodule:
+#   {"name": "softwax", "source": "app/app.c", "include": ["app"], "words": "app/words.tsv",
+#    "generate": [["tools/gen_x.py", "{gen}/x.h"]], "identity": "FM-1_382", "release_identity": "FM-1_382"}
+# A generator's arguments may use {gen} (build/gen), {src} (this repository) and {app} (the app's directory).
+# release_identity: the identity of a release X.Y[.Z], with {X} and {Y} its first two digits.
+APP = {
+    "name": "tessera",
+    "dir": FW / "src",                          # its sources: the register-access check reads them
+    "source": FW / "src" / "melodee.c",         # the unity build
+    "include": [FW / "src"],
+    "words": FW / "words.tsv",                  # the screen reader's words (tools/gen_words.py)
+    "generate": [[SRC / "tools/gen_icons.py", "{gen}/ui_icons.h"],
+                 [SRC / "tools/gen_aa_keycaps.py", "{gen}/ui_keycaps.h"],
+                 [SRC / "tools/gen_ui_palettes.py", "{gen}/ui_palettes.h"],
+                 [SRC / "tools/gen_tables.py", "{gen}/melodee_tables.h"],
+                 [SRC / "tools/gen_help.py", "{gen}/pid_help.h"],
+                 [SRC / "tools/gen_fm6_patches.py", "{gen}/melodee_fm6.h"],
+                 [SRC / "tools/gen_909_tables.py", "{gen}/x0x_drum_tables.h"]],
+    "identity": PRODUCT,
+    "release_identity": "FM-1_8{X}{Y}",
+    "package": "tessera",                       # tessera.fwsc, tessera-X.Y.fwsc
+}
+APP_ROOT = None                     # an app's directory outside this repository (--app), mounted for Docker builds
+
+
+def load_app(d):
+    """DIR/app.json as APP: its paths made absolute; generators' scripts are the app's own, or this repository's"""
+    global APP_ROOT
+    d = d.resolve()
+    j = json.loads((d / "app.json").read_text())
+    for key in ("name", "source", "identity"):
+        if key not in j:
+            raise SystemExit(f"{d / 'app.json'}: no {key!r}")
+    try:
+        d.relative_to(SRC)
+    except ValueError:
+        APP_ROOT = d
+    src = d / j["source"]
+    return {
+        "name": j["name"],
+        "dir": src.parent,
+        "source": src,
+        "include": [d / i for i in j.get("include", [])],
+        "words": d / j["words"] if "words" in j else None,
+        "generate": [[(d / c[0]) if (d / c[0]).exists() else SRC / c[0], *c[1:]] for c in j.get("generate", [])],
+        "identity": j["identity"],
+        "release_identity": j.get("release_identity", j["identity"]),
+        "package": j.get("package", j["name"]),
+    }
+
+
+def rel(a):
+    """a path as the toolchain sees it: relative to this repository, or (an app outside it) absolute, or in Docker
+    under /app"""
+    p = Path(a).resolve()
+    try:
+        return str(p.relative_to(SRC))
+    except ValueError:
+        if APP_ROOT is not None and use_docker():
+            return "/app/" + str(p.relative_to(APP_ROOT))
+        return str(p)
+
 
 def toolchain():
     tc = os.environ.get("JIELI_TOOLCHAIN")
@@ -76,15 +139,16 @@ def use_docker():
 
 
 def tc(tool, *args):
-    """run a toolchain binary (pi32v2/bin/..., common/bin/...) with cwd SRC; paths relative to SRC"""
-    rel = [str(Path(a).resolve().relative_to(SRC)) if isinstance(a, Path) else a for a in args]
+    """run a toolchain binary (pi32v2/bin/..., common/bin/...) with cwd SRC; Path arguments through rel()"""
+    paths = [rel(a) if isinstance(a, Path) else a for a in args]
     if tool == "cc":                # the toolchain's cc wrapper needs python3; call clang directly
-        tool, rel = "pi32v2/bin/clang", ["-target", "pi32v2", *rel]
+        tool, paths = "pi32v2/bin/clang", ["-target", "pi32v2", *paths]
     if use_docker():
-        cmd = ["docker", "run", "--rm", "--platform", "linux/amd64", "-v", f"{SRC}:/work",
-               "-v", f"{toolchain()}:/opt/jieli:ro", "-w", "/work", DOCKER_IMAGE, f"/opt/jieli/{tool}", *rel]
+        app = ["-v", f"{APP_ROOT}:/app:ro"] if APP_ROOT is not None else []
+        cmd = ["docker", "run", "--rm", "--platform", "linux/amd64", "-v", f"{SRC}:/work", *app,
+               "-v", f"{toolchain()}:/opt/jieli:ro", "-w", "/work", DOCKER_IMAGE, f"/opt/jieli/{tool}", *paths]
     else:
-        cmd = [str(toolchain() / tool), *rel]
+        cmd = [str(toolchain() / tool), *paths]
     r = subprocess.run(cmd, cwd=SRC, capture_output=True, text=True)
     if r.returncode:
         sys.stderr.write(r.stdout + r.stderr)
@@ -106,14 +170,12 @@ def generate():
                                                                       # look's Chakra Petch text (gone with it)
         (GEN / old).unlink(missing_ok=True)
     tools = SRC / "tools"
-    subprocess.run([sys.executable, str(tools / "gen_scales.py"), "--check"], check=True)
-    cmds = [[tools / "gen_icons.py", GEN / "ui_icons.h"],
-            [tools / "gen_aa_keycaps.py", GEN / "ui_keycaps.h"],
-            [tools / "gen_ui_palettes.py", GEN / "ui_palettes.h"],
-            [tools / "gen_tables.py", GEN / "melodee_tables.h"],
-            [tools / "gen_help.py", GEN / "pid_help.h"],
-            [tools / "gen_fm6_patches.py", GEN / "melodee_fm6.h"],
-            [tools / "gen_words.py", SRC / "firmware" / "words.tsv", SRC / "web" / "words", GEN / "ann_words.h"]]
+    if APP["name"] == "tessera":
+        subprocess.run([sys.executable, str(tools / "gen_scales.py"), "--check"], check=True)
+    fill = {"gen": str(GEN), "src": str(SRC), "app": str(APP_ROOT or SRC)}
+    cmds = [[c[0], *(str(x).format(**fill) for x in c[1:])] for c in APP["generate"]]
+    if APP["words"] is not None:
+        cmds.append([tools / "gen_words.py", APP["words"], SRC / "web" / "words", GEN / "ann_words.h"])
     procs = [subprocess.Popen([sys.executable, *map(str, c)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True) for c in cmds]
     failed = []
@@ -251,8 +313,8 @@ def build_stub():
 # ---- app
 
 def build_app(stub):
-    subprocess.run([sys.executable, SRC / "tools/gen_909_tables.py", GEN / "x0x_drum_tables.h"], check=True)
-    flags = [*CFLAGS, "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
+    flags = [*CFLAGS, "-Ifirmware/hal", "-Ifirmware/src", *[f"-I{rel(i)}" for i in APP["include"]
+                                                             if Path(i).resolve() != (FW / "src").resolve()], "-Ibuild/gen"]
     os.environ.setdefault("MELODEE_HELP_PACKED", "1")   # melodee-tess: the help texts byte-pair coded (tools/gen_help.py)
     os.environ.setdefault("TESSERA_MIDI_ONLY", "0")   # Tessera MIDI (=1): no sound, 8 tracks; the sequencer, generators and
     midi_only = os.environ["TESSERA_MIDI_ONLY"] == "1"   # MIDI only (docs: BUILDING.md)
@@ -285,8 +347,8 @@ def build_app(stub):
     # marked minsize (tools/size_fns.py), then the IR is compiled at -Os. MELODEE_SIZE=0: -Os everywhere
     size = os.environ.get("MELODEE_SIZE") != "0"
     cmain = (("cc", *flags, "-S", "-emit-llvm", "-Xclang", "-disable-llvm-optzns", "-c",
-              FW / "src" / "melodee.c", "-o", OUT / "melodee.ll") if size else
-             ("cc", *flags, "-c", FW / "src" / "melodee.c", "-o", OUT / "melodee.o"))
+              APP["source"], "-o", OUT / "melodee.ll") if size else
+             ("cc", *flags, "-c", APP["source"], "-o", OUT / "melodee.o"))
     tc_all(("cc", *[f for f in flags if f.startswith("-DMELODEE_DUAL_CORE=")], "-c", FW / "crt0.S", "-o", OUT / "crt0.o"),
            ("cc", "-c", FW / "hal" / "fm1_vec.S", "-o", OUT / "fm1_vec.o"),
            ("cc", "-c", FW / "hal" / "fm1_isr.S", "-o", OUT / "fm1_isr.o"),
@@ -527,9 +589,12 @@ def mmio_check():
             break
         regs |= more
     errors = []
-    for f in sorted([*(FW / "src").glob("*.[ch]"), *(FW / "loader").glob("*.c")]):
+    files = [*(FW / "src").glob("*.[ch]"), *(FW / "loader").glob("*.c")]
+    if Path(APP["dir"]).resolve() != (FW / "src").resolve():     # an app's own sources (--app): hal/ only too
+        files += [*Path(APP["dir"]).glob("*.[ch]")]
+    for f in sorted(files):
         for no, ln in enumerate(strip(f.read_text()).splitlines(), 1):
-            where = f"{f.relative_to(FW)}:{no}"
+            where = f"{f.relative_to(FW) if f.resolve().is_relative_to(FW.resolve()) else f}:{no}"
             for rx, what in ((MMIO_LIT, "register/window address"), (MMIO_CAST, "volatile pointer cast"),
                              (MMIO_ASM, "inline asm")):
                 m = rx.search(ln)
@@ -542,26 +607,31 @@ def mmio_check():
 
 
 def main():
-    global PRODUCT, VERSION
+    global PRODUCT, VERSION, APP
     ap = argparse.ArgumentParser()
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--nightly", action="store_true", help="development package from the current Git commit")
     mode.add_argument("--release", metavar="X.Y[.Z]", help="release build: identity FM-1_8XY, version string vX.Y[.Z]")
     ap.add_argument("--sdk", type=Path, help="JieLi AC79 SDK checkout (default: $AC79_SDK)")
+    ap.add_argument("--app", type=Path, help="build the app described by DIR/app.json (default: Tessera)")
     a = ap.parse_args()
-    name = "tessera.fwsc"
+    if a.app:
+        APP = load_app(a.app)
+    PRODUCT = APP["identity"]
+    stem = APP["package"]
+    name = f"{stem}.fwsc"
     variant = "-1core" if os.environ.get("MELODEE_DUAL_CORE") == "0" else ""
     if a.release:                   # X and Y one digit each: 3.3, 3.3.1 and 3.3-beta2 are all FM-1_833 (three digits at most)
         m = re.fullmatch(r"([1-9])\.(\d)(?:\.(\d))?(-[A-Za-z0-9]+)?", a.release)
         if not m:
             raise SystemExit(f"--release {a.release}: use X.Y[.Z] or X.Y[.Z]-suffix (X 1..9, Y and Z one digit: FM-1_8XY)")
-        PRODUCT = "FM-1_8" + m[1] + m[2]
+        PRODUCT = APP["release_identity"].format(X=m[1], Y=m[2])
         VERSION = "v" + a.release.lower()      # e.g. v1.0, v1.1-rc1
-        name = f"tessera-{a.release}{variant}.fwsc"
+        name = f"{stem}-{a.release}{variant}.fwsc"
     if a.nightly:
         revision = subprocess.check_output(["git", "rev-parse", "--short=7", "HEAD"], cwd=SRC, text=True).strip()
         VERSION = "next-" + revision
-        name = f"tessera-nightly{variant}.fwsc"
+        name = f"{stem}-nightly{variant}.fwsc"
     fm1pkg_make.SDK = a.sdk
     for rel, sha in SDK_SHA256.items():          # fail early without the SDK
         if hashlib.sha256(fm1pkg_make.sdk_file(rel)).hexdigest() != sha:
@@ -594,7 +664,7 @@ def main():
         rel = OUT / f"release-{a.release}{variant}"
         shutil.rmtree(rel, ignore_errors=True)
         (rel / "LICENSES").mkdir(parents=True)
-        app = f"tessera-{a.release}{variant}-app.bin"
+        app = f"{stem}-{a.release}{variant}-app.bin"
         (rel / name).write_bytes(pkg)
         (rel / app).write_bytes(img)
         (rel / "SHA256SUMS").write_text("".join(f"{hashlib.sha256(b).hexdigest()}  {n}\n"
