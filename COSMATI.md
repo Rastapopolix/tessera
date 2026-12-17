@@ -557,6 +557,15 @@ These came over from Tessera MIDI, the FM-1's sequencer-only firmware, and work 
   on. Saved with the project.
 - **CHORD START and RHYTHM** (a CHORD track's GEN sheet): how many chords into the progression the loop begins, and the
   chords' lengths (EVEN, 2-1-1, 1-1-2, 3-1, PUSH a beat early).
+- **BREATH** (MOD > BREATH): a mod source that swells and falls unevenly, a breath each LEN (4 to 64 bars). IN is the share
+  spent rising, HOLD the chance of a held top, DEPTH what scales it (FIXED, ENERGY, PIECE).
+- **HITS and BUSY** (each track's last mod sources): HITS is a pump on that track's every note; BUSY is how much of the
+  last bar it played.
+- **Make room, Fill gaps, Keep out** (a generator's GEN sheet, not ATLAS): pick a track, and this one thins out as that one
+  gets busy, plays only where it rests, or steps off notes that would clash with the one it holds (Keep out: not CHORD).
+- **Relate** (ENTRIES' sheet): a track SWAPs with another (plays while that one is out) or goes in and out WITH it.
+- **The arp's FROM AUTO:** held keys first; else, while playing, the track's own NOTES steps, then a CHORD track's chord,
+  then the scale's root triad. New projects start on AUTO.
 - **CONSTELLATION PLANET** (its GEN sheet): one sky in four has a planet coming round; caught, it plays a four-note figure.
 - **EUCL lanes on ATLAS:** on an ATLAS track, a drum lane with EUCL (SEQ > LANE) plays its Euclidean hits on top of the
   groove.
