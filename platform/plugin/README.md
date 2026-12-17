@@ -23,7 +23,9 @@ tracks, in TESSERA's own window or the FM-1's.
   1..8 through PATTERNS' queue (`pattern_request`). CLK stays INT and CLOCK OUT off (the DAW keeps time). The device's MIDI setup
   (ROUT, DRUM's channel, NOTES OUT, TUNE, and MIDI LEARN's bindings when there are any: `tess_core_setup_save`) goes in
   the DAW state as its bytes, their count and `TGLO`, before `TMST`, never in the `.tsp`; a reused core copy gets its
-  power-on setup back (no bindings). A build from before the bindings reads the record's first five bytes only, so it
+  power-on setup back (no bindings). MASTER is the plugin's, not a parameter of the core: its binding is the parameter
+  `MLEARN_MASTER`, the window says when a hand turned it (`tess_core_master_turned`) and takes what a CC made it
+  (`tess_core_master_learned`). A build from before the bindings reads the record's first five bytes only, so it
   opens such a state without them.
 - **MPE and note expression** (`TESS_MPE`): each note from MIDI remembers its channel and key, and keeps its own
   pressure and slide: an MPE member channel's pressure and CC74, Poly AT, and a CLAP note's PRESSURE and BRIGHTNESS

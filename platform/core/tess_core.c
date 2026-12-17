@@ -107,6 +107,17 @@ static void zq_put(uint32_t op, uint32_t arg, int32_t sign)
     if (zq_w - zq_r < ZQ_N)
         zq[zq_w++ % ZQ_N] = op | (arg & 255u) << 8 | (sign < 0 ? 1u : 0u) << 16;
 }
+/* a value the mouse sets itself, with no knob turned (a slider, a level on TRACKS or MIXER, a typed value): MIDI LEARN
+ * takes it as it takes a knob (a picture's marker that moves two at once: neither) */
+static void hand_set(uint32_t pid, uint32_t tr)
+{
+#if MLEARN_PLUS
+    if (mlearn_on && !ui.menu)
+        mlearn_pick(tr % NTRK, pid);
+#else
+    (void)pid, (void)tr;
+#endif
+}
 static uint8_t zq_fine;                                 /* (TESS_ZA_TURN_FINE: the detents never sped up) */
 static void zq_turn(int32_t role, int32_t n)          /* n detents of a knob (at most 64 at once) */
 {
@@ -688,6 +699,7 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
             return;
         n = n < 0 ? 0 : n > 1000 ? 1000 : n;
         tess_core_param_set(pid, tr, info.min + ((info.max - info.min) * n + 500) / 1000);
+        hand_set(pid, tr);
         ui.force = 1;
         return;
     }
@@ -857,7 +869,7 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
             tess_param_t pi;
             if (z->vrole < 0 || !tess_core_param_info(id, song.sel, &pi)) break;
             if (action == TESS_ZA_TURN_Y)
-                tess_core_param_set(id, song.sel, tess_core_param_get(id, song.sel) + ((z->row & 2) ? -n : n));
+                tess_core_param_set(id, song.sel, tess_core_param_get(id, song.sel) + ((z->row & 2) ? -n : n)), hand_set(id, song.sel);
             else if (action == TESS_ZA_DOUBLE)
                 tess_core_param_set(id, song.sel, pi.def);
             ui.force = 1;
@@ -978,6 +990,7 @@ void tess_core_zone_do(const tess_zone_t *z, uint32_t action, int32_t n)
             const param_desc_t *pd = pid_desc(p, (uint32_t)z->row);
             int32_t v = action == TESS_ZA_DOUBLE ? pd->def : (int32_t)trk[z->row].p[p] + n;
             pid_set(p, (uint32_t)z->row, v < pd->min ? pd->min : v > pd->max ? pd->max : v);
+            hand_set(PID_TRACK(p), (uint32_t)z->row);
             ui.force = 1;
         }
         break;
@@ -1356,6 +1369,25 @@ void tess_core_master(uint32_t v)
 {
     uint32_t k10 = v > 1023u ? 1023u : v;
     song.master_q12 = (int32_t)((k10 * k10) >> 8);   /* (main.c: the pot, squared) */
+#if MLEARN_PLUS
+    mlearn_master = -1;                               /* (a learned CC's value not taken yet: this one is newer) */
+#endif
+}
+void tess_core_master_turned(void)
+{
+#if MLEARN_PLUS
+    mlearn_take_master();
+#endif
+}
+int32_t tess_core_master_learned(void)
+{
+#if MLEARN_PLUS
+    int32_t m = mlearn_master;
+    mlearn_master = -1;
+    return m;
+#else
+    return -1;
+#endif
 }
 uint32_t tess_core_master_get(void)
 {
@@ -2168,6 +2200,9 @@ void tess_core_tracks_do(const tess_zone_t *z, uint32_t action, int32_t n)
         if (action == TESS_ZA_DOUBLE) v = TP[p].def;
         else if (click || !n) return;
         pid_set(p, tr, v < TP[p].min ? TP[p].min : v > TP[p].max ? TP[p].max : v);
+#if TESS_HAS_POINTER
+        hand_set(PID_TRACK(p), tr);
+#endif
     }
     ui.force = 1;
 #else
@@ -2293,12 +2328,19 @@ static void setup_learn(const uint8_t *in, uint32_t len)
     for (k = 0; k < n && used < MLEARN_N && 1u + (k + 1u) * SETUP_MAP <= len; k++) {
         const uint8_t *b = in + 1u + k * SETUP_MAP;
         uint16_t pid = (uint16_t)(b[2] | b[3] << 8);
-        if (!mlearn_ok(b[0]) || b[1] >= NTRK || !pid_find(pid))
+        if (!mlearn_ok(b[0]) || b[1] >= NTRK || (!pid_find(pid) && !(MLEARN_PLUS && pid == MLEARN_MASTER)))
             continue;
         mlearn[used].track = b[1];
         mlearn[used].pid = pid;
         mlearn[used++].cc = b[0];
     }
+    mlearn_dirty = 0;                             /* (the front end's own record: nothing new to keep) */
+}
+uint32_t tess_core_setup_changed(void)
+{
+    uint32_t was = mlearn_dirty;
+    mlearn_dirty = 0;
+    return was;
 }
 uint32_t tess_core_setup_load(const uint8_t *in, uint32_t len)
 {
@@ -2618,6 +2660,7 @@ uint32_t tess_core_zone_type(const tess_zone_t *z, const char *text)
     }
     if (bd < 0 || !tess_core_param_set(pid, tr, best))
         return 1;
+    hand_set(pid, tr);
     ui.force = 1;
     return 0;
 #else
