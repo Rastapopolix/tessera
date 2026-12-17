@@ -102,6 +102,7 @@ a:hover { background: var(--fg); color: var(--bg); text-decoration: none; }
               text-transform: uppercase; text-decoration: none; }
 .channels a:hover { border-color: var(--fg); color: var(--fg); background: none; }
 .channels a[aria-current="page"] { border-color: var(--fg); color: var(--fg); }
+.channels small:empty { display: none; }
 .channels small { flex-basis: 100%; text-align: center; color: var(--dim); font-size: 12px; }
 .shells i { width: 30px; height: 30px; border-radius: 50%; box-sizing: border-box; border: 8px solid var(--sw-body);
             background: var(--sw-btn); box-shadow: 0 0 0 1px #555; }
@@ -166,9 +167,10 @@ footer small { font-size: 11px; opacity: .8; }
 </div>
 <p class="said" id="said" aria-live="polite" hidden></p>
 <div class="shells" id="shells" role="group" aria-label="The FM-1's shell"><span data-t="shellL">Shell</span></div>
-<!-- the release and the beta (firmware/beta.json's sim, web/publish_beta.py --sim): shown when the site has a beta's simulator -->
+<!-- the release, the beta when the site has its simulator (firmware/beta.json's sim, web/publish_beta.py --sim), and Soft
+     Wax's, on its own site: another firmware for the FM-1 on Tessera's platform (github.com/Rastapopolix/soft-wax) -->
 <nav class="channels" id="channels" aria-label="Which firmware" hidden><span data-t="firmwareL">Firmware</span>
-  <a id="ch-release" href="../sim/">Release</a><a id="ch-beta" href="../sim-beta/">Beta</a>
+  <a id="ch-release" href="../sim/">Release</a><a id="ch-beta" href="../sim-beta/" hidden>Beta</a><a id="ch-softwax" href="https://rastapopolix.github.io/soft-wax/sim/">Soft Wax</a>
   <small id="ch-note"></small></nav>
 
 <div class="guide">
@@ -1730,23 +1732,24 @@ ffile.addEventListener("change", async () => {
 });
 document.addEventListener("visibilitychange", () => send({ type: "visible", on: !document.hidden }));
 
-// ------------------------------------------------------------------ the release and the beta
-// The site's channels (firmware/release.json, beta.json; web/make_site.py): with a beta's simulator (beta.json's sim,
-// webapp/sim-beta/), a link to each, this one marked. Nothing shows where there is none (a local build, no beta).
+// ------------------------------------------------------------------ the release, the beta, Soft Wax
+// The site's channels (firmware/release.json, beta.json; web/make_site.py): the release and, with a beta's simulator
+// (beta.json's sim, webapp/sim-beta/), the beta, this one marked; Soft Wax's simulator always (a plain link).
 (async () => {
   const get = (f) => fetch(`../../firmware/${f}`, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const [release, beta] = await Promise.all([get("release.json"), get("beta.json")]);
-  if (!beta || !beta.sim || !release) return;
-  const rel = document.getElementById("ch-release"), bet = document.getElementById("ch-beta");
+  const rel = document.getElementById("ch-release"), bet = document.getElementById("ch-beta"), hasBeta = !!(release && beta && beta.sim);
   const names = () => {
-    rel.textContent = tr("chRelease", { v: release.version });
+    rel.textContent = release ? tr("chRelease", { v: release.version }) : "Tessera";   // (no release.json: a local build)
+    if (!hasBeta) return;
     bet.textContent = tr("chBeta", { v: beta.version });
     document.getElementById("ch-note").textContent = tr(BETA ? "noteBeta" : "noteRelease");
   };
   names();
   langHooks.push(names);
-  bet.href = beta.sim;
-  (BETA ? bet : rel).setAttribute("aria-current", "page");
+  if (hasBeta) bet.href = beta.sim;
+  bet.hidden = !hasBeta;
+  (BETA && hasBeta ? bet : rel).setAttribute("aria-current", "page");
   document.getElementById("channels").hidden = false;
 })();
 applyLang();
