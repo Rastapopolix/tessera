@@ -209,6 +209,10 @@ details.more-ways .dl b { display: block; color: var(--ink); font: 14px/1.3 var(
 details.more-ways .dl span { display: block; margin-top: 6px; }
 details.more-ways a { color: var(--ink); }
 .about { max-width: 46em; }
+.about.with-pic { max-width: none; display: grid; grid-template-columns: minmax(0, 46em) 252px; gap: 40px; align-items: start; }
+.about .portrait { margin: 0; }
+.about .portrait .screen { padding: 4px; }
+@media (max-width: 860px) { .about.with-pic { grid-template-columns: 1fr; gap: 24px; } .about .portrait { max-width: 252px; } }
 .about p { margin: 0; }
 .about .note { margin-top: 20px; }
 .about .support { margin-top: 20px; }
@@ -673,13 +677,14 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
       <div data-h="about_kicker" class="kicker">About</div>
       <h2 data-h="about_h2">Who makes Tessera</h2>
     </header>
-    <div class="about">
+    <div class="about with-pic">
       <div>
         <p data-h="about_p1">I'm Theo Dainis, from Aotearoa New Zealand. I've been using and building synthesisers for the past 15 years, and I'm passionate about modular and open source. I’m heavily influenced by Elektron, Mutable Instruments and the Monome and Whimsical Raps world. I love the DIY side: building things, and learning how music hardware works on the inside. Tessera is the sequencer I wanted on the FM-1: modular in a box, a small instrument that writes with you.</p>
         <div data-h="about_note1" class="note"><b>Built with Claude Code.</b> As much as I’d like to take the credit, Tessera's code is written with <a href="https://claude.com/claude-code">Claude Code</a>, Anthropic's AI coding tool. I designed it, made the decisions, and test it on my own FM-1. It’s experimental, so please report anything odd. The source is open, so you can read every line and every change. Like any firmware, it comes with no warranty: save a <b>Complete backup</b> from the <a href="webapp/editor/">web editor</a> before you flash.</div>
         <p data-h="about_support" class="support">Tessera is free and open source, and it stays that way. If it has given you some good hours of music, you can buy me a coffee on Ko-fi. Donations go first to the Mac version of Cosmati, the plugin (an Apple developer account, to sign it), then to Andamento, the open-source hardware, and to more time for Tessera.</p>
         <div class="cta support-cta"><a data-h="about_kofi" class="btn" href="https://ko-fi.com/Rastapopolix">Support on Ko-fi</a></div>
       </div>
+      <figure class="portrait"><div class="screen"><img src="media/brand/about_oxherder.png" alt="A herder playing a flute while riding an ox, after a traditional Zen ox-herding painting, made of small tiles in the Mono look: yellow on black, dots for the sky and hollow tiles for the ground" loading="lazy" width="480" height="480"></div></figure>
     </div>
   </div>
 </section>
