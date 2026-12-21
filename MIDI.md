@@ -148,7 +148,7 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
   always work). When no computer has connected 3 seconds after the start screen, Tessera MIDI asks **TURN ON USB
   HOST?**: OCT+ turns it on, OCT- leaves it off. With a computer plugged in it never asks. MENU > **HOST ASK** OFF
   stops the question (kept with the device).
-- **MIDI OUT** lists all 8 tracks with their channel and device; its OCT+ sheet sets each track's PORT. **MIDI IN**
+- **MIDI OUT** lists all 8 tracks with their channel and device; its OCT+ sheet sets each track's PORT and makes it a drum track or not (DRUMS). **MIDI IN**
   sets what comes in: the port, the drum channel, the routing and the clock.
 - **CLOCK**: NOTE (NOTES OUT: KEYS, ALL or OFF), CLK (CLOCK OUT: MIDI clock with START and STOP), TO (CLOCK TO: the
   clock to all devices or one) and CC (MIDI CC IN: ON lets CCs and NRPNs set parameters). Kept with the device.
@@ -174,6 +174,12 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
   channel. To learn one, hold OCT- and move a knob on your gear.
 
 ## Drum tracks and lanes
+
+Any track can be a drum track: on MENU > MIDI SETUP > MIDI OUT, hold OCT+ for its sheet and turn **Drums T1** to
+**T4** ON (tracks 5 to 8: PRESETS right first), or OFF to make it a note track again. Track 4 of a new project is one
+already, and NEW SONG's DRUMS role makes one too. The switch works while playing (the track's notes let go first),
+undo puts it back, and the pattern's steps stay as written. A drum track on channel AUTO plays on the DRUM channel
+(MIDI SETUP > MIDI IN).
 
 A drum track's 8 lanes can each have their own NOTE, channel and NUDGE, CHANCE and COND, and their own LEN, DIV, EUCL
 (with ROT) and RATCH: SEQ > **LANE** and **LANE+** (hold OCT- for COND and NUDGE); a black key picks the lane. A track
