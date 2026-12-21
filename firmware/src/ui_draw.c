@@ -1431,12 +1431,12 @@ static void draw_columns(void)
     col_sh = 0;
 }
 
-/* SIM CONTROL (panel.c sim, ui_input.c sim_input): the panel plays the web simulator; how to take it back, and FX + GLO
- * held as a bar filling for SIM_EXIT_MS */
+/* SIM CONTROL (panel_link.c pn.sim, ui_input.c sim_input): the panel plays the web simulator; how to take it back, and FX + GLO
+ * held as a bar filling for PN_SIM_EXIT_MS */
 static void draw_sim(void)
 {
     static uint32_t shown;
-    uint32_t w = sim.on == 2u ? 200u : sim.t0 ? (fm1_ms - sim.t0) * 200u / SIM_EXIT_MS : 0u;
+    uint32_t w = pn.sim.on == 2u ? 200u : pn.sim.t0 ? (fm1_ms - pn.sim.t0) * 200u / PN_SIM_EXIT_MS : 0u;
     if (w > 200u)
         w = 200u;
     if (ui.force) {
@@ -1708,7 +1708,7 @@ static void ui_draw_frame(void)
         return;
     }
     if (!scr_frame()) return;
-    if (!sim.on && !ui.uboot) scr_idle();
+    if (!pn.sim.on && !ui.uboot) scr_idle();
     ui.frame++;
     UZ(uz_frame());                                     /* (a forced frame: the screen's zones drawn anew) */
     if (palette_track(song.sel))                       /* THEME is the selected track's colour */
@@ -1722,7 +1722,7 @@ static void ui_draw_frame(void)
         draw_head();
         return;
     }
-    if (sim.on) {
+    if (pn.sim.on) {
         draw_sim();
         draw_head();
         ui.force = 0;

@@ -23,6 +23,7 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 { (void)x; (void)y; (void)w; (void)h; (void)p; }
 static int str_eq(const char *a, const char *b) { return !strcmp(a, b); }
 #include "../firmware/src/gfx.c"
+#include "../firmware/src/panel_link.c"   /* (PANEL's state and SIM CONTROL: usb.c includes it on the FM-1) */
 #include "../firmware/src/panel.c"
 static void settings_save(void) {}
 static uint8_t settings_boot, settings_boot_last, settings_drumch = 0;   /* (params.c) */

@@ -412,13 +412,17 @@ grid lives in the steps themselves, so every engine has it:
 ## The panel for the web simulator (command 75)
 
 The web simulator (`web/sim`) mirrors a connected FM-1's panel: its knobs, buttons, keys and MASTER play
-the simulator. The firmware side is `ed_panel` in `editor.c`.
+the simulator. Since 2026-12-21 this is the FM-1 platform's, not the editor's: `firmware/src/panel_link.c`, included
+by `usb.c`, answers it for every app on the platform (Tessera, Soft Wax, Reel), so one simulator page works with any of
+them. `usb.c` takes the request before the app sees it; the answer and the stream come from the main loop
+(`pn_service`).
 
 | cmd | Request | Reply |
 | --- | --- | --- |
-| 75 PANEL | 1 on, 0 off | on (0/1) |
+| 75 PANEL | 1 on, 0 off, 3 on and SIM CONTROL asked for | on (0/1) |
 
-The simulator sends `PANEL 1` about once a second while it listens and `PANEL 0` when it stops. Three
+The simulator sends `PANEL 1` about once a second while it listens and `PANEL 0` when it stops. The answer
+comes one pass of the main loop later, and the channel messages from the pass after it. Three
 seconds without a request, or a USB reset, turns it off too. Firmware without it (3.5 and older) gives no reply. While it is on, the
 device also sends these channel messages on **channel 16**, besides its usual MIDI OUT:
 
@@ -432,7 +436,8 @@ device also sends these channel messages on **channel 16**, besides its usual MI
 Within one pass, buttons go before keys and keys before knobs, so a held button reaches the simulator before
 the knob it is held with. A message waits until the queue has room, so none is lost.
 
-With **SIM CONTROL** on (the device's menu) the device acts on none of its own panel; the messages are as above,
+With **SIM CONTROL** on (Tessera: the device's menu; any app: `PANEL 3`, the simulator's request, which the app may
+take up) the device acts on none of its own panel; the messages are as above,
 but for FX and GLO: pressed together they are its way out and are not sent; one alone is sent 150 ms after it went
 down (a shorter tap: press and release then), and one already sent gets its release when the other joins it. The
 simulator needs no change for it.

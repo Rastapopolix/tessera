@@ -162,7 +162,7 @@ static void app_power(uint8_t a, uint8_t c, uint8_t e) /* 5 V in and the charger
 static void app_master(uint32_t k10)                   /* the master knob, 0..1023, smoothed */
 {
     song.master_q12 = (k10 * k10) >> 8;            /* 0 .. ~4096 */
-    panel_out_master = (uint16_t)k10;              /* (editor.c ED_PANEL) */
+    pn.master = (uint16_t)k10;                     /* (PANEL's MASTER, panel_link.c) */
 #if TESSERA_MIDI_ONLY
     tm_master_tick(k10);                           /* (no sound: what MENU > MASTER KNOB picks, ui.c) */
 #endif
