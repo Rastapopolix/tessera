@@ -213,7 +213,7 @@ main .downloads p { color: var(--mid); }
   <a class="wide" href="../webapp/editor-midi/">EDITOR</a>
   <button class="theme" id="theme" type="button" aria-label="Light or dark page"></button>
 </div>
-<div class="row pages"><nav aria-label="Tessera MIDI pages"><a href="../midi/#first-steps" title="First steps: install, connect your gear, play">START</a><a href="../midi/" title="What Tessera MIDI adds and leaves out" aria-current="page">MANUAL</a><a href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#tessera-midi-crow-just-friends-and-w" title="Patches for crow, Just Friends and W/, step by step">RECIPES</a><a href="../manual/" title="Everything else works as the Tessera Synth manual describes">SYNTH MANUAL</a></nav>
+<div class="row pages"><nav aria-label="Tessera MIDI pages"><a href="../midi/#first-steps" title="First steps: install, connect your gear, play">START</a><a href="../midi/" title="What Tessera MIDI adds and leaves out" aria-current="page">MANUAL</a><a href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#tessera-midi-drum-machines-and-synths" title="Patches for your gear, crow, Just Friends and W/, step by step">RECIPES</a><a href="../manual/" title="Everything else works as the Tessera Synth manual describes">SYNTH MANUAL</a></nav>
 <button class="contents" id="contents" type="button" aria-expanded="false" aria-controls="side">CONTENTS</button></div>
 </header>
 <div class="layout">
@@ -232,7 +232,7 @@ over MIDI (USB, or the USB host with up to four devices and crow). In return it 
 voice limit, MIDI effects, routing, scenes and the modular extras. Choose it in the installer; choose Tessera Synth
 (the standard build) to go back. It has its own version numbers; the projects open in both.</p>
 </blockquote>
-<p>This manual describes <strong>Tessera MIDI 1.1</strong> (<a href="https://github.com/Rastapopolix/tessera/blob/HEAD/docs/RELEASE_MIDI_1.1.md">what's new</a>; the first stable release was
+<p>This manual describes <strong>Tessera MIDI 1.2</strong> (<a href="https://github.com/Rastapopolix/tessera/blob/HEAD/docs/RELEASE_MIDI_1.2.md">what's new</a>; the first stable release was
 <a href="https://github.com/Rastapopolix/tessera/blob/HEAD/docs/RELEASE_MIDI_1.0.md">1.0</a>). MENU &gt; ABOUT shows the version on your FM-1.</p>
 <p>Tessera MIDI is the same firmware with the sound engines and effects taken out and the room used for MIDI. The
 sequencer, the generators, the long form (EVOLVE, FORM, ENTRIES, CHAIN, PIECE, LANDSCAPE), ENERGY, harmony and the
@@ -487,7 +487,7 @@ cable) between them.</li>
 always work). When no computer has connected 3 seconds after the start screen, Tessera MIDI asks <strong>TURN ON USB
 HOST?</strong>: OCT+ turns it on, OCT- leaves it off. With a computer plugged in it never asks. MENU &gt; <strong>HOST ASK</strong> OFF
 stops the question (kept with the device).</li>
-<li><strong>MIDI OUT</strong> lists all 8 tracks with their channel and device; its OCT+ sheet sets each track's PORT. <strong>MIDI IN</strong>
+<li><strong>MIDI OUT</strong> lists all 8 tracks with their channel and device; its OCT+ sheet sets each track's PORT and makes it a drum track or not (DRUMS). <strong>MIDI IN</strong>
 sets what comes in: the port, the drum channel, the routing and the clock.</li>
 <li><strong>CLOCK</strong>: NOTE (NOTES OUT: KEYS, ALL or OFF), CLK (CLOCK OUT: MIDI clock with START and STOP), TO (CLOCK TO: the
 clock to all devices or one) and CC (MIDI CC IN: ON lets CCs and NRPNs set parameters). Kept with the device.</li>
@@ -513,6 +513,11 @@ open to measure the timing.</li>
 channel. To learn one, hold OCT- and move a knob on your gear.</li>
 </ul>
 <h2 id="drum-tracks-and-lanes">Drum tracks and lanes</h2>
+<p>Any track can be a drum track: on MENU &gt; MIDI SETUP &gt; MIDI OUT, hold OCT+ for its sheet and turn <strong>Drums T1</strong> to
+<strong>T4</strong> ON (tracks 5 to 8: PRESETS right first), or OFF to make it a note track again. Track 4 of a new project is one
+already, and NEW SONG's DRUMS role makes one too. The switch works while playing (the track's notes let go first),
+undo puts it back, and the pattern's steps stay as written. A drum track on channel AUTO plays on the DRUM channel
+(MIDI SETUP &gt; MIDI IN).</p>
 <p>A drum track's 8 lanes can each have their own NOTE, channel and NUDGE, CHANCE and COND, and their own LEN, DIV, EUCL
 (with ROT) and RATCH: SEQ &gt; <strong>LANE</strong> and <strong>LANE+</strong> (hold OCT- for COND and NUDGE); a black key picks the lane. A track
 running ATLAS has the lanes too: NOTE, channel and NUDGE for its parts, and <strong>EUCL on top of the groove</strong>: a lane with
@@ -565,8 +570,8 @@ this sky has none (ROLL for another). Off by default.</p>
 <p>MODE <strong>CELLS</strong> (after Anemoia's TREE, by HijolGit) is a row of 16 cells, one a step. Each time round the row grows
 a new generation by a cellular rule: each cell lives or dies by itself and its two neighbours. A live cell plays; the
 more live cells around it (two either side), the higher and louder the note, over SPAN octaves of the scale. A row
-that dies out or stops changing is sown again. KNOB 1 <strong>RULE</strong> picks the rule (30, 45, 54, 60, 90, 105, 110, 150,
-184; 110 by default), KNOB 2 <strong>DENS</strong> how full a new row is sown (1 to 100 %), KNOB 3 <strong>SPAN</strong> 1 to 3 octaves. ROLL
+that dies out or stops changing is sown again. KNOB 2 <strong>RULE</strong> picks the rule (30, 45, 54, 60, 90, 105, 110, 150,
+184; 110 by default), KNOB 3 <strong>DENS</strong> how full a new row is sown (1 to 100 %), KNOB 4 <strong>SPAN</strong> 1 to 3 octaves. ROLL
 sows a new first row from the seed; PLAY starts from it again; MUTATE turns some cells over. The picture is a tree
 that grows a branch each generation. With ROUTE's VEL AT on <strong>GEN</strong>, the newborn cells (alive now, dead the
 generation before) go out on VEL CH: the steady part of the pattern on one sound, what changes on another.</p>
@@ -578,8 +583,8 @@ branch wanders off and the melody returns to where the branch left the trunk; <s
 moves after it go the other way; <strong>r</strong> and <strong>!</strong> nudge the note at random, the same nudges each time through. The
 notes wrap round three octaves of the scale. The phrase has the same shape inside itself at every size, and each
 extra GEN makes it several times longer before it comes round.</p>
-<p>KNOB 1 <strong>PLANT</strong> picks one of eight plants: WEED, BUSH, FERN and VINE branch, TWIG rests between its branches, STAR
-and KOCH wind with no branches, WILD wanders. KNOB 2 <strong>GEN</strong> is the number of rewrites (1 to 5). KNOB 3 <strong>ANGLE</strong> is
+<p>KNOB 2 <strong>PLANT</strong> picks one of eight plants: WEED, BUSH, FERN and VINE branch, TWIG rests between its branches, STAR
+and KOCH wind with no branches, WILD wanders. KNOB 3 <strong>GEN</strong> is the number of rewrites (1 to 5). KNOB 4 <strong>ANGLE</strong> is
 how many degrees of the scale each turn moves (1 to 4). Notes in a branch are softer than the trunk's; set ROUTE's VEL
 AT to <strong>GEN</strong> and they go out on VEL CH, so the trunk and its branches can play two instruments. ROLL turns some of
 the plant's turns round from the seed (seed 0: the plant as written); MUTATE turns some round; PLAY starts from the
@@ -789,19 +794,19 @@ follow the map.</p>
 </tr>
 <tr>
 <td>TWEAK, OCT- held, KNOB 3: FOLLOW RHYTHM <strong>NOKICK</strong>, <strong>AFTER</strong></td>
-<td>Following an ATLAS track: NOKICK plays the track's own hits but never on a kick (a house bass between the kicks); AFTER plays only the step after each kick (a rolling techno bass). Older firmware plays them as OWN</td>
+<td>Following an ATLAS track: NOKICK plays the track's own hits but never on a kick (a house bass between the kicks); AFTER plays only the step after each kick (a rolling techno bass). The notes are the track's own (<a href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#a-bass-between-the-kicks-nokick">recipe</a>). On 1.1 and earlier its track number must be higher than the ATLAS track's, or it hears each kick a step late, and its pitches come from the drum hits. Older firmware plays them as OWN</td>
 </tr>
 <tr>
 <td>MODS source <strong>KICK</strong></td>
-<td>1 on each ATLAS kick (any track's, unmuted), falling to 0 over an eighth note. Onto CC 7 or a filter CC with a negative AMOUNT: the sidechain pump, on gear with no sidechain input. Comes last in the list, with BUILD</td>
+<td>1 on each ATLAS kick (any track's, unmuted), falling to 0 over an eighth note. Onto CC 7 or a filter CC with a negative AMOUNT: the sidechain pump, on gear with no sidechain input (or let <a href="#breath-a-mod-source-that-breathes">MAKE BED</a> write it). The CC rests at 127 and falls by AMOUNT on each kick; on 1.1 and earlier it stays at 0, and the pump needs <a href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#a-pad-that-ducks-on-the-kick-make-bed-or-a-bus">a bus</a>. Comes last in the list, with BUILD</td>
 </tr>
 <tr>
 <td>MODS source <strong>HITS</strong> (each track's, after its IN and LFOs)</td>
-<td>KICK's pump from any track: 1 on each of that track's notes (unmuted), falling to 0 over an eighth note. T2 HITS onto a pad's CC 7 with a negative AMOUNT ducks the pad on the snare; a CHORD stab's track pumps the bass. Older Tessera MIDI firmware drops a mod from it</td>
+<td>KICK's pump from any track: 1 on each of that track's notes (unmuted), falling to 0 over an eighth note. T2 HITS onto a pad's CC 7 with a negative AMOUNT ducks the pad on the snare (1.1 and earlier: through a bus, as KICK); a CHORD stab's track pumps the bass. Older Tessera MIDI firmware drops a mod from it</td>
 </tr>
 <tr>
 <td>MODS source <strong>BUSY</strong> (each track's, after its HITS)</td>
-<td>How busy that track has been: how many of the last bar's sixteenths it played (all 16 = full), eased bar to bar (half the way a bar; halving each silent bar). T1 BUSY onto T4's filter CC with a negative AMOUNT: the pad darkens as the drums fill up. Stopped: 0. Older Tessera MIDI firmware drops a mod from it</td>
+<td>How busy that track has been: how many of the last bar's sixteenths it played (all 16 = full), eased bar to bar (half the way a bar; halving each silent bar). T1 BUSY onto T4's filter CC with a negative AMOUNT: the pad darkens as the drums fill up (1.1 and earlier: through a bus, as KICK). Stopped: 0. Older Tessera MIDI firmware drops a mod from it</td>
 </tr>
 <tr>
 <td>GEN, OCT+ held (the generator's sheet): <strong>Make room</strong>, <strong>Fill gaps</strong>, <strong>Keep out</strong>, each OFF or a track</td>
@@ -816,7 +821,7 @@ GROOVE OFF in their place, STAB as OFFBEAT; saving it here drops them.</p>
 BUILD is kept apart from Tessera Synth, which plays without it. Older Tessera MIDI and Cosmati betas that don't know KICK
 or BUILD may not open a project with such a mod.</p>
 <blockquote>
-<p><strong>Try this:</strong> four tracks: ATLAS drums, a TURING bass FOLLOWing T1 with RHYTHM NOKICK, a CHORD stab, a lead. On
+<p><strong>Try this:</strong> four tracks: ATLAS drums, a TURING bass FOLLOWing T1 with RHYTHM NOKICK and QNT CHRD, a CHORD stab, a lead. On
 CHAIN's sheet pick TECHNO, OCT+, then Its feel, OCT+. Set Build roll to the drums' track and give the lead's filter
 CC a mod from BUILD. Press PLAY.</p>
 <p><strong>Dub techno:</strong> a CHORD track on HIT OFFBEAT, its MIDI ECHO at 4 repeats of a dotted 1/8 with FADE 25, and an LFO CC
