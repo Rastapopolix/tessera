@@ -76,6 +76,19 @@
   dialog { width: min(560px, calc(100vw - 32px)); background: var(--surf); color: var(--text); border: 0; padding: 0 24px 20px; }
   dialog::backdrop { background: rgba(13, 19, 38, .88); }
   dialog .bar { margin: 0 -24px 22px; }
+  /* the mark builds as it installs (2026-12-22): the eight outline tiles traced one by one as the bar fills, a snake
+   * from the bottom left to the top; the solid tile set last, at 100 %; a failure leaves it unset */
+  .run-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 12px; }
+  .run-head h2 { margin: 0; }
+  #run-mark { width: 72px; height: 72px; flex: none; color: var(--gold); }
+  #run-mark rect { fill: none; stroke-width: 4; }
+  #run-mark .g { stroke: var(--line); }
+  #run-mark .t { stroke: currentColor; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .3s linear; }
+  #run-mark .s { fill: currentColor; stroke: none; opacity: 0; transform-origin: 64px 13px; transform: scale(.3);
+                 transition: opacity .2s, transform .45s cubic-bezier(.3, 1.7, .5, 1); }
+  #run-mark.set .s { opacity: 1; transform: none; }
+  dialog.fail #run-mark { color: var(--mid); }
+  @media (prefers-reduced-motion: reduce) { #run-mark .t, #run-mark .s { transition: none; } }
   dialog h2 { font-size: 22px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; margin: 0 0 12px; }
   .keep { border-left: 4px solid var(--gold); background: var(--raise); padding: 10px 14px; font-weight: 500; }
   .stages { list-style: none; counter-reset: st; display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap);
@@ -156,7 +169,7 @@
   </div>
   <dialog id="run" aria-labelledby="run-title">
     <div class="bar" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-    <h2 id="run-title"></h2>
+    <div class="run-head"><h2 id="run-title"></h2><svg id="run-mark" viewBox="0 0 78 78" aria-hidden="true"><rect class="g" x="4" y="5" width="18" height="18"/><rect class="g" x="31" y="3" width="18" height="18"/><rect class="g" x="5" y="30" width="18" height="18"/><rect class="g" x="30" y="30" width="18" height="18"/><rect class="g" x="55" y="31" width="18" height="18"/><rect class="g" x="4" y="55" width="18" height="18"/><rect class="g" x="31" y="57" width="18" height="18"/><rect class="g" x="55" y="55" width="18" height="18"/><rect class="g" x="53" y="2" width="22" height="22"/><rect class="t" pathLength="1" x="4" y="5" width="18" height="18"/><rect class="t" pathLength="1" x="31" y="3" width="18" height="18"/><rect class="t" pathLength="1" x="5" y="30" width="18" height="18"/><rect class="t" pathLength="1" x="30" y="30" width="18" height="18"/><rect class="t" pathLength="1" x="55" y="31" width="18" height="18"/><rect class="t" pathLength="1" x="4" y="55" width="18" height="18"/><rect class="t" pathLength="1" x="31" y="57" width="18" height="18"/><rect class="t" pathLength="1" x="55" y="55" width="18" height="18"/><rect class="s" x="53" y="2" width="22" height="22"/></svg></div>
     <p class="keep" data-t="runKeep"></p>
     <ol class="stages">
       <li id="run-st1" data-t="stPrep"></li><li id="run-st2" data-t="stLoader"></li>
@@ -1077,17 +1090,26 @@ window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault
 const STAGES = {start: 1, verify: 1, backup: 1, loader: 2, write: 3, reboot: 4, done: 5};
 let runStage = 0;
 const runShow = (n) => { for (let i = 1; i <= 4; i++) $("run-st" + i).className = i < n ? "done" : i === n ? "now" : ""; };
+// the mark in the install window: tile j of the eight is traced while the bar is between j/8 and (j+1)/8 of 97 %
+// (the write ends at 97 %), the solid tile set by runEnd(true) alone
+const MARK_ORDER = [5, 6, 7, 4, 3, 2, 0, 1];
+function runMark(pct, set) {
+  const m = $("run-mark"); if (!m) return;
+  const t = m.querySelectorAll(".t");
+  MARK_ORDER.forEach((i, j) => { t[i].style.strokeDashoffset = 1 - Math.max(0, Math.min(1, pct / 97 * 8 - j)); });
+  m.classList.toggle("set", !!set);
+}
 function runOpen(title) {
   runTitle = title; runStage = 0;
   $("run-title").textContent = t(title); $("run-status").textContent = ""; $("log").textContent = "";
   $("bar").value = 0; $("run-pct").textContent = "0 %"; $("run-close").disabled = true; $("run").className = "";
-  runShow(0);
+  runShow(0); runMark(0);
   if ($("run").showModal && !$("run").open) $("run").showModal();
 }
 function runStep(k, pct) {
   const n = STAGES[k];
   if (n && n > runStage) { runStage = n; runShow(n); log(t(k)); }
-  if (pct !== undefined) { $("bar").value = pct; $("run-pct").textContent = `${Math.floor(pct)} %`; }
+  if (pct !== undefined) { $("bar").value = pct; $("run-pct").textContent = `${Math.floor(pct)} %`; runMark(pct, pct >= 100); }
 }
 function runEnd(ok) {
   if (!ok && runStage === 0) { if ($("run").close) $("run").close(); return; }
