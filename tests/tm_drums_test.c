@@ -585,6 +585,53 @@ static void saved(void)
           "all 0: no part saved, and a record without it reads as all 0");
 }
 
+/* MIDI OUT's sheet (OCT+ held), Drums T1..T4: a note track made a drum track and back without a new song; its lane
+ * pages then shown; a track whose own engine is DRUM (T4) made a note track on FM6; undone as a sound load; saved */
+static void drums_switch(void)
+{
+    static uint8_t rec[TSP_MAX];
+    char v[16];
+    uint32_t k, row = 0xFFu, row4 = 0xFFu, len, seen = 0;
+    setup();
+    for (k = 1; k < 4u; k++) set_engine_of(&trk[k], k == 3u ? ENGI_DRUM : ENGI_FM6);
+    song.sel = 0;
+    undo_clear();
+    CHECK(dt_go("MIDI OUT"), "MIDI OUT shown");
+    page_sheet_open();
+    for (k = 0; k < sr.n; k++) {
+        if (!strcmp(sr.lb[k], "Drums T2")) row = k;
+        if (!strcmp(sr.lb[k], "Drums T4")) row4 = k;
+    }
+    CHECK(pop.on == POP_SHEET && sr.n == 16u && row != 0xFFu && row4 == row + 2u,
+          "OCT+: the sheet has Drums T1..T4 (%u rows)", sr.n);
+    if (row == 0xFFu) return;
+    sr_v(v, row);
+    CHECK(!strcmp(v, "OFF") && !drum_track(&trk[1]), "  T2 a note track: OFF (%s)", v);
+    sr_turn(row, 1);
+    sr_v(v, row);
+    CHECK(drum_track(&trk[1]) && !strcmp(v, "ON") && !drum_track(&trk[2]), "  turned: T2 a drum track, ON (%s)", v);
+    sr_turn(row, 1);
+    CHECK(!drum_track(&trk[1]) && trk[1].eng_req == TRK_DEF[1][0], "  turned again (an ON / OFF row turns over): a note "
+          "track on its own engine");
+    sr_turn(row, -1);
+    CHECK(drum_track(&trk[1]), "  turned the other way: a drum track again");
+    sr_turn(row4, -1);
+    CHECK(!drum_track(&trk[3]) && trk[3].eng_req == ENGI_FM6, "  T4 (DRUM its own engine) OFF: a note track on FM6");
+    undo_step(0);
+    CHECK(drum_track(&trk[3]), "  undo: T4 a drum track again");
+    pop.on = 0;
+    song.sel = 1;
+    for (k = 0; k < NPAGES; k++) seen += dl_page(&PAGES[k]) && page_visible(k);
+    CHECK(seen == 2u, "  T2 selected: LANE and LANE+ shown (%u)", seen);
+    len = rt_pack();
+    memcpy(rec, proj_wire_u.raw, len);
+    set_engine_of(&trk[1], ENGI_FM6);
+    CHECK(len && !rt_load(rec, len) && drum_track(&trk[1]) && drum_track(&trk[3]) && !drum_track(&trk[2]),
+          "  saved and read back: T2 and T4 drum tracks, T3 not");
+    song.sel = 0;
+    ui.home = 1; frame();
+}
+
 int main(void)
 {
     ui_power_on();
@@ -600,6 +647,7 @@ int main(void)
     extra_pads();
     params();
     new_roles();
+    drums_switch();
     pages();
     saved();
     printf(fails ? "tm drums test: %d FAILED\n" : "tm drums test: ok\n", fails);
