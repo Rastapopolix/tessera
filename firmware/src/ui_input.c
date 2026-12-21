@@ -301,7 +301,7 @@ static void ui_leds(void)
         led_pos_init();
         ready = 1;
     }
-    if (sim.on) {                                       /* SIM CONTROL: FX and GLO breathe (the way out), the rest dark */
+    if (pn.sim.on) {                                    /* SIM CONTROL: FX and GLO breathe (the way out), the rest dark */
         uint8_t *plane = breath_on() ? fm1_led_dim[2] : fm1_led;
         memset(fm1_led, 0, sizeof fm1_led);
         memset(fm1_led_dim, 0, sizeof fm1_led_dim);
@@ -2631,15 +2631,15 @@ static void uh_boot_ask(uint32_t now)
 }
 #endif
 
-/* SIM CONTROL (panel.c sim; the menu turns it on while the simulator mirrors the panel, panel_out): the keys go quiet
+/* SIM CONTROL (panel_link.c pn.sim; the menu turns it on while the simulator mirrors the panel, pn.on, and so does a
+ * simulator's PANEL 3, pn.sim_req): the keys go quiet
  * (seq.c kb_remote) and every note playing stops; the UI takes no input but the knobs' turns, which PANEL sends on
  * (panel_enc). The screen shows how to take the panel back (ui_draw.c draw_sim) and stays on */
 static void sim_enter(void)
 {
-    if (!panel_out)
+    if (!pn.on)
         return;
-    memset(&sim, 0, sizeof sim);
-    sim.on = 1;
+    pn_sim_start();
     kb_remote = 1;
     panic_req = (1u << NTRK) - 1u;                      /* (every track's notes off: seq.c) */
     menu_close();
@@ -2647,15 +2647,20 @@ static void sim_enter(void)
 }
 static void sim_leave(void)
 {
-    sim.on = 0;
+    pn.sim.on = 0;
     kb_remote = 0;
     ui.force = 1;
     ui_message("PANEL BACK");
 }
 static int sim_input(void)                              /* ui_input, every pass: 1 = the pass is the simulator's */
 {
-    uint32_t k, pair = (1u << panel.btn[B_FX]) | (1u << panel.btn[B_GLO]);
-    if (!sim.on)
+    uint32_t k;
+    if (pn.sim_req) {                                   /* a simulator asked (PANEL 3): on, as from the menu */
+        pn.sim_req = 0;
+        if (!pn.sim.on)
+            sim_enter();
+    }
+    if (!pn.sim.on)
         return 0;
     for (k = 0; k < NE; k++)
         (void)panel_enc(k);
@@ -2663,18 +2668,8 @@ static int sim_input(void)                              /* ui_input, every pass:
     scrn.idle = fm1_ms;
     if (scrn.st != SCR_ON)
         scr_wake();
-    if (sim.on == 2) {                                  /* ended by FX + GLO: theirs until both are let go */
-        if (!(fm1_in.buttons & pair))
-            sim_leave();
-    } else if (!panel_out) {                            /* the simulator gone (editor.c ed_panel) */
+    if (pn_sim_poll(pn_labels(fm1_in.buttons, panel.btn), fm1_ms) == 2u)   /* FX + GLO held, or the simulator gone */
         sim_leave();
-    } else if ((fm1_in.buttons & pair) != pair) {
-        sim.t0 = 0;
-    } else if (!sim.t0) {
-        sim.t0 = fm1_ms | 1u;
-    } else if (fm1_ms - sim.t0 >= SIM_EXIT_MS) {
-        sim.on = 2;
-    }
     return 1;
 }
 

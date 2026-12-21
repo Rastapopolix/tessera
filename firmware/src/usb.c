@@ -616,6 +616,9 @@ static int app_sysex_short(const uint8_t *m, uint32_t n) { (void)m; (void)n; ret
 static void app_sysex_byte(uint8_t b);
 static int app_sysex_short(const uint8_t *m, uint32_t n);
 #endif
+#if MELODEE_OTA && !defined(MELODEE_LOADER)
+static int pn_hello_in(const uint8_t *m, uint32_t n);   /* PANEL, every app's (panel_link.c, at the end of this file) */
+#endif
 
 /* SysEx assembly: only short commands matter here */
 static void sysex_byte(uint8_t b)
@@ -657,6 +660,11 @@ static void sysex_byte(uint8_t b)
             ok = usb.sysex[i] == UBOOT_KEY[i];
         if (ok)
             usb.uboot_req = 1;
+#if MELODEE_OTA && !defined(MELODEE_LOADER)
+        else if (pn_hello_in(usb.sysex, usb.sx_len)) {
+                                                        /* (PANEL: a simulator mirrors the panel, panel_link.c) */
+        }
+#endif
         else if (app_sysex_short(usb.sysex, usb.sx_len)) {
                                                         /* (Tessera MIDI: BIG SCREEN's hello) */
         }
@@ -1110,3 +1118,5 @@ static void usb_detach(void)
 #endif
     fm1_usb_off();
 }
+
+#include "panel_link.c"    /* PANEL: a web simulator mirrors the panel; SIM CONTROL (every app) */

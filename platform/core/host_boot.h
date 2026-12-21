@@ -92,7 +92,7 @@ static void ui_power_on(void)
     track_solo = 0;
     memset(&lys, 0, sizeof lys);
     settings_hold = HOLD_DEF;
-    memset(&sim, 0, sizeof sim);                        /* SIM CONTROL off, as every boot */
+    memset(&pn.sim, 0, sizeof pn.sim);                  /* SIM CONTROL off, as every boot */
     kb_remote = 0;
     fm1_in.buttons = fm1_in.notes = 0;
 }
