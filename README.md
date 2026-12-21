@@ -44,7 +44,7 @@ related to the Tessera plugins for VCV Rack, nor to Audio Damage's Tessera.
 
 <p align="center"><b>The FM-1 as a sequencer for your other gear, and your modular.</b></p>
 
-**[Tessera MIDI 1.1](docs/RELEASE_MIDI_1.1.md)** is the current release of the second build of Tessera: the sound
+**[Tessera MIDI 1.2](docs/RELEASE_MIDI_1.2.md)** is the current release of the second build of Tessera: the sound
 engines are taken out and the room is used for MIDI. Everything on this page that makes music (the generators, the long
 form, harmony, the mods) plays your synths, drum machines and modular instead. Choose it in the
 [web installer](https://rastapopolix.github.io/tessera/webapp/installer/); choose the standard build, Tessera Synth, to
