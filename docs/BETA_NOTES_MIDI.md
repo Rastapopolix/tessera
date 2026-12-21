@@ -15,6 +15,10 @@ history. New entries go under a heading for the next test build, above Good to k
 - The marker is at the start of its phrase, where its time is (0:00 at the piece's beginning), not in the middle.
 - Please tell us: does your other gear land on the right bar when you play from the marker?
 
+## New: make any track a drum track
+- MENU > MIDI SETUP > MIDI OUT, hold OCT+: Drums T1 to T4 (tracks 5 to 8: PRESETS right first) turn a track into a drum track, with its 8 lanes and the DRUM channel, or back into a note track. No new song needed, and it works while playing (the track's notes let go first). Undo puts it back.
+- Before, the only way was NEW SONG's DRUMS role, or track 4 of a new project.
+
 ## Good to know
 - No hub needed for one device with its own power (batteries or its own supply): with USB HOST on, a USB-C to USB-C cable straight from the FM-1 works. Tried with an EP-40 and with a second FM-1 running another firmware as a USB MIDI device. A device powered by its USB port, or more than one device, still needs a powered hub.
 - Back up with the web editor first. Tessera MIDI keeps bigger projects in the flash the user presets and FM6 voice banks used: once a big project is saved there, those presets are gone when you go back to the standard build.
