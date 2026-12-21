@@ -5,7 +5,7 @@
 > voice limit, MIDI effects, routing, scenes and the modular extras. Choose it in the installer; choose Tessera Synth
 > (the standard build) to go back. It has its own version numbers; the projects open in both.
 
-This manual describes **Tessera MIDI 1.1** ([what's new](docs/RELEASE_MIDI_1.1.md); the first stable release was
+This manual describes **Tessera MIDI 1.2** ([what's new](docs/RELEASE_MIDI_1.2.md); the first stable release was
 [1.0](docs/RELEASE_MIDI_1.0.md)). MENU > ABOUT shows the version on your FM-1.
 
 Tessera MIDI is the same firmware with the sound engines and effects taken out and the room used for MIDI. The
@@ -148,7 +148,7 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
   always work). When no computer has connected 3 seconds after the start screen, Tessera MIDI asks **TURN ON USB
   HOST?**: OCT+ turns it on, OCT- leaves it off. With a computer plugged in it never asks. MENU > **HOST ASK** OFF
   stops the question (kept with the device).
-- **MIDI OUT** lists all 8 tracks with their channel and device; its OCT+ sheet sets each track's PORT. **MIDI IN**
+- **MIDI OUT** lists all 8 tracks with their channel and device; its OCT+ sheet sets each track's PORT and makes it a drum track or not (DRUMS). **MIDI IN**
   sets what comes in: the port, the drum channel, the routing and the clock.
 - **CLOCK**: NOTE (NOTES OUT: KEYS, ALL or OFF), CLK (CLOCK OUT: MIDI clock with START and STOP), TO (CLOCK TO: the
   clock to all devices or one) and CC (MIDI CC IN: ON lets CCs and NRPNs set parameters). Kept with the device.
@@ -174,6 +174,12 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
   channel. To learn one, hold OCT- and move a knob on your gear.
 
 ## Drum tracks and lanes
+
+Any track can be a drum track: on MENU > MIDI SETUP > MIDI OUT, hold OCT+ for its sheet and turn **Drums T1** to
+**T4** ON (tracks 5 to 8: PRESETS right first), or OFF to make it a note track again. Track 4 of a new project is one
+already, and NEW SONG's DRUMS role makes one too. The switch works while playing (the track's notes let go first),
+undo puts it back, and the pattern's steps stay as written. A drum track on channel AUTO plays on the DRUM channel
+(MIDI SETUP > MIDI IN).
 
 A drum track's 8 lanes can each have their own NOTE, channel and NUDGE, CHANCE and COND, and their own LEN, DIV, EUCL
 (with ROT) and RATCH: SEQ > **LANE** and **LANE+** (hold OCT- for COND and NUDGE); a black key picks the lane. A track
@@ -235,8 +241,8 @@ this sky has none (ROLL for another). Off by default.
 MODE **CELLS** (after Anemoia's TREE, by HijolGit) is a row of 16 cells, one a step. Each time round the row grows
 a new generation by a cellular rule: each cell lives or dies by itself and its two neighbours. A live cell plays; the
 more live cells around it (two either side), the higher and louder the note, over SPAN octaves of the scale. A row
-that dies out or stops changing is sown again. KNOB 1 **RULE** picks the rule (30, 45, 54, 60, 90, 105, 110, 150,
-184; 110 by default), KNOB 2 **DENS** how full a new row is sown (1 to 100 %), KNOB 3 **SPAN** 1 to 3 octaves. ROLL
+that dies out or stops changing is sown again. KNOB 2 **RULE** picks the rule (30, 45, 54, 60, 90, 105, 110, 150,
+184; 110 by default), KNOB 3 **DENS** how full a new row is sown (1 to 100 %), KNOB 4 **SPAN** 1 to 3 octaves. ROLL
 sows a new first row from the seed; PLAY starts from it again; MUTATE turns some cells over. The picture is a tree
 that grows a branch each generation. With ROUTE's VEL AT on **GEN**, the newborn cells (alive now, dead the
 generation before) go out on VEL CH: the steady part of the pattern on one sound, what changes on another.
@@ -251,8 +257,8 @@ moves after it go the other way; **r** and **!** nudge the note at random, the s
 notes wrap round three octaves of the scale. The phrase has the same shape inside itself at every size, and each
 extra GEN makes it several times longer before it comes round.
 
-KNOB 1 **PLANT** picks one of eight plants: WEED, BUSH, FERN and VINE branch, TWIG rests between its branches, STAR
-and KOCH wind with no branches, WILD wanders. KNOB 2 **GEN** is the number of rewrites (1 to 5). KNOB 3 **ANGLE** is
+KNOB 2 **PLANT** picks one of eight plants: WEED, BUSH, FERN and VINE branch, TWIG rests between its branches, STAR
+and KOCH wind with no branches, WILD wanders. KNOB 3 **GEN** is the number of rewrites (1 to 5). KNOB 4 **ANGLE** is
 how many degrees of the scale each turn moves (1 to 4). Notes in a branch are softer than the trunk's; set ROUTE's VEL
 AT to **GEN** and they go out on VEL CH, so the trunk and its branches can play two instruments. ROLL turns some of
 the plant's turns round from the seed (seed 0: the plant as written); MUTATE turns some round; PLAY starts from the
@@ -365,10 +371,10 @@ For the dance genres and hip-hop, on top of the long form above. Each is off unt
 | GLO > CHAIN, OCT+ held: **Form** | After the five dub FORMs: **TECHNO**, **HOUSE**, **DUB TECHNO**, **DNB**, **BREAKS**, **GARAGE**, **ELECTRO** and **HIP-HOP**. OCT+ writes the CHAIN and ENTRIES as the dub FORMs do: A the groove, B the peak (the drop), C the break (TECHNO, HOUSE, DNB: ABCB in 32-bar phrases, the drums and bass out in C; HIP-HOP: a 16-bar verse and an 8-bar hook) |
 | .. **Its feel** | The FORM picked's tempo (shown), GROOVE, SWING, every ATLAS track's genre BANK, MOVES' STYLE and its BUILD: TECHNO 130 BPM, HOUSE 124 and swung, DNB 174, GARAGE 132 with a heavy shuffle, HIP-HOP 90 with DILLA, the dub FORMs 72 to 80 with SKANK. Red: it overwrites them. Pick the FORM, then the feel, or only one of them |
 | .. **Build into**, **Build bars**, **Build roll**, **Build cut** | **BUILD** into a section: over the last 1, 2, 4, 8 or 16 bars before the CHAIN moves into A, B or C (or NEW: any new letter), the ROLL track's hits roll x2, then x4, then x8; the mod source **BUILD** rises from 0 to 1 (onto a filter CC, a LEVEL, ENERGY ..); on the build's last bar CUT takes out the kicks (the drum and ATLAS tracks'), the BASS tracks, or both. Everything comes back on the one. Needs the CHAIN's FORM on |
-| TWEAK, OCT- held, KNOB 3: FOLLOW RHYTHM **NOKICK**, **AFTER** | Following an ATLAS track: NOKICK plays the track's own hits but never on a kick (a house bass between the kicks); AFTER plays only the step after each kick (a rolling techno bass). Older firmware plays them as OWN |
-| MODS source **KICK** | 1 on each ATLAS kick (any track's, unmuted), falling to 0 over an eighth note. Onto CC 7 or a filter CC with a negative AMOUNT: the sidechain pump, on gear with no sidechain input. Comes last in the list, with BUILD |
-| MODS source **HITS** (each track's, after its IN and LFOs) | KICK's pump from any track: 1 on each of that track's notes (unmuted), falling to 0 over an eighth note. T2 HITS onto a pad's CC 7 with a negative AMOUNT ducks the pad on the snare; a CHORD stab's track pumps the bass. Older Tessera MIDI firmware drops a mod from it |
-| MODS source **BUSY** (each track's, after its HITS) | How busy that track has been: how many of the last bar's sixteenths it played (all 16 = full), eased bar to bar (half the way a bar; halving each silent bar). T1 BUSY onto T4's filter CC with a negative AMOUNT: the pad darkens as the drums fill up. Stopped: 0. Older Tessera MIDI firmware drops a mod from it |
+| TWEAK, OCT- held, KNOB 3: FOLLOW RHYTHM **NOKICK**, **AFTER** | Following an ATLAS track: NOKICK plays the track's own hits but never on a kick (a house bass between the kicks); AFTER plays only the step after each kick (a rolling techno bass). The notes are the track's own ([recipe](RECIPES.md#a-bass-between-the-kicks-nokick)). On 1.1 and earlier its track number must be higher than the ATLAS track's, or it hears each kick a step late, and its pitches come from the drum hits. Older firmware plays them as OWN |
+| MODS source **KICK** | 1 on each ATLAS kick (any track's, unmuted), falling to 0 over an eighth note. Onto CC 7 or a filter CC with a negative AMOUNT: the sidechain pump, on gear with no sidechain input (or let [MAKE BED](#breath-a-mod-source-that-breathes) write it). The CC rests at 127 and falls by AMOUNT on each kick; on 1.1 and earlier it stays at 0, and the pump needs [a bus](RECIPES.md#a-pad-that-ducks-on-the-kick-make-bed-or-a-bus). Comes last in the list, with BUILD |
+| MODS source **HITS** (each track's, after its IN and LFOs) | KICK's pump from any track: 1 on each of that track's notes (unmuted), falling to 0 over an eighth note. T2 HITS onto a pad's CC 7 with a negative AMOUNT ducks the pad on the snare (1.1 and earlier: through a bus, as KICK); a CHORD stab's track pumps the bass. Older Tessera MIDI firmware drops a mod from it |
+| MODS source **BUSY** (each track's, after its HITS) | How busy that track has been: how many of the last bar's sixteenths it played (all 16 = full), eased bar to bar (half the way a bar; halving each silent bar). T1 BUSY onto T4's filter CC with a negative AMOUNT: the pad darkens as the drums fill up (1.1 and earlier: through a bus, as KICK). Stopped: 0. Older Tessera MIDI firmware drops a mod from it |
 | GEN, OCT+ held (the generator's sheet): **Make room**, **Fill gaps**, **Keep out**, each OFF or a track | Tracks that leave each other space, any generator but ATLAS. **Make room T1**: this track thins out as T1 gets busy (up to three quarters of its notes dropped when T1 plays every sixteenth, the same drops on replay) and fills back in as T1 goes quiet: a lead that steps back when the drums fill. **Fill gaps T1**: it plays only on the sixteenths T1 rests (this bar's when T1 is a lower track, else T1's bar before): hats around the bass, a counter-melody in the lead's gaps. **Keep out T1** (not CHORD): a note a unison or a second from one T1 is holding moves a third or so, in the scale, to the first clear one: a pad and a lead that don't mud each other. A muted track counts as resting. Older Tessera MIDI firmware ignores them |
 
 Hat rolls, GROOVE SHUF16, 2STEP and JUNGLE with its amount, CHORD HIT STAB and the MIDI ECHO's CC and LOUD are in
@@ -379,7 +385,7 @@ New in the save: a project with any of these keeps them in a part older firmware
 BUILD is kept apart from Tessera Synth, which plays without it. Older Tessera MIDI and Cosmati betas that don't know KICK
 or BUILD may not open a project with such a mod.
 
-> **Try this:** four tracks: ATLAS drums, a TURING bass FOLLOWing T1 with RHYTHM NOKICK, a CHORD stab, a lead. On
+> **Try this:** four tracks: ATLAS drums, a TURING bass FOLLOWing T1 with RHYTHM NOKICK and QNT CHRD, a CHORD stab, a lead. On
 > CHAIN's sheet pick TECHNO, OCT+, then Its feel, OCT+. Set Build roll to the drums' track and give the lead's filter
 > CC a mod from BUILD. Press PLAY.
 >

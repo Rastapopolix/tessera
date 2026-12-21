@@ -88,6 +88,7 @@
 #define MIDI_TIME_NOW() fm1_ticks()
 #define MIDI_TICKS_PER_MS (1000u * FM1_TICKS_PER_US)
 #include "usb.c"
+#include "tessera_midi.c"          /* Tessera's SysEx (usb.c's app hooks) */
 #if MELODEE_ACCESS && MELODEE_OTA                /* the screen reader (issue #430): fm1-reader's protocol, said by ui_speak.c */
 #define ANN_NAME "Tessera " MELODEE_VERSION
 #define ANN_MAX 160u                            /* (a SAY, (160 + 9) / 3 packets, fits usb.c's SysEx queue of 64 as it is) */
@@ -118,6 +119,7 @@ static int ann_wire_send(const uint8_t *p, uint32_t n)   /* never waits: no room
 #if MELODEE_SMF
 #include "smf.c"                 /* a .mid of the notes played: never on the FM-1 (no files), off */
 #endif
+#include "tessera_audio.c"         /* Tessera's part of the audio interrupt (audio.c's hooks) */
 #include "audio.c"
 
 /* -------------------------------------------------------------- UI --- */
@@ -160,4 +162,5 @@ static int ann_wire_send(const uint8_t *p, uint32_t n)   /* never waits: no room
 #include "console.c"
 #endif
 #include "splash.c"             /* the boot screen (main.c) */
+#include "tessera_app.c"         /* Tessera as the platform's app: main.c's hooks */
 #include "main.c"

@@ -19,6 +19,7 @@ static void fm1_audio_ack_half(void) { host_acks++; }
 static void fm1_audio_init(int32_t *b, uint32_t n, void (*isr)(void), uint32_t p)
 { (void)b; (void)n; (void)isr; (void)p; }
 void isr_alnk0(void) {}
+#include "../firmware/src/tessera_audio.c"   /* Tessera's part of the interrupt, as melodee.c includes it */
 #include "../firmware/src/audio.c"
 
 static int bad;
@@ -213,7 +214,7 @@ static void bench_output(void)
     trk_note_on(&trk[0], 60, 110);
     uint32_t phase = trk[0].v[0].ph[0];
     for (uint32_t block = 0; block < 8u; block++) {
-        audio_block(out, CTL);
+        audio_block(out, CTL, 0u);
         for (uint32_t i = 0; i < CTL * 2u; i++) nonzero |= out[i] != 0;
     }
     check("output test still advances the active synth", trk[0].v[0].active && trk[0].v[0].ph[0] != phase);

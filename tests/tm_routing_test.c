@@ -737,7 +737,7 @@ static void devices(void)
     CHECK(!strcmp(v, "DIGIT"), "  THRU FROM 4 too: %s", v);
     CHECK(go("MIDI OUT"), "MIDI OUT shown");
     page_sheet_open();
-    CHECK(pop.on == POP_SHEET && sr.n == 12u && sr.pid[0] == PID_TESS(TX_RT_PORT) && sr.tr[3] == 3u,
+    CHECK(pop.on == POP_SHEET && sr.n == 16u && sr.pid[0] == PID_TESS(TX_RT_PORT) && sr.tr[3] == 3u,
           "  OCT+: its sheet starts with each track's PORT (%u rows)", sr.n);
     sr_v(v, 0);
     tessera.rt[0].port = 2;

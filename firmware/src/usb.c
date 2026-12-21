@@ -184,7 +184,10 @@ static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
 #if MELODEE_USB_AUDIO
 #include "usb_audio_stream.c"
 #define CFG_LEN 411
-static const uint8_t DEV_DESC[18] = {18, 1, 0x00, 0x02, 0xEF, 0x02, 0x01, 64, 0x09, 0x12, 0x01, 0x00, 0x09, 0x03,
+#ifndef APP_USB_BCD
+#define APP_USB_BCD 0x0309                               /* (another app on the platform: its own, so hosts read its names) */
+#endif
+static const uint8_t DEV_DESC[18] = {18, 1, 0x00, 0x02, 0xEF, 0x02, 0x01, 64, 0x09, 0x12, 0x01, 0x00, APP_USB_BCD & 0xFF, APP_USB_BCD >> 8,
                                      1, 2, 0, 1};        /* misc/IAD, bcdDevice 3.09: native 44.1 kHz only */
 static const uint8_t CFG_DESC[] = {
     9, 2, 0x9B, 0x01, 6, 1, 0, 0x80, 50,                /* 411 bytes, six interfaces */
@@ -247,13 +250,22 @@ static const uint8_t STR2[] = {30, 3, 'T', 0, 'e', 0, 's', 0, 's', 0, 'e', 0, 'r
                                                          * by its identity ota-FM-1_900, which stays).
                                                          * "Tessera FM-1": Tessera's tools look for "Tessera", every other
                                                          * FM-1 firmware's installer for "FM-1" */
+#ifdef APP_USB_STR2                                     /* another app on the platform: its own name (keep "FM-1" in it) */
+static const uint8_t STR2[] = APP_USB_STR2;
+#else
 static const uint8_t STR2[] = {26, 3, 'T', 0, 'e', 0, 's', 0, 's', 0, 'e', 0, 'r', 0, 'a', 0, ' ', 0, 'F', 0, 'M', 0,
                                '-', 0, '1', 0};
 #endif
+#endif
 #if MELODEE_USB_AUDIO                                   /* the audio functions: host device names */
 /* named from the FM-1's side, like the menu's USB AUDIO (#494): the computer plays into "Tessera In", records "Tessera Out" */
+#ifdef APP_USB_STR3                                     /* (another app's: APP_USB_STR3, APP_USB_STR4 together) */
+static const uint8_t STR3[] = APP_USB_STR3;
+static const uint8_t STR4[] = APP_USB_STR4;
+#else
 static const uint8_t STR3[] = {22, 3, 'T', 0, 'e', 0, 's', 0, 's', 0, 'e', 0, 'r', 0, 'a', 0, ' ', 0, 'I', 0, 'n', 0};
 static const uint8_t STR4[] = {24, 3, 'T', 0, 'e', 0, 's', 0, 's', 0, 'e', 0, 'r', 0, 'a', 0, ' ', 0, 'O', 0, 'u', 0, 't', 0};
+#endif
 static uint8_t ua_cfg[sizeof CFG_DESC];                 /* the configuration as sent (usb_audio.c ua_cfg_build) */
 static uint16_t ua_cfg_len;
 #endif
@@ -594,16 +606,25 @@ stall:
     sie_wr(S_CSR0, 0x60);
 }
 
-/* SysEx assembly: only short commands matter here */
-#if TESS_BIG_SCREEN
-static void bs_hello_in(uint32_t k);                   /* screen_mirror.c: an app watching the screen */
+/* The app's SysEx (Tessera's: tessera_midi.c, included after this file): each byte as it comes (a status byte
+ * included: it ends an unfinished message), and a short complete message the platform did not take (1: taken).
+ * The UBOOT key, the update and its frames stay the platform's. The update loader has no app. */
+#ifdef MELODEE_LOADER
+static void app_sysex_byte(uint8_t b) { (void)b; }
+static int app_sysex_short(const uint8_t *m, uint32_t n) { (void)m; (void)n; return 0; }
+#else
+static void app_sysex_byte(uint8_t b);
+static int app_sysex_short(const uint8_t *m, uint32_t n);
 #endif
+#if MELODEE_OTA && !defined(MELODEE_LOADER)
+static int pn_hello_in(const uint8_t *m, uint32_t n);   /* PANEL, every app's (panel_link.c, at the end of this file) */
+#endif
+
+/* SysEx assembly: only short commands matter here */
 static void sysex_byte(uint8_t b)
 {
     static const uint8_t UBOOT_KEY[6] = {0xF0, 0x22, 0x24, 0x35, 0x7D, 0xF7};
-#if defined(FM6_RX) && !TESSERA_MIDI_ONLY             /* (Tessera MIDI: no sounds to take in) */
-    fm6_sx_byte(b);                                    /* DX7 voices, banks, parameter changes (eng_fm6.c) */
-#endif
+    app_sysex_byte(b);                                 /* (Tessera: FM6's DX7 voices, banks, parameter changes) */
     if (b >= 0xF8u)
         return;                                        /* realtime may occur anywhere in SysEx */
     if ((b & 0x80u) && b != 0xF0u && b != 0xF7u) {
@@ -639,10 +660,14 @@ static void sysex_byte(uint8_t b)
             ok = usb.sysex[i] == UBOOT_KEY[i];
         if (ok)
             usb.uboot_req = 1;
-#if TESS_BIG_SCREEN
-        else if (usb.sx_len == 6u && usb.sysex[1] == 0x7Du && usb.sysex[2] == 'F' && usb.sysex[3] == 'S')
-            bs_hello_in(usb.sysex[4]);                  /* BIG SCREEN's hello (screen_mirror.c) */
+#if MELODEE_OTA && !defined(MELODEE_LOADER)
+        else if (pn_hello_in(usb.sysex, usb.sx_len)) {
+                                                        /* (PANEL: a simulator mirrors the panel, panel_link.c) */
+        }
 #endif
+        else if (app_sysex_short(usb.sysex, usb.sx_len)) {
+                                                        /* (Tessera MIDI: BIG SCREEN's hello) */
+        }
 #if MELODEE_OTA
         else if (usb.sx_len == 6u && usb.sysex[1] == 0x22 && usb.sysex[2] == 0x24 && usb.sysex[3] == 0x35 &&
                  usb.sysex[4] == 0x7F)
@@ -675,9 +700,7 @@ static void midi_in_event(uint32_t pkt)
         return;
     }
     if (st >= 0x80u && st < 0xF8u) {
-#if defined(FM6_RX) && !TESSERA_MIDI_ONLY
-        fm6_sx_byte((uint8_t)st);                       /* abort DX7 assembly across USB packets too */
-#endif
+        app_sysex_byte((uint8_t)st);                    /* ends the app's unfinished SysEx too (FM6's DX7) */
         usb.sx_on = 0;                                 /* channel/system common also ends SysEx */
 #if MELODEE_OTA
         sx_collect = 0;
@@ -1095,3 +1118,5 @@ static void usb_detach(void)
 #endif
     fm1_usb_off();
 }
+
+#include "panel_link.c"    /* PANEL: a web simulator mirrors the panel; SIM CONTROL (every app) */

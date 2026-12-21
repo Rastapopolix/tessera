@@ -72,6 +72,11 @@ void tess_core_enc(uint32_t role, int32_t n);
 /* MASTER 0..1023 (the FM-1's pot, squared) */
 void tess_core_master(uint32_t v);
 uint32_t tess_core_master_get(void);
+/* MASTER turned by hand (its knob, not the host's automation): while MIDI LEARN waits for a knob, this is the one. A
+ * plugin build only, as a CC learned to MASTER: it sets the core's, and master_learned hands the front end its value
+ * (0..1023) once, -1 none new, for the MASTER it keeps itself */
+void tess_core_master_turned(void);
+int32_t tess_core_master_learned(void);
 /* a MIDI channel message in, as from USB MIDI: 0 = the queue was full */
 uint32_t tess_core_midi(uint32_t status, uint32_t d1, uint32_t d2);
 /* per-note expression (a build with TESS_MPE; else nothing, 0): kind TESS_EXPR_PRESSURE or TESS_EXPR_SLIDE (MPE's
@@ -413,11 +418,14 @@ uint32_t tess_core_slot_get(uint32_t slot, uint8_t *out, uint32_t cap);   /* its
 uint32_t tess_core_slot_put(uint32_t slot, const uint8_t *in, uint32_t len);   /* 0 done, 1 not a record */
 void tess_core_slot_load(uint32_t slot);                                /* as SAVE > PROJECT > LOAD */
 void tess_core_project_new(void);                                       /* a new project: nothing plays (slots kept) */
-/* the device's MIDI and tuning setup (ROUT, DRUM's channel, NOTES OUT, TUNE), which a project load leaves alone: for a
- * front end to keep with its own state (the plugin's, in the DAW project). save: its length, 0 = cap too small;
- * load: 0 done, 1 not a setup this core reads */
+/* the device's MIDI and tuning setup (ROUT, DRUM's channel, NOTES OUT, TUNE, MIDI LEARN's bindings), which a project
+ * load leaves alone: for a front end to keep with its own state (the plugin's, in the DAW project). save: its length
+ * (TESS_SETUP_MAX at most), 0 = cap too small; load: 0 done, 1 not a setup this core reads */
+#define TESS_SETUP_MAX 128u
 uint32_t tess_core_setup_save(uint8_t *out, uint32_t cap);
 uint32_t tess_core_setup_load(const uint8_t *in, uint32_t len);
+/* 1, once, when a MIDI LEARN binding was made, cleared or forgotten since last asked (a setup loaded: not a change) */
+uint32_t tess_core_setup_changed(void);
 
 /* ---- parameters by central ID (firmware/src/pid.h: a track's P_* 0x000.., the project's G_* 0x100.., Tessera's TX_*
  * 0x200..). track 0..3 for a per-track one (else ignored) */

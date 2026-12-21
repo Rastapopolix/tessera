@@ -209,6 +209,10 @@ details.more-ways .dl b { display: block; color: var(--ink); font: 14px/1.3 var(
 details.more-ways .dl span { display: block; margin-top: 6px; }
 details.more-ways a { color: var(--ink); }
 .about { max-width: 46em; }
+.about.with-pic { max-width: none; display: grid; grid-template-columns: minmax(0, 46em) 252px; gap: 40px; align-items: start; }
+.about .portrait { margin: 0; }
+.about .portrait .screen { padding: 4px; }
+@media (max-width: 860px) { .about.with-pic { grid-template-columns: 1fr; gap: 24px; } .about .portrait { max-width: 252px; } }
 .about p { margin: 0; }
 .about .note { margin-top: 20px; }
 .about .support { margin-top: 20px; }
@@ -403,6 +407,7 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
       </tbody>
     </table></div>
     <p data-h="choose_note" class="choose-note">Tessera Synth and Tessera MIDI are in the same <a href="webapp/installer/">web installer</a> and open each other's projects, so you can switch back and forth.</p>
+    <p data-h="choose_softwax" class="choose-note">After dub chords and deep echoes? <a href="https://rastapopolix.github.io/soft-wax/">Soft Wax</a> is a separate firmware for the FM-1, from the same maker. It is still a test build.</p>
   </div>
 </section>
 
@@ -614,6 +619,9 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
     </ul>
     <h3 class="build-h">Tessera MIDI</h3>
     <ul class="recipes">
+      <li><a data-h="recipes_m6" href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#a-drum-machine-and-two-synths-from-one-hub">A drum machine and two synths from one hub<small>Channels, ports and clock in one go</small></a></li>
+      <li><a data-h="recipes_m7" href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#a-pad-that-ducks-on-the-kick-make-bed-or-a-bus">A pad that ducks on the kick<small>A sidechain pump over MIDI, with MAKE BED</small></a></li>
+      <li><a data-h="recipes_m8" href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#a-techno-track-in-a-few-turns-the-genre-forms">A techno track in a few turns<small>The genre FORMs and a build</small></a></li>
       <li><a data-h="recipes_m0" href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#a-modular-voice-from-a-track">A modular voice from a track<small>crow's PITCH and ENV into an oscillator and a VCA</small></a></li>
       <li><a data-h="recipes_m1" href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#just-friends-as-a-six-voice-chord-synth">Just Friends as a six-voice chord synth<small>CHORD on CROW II, NOTES HELD</small></a></li>
       <li><a data-h="recipes_m2" href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#just-friends-as-a-drum-kit-jf-kit">Just Friends as a drum kit<small>ATLAS on JF KIT</small></a></li>
@@ -672,13 +680,14 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
       <div data-h="about_kicker" class="kicker">About</div>
       <h2 data-h="about_h2">Who makes Tessera</h2>
     </header>
-    <div class="about">
+    <div class="about with-pic">
       <div>
         <p data-h="about_p1">I'm Theo Dainis, from Aotearoa New Zealand. I've been using and building synthesisers for the past 15 years, and I'm passionate about modular and open source. I’m heavily influenced by Elektron, Mutable Instruments and the Monome and Whimsical Raps world. I love the DIY side: building things, and learning how music hardware works on the inside. Tessera is the sequencer I wanted on the FM-1: modular in a box, a small instrument that writes with you.</p>
         <div data-h="about_note1" class="note"><b>Built with Claude Code.</b> As much as I’d like to take the credit, Tessera's code is written with <a href="https://claude.com/claude-code">Claude Code</a>, Anthropic's AI coding tool. I designed it, made the decisions, and test it on my own FM-1. It’s experimental, so please report anything odd. The source is open, so you can read every line and every change. Like any firmware, it comes with no warranty: save a <b>Complete backup</b> from the <a href="webapp/editor/">web editor</a> before you flash.</div>
         <p data-h="about_support" class="support">Tessera is free and open source, and it stays that way. If it has given you some good hours of music, you can buy me a coffee on Ko-fi. Donations go first to the Mac version of Cosmati, the plugin (an Apple developer account, to sign it), then to Andamento, the open-source hardware, and to more time for Tessera.</p>
         <div class="cta support-cta"><a data-h="about_kofi" class="btn" href="https://ko-fi.com/Rastapopolix">Support on Ko-fi</a></div>
       </div>
+      <figure class="portrait"><div class="screen"><img src="media/brand/about_oxherder.png" alt="A herder playing a flute while riding an ox, after a traditional Zen ox-herding painting, made of small tiles in the Mono look: yellow on black, dots for the sky and hollow tiles for the ground" loading="lazy" width="480" height="480"></div></figure>
     </div>
   </div>
 </section>
@@ -850,6 +859,7 @@ window.HOME_TEXT = {
     
     ch_pbeta: "Beta pública",
     choose_note: "Tessera Synth y Tessera MIDI están en el mismo <a href=\"webapp/installer/\">instalador web</a> y abren los proyectos del otro, así que puedes cambiar entre ellos cuando quieras.",
+    choose_softwax: "¿Buscas acordes dub y ecos profundos? <a href=\"https://rastapopolix.github.io/soft-wax/\">Soft Wax</a> es otro firmware para la FM-1, del mismo autor. Aún es una versión de prueba.",
     map_kicker: "Nuevo: Tessera MIDI @MIDI@",
     map_h2: "La pieza entera en un mapa",
     map_p1: "Tessera MIDI tiene su primera versión estable y una nueva forma de componer: conecta el FM-1 y la pestaña Map del editor web dibuja la pieza entera, con sus secciones, su energía y cada pista que entra y sale.",
@@ -892,6 +902,9 @@ window.HOME_TEXT = {
     recipes_m3: "Marbles toca Tessera<small>CV de entrada como notas, en tono</small>",
     recipes_m4: "Resets que siguen la forma<small>RESET de crow en cada sección</small>",
     recipes_m5: "Una pieza de diez minutos desde el ordenador<small>El Map del editor web</small>",
+    recipes_m6: "Una caja de ritmos y dos sintes desde un hub<small>Canales, puertos y reloj de una vez</small>",
+    recipes_m7: "Un pad que baja con cada bombo<small>Un sidechain por MIDI, con MAKE BED</small>",
+    recipes_m8: "Un tema techno en pocos pasos<small>Las FORM de género y una subida</small>",
     install_cardb0: "Instalar",
     install_cardb9: "Manual de Tessera MIDI",
     install_cards9: "Lo que añade: el host USB, los efectos MIDI, crow y el Map.",
@@ -1046,6 +1059,7 @@ window.HOME_TEXT = {
     
     ch_pbeta: "Beta pubblica",
     choose_note: "Tessera Synth e Tessera MIDI sono nello stesso <a href=\"webapp/installer/\">installer web</a> e aprono l'uno i progetti dell'altro, così puoi passare dall'uno all'altro quando vuoi.",
+    choose_softwax: "Cerchi accordi dub ed echi profondi? <a href=\"https://rastapopolix.github.io/soft-wax/\">Soft Wax</a> è un altro firmware per la FM-1, dello stesso autore. È ancora una versione di prova.",
     map_kicker: "Nuovo: Tessera MIDI @MIDI@",
     map_h2: "Tutto il brano su una mappa",
     map_p1: "Tessera MIDI ha la sua prima versione stabile e un nuovo modo di comporre: collega l'FM-1 e la scheda Map dell'editor web disegna tutto il brano, con le sezioni, l'energia e ogni traccia che entra ed esce.",
@@ -1088,6 +1102,9 @@ window.HOME_TEXT = {
     recipes_m3: "Marbles suona Tessera<small>CV in ingresso come note, in tonalità</small>",
     recipes_m4: "Reset che seguono la forma<small>RESET di crow a ogni sezione</small>",
     recipes_m5: "Un brano di dieci minuti dal computer<small>La Map dell'editor web</small>",
+    recipes_m6: "Una drum machine e due synth da un solo hub<small>Canali, porte e clock in una volta</small>",
+    recipes_m7: "Un pad che si abbassa a ogni cassa<small>Un sidechain via MIDI, con MAKE BED</small>",
+    recipes_m8: "Un brano techno in pochi passi<small>Le FORM di genere e un build</small>",
     install_cardb0: "Installa",
     install_cardb9: "Manuale di Tessera MIDI",
     install_cards9: "Cosa aggiunge: l'host USB, gli effetti MIDI, crow e la Map.",
@@ -1242,6 +1259,7 @@ window.HOME_TEXT = {
     
     ch_pbeta: "Öffentliche Beta",
     choose_note: "Tessera Synth und Tessera MIDI sind im selben <a href=\"webapp/installer/\">Web-Installer</a> und öffnen gegenseitig ihre Projekte, du kannst also jederzeit wechseln.",
+    choose_softwax: "Lieber Dub-Akkorde und tiefe Echos? <a href=\"https://rastapopolix.github.io/soft-wax/\">Soft Wax</a> ist eine eigene Firmware für die FM-1, vom selben Entwickler. Noch ist sie eine Testversion.",
     map_kicker: "Neu: Tessera MIDI @MIDI@",
     map_h2: "Das ganze Stück auf einer Karte",
     map_p1: "Tessera MIDI hat seine erste stabile Version und eine neue Art zu komponieren: Schließ das FM-1 an, und der Map-Tab im Web-Editor zeichnet das ganze Stück, mit seinen Abschnitten, seiner Energie und jeder Spur, die ein- und aussetzt.",
@@ -1284,6 +1302,9 @@ window.HOME_TEXT = {
     recipes_m3: "Marbles spielt Tessera<small>CV-Eingang als Noten, in der Tonart</small>",
     recipes_m4: "Resets, die der Form folgen<small>crows RESET bei jedem Abschnitt</small>",
     recipes_m5: "Ein Zehn-Minuten-Stück vom Computer<small>Die Map im Web-Editor</small>",
+    recipes_m6: "Ein Drumcomputer und zwei Synths an einem Hub<small>Kanäle, Ports und Clock in einem Zug</small>",
+    recipes_m7: "Ein Pad, das sich bei jeder Kick duckt<small>Sidechain-Pumpen über MIDI, mit MAKE BED</small>",
+    recipes_m8: "Ein Techno-Track in wenigen Schritten<small>Die Genre-FORMs und ein Build</small>",
     install_cardb0: "Installieren",
     install_cardb9: "Handbuch zu Tessera MIDI",
     install_cards9: "Was es dazugibt: den USB-Host, die MIDI-Effekte, crow und die Map.",
@@ -1438,6 +1459,7 @@ window.HOME_TEXT = {
     
     ch_pbeta: "Bêta publique",
     choose_note: "Tessera Synth et Tessera MIDI sont dans le même <a href=\"webapp/installer/\">installateur web</a> et ouvrent les projets l'un de l'autre : vous pouvez passer de l'un à l'autre quand vous voulez.",
+    choose_softwax: "Envie d'accords dub et d'échos profonds ? <a href=\"https://rastapopolix.github.io/soft-wax/\">Soft Wax</a> est un autre firmware pour la FM-1, du même auteur. C'est encore une version de test.",
     map_kicker: "Nouveau : Tessera MIDI @MIDI@",
     map_h2: "Tout le morceau sur une carte",
     map_p1: "Tessera MIDI sort en première version stable, avec une nouvelle façon de composer : branchez le FM-1 et l'onglet Map de l'éditeur web dessine tout le morceau, ses sections, son énergie et chaque piste qui entre et qui sort.",
@@ -1480,6 +1502,9 @@ window.HOME_TEXT = {
     recipes_m3: "Marbles joue Tessera<small>La CV en entrée comme notes, dans la tonalité</small>",
     recipes_m4: "Des resets qui suivent la forme<small>Le RESET de crow à chaque section</small>",
     recipes_m5: "Un morceau de dix minutes depuis l'ordinateur<small>La Map de l'éditeur web</small>",
+    recipes_m6: "Une boîte à rythmes et deux synthés sur un hub<small>Canaux, ports et horloge en une fois</small>",
+    recipes_m7: "Une nappe qui s'efface à chaque kick<small>Un sidechain en MIDI, avec MAKE BED</small>",
+    recipes_m8: "Un morceau techno en quelques gestes<small>Les FORM de genre et une montée</small>",
     install_cardb0: "Installer",
     install_cardb9: "Manuel de Tessera MIDI",
     install_cards9: "Ce qu'il ajoute : l'hôte USB, les effets MIDI, crow et la Map.",
@@ -1634,6 +1659,7 @@ window.HOME_TEXT = {
     
     ch_pbeta: "Beta pública",
     choose_note: "O Tessera Synth e o Tessera MIDI estão no mesmo <a href=\"webapp/installer/\">instalador web</a> e abrem os projetos um do outro, então você pode trocar quando quiser.",
+    choose_softwax: "Procura acordes dub e ecos profundos? <a href=\"https://rastapopolix.github.io/soft-wax/\">Soft Wax</a> é outro firmware para a FM-1, do mesmo autor. Ainda é uma versão de teste.",
     map_kicker: "Novo: Tessera MIDI @MIDI@",
     map_h2: "A peça inteira num mapa",
     map_p1: "O Tessera MIDI tem sua primeira versão estável e um novo jeito de compor: conecte o FM-1 e a aba Map do editor web desenha a peça inteira, com suas seções, sua energia e cada faixa que entra e sai.",
@@ -1676,6 +1702,9 @@ window.HOME_TEXT = {
     recipes_m3: "Marbles toca o Tessera<small>CV de entrada como notas, no tom</small>",
     recipes_m4: "Resets que seguem a forma<small>O RESET do crow a cada seção</small>",
     recipes_m5: "Uma peça de dez minutos pelo computador<small>O Map do editor web</small>",
+    recipes_m6: "Uma bateria eletrônica e dois sintetizadores num hub<small>Canais, portas e clock de uma vez</small>",
+    recipes_m7: "Um pad que abaixa a cada bumbo<small>Um sidechain por MIDI, com MAKE BED</small>",
+    recipes_m8: "Uma faixa techno em poucos passos<small>As FORM de gênero e um build</small>",
     install_cardb0: "Instalar",
     install_cardb9: "Manual do Tessera MIDI",
     install_cards9: "O que ele acrescenta: o host USB, os efeitos MIDI, o crow e o Map.",
@@ -1830,6 +1859,7 @@ window.HOME_TEXT = {
     
     ch_pbeta: "공개 베타",
     choose_note: "Tessera Synth와 Tessera MIDI는 같은 <a href=\"webapp/installer/\">웹 설치 프로그램</a>에 있고 서로의 프로젝트를 열 수 있어서, 언제든 오갈 수 있습니다.",
+    choose_softwax: "더브 코드와 깊은 에코를 찾으시나요? <a href=\"https://rastapopolix.github.io/soft-wax/\">Soft Wax</a>는 같은 제작자가 만든 별도의 FM-1 펌웨어입니다. 아직 테스트 버전입니다.",
     map_kicker: "새 소식: Tessera MIDI @MIDI@",
     map_h2: "곡 전체를 한 장의 맵으로",
     map_p1: "Tessera MIDI의 첫 안정 버전이 나왔고, 곡을 구성하는 새로운 방법도 생겼습니다. FM-1을 연결하면 웹 에디터의 Map 탭이 섹션, 에너지, 각 트랙이 들어오고 나가는 지점까지 곡 전체를 그려 줍니다.",
@@ -1872,6 +1902,9 @@ window.HOME_TEXT = {
     recipes_m3: "Marbles가 Tessera를 연주<small>입력 CV를 조성에 맞는 음으로</small>",
     recipes_m4: "형식을 따르는 리셋<small>섹션마다 crow의 RESET</small>",
     recipes_m5: "컴퓨터로 만드는 10분짜리 곡<small>웹 에디터의 Map</small>",
+    recipes_m6: "허브 하나로 드럼 머신과 신스 두 대<small>채널, 포트, 클록을 한 번에</small>",
+    recipes_m7: "킥마다 작아지는 패드<small>MAKE BED로 만드는 MIDI 사이드체인</small>",
+    recipes_m8: "몇 단계로 만드는 테크노 트랙<small>장르 FORM과 빌드</small>",
     install_cardb0: "설치",
     install_cardb9: "Tessera MIDI 매뉴얼",
     install_cards9: "더하는 것: USB 호스트, MIDI 이펙트, crow, Map.",
@@ -2026,6 +2059,7 @@ window.HOME_TEXT = {
     
     ch_pbeta: "パブリックベータ",
     choose_note: "Tessera Synth と Tessera MIDI は同じ<a href=\"webapp/installer/\">ウェブインストーラー</a>にあり、互いのプロジェクトを開けるので、いつでも行き来できます。",
+    choose_softwax: "ダブコードと深いエコーをお探しですか？ <a href=\"https://rastapopolix.github.io/soft-wax/\">Soft Wax</a> は同じ作者による FM-1 用の別のファームウェアです。まだテスト版です。",
     map_kicker: "新着: Tessera MIDI @MIDI@",
     map_h2: "曲全体を 1 枚のマップに",
     map_p1: "Tessera MIDI の最初の安定版です。曲を組み立てる新しい方法も加わりました。FM-1 をつなぐと、ウェブエディタの Map タブが、セクション、エネルギー、各トラックの出入りまで曲全体を描きます。",
@@ -2068,6 +2102,9 @@ window.HOME_TEXT = {
     recipes_m3: "Marbles が Tessera を弾く<small>入力 CV をキーに合った音符に</small>",
     recipes_m4: "曲の形式に沿ったリセット<small>セクションごとに crow の RESET</small>",
     recipes_m5: "パソコンで作る10分の曲<small>Webエディターの Map</small>",
+    recipes_m6: "ハブ1つでドラムマシンとシンセ2台<small>チャンネル、ポート、クロックをまとめて</small>",
+    recipes_m7: "キックのたびに下がるパッド<small>MAKE BED で作る MIDI のサイドチェイン</small>",
+    recipes_m8: "数ステップで作るテクノ<small>ジャンルの FORM とビルド</small>",
     install_cardb0: "インストール",
     install_cardb9: "Tessera MIDI マニュアル",
     install_cards9: "加わるもの：USB ホスト、MIDI エフェクト、crow、Map。",

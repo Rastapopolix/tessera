@@ -16,8 +16,9 @@ knobs. Recipes tagged **(3.6.1)** need 3.6.1 or later (the IN source). For the l
 **New here?** Start with [First steps: you have a loop, what next?](#first-steps-you-have-a-loop-what-next).
 Or [start from a demo](#start-from-a-demo): load the piece nearest to what you want and change it.
 
-**On Tessera MIDI?** The recipes work there too, with MIDI gear in place of the sounds. Its own, for crow, Just
-Friends and W/, are [at the end](#tessera-midi-crow-just-friends-and-w).
+**On Tessera MIDI?** The recipes work there too, with MIDI gear in place of the sounds. Its own are at the end: for
+[drum machines and synths](#tessera-midi-drum-machines-and-synths), and for
+[crow, Just Friends and W/](#tessera-midi-crow-just-friends-and-w).
 
 **Recipes**
 
@@ -70,6 +71,21 @@ Friends and W/, are [at the end](#tessera-midi-crow-just-friends-and-w).
 - [A brake for the whole patch (MOD DEPTH, 3.5)](#a-brake-for-the-whole-patch-mod-depth-35)
 - [A strummed chord pad (STRUM, 3.5)](#a-strummed-chord-pad-strum-35)
 
+**Tessera MIDI: drum machines and synths**
+
+- [A drum machine and two synths from one hub](#a-drum-machine-and-two-synths-from-one-hub)
+- [A steady shaker over a moving groove (LANE's EUCL)](#a-steady-shaker-over-a-moving-groove-lanes-eucl)
+- [A bass between the kicks (NOKICK)](#a-bass-between-the-kicks-nokick)
+- [A pad that ducks on the kick (MAKE BED, or a bus)](#a-pad-that-ducks-on-the-kick-make-bed-or-a-bus)
+- [A plant on two synths (GROW)](#a-plant-on-two-synths-grow)
+- [Two lines that leave each other room](#two-lines-that-leave-each-other-room)
+- [One synth that sounds like four (PC SEQ)](#one-synth-that-sounds-like-four-pc-seq)
+- [A crossfader that follows the piece (SCENES)](#a-crossfader-that-follows-the-piece-scenes)
+- [A techno track in a few turns (the genre FORMs)](#a-techno-track-in-a-few-turns-the-genre-forms)
+- [Transpose the whole set from a keyboard (KEY TRNS)](#transpose-the-whole-set-from-a-keyboard-key-trns)
+- [A Volca or a Pocket Operator in time (AUDIO CLK)](#a-volca-or-a-pocket-operator-in-time-audio-clk)
+- [Arrange on the FM-1, with no computer (GLO > MAP)](#arrange-on-the-fm-1-with-no-computer-glo--map)
+
 **Tessera MIDI: crow, Just Friends and W/**
 
 - [A modular voice from a track](#a-modular-voice-from-a-track)
@@ -84,6 +100,7 @@ Friends and W/, are [at the end](#tessera-midi-crow-just-friends-and-w).
 - [Marbles plays Tessera (CV in as notes)](#marbles-plays-tessera-cv-in-as-notes)
 - [A modular LFO that moves Tessera](#a-modular-lfo-that-moves-tessera)
 - [In tune in eight seconds (TUNER and AUTO)](#in-tune-in-eight-seconds-tuner-and-auto)
+- [A ten-minute piece from the computer (the web editor's Map)](#a-ten-minute-piece-from-the-computer-the-web-editors-map)
 - [Two modular voices in one turn (CROW's SET)](#two-modular-voices-in-one-turn-crows-set)
 
 **[Tips](#tips)**
@@ -912,6 +929,152 @@ A chord whose notes start a little apart, as a played one.
    all the notes end together.
 
 MIDI OUT sends the notes spread too. On 3.4.x the chords play together, and SUS2, 7SUS4, ADD9 and MAJ6 as power chords.
+
+---
+
+## Tessera MIDI: drum machines and synths
+
+These need **Tessera MIDI** (choose it in the installer) and gear with MIDI: a drum machine, a synth or two. No modular.
+**MIDI SETUP** is in the menu (hold HOME); SELECT turns through its pages. On the sheets (OCT+ held), KNOB 1 picks the row
+and KNOB 2 changes it. The [Tessera MIDI manual](MIDI.md) has every setting.
+
+### A drum machine and two synths from one hub
+
+1. Plug the FM-1 into a powered hub's upstream port and your gear into its other ports. At start, answer **TURN ON USB
+   HOST?** with OCT+. Gear with DIN or TRS MIDI goes through a USB-MIDI cable.
+2. **MIDI SETUP > MIDI OUT**: set track 4 (the drum track) to the drum machine's channel, often 10, and tracks 1 and 2 to
+   your synths' channels. Hold **OCT+** there and set each track's **Port** to its own device, so two machines on the same
+   channel don't answer together.
+3. Give them something to play: track 4 MODE **ATLAS**, track 1 **TURING**, track 2 **CHORD**. Press PLAY.
+4. A drum plays the wrong sound? Select track 4, then **SEQ > LANE**: a black key picks the drum, KNOB 1 **NOTE** its note
+   on your machine.
+5. **MIDI SETUP > CLOCK**: KNOB 2 **CLK** on. Your gear's own sequencers, arps and delays now follow Tessera's tempo.
+6. Nothing sounds? **MIDI SETUP > MONITOR** shows each note going out, with its channel.
+
+### A steady shaker over a moving groove (LANE's EUCL)
+
+1. Track 4 on MODE **ATLAS**, a groove you like.
+2. **SEQ > LANE**: a black key to pick a drum ATLAS isn't playing (RIM, BELL, TOM ..), and its **NOTE** if your machine
+   needs another.
+3. **LANE+**: KNOB 1 **EUCL 5**. Five hits now spread evenly over the lane, on top of the groove.
+4. **LANE**: KNOB 3 **LEN 12**. The lane comes round every 12 steps against ATLAS's 16, so it lands somewhere new each bar.
+5. Change X, Y or DENS: the groove moves and the lane stays as it is.
+
+### A bass between the kicks (NOKICK)
+
+1. Track 4 on MODE **ATLAS**, track 2 on **CHORD**, the bass on **track 5**: MODE **TURING**.
+2. Track 5, **TWEAK**: KNOB 4 **FOLLOW T4**. Hold **OCT-** and turn KNOB 3, RHYTHM, to **NOKICK**. The bass keeps its own
+   line but never lands on a kick.
+3. **SEL > SCL**: KNOB 3 **QNT CHRD**, so each note moves to the nearest one of track 2's chord, and KNOB 4 **TRN** down an
+   octave or two.
+4. **AFTER** in place of NOKICK plays only the step after each kick: a rolling techno bass.
+5. Move ATLAS's X and Y: the bass makes way for the new kicks by itself.
+
+On Tessera MIDI 1.1 and earlier the bass has to be on a higher track than the drums, as here, or it hears each kick a step
+late; and it takes its notes from the drum hits, which is why QNT CHRD matters there (leave TRN at 0).
+
+### A pad that ducks on the kick (MAKE BED, or a bus)
+
+A sidechain pump, for synths with no sidechain input.
+
+**On the kick, the quick way.** It needs an ATLAS track for the kicks, and a pad on track 3.
+
+1. **LFO**, tap to **BREATH**, and hold **OCT+** for its sheet.
+2. **Bed** to **T3**, **Style** to **DUB**. Tessera writes the mods: the pad's volume (CC 7) drops on each kick and is back
+   an eighth note later, and its filter (CC 74) opens and closes slowly.
+3. **Amount** sets how deep: at 100 % the volume halves on each kick.
+
+**On any track's notes.** To duck on a snare, or on a chord stab, make one mod on **LFO > MODS**: source **T2 HITS** (the
+track that ducks it), destination **T3 CC**, its number 7 (OCT- held, KNOB 3), amount **−50 %**. The volume rests at full and
+halves on each of track 2's notes; −100 % drops it to nothing.
+
+On Tessera MIDI 1.1 and earlier that mod sends 0 all the time and the pad stays silent. There, build it from three mods
+(KNOB 2 picks the mod), with a bus to keep the volume up in between:
+
+| Mod | Source | Destination | Amount |
+|---|---|---|---|
+| 1 | `--` | **BUS A** | +100 % |
+| 2 | **T2 HITS** | **BUS A** | −100 % |
+| 3 | **BUS A** | **T3 CC** 7 | +100 % |
+
+### A plant on two synths (GROW)
+
+1. Track 1: MODE **GROW**. KNOB 2 **PLANT FERN**, KNOB 3 **GEN 3**, KNOB 4 **ANGLE 2**.
+2. **FX > ROUTE**, hold **OCT-**: **VEL AT** all the way right, past 127, to **GEN**, and **VEL CH** to your second synth's
+   channel. The trunk plays the first synth, the branches the second.
+3. Both synths must hear the track: leave **PORT** on **ALL**, or put them on one device.
+4. Hold **OCT+** on GEN and set **Age** to **EVERY 4**: the plant grows a generation after every four times through, so a
+   short motif turns into a long branching line over the minutes.
+5. **CELLS** works the same way: the notes that have just come alive go to the second synth.
+
+### Two lines that leave each other room
+
+1. Two busy tracks, a bass on track 1 and a lead on track 2, each on its own generator.
+2. Track 2: hold **OCT+** on GEN for its sheet, **Fill gaps** to **T1**. The lead now plays only where the bass rests.
+3. Too strict? **Fill gaps** OFF and **Make room T1** instead: the lead thins out as the bass gets busy, and fills back in as
+   it goes quiet.
+4. A pad on track 3: **Keep out T2** moves any of its notes that would rub against one the lead is holding.
+
+### One synth that sounds like four (PC SEQ)
+
+For a synth that changes patches quickly, such as a Digitone.
+
+1. Put four sounds that belong together in four programs: a pluck, a bell, a bass, a noise.
+2. A track on a simple line: MODE **EUCLID** or **TURING**. Set it to the synth's channel.
+3. **FX > PC SEQ**: KNOB 1 **STEPS 4**, KNOB 2 **EVERY 1**. KNOB 3 **STEP** picks each step, KNOB 4 **PROG** its program.
+4. Each note now has the next sound. An odd number of STEPS against the line's LEN keeps the pairing moving.
+5. Notes cut off or late? Try **EVERY 4** or more: some synths need a moment to change.
+
+### A crossfader that follows the piece (SCENES)
+
+1. **EDIT > HOME KNOBS**: give each track's four knobs the CCs you would reach for, such as filter, decay and reverb send.
+2. **GLO > SCENES**: KNOB 1 **A 1**, KNOB 2 **B 2**. Turn KNOB 3 **XFADE** all the way left, then go to HOME and set the knobs
+   for a sparse, dark mix. That is scene A.
+3. Back on SCENES, XFADE all the way right, then set HOME's knobs for the full, bright one. That is scene B.
+4. Turn XFADE: every filter, decay and send on every synth moves together.
+5. Let the piece do it: **GLO > CHAIN**, **FORM ABAC**, then SCENES' KNOB 4 **FOLLOW** to **4 BAR**. Each time the form moves, the
+   mix glides to its scene over four bars.
+
+### A techno track in a few turns (the genre FORMs)
+
+1. Four tracks: **ATLAS** on track 4, a bass on track 5 (NOKICK or AFTER, [above](#a-bass-between-the-kicks-nokick)), a
+   **CHORD** stab on track 2, a lead on track 3.
+2. **GLO > CHAIN**, hold **OCT+**: **Form** to **TECHNO**, then press OCT+. It writes the sections and which tracks play in each:
+   A the groove, B the peak, C the break with the drums and bass out.
+3. **Its feel**, and OCT+ again: 130 BPM, ATLAS's techno bank and a build. Both rows are red because they overwrite what was
+   there, so save first if you want it back.
+4. **Build roll** to **T4**: before the peak the drums roll, faster and faster, and the kick drops out for the last bar.
+5. **LFO > MODS**, a free mod: source **BUILD**, destination **T3 CC**, 100 %, its number (OCT- held, KNOB 3) your synth's
+   **reverb send** or **resonance**. It rises through the build and is 0 the rest of the time, so a filter cutoff would stay
+   shut in between.
+6. Press PLAY. Try **HOUSE**, **DNB** or **DUB TECHNO** on the same four tracks.
+
+### Transpose the whole set from a keyboard (KEY TRNS)
+
+1. A MIDI keyboard on the hub, on a channel no track uses, such as 16.
+2. **MIDI SETUP > KEY TRNS**: KNOB 1 **IN 16**.
+3. Press D4: every track but the drums moves up two semitones. C4 brings them home.
+4. **RUN** (KNOB 3) **HELD**: those tracks play only while you hold a key, and come back on the beat. The drums play on, so
+   you can drop everything else out with one finger.
+
+### A Volca or a Pocket Operator in time (AUDIO CLK)
+
+1. A cable from the FM-1's headphone jack to the Volca's or Pocket Operator's SYNC IN.
+2. **MIDI SETUP > AUDIO CLK**: KNOB 1 **RATE PO**, KNOB 2 **RIGHT OFF**.
+3. Turn the FM-1's volume all the way up and press PLAY. If it misses beats, raise **WIDTH**, then try **INV**.
+
+### Arrange on the FM-1, with no computer (GLO > MAP)
+
+Needs Tessera MIDI 1.1 or later.
+
+1. **GLO > CHAIN**: **FORM ABAC**. **GLO > ENTRIES**: KNOB 1 to about **40 %**.
+2. **GLO > MAP**: the whole piece, a row a track. KNOB 1 moves a marker along it; stop it in a **B**.
+3. KNOB 2 to the drums, KNOB 3 to **OUT**: they are out of every B. KNOB 2 to the lead, KNOB 3 to **FADE**.
+4. KNOB 4 makes that section longer or shorter.
+5. Press **OCT+** to play from the marker, so you hear the change without waiting for it. With CLOCK OUT on, gear that follows
+   Song Position goes to the same bar.
+6. Hold **SAVE** to keep it. For a larger map, with the energy curve to draw, see
+   [A ten-minute piece from the computer](#a-ten-minute-piece-from-the-computer-the-web-editors-map).
 
 ---
 

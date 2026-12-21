@@ -621,7 +621,7 @@ static const char *menu_value(uint32_t i, char *b, uint32_t size)
 #endif
 #endif
 #if !TESS_HOSTED
-    if (i == MI_SIM) value = panel_out ? "OFF" : "NO SIM";   /* (on: the menu is out of reach, ui_input.c sim_input) */
+    if (i == MI_SIM) value = pn.on ? "OFF" : "NO SIM";   /* (on: the menu is out of reach, ui_input.c sim_input) */
 #endif
     if (i == MI_MUTES) value = MUTE_Q_NAME[settings_mute_q % 3u];   /* (ui_popup.c: MIXER's sheet turns it too) */
     if (i == MI_AUTOSAVE) value = settings_autosave ? "ON" : "OFF";
@@ -1033,7 +1033,7 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
 #endif
 #if !TESS_HOSTED
     if ((s > 0 || ok) && ui.menu == 1 && ui.menu_sel == MI_SIM) {   /* KNOB 2 right or OCT+: on, while the simulator */
-        if (panel_out) {                                /* listens (editor.c PANEL); it closes the menu */
+        if (pn.on) {                                    /* listens (panel_link.c PANEL); it closes the menu */
             sim_enter();
             return;
         }

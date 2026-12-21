@@ -6,13 +6,25 @@
  * on top); a learned CC no longer does what the fixed map gave it, MIDI CC IN OFF included (it was chosen). While
  * learning (MENU > MIDI LEARN) every CC only marks itself (mlearn_seen) for ui_learn.c. Up to MLEARN_N; the device's,
  * not a project's: kept in flash object OBJ_LEARN (project.c mlearn_load, settings_poll saves it when mlearn_dirty).
- * Included by seq.c after midi_cc.c. */
+ * Included by seq.c after midi_cc.c.
+ * MLEARN_PLUS (the plugin; the FM-1's MASTER is a pot, its image the same without): MASTER can be learned too, as the
+ * parameter MLEARN_MASTER, and OCT+ clears the waiting knob's binding (ui_learn.c). */
+#ifdef TESS_PLUGIN_IO
+#define MLEARN_PLUS 1
+#else
+#define MLEARN_PLUS 0
+#endif
 #define MLEARN_N 16u
+#define MLEARN_MASTER 0xFFF0u                            /* no parameter of pid.h's: MASTER, whatever the track (0) */
 typedef struct { uint8_t cc, track; uint16_t pid; } mlearn_t;   /* cc 0: free */
 static mlearn_t mlearn[MLEARN_N];
 static uint8_t mlearn_dirty;                             /* changed since saved (main loop only) */
 static volatile uint8_t mlearn_on;                       /* learning (the menu's MIDI LEARN until the menu again) */
 static volatile int16_t mlearn_seen = -1;                /* learning: the last CC sent */
+#if MLEARN_PLUS
+static int16_t mlearn_master = -1;                       /* MASTER (0..1023) as a learned CC set it, for the front end to
+                                                          * take (tess_core_master_learned); -1: none new */
+#endif
 static int mlearn_ok(uint32_t cc)                        /* not the CCs that play (wheel, data entry, pedal, RPN ..) */
 {
     return cc != 0u && cc != 1u && cc != 6u && cc != 11u && cc != 32u && cc != 38u && cc != 64u &&
@@ -30,6 +42,14 @@ static int mlearn_receive(uint32_t cc, uint32_t value)
     }
     for (k = 0; k < MLEARN_N; k++)
         if (mlearn[k].cc == cc) {
+#if MLEARN_PLUS
+            if (mlearn[k].pid == MLEARN_MASTER) {
+                uint32_t m = (value * 1023u + 63u) / 127u;
+                song.master_q12 = (m * m) >> 8;         /* (tess_core_master) */
+                mlearn_master = (int16_t)m;
+                return 1;
+            }
+#endif
             midi_pid(&trk[mlearn[k].track % NTRK], mlearn[k].pid, value, 127u);
             return 1;
         }

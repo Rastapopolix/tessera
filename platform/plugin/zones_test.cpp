@@ -1127,6 +1127,222 @@ static void typing()   // NAME (SAVE > PROJECT, Rename on slot A's sheet): a com
           c >= 0 ? v.zones[c].value : "?");
     tap(B_HOME);
 }
+// MIDI LEARN kept by the front end (issue #1421): learned as by hand (SETTINGS, a knob, a CC), the bindings are in
+// tess_core_setup_save's record, so the plugin's DAW state has them; a copy handed to a new instance (a new project and
+// the power-on record) has none of them
+static void cc(uint32_t n, uint32_t val)
+{
+    tess_core_midi(0xB0, n, val);
+    run(10);
+}
+static std::string knob1()   // the page's KNOB 1 value as shown
+{
+    for (uint32_t i = 0; i < v.zone_count; i++)
+        if (v.zones[i].kind == TESS_ZONE_KNOB && v.zones[i].role == 3) return v.zones[i].value;
+    return "?";
+}
+static bool moves(uint32_t n)   // CC n sets the page's KNOB 1
+{
+    cc(n, 0);
+    std::string lo = knob1();
+    cc(n, 127);
+    return lo != "?" && lo != knob1();
+}
+static void fx1()   // track 1's FX 1, whichever of FX's pages was last used
+{
+    tess_core_track_select(0);
+    run(5);
+    tap(B_HOME);
+    tap(B_FX);
+    act(find("FX1"), TESS_ZA_CLICK);
+}
+static void learn_kept()
+{
+    const uint32_t CC = 85;
+    uint8_t fresh[TESS_SETUP_MAX], with[TESS_SETUP_MAX], again[TESS_SETUP_MAX];
+    uint32_t nf = tess_core_setup_save(fresh, sizeof fresh);
+    fx1();
+    CHECK(nf && !moves(CC), "CC %u does nothing before it is learned", CC);
+    hold(B_HOME, 120);
+    for (int k = 0; k < 40 && find("MIDI LEARN", TESS_ZONE_ROW) < 0; k++) act(0, TESS_ZA_WHEEL, -1, 20);
+    act(find("MIDI LEARN", TESS_ZONE_ROW), TESS_ZA_CLICK, 0, 60);
+    tess_core_enc(4, 1);   // (KNOB 2 right: learning)
+    run(30);
+    if (find("COLOR", TESS_ZONE_ROW) >= 0 || find("MIDI LEARN", TESS_ZONE_ROW) >= 0) CHECK(false, "learning shuts the menu");
+    fx1();
+    tess_core_enc(3, 1);   // (KNOB 1: the knob to bind)
+    run(10);
+    cc(CC, 64);            // (the CC it takes)
+    tap(B_OCTDN);          // (learning ends)
+    CHECK(moves(CC), "the learned CC sets KNOB 1 (%s)", knob1().c_str());
+    uint32_t nw = tess_core_setup_save(with, sizeof with);
+    CHECK(nw > nf, "the setup record holds the binding (%u, %u bytes)", nf, nw);
+
+    tess_core_project_new();   // (the copy given back and taken by a new instance: tessera_clap.cpp p_init)
+    CHECK(tess_core_setup_load(fresh, nf) == 0, "the power-on setup loads");
+    run(10);
+    fx1();
+    CHECK(!moves(CC), "a new instance on a used copy has no binding of the last one's");
+    CHECK(tess_core_setup_save(again, sizeof again) == nf && !std::memcmp(again, fresh, nf), "..its record is a fresh one's");
+
+    CHECK(tess_core_setup_load(with, nw) == 0, "the song's setup loads");
+    run(10);
+    CHECK(moves(CC), "the song opened again: the CC sets KNOB 1 again");
+    CHECK(tess_core_setup_save(again, sizeof again) == nw && !std::memcmp(again, with, nw), "..and saves back the same");
+    CHECK(tess_core_setup_save(again, nw - 1u) == 0, "too small a buffer: refused, not cut");
+    if (nw > nf + 1u)          // (a cut record and one with a CC that plays, 64, or no such parameter: what adds up is taken)
+    {
+        CHECK(tess_core_setup_load(with, nw - 1u) == 0 && !moves(CC), "a cut binding is left out");
+        std::memcpy(again, with, nw);
+        again[nf + 1u] = 64;
+        tess_core_setup_load(again, nw);
+        CHECK(tess_core_setup_save(again, sizeof again) == nf, "a binding on the sustain pedal is left out");
+        std::memcpy(again, with, nw);
+        again[nw - 2u] = again[nw - 1u] = 0xFF;
+        tess_core_setup_load(again, nw);
+        CHECK(tess_core_setup_save(again, sizeof again) == nf, "a binding to no parameter is left out");
+    }
+    tess_core_project_new();
+    tess_core_setup_load(fresh, nf);
+    run(10);
+    tap(B_HOME);
+}
+static void learn_on()
+{
+    hold(B_HOME, 120);
+    for (int k = 0; k < 40 && find("MIDI LEARN", TESS_ZONE_ROW) < 0; k++) act(0, TESS_ZA_WHEEL, -1, 20);
+    act(find("MIDI LEARN", TESS_ZONE_ROW), TESS_ZA_CLICK, 0, 60);
+    tess_core_enc(4, 1);   // (KNOB 2 right: learning)
+    run(30);
+}
+static uint32_t bindings()   // as the setup record has them
+{
+    uint8_t b[TESS_SETUP_MAX];
+    return tess_core_setup_save(b, sizeof b) > 5u ? b[5] : 0u;
+}
+// MASTER learned as any knob, and one binding cleared with OCT+ while its knob waits (issue #1421)
+static void learn_master_clear()
+{
+    uint8_t fresh[TESS_SETUP_MAX], with[TESS_SETUP_MAX];
+    uint32_t nf = tess_core_setup_save(fresh, sizeof fresh), nw;
+    fx1();
+    tess_core_master(700);
+    tess_core_master_turned();   // (not learning: an ordinary turn)
+    cc(86, 10);
+    CHECK(!bindings() && tess_core_master_learned() == -1, "MASTER turned with learning off binds nothing");
+    learn_on();
+    tess_core_master(500);       // (the host's automation, not a hand: no knob waits)
+    run(5);
+    cc(86, 10);
+    CHECK(!bindings(), "MASTER automated while learning binds nothing");
+    tess_core_master(510);
+    tess_core_master_turned();
+    run(5);
+    cc(86, 10);
+    CHECK(bindings() == 1 && tess_core_master_learned() == -1, "MASTER turned, then CC 86: bound, not yet moved");
+    fx1();
+    tess_core_enc(3, 1);
+    run(10);
+    cc(85, 64);
+    CHECK(bindings() == 2, "KNOB 1 bound beside it (%u)", bindings());
+    tap(B_OCTDN);
+    cc(86, 127);
+    CHECK(tess_core_master_get() >= 1022, "CC 86 at 127: MASTER full (%u)", tess_core_master_get());
+    CHECK(tess_core_master_learned() == 1023 && tess_core_master_learned() == -1, "..handed to the front end once");
+    cc(86, 0);
+    CHECK(tess_core_master_get() == 0, "CC 86 at 0: MASTER down");
+    tess_core_master(700);
+    CHECK(tess_core_master_learned() == -1, "MASTER set after the CC: the older value is not handed out");
+    nw = tess_core_setup_save(with, sizeof with);
+
+    // clearing: OCT+ with no knob waiting clears nothing; with KNOB 1 waiting, its CC alone; learning goes on
+    learn_on();
+    fx1();
+    tap(B_OCTUP);
+    CHECK(bindings() == 2, "learning, no knob waiting: OCT+ clears nothing");
+    tap(B_OCTDN);                // (OCT+ opened an action on the page, maybe: learning ended, the octave as it was)
+    learn_on();
+    fx1();
+    tess_core_enc(3, 1);
+    run(10);
+    tess_core_buttons(1u << B_OCTUP);   // (held past a sheet's 0.7 s: no sheet opens)
+    run(120);
+    tess_core_buttons(0);
+    run(20);
+    CHECK(bindings() == 1 && knob1() != "?", "KNOB 1 waiting, OCT+: its CC alone is cleared (%u left), no sheet opens", bindings());
+    CHECK(!moves(85), "..CC 85 does nothing now");
+    tess_core_enc(4, 1);         // (learning still on: another knob takes a CC)
+    run(10);
+    cc(87, 64);
+    CHECK(bindings() == 2, "..learning goes on (%u)", bindings());
+    tess_core_master(700);
+    tess_core_master_turned();
+    run(5);
+    tap(B_OCTUP);
+    CHECK(bindings() == 1, "MASTER waiting, OCT+: cleared (%u left)", bindings());
+    tap(B_OCTDN);
+    tess_core_master(700);
+    cc(86, 0);
+    CHECK(tess_core_master_get() > 600, "..CC 86 leaves MASTER (%u)", tess_core_master_get());
+
+    CHECK(tess_core_setup_load(with, nw) == 0 && bindings() == 2, "the song's setup loads: MASTER's binding too");
+    cc(86, 127);
+    CHECK(tess_core_master_learned() == 1023, "..and acts");
+    tess_core_project_new();
+    tess_core_setup_load(fresh, nf);
+    tess_core_master(700);
+    run(10);
+    tap(B_HOME);
+}
+// values set with the mouse and no knob turned are learned too, each change of the bindings is told once, for the host's
+// "song changed" (issue #1421)
+static void learn_mouse()
+{
+    uint8_t fresh[TESS_SETUP_MAX], b[TESS_SETUP_MAX];
+    uint32_t nf = tess_core_setup_save(fresh, sizeof fresh);
+    tess_core_setup_changed();
+    fx1();
+    learn_on();
+    CHECK(!tess_core_setup_changed(), "learning on: nothing changed yet");
+
+    tess_core_tracks_view(&tv, TESS_TRACKS_W, TESS_TRACKS_H);
+    tact(TESS_ZONE_LEVEL, 5, TESS_ZA_TURN, -3);   // (TRACKS: T6's level)
+    cc(85, 64);
+    tess_core_setup_save(b, sizeof b);
+    uint32_t level = (uint32_t)(b[8] | b[9] << 8);
+    CHECK(bindings() == 1 && b[7] == 5, "T6's level on TRACKS, then CC 85: bound to T6 (%u, track %u)", bindings(), b[7]);
+    CHECK(tess_core_setup_changed() && !tess_core_setup_changed(), "..a change, told once");
+    cc(86, 64);
+    CHECK(bindings() == 1 && !tess_core_setup_changed(), "a CC with no value waiting: no change");
+
+    fx1();
+    int k = -1;
+    for (uint32_t i = 0; i < v.zone_count; i++)
+        if (v.zones[i].kind == TESS_ZONE_KNOB && v.zones[i].role == 4) k = (int)i;   // (FX 1's MIX)
+    act(k, TESS_ZA_SET, 700);     // (as the plugin's slider sets it)
+    cc(87, 64);
+    CHECK(bindings() == 2, "a slider dragged, then CC 87: bound (%u)", bindings());
+    tess_zone_t z = v.zones[k];
+    tess_core_zone_type(&z, "40");
+    run(5);
+    tap(B_OCTUP);
+    CHECK(bindings() == 1, "its value typed, then OCT+: that binding cleared (%u)", bindings());
+    CHECK(tess_core_setup_changed(), "..a change told");
+    tap(B_OCTDN);
+
+    act(k, TESS_ZA_SET, 300);     // (learning over: an ordinary move)
+    cc(88, 64);
+    CHECK(bindings() == 1 && !tess_core_setup_changed(), "learning over: a slider binds nothing");
+    cc(85, 127);
+    int32_t hi = tess_core_param_get(level, 5);
+    cc(85, 0);
+    CHECK(tess_core_param_get(level, 5) < hi, "CC 85 moves T6's level");
+    tess_core_project_new();
+    tess_core_setup_load(fresh, nf);
+    CHECK(!tess_core_setup_changed(), "a setup loaded is no change of the user's");
+    run(10);
+    tap(B_HOME);
+}
 static void settings()
 {
     tap(B_HOME);
@@ -3042,6 +3258,9 @@ int main(int argc, char **argv)
     }
 
     settings();
+    learn_kept();
+    learn_master_clear();
+    learn_mouse();
     slots();
     grids();
     mixer();

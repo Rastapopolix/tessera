@@ -971,7 +971,7 @@ static void setup(int s)
     chain.running = 0;                              /* (the song the SONG scene plays) */
     help.on = 0;
     msc.on = 0;
-    memset(&sim, 0, sizeof sim);                    /* (SIM CONTROL: its scene turns it on) */
+    memset(&pn.sim, 0, sizeof pn.sim);                    /* (SIM CONTROL: its scene turns it on) */
     fm1_in.buttons &= ~(1u << panel.btn[B_OCTUP]);   /* (OCT+ let go: a layer's scene holds it) */
     fm1_in.buttons &= ~(1u << panel.btn[B_OCTDN]);   /* (and OCT-) */
     ui.oct_t0 = 0;                                  /* (no OCT+ hold under way: env_sheet_hold's) */
@@ -2064,7 +2064,7 @@ static void setup(int s)
     case S_ABOUT_CREDITS: ui.menu = 2; ui.menu_scroll = 360; break;
     case S_ABOUT_END: ui.menu = 2; ui.menu_scroll = (uint16_t)menu_scroll_max(); break;
     case S_UBOOT: ui.uboot = 3; break;
-    case S_SIM: sim.on = 1; sim.t0 = (fm1_ms - 400u) | 1u; break;   /* SIM CONTROL, FX + GLO held 0.4 s */
+    case S_SIM: pn.sim.on = 1; pn.sim.t0 = (fm1_ms - 400u) | 1u; break;   /* SIM CONTROL, FX + GLO held 0.4 s */
     /* the header's battery at each stock level (raw ADC: under 531, 531.., 561.., 591..) and on USB power */
     case S_BATT0: usb.config = 0; song.batt_raw = 500; go_home(); break;
     case S_BATT1: usb.config = 0; song.batt_raw = 540; go_home(); break;

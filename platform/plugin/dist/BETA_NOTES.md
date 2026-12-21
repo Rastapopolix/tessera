@@ -14,6 +14,30 @@ It's a beta: expect some rough edges. Found a problem? Open an issue:
 <https://github.com/Rastapopolix/tessera/issues> (the plugin's version, your DAW and its version, your system, the
 steps, what you expected and what happened).
 
+## New in beta 18
+- **MIDI LEARN, for your controller's knobs:** SETTINGS > MIDI LEARN puts a CC on any knob, and the bindings (up to 16) are
+  now saved with your DAW song, separately for each Cosmati. **MASTER** can be learned, and so can values you set with the
+  mouse: sliders, track levels and typed values. To clear one binding, turn its knob while learning and press **OCT+**.
+  [PLUGIN.md](https://github.com/Rastapopolix/tessera/blob/main/PLUGIN.md#midi-learn-your-controllers-knobs) has the
+  steps.
+- **The SAMPLES browser** (Ctrl+Shift+B, Cmd+Shift+B on a Mac): your sample folder's kits and files. Arrows or a click play
+  one over the music, Enter loads it onto a drum lane, LOAD THE KIT takes the whole folder, and typing finds a file.
+- **Layers on your own drum samples:** up to four files a pad, picked by **VELOCITY** or in turn (**CYCLE**). In a kit folder,
+  files named for the same drum (`kick_1` to `kick_4`) become that pad's layers; a second one used to land on an empty
+  lane.
+- **Three more mod sources:** **BREATH** (MOD > BREATH), a slow, uneven swell over 4 to 64 bars for pads and textures; **HITS**, a
+  pump from any track's notes; **BUSY**, how much a track has been playing.
+- **Tracks that listen to each other:** on a generator's GEN sheet, **Make room** (thins out as another track gets busy), **Fill
+  gaps** (plays where the other rests) and **Keep out** (steps off notes that would clash). On ENTRIES' sheet, **Relate**: a
+  track SWAPs with another, or goes in and out WITH it.
+- **The arp's FROM has AUTO:** while the song runs, the arp plays by itself from the track's own steps, a CHORD track or the
+  scale. New projects start on it; songs you already have keep KEYS.
+- **Fixes:** FOLLOW RHYTHM NOKICK and AFTER follow the kick on time and play the track's own notes. A one-way mod (KICK,
+  GATE ...) onto a CC at a negative amount now pumps instead of holding the CC at 0. QUAD's sheet has one range, not two.
+  Songs that use these will sound different.
+- **Going back to an older beta:** songs open there without what's new (no bindings, each pad's first sample only, the new
+  mod sources dropped). If you save one there, its MIDI LEARN bindings are lost.
+
 ## New in beta 17
 - **New effects:** **SPRING**, a dub spring tank; **PITCH ECHO** (each repeat shifted -12 to +12 semitones) and
   **REVERSE** (the echo played backwards); **RING**, a ring modulator (FREQ, SHAPE), and **CRUSH** (HOLD, BITS). Plain

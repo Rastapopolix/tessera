@@ -68,7 +68,7 @@ namespace
 // the copies of the core: which an instance holds, and which have booted (their power-on done once)
 std::mutex copies_lock;
 bool copy_used[16], copy_booted[16];
-uint8_t copy_setup[16][64];   // each copy's MIDI setup at its power-on (tess_core_setup_save), for the next instance
+uint8_t copy_setup[16][TESS_SETUP_MAX];   // each copy's MIDI setup at its power-on (tess_core_setup_save), for the next instance
 uint32_t copy_setup_n[16];
 constexpr uint32_t MIDI_BARS = 16;   // (MIDI while stopped: the bars rendered from the top)
 
@@ -269,6 +269,7 @@ struct Tessera : GuiLink
     std::mutex rc_lock;
     clap_remote_controls_page_t rc_page{};   // rc_lock
     std::atomic<bool> rc_changed{false};
+    std::atomic<bool> setup_changed{false};   // MIDI LEARN's bindings changed: the host's song has too (p_on_main_thread)
     clap_id rc_id(uint32_t pid, uint32_t track);
     void rc_take();
 
@@ -2009,6 +2010,8 @@ void Tessera::param_event(const clap_output_events_t *out, uint32_t at, int i, i
 // rest PARAM_SCAN at a time round the list (a full round in ~20 blocks)
 void Tessera::params_out(const clap_output_events_t *out, uint32_t at, bool all)
 {
+    int32_t learned = core->master_learned();   // (a CC learned to MASTER moved it: the host hears below)
+    if (learned >= 0) master = learned;
     for (int i = 0; i < PARAM_LEGACY && i < (int)params.size(); i++)
     {
         int32_t v = param_core(i);
@@ -2113,7 +2116,7 @@ bool p_init(const clap_plugin_t *p)
     }
     t->core->boot();
     if (again)                 // (a copy an instance gave back: a new project, as a fresh copy starts with, and its
-    {                          // power-on MIDI setup, not the last instance's ROUT, NOTES OUT ..)
+    {                          // power-on MIDI setup, not the last instance's ROUT, MIDI LEARN ..)
         t->core->project_new();
         t->core->setup_load(copy_setup[t->copy], copy_setup_n[t->copy]);
     }
@@ -2283,7 +2286,7 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
             t->core->keys(t->win_keys | t->fm1_keys);
             bool master_turned = pi.master >= 0;
             if (pi.master >= 0)
-                t->master_set(pi.master);
+                t->master_set(pi.master), t->core->master_turned();
             pi.master = -1;
             if (pi.track >= 0)
                 t->core->track_select((uint32_t)pi.track);
@@ -2334,7 +2337,7 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
                 t->core->keys(t->win_keys | t->fm1_keys);
             }
             if (fi.master >= 0)
-                t->master_set(fi.master);
+                t->master_set(fi.master), t->core->master_turned();
             bool turned = fi.master >= 0;
             for (int r = 0; r < TESS_NE; r++)
                 if (fi.enc[r])
@@ -2392,6 +2395,8 @@ clap_process_status p_process(const clap_plugin_t *p, const clap_process_t *proc
     t->params_out(proc->out_events, n ? n - 1 : 0, set || t->listen_params);   // (a setting changed on the panel, by a
     t->listen_params = false;                                               // project, a cord's source or LISTEN)
     t->gestures_tick(proc->out_events, n);
+    if (t->core->setup_changed() && !t->setup_changed.exchange(true) && t->host->request_callback)
+        t->host->request_callback(t->host);   // (a binding made, cleared or forgotten: mark_dirty)
 
     if (t->view_due <= n)   // the view for the window, ~30 times a second
     {
@@ -2506,8 +2511,8 @@ bool np_get(const clap_plugin_t *, uint32_t index, bool is_input, clap_note_port
 const clap_plugin_note_ports_t note_ports = {np_count, np_get};
 
 // ---- state: the project as a .tsp record (tracks 1..4 in the parts an FM-1 reads, tracks 5..8 in its XTRK part,
-// project_tsp.c), then the device's MIDI setup (ROUT, DRUM's channel, NOTES OUT, TUNE: tess_core_setup_save, never
-// in the .tsp) as its bytes, their count and "TGLO", then MASTER (the device's, not the project's) as "TMST" and 2
+// project_tsp.c), then the device's MIDI setup (ROUT, DRUM's channel, NOTES OUT, TUNE, MIDI LEARN's bindings:
+// tess_core_setup_save, never in the .tsp) as its bytes, their count and "TGLO", then MASTER (the device's, not the project's) as "TMST" and 2
 // bytes, then while LISTEN is on or its SPLIT moved "TLSN", its channel and SPLIT (1 byte each; a plugin build before
 // LISTEN cannot open such a state, one with LISTEN off at SPLIT 48 is as before). A state of a plugin build before XTRK may also hold "TX58" (tracks 5..8's settings by central ID: the count and the tag), read as before; none
 // is written now (XTRK holds them, with the steps, voices and generators).
@@ -2547,7 +2552,7 @@ bool st_save(const clap_plugin_t *p, const clap_ostream_t *s)
         len = t->core->save(b.data(), (uint32_t)b.size());
         if (len)
         {
-            uint8_t setup[64];
+            uint8_t setup[TESS_SETUP_MAX];
             uint32_t ns = t->core->setup_save(setup, sizeof setup);
             b.resize(len);
             if (ns)
@@ -3057,6 +3062,12 @@ void p_on_main_thread(const clap_plugin_t *p)
         if (hap && hap->rescan && (!hap->is_rescan_flag_supported ||
                                    hap->is_rescan_flag_supported(t->host, CLAP_AUDIO_PORTS_RESCAN_NAMES)))
             hap->rescan(t->host, CLAP_AUDIO_PORTS_RESCAN_NAMES);
+    }
+    if (t->setup_changed.exchange(false))   // (MIDI LEARN: saved with the song, and no parameter of the host's)
+    {
+        auto *hs = static_cast<const clap_host_state_t *>(t->host->get_extension(t->host, CLAP_EXT_STATE));
+        if (hs && hs->mark_dirty)
+            hs->mark_dirty(t->host);
     }
     if (t->pads_relink.exchange(false))   // (samples 2a: a loaded project's pads, their files found again)
         t->relink_pads();

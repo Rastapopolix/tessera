@@ -673,13 +673,13 @@ static int panel_protocol(void)
     uint32_t p[16], n, bad = 0;
     reset(); panel_init();
     fm1_in.buttons = fm1_in.notes = 0;
-    bad += check("PANEL without its one byte gets no reply", request(ED_PANEL, two, 2) == 0 && !panel_out);
+    bad += check("PANEL without its one byte gets no reply", request(ED_PANEL, two, 2) == 0 && !pn.on);
     fm1_in.buttons = 1u << panel.btn[B_PLAY]; fm1_in.notes = 1u << 7;
-    panel_out_steps[EN_K1] = 5;                                          /* (turned while off: not sent) */
+    pn.steps[EN_K1] = 5;                                          /* (turned while off: not sent) */
     n = request(ED_PANEL, on, 1);
     bad += check("PANEL 1 -> on, reply F0 7D 46 4C 4B 01 F7",
-                 n == 7u && host_wire[4] == 75u && host_wire[5] == 1u && host_wire[6] == 0xF7u && panel_out);
-    panel_out_steps[EN_K1] = -2; panel_out_steps[EN_SELECT] = 70; panel_out_master = 1023;
+                 n == 7u && host_wire[4] == 75u && host_wire[5] == 1u && host_wire[6] == 0xF7u && pn.on);
+    pn.steps[EN_K1] = -2; pn.steps[EN_SELECT] = 70; pn.master = 1023;
     ed_service(); n = panel_pkts(p, 16);
     bad += check("held PLAY, key 7, SELECT +63 of 70, KNOB 1 -2, MASTER: in that order on ch 16",
                  n == 5u && p[0] == PK(0xBF, 80 + B_PLAY, 127) && p[1] == PK(0x9F, 7, 127) && p[2] == PK(0xBF, 20, 63) &&
@@ -688,7 +688,7 @@ static int panel_protocol(void)
     bad += check("SELECT's other 7 steps next", n == 1u && p[0] == PK(0xBF, 20, 7));
     ed_service(); n = panel_pkts(p, 16);
     bad += check("nothing new: nothing sent", n == 0u);
-    panel_out_master = 1021; ed_service(); n = panel_pkts(p, 16);
+    pn.master = 1021; ed_service(); n = panel_pkts(p, 16);
     bad += check("MASTER moved by less than 4: not sent", n == 0u);
     fm1_in.buttons = 0; fm1_in.notes = 0; ed_service(); n = panel_pkts(p, 16);
     bad += check("let go: PLAY CC 0, key 7 note off", n == 2u && p[0] == PK(0xBF, 80 + B_PLAY, 0) && p[1] == PK(0x8F, 7, 0));
@@ -696,18 +696,18 @@ static int panel_protocol(void)
     so_r = so_w; ed_service(); n = panel_pkts(p, 16);
     bad += check("a full queue: the rest waits, none lost", n == 1u && p[0] == PK(0x9F, 1, 127));
     fm1_ms += 3001u; fm1_in.notes = 0; ed_service(); n = panel_pkts(p, 16);
-    bad += check("3 s without PANEL 1: off, nothing sent", n == 0u && !panel_out);
+    bad += check("3 s without PANEL 1: off, nothing sent", n == 0u && !pn.on);
     request(ED_PANEL, on, 1); usb.resets++; ed_service(); n = panel_pkts(p, 16);
-    bad += check("a USB reset: off", !panel_out);
+    bad += check("a USB reset: off", !pn.on);
     request(ED_PANEL, on, 1); ed_service(); panel_pkts(p, 16);                 /* (MASTER again, from a new start) */
     n = request(ED_PANEL, off, 1);
-    bad += check("PANEL 0 -> off, reply 0", n == 7u && host_wire[5] == 0u && !panel_out);
+    bad += check("PANEL 0 -> off, reply 0", n == 7u && host_wire[5] == 0u && !pn.on);
     fm1_in.notes = 0;
     return (int)bad;
 }
 
-/* SIM CONTROL (panel.c sim, sim_mask): FX + GLO are the FM-1's way out, so the pair never reaches the simulator; a lone
- * one goes there SIM_WAIT_MS late, a quicker tap at once when let go, and one sent already is let go when the other joins */
+/* SIM CONTROL (panel_link.c pn.sim, pn_sim_mask): FX + GLO are the FM-1's way out, so the pair never reaches the simulator; a lone
+ * one goes there PN_SIM_WAIT_MS late, a quicker tap at once when let go, and one sent already is let go when the other joins */
 static int sim_control_pair(void)
 {
     static const uint8_t on[1] = {1};
@@ -715,12 +715,12 @@ static int sim_control_pair(void)
     reset(); panel_init();
     fm1_in.buttons = fm1_in.notes = 0;
     request(ED_PANEL, on, 1); ed_service(); panel_pkts(p, 16);
-    memset(&sim, 0, sizeof sim); sim.on = 1;
+    memset(&pn.sim, 0, sizeof pn.sim); pn.sim.on = 1;
     fm1_in.buttons = 1u << panel.btn[B_PLAY]; ed_service(); n = panel_pkts(p, 16);
     bad += check("SIM CONTROL: other buttons go at once", n == 1u && p[0] == PK(0xBF, 80 + B_PLAY, 127));
     fm1_in.buttons = glo; ed_service(); n = panel_pkts(p, 16);
     bad += check("SIM CONTROL: a lone GLO waits", n == 1u && p[0] == PK(0xBF, 80 + B_PLAY, 0));
-    fm1_ms += SIM_WAIT_MS; ed_service(); n = panel_pkts(p, 16);
+    fm1_ms += PN_SIM_WAIT_MS; ed_service(); n = panel_pkts(p, 16);
     bad += check("SIM CONTROL: GLO still held after the wait: sent", n == 1u && p[0] == PK(0xBF, 80 + B_GLO, 127));
     fm1_in.buttons = glo | fx; ed_service(); n = panel_pkts(p, 16);
     bad += check("SIM CONTROL: FX joins: GLO let go there, FX not sent", n == 1u && p[0] == PK(0xBF, 80 + B_GLO, 0));
@@ -735,16 +735,47 @@ static int sim_control_pair(void)
     bad += check("SIM CONTROL: a quick FX tap: pressed when let go", n == 1u && p[0] == PK(0xBF, 80 + B_FX, 127));
     ed_service(); n = panel_pkts(p, 16);
     bad += check("SIM CONTROL: .. and let go next", n == 1u && p[0] == PK(0xBF, 80 + B_FX, 0));
-    sim.on = 0; fm1_in.buttons = fx; ed_service(); n = panel_pkts(p, 16);
+    pn.sim.on = 0; fm1_in.buttons = fx; ed_service(); n = panel_pkts(p, 16);
     bad += check("SIM CONTROL off: FX goes at once", n == 1u && p[0] == PK(0xBF, 80 + B_FX, 127));
     fm1_in.buttons = 0; ed_service(); panel_pkts(p, 16);
+    return (int)bad;
+}
+
+/* PANEL, the platform's (panel_link.c): usb.c takes the request for every app (here it never reaches the editor), PANEL 3
+ * also asks for SIM CONTROL, an app that reads the encoders itself sends its turns with pn_take, and SIM CONTROL's way
+ * out (pn_sim_poll) is FX + GLO held 1 s and let go, or the simulator gone */
+static int panel_platform(void)
+{
+    static const uint8_t three[1] = {3}, on[1] = {1};
+    uint32_t p[16], n, bad = 0, fxglo = (1u << PN_FX) | (1u << PN_GLO);
+    reset(); panel_init();
+    fm1_in.buttons = fm1_in.notes = 0;
+    pn.sim_req = 0;
+    n = request(ED_PANEL, three, 1);
+    bad += check("PANEL 3: on, answered 1, SIM CONTROL asked for", n == 7u && host_wire[5] == 1u && pn.on && pn.sim_req);
+    pn.sim_req = 0; ed_service(); panel_pkts(p, 16);
+    bad += check("pn_take: PRESETS (encoder 6) counted as PRESETS, passed to the app", pn_take(6, 2) == 2 && pn.steps[PN_PRESET] == 2);
+    ed_service(); n = panel_pkts(p, 16);
+    bad += check("  .. and sent on as CC 22", n == 1u && p[0] == PK(0xBF, 20 + PN_PRESET, 2));
+    pn_sim_start();
+    bad += check("pn_take with SIM CONTROL on: sent on, none for the app", pn_take(2, -1) == 0 && pn.steps[PN_K1] == -1);
+    bad += check("pn_sim_poll: on, the pair not held", pn_sim_poll(0, fm1_ms) == 1u && !pn.sim.t0);
+    pn_sim_poll(fxglo, fm1_ms); fm1_ms += 999u;
+    bad += check("  FX + GLO held 999 ms: still on", pn_sim_poll(fxglo, fm1_ms) == 1u && pn.sim.on == 1u);
+    fm1_ms += 2u;
+    bad += check("  .. 1 s: ended, waiting for both to be let go", pn_sim_poll(fxglo, fm1_ms) == 1u && pn.sim.on == 2u);
+    bad += check("  .. let go: the app leaves", pn_sim_poll(0, fm1_ms) == 2u);
+    pn_sim_start(); pn.on = 0;
+    bad += check("  the simulator gone: the app leaves", pn_sim_poll(0, fm1_ms) == 2u);
+    memset(&pn.sim, 0, sizeof pn.sim);
+    request(ED_PANEL, on, 1);
     return (int)bad;
 }
 
 int main(void)
 {
     int bad = library_transfers() + native_motion_protocol() + bank_protocol() + preferences() + framing() + uart_recovery() + steps() + song_protocol() + malformed_saves() + names_whole() +
-              native_protocol() + fm6_patches() + user_preset_roundtrip() + concert_pitch() + scale_catalogue() + user_tunings() + panel_protocol() + sim_control_pair();
+              native_protocol() + fm6_patches() + user_preset_roundtrip() + concert_pitch() + scale_catalogue() + user_tunings() + panel_protocol() + sim_control_pair() + panel_platform();
     printf("%s\n", bad ? "EDITOR TEST FAILED" : "editor test passed");
     return bad != 0;
 }

@@ -405,8 +405,8 @@ static const sheet_row_t SHEET_MODS[] = {{"Clear mod", 0, 0, cu_clear, SR_RED}, 
 /* a page's settings past its eight knobs (the key grammar's rule 3, M3) as a sheet's rows: row k is setting sr.pid[k] of
  * track sr.tr[k], its value as its card says it (params.c param_format), KNOB 2 a step a detent (a percent: as turned),
  * OCT+ a step on (ON / OFF: round) */
-#define SR_N (12u + 4u * TESS_BREATH)                   /* (MIDI OUT's: SOUND, DRUM MAP, SECTION PC of four tracks; +4,
-                                                         * a generator's GEN with Make room, Fill gaps, Keep out) */
+#define SR_N (12u + 4u * TESS_BREATH)                   /* (MIDI OUT's: SOUND, DRUM MAP, SECTION PC of four tracks;
+                                                         * Tessera MIDI's: PORT, DRUMS, DRUM MAP, SECTION PC) */
 static struct {
     uint16_t pid[SR_N];
     uint8_t tr[SR_N], n;
@@ -433,13 +433,29 @@ static void sr_tracks(const char *lb, uint32_t x)        /* "Sound T1" .. "Sound
 #if TESS_GENRE
 /* the genre tools' sheet rows that are no parameter (no ids left): GROOVE's AMOUNT (TEMPO), HAT ROLLS (an ATLAS track's
  * GEN), the MIDI ECHO's CC, its value, its change a repeat and LOUD (ECHO); saved in TSP_GENRE2 */
-enum { SR_GAMT = 0xFF00u, SR_HROLL, SR_ECC, SR_EOPEN, SR_ESTEP, SR_ELOUD, SR_GWAGE, SR_BED, SR_BAMT, SR_BSTY, SR_REFR, SR_EREL, SR_RROOM, SR_RGAPS, SR_RAVOID };   /* (SR_GWAGE: GROW's AGE, in its
+enum { SR_GAMT = 0xFF00u, SR_HROLL, SR_ECC, SR_EOPEN, SR_ESTEP, SR_ELOUD, SR_GWAGE, SR_BED, SR_BAMT, SR_BSTY, SR_REFR, SR_EREL, SR_RROOM, SR_RGAPS, SR_RAVOID, SR_DRUM };   /* (SR_GWAGE: GROW's AGE, in its
                                                          * record's bytes: tessera.c tess_put_cells) */
 #if TESS_GENRE2
 static const char *const SR_HR_N[TESS_HR_LEVELS] = {"OFF", "SOME", "MORE", "LOTS"};
 #endif
 #if TESS_BREATH
 #define SR_RL(k) (sr.pid[k] == SR_RROOM ? tessera.rl_room : sr.pid[k] == SR_RGAPS ? tessera.rl_gaps : tessera.rl_avoid)
+#endif
+#if TESSERA_MIDI_ONLY
+/* MIDI OUT's sheet, Drums T1..: a track made a drum track (DRUM's first kit: its 8 lanes, the DRUM channel when its
+ * channel is AUTO) or a note track again (its power-on engine, FM6 for a track whose own is DRUM), as NEW SONG's DRUMS
+ * role does, without a new song. Its notes let go first, so nothing hangs while playing; undo puts it back (a sound
+ * load). Its pattern's steps stay as written */
+static void tm_drums_set(uint32_t tr, int on)
+{
+    track_t *t = &trk[tr];
+    uint32_t e = TRK_DEF[tr % NPART][0] != ENGI_DRUM ? TRK_DEF[tr % NPART][0] : ENGI_FM6;
+    if (on == drum_track(t)) return;
+    trk_all_off(t);
+    if (on) set_engine_of(t, ENGI_DRUM);
+    else engine_load_of(t, e, preset_init(e));
+    ui.force = 1;
+}
 #endif
 static int sr_x_v(char *b, uint32_t k)                  /* 1: row k is one of them, b its value */
 {
@@ -475,6 +491,9 @@ static int sr_x_v(char *b, uint32_t k)                  /* 1: row k is one of th
         str_cpy(b + str_len(b), r == 1u ? " BAR" : " BARS", 12 - str_len(b));
         return 1;
     }
+#endif
+#if TESSERA_MIDI_ONLY
+    case SR_DRUM: str_cpy(b, drum_track(&trk[tr]) ? "ON" : "OFF", 12); return 1;   /* (tm_drums_set) */
 #endif
 #if TESS_ET_REL
     case SR_EREL: {                                     /* OFF, "SWAP T3", "WITH T3" (entries.c et_rel) */
@@ -544,6 +563,9 @@ static int sr_x_turn(uint32_t k, int32_t s)            /* 1: row k is one of the
         ui_message(m);
         return 1;
     }
+#endif
+#if TESSERA_MIDI_ONLY
+    case SR_DRUM: tm_drums_set(tr, !drum_track(&trk[tr])); return 1;   /* (ON / OFF: any step turns it over) */
 #endif
 #if TESS_ET_REL
     case SR_EREL: {                                     /* (a track's own number passed over) */
@@ -622,12 +644,20 @@ static void sr_turn(uint32_t k, int32_t s)
 #define SR_ROW_(k) static void sr_v##k(char *b) { sr_v(b, k); } static void sr_t##k(int32_t s) { sr_turn(k, s); }
 SR_ROW_(0) SR_ROW_(1) SR_ROW_(2) SR_ROW_(3) SR_ROW_(4) SR_ROW_(5) SR_ROW_(6) SR_ROW_(7)
 SR_ROW_(8) SR_ROW_(9) SR_ROW_(10) SR_ROW_(11)
+#if SR_N > 12
+SR_ROW_(12) SR_ROW_(13) SR_ROW_(14) SR_ROW_(15)
+#endif
 #undef SR_ROW_
 static const sheet_row_t SHEET_SR[SR_N] = {{sr.lb[0], sr_v0, sr_t0, 0, 0}, {sr.lb[1], sr_v1, sr_t1, 0, 0},
     {sr.lb[2], sr_v2, sr_t2, 0, 0}, {sr.lb[3], sr_v3, sr_t3, 0, 0}, {sr.lb[4], sr_v4, sr_t4, 0, 0},
     {sr.lb[5], sr_v5, sr_t5, 0, 0}, {sr.lb[6], sr_v6, sr_t6, 0, 0}, {sr.lb[7], sr_v7, sr_t7, 0, 0},
     {sr.lb[8], sr_v8, sr_t8, 0, 0}, {sr.lb[9], sr_v9, sr_t9, 0, 0}, {sr.lb[10], sr_v10, sr_t10, 0, 0},
-    {sr.lb[11], sr_v11, sr_t11, 0, 0}};
+    {sr.lb[11], sr_v11, sr_t11, 0, 0}
+#if SR_N > 12                                           /* (Tessera MIDI's MIDI OUT: four rows a track, 16) */
+    , {sr.lb[12], sr_v12, sr_t12, 0, 0}, {sr.lb[13], sr_v13, sr_t13, 0, 0}, {sr.lb[14], sr_v14, sr_t14, 0, 0},
+    {sr.lb[15], sr_v15, sr_t15, 0, 0}
+#endif
+};
 /* GEN on a generator track: the engine's layer setting past KNOB 4 (OCT- held is RANDOM and three of them; CHORD: STRUM,
  * DIR, OCT, so CHRD, VOIC and LEN / BREATH here). The rows; 0: no sheet */
 static uint32_t gen_sheet_rows(void)
@@ -1019,12 +1049,16 @@ static void page_sheet_open(void)
 #if TESSERA_MIDI_ONLY                                   /* (Tessera MIDI: no sound to turn off; each track's PORT,
                                                          * FX > ROUTE's, beside its channel) */
         sr_tracks("Port T1", TX_RT_PORT);
+        for (uint32_t k = UI_BASE; k < UI_BASE + UI_NT; k++) {   /* (each track's DRUMS, the bank's: tm_drums_set) */
+            sr_add("Drums T1", SR_DRUM, k);
+            sr.lb[sr.n - 1u][7] = (char)('1' + k);
+        }
 #else
         sr_tracks("Sound T1", TX_SOUND);
 #endif
         sr_tracks("Drum map T1", TX_MIDI_DMAP);
         sr_tracks("Section PC T1", TX_SECTION_PC);
-        sheet_open("MIDI out", TESSERA_MIDI_ONLY ? "port, map, PC" : "sound, map, PC", SHEET_SR, sr.n);
+        sheet_open("MIDI out", TESSERA_MIDI_ONLY ? "port, drums, PC" : "sound, map, PC", SHEET_SR, sr.n);
         break;
     case 8:
         sr.n = 0;

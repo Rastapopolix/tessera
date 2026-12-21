@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Kerem Kilic (Ellic Studio)
  * Portions Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* MELODEE boot and main loop. Boot order: WDT first, boot-loop guard, fatal vectors,
- * guards; then LCD, input (TIMER5 IRQ, 10 kHz), audio (ALNK0 IRQ). */
+/* The platform's boot and main loop. Boot order: WDT first, boot-loop guard, fatal vectors,
+ * guards; then LCD, input (TIMER5 IRQ, 10 kHz), audio (ALNK0 IRQ). What the app does at each step (Tessera's:
+ * tessera_app.c) goes through its hooks, app_*: the platform keeps the hardware, the update and UBOOT entries. */
 extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
 extern uint32_t _dsp_start[], _dsp_end[], _dsp_load[], _dt_start[], _dt_end[], _dt_load[];
 extern uint32_t _audio_start[], _audio_end[], _audio_load[];
@@ -141,12 +142,12 @@ static void timer5_start(void)                 /* OSC /4 = 6 MHz, PRD 600 -> 10 
     fm1_timer5_start(isr_timer5, 4);   /* above ALNK0 (3): the scan nests into the render (see fm1_timer5_irq) */
 }
 
-/* The voices CPU1 + CPU0 carry at the clock running: the SPL's 360 MHz, or a 320 that a soft reset kept from a
- * 1.3.x / 1.4 rc session until power-off (hal/fm1_clock.h: Melodee never writes the PLL) */
+/* the clock running: the SPL's 360 MHz, or a 320 that a soft reset kept from a 1.3.x / 1.4 rc session until
+ * power-off (hal/fm1_clock.h: the firmware never writes the PLL); the app sizes its work to it */
 static void clock_boot(void)
 {
     uint32_t m = fm1_clock_mult();
-    vbudget_cpu1 = VBUDGET * (m ? fm1_clock_mhz_of(m) : 360u) / 360u;
+    app_boot_clock(m ? fm1_clock_mhz_of(m) : 360u);
 }
 
 /* the crash screen: the fault's registers, each named, then where it was (the audio interrupt, or the main loop's
@@ -189,56 +190,17 @@ static void fm1_fault(const fm1_crash_t *c)
     fm1_reboot();
 }
 
-/* power-on: the parts with their default sounds (TRK_DEF); the sequencers empty */
-static void melodee_init(void)
-{
-    uint32_t i;
-    chain_defaults(&chain_config);
-    pattern_init();
-    for (i = 0; i < G_COUNT; i++)
-        song.g[i] = GP[i].def;
-    TRK_DEF_SONG();
-    undo_depth++;                             /* (no undo copy of the power-on loads) */
-    fm6_init();                               /* every track's FM6 patch: the init voice */
-    for (i = 0; i < NTRK; i++) {
-        track_t *t = &trk[i];
-        track_defaults(t);
-        set_engine_of(t, TRK_DEF[i][0]);
-        apply_preset_to(t, TRK_DEF[i][1]);    /* with its sends */
-        if (TRK_DEF[i][0] != ENGI_DRUM)
-            TRK_DEF_SCALE_OF(t);
-        t->engine = t->eng_req;
-        track_defaults_steps(t);              /* (a sound load never touches them) */
-        pat_sig[i] = steps_sig(t);            /* (empty: not the user's) */
-        pat_last[i] = 0;
-    }
-    undo_depth--;
-    song.sel = 0;
-    song.master_q12 = 2048;
-    ui.home = 1;
-    ui.force = 1;
-}
-
 static void fm1_main(void)
 {
     int32_t knob = 512 * 16;
     fm1__pc_out(6,0);                         /* codec held quiet before flash and splash */
-    settings_init();                           /* a readable default palette before loading flash */
+    app_boot_settings();                       /* the app's: a readable palette before loading flash */
     lcd_init();                                /* maintenance must be visible before any boot writes */
     lcd_fill(0, 0, 240, 240, T_BG);            /* (black, not the splash: the saved ink is not read yet) */
     lcd_sync();
-    dsp_tables_init();                        /* the RAM lookup tables (FM6), before anything renders */
-    persist_boot();
-#if MELODEE_OTA
-    if (flash_ok && boot_work.state != 2u)
-        ota_boot_cleanup();                             /* staging area left by an update */
-#endif
-    settings_init();
-    if (gamma_get() != GAMMA_DEF)
-        lcd_gamma_switch(gamma_get());                 /* MENU > PANEL GAMMA, saved (lcd_init: the default) */
-    clock_boot();                             /* the voice budget at the clock found (never changed) */
-    if (boot_work.state != 2u)
-        splash("FM-1 FIRMWARE");
+    app_boot_storage();                       /* the app's tables, flash and saved settings (an update's leftovers) */
+    clock_boot();                             /* the app's budget at the clock found (never changed) */
+    app_boot_splash();
     if (melodee_dbg.magic != DBG_MAGIC) {
         memset(&melodee_dbg, 0, sizeof melodee_dbg);
         melodee_dbg.magic = DBG_MAGIC;
@@ -254,8 +216,7 @@ static void fm1_main(void)
     melodee_dbg.prev_rst = fm1_boot.p3_rst;
     fm1_input_init();
     fm1_adc_init();
-    panel_init();
-    melodee_init();
+    app_boot_state();
 #if MELODEE_DUAL_CORE
     /* One core if stock supply setup failed, after a crash in the first 30 s (a second would enter UBOOT),
      * and until power-off once CPU1 was retired or CPU0 crashed beside it. */
@@ -267,9 +228,7 @@ static void fm1_main(void)
      * (c1_pc_limit_err_r) while CPU0 waited for the ready handshake. */
     fm1_guard_enable(FM1_GUARD_PC);
 #endif
-#if TESSERA_MIDI_ONLY && TESS_ATLAS_BANKS
-    gen_atlas_unpack();                       /* (ATLAS's genre banks out of their packed copy, before the audio: gen.c) */
-#endif
+    app_boot_cores();
     audio_init();
     usb_start();
 #if MELODEE_UART
@@ -279,59 +238,33 @@ static void fm1_main(void)
     fm1_guard_lock_top();
     fm1_irq_enable_all();
     fm1_delay_ms(30);
-    if ((fm1_in.buttons & 3u) == 3u) {
-        panel_setup();                        /* OCT- + OCT+ held at power-on */
-        settings_save();
-        splash("FM-1 FIRMWARE");              /* (the bed back for the tiles) */
-    }
-    glo_restore();                            /* CLK TUNE MIDI ROUT as last used, */
-    project_boot();                           /* then the BOOT project or the template (they keep them) */
-    splash_lay(400, boot_work.state != 2u);   /* the mosaic set in the boot's wait (src/splash.c) */
+    app_boot_start();                         /* the app's saved state: settings, the project */
     fm1_audio_unmute();                       /* the codec settled on silent I2S since audio_init: no cold-boot click
                                                * (upstream dea0e59) */
-    if (boot_work.state != 2u)
-        lcd_fill(0, 0, 240, 240, T_BG);
+    app_boot_shown();
 
     for (;;) {
         uint32_t m = fm1_ms;
         fm1_wdt_feed();
-#if TESSERA_MIDI_ONLY && TESS_GENERATE
-        {   /* (TESSERA_MIDI_GENERATE=1 only, measuring: keeps GENERATE in the link; Tessera MIDI has no GENERATE) */
-            static volatile uint8_t gen_probe;
-            static volatile uint32_t gen_arg[3];   /* (all runtime values: no style folded away) */
-            if (gen_probe) { gen_probe = 0; generate(gen_arg[0], m, gen_arg[1], gen_arg[2]); }
-        }
-#endif
+        app_loop_start(m);
 #if MELODEE_USB_HOST
         uh_task(fm1_ms);                                /* before usb_retry: a host port is not retried as a device */
-        if (uh.msg) {                                   /* (on / off is the menu's value, not a toast; literals,
-                                                         * so tests/msg_len_test.py sees they fit the header) */
-            if (uh.msg >= UH_MSG_MIDI)
-                ui_say("USB ", uh.msg == UH_MSG_MIDI ? "MIDI READY" : uh.msg == UH_MSG_NOMIDI ? "NO MIDI" :
-                               uh.msg == UH_MSG_LOW ? "LOW SPEED" : "DEVICE LOST");
-            if (uh.msg == UH_MSG_NOMIDI || uh.msg == UH_MSG_LOW)   /* what each hub port had: ABOUT */
-                str_cpy(ui.msg2, "USB SCAN: ABOUT", sizeof ui.msg2);
-            uh.msg = 0;
-        }
+        app_usb_host();                                 /* what it found, as a message */
 #endif
         usb_retry(fm1_ms);
-#if MELODEE_USB_HOST && TESSERA_MIDI_ONLY
-        uh_boot_ask(fm1_ms);                            /* USB HOST? when no computer took the port (ui_input.c) */
-#endif
+        app_usb_retried(fm1_ms);
 #if MELODEE_USB_AUDIO
-        if (ua_off_apply(fm1_ms)) {                     /* the menu switched Melodee Out / In: the host re-reads */
-            settings_save();                            /* while off the bus: no USB deadline missed */
-            ui_say("USB ", "RECONNECT");
-        }
+        if (ua_off_apply(fm1_ms))                       /* the menu switched Tessera Out / In: the host re-reads */
+            app_usb_audio_switched();
 #endif
         if (fm1_ms > 30000u && bootguard.pending) {     /* a crash or hang in the first 30 s counts */
             bootguard.pending = 0;
             bootguard.failed = 0;
         }
         {
-            int32_t b = fm1_adc_read(FM1_ADC_BATT);     /* battery: slow IIR */
+            int32_t b = fm1_adc_read(FM1_ADC_BATT);     /* battery: the app's slow IIR */
             if (b > 0)
-                song.batt_raw = song.batt_raw ? song.batt_raw + (b - song.batt_raw) / 32 : b;
+                app_battery(b);
         }
         {                                               /* 5 V in and the AC79's charger (SDK p33.h), read only, twice a
                                                          * second; a read that timed out keeps the last (ui_draw.c) */
@@ -340,11 +273,8 @@ static void fm1_main(void)
                 uint32_t to = fm1_p33_timeouts;
                 uint8_t a = fm1_p33_read(0xA1u), c = fm1_p33_read(0x19u), e = fm1_p33_read(0x1Au);
                 pwr_ms = fm1_ms;
-                if (fm1_p33_timeouts == to) {
-                    song.pwr[0] = a;
-                    song.pwr[1] = c;
-                    song.pwr[2] = e;
-                }
+                if (fm1_p33_timeouts == to)
+                    app_power(a, c, e);
             }
         }
         {
@@ -353,65 +283,45 @@ static void fm1_main(void)
                 uint32_t k10;
                 knob += (a * 16 - knob) / 8;
                 k10 = (uint32_t)(knob / 16);
-                song.master_q12 = (k10 * k10) >> 8;            /* 0 .. ~4096 */
-                panel_out_master = (uint16_t)k10;              /* (editor.c ED_PANEL) */
-#if TESSERA_MIDI_ONLY
-                tm_master_tick(k10);                           /* (no sound: what MENU > MASTER KNOB picks, ui.c) */
-#endif
+                app_master(k10);
             }
         }
         {   /* OCT- + OCT+ held 5 s: enter UBOOT with RAM intact (debug / update); a countdown
              * shows from 2 s over the whole screen (the menu and the dialogs too: ui_draw), letting
              * go cancels it */
             static uint32_t t0;
-            uint32_t both = (1u << panel.btn[B_OCTDN]) | (1u << panel.btn[B_OCTUP]);
+            uint32_t both = app_uboot_buttons();
             if ((fm1_in.buttons & both) != both) {
-                if (ui.uboot) {
-                    ui.uboot = 0;
-                    ui.force = 1;                       /* what the countdown covered */
-                    ui_message("UPDATE STOPPED");
-                }
+                app_uboot_countdown(0);
                 t0 = fm1_ms;
             } else if (fm1_ms - t0 > 2000u && fm1_ms - t0 <= 5000u) {
-                uint32_t left = (5000u - (fm1_ms - t0) + 999u) / 1000u;
-                if (left != ui.uboot) {
-                    ui.uboot = (uint8_t)left;
-                    ui.force = 1;
-                }
+                app_uboot_countdown((5000u - (fm1_ms - t0) + 999u) / 1000u);
             } else if (fm1_ms - t0 > 5000u) {
                 fm1_audio_stop();
-                scr_wake_now();
-                lcd_fill(0, 0, 240, 240, T_BG);
-                draw_text_box(0, 110, 240, &AF_M, "UBOOT", T_THEME, 1);
+                app_uboot_screen("UBOOT", 1);
                 usb_detach();
                 fm1_delay_ms(30);
                 reset_intended();
                 fm1_enter_uboot();
             }
         }
-#if !TESSERA_MIDI_ONLY                                  /* (Tessera MIDI: no DX7 SysEx in, usb.c) */
-        fm6_service();                                  /* DX7 SysEx for FM6, a pending FM6 settings save */
-#endif
-        native_relink_service();                        /* after a project load: FM6 tracks back to their user slots */
+        app_service(fm1_ms);                            /* the app's SysEx and saves (Tessera: FM6, the editor) */
 #if MELODEE_OTA
-        ed_service();                                   /* web editor SysEx */
         ota_service();                                  /* M-UPGRADE handshake */
-#if TESS_BIG_SCREEN
-        bs_service(fm1_ms);                             /* BIG SCREEN: rows waiting, the name, redraws */
 #endif
+        app_service_after(fm1_ms);
+#if MELODEE_OTA
         if (usb.ota_req) {                              /* M-UPGRADE upgrade command */
             usb.ota_req = 0;
-            panic_req = (1u << NTRK) - 1u;               /* every track (bit per track) */
-            if (flash_ok)
+            app_quiet();                                /* every note off */
+            if (app_flash_ok())
                 ota_session();                          /* returns only if nothing was committed */
-            lcd_fill(0, 0, 240, 240, T_BG);
-            ui.force = 1;
+            app_redraw();
         }
 #endif
         if (usb.uboot_req) {                            /* SysEx F0 22 24 35 7D F7 from the host */
             fm1_audio_stop();
-            lcd_fill(0, 0, 240, 240, T_BG);
-            draw_text_box(0, 110, 240, &AF_M, "UBOOT (USB)", T_THEME, 1);
+            app_uboot_screen("UBOOT (USB)", 0);
             fm1_delay_ms(20);
             usb_detach();
             fm1_delay_ms(30);
@@ -422,25 +332,7 @@ static void fm1_main(void)
         cdc_task();
 #endif
         melodee_dbg.ui_frames++;
-        melodee_dbg.page = ui.page;
-        melodee_dbg.home = ui.home;
-        melodee_dbg.stage = 1;
-        ui_input();
-        glo_poll();                                     /* a kept GLO value changed: the settings, later */
-        settings_poll();                              /* queued settings save: only while stopped */
-        melodee_dbg.stage = 2;
-        ui_leds();
-        ui_draw();
-#ifdef ANN_VER
-        ui_speak(fm1_ms);                               /* the screen reader: what changed (ui_speak.c) */
-#endif
-        melodee_dbg.stage = 9;
-        while (fm1_ms - m < 15u) {                               /* ~60 UI frames/s at most */
-            ui_input();
-#if MELODEE_OTA
-            ed_service();                       /* editor replies without waiting for the next frame */
-#endif
-        }
+        app_frame(m);                                   /* the app's UI frame, paced to ~60 a second */
     }
 }
 
