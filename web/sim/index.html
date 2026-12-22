@@ -235,6 +235,10 @@ footer small { font-size: 11px; opacity: .8; }
     <option value="twos" data-t="kmTwos">relative 2's complement</option>
     <option value="sign" data-t="kmSign">relative sign bit</option>
   </select></span>
+  <span id="recbox"><button type="button" id="rec" data-t="recBtn">RECORD</button>
+    <label><input type="radio" name="recwhat" value="screen" checked> <span data-t="recScreen">the screen</span></label>
+    <label><input type="radio" name="recwhat" value="panel"> <span data-t="recPanel">the whole FM-1</span></label>
+    <b id="recstate" hidden></b></span>
 </p>
 
 <footer>
@@ -294,6 +298,14 @@ window.SIM_TEXT = {
     fm1Live: "FM-1 conectado",
     fm1Old: "el firmware de este FM-1 es anterior: actualiza Tessera para tocar el simulador desde él",
     noSaves: "el simulador no guarda nada",
+    recBtn: "GRABAR",
+    recScreen: "la pantalla",
+    recPanel: "el FM-1 entero",
+    recStop: "PARAR",
+    recOn: "Grabando la imagen y el sonido…",
+    recSaved: "Guardado en tus descargas: {f}",
+    recNo: "Este navegador no puede grabar la página.",
+    recFirst: "Enciende primero.",
     tip: "Toca <b>SEQ</b> y gira <b>KNOB 1</b> (MODE) en GEN para elegir qué toca cada pista. La función de cada mando está en el manual (en inglés).",
     demoText: "Enciende primero. Empieza con STILL TIDE, la primera demo del vídeo: una pieza ambient hecha para sonar una hora, un drone FM6 que respira, un pad TRIO en AWAKE, campanas de viento en FALL y un subgrave en MARKOV, aligerados y llenados por ENERGY. El botón la toca desde el principio (o pulsa PLAY); KOTO GARDEN está en la ranura B (SAVE &gt; PROJECT).",
     emptyHow: "La demo se carga como un proyecto, igual que en el aparato, así que PLAY la toca. <b>Para empezar con un proyecto vacío</b>: toca <b>SAVE</b> (<kbd>8</kbd>) hasta la página PROJECT, baja <b>KNOB 1</b> hasta <b>New song</b> y pulsa <b>OCT+</b> (<kbd>]</kbd>): la demo se detiene. <b>OCT+</b> otra vez para responder Yes a \"Start a new song?\", luego elige la tonalidad (KNOB 1 a 3), <b>OCT+</b>, un papel por pista (KNOB 1 a 4), <b>OCT+</b>: todos los patrones quedan vacíos. <b>OCT-</b> (<kbd>[</kbd>) vuelve atrás.",
@@ -371,6 +383,14 @@ window.SIM_TEXT = {
     fm1Live: "FM-1 collegato",
     fm1Old: "il firmware di questo FM-1 è più vecchio: aggiorna Tessera per suonare il simulatore da lì",
     noSaves: "il simulatore non salva nulla",
+    recBtn: "REGISTRA",
+    recScreen: "lo schermo",
+    recPanel: "tutto l'FM-1",
+    recStop: "STOP",
+    recOn: "Registro immagine e suono…",
+    recSaved: "Salvato nei download: {f}",
+    recNo: "Questo browser non può registrare la pagina.",
+    recFirst: "Prima accendi.",
     tip: "Tocca <b>SEQ</b> e gira <b>KNOB 1</b> (MODE) su GEN per scegliere cosa suona ogni traccia. La funzione di ogni manopola è nel manuale (in inglese).",
     demoText: "Prima accendi. Si parte con STILL TIDE, la prima demo del video: un brano ambient fatto per durare un'ora, un drone FM6 che respira, un pad TRIO su AWAKE, campanelli a vento su FALL e un sub basso su MARKOV, sfoltiti e riempiti da ENERGY. Il pulsante la suona dall'inizio (oppure premi PLAY); KOTO GARDEN è nello slot B (SAVE &gt; PROJECT).",
     emptyHow: "La demo viene caricata come progetto, come sul dispositivo, quindi PLAY la suona. <b>Per partire da un progetto vuoto</b>: tocca <b>SAVE</b> (<kbd>8</kbd>) fino alla pagina PROJECT, gira <b>KNOB 1</b> fino a <b>New song</b> e premi <b>OCT+</b> (<kbd>]</kbd>): la demo si ferma. Di nuovo <b>OCT+</b> per rispondere Yes a \"Start a new song?\", poi scegli la tonalità (KNOB da 1 a 3), <b>OCT+</b>, un ruolo per traccia (KNOB da 1 a 4), <b>OCT+</b>: tutti i pattern sono vuoti. <b>OCT-</b> (<kbd>[</kbd>) torna indietro.",
@@ -448,6 +468,14 @@ window.SIM_TEXT = {
     fm1Live: "FM-1 verbunden",
     fm1Old: "die Firmware dieses FM-1 ist älter: Tessera aktualisieren, um den Simulator damit zu spielen",
     noSaves: "der Simulator speichert nichts",
+    recBtn: "AUFNEHMEN",
+    recScreen: "den Bildschirm",
+    recPanel: "das ganze FM-1",
+    recStop: "STOPP",
+    recOn: "Bild und Ton werden aufgenommen…",
+    recSaved: "In deinen Downloads gespeichert: {f}",
+    recNo: "Dieser Browser kann die Seite nicht aufnehmen.",
+    recFirst: "Zuerst einschalten.",
     tip: "Tippe auf <b>SEQ</b> und drehe <b>KNOB 1</b> (MODE) auf GEN, um zu wählen, was jede Spur spielt. Was jeder Regler tut, steht im Handbuch (auf Englisch).",
     demoText: "Erst einschalten. Es beginnt mit STILL TIDE, der ersten Demo im Video: ein Ambient-Stück für eine Stunde Laufzeit, ein atmender FM6-Drone, ein TRIO-Pad auf AWAKE, Windspiele auf FALL und ein Subbass auf MARKOV, ausgedünnt und aufgefüllt von ENERGY. Die Taste spielt es von vorn (oder drücke PLAY); KOTO GARDEN liegt in Slot B (SAVE &gt; PROJECT).",
     emptyHow: "Die Demo wird wie auf dem Gerät als Projekt geladen, also spielt PLAY sie. <b>Um mit einem leeren Projekt zu beginnen</b>: tippe auf <b>SAVE</b> (<kbd>8</kbd>) bis zur Seite PROJECT, drehe <b>KNOB 1</b> herunter bis <b>New song</b> und drücke <b>OCT+</b> (<kbd>]</kbd>): die Demo stoppt. Noch einmal <b>OCT+</b> für Yes bei \"Start a new song?\", dann wähle die Tonart (KNOB 1 bis 3), <b>OCT+</b>, eine Rolle pro Spur (KNOB 1 bis 4), <b>OCT+</b>: jedes Pattern ist leer. <b>OCT-</b> (<kbd>[</kbd>) geht zurück.",
@@ -525,6 +553,14 @@ window.SIM_TEXT = {
     fm1Live: "FM-1 connecté",
     fm1Old: "le firmware de ce FM-1 est plus ancien : mettez Tessera à jour pour jouer le simulateur depuis lui",
     noSaves: "le simulateur ne garde rien",
+    recBtn: "ENREGISTRER",
+    recScreen: "l'écran",
+    recPanel: "le FM-1 entier",
+    recStop: "ARRÊTER",
+    recOn: "Enregistrement de l'image et du son…",
+    recSaved: "Enregistré dans tes téléchargements : {f}",
+    recNo: "Ce navigateur ne peut pas enregistrer la page.",
+    recFirst: "Allume d'abord.",
     tip: "Appuyez sur <b>SEQ</b> et tournez <b>KNOB 1</b> (MODE) sur GEN pour choisir ce que joue chaque piste. Le rôle de chaque bouton est décrit dans le manuel (en anglais).",
     demoText: "Allumez d'abord. Cela commence par STILL TIDE, la première démo de la vidéo : une pièce ambient faite pour durer une heure, un drone FM6 qui respire, un pad TRIO sur AWAKE, des carillons éoliens sur FALL et une sub-basse sur MARKOV, allégés et étoffés par ENERGY. Le bouton la joue depuis le début (ou appuyez sur PLAY) ; KOTO GARDEN est dans l'emplacement B (SAVE &gt; PROJECT).",
     emptyHow: "La démo est chargée comme un projet, comme sur l'appareil, donc PLAY la joue. <b>Pour partir d'un projet vide</b> : appuyez sur <b>SAVE</b> (<kbd>8</kbd>) jusqu'à la page PROJECT, tournez <b>KNOB 1</b> jusqu'à <b>New song</b> et appuyez sur <b>OCT+</b> (<kbd>]</kbd>) : la démo s'arrête. Encore <b>OCT+</b> pour répondre Yes à « Start a new song? », puis choisissez la tonalité (KNOB 1 à 3), <b>OCT+</b>, un rôle par piste (KNOB 1 à 4), <b>OCT+</b> : tous les motifs sont vides. <b>OCT-</b> (<kbd>[</kbd>) revient en arrière.",
@@ -602,6 +638,14 @@ window.SIM_TEXT = {
     fm1Live: "FM-1 conectado",
     fm1Old: "o firmware deste FM-1 é mais antigo: atualize o Tessera para tocar o simulador por ele",
     noSaves: "o simulador não guarda nada",
+    recBtn: "GRAVAR",
+    recScreen: "a tela",
+    recPanel: "o FM-1 inteiro",
+    recStop: "PARAR",
+    recOn: "Gravando a imagem e o som…",
+    recSaved: "Salvo nos seus downloads: {f}",
+    recNo: "Este navegador não consegue gravar a página.",
+    recFirst: "Ligue primeiro.",
     tip: "Toque em <b>SEQ</b> e gire o <b>KNOB 1</b> (MODE) no GEN para escolher o que cada faixa toca. A função de cada botão giratório está no manual (em inglês).",
     demoText: "Ligue primeiro. Começa com STILL TIDE, a primeira demo do vídeo: uma peça ambient feita para tocar por uma hora, um drone FM6 que respira, um pad TRIO no AWAKE, sinos de vento no FALL e um sub grave no MARKOV, desbastados e preenchidos pelo ENERGY. O botão toca do começo (ou pressione PLAY); KOTO GARDEN está no slot B (SAVE &gt; PROJECT).",
     emptyHow: "A demo é carregada como projeto, como no aparelho, então PLAY a toca. <b>Para começar de um projeto vazio</b>: toque em <b>SAVE</b> (<kbd>8</kbd>) até a página PROJECT, gire o <b>KNOB 1</b> até <b>New song</b> e pressione <b>OCT+</b> (<kbd>]</kbd>): a demo para. <b>OCT+</b> de novo para Yes em \"Start a new song?\", depois escolha o tom (KNOB 1 a 3), <b>OCT+</b>, um papel por faixa (KNOB 1 a 4), <b>OCT+</b>: todos os padrões ficam vazios. <b>OCT-</b> (<kbd>[</kbd>) volta.",
@@ -679,6 +723,14 @@ window.SIM_TEXT = {
     fm1Live: "FM-1 연결됨",
     fm1Old: "이 FM-1의 펌웨어가 이전 버전입니다: Tessera를 업데이트하면 FM-1로 시뮬레이터를 연주할 수 있습니다",
     noSaves: "시뮬레이터는 저장하지 않습니다",
+    recBtn: "녹화",
+    recScreen: "화면",
+    recPanel: "FM-1 전체",
+    recStop: "정지",
+    recOn: "화면과 소리를 녹화 중…",
+    recSaved: "다운로드에 저장됨: {f}",
+    recNo: "이 브라우저는 페이지를 녹화할 수 없습니다.",
+    recFirst: "먼저 켜세요.",
     tip: "<b>SEQ</b>를 누르고 GEN에서 <b>KNOB 1</b>(MODE)을 돌려 각 트랙이 무엇을 연주할지 고르세요. 모든 노브의 기능은 매뉴얼(영어)에 있습니다.",
     demoText: "먼저 전원을 켜세요. 영상의 첫 데모인 STILL TIDE로 시작합니다. 한 시간 동안 흐르도록 만든 앰비언트 곡으로, 숨 쉬는 FM6 드론, AWAKE 위 TRIO 패드, FALL 위 윈드차임, MARKOV 위 서브 베이스를 ENERGY가 덜어 내고 채웁니다. 버튼을 누르면 처음부터 재생합니다(또는 PLAY). KOTO GARDEN은 슬롯 B에 있습니다(SAVE &gt; PROJECT).",
     emptyHow: "데모는 기기에서처럼 프로젝트로 불러오므로 PLAY로 재생됩니다. <b>빈 프로젝트로 시작하려면</b>: PROJECT 페이지가 나올 때까지 <b>SAVE</b>(<kbd>8</kbd>)를 누르고, <b>KNOB 1</b>을 <b>New song</b>까지 돌린 뒤 <b>OCT+</b>(<kbd>]</kbd>)를 누르면 데모가 멈춥니다. \"Start a new song?\"에 Yes로 답하려면 <b>OCT+</b>를 한 번 더 누르고, 조를 고른 뒤(KNOB 1~3) <b>OCT+</b>, 트랙마다 역할을 고른 뒤(KNOB 1~4) <b>OCT+</b>를 누르면 모든 패턴이 비어 있습니다. <b>OCT-</b>(<kbd>[</kbd>)는 뒤로 갑니다.",
@@ -756,6 +808,14 @@ window.SIM_TEXT = {
     fm1Live: "FM-1 接続中",
     fm1Old: "この FM-1 のファームウェアは古いバージョンです: Tessera を更新すると FM-1 からシミュレーターを演奏できます",
     noSaves: "シミュレーターは保存しません",
+    recBtn: "録画",
+    recScreen: "画面",
+    recPanel: "FM-1 全体",
+    recStop: "停止",
+    recOn: "映像と音を録画中…",
+    recSaved: "ダウンロードに保存しました: {f}",
+    recNo: "このブラウザーではページを録画できません。",
+    recFirst: "先に電源を入れてください。",
     tip: "<b>SEQ</b> を押し、GEN で <b>KNOB 1</b>(MODE)を回して各トラックが何を演奏するか選びます。各ノブの役割はマニュアル(英語)にあります。",
     demoText: "まず電源を入れてください。動画の最初のデモ STILL TIDE から始まります。1 時間流れるように作ったアンビエント曲で、呼吸する FM6 ドローン、AWAKE の TRIO パッド、FALL のウィンドチャイム、MARKOV のサブベースを ENERGY が間引いたり満たしたりします。ボタンで頭から再生します(または PLAY)。KOTO GARDEN はスロット B にあります(SAVE &gt; PROJECT)。",
     emptyHow: "デモは実機と同じくプロジェクトとして読み込まれるので、PLAY で再生されます。<b>空のプロジェクトから始めるには</b>: PROJECT ページまで <b>SAVE</b>(<kbd>8</kbd>)を押し、<b>KNOB 1</b> を <b>New song</b> まで回して <b>OCT+</b>(<kbd>]</kbd>)を押すとデモが止まります。もう一度 <b>OCT+</b> で \"Start a new song?\" に Yes、キーを選び(KNOB 1〜3)<b>OCT+</b>、トラックごとの役割を選び(KNOB 1〜4)<b>OCT+</b> で、すべてのパターンが空になります。<b>OCT-</b>(<kbd>[</kbd>)で戻ります。",
@@ -825,6 +885,8 @@ const EN_TEXT = {
   shCreamGrey: "Cream / grey", shCreamBlue: "Cream / blue", shCreamBrick: "Cream / brick", shHotPink: "Hot pink",
   themeLight: "Light", themeDark: "Dark",
   fm1Live: "FM-1 connected", fm1Old: "this FM-1's firmware is older: update Tessera to play the simulator from it",
+  recStop: "STOP", recOn: "Recording the picture and the sound…", recSaved: "Saved to your downloads: {f}",
+  recNo: "This browser can't record the page.", recFirst: "Switch on first.",
 };
 for (const e of document.querySelectorAll("[data-t]")) EN_TEXT[e.dataset.t] = e.textContent;
 for (const e of document.querySelectorAll("[data-h]")) EN_TEXT[e.dataset.h] = e.innerHTML;
@@ -975,6 +1037,7 @@ function label(parent, x, y, s, size, font = SANS, ink = "var(--label)") {
 const KEYNAMES = ["F", "F♯", "G", "G♯", "A", "A♯", "B", "C", "C♯", "D", "D♯", "E"];
 const keyName = (k) => KEYNAMES[k % 12] + (3 + Math.floor((k + 5) / 12));
 
+let recDest = null;
 let node = null, btnMask = 0, keyMask = 0, latched = 0, masterValue = 700, lastLeds = [0, 0, 0, 0, 0], layout = null;
 const angle = Object.fromEntries(KNOBS.map((n) => [n, 0]));
 angle.MASTER = -135 + 270 * masterValue / 1023;
@@ -1645,6 +1708,8 @@ async function switchOn() {
       ac.audioWorklet.addModule("worklet.js")]);
     node = new AudioWorkletNode(ac, "melodee-tess", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
     node.connect(ac.destination);
+    recDest = ac.createMediaStreamDestination();          // (RECORD: the sound, beside the picture)
+    node.connect(recDest);
     let warned = false;
     await new Promise((res, rej) => {
       node.port.onmessage = (e) => {
@@ -1753,4 +1818,98 @@ document.addEventListener("visibilitychange", () => send({ type: "visible", on: 
   document.getElementById("channels").hidden = false;
 })();
 applyLang();
+
+// ------------------------------------------------------------------ RECORD: the screen, or the whole FM-1, and the sound
+// THE SCREEN: the 240 x 240 screen at 4x, pixel for pixel. THE WHOLE FM-1: the panel as this page draws it, painted
+// each frame in each element's colours now (its lights, keys and buttons held, a knob's ring as it turns), the screen in
+// its place, 1920 wide. With the sound, as a WebM file (as Soft Wax's and Reel's simulators: their panel.js)
+{
+  const rec = document.getElementById("rec"), recState = document.getElementById("recstate"), panelSvg = svg;
+  let recorder = null, raf = 0;
+  const show = (t) => { recState.hidden = !t; recState.textContent = t; };
+  function paintNode(cx, n) {
+    const tag = n.tagName, st = getComputedStyle(n), a = (k) => parseFloat(n.getAttribute(k) || "0");
+    if (st.display === "none" || st.visibility === "hidden") return;
+    if (tag === "g") {
+      cx.save();
+      const t = /rotate\(([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\)/.exec(n.getAttribute("transform") || "");
+      if (t) { cx.translate(+t[2], +t[3]); cx.rotate(+t[1] * Math.PI / 180); cx.translate(-t[2], -t[3]); }
+      for (const c of n.children) paintNode(cx, c);
+      cx.restore();
+      return;
+    }
+    const fill = st.fill, stroke = st.stroke, sw = parseFloat(st.strokeWidth) || 0;
+    const paint = (c) => c && c !== "none" && c !== "transparent" && !/rgba\([^)]*,\s*0\)$/.test(c);
+    cx.save();
+    const sh = /drop-shadow\((rgba?\([^)]*\))\s+[-\d.]+px\s+[-\d.]+px\s+([\d.]+)px\)/.exec(st.filter || "")
+            || /drop-shadow\([-\d.]+px\s+[-\d.]+px\s+([\d.]+)px\s+(rgba?\([^)]*\))\)/.exec(st.filter || "");
+    if (sh) { const col = sh[1].startsWith("rgb") ? sh[1] : sh[2], blur = sh[1].startsWith("rgb") ? sh[2] : sh[1]; cx.shadowColor = col; cx.shadowBlur = +blur * 2; }
+    if (tag === "text") {
+      cx.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+      if ("letterSpacing" in cx) cx.letterSpacing = st.letterSpacing === "normal" ? "0px" : st.letterSpacing;
+      cx.textAlign = n.getAttribute("text-anchor") === "middle" ? "center" : "left";
+      cx.textBaseline = "alphabetic";
+      if (paint(fill)) { cx.fillStyle = fill; cx.fillText(n.textContent, a("x"), a("y")); }
+      cx.restore();
+      return;
+    }
+    cx.beginPath();
+    if (tag === "rect") cx.roundRect(a("x"), a("y"), a("width"), a("height"), a("rx"));
+    else if (tag === "circle") cx.arc(a("cx"), a("cy"), a("r"), 0, 2 * Math.PI);
+    else if (tag === "line") { cx.moveTo(a("x1"), a("y1")); cx.lineTo(a("x2"), a("y2")); cx.lineCap = st.strokeLinecap || "butt"; }
+    if (tag !== "line" && paint(fill)) { cx.fillStyle = fill; cx.fill(); }
+    if (paint(stroke) && sw) { cx.shadowBlur = 0; cx.strokeStyle = stroke; cx.lineWidth = sw; cx.stroke(); }
+    cx.restore();
+  }
+  function paintPanel(cx, w, h) {
+    const vb = panelSvg.viewBox.baseVal, k = w / vb.width;
+    cx.fillStyle = getComputedStyle(document.body).backgroundColor || "#000";
+    cx.fillRect(0, 0, w, h);
+    cx.save();
+    cx.scale(k, k);
+    for (const c of panelSvg.children) paintNode(cx, c);
+    cx.restore();
+    const pc = (v) => parseFloat(v) / 100;                         // the screen: where the page puts it (% of the drawing)
+    cx.imageSmoothingEnabled = false;
+    cx.drawImage(canvas, pc(canvas.style.left) * w, pc(canvas.style.top) * h, pc(canvas.style.width) * w, pc(canvas.style.height) * h);
+  }
+  const stamp = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; };
+  function start() {
+    if (!recDest) { show(tr("recFirst")); return; }
+    if (!window.MediaRecorder) { show(tr("recNo")); return; }
+    const whole = document.querySelector('input[name="recwhat"][value="panel"]').checked;
+    const film = document.createElement("canvas"), fx = film.getContext("2d");
+    let draw;
+    if (whole) {
+      const vb = panelSvg.viewBox.baseVal;
+      film.width = 1920; film.height = Math.round(1920 * vb.height / vb.width / 2) * 2;
+      draw = () => { paintPanel(fx, film.width, film.height); raf = requestAnimationFrame(draw); };
+    } else {
+      film.width = film.height = 960;
+      fx.imageSmoothingEnabled = false;
+      draw = () => { fx.drawImage(canvas, 0, 0, 960, 960); raf = requestAnimationFrame(draw); };
+    }
+    draw();
+    const stream = new MediaStream([...film.captureStream(60).getVideoTracks(), ...recDest.stream.getAudioTracks()]);
+    const type = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t));
+    const parts = [], file = `tessera-${stamp()}.webm`;
+    recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 12e6, audioBitsPerSecond: 256e3 });
+    recorder.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+    recorder.onstop = () => {
+      cancelAnimationFrame(raf);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(parts, { type: "video/webm" }));
+      a.download = file; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      recorder = null;
+      rec.textContent = tr("recBtn");
+      show(tr("recSaved", { f: file }));
+    };
+    recorder.start(1000);
+    rec.textContent = tr("recStop");
+    show(tr("recOn"));
+  }
+  rec.addEventListener("click", () => { if (recorder) recorder.stop(); else start(); });
+}
 </script>
