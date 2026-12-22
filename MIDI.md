@@ -12,6 +12,9 @@
 > charges but the ports stay dead, and not even the hub shows up. **Test a hub first:** its power in, the FM-1 in its
 > upstream port, a phone in another port. If the phone charges, the hub works. A device with its own power can also
 > plug straight in, but some wait for 5 V from the host before they show up, even on batteries.
+>
+> **Hubs known to work:** Bonelk Vision USB-C to 6in1 Multiport Hub. Found another that works? Tell us on
+> [GitHub](https://github.com/Rastapopolix/tessera/issues) and it goes on this list.
 
 This manual describes **Tessera MIDI 1.2** ([what's new](docs/RELEASE_MIDI_1.2.md); the first stable release was
 [1.0](docs/RELEASE_MIDI_1.0.md)). MENU > ABOUT shows the version on your FM-1.
