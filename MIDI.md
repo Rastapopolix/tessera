@@ -5,6 +5,14 @@
 > voice limit, MIDI effects, routing, scenes and the modular extras. Choose it in the installer; choose Tessera Synth
 > (the standard build) to go back. It has its own version numbers; the projects open in both.
 
+> **Before you buy a hub: the FM-1 is an unusual USB host.** Its USB-C port was made for plugging into a computer, not
+> for hosting other gear, so it puts no power on the cable. Tessera makes it a host anyway, but your devices need their
+> 5 V from somewhere else: **a hub that powers its ports from its own supply**. Many USB-C hubs made for laptops don't.
+> They run their ports from the computer's 5 V and only pass their charger's power up to it, so with the FM-1 the FM-1
+> charges but the ports stay dead, and not even the hub shows up. **Test a hub first:** its power in, the FM-1 in its
+> upstream port, a phone in another port. If the phone charges, the hub works. A device with its own power can also
+> plug straight in, but some wait for 5 V from the host before they show up, even on batteries.
+
 This manual describes **Tessera MIDI 1.2** ([what's new](docs/RELEASE_MIDI_1.2.md); the first stable release was
 [1.0](docs/RELEASE_MIDI_1.0.md)). MENU > ABOUT shows the version on your FM-1.
 
@@ -57,8 +65,9 @@ AUDIO CLICK.
    computer is there) and plug them into a powered hub on the FM-1: up to four devices. A hub with its own power
    supply (PD) also powers and charges the FM-1 through the same cable. One device with its own power (batteries or
    its own supply) can also plug straight into the FM-1 with a USB-C to USB-C cable, USB HOST on, no hub: tried with
-   an EP-40 and with a second FM-1 running another firmware as a USB MIDI device. A device powered by its USB port
-   needs the powered hub. The picture under [MIDI SETUP](#midi-setup-devices-clock-and-thru) shows how it all connects.
+   an EP-40 and with a second FM-1 running another firmware as a USB MIDI device; some devices wait for 5 V from the
+   host and need the hub anyway. A device powered by its USB port needs the powered hub, and **not every hub powers its
+   ports** (above: test it with a phone). The picture under [MIDI SETUP](#midi-setup-devices-clock-and-thru) shows how it all connects.
 3. **Give each track a channel.** Hold **HOME** for the menu, open **MIDI SETUP** and turn SELECT to **MIDI OUT**:
    it lists all 8 tracks with their channel and device, with a knob setting each track's channel. AUTO puts tracks
    1 to 8 on channels 1 to 8; set each track to its synth's channel, or OFF. A drum machine is often on 10, which
@@ -140,7 +149,9 @@ Each page is per track. Every one at 0 or OFF leaves the notes as played.
   wrong one passes nothing.
 - **The hub's ports.** The FM-1 goes into the hub's **upstream** port (the one meant for a computer; on many PD hubs
   a built-in USB-C cable), the power supply into its **PD** input, and your devices into its other ports. The FM-1 in
-  one of the device ports, or the supply in the upstream one, does not work.
+  one of the device ports, or the supply in the upstream one, does not work. The hub must power its ports from that
+  supply: the FM-1 gives them nothing (a phone charging on one of its ports shows it does). With USB HOST on and no
+  USB HOST SCAN under MENU > ABOUT, the FM-1 never saw a device at all: no power on the line.
 - **Two hosts don't connect.** With USB HOST on, the FM-1 is a host, as a computer and norns are: plug it into one
   of them only with USB HOST off. To have both, put a USB MIDI host box (or two USB-MIDI interfaces joined by a DIN
   cable) between them.

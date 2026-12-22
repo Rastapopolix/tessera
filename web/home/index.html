@@ -480,6 +480,7 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
       <div data-h="rig_kicker" class="kicker">Tessera MIDI</div>
       <h2 data-h="rig_h2">The centre of your rig</h2>
       <p data-h="rig_p1">Put a powered USB hub on the FM-1 and it plays up to four devices: drum machines, synths, a MIDI-to-CV module, and crow, which turns tracks into pitch, gates and envelopes for a modular and plays Just Friends and W/ over its ii bus. Each track goes to its own device and channel, with the clock, START and STOP.</p>
+      <p data-h="rig_hub" class="choose-note">The FM-1 is an unusual USB host: its port was made for a computer, so it puts no power on the cable. Use a hub that powers its ports from its own supply: many USB-C hubs made for laptops don't, and stay dead. A quick test: the hub's power in, the FM-1 in its upstream port, a phone in another port. If the phone charges, the hub works.</p>
       <p data-h="rig_p2">The screens below come from one project: a dub techno set for an Octatrack, an Analog Rytm, a Digitone, a Monomachine and a modular.</p>
     </header>
     <div class="rigshot"><img src="media/brand/midi_setup.png" alt="How to connect Tessera MIDI. Top, USB HOST on: a power supply feeds a powered USB hub's PD input; the FM-1 goes into the hub's upstream port, the devices into its other ports; one USB-C cable carries the FM-1's MIDI out to the hub and brings power back to charge the FM-1. Under the title: or one device with its own power (batteries or a supply) straight into the FM-1 with USB HOST on, no hub. From the hub: crow, whose ii bus goes on to Just Friends and W/ and whose outputs send CV and gates to the modular; a USB-to-MIDI cable into a synth or drum machine with DIN MIDI, or into a MIDI-to-CV Eurorack module; and a synth or drum machine with USB MIDI. Bottom left, USB HOST off: the FM-1 plugged straight into a computer or iPad. Bottom right: the FM-1 with USB HOST on and norns or a computer cannot be connected directly, since both are USB hosts; a USB MIDI host box goes between them." loading="lazy" width="1780" height="1050"></div>
@@ -876,6 +877,7 @@ window.HOME_TEXT = {
     rig_kicker: "Tessera MIDI",
     rig_h2: "El centro de tu equipo",
     rig_p1: "Conecta un hub USB alimentado al FM-1 y toca hasta cuatro aparatos: cajas de ritmos, sintes, un módulo MIDI a CV, y crow, que convierte pistas en tono, gates y envolventes para un modular y toca Just Friends y W/ por su bus ii. Cada pista va a su propio aparato y canal, con el reloj, START y STOP.",
+    rig_hub: "El FM-1 es un host USB poco común: su puerto se hizo para un ordenador, así que no da corriente por el cable. Usa un hub que alimente sus puertos con su propia fuente: muchos hubs USB-C para portátiles no lo hacen y se quedan muertos. Prueba rápida: la corriente al hub, el FM-1 en su puerto de subida, un móvil en otro puerto. Si el móvil carga, el hub sirve.",
     rig_p2: "Las pantallas de abajo son de un solo proyecto: un set de dub techno para un Octatrack, un Analog Rytm, un Digitone, un Monomachine y un modular.",
     rig_cap1: "Las ocho pistas, una fila cada una: qué la toca, su canal y su patrón.",
     rig_cap2: "La parte de la caja de ritmos, sacada de un mapa de grooves.",
@@ -1076,6 +1078,7 @@ window.HOME_TEXT = {
     rig_kicker: "Tessera MIDI",
     rig_h2: "Il centro del tuo setup",
     rig_p1: "Collega un hub USB alimentato all'FM-1 e suona fino a quattro dispositivi: drum machine, synth, un modulo MIDI-CV, e crow, che trasforma le tracce in pitch, gate e inviluppi per un modulare e suona Just Friends e W/ sul suo bus ii. Ogni traccia va al proprio dispositivo e canale, con il clock, START e STOP.",
+    rig_hub: "L'FM-1 è un host USB insolito: la sua porta è fatta per un computer, quindi non dà corrente sul cavo. Usa un hub che alimenti le sue porte con il proprio alimentatore: molti hub USB-C per portatili non lo fanno e restano spenti. Prova veloce: l'alimentazione nell'hub, l'FM-1 nella porta upstream, un telefono in un'altra porta. Se il telefono si carica, l'hub va bene.",
     rig_p2: "Le schermate qui sotto vengono da un solo progetto: un set dub techno per un Octatrack, un Analog Rytm, un Digitone, un Monomachine e un modulare.",
     rig_cap1: "Tutte le otto tracce, una riga ciascuna: cosa la suona, il suo canale e il suo pattern.",
     rig_cap2: "La parte della drum machine, presa da una mappa di groove.",
@@ -1276,6 +1279,7 @@ window.HOME_TEXT = {
     rig_kicker: "Tessera MIDI",
     rig_h2: "Die Mitte deines Setups",
     rig_p1: "Schließ einen USB-Hub mit eigener Stromversorgung an das FM-1 an, und es spielt bis zu vier Geräte: Drumcomputer, Synthesizer, ein MIDI-zu-CV-Modul, und crow, das Spuren zu Tonhöhe, Gates und Hüllkurven für ein Modularsystem macht und Just Friends und W/ über seinen ii-Bus spielt. Jede Spur geht an ihr eigenes Gerät und ihren eigenen Kanal, mit Clock, START und STOP.",
+    rig_hub: "Das FM-1 ist ein ungewöhnlicher USB-Host: Sein Anschluss ist für einen Computer gedacht und liefert deshalb keinen Strom über das Kabel. Nimm einen Hub, der seine Ports aus dem eigenen Netzteil versorgt: Viele USB-C-Hubs für Laptops tun das nicht und bleiben tot. Schnelltest: Strom in den Hub, das FM-1 in den Upstream-Port, ein Handy in einen anderen Port. Lädt das Handy, funktioniert der Hub.",
     rig_p2: "Die Bildschirme unten stammen aus einem Projekt: einem Dub-Techno-Set für eine Octatrack, eine Analog Rytm, einen Digitone, eine Monomachine und ein Modularsystem.",
     rig_cap1: "Alle acht Spuren, eine Zeile je Spur: was sie spielt, ihr Kanal und ihr Pattern.",
     rig_cap2: "Der Part des Drumcomputers, aus einer Karte von Grooves.",
@@ -1476,6 +1480,7 @@ window.HOME_TEXT = {
     rig_kicker: "Tessera MIDI",
     rig_h2: "Le centre de votre setup",
     rig_p1: "Branchez un hub USB alimenté sur le FM-1 et il joue jusqu'à quatre appareils : boîtes à rythmes, synthés, un module MIDI vers CV, et crow, qui transforme des pistes en hauteur, gates et enveloppes pour un modulaire et joue Just Friends et W/ sur son bus ii. Chaque piste va à son propre appareil et son propre canal, avec l'horloge, START et STOP.",
+    rig_hub: "Le FM-1 est un hôte USB inhabituel : son port est fait pour un ordinateur, il ne fournit donc pas de courant sur le câble. Prenez un hub qui alimente ses ports avec sa propre alimentation : beaucoup de hubs USB-C pour portables ne le font pas et restent muets. Test rapide : l'alimentation dans le hub, le FM-1 dans son port montant, un téléphone dans un autre port. Si le téléphone charge, le hub convient.",
     rig_p2: "Les écrans ci-dessous viennent d'un seul projet : un set dub techno pour un Octatrack, une Analog Rytm, un Digitone, une Monomachine et un modulaire.",
     rig_cap1: "Les huit pistes, une ligne chacune : ce qui la joue, son canal et son motif.",
     rig_cap2: "La partie de la boîte à rythmes, tirée d'une carte de grooves.",
@@ -1676,6 +1681,7 @@ window.HOME_TEXT = {
     rig_kicker: "Tessera MIDI",
     rig_h2: "O centro do seu setup",
     rig_p1: "Ligue um hub USB alimentado ao FM-1 e ele toca até quatro aparelhos: baterias eletrônicas, sintetizadores, um módulo MIDI para CV, e o crow, que transforma trilhas em altura, gates e envelopes para um modular e toca Just Friends e W/ pelo seu barramento ii. Cada trilha vai para o próprio aparelho e canal, com o clock, START e STOP.",
+    rig_hub: "O FM-1 é um host USB incomum: a porta dele foi feita para um computador, então não manda energia pelo cabo. Use um hub que alimente as portas com a própria fonte: muitos hubs USB-C para notebook não fazem isso e ficam mortos. Teste rápido: a fonte no hub, o FM-1 na porta de entrada (upstream), um celular em outra porta. Se o celular carregar, o hub serve.",
     rig_p2: "As telas abaixo vêm de um único projeto: um set de dub techno para um Octatrack, um Analog Rytm, um Digitone, um Monomachine e um modular.",
     rig_cap1: "As oito trilhas, uma linha cada: o que a toca, seu canal e seu padrão.",
     rig_cap2: "A parte da bateria eletrônica, tirada de um mapa de grooves.",
@@ -1876,6 +1882,7 @@ window.HOME_TEXT = {
     rig_kicker: "Tessera MIDI",
     rig_h2: "셋업의 중심",
     rig_p1: "FM-1에 전원이 들어가는 USB 허브를 연결하면 최대 네 대의 장비를 연주합니다: 드럼 머신, 신시사이저, MIDI-CV 모듈, 그리고 트랙을 모듈러용 피치, 게이트, 엔벨로프로 바꾸고 ii 버스로 Just Friends와 W/를 연주하는 crow. 각 트랙은 클럭, START, STOP과 함께 자기 장비와 채널로 갑니다.",
+    rig_hub: "FM-1은 특이한 USB 호스트입니다: 포트가 컴퓨터용으로 만들어져 케이블로 전원을 내보내지 않습니다. 자체 전원으로 포트에 전원을 주는 허브를 쓰세요. 노트북용 USB-C 허브는 대부분 그렇지 않아서 작동하지 않습니다. 간단한 확인: 허브에 전원을 넣고, FM-1을 업스트림 포트에, 휴대폰을 다른 포트에 꽂으세요. 휴대폰이 충전되면 그 허브는 됩니다.",
     rig_p2: "아래 화면은 한 프로젝트에서 가져왔습니다: Octatrack, Analog Rytm, Digitone, Monomachine, 모듈러를 위한 덥 테크노 세트.",
     rig_cap1: "8개 트랙 전부, 트랙마다 한 줄: 무엇이 연주하는지, 채널, 패턴.",
     rig_cap2: "그루브 지도에서 읽어 낸 드럼 머신 파트.",
@@ -2076,6 +2083,7 @@ window.HOME_TEXT = {
     rig_kicker: "Tessera MIDI",
     rig_h2: "セットアップの中心に",
     rig_p1: "給電つき USB ハブを FM-1 につなぐと、最大4台の機材を鳴らします：ドラムマシン、シンセ、MIDI-CV モジュール、そしてトラックをモジュラー用のピッチ、ゲート、エンベロープに変え、ii バスで Just Friends と W/ を鳴らす crow。各トラックはクロック、START、STOP とともに、それぞれの機材とチャンネルへ。",
+    rig_hub: "FM-1 は少し変わった USB ホストです：ポートがコンピューター用に作られているため、ケーブルに電源を出しません。自前の電源でポートに給電するハブを使ってください。ノートPC向けの USB-C ハブの多くはそうなっておらず、動きません。簡単な確認：ハブに電源をつなぎ、FM-1 をアップストリームポートに、スマホを別のポートに。スマホが充電されれば、そのハブは使えます。",
     rig_p2: "下の画面はひとつのプロジェクトから：Octatrack、Analog Rytm、Digitone、Monomachine とモジュラーのためのダブテクノのセット。",
     rig_cap1: "8トラックすべてを1行ずつ：何が鳴らしているか、チャンネル、パターン。",
     rig_cap2: "グルーヴの地図から読み出すドラムマシンのパート。",
