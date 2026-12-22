@@ -106,6 +106,9 @@ main pre { background: var(--surf); padding: 12px; overflow-x: auto; }
 main pre code { padding: 0; }
 main blockquote { margin: 12px 0; padding: 8px 14px; border-left: 4px solid var(--ink); background: var(--surf); }
 main blockquote p { margin: 0; }
+main .warnbox { margin: 16px 0 24px; padding: 14px 18px; background: #1b1a14; color: #f6f0e0; border: 3px solid #ffd020; }
+main .warnbox p { margin: 0 0 10px; } main .warnbox p:last-child { margin: 0; }
+main .warnbox strong, main .warnbox a { color: #ffd020; }
 main details { margin: 12px 0; padding: 6px 14px; border: 1px solid var(--line); }
 main details[open] { background: var(--surf); }
 main summary { cursor: pointer; color: var(--ink); }
@@ -226,6 +229,21 @@ main .downloads p { color: var(--mid); }
 <main id="main" tabindex="-1">
 <p class="tag">TESSERA MIDI · FM-1 FIRMWARE FOR YOUR OTHER GEAR</p>
 <h1 id="the-tessera-midi-manual">The Tessera MIDI manual</h1>
+<aside class="warnbox" role="note"><p><strong>Before you buy a USB hub: the FM-1 can't power your devices.</strong> Its USB-C port was made for plugging into a
+computer, so when it hosts MIDI gear it puts no power on the cable. You need a <strong>USB-C PD hub that does two things:
+it powers its ports from its own supply, and it passes power up to the FM-1 through its upstream port</strong>, as it would
+charge a laptop. The FM-1 needs that power to find the devices. Many USB-C hubs made for laptops do only the second:
+they run their ports from the computer's power, so on the FM-1 the FM-1 charges but the ports stay dead and nothing
+shows up. A hub's box rarely says which kind it is, and a phone that charges from it proves nothing: the only sure
+test is the FM-1 itself.</p>
+<p><strong>Buy a hub known to work,</strong> or from a shop that takes it back. To try one: plug in its power supply, the FM-1 into
+its upstream port (the one meant for a computer), USB HOST on, and a MIDI device into another port. The device should
+show up on the FM-1 within a few seconds. A device with its own power supply can plug straight into the FM-1, but some
+wait for 5 V from the host before they show up, even on batteries.</p>
+<p><strong>Hubs known to work:</strong> Bonelk Vision USB-C to 6in1 Multiport Hub; Connectland AD-USB-C 9EN1-ALU (USB-C 9-in-1,
+60 W PD). Found another one that works? Tell us on <a href="https://github.com/Rastapopolix/tessera/issues">GitHub</a> and it
+goes on the list.</p>
+</aside>
 <blockquote>
 <p><strong>In short:</strong> a second build of Tessera for driving other gear. It makes no sound of its own: every track goes out
 over MIDI (USB, or the USB host with up to four devices and crow). In return it has 8 tracks, 32 mods, no
