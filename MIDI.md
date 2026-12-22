@@ -13,7 +13,8 @@
 > upstream port, a phone in another port. If the phone charges, the hub works. A device with its own power can also
 > plug straight in, but some wait for 5 V from the host before they show up, even on batteries.
 >
-> **Hubs known to work:** Bonelk Vision USB-C to 6in1 Multiport Hub. Found another that works? Tell us on
+> **Hubs known to work:** Bonelk Vision USB-C to 6in1 Multiport Hub; Connectland AD-USB-C 9EN1-ALU (USB-C 9-in-1,
+> 60 W PD). Found another that works? Tell us on
 > [GitHub](https://github.com/Rastapopolix/tessera/issues) and it goes on this list.
 
 This manual describes **Tessera MIDI 1.2** ([what's new](docs/RELEASE_MIDI_1.2.md); the first stable release was
