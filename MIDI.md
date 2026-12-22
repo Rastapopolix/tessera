@@ -2,11 +2,12 @@
 
 > [!WARNING]
 > **Before you buy a USB hub: the FM-1 can't power your devices.** Its USB-C port was made for plugging into a
-> computer, so when it hosts MIDI gear it puts no power on the cable. The devices need their 5 V from a **hub that
-> powers its ports from its own supply**. Many USB-C hubs made for laptops don't: they run their ports from the
-> computer's power and only pass their charger's power up to it, so on the FM-1 the FM-1 charges but the ports stay dead
-> and nothing shows up. A hub's box rarely says which kind it is, and a phone that charges from it proves nothing: the
-> only sure test is the FM-1 itself.
+> computer, so when it hosts MIDI gear it puts no power on the cable. You need a **USB-C PD hub that does two things:
+> it powers its ports from its own supply, and it passes power up to the FM-1 through its upstream port**, as it would
+> charge a laptop. The FM-1 needs that power to find the devices. Many USB-C hubs made for laptops do only the second:
+> they run their ports from the computer's power, so on the FM-1 the FM-1 charges but the ports stay dead and nothing
+> shows up. A hub's box rarely says which kind it is, and a phone that charges from it proves nothing: the only sure
+> test is the FM-1 itself.
 >
 > **Buy a hub known to work,** or from a shop that takes it back. To try one: plug in its power supply, the FM-1 into
 > its upstream port (the one meant for a computer), USB HOST on, and a MIDI device into another port. The device should
