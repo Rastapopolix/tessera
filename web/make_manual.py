@@ -193,6 +193,9 @@ def downloads(md_text):
 def convert(md_text, here):
     """the markdown as HTML, the headings' ids GitHub's, the links the site's; and the headings (level, id, text)"""
     body = MD.render(md_text)
+    # GitHub's warning alert (> [!WARNING]): the yellow box at the top of a manual (the hub warning, Theo 2026-12-23)
+    body = re.sub(r"<blockquote>\s*<p>\[!WARNING\]\s*(.*?)</blockquote>", lambda m: '<aside class="warnbox" role="note"><p>' + m.group(1) + "</aside>",
+                  body, flags=re.S)
     body = re.sub(r'(href|src)="([^"]*)"', lambda m: f'{m.group(1)}="{html.escape(link(html.unescape(m.group(2)), here))}"', body)
     seen, heads = {}, []
 
@@ -366,6 +369,9 @@ main pre {{ background: var(--surf); padding: 12px; overflow-x: auto; }}
 main pre code {{ padding: 0; }}
 main blockquote {{ margin: 12px 0; padding: 8px 14px; border-left: 4px solid var(--ink); background: var(--surf); }}
 main blockquote p {{ margin: 0; }}
+main .warnbox {{ margin: 16px 0 24px; padding: 14px 18px; background: #1b1a14; color: #f6f0e0; border: 3px solid #ffd020; }}
+main .warnbox p {{ margin: 0 0 10px; }} main .warnbox p:last-child {{ margin: 0; }}
+main .warnbox strong, main .warnbox a {{ color: #ffd020; }}
 main details {{ margin: 12px 0; padding: 6px 14px; border: 1px solid var(--line); }}
 main details[open] {{ background: var(--surf); }}
 main summary {{ cursor: pointer; color: var(--ink); }}
