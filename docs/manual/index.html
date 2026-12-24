@@ -106,9 +106,11 @@ main pre { background: var(--surf); padding: 12px; overflow-x: auto; }
 main pre code { padding: 0; }
 main blockquote { margin: 12px 0; padding: 8px 14px; border-left: 4px solid var(--ink); background: var(--surf); }
 main blockquote p { margin: 0; }
-main .warnbox { margin: 16px 0 24px; padding: 14px 18px; background: #1b1a14; color: #f6f0e0; border: 3px solid #ffd020; }
+main .warnbox { margin: 16px 0 24px; padding: 12px 18px; background: var(--surf); border: 2px solid var(--ink); }
+main .warnbox summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 16px; } main .warnbox summary::-webkit-details-marker { display: none; }
+main .warnbox summary::after { content: "+"; color: var(--ink); font-weight: 700; } main .warnbox[open] summary::after { content: "\2212"; } main .warnbox[open] summary { margin-bottom: 10px; }
 main .warnbox p { margin: 0 0 10px; } main .warnbox p:last-child { margin: 0; }
-main .warnbox strong, main .warnbox a { color: #ffd020; }
+main .warnbox strong, main .warnbox a { color: var(--ink); }
 main details { margin: 12px 0; padding: 6px 14px; border: 1px solid var(--line); }
 main details[open] { background: var(--surf); }
 main summary { cursor: pointer; color: var(--ink); }
@@ -230,7 +232,7 @@ main .downloads p { color: var(--mid); }
 <p class="tag">TESSERA SYNTH · FIRMWARE FOR THE FM-1, WITH ITS OWN SOUNDS</p>
 <p class="next" style="margin:16px 0 0;border:0;padding:0">New to Tessera? Start with <a href="../start/">Getting started</a>. To print it or read it offline: <a href="tessera-manual.pdf" download>the manual as a PDF</a>.</p><p align="center"><img src="../media/brand/banner.png" alt="Tessera: generative firmware for the M-Vave FM-1" width="100%"></p>
 <h1 id="tessera-synth-manual">Tessera Synth manual</h1>
-<aside class="warnbox" role="note"><p><strong>Before you buy a USB hub: the FM-1 can't power your devices.</strong> Its USB-C port was made for plugging into a
+<details class="warnbox"><summary><strong>Before you buy a USB hub: the FM-1 can't power your devices.</strong></summary><p>Its USB-C port was made for plugging into a
 computer, so when it hosts MIDI gear it puts no power on the cable. You need a <strong>USB-C PD hub that does two things:
 it powers its ports from its own supply, and it passes power up to the FM-1 through its upstream port</strong>, as it would
 charge a laptop. The FM-1 needs that power to find the devices. Many USB-C hubs made for laptops do only the second:
@@ -244,7 +246,7 @@ wait for 5 V from the host before they show up, even on batteries.</p>
 <p><strong>Hubs known to work:</strong> Bonelk Vision USB-C to 6in1 Multiport Hub; Connectland AD-USB-C 9EN1-ALU (USB-C 9-in-1,
 60 W PD). Found another one that works? Tell us on <a href="https://github.com/Rastapopolix/tessera/issues">GitHub</a> and it
 goes on the list.</p>
-</aside>
+</details>
 <p>Tessera is a generative firmware for the M-Vave FM-1. It grew out of Melodee (Tess), a fork of
 <a href="https://github.com/keremimo/melodee">Melodee</a> by keremimo (itself built on <em>Felucca</em> by Leo Kuroshita / Hügelton
 Instruments). Each of the four tracks can play its own steps, an arpeggio, or one of thirteen generators, and the
