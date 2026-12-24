@@ -255,6 +255,10 @@ static uint8_t dub_throw_fb;             /* and the echo's REPEAT lifted with th
                                   * since 2026-10-22 (its tracks load FM6's INIT there); back 2026-11-21 for the plugin and
                                   * the Daisy (core_defs.txt, Makefile) */
 #endif
+#ifndef MELODEE_VSTAGE
+#define MELODEE_VSTAGE 0         /* Andamento's shared voice stage (vstage.c: FILTER, DRIVE, AMP after every engine, a set a
+                                  * track): the Daisy only (platform/daisy/Makefile); off, every voice renders as always */
+#endif
 #define ENG_BUILT(e) ((e) == 3u ? MELODEE_SID : (e) == 9u ? PHYS_ON : (e) == 12u ? MELODEE_FM6 : (e) == 15u ? MELODEE_PHASE : (e) == 19u ? MELODEE_ORACLE : \
                       (e) == 21u ? MELODEE_PLAITS : (e) == 22u ? MELODEE_EXT : 1)   /* SID PHYS FM6 PHASE ORACLE MACRO (PHYS: left out, not retired,
                                                    * since 2026-10-21: its tracks load FM's first voice) */
