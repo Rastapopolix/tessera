@@ -61,7 +61,11 @@ _Static_assert(G_MFXTYPE == PROJ_GLOBALS && G_FXMODE==40u && G_BUDGET==41u && G_
 #define TSP_MAX 34816u                         /* a TSP1 record at most (project_tsp.c): its RAM buffers are in the pool, beside the audio arena */
 #endif
 #if !defined(FM1_IRQ_TARGET)
-static uint8_t proj_bank_slot[4][TSP_MAX];    /* host-only: each slot's TSP1 record (MELODEE_FLASH 0: the slots) */
+#ifndef CORE_BIG
+#define CORE_BIG                               /* (platform/core/core_unit.c: where the big host buffers go; the Daisy: SDRAM) */
+#endif
+static uint8_t proj_bank_slot[4][TSP_MAX] CORE_BIG;   /* host-only: each slot's TSP1 record (MELODEE_FLASH 0: the slots;
+                                                       * 184 KB at 8 tracks: the Daisy's SDRAM) */
 static uint32_t proj_bank_len[4];             /* (0: empty) */
 #endif
 static struct { uint8_t used, old; char name[PROJ_NAME_LEN + 1u]; } proj_meta[4];   /* old: a record this firmware

@@ -896,7 +896,7 @@ static int buses(void)
     tessera_param_set(0, TX_BUSA_LAG, 11);              /* 20 s */
     c.offset = 100;
     cord_set(0, &c);
-    v[0] = bus_after(1378);
+    v[0] = bus_after((FS + CTL / 2u) / CTL);              /* (a second of blocks at the build's rate) */
     check("...LAG 20 s: a second rises 1/20", v[0] > 32767 / 20 - 64 && v[0] < 32767 / 20 + 64);
     tessera_param_set(0, TX_BUSA_LAG, 0);
     check("...LAG OFF: at once", bus_after(1) == 32767);

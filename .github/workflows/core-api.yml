@@ -64,6 +64,12 @@ jobs:
             -DMELODEE_USB_AUDIO=0 -DMELODEE_ACCESS=0 -DHOST_HAL_SCREEN=0 -DTESS_CORE_UI=0 -DCORE_OUT_HOOKS=1 \
             -DCORE_TRACKS=8 -DMELODEE_VSTAGE=1 '-DMELODEE_VERSION="daisy"' tests/vstage_test.c -o vstage_test -lm
           ./vstage_test
+      - name: A front end's own settings in the project (CORE_XPID, TSP_XPID, Andamento's pids) on the Daisy's options
+        run: |
+          clang -O1 -w -ffp-contract=off -Ifirmware/src -Iplatform/core -Ibuild/andamento/gen -DMELODEE_USB_HOST=0 \
+            -DMELODEE_USB_AUDIO=0 -DMELODEE_ACCESS=0 -DHOST_HAL_SCREEN=0 -DTESS_CORE_UI=0 -DCORE_OUT_HOOKS=1 \
+            -DCORE_TRACKS=8 -DMELODEE_VSTAGE=1 -DCORE_XPID=1 '-DMELODEE_VERSION="daisy"' tests/xpid_test.c -o xpid_test -lm
+          for d in demos/*.tsp; do ./xpid_test "$d"; done
       - name: Eight tracks (CORE_TRACKS=8) play and save the demos as four do
         run: sh tests/core_tracks.sh build/core_tracks
       - name: The host UI test on the shared include lists
