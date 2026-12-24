@@ -21,6 +21,8 @@ C_DEFS = -DTESS_TARGET=TESS_T_DAISY -DMELODEE_USB_HOST=0 -DMELODEE_USB_AUDIO=0 -
 # Andamento's 8 tracks (core.h; tracks 5..8 saved in TSP's XTRK, the FM-1 plays 1..4)
 C_DEFS += -DCORE_TRACKS=8
 C_DEFS += -DMELODEE_SID=1 -DMELODEE_SID_KIT=1 -DMELODEE_PLAITS=1 -DMELODEE_PHASE=1 -DMELODEE_EXT=1 -DMELODEE_SMF=1
+# Andamento's shared voice stage after every engine (vstage.c; its settings are Andamento's AV_PID pids)
+C_DEFS += -DMELODEE_VSTAGE=1
 # the LFO's SLOPE waves and TRIG ONCE, its LFO 90 and LFO x2 sources and the LFO RST destination (core.h)
 C_DEFS += -DTESS_LFO_SLOPE=1
 # (Tessera's warnings are checked by its own builds)
