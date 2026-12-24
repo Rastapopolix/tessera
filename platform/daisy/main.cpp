@@ -41,6 +41,7 @@ extern "C" void and_spi_data(const uint8_t *p, uint32_t n)
 extern "C" uint32_t _sitcm_text[], _eitcm_text[], _litcm_text[];
 extern "C" uint32_t _sdtcm_data[], _edtcm_data[], _ldtcm_data[];
 extern "C" uint32_t _sdtcm_bss[], _edtcm_bss[];
+extern "C" uint32_t _spool[], _epool[];
 extern "C" uint32_t _ssdram_bss[], _esdram_bss[];
 
 static void tessera_memory_init(void)
@@ -54,6 +55,8 @@ static void tessera_memory_init(void)
     for (const uint32_t *s = _ldtcm_data; d < _edtcm_data;)
         *d++ = *s++;
     for (d = _sdtcm_bss; d < _edtcm_bss;)
+        *d++ = 0;
+    for (d = _spool; d < _epool;)        // .pool in the D2 SRAM (tessera_daisy.lds): libDaisy zeroes only .bss
         *d++ = 0;
     __DSB();                             // the copies done before the first instruction is fetched from ITCM
     __ISB();
