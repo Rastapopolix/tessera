@@ -619,6 +619,9 @@ static uint32_t tsp_tess_ver(void)
  * holds a value no field can take. runtime commits each track's current pattern first, as saving always did */
 #if CORE_TRACKS > 4
 #define TSP_XTRK 0xC0u                                  /* (tracks 5..8: TSP_KEEP's first, ROADMAP's claim) */
+#if CORE_XPID
+#define TSP_XPID 0xC3u                                  /* (a front end's own settings: TSP_KEEP's, ROADMAP's claim) */
+#endif
 #if TESS_KIT_USER
 #define TSP_SMPL 0xC1u                                  /* (KIT USER's pads: their settings, where their files are) */
 #define TSP_SLAYR 0xC2u                                 /* (samples 6: KIT USER pads' MODE, layers 2..4's files) */
@@ -1439,6 +1442,19 @@ static uint32_t tsp_pack(uint8_t *raw, const project_t *q, int runtime)
 #if CORE_TRACKS > 4
         xtrk_put(&w);                                  /* (tracks 5..8, and 1..4's references past 4) */
 #endif
+#if CORE_XPID
+        if (xpid_save_hook) {                           /* (the front end's own settings: only when it has some) */
+            static uint16_t pid[XPID_MAX];
+            static int16_t val[XPID_MAX];
+            uint32_t i, n = xpid_save_hook(pid, val, XPID_MAX);
+            if (n > XPID_MAX) n = XPID_MAX;
+            if (n) {
+                tsp_begin(&w, TSP_XPID, 1);
+                for (i = 0; i < n; i++) tsp_u16(&w, pid[i]), tsp_u16(&w, (uint16_t)val[i]);
+                tsp_end(&w);
+            }
+        }
+#endif
 #if TESS_KIT_USER
         {   /* KIT USER's pads (eng_drum.c kpad_entry): only those holding something; none: no part */
             uint8_t e[KPAD_ENTRY];
@@ -1493,7 +1509,12 @@ static uint32_t tsp_kept(uint8_t *raw, uint32_t len, uint32_t *n, int move)
     for (i = 0, parts = tsp_u16_at(raw + 8); i < parts; i++) {
         uint32_t size = 4u + tsp_u16_at(raw + pos + 2u), j;
         if (pos + 4u > len - 4u || pos + size > len - 4u) return 0;
-#if CORE_TRACKS > 4 && TESS_KIT_USER
+#if CORE_TRACKS > 4 && TESS_KIT_USER && CORE_XPID
+        if (raw[pos] >= TSP_KEEP && raw[pos] != TSP_XTRK && raw[pos] != TSP_SMPL && raw[pos] != TSP_SLAYR &&
+            (raw[pos] != TSP_XPID || !xpid_save_hook)) {   /* (XPID: afresh when this build's front end writes it) */
+#elif CORE_TRACKS > 4 && CORE_XPID
+        if (raw[pos] >= TSP_KEEP && raw[pos] != TSP_XTRK && (raw[pos] != TSP_XPID || !xpid_save_hook)) {   /* (afresh) */
+#elif CORE_TRACKS > 4 && TESS_KIT_USER
         if (raw[pos] >= TSP_KEEP && raw[pos] != TSP_XTRK && raw[pos] != TSP_SMPL && raw[pos] != TSP_SLAYR) {   /* (this build's own: afresh) */
 #elif CORE_TRACKS > 4
         if (raw[pos] >= TSP_KEEP && raw[pos] != TSP_XTRK) {   /* (XTRK: this build's own, written afresh) */
@@ -2146,6 +2167,22 @@ static void tsp_restore(const uint8_t *raw)
         } else
             xtrk_none();
     }
+#if CORE_XPID
+    if (xpid_load_hook) {   /* the front end's own settings (none saved, or a part not of version 1: its defaults) */
+        static uint16_t pid[XPID_MAX];
+        static int16_t val[XPID_MAX];
+        uint32_t pos = TSP_HEAD, n = tsp_u16_at(raw + 8), k = 0, plen;
+        for (i = 0; i < n; i++, pos += 4u + plen) {
+            const uint8_t *p = raw + pos + 4u;
+            plen = tsp_u16_at(raw + pos + 2u);
+            if (raw[pos] != TSP_XPID || raw[pos + 1u] != 1u || plen % 4u) continue;
+            for (k = 0; k < plen / 4u && k < XPID_MAX; k++)
+                pid[k] = (uint16_t)tsp_u16_at(p + 4u * k), val[k] = (int16_t)tsp_u16_at(p + 4u * k + 2u);
+            break;
+        }
+        xpid_load_hook(pid, val, k);
+    }
+#endif
 #if TESS_KIT_USER
     {   /* KIT USER's pads: as the record's TSP_SMPL says, else all EMPTY; the front end then finds the files again */
         uint32_t pos = TSP_HEAD, n = tsp_u16_at(raw + 8), at = 0, len = 0;

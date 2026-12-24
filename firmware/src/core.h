@@ -921,6 +921,19 @@ typedef struct track {
 static void (*out_note_hook)(const track_t *t, uint32_t note, uint32_t vel);
 static void (*out_midi_hook)(uint32_t pkt);
 #endif
+/* CORE_XPID (a build option, 0 on the FM-1, the web simulator and the plugin): a front end's own settings in the
+ * project, as TSP part TSP_XPID's (u16 pid, i16 value) pairs (project_tsp.c), its pids outside the core's (Andamento's
+ * 0xD000..0xEFFF: platform/andamento). xpid_save_hook: fills pid[] and val[] with up to max pairs, returns how many (0:
+ * no part). xpid_load_hook: a loaded project's pairs, n of them (0: the project has none: the front end's defaults);
+ * called from the main loop, after the core's own parts. Builds without it carry the part through their saves. 0: none */
+#ifndef CORE_XPID
+#define CORE_XPID 0
+#endif
+#if CORE_XPID
+#define XPID_MAX 1024u                                  /* pairs a project holds at most (4 KB) */
+static uint32_t (*xpid_save_hook)(uint16_t *pid, int16_t *val, uint32_t max);
+static void (*xpid_load_hook)(const uint16_t *pid, const int16_t *val, uint32_t n);
+#endif
 /* DIR (seq_dir.c): each track's, apart from track_t (growing it costs flash everywhere a track is indexed) */
 typedef struct {
     uint16_t slot;               /* the step of time in the pass (0..LEN-1); seq_idx the step playing on it: the same
