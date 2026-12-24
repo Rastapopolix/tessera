@@ -29,6 +29,9 @@ Every random choice comes from a seed, so PLAY replays a piece exactly and ROLL 
 GPL-3.0-only. **Status: Experimental.**
 By **Theo Dainis** ([Rastapopolix](https://github.com/Rastapopolix)).
 
+Also for the FM-1, from the same maker: **[Soft Wax](https://github.com/Rastapopolix/soft-wax)**, dub chords and a
+four-line delay ([project page](https://rastapopolix.github.io/soft-wax/), [install](https://rastapopolix.github.io/soft-wax/install/)).
+
 Tessera grew out of Melodee (Tess), a fork of [Melodee](https://github.com/keremimo/melodee) by **keremimo**,
 itself built on *Felucca* by **Leo Kuroshita / Hügelton Instruments**. Releases up to 1.3.x were published as
 Melodee (Tess).
@@ -228,7 +231,7 @@ See [BUILDING.md](BUILDING.md). The host tests run with `tests/run_tests.sh`; th
 
 I'm Theo Dainis, from New Zealand. I've been using and building synthesisers for the past 15 years, and I'm passionate about modular and open source. Elektron and Mutable Instruments are big influences on me. I love the DIY side: building things, and learning how music hardware works on the inside. Tessera is the sequencer I wanted on the FM-1: modular in a box, a small instrument that writes with you.
 
-I also make [Soft Wax](https://rastapopolix.github.io/soft-wax/), a separate firmware for the FM-1 for dub chords and echoes, built on Tessera's platform. It is still a test build.
+I also make [Soft Wax](https://rastapopolix.github.io/soft-wax/), a separate firmware for the FM-1 for dub chords and echoes, built on Tessera's platform. Soft Wax 1.0, its first release, is out.
 
 ### Built with Claude Code
 
