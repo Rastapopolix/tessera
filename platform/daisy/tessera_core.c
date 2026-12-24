@@ -11,8 +11,8 @@
  *
  * Built at FS = 48000 (platform/daisy/Makefile: MELODEE_FS for tools/gen_tables.py), the Daisy's codec rate.
  * The FM-1's placements are kept (CORE_KEEP_ATTRIBUTES: section, noinline, always_inline): tessera_daisy.lds puts its
- * .audio_text and .dsp_text in ITCM and its .dsp_tables in DTCM, with the rest of the audio path, and .pool and
- * .noinit in .bss; the host's big buffers (the sample slots' stand-in) go to the SDRAM. */
+ * .audio_text and .dsp_text in ITCM and its .dsp_tables in DTCM, with the rest of the audio path, .noinit in
+ * .bss and .pool in the D2 SRAM; the host's big buffers (the sample slots' stand-in) go to the SDRAM. */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>

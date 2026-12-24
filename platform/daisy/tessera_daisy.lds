@@ -11,11 +11,14 @@
  *                            (itcm_pick.py chooses, at build time). No wait states and no cache misses, where
  *                            QSPI code can stall on a miss.
  *   DTCM 128 KB  .dtcm_data  the tables those read for every sample (.dsp_tables and the hot const tables)
- *                .dtcm_bss   the state they write: tracks, effects, FM6's RAM tables, the mix batch, the first
- *                            banks of the audio arena (resources.c), .audio_scratch. The stack shares DTCM, from
+ *                .dtcm_bss   the state they write: tracks, effects, FM6's RAM tables, the mix batch, the audio
+ *                            arena's small banks (resources.c), .audio_scratch. The stack shares DTCM, from
  *                            the top down: DTCM_STACK is kept free for it.
- *   AXI SRAM     .bss        as libDaisy, plus the FM-1's .pool (effect lines, big buffers) and .noinit (zeroed:
- *                            nothing is kept across a reset on the Daisy yet)
+ *   AXI SRAM     .bss        as libDaisy, plus the FM-1's .noinit (zeroed: nothing is kept across a reset on the
+ *                            Daisy yet)
+ *   D2 SRAM      .pool       the FM-1's .pool (effect lines, big buffers, the project staging), in the D2 domain's
+ *                            256 KB after the DMA block, cached as the AXI SRAM is: at 8 tracks the AXI SRAM can't
+ *                            hold it with the audio arena. Zeroed by tessera_memory_init (main.cpp).
  *   SDRAM 64 MB  .sdram_bss  nothing of Tessera's yet: long buffers (Beads, samples) go there (DSY_SDRAM_BSS).
  *                            Cached, so a DMA into it needs cache maintenance.
  *
@@ -95,7 +98,9 @@ SECTIONS
 		*(.audio_scratch*)
 		*tessera_core.o(.bss.trk .bss.fx_state .bss.fx_send_extra_* .bss.batch_*)
 		*tessera_core.o(.bss.FM6_SIN .bss.FM6_MKI_LOG .bss.FM6_MKI_EXP .bss.fm6_*)
-		*tessera_core.o(.bss.resource_host_low .bss.resource_host_data .bss.resource_host_retained)
+		*tessera_core.o(.bss.resource_host_data .bss.resource_host_retained)
+		/* (.bss.resource_host_low, the audio arena's first 20 KB, stays in the AXI SRAM: at 8 tracks the tracks'
+		 * state fills DTCM's room above the stack's DTCM_STACK) */
 		. = ALIGN(8);
 		_edtcm_bss = .;
 	} > DTCMRAM
@@ -199,13 +204,22 @@ SECTIONS
 		*(.bss)
 		*(.bss*)
 		*(COMMON)
-		*(.pool*)
 		*(.noinit*)
 		. = ALIGN(4);
 		_ebss = .;
 
 		PROVIDE(__bss_end__ = _ebss);
 	} > SRAM
+
+	.pool (NOLOAD) :
+	{
+		. = ALIGN(4);
+		_spool = .;
+		*(.pool)
+		*(.pool*)
+		. = ALIGN(4);
+		_epool = .;
+	} > RAM_D2
 
 	.dtcmram_bss (NOLOAD) :
 	{
