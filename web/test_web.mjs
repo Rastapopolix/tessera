@@ -1756,7 +1756,7 @@ function editorTabs() {
     const { FAMILY: F, WORDS: W } = m.exports, all = F.flatMap((g) => g[1]), need = Object.keys(W.en).sort(), bad = [];
     for (const [l, T] of Object.entries(W)) if (js(Object.keys(T).sort()) !== js(need) || Object.values(T).some((v) => !v)) bad.push(l);
     for (const g of F) if (!W.en[g[0]]) bad.push(g[0]);
-    for (const f of all) if (!W.en[f[0]] || !W.en[f[5]] || !existsSync(join(HERE, "family", f[3]))) bad.push(f[0]);
+    for (const f of all) if (!W.en[f[0]] || !W.en[f[5]] || !existsSync(join(HERE, "family", f[3])) || !existsSync(join(HERE, "family", f[3].replace(".", "-day."))) || !/^#[0-9a-f]{6}$/.test(f[6])) bad.push(f[0]);
     ok(!bad.length && all.length >= 8 && Object.keys(W).length === 8, `family row: ${all.length} projects in ${Object.keys(W).join(" ")}${bad.length ? ", wrong " + bad : ""}`);
   }
   /* the page script parses (the browser's view of it) */

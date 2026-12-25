@@ -9,6 +9,7 @@
  *       PAGE: a page's title (LANDSCAPE, ENTRIES, PIECE, CHAIN ..), HOME (1-4), HOME58 (5-8), ALL (HOME's eight
  *       rows), GEN (the track's generator page); TRACK 1..8 the track selected (default: the project's own).
  *       TM_PV_COLOR=NAME (environment): MENU > COLOR's ink or colour set (YELLOW .. LILAC, MOSAIC, SUNSET ..)
+ *       TM_PV_GROUND=LIGHT (environment): MENU > GROUND on LIGHT, that ink on paper (LANDSCAPE by day: a sun, no stars)
  *       stdout: the frames, 240 x 240 RGB24 each, one after another (tools/project_video.py makes the MP4s)
  *       LOG (a path, optional): what played, as CSV lines: "note,secs,midi,channel,note,velocity" for every
  *       note-on out, "crow,secs,"line"" for every line to crow but the outputs' level streams (.volts=),
@@ -125,6 +126,10 @@ int main(int argc, char **argv)
         if (i >= NPALETTES) { fprintf(stderr, "tm_project_video: no COLOR %s\n", getenv("TM_PV_COLOR")); return 2; }
         settings.palette = (uint8_t)i;
         palette_set(i);
+    }
+    if (getenv("TM_PV_GROUND")) {                       /* MENU > GROUND (a device setting too) */
+        ux_ground = str_eq(getenv("TM_PV_GROUND"), "LIGHT");
+        palette_set(settings.palette);
     }
     usb.config = 1;
     settings_midi_out = MIDI_OUT_ALL;

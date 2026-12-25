@@ -301,6 +301,8 @@ def main(pkg, single, version, out, nightly=None, installer_only=False, synth=No
         shutil.copy(f, out / "words" / f.name)
     (out / "family").mkdir(exist_ok=True)           # the row of projects every project's page shows (web/family/family.js)
     for f in (HERE / "family").iterdir():
+        if f.suffix not in (".js", ".svg"):
+            continue                                # (day.py, which makes the light logos)
         shutil.copy(f, out / "family" / f.name)
     if not installer_only:
         copy_editor(ed)
