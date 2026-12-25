@@ -220,7 +220,7 @@ main .downloads p { color: var(--mid); }
   <a class="wide" href="../webapp/installer/">INSTALL</a>
   <a class="wide" href="../webapp/sim/" title="Tessera on an on-screen FM-1, in your browser">SIMULATOR</a>
   <a class="wide" href="../webapp/editor-midi/">EDITOR</a>
-  <button class="theme" id="theme" type="button" aria-label="Light or dark page"></button>
+  <button class="theme" id="theme" type="button" aria-label="Day or night page"></button>
 </div>
 <div class="row pages"><nav aria-label="Tessera MIDI pages"><a href="../midi/#first-steps" title="First steps: install, connect your gear, play">START</a><a href="../midi/" title="What Tessera MIDI adds and leaves out" aria-current="page">MANUAL</a><a href="https://github.com/Rastapopolix/tessera/blob/HEAD/RECIPES.md#tessera-midi-drum-machines-and-synths" title="Patches for your gear, crow, Just Friends and W/, step by step">RECIPES</a><a href="../manual/" title="Everything else works as the Tessera Synth manual describes">SYNTH MANUAL</a></nav>
 <button class="contents" id="contents" type="button" aria-expanded="false" aria-controls="side">CONTENTS</button></div>
@@ -1330,11 +1330,11 @@ LOOP, and a mod from SECTION, PHRASE or PIECE shows its source as off.</li>
     });
   });
 })();
-/* LIGHT / DARK: names the other look; the choice is stored (tessera-theme), as on the project page */
+/* DAY / NIGHT: names the other look; the choice is stored (tessera-theme), as on the project page */
 (function () {
   var b = document.getElementById("theme"), r = document.documentElement;
   function light() { return r.dataset.theme === "light"; }
-  /* the LIGHT / DARK button: the sun or moon of the LANDSCAPE screen (firmware ui_land.c), then the word (hidden on
+  /* the DAY / NIGHT button: the sun or moon of the LANDSCAPE screen (firmware ui_land.c), then the word (hidden on
    * phones, kept as the name) */
   function themeFace(b, word, toLight) {
     b.innerHTML = '<svg viewBox="0 0 15 15" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="'
@@ -1342,7 +1342,7 @@ LOOP, and a mod from SECTION, PHRASE or PIECE shows its source as off.</li>
     var s = document.createElement("span"); s.className = "theme-word"; s.textContent = word; b.appendChild(s);
     b.setAttribute("aria-label", word); b.title = word;
   }
-  function show() { themeFace(b, light() ? "DARK" : "LIGHT", !light()); }
+  function show() { themeFace(b, light() ? "NIGHT" : "DAY", !light()); }
   b.addEventListener("click", function () {
     r.dataset.theme = light() ? "dark" : "light";
     try { localStorage.setItem("tessera-theme", r.dataset.theme); } catch (e) {}
