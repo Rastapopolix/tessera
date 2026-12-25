@@ -390,6 +390,10 @@ main .downloads a.get {{ background: var(--ink); color: var(--bg); }}
 main .downloads a.get:hover {{ background: var(--bg); color: var(--ink); }}
 main .downloads .soon {{ color: var(--dim); border-color: var(--line); }}
 main .downloads p {{ color: var(--mid); }}
+.by {{ display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; margin-top: 56px; padding-top: 32px; border-top: 1px solid var(--line); }}
+.by img {{ width: 184px; height: 184px; flex: none; border: 2px solid var(--ink); image-rendering: pixelated; }} .by > div {{ flex: 1 1 280px; }}
+.by b {{ display: block; font: 16px/1 var(--pixel); text-transform: uppercase; color: var(--ink); margin-bottom: 8px; }}
+.by p {{ font-size: 13px; line-height: 22px; margin: 0; }} .by p + p {{ margin-top: 16px; max-width: 48ch; }}
 .next {{ margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--line); }}
 @media (max-width: 900px) {{
   .layout {{ display: block; }}
@@ -497,7 +501,7 @@ main .downloads p {{ color: var(--mid); }}
 <p class="tag">{tag}</p>
 {intro}{body}
 <p class="next">{next}</p>
-</main>
+{foot}</main>
 </div>
 <script>/* the contents: the chapter on screen opened and marked; on a narrow screen, CONTENTS shows them */
 (function () {{
@@ -612,6 +616,17 @@ NEXT = {
 }
 
 
+FOOT = {  # after a page's NEXT: the plugin's, the family's row (web/family/family.js) and its maker's mark
+    "plugin": """<section class="family" aria-labelledby="family"><h2 class="fam" id="family">The whole family</h2>
+<div data-family="cosmati"><p><a href="https://rastapopolix.github.io/tessera/">Tessera</a>, <a href="https://rastapopolix.github.io/soft-wax/">Soft Wax</a>, <a href="https://rastapopolix.github.io/reel/">Reel</a>, <a href="https://rastapopolix.github.io/rinse/">Rinse</a>, <a href="https://rastapopolix.github.io/insular/">Insular</a>, <a href="https://rastapopolix.github.io/sinopia/">Sinopia</a>.</p></div>
+<script async src="../family/family.js"></script></section>
+<div class="by"><img src="../media/brand/cosmati_oxherder.png" width="184" height="184" loading="lazy" alt="Theo Dainis's maker's mark: a herdboy playing a flute, riding an ox home, over a floor of squares and half-squares of coloured stone">
+<div><b>By Theo Dainis</b><p>Built on Tessera, from Melodee and Felucca. GPL-3.0.</p>
+<p>The Cosmati were a Roman family who laid church floors in the 12th and 13th centuries, in squares, diamonds and circles of coloured stone. VST is a trademark of Steinberg Media Technologies GmbH.</p></div></div>
+""",
+}
+
+
 def editor_link(out, page):
     """the header's EDITOR: Tessera MIDI's pages lead to its own editor (webapp/editor-midi/, publish_midi.py) while the
     site has it, every other page to the release's"""
@@ -649,7 +664,7 @@ def make(out, only=None):
                                     tabs=tabs, row=row, prodname=prodname, editor=editor, tag=TAGS[PRODUCT[page]],
                                     **TRY[PRODUCT[page] == "cosmati"],
                                     short={"manual": "the manual", "midi": "the Tessera MIDI manual", "plugin": "the plugin's guide", "cosmati": "the Cosmati manual"}.get(page, "this guide"),
-                                    toc=sidebar(heads, page), body=body, next=NEXT[page],
+                                    toc=sidebar(heads, page), body=body, next=NEXT[page], foot=FOOT.get(page, ""),
                                     intro=f'<p class="next" style="margin:16px 0 0;border:0;padding:0">{NEXT[page]}</p>' if page == "manual" else ""), encoding="utf-8")
         print(f"make_manual: {dest} ({len(heads)} headings)")
 
