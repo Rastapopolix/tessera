@@ -980,8 +980,8 @@ function shellVars(sh) {
   // the page takes the ink too (as the project page: one ink on black); the light page is dark ink on paper, as the
   // project page's (the device keeps its shell)
   const ink = INKS[sh.ink];
-  if (lightPage()) Object.assign(v, { "--bg": "#f6f2e7", "--fg": "#1c1a14", "--dim": "#5f5745", "--rule": "#c8bd9b",
-                                      "--surf": "#eee8d6", "--raise": "#e2d9bf" });
+  if (lightPage()) Object.assign(v, { "--bg": "#ece4d0", "--fg": "#1c1a14", "--dim": "#574f3c", "--rule": "#b8ab86",
+                                      "--surf": "#e3d9c0", "--raise": "#d8ccae" });
   else Object.assign(v, { "--bg": "#000", "--fg": ink, "--dim": mixLin("#000000", ink, .62), "--rule": mixLin("#000000", ink, .03),
                           "--surf": mixLin("#000000", ink, .002), "--raise": mixLin("#000000", ink, .01) });
   return v;
