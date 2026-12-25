@@ -281,7 +281,7 @@ PAGE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
-<link rel="icon" href="../media/brand/logo.svg" type="image/svg+xml">
+<link rel="icon" href="{icon}" type="image/svg+xml">
 <script>try {{ var t = localStorage.getItem("tessera-theme"); if (t) document.documentElement.dataset.theme = t; }} catch (e) {{}}</script>
 <style>
 {face}
@@ -660,7 +660,9 @@ def make(out, only=None):
         editor = editor_link(out, page)
         dest = out / page / "index.html"
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(PAGE.format(src=src, title=TITLES[page], face=face, dark=dark, light=light, repo=REPO,
+        dest.write_text(PAGE.format(src=src, title=TITLES[page],
+                                    icon="../family/cosmati.svg" if PRODUCT[page] == "cosmati" else "../media/brand/logo.svg",   # (Cosmati its own logo)
+                                    face=face, dark=dark, light=light, repo=REPO,
                                     tabs=tabs, row=row, prodname=prodname, editor=editor, tag=TAGS[PRODUCT[page]],
                                     **TRY[PRODUCT[page] == "cosmati"],
                                     short={"manual": "the manual", "midi": "the Tessera MIDI manual", "plugin": "the plugin's guide", "cosmati": "the Cosmati manual"}.get(page, "this guide"),
