@@ -2242,14 +2242,15 @@ void Panel::draw_native(uint32_t *px, const tess_view_t &v, double breath, const
         px[i] = T_BODY;
 
     // the mark, the name, the menu's arrow, the MIDI lamp; the version at the right
-    for (int ty = 0; ty < 3; ty++)
-        for (int tx = 0; tx < 3; tx++)
+    c.box(36, 12, 26, 26, T_YEL);           // Cosmati's logo in one ink: a frame, four corners, a diamond; 13 x 13 dots of 2 px
+    c.box(38, 14, 22, 22, T_BODY);
+    for (int ty = -4; ty <= 4; ty++)
+        for (int tx = -4; tx <= 4; tx++)
         {
-            int x = 36 + tx * 9, y = 12 + ty * 9;
-            c.box(x, y, 8, 8, T_YEL);
-            if (!(ty == 0 && tx == 2)) c.box(x + 2, y + 2, 4, 4, T_BODY);
+            int d = std::abs(tx) + std::abs(ty);
+            if (d >= 6 || (d && d <= 3)) c.box(48 + tx * 2, 24 + ty * 2, 2, 2, T_YEL);
         }
-    c.ptext(72, 14, "COSMATI", 3, T_YEL);   // (the plugin's name beside Tessera's mark)
+    c.ptext(72, 14, "COSMATI", 3, T_YEL);   // (the plugin's name beside its logo)
     int ax = 72 + Canvas::ptext_w("COSMATI", 3) + 10;
     c.box(ax, 22, 12, 2, T_YEL);
     c.box(ax + 2, 24, 8, 2, T_YEL);

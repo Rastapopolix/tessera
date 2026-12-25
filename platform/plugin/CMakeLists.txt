@@ -191,8 +191,8 @@ make_clapfirst_plugins(
     AUV2_SUBTYPE_CODE "Tsra"
     AUV2_INSTRUMENT_TYPE "aumu"
     STANDALONE_CONFIGURATIONS ${TESS_STANDALONE}
-    STANDALONE_WINDOWS_ICON ${CMAKE_CURRENT_SOURCE_DIR}/icons/tessera.ico    # the site's mark (icons/make_icons.py)
-    STANDALONE_MACOS_ICON ${CMAKE_CURRENT_SOURCE_DIR}/icons/tessera.icns
+    STANDALONE_WINDOWS_ICON ${CMAKE_CURRENT_SOURCE_DIR}/icons/cosmati.ico    # Cosmati's own logo (icons/make_icons.py)
+    STANDALONE_MACOS_ICON ${CMAKE_CURRENT_SOURCE_DIR}/icons/cosmati.icns
 )
 
 # ---- the render test: loads the built .clap as a host would
