@@ -11,14 +11,16 @@
   var me = document.currentScript, base = me ? me.src.replace(/[^\/]*$/, "") : "https://rastapopolix.github.io/tessera/family/";
   var SITE = "https://rastapopolix.github.io/";
   /* [id, name, its page ("" = not live yet: no link), logo, colour, state]; state: out, test, soon, beta, web */
+  /* on the FM-1: the places first (a grid, a horizon), then the machines (round); a logo is one of Tessera's inks, its own
+   * (the notes' docs/design/new-firmware.md, 8b; drawn by its tools/logos/logos.py) */
   var FAMILY = [
     ["fm1", [
       ["tessera", "Tessera", SITE + "tessera/", "tessera.svg", "#ffd020", "out"],
-      ["soft-wax", "Soft Wax", SITE + "soft-wax/", "soft-wax.png", "#ece6d8", "out"],
-      ["reel", "Reel", SITE + "reel/", "reel.svg", "#c098ff", "test"],
-      ["rinse", "Rinse", SITE + "rinse/", "rinse.svg", "#ff58b0", "test"],
-      ["insular", "Insular", SITE + "insular/", "insular.svg", "#60ff80", "test"],
-      ["carpincho", "Carpincho", "", "carpincho.png", "#88c0ff", "soon"]]],
+      ["insular", "Insular", SITE + "insular/", "insular.svg", "#ff9028", "test"],
+      ["carpincho", "Carpincho", SITE + "carpincho/", "carpincho.svg", "#88c0ff", "test"],
+      ["soft-wax", "Soft Wax", SITE + "soft-wax/", "soft-wax.svg", "#f0f0f0", "out"],
+      ["reel", "Reel", SITE + "reel/", "reel.svg", "#40e0d0", "test"],
+      ["rinse", "Rinse", SITE + "rinse/", "rinse.svg", "#ff58b0", "test"]]],
     ["computer", [
       ["cosmati", "Cosmati", SITE + "tessera/plugin/", "cosmati.png", "#ffd020", "beta"],
       ["sinopia", "Sinopia", SITE + "sinopia/", "sinopia.svg", "#e8602c", "web"]]]
