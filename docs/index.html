@@ -101,6 +101,9 @@ nav .links a:hover { color: var(--bg); background: var(--ink); }
 .screens .loops:hover { color: var(--bg); background: var(--ink); }
 .screen { border: 2px solid var(--line); padding: 5px; }
 .screen img, .screen video { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+/* on the light page the one-ink screens are shown as the FM-1's own GROUND LIGHT draws them, sepia on paper: the same pictures and
+   loops through one filter (#fm1-light in the body: black to LIGHT_BG, YELLOW to SEPIA, tools/gen_ui_palettes.py) */
+:root[data-theme="light"] .screen :is(video.loop, img[src$="/home.png"], img[src$="/midi_map_fm1.png"], img[src*="/rig_"], img[src*="/gen_"]) { filter: url(#fm1-light); }
 @media (max-width: 860px) {
   .hero .wrap { grid-template-columns: 1fr; gap: 36px; }
   .hero { padding-top: 40px; }
@@ -308,6 +311,7 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
 <!--INKS-END-->
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="fm1-light" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feColorMatrix values="-0.5333 0 0 0 0.9255 -0.6745 0 0 0 0.9098 -0.8314 0 0 0 0.8627 0 0 0 1 0"/></filter></svg>
 
 <nav>
   <div class="wrap">
