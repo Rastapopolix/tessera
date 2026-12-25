@@ -9,7 +9,7 @@ its braces doubled). It reads tessera-ink (stored as tessera-theme and tessera-l
 sets the --i-* properties the page's colours fall back from: --i-ink (the ink: the colour set's track 1), --i-c1 ..
 --i-c4 (a colour set's four track colours, for the four patterns), and on the dark page --i-line, --i-surf, --i-raise
 (mixed from the ink as the yellow ones were). YELLOW sets none: the page as it always was. It puts a swatch beside the
-LIGHT / DARK button (#theme), a menu of the thirteen over it.
+DAY / NIGHT button (#theme), a menu of the thirteen over it.
 
   python3 tools/gen_web_inks.py           write the snippet into the pages
   python3 tools/gen_web_inks.py --check   fail when a page's snippet is not this one (tests/run_tests.sh runs it)"""

@@ -489,7 +489,7 @@ main .downloads p {{ color: var(--mid); }}
   <a class="wide" href="../webapp/installer/">INSTALL</a>
   <a class="wide" href="{try_href}" title="{try_title}">{try_label}</a>
   <a class="wide" href="{editor}">EDITOR</a>
-  <button class="theme" id="theme" type="button" aria-label="Light or dark page"></button>
+  <button class="theme" id="theme" type="button" aria-label="Day or night page"></button>
 </div>
 <div class="row pages"><nav aria-label="{prodname} pages">{row}</nav>
 <button class="contents" id="contents" type="button" aria-expanded="false" aria-controls="side">CONTENTS</button></div>
@@ -582,11 +582,11 @@ main .downloads p {{ color: var(--mid); }}
     }});
   }});
 }})();
-/* LIGHT / DARK: names the other look; the choice is stored (tessera-theme), as on the project page */
+/* DAY / NIGHT: names the other look; the choice is stored (tessera-theme), as on the project page */
 (function () {{
   var b = document.getElementById("theme"), r = document.documentElement;
   function light() {{ return r.dataset.theme === "light"; }}
-  /* the LIGHT / DARK button: the sun or moon of the LANDSCAPE screen (firmware ui_land.c), then the word (hidden on
+  /* the DAY / NIGHT button: the sun or moon of the LANDSCAPE screen (firmware ui_land.c), then the word (hidden on
    * phones, kept as the name) */
   function themeFace(b, word, toLight) {{
     b.innerHTML = '<svg viewBox="0 0 15 15" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="'
@@ -594,7 +594,7 @@ main .downloads p {{ color: var(--mid); }}
     var s = document.createElement("span"); s.className = "theme-word"; s.textContent = word; b.appendChild(s);
     b.setAttribute("aria-label", word); b.title = word;
   }}
-  function show() {{ themeFace(b, light() ? "DARK" : "LIGHT", !light()); }}
+  function show() {{ themeFace(b, light() ? "NIGHT" : "DAY", !light()); }}
   b.addEventListener("click", function () {{
     r.dataset.theme = light() ? "dark" : "light";
     try {{ localStorage.setItem("tessera-theme", r.dataset.theme); }} catch (e) {{}}
