@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * The whole family: a tile for each of Theo's projects, on every project's page. This one file feeds them all
  * (https://rastapopolix.github.io/tessera/family/family.js), so a new project is added here, once:
- *   1. its logo in this folder (not its maker's mark: the mark says who made it, the logo what it is)
+ *   1. its logo in this folder (not its maker's mark: the mark says who made it, the logo what it is), on black; and its
+ *      light one, NAME-day.svg, for light pages (web/family/day.py makes them)
  *   2. a line in FAMILY, and its words in each language of WORDS
  * A page has   <div data-family="reel">plain links, for when this file can't load</div>   and this script after it;
  * data-family is the page's own project, shown as YOU ARE HERE. The tiles are in a shadow root: the page's styles don't
@@ -10,20 +11,20 @@
   "use strict";
   var me = document.currentScript, base = me ? me.src.replace(/[^\/]*$/, "") : "https://rastapopolix.github.io/tessera/family/";
   var SITE = "https://rastapopolix.github.io/";
-  /* [id, name, its page ("" = not live yet: no link), logo, colour, state]; state: out, test, soon, beta, web */
+  /* [id, name, its page ("" = not live yet: no link), logo, colour, state, colour on a light page]; state: out, test, soon, beta, web */
   /* on the FM-1: the places first (a grid, a horizon), then the machines (round); a logo is one of Tessera's inks, its own
    * (the notes' docs/design/new-firmware.md, 8b; drawn by its tools/logos/logos.py) */
   var FAMILY = [
     ["fm1", [
-      ["tessera", "Tessera", SITE + "tessera/", "tessera.svg", "#ffd020", "out"],
-      ["insular", "Insular", SITE + "insular/", "insular.svg", "#ff9028", "test"],
-      ["carpincho", "Carpincho", SITE + "carpincho/", "carpincho.svg", "#88c0ff", "test"],
-      ["soft-wax", "Soft Wax", SITE + "soft-wax/", "soft-wax.svg", "#f0f0f0", "out"],
-      ["reel", "Reel", SITE + "reel/", "reel.svg", "#40e0d0", "test"],
-      ["rinse", "Rinse", SITE + "rinse/", "rinse.svg", "#ff58b0", "test"]]],
+      ["tessera", "Tessera", SITE + "tessera/", "tessera.svg", "#ffd020", "out", "#222222"],
+      ["insular", "Insular", SITE + "insular/", "insular.svg", "#ff9028", "test", "#643c08"],
+      ["carpincho", "Carpincho", SITE + "carpincho/", "carpincho.svg", "#88c0ff", "test", "#1e328c"],
+      ["soft-wax", "Soft Wax", SITE + "soft-wax/", "soft-wax.svg", "#f0f0f0", "out", "#000000"],
+      ["reel", "Reel", SITE + "reel/", "reel.svg", "#40e0d0", "test", "#005054"],
+      ["rinse", "Rinse", SITE + "rinse/", "rinse.svg", "#ff58b0", "test", "#8c102e"]]],
     ["computer", [
-      ["cosmati", "Cosmati", SITE + "tessera/plugin/", "cosmati.svg", "#ffd020", "beta"],
-      ["spalla", "Spalla", SITE + "spalla/", "spalla.svg", "#ff7064", "web"]]]
+      ["cosmati", "Cosmati", SITE + "tessera/plugin/", "cosmati.svg", "#ffd020", "beta", "#643c08"],
+      ["spalla", "Spalla", SITE + "spalla/", "spalla.svg", "#ff7064", "web", "#8c102e"]]]
   ];
   var WORDS = {
     en: { note: "The FM-1 holds one firmware at a time. Back up anything you want to keep, then install another. You can always come back.",
@@ -85,28 +86,29 @@
   };
   var CSS = ":host{display:block;container-type:inline-size}*{box-sizing:border-box}" +
     ".px{font-family:'Tessera Mono',ui-monospace,monospace;font-size:16px;line-height:18px;font-weight:400;text-transform:uppercase;letter-spacing:0}" +
-    "p,.d{font-family:ui-monospace,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace;text-transform:none;letter-spacing:0}p{margin:0;max-width:62ch;font-size:14px;line-height:22px}h3{margin:28px 0 14px}ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:24px 16px}" +
+    "p,.d{font-family:ui-monospace,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace;text-transform:none;letter-spacing:0}p{margin:0;max-width:62ch;font-size:14px;line-height:22px}h3{margin:28px 0 14px}ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,140px));gap:24px 16px}" +
     ".t{display:flex;flex-direction:column;gap:12px;color:inherit;text-decoration:none}" +
-    "img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;padding:12%;background:#000;border:2px solid var(--c);image-rendering:pixelated}" +
-    "b{display:block;margin-bottom:4px}:host(.dark) b{color:var(--c)}" +
+    "img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;padding:12%;background:#000;border:2px solid var(--c);image-rendering:pixelated}:host(:not(.dark)) .t{--c:var(--d)!important}:host(:not(.dark)) img{background:#ece8dc}:host(.dark) .lt,:host(:not(.dark)) .dk{display:none}" +
+    "b{display:block;margin-bottom:4px}b{color:var(--c)}" +
     ".d{display:block;font-size:12px;line-height:17px;overflow-wrap:break-word}i{display:inline-block;font-style:normal;margin-top:8px;opacity:.72}" +
-    ".here img{outline:2px solid var(--c);outline-offset:3px}.here i{opacity:1;background:var(--c);color:#000;padding:2px 2px 0;letter-spacing:-1px}:host(:not(.dark)) .here i{background:#111;color:#fff}:host(:not(.dark)) .here img{outline-color:currentColor}" +
+    ".here img{outline:2px solid var(--c);outline-offset:3px}.here i{opacity:1;background:var(--c);color:#000;padding:2px 2px 0;letter-spacing:-1px}:host(:not(.dark)) .here i{color:#ece8dc}" +
     "a:hover img,a:focus-visible img{outline:2px solid currentColor;outline-offset:3px}a:hover b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}a:focus-visible{outline:none}" +
-    "@container (max-width:839px){ul{grid-template-columns:repeat(3,minmax(0,1fr))}}" +
+    "@container (max-width:727px){ul{grid-template-columns:repeat(3,minmax(0,140px))}}" +
     "@container (max-width:519px){ul{grid-template-columns:minmax(0,1fr);gap:16px}.t{flex-direction:row;align-items:center;gap:18px}img{width:84px;flex:none;padding:9px}i{margin-top:5px}}";
 
   function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
   function lang() { var l = (document.documentElement.lang || "en").slice(0, 2); return WORDS[l] ? l : "en"; }
+  function img(c, f) { return '<img class="' + c + '" src="' + base + f + '" alt="" width="140" height="140" loading="lazy">'; }
   function html(here, w) {
     return "<style>" + CSS + "</style><p>" + esc(w.note) + "</p>" + FAMILY.map(function (g) {
       return '<h3 class="px">' + esc(w[g[0]]) + "</h3><ul>" + g[1].map(function (f) {
         var me = f[0] === here, link = f[2] && !me, tag = link ? 'a href="' + f[2] + '"' : "div" + (me ? ' aria-current="page"' : "");
-        return "<li><" + tag + ' class="t' + (me ? " here" : "") + '" style="--c:' + f[4] + '"><img src="' + base + f[3] + '" alt="" width="140" height="140" loading="lazy"><span><b class="px">' +
+        return "<li><" + tag + ' class="t' + (me ? " here" : "") + '" style="--c:' + f[4] + ";--d:" + f[6] + '">' + img("dk", f[3]) + img("lt", f[3].replace(".", "-day.")) + '<span><b class="px">' +
           f[1] + '</b><span class="d">' + esc(w[f[0]]) + '</span><i class="px">' + esc(me ? w.here : w[f[5]]) + "</i></span></" + (link ? "a" : "div") + "></li>";
       }).join("") + "</ul>";
     }).join("");
   }
-  /* on a dark page a project's name is in its colour; on a light one those would be too pale to read */
+  /* a light page has the light logos and the FM-1's inks for light (tools/gen_ui_palettes.py's LIGHT_INKS on LIGHT_BG): its own would be too pale to read */
   function dark(el) {
     for (; el; el = el.parentElement) {
       var c = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);

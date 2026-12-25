@@ -101,6 +101,11 @@ nav .links a:hover { color: var(--bg); background: var(--ink); }
 .screens .loops:hover { color: var(--bg); background: var(--ink); }
 .screen { border: 2px solid var(--line); padding: 5px; }
 .screen img, .screen video { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+/* on the light page the one-ink screens are shown as the FM-1's own GROUND LIGHT draws them, sepia on paper: the same pictures and
+   loops through one filter (#fm1-light in the body: black to LIGHT_BG, YELLOW to SEPIA, tools/gen_ui_palettes.py) */
+:root[data-theme="light"] .screen :is(video.loop:not(.by-day), img[src$="/home.png"], img[src$="/midi_map_fm1.png"], img[src*="/rig_"], img[src*="/gen_"]) { filter: url(#fm1-light); }
+/* LANDSCAPE is another picture by day, a sun and no stars: its own loop (tests/tm_project_video.c, TM_PV_GROUND=LIGHT) */
+:root[data-theme="light"] .screen video.by-night, :root:not([data-theme="light"]) .screen video.by-day { display: none; }
 @media (max-width: 860px) {
   .hero .wrap { grid-template-columns: 1fr; gap: 36px; }
   .hero { padding-top: 40px; }
@@ -308,6 +313,7 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
 <!--INKS-END-->
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="fm1-light" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feColorMatrix values="-0.5333 0 0 0 0.9255 -0.6745 0 0 0 0.9098 -0.8314 0 0 0 0.8627 0 0 0 1 0"/></filter></svg>
 
 <nav>
   <div class="wrap">
@@ -357,7 +363,7 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
     </div>
     <div class="screens">
       <div class="screen"><video class="loop" muted loop playsinline preload="none" poster="media/brand/hero_scope.png" width="480" height="480" aria-label="MOD SCOPE: a sample-and-hold LFO stepping across the screen, drawn over its source"><source src="media/gallery/loop_scope.mp4" type="video/mp4"></video></div>
-      <div class="screen"><video class="loop" muted loop playsinline preload="none" poster="media/brand/hero_land.png" width="480" height="480" aria-label="LANDSCAPE: a boatman poles across the water as the piece moves to its next section, rain on the water and the moon overhead"><source src="media/gallery/loop_land.mp4" type="video/mp4"></video></div>
+      <div class="screen"><video class="loop by-night" muted loop playsinline preload="none" poster="media/brand/hero_land.png" width="480" height="480" aria-label="LANDSCAPE: a boatman poles across the water as the piece moves to its next section, rain on the water and the moon overhead"><source src="media/gallery/loop_land.mp4" type="video/mp4"></video><video class="loop by-day" muted loop playsinline preload="none" poster="media/brand/hero_land_day.png" width="480" height="480" aria-label="LANDSCAPE by day, on GROUND LIGHT: the boatman poles across under the sun, past a torii and a pagoda"><source src="media/gallery/loop_land_day.mp4" type="video/mp4"></video></div>
       <div class="screen"><video class="loop" muted loop playsinline preload="none" poster="media/brand/hero_atlas.png" width="480" height="480" aria-label="ATLAS: a drum pattern read from a map of grooves"><source src="media/gallery/loop_atlas.mp4" type="video/mp4"></video></div>
       <div class="screen"><video class="loop" muted loop playsinline preload="none" poster="media/brand/hero_chord.png" width="480" height="480" aria-label="CHORD: a progression, a chord a bar"><source src="media/gallery/loop_chord.mp4" type="video/mp4"></video></div>
       <button class="loops" id="loops" type="button" hidden></button>
