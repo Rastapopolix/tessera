@@ -27,6 +27,7 @@
                                     projects hold the CHK test projects); goes with the beta
   webapp/sim-beta/                  the beta's web simulator (web/sim/build.sh --release X.Y-betaN, publish_beta.py
                                     --sim), when given; goes with the beta; both simulators offer the other
+  family/                           the row of Theo's projects and their logos (web/family), read by every project's page
   words/                            the screen reader's words files (web/words: tools/gen_words.py), every one ever
                                     made: a device points the reader at its own, so none is changed or dropped
   webapp/sim/                       the web simulator (web/sim/build.sh: build/sim/), when given; else kept as published
@@ -298,6 +299,9 @@ def main(pkg, single, version, out, nightly=None, installer_only=False, synth=No
     (out / "words").mkdir(exist_ok=True)            # the screen reader's words (a beta's too): added, never removed
     for f in (HERE / "words").glob("*.json"):
         shutil.copy(f, out / "words" / f.name)
+    (out / "family").mkdir(exist_ok=True)           # the row of projects every project's page shows (web/family/family.js)
+    for f in (HERE / "family").iterdir():
+        shutil.copy(f, out / "family" / f.name)
     if not installer_only:
         copy_editor(ed)
     bed = out / "webapp" / "editor-beta"

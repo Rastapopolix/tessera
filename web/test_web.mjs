@@ -1749,6 +1749,16 @@ function editorTabs() {
       && /LANG_KEY = "tessera-lang"/.test(hh),
       `project page: ${Object.keys(EN).length} pieces in en ${Object.keys(HT).join(" ")}${gaps.length ? ", missing " + gaps.slice(0, 8) : ""}${links.length ? ", links or marks differ " + links.slice(0, 8) : ""}`);
   }
+  /* the row of projects (family/family.js): every language has English's words, every project its logo here and words */
+  {
+    const m = { exports: {} };
+    vm.runInNewContext(readFileSync(join(HERE, "family", "family.js"), "utf8"), { module: m, document: {} });
+    const { FAMILY: F, WORDS: W } = m.exports, all = F.flatMap((g) => g[1]), need = Object.keys(W.en).sort(), bad = [];
+    for (const [l, T] of Object.entries(W)) if (js(Object.keys(T).sort()) !== js(need) || Object.values(T).some((v) => !v)) bad.push(l);
+    for (const g of F) if (!W.en[g[0]]) bad.push(g[0]);
+    for (const f of all) if (!W.en[f[0]] || !W.en[f[5]] || !existsSync(join(HERE, "family", f[3]))) bad.push(f[0]);
+    ok(!bad.length && all.length >= 8 && Object.keys(W).length === 8, `family row: ${all.length} projects in ${Object.keys(W).join(" ")}${bad.length ? ", wrong " + bad : ""}`);
+  }
   /* the page script parses (the browser's view of it) */
   const script = html.slice(html.indexOf("<script>") + 8, html.lastIndexOf("</script>"));
   let err = null;
