@@ -618,7 +618,7 @@ NEXT = {
 
 FOOT = {  # after a page's NEXT: the plugin's, the family's row (web/family/family.js) and its maker's mark
     "plugin": """<section class="family" aria-labelledby="family"><h2 class="fam" id="family">The whole family</h2>
-<div data-family="cosmati"><p><a href="https://rastapopolix.github.io/tessera/">Tessera</a>, <a href="https://rastapopolix.github.io/soft-wax/">Soft Wax</a>, <a href="https://rastapopolix.github.io/reel/">Reel</a>, <a href="https://rastapopolix.github.io/rinse/">Rinse</a>, <a href="https://rastapopolix.github.io/insular/">Insular</a>, <a href="https://rastapopolix.github.io/sinopia/">Sinopia</a>.</p></div>
+<div data-family="cosmati"><p><a href="https://rastapopolix.github.io/tessera/">Tessera</a>, <a href="https://rastapopolix.github.io/soft-wax/">Soft Wax</a>, <a href="https://rastapopolix.github.io/reel/">Reel</a>, <a href="https://rastapopolix.github.io/rinse/">Rinse</a>, <a href="https://rastapopolix.github.io/insular/">Insular</a>, <a href="https://rastapopolix.github.io/spalla/">Spalla</a>.</p></div>
 <script async src="../family/family.js"></script></section>
 <div class="by"><img src="../media/brand/cosmati_oxherder.png" width="184" height="184" loading="lazy" alt="Theo Dainis's maker's mark: a herdboy playing a flute, riding an ox home, over a floor of squares and half-squares of coloured stone">
 <div><b>By Theo Dainis</b><p>Built on Tessera, from Melodee and Felucca. GPL-3.0.</p>
