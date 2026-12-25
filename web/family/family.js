@@ -22,7 +22,7 @@
       ["reel", "Reel", SITE + "reel/", "reel.svg", "#40e0d0", "test"],
       ["rinse", "Rinse", SITE + "rinse/", "rinse.svg", "#ff58b0", "test"]]],
     ["computer", [
-      ["cosmati", "Cosmati", SITE + "tessera/plugin/", "cosmati.png", "#ffd020", "beta"],
+      ["cosmati", "Cosmati", SITE + "tessera/plugin/", "cosmati.svg", "#ffd020", "beta"],
       ["sinopia", "Sinopia", SITE + "sinopia/", "sinopia.svg", "#e8602c", "web"]]]
   ];
   var WORDS = {
