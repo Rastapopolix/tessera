@@ -144,6 +144,9 @@ main .downloads p { color: var(--mid); }
   header .home .word { display: none; }
   header .wide { display: none; }
 }
+/* on the light page the one-ink screens as the FM-1's GROUND LIGHT draws them, sepia on paper, as on the project page; not the
+   other inks' samples, LANDSCAPE (another picture by day: a sun, no stars) or the printed page */
+@media screen { :root[data-theme="light"] main img[src*="media/gallery/"]:not([src*="/ink_"], [src*="_land"], [src*="/paper_"], [src$=".svg"]) { filter: url(#fm1-light); } }
 </style>
 <!--INKS-BEGIN-->
 <style>/* the ink picker (tools/gen_web_inks.py) */
@@ -207,6 +210,7 @@ main .downloads p { color: var(--mid); }
 <!--INKS-END-->
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="fm1-light" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feColorMatrix values="-0.5333 0 0 0 0.9255 -0.6745 0 0 0 0.9098 -0.8314 0 0 0 0.8627 0 0 0 1 0"/></filter></svg>
 <a class="skip" href="#main">Skip to the text</a>
 <header>
 <div class="row">
