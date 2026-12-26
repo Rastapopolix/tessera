@@ -22,7 +22,7 @@
       ["soft-wax", "Soft Wax", SITE + "soft-wax/", "soft-wax.svg", "#f0f0f0", "out", "#000000"],
       ["reel", "Reel", SITE + "reel/", "reel.svg", "#40e0d0", "test", "#005054"],
       ["rinse", "Rinse", SITE + "rinse/", "rinse.svg", "#ff58b0", "test", "#8c102e"],
-      ["ferric", "Ferric", SITE + "ferric/", "ferric.svg", "#60ff80", "test", "#105422"]]],
+      ["ferric", "Ferric", SITE + "ferric/", "ferric.svg", "#ffb0d8", "test", "#8c102e"]]],
     ["computer", [
       ["cosmati", "Cosmati", SITE + "tessera/plugin/", "cosmati.svg", "#ffd020", "beta", "#643c08"],
       ["spalla", "Spalla", SITE + "spalla/", "spalla.svg", "#ff7064", "web", "#8c102e"],
