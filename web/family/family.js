@@ -11,7 +11,7 @@
   "use strict";
   var me = document.currentScript, base = me ? me.src.replace(/[^\/]*$/, "") : "https://rastapopolix.github.io/tessera/family/";
   var SITE = "https://rastapopolix.github.io/";
-  /* [id, name, its page ("" = not live yet: no link), logo, colour, state, colour on a light page]; state: out, test, soon, beta, web */
+  /* [id, name, its page ("" = not live yet: no link), logo, colour, state, colour on a light page]; state: out, test, soon, beta, web, game */
   /* on the FM-1: the places first (a grid, a horizon), then the machines (round); a logo is one of Tessera's inks, its own
    * (the notes' docs/design/new-firmware.md, 8b; drawn by its tools/logos/logos.py) */
   var FAMILY = [
@@ -24,65 +24,66 @@
       ["rinse", "Rinse", SITE + "rinse/", "rinse.svg", "#ff58b0", "test", "#8c102e"]]],
     ["computer", [
       ["cosmati", "Cosmati", SITE + "tessera/plugin/", "cosmati.svg", "#ffd020", "beta", "#643c08"],
-      ["spalla", "Spalla", SITE + "spalla/", "spalla.svg", "#ff7064", "web", "#8c102e"]]]
+      ["spalla", "Spalla", SITE + "spalla/", "spalla.svg", "#ff7064", "web", "#8c102e"],
+      ["wasen", "Wasen", SITE + "wasen/", "wasen.svg", "#c096ff", "game", "#642882"]]]
   ];
   var WORDS = {
     en: { note: "The FM-1 holds one firmware at a time. Back up anything you want to keep, then install another. You can always come back.",
       fm1: "On the FM-1", computer: "Computer and browser", here: "You are here",
-      out: "Released", test: "Test build", soon: "Coming soon", beta: "Beta", web: "Web app",
+      out: "Released", test: "Test build", soon: "Coming soon", beta: "Beta", web: "Web app", game: "Browser game",
       tessera: "Modular in a box. Synth plays its own sounds; MIDI drives your gear", "soft-wax": "Dub chords and a four-line delay you play",
       reel: "Six tape loops that never line up the same way twice", rinse: "Chops and layers drum breaks, with an 808 bass",
       insular: "Build a small city and let signals walk its streets", carpincho: "Steer a capybara round a pond: where it swims is the chord and the melody",
-      cosmati: "Tessera as a plugin or an app: eight tracks and extra engines", spalla: "Plan a jam, then follow the countdown" },
+      cosmati: "Tessera as a plugin or an app: eight tracks and extra engines", spalla: "Plan a jam, then follow the countdown", wasen: "Steer a small boat with the notes you play" },
     es: { note: "El FM-1 guarda un solo firmware a la vez. Haz una copia de lo que quieras conservar e instala otro. Siempre puedes volver.",
       fm1: "En el FM-1", computer: "Ordenador y navegador", here: "Estás aquí",
-      out: "Publicado", test: "En pruebas", soon: "Próximamente", beta: "Beta", web: "App web",
+      out: "Publicado", test: "En pruebas", soon: "Próximamente", beta: "Beta", web: "App web", game: "Juego web",
       tessera: "Un modular en una caja. Synth toca sus propios sonidos; MIDI maneja tu equipo", "soft-wax": "Acordes dub y un delay de cuatro líneas que se toca",
       reel: "Seis bucles de cinta que nunca coinciden dos veces igual", rinse: "Corta y superpone breaks de batería, con un bajo 808",
       insular: "Construye una pequeña ciudad y deja que las señales recorran sus calles", carpincho: "Guía a un carpincho por un estanque: donde nada están el acorde y la melodía",
-      cosmati: "Tessera como plugin o aplicación: ocho pistas y más motores", spalla: "Planea una jam y sigue la cuenta atrás" },
+      cosmati: "Tessera como plugin o aplicación: ocho pistas y más motores", spalla: "Planea una jam y sigue la cuenta atrás", wasen: "Guía una barquita con las notas que tocas" },
     it: { note: "L'FM-1 contiene un solo firmware alla volta. Fai una copia di ciò che vuoi tenere, poi installane un altro. Puoi sempre tornare indietro.",
       fm1: "Sull'FM-1", computer: "Computer e browser", here: "Sei qui",
-      out: "Pubblicato", test: "Versione di prova", soon: "In arrivo", beta: "Beta", web: "App web",
+      out: "Pubblicato", test: "Versione di prova", soon: "In arrivo", beta: "Beta", web: "App web", game: "Gioco web",
       tessera: "Un modulare in una scatola. Synth suona da solo; MIDI guida i tuoi strumenti", "soft-wax": "Accordi dub e un delay a quattro linee da suonare",
       reel: "Sei loop di nastro che non si allineano mai due volte allo stesso modo", rinse: "Taglia e sovrappone break di batteria, con un basso 808",
       insular: "Costruisci una piccola città e lascia che i segnali ne percorrano le strade", carpincho: "Guida un capibara in uno stagno: dove nuota sono l'accordo e la melodia",
-      cosmati: "Tessera come plugin o app: otto tracce e altri motori", spalla: "Prepara una jam, poi segui il conto alla rovescia" },
+      cosmati: "Tessera come plugin o app: otto tracce e altri motori", spalla: "Prepara una jam, poi segui il conto alla rovescia", wasen: "Guida una barchetta con le note che suoni" },
     de: { note: "Auf den FM-1 passt immer nur eine Firmware. Sichere, was du behalten willst, und installiere eine andere. Zurück geht es jederzeit.",
       fm1: "Auf dem FM-1", computer: "Computer und Browser", here: "Du bist hier",
-      out: "Erschienen", test: "Testversion", soon: "Demnächst", beta: "Beta", web: "Web-App",
+      out: "Erschienen", test: "Testversion", soon: "Demnächst", beta: "Beta", web: "Web-App", game: "Browserspiel",
       tessera: "Ein Modularsystem in einer Kiste. Synth spielt eigene Klänge, MIDI steuert deine Geräte", "soft-wax": "Dub-Akkorde und ein vierfaches Delay zum Spielen",
       reel: "Sechs Bandschleifen, die nie zweimal gleich zusammentreffen", rinse: "Zerschneidet und schichtet Drum-Breaks, mit 808-Bass",
       insular: "Baue eine kleine Stadt und lass Signale durch ihre Straßen laufen", carpincho: "Lenke ein Wasserschwein durch einen Teich: Wo es schwimmt, sind Akkord und Melodie",
-      cosmati: "Tessera als Plugin oder App: acht Spuren und weitere Engines", spalla: "Plane einen Jam und folge dann dem Countdown" },
+      cosmati: "Tessera als Plugin oder App: acht Spuren und weitere Engines", spalla: "Plane einen Jam und folge dann dem Countdown", wasen: "Lenke ein kleines Boot mit den Noten, die du spielst" },
     fr: { note: "Le FM-1 ne contient qu'un firmware à la fois. Sauvegardez ce que vous voulez garder, puis installez-en un autre. Vous pouvez toujours revenir.",
       fm1: "Sur le FM-1", computer: "Ordinateur et navigateur", here: "Vous êtes ici",
-      out: "Disponible", test: "Version de test", soon: "Bientôt", beta: "Bêta", web: "App web",
+      out: "Disponible", test: "Version de test", soon: "Bientôt", beta: "Bêta", web: "App web", game: "Jeu web",
       tessera: "Un modulaire dans une boîte. Synth joue ses propres sons ; MIDI pilote vos machines", "soft-wax": "Des accords dub et un delay à quatre lignes à jouer",
       reel: "Six boucles de bande qui ne s'alignent jamais deux fois de la même façon", rinse: "Découpe et superpose des breaks de batterie, avec une basse 808",
       insular: "Construisez une petite ville et laissez les signaux parcourir ses rues", carpincho: "Guidez un capybara dans un étang : là où il nage, l'accord et la mélodie",
-      cosmati: "Tessera en plugin ou en application : huit pistes et d'autres moteurs", spalla: "Préparez une jam, puis suivez le compte à rebours" },
+      cosmati: "Tessera en plugin ou en application : huit pistes et d'autres moteurs", spalla: "Préparez une jam, puis suivez le compte à rebours", wasen: "Guidez une petite barque avec les notes que vous jouez" },
     pt: { note: "O FM-1 guarda um firmware de cada vez. Faça uma cópia do que quiser manter e instale outro. Você sempre pode voltar.",
       fm1: "No FM-1", computer: "Computador e navegador", here: "Você está aqui",
-      out: "Lançado", test: "Versão de teste", soon: "Em breve", beta: "Beta", web: "App web",
+      out: "Lançado", test: "Versão de teste", soon: "Em breve", beta: "Beta", web: "App web", game: "Jogo web",
       tessera: "Um modular numa caixa. O Synth toca seus próprios sons; o MIDI comanda seu equipamento", "soft-wax": "Acordes dub e um delay de quatro linhas para tocar",
       reel: "Seis loops de fita que nunca se alinham duas vezes do mesmo jeito", rinse: "Corta e sobrepõe breaks de bateria, com um baixo 808",
       insular: "Construa uma pequena cidade e deixe os sinais andarem por suas ruas", carpincho: "Guie uma capivara por um lago: onde ela nada estão o acorde e a melodia",
-      cosmati: "A Tessera como plugin ou aplicativo: oito pistas e mais motores", spalla: "Planeje uma jam e siga a contagem regressiva" },
+      cosmati: "A Tessera como plugin ou aplicativo: oito pistas e mais motores", spalla: "Planeje uma jam e siga a contagem regressiva", wasen: "Guie um barquinho com as notas que você toca" },
     ko: { note: "FM-1에는 펌웨어가 한 번에 하나만 들어갑니다. 남겨 둘 것을 백업한 뒤 다른 펌웨어를 설치하세요. 언제든 되돌아올 수 있습니다.",
       fm1: "FM-1에서", computer: "컴퓨터와 브라우저", here: "현재 페이지",
-      out: "출시됨", test: "테스트 빌드", soon: "출시 예정", beta: "베타", web: "웹 앱",
+      out: "출시됨", test: "테스트 빌드", soon: "출시 예정", beta: "베타", web: "웹 앱", game: "웹 게임",
       tessera: "상자 속의 모듈러. Synth는 자체 소리를 내고, MIDI는 내 장비를 연주합니다", "soft-wax": "더브 코드와 직접 연주하는 네 줄 딜레이",
       reel: "결코 똑같이 겹치지 않는 여섯 개의 테이프 루프", rinse: "드럼 브레이크를 자르고 쌓으며, 808 베이스를 더합니다",
       insular: "작은 도시를 짓고 신호가 거리를 걷게 하세요", carpincho: "카피바라를 연못에서 이끌어 보세요. 헤엄치는 곳이 코드와 멜로디가 됩니다",
-      cosmati: "플러그인이나 앱으로 쓰는 Tessera: 여덟 트랙과 추가 엔진", spalla: "잼을 계획하고 카운트다운을 따라가세요" },
+      cosmati: "플러그인이나 앱으로 쓰는 Tessera: 여덟 트랙과 추가 엔진", spalla: "잼을 계획하고 카운트다운을 따라가세요", wasen: "연주하는 음으로 작은 배를 움직여 보세요" },
     ja: { note: "FM-1に入るファームウェアは一度に一つです。残したいものをバックアップしてから、別のものを入れてください。いつでも戻せます。",
       fm1: "FM-1で", computer: "コンピューターとブラウザー", here: "このページ",
-      out: "公開中", test: "テスト版", soon: "近日公開", beta: "ベータ版", web: "ウェブアプリ",
+      out: "公開中", test: "テスト版", soon: "近日公開", beta: "ベータ版", web: "ウェブアプリ", game: "ブラウザーゲーム",
       tessera: "箱の中のモジュラー。Synthは自分の音を鳴らし、MIDIは手持ちの機材を鳴らします", "soft-wax": "ダブコードと、演奏できる4ラインのディレイ",
       reel: "二度と同じ重なり方をしない6本のテープループ", rinse: "ドラムブレイクを刻んで重ね、808ベースを加えます",
       insular: "小さな街をつくり、信号に通りを歩かせましょう", carpincho: "池のカピバラを導きます。泳ぐ場所がコードとメロディーになります",
-      cosmati: "プラグインやアプリとして使うTessera：8トラックと追加エンジン", spalla: "ジャムを計画し、カウントダウンに沿って演奏" }
+      cosmati: "プラグインやアプリとして使うTessera：8トラックと追加エンジン", spalla: "ジャムを計画し、カウントダウンに沿って演奏", wasen: "弾いた音で小さな舟を動かします" }
   };
   var CSS = ":host{display:block;container-type:inline-size}*{box-sizing:border-box}" +
     ".px{font-family:'Tessera Mono',ui-monospace,monospace;font-size:16px;line-height:18px;font-weight:400;text-transform:uppercase;letter-spacing:0}" +
