@@ -14,6 +14,8 @@
 
 <p align="center"><b>A pocket rabbit hole.</b></p>
 
+Part of **[the Tessera family](https://rastapopolix.github.io/)**, free instruments for the M-VAVE FM-1. Not sure which one? [Pick by what you want to do](https://rastapopolix.github.io/#pick).
+
 **Tessera** is generative firmware for the M-Vave FM-1: an instrument for composing through systems. Instead of
 programming every note, you set up how the music behaves, and it plays.
 
