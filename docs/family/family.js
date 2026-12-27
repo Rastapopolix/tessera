@@ -30,56 +30,56 @@
       ["wasen", "Wasen", SITE + "wasen/", "wasen.svg", "#c096ff", "game", "#642882"]]]
   ];
   var WORDS = {
-    en: { note: "The FM-1 holds one firmware at a time. Back up anything you want to keep, then install another. You can always come back.",
+    en: { which: "Not sure which one?", pick: "Pick by what you want to do", note: "The FM-1 holds one firmware at a time. Back up anything you want to keep, then install another. You can always come back.",
       fm1: "On the FM-1", computer: "Computer and browser", here: "You are here",
       out: "Released", test: "Test build", soon: "Coming soon", beta: "Beta", web: "Web app", game: "Web game",
       tessera: "Modular in a box. Synth plays its own sounds; MIDI drives your gear", "soft-wax": "Dub chords and a four-line delay you play",
       reel: "Six tape loops that never line up the same way twice", rinse: "Chops and layers drum breaks, with an 808 bass", ferric: "A remote, a map and a memory for a W/ tape, through crow", achuma: "Cross two cacti and grow new phrases from them",
       insular: "Build a small city and let signals walk its streets", carpincho: "Steer a capybara round a pond: where it swims is the chord and the melody",
       cosmati: "Tessera as a plugin or an app: eight tracks and extra engines", spalla: "Plan a jam, then follow the countdown", wasen: "Steer a small boat with the notes you play" },
-    es: { note: "El FM-1 guarda un solo firmware a la vez. Haz una copia de lo que quieras conservar e instala otro. Siempre puedes volver.",
+    es: { which: "¿No sabes cuál?", pick: "Elige según lo que quieras hacer", note: "El FM-1 guarda un solo firmware a la vez. Haz una copia de lo que quieras conservar e instala otro. Siempre puedes volver.",
       fm1: "En el FM-1", computer: "Ordenador y navegador", here: "Estás aquí",
       out: "Publicado", test: "En pruebas", soon: "Próximamente", beta: "Beta", web: "App web", game: "Juego web",
       tessera: "Un modular en una caja. Synth toca sus propios sonidos; MIDI maneja tu equipo", "soft-wax": "Acordes dub y un delay de cuatro líneas que se toca",
       reel: "Seis bucles de cinta que nunca coinciden dos veces igual", rinse: "Corta y superpone breaks de batería, con un bajo 808", ferric: "Mando, mapa y memoria para una cinta de W/, a través de crow", achuma: "Cruza dos cactus y cultiva frases nuevas",
       insular: "Construye una pequeña ciudad y deja que las señales recorran sus calles", carpincho: "Guía a un carpincho por un estanque: donde nada están el acorde y la melodía",
       cosmati: "Tessera como plugin o aplicación: ocho pistas y más motores", spalla: "Planea una jam y sigue la cuenta atrás", wasen: "Guía una barquita con las notas que tocas" },
-    it: { note: "L'FM-1 contiene un solo firmware alla volta. Fai una copia di ciò che vuoi tenere, poi installane un altro. Puoi sempre tornare indietro.",
+    it: { which: "Non sai quale?", pick: "Scegli in base a cosa vuoi fare", note: "L'FM-1 contiene un solo firmware alla volta. Fai una copia di ciò che vuoi tenere, poi installane un altro. Puoi sempre tornare indietro.",
       fm1: "Sull'FM-1", computer: "Computer e browser", here: "Sei qui",
       out: "Pubblicato", test: "Versione di prova", soon: "In arrivo", beta: "Beta", web: "App web", game: "Gioco web",
       tessera: "Un modulare in una scatola. Synth suona da solo; MIDI guida i tuoi strumenti", "soft-wax": "Accordi dub e un delay a quattro linee da suonare",
       reel: "Sei loop di nastro che non si allineano mai due volte allo stesso modo", rinse: "Taglia e sovrappone break di batteria, con un basso 808", ferric: "Telecomando, mappa e memoria per un nastro di W/, tramite crow", achuma: "Incrocia due cactus e coltiva nuove frasi",
       insular: "Costruisci una piccola città e lascia che i segnali ne percorrano le strade", carpincho: "Guida un capibara in uno stagno: dove nuota sono l'accordo e la melodia",
       cosmati: "Tessera come plugin o app: otto tracce e altri motori", spalla: "Prepara una jam, poi segui il conto alla rovescia", wasen: "Guida una barchetta con le note che suoni" },
-    de: { note: "Auf den FM-1 passt immer nur eine Firmware. Sichere, was du behalten willst, und installiere eine andere. Zurück geht es jederzeit.",
+    de: { which: "Nicht sicher, welche?", pick: "Wähle nach dem, was du machen willst", note: "Auf den FM-1 passt immer nur eine Firmware. Sichere, was du behalten willst, und installiere eine andere. Zurück geht es jederzeit.",
       fm1: "Auf dem FM-1", computer: "Computer und Browser", here: "Du bist hier",
       out: "Erschienen", test: "Testversion", soon: "Demnächst", beta: "Beta", web: "Web-App", game: "Webspiel",
       tessera: "Ein Modularsystem in einer Kiste. Synth spielt eigene Klänge, MIDI steuert deine Geräte", "soft-wax": "Dub-Akkorde und ein vierfaches Delay zum Spielen",
       reel: "Sechs Bandschleifen, die nie zweimal gleich zusammentreffen", rinse: "Zerschneidet und schichtet Drum-Breaks, mit 808-Bass", ferric: "Fernbedienung, Karte und Gedächtnis für ein W/-Band, über crow", achuma: "Kreuze zwei Kakteen und züchte daraus neue Phrasen",
       insular: "Baue eine kleine Stadt und lass Signale durch ihre Straßen laufen", carpincho: "Lenke ein Wasserschwein durch einen Teich: Wo es schwimmt, sind Akkord und Melodie",
       cosmati: "Tessera als Plugin oder App: acht Spuren und weitere Engines", spalla: "Plane einen Jam und folge dann dem Countdown", wasen: "Lenke ein kleines Boot mit den Noten, die du spielst" },
-    fr: { note: "Le FM-1 ne contient qu'un firmware à la fois. Sauvegardez ce que vous voulez garder, puis installez-en un autre. Vous pouvez toujours revenir.",
+    fr: { which: "Vous hésitez ?", pick: "Choisissez selon ce que vous voulez faire", note: "Le FM-1 ne contient qu'un firmware à la fois. Sauvegardez ce que vous voulez garder, puis installez-en un autre. Vous pouvez toujours revenir.",
       fm1: "Sur le FM-1", computer: "Ordinateur et navigateur", here: "Vous êtes ici",
       out: "Disponible", test: "Version de test", soon: "Bientôt", beta: "Bêta", web: "App web", game: "Jeu web",
       tessera: "Un modulaire dans une boîte. Synth joue ses propres sons ; MIDI pilote vos machines", "soft-wax": "Des accords dub et un delay à quatre lignes à jouer",
       reel: "Six boucles de bande qui ne s'alignent jamais deux fois de la même façon", rinse: "Découpe et superpose des breaks de batterie, avec une basse 808", ferric: "Télécommande, carte et mémoire pour une bande de W/, via crow", achuma: "Croisez deux cactus et cultivez de nouvelles phrases",
       insular: "Construisez une petite ville et laissez les signaux parcourir ses rues", carpincho: "Guidez un capybara dans un étang : là où il nage, l'accord et la mélodie",
       cosmati: "Tessera en plugin ou en application : huit pistes et d'autres moteurs", spalla: "Préparez une jam, puis suivez le compte à rebours", wasen: "Guidez une petite barque avec les notes que vous jouez" },
-    pt: { note: "O FM-1 guarda um firmware de cada vez. Faça uma cópia do que quiser manter e instale outro. Você sempre pode voltar.",
+    pt: { which: "Não sabe qual?", pick: "Escolha pelo que você quer fazer", note: "O FM-1 guarda um firmware de cada vez. Faça uma cópia do que quiser manter e instale outro. Você sempre pode voltar.",
       fm1: "No FM-1", computer: "Computador e navegador", here: "Você está aqui",
       out: "Lançado", test: "Versão de teste", soon: "Em breve", beta: "Beta", web: "App web", game: "Jogo web",
       tessera: "Um modular numa caixa. O Synth toca seus próprios sons; o MIDI comanda seu equipamento", "soft-wax": "Acordes dub e um delay de quatro linhas para tocar",
       reel: "Seis loops de fita que nunca se alinham duas vezes do mesmo jeito", rinse: "Corta e sobrepõe breaks de bateria, com um baixo 808", ferric: "Controle, mapa e memória para uma fita do W/, via crow", achuma: "Cruze dois cactos e cultive novas frases",
       insular: "Construa uma pequena cidade e deixe os sinais andarem por suas ruas", carpincho: "Guie uma capivara por um lago: onde ela nada estão o acorde e a melodia",
       cosmati: "A Tessera como plugin ou aplicativo: oito pistas e mais motores", spalla: "Planeje uma jam e siga a contagem regressiva", wasen: "Guie um barquinho com as notas que você toca" },
-    ko: { note: "FM-1에는 펌웨어가 한 번에 하나만 들어갑니다. 남겨 둘 것을 백업한 뒤 다른 펌웨어를 설치하세요. 언제든 되돌아올 수 있습니다.",
+    ko: { which: "무엇을 고를지 모르겠나요?", pick: "하고 싶은 것으로 골라 보세요", note: "FM-1에는 펌웨어가 한 번에 하나만 들어갑니다. 남겨 둘 것을 백업한 뒤 다른 펌웨어를 설치하세요. 언제든 되돌아올 수 있습니다.",
       fm1: "FM-1에서", computer: "컴퓨터와 브라우저", here: "현재 페이지",
       out: "출시됨", test: "테스트 빌드", soon: "출시 예정", beta: "베타", web: "웹 앱", game: "웹 게임",
       tessera: "상자 속의 모듈러. Synth는 자체 소리를 내고, MIDI는 내 장비를 연주합니다", "soft-wax": "더브 코드와 직접 연주하는 네 줄 딜레이",
       reel: "결코 똑같이 겹치지 않는 여섯 개의 테이프 루프", rinse: "드럼 브레이크를 자르고 쌓으며, 808 베이스를 더합니다", ferric: "crow를 통해 W/ 테이프를 조작하고, 지도로 보고, 자리를 기억합니다", achuma: "선인장 두 그루를 교배해 새로운 프레이즈를 길러 보세요",
       insular: "작은 도시를 짓고 신호가 거리를 걷게 하세요", carpincho: "카피바라를 연못에서 이끌어 보세요. 헤엄치는 곳이 코드와 멜로디가 됩니다",
       cosmati: "플러그인이나 앱으로 쓰는 Tessera: 여덟 트랙과 추가 엔진", spalla: "잼을 계획하고 카운트다운을 따라가세요", wasen: "연주하는 음으로 작은 배를 움직여 보세요" },
-    ja: { note: "FM-1に入るファームウェアは一度に一つです。残したいものをバックアップしてから、別のものを入れてください。いつでも戻せます。",
+    ja: { which: "どれにするか迷ったら", pick: "やりたいことから選べます", note: "FM-1に入るファームウェアは一度に一つです。残したいものをバックアップしてから、別のものを入れてください。いつでも戻せます。",
       fm1: "FM-1で", computer: "コンピューターとブラウザー", here: "このページ",
       out: "公開中", test: "テスト版", soon: "近日公開", beta: "ベータ版", web: "ウェブアプリ", game: "ウェブゲーム",
       tessera: "箱の中のモジュラー。Synthは自分の音を鳴らし、MIDIは手持ちの機材を鳴らします", "soft-wax": "ダブコードと、演奏できる4ラインのディレイ",
@@ -92,7 +92,7 @@
     "p,.d{font-family:ui-monospace,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace;text-transform:none;letter-spacing:0}p{margin:0;max-width:62ch;font-size:14px;line-height:22px}h3{margin:28px 0 14px}ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,140px));gap:24px 16px}" +
     ".t{display:flex;flex-direction:column;gap:12px;color:inherit;text-decoration:none}" +
     "img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;padding:12%;background:#000;border:2px solid var(--c);image-rendering:pixelated}:host(:not(.dark)) .t{--c:var(--d)!important}:host(:not(.dark)) img{background:#ece8dc}:host(.dark) .lt,:host(:not(.dark)) .dk{display:none}" +
-    "b{display:block;margin-bottom:4px}b{color:var(--c)}" +
+    "b{display:block;margin-bottom:4px}b{color:var(--c)}.w{margin-top:10px}.w a{color:inherit;text-underline-offset:3px}.w a:hover{text-decoration-thickness:2px}.w a:focus-visible{outline:2px solid currentColor;outline-offset:3px}" +
     ".d{display:block;font-size:12px;line-height:17px;overflow-wrap:break-word}i{display:inline-block;font-style:normal;margin-top:8px;opacity:.72}" +
     ".here img{outline:2px solid var(--c);outline-offset:3px}.here i{opacity:1;background:var(--c);color:#000;padding:2px 2px 0;letter-spacing:-1px}:host(:not(.dark)) .here i{color:#ece8dc}" +
     "a:hover img,a:focus-visible img{outline:2px solid currentColor;outline-offset:3px}a:hover b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}a:focus-visible{outline:none}" +
@@ -103,7 +103,7 @@
   function lang() { var l = (document.documentElement.lang || "en").slice(0, 2); return WORDS[l] ? l : "en"; }
   function img(c, f) { return '<img class="' + c + '" src="' + base + f + '" alt="" width="140" height="140" loading="lazy">'; }
   function html(here, w) {
-    return "<style>" + CSS + "</style><p>" + esc(w.note) + "</p>" + FAMILY.map(function (g) {
+    return "<style>" + CSS + "</style><p>" + esc(w.note) + '</p><p class="w">' + esc(w.which) + ' <a href="' + SITE + '#pick">' + esc(w.pick) + "</a></p>" + FAMILY.map(function (g) {
       return '<h3 class="px">' + esc(w[g[0]]) + "</h3><ul>" + g[1].map(function (f) {
         var me = f[0] === here, link = f[2] && !me, tag = link ? 'a href="' + f[2] + '"' : "div" + (me ? ' aria-current="page"' : "");
         return "<li><" + tag + ' class="t' + (me ? " here" : "") + '" style="--c:' + f[4] + ";--d:" + f[6] + '">' + img("dk", f[3]) + img("lt", f[3].replace(".", "-day.")) + '<span><b class="px">' +
