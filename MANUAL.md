@@ -17,8 +17,8 @@
 > wait for 5 V from the host before they show up, even on batteries.
 >
 > **Hubs known to work:** Bonelk Vision USB-C to 6in1 Multiport Hub; Connectland AD-USB-C 9EN1-ALU (USB-C 9-in-1,
-> 60 W PD). Found another one that works? Tell us on [GitHub](https://github.com/Rastapopolix/tessera/issues) and it
-> goes on the list.
+> 60 W PD); Belkin USB-C Multimedia Hub (F4U092). Found another one that works? Tell us on
+> [GitHub](https://github.com/Rastapopolix/tessera/issues) and it goes on the list.
 
 Tessera is a generative firmware for the M-Vave FM-1. It grew out of Melodee (Tess), a fork of
 [Melodee](https://github.com/keremimo/melodee) by keremimo (itself built on *Felucca* by Leo Kuroshita / Hügelton
