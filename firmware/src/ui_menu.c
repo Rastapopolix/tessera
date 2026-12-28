@@ -244,10 +244,32 @@ static void draw_about_qr(int32_t x, int32_t y)
                 cv_rect(x + 8 + (int32_t)col * 2, y + 8 + (int32_t)row * 2, 2, 2, UI_QR_DARK);
 }
 
+#define MENU_DOC_H 216                                /* the document: screen rows 24..240 */
+/* The maker's mark under the QR code: the herdboy riding his ox home, over a floor of tiles. The sky's dots and the floor
+ * are drawn; about_mark.h has what differs from them */
+#include "about_mark.h"
+static uint32_t about_ground(uint32_t x, uint32_t y)
+{
+    uint32_t q = (y + 2u) % 5u, t = x % 5u;           /* (a row of tiles starts at 108) */
+    return y < 108u ? x % 7u == 3u && y % 7u == 3u : q < 4u && t < 4u && (!q || q == 3u || !t || t == 3u);
+}
+static void draw_about_mark(int32_t top)             /* top: where its first row goes, in Mono's 120 rows */
+{
+    const uint8_t *p = ABOUT_MARK;
+    for (int32_t y = ABOUT_MARK_Y0; y < ABOUT_MARK_Y1; y++) {
+        uint32_t m = p[0] | (uint32_t)p[1] << 8, x, b = 0;
+        int on = top + y >= 0 && top + y < MENU_DOC_H / 2;
+        p += 2;
+        for (x = 0; x < 120u; x++) {
+            if (!(x & 7u)) b = m >> (x >> 3) & 1u ? *p++ : 0u;
+            if (on && ((b >> (7u - (x & 7u)) & 1u) ^ about_ground(x, (uint32_t)y))) mo_px((int32_t)x, top + y, MO_INK);
+        }
+    }
+}
+
 /* All notices are in flash. Wrap at the font's actual width, without dropping URL
  * characters; the same layout computes the scroll limit and draws clipped bands.
  * Mixed case here (long text); S throughout, the title in L. */
-#define MENU_DOC_H 216                                /* the document: screen rows 24..240 */
 enum { MC_TEXT, MC_TITLE, MC_URL };
 typedef struct { const char *text; uint8_t kind; } menu_credit_t;
 static const menu_credit_t MENU_CREDITS[] = {
@@ -389,6 +411,8 @@ static int32_t menu_document(int32_t y, int draw)
         draw_about_qr(158, y + 38);
     }
     y += 124 + ABOUT_MIDI_H;
+    if (draw) draw_about_mark(y / 2);
+    y += 248;
     y = menu_text(TESSERA_MIDI_ONLY ? "TESSERA MIDI by Theo Dainis (Rastapopolix)" : CORE_TRACKS == 4 ?
                   "TESSERA SYNTH by Theo Dainis (Rastapopolix)" : "TESSERA by Theo Dainis (Rastapopolix)", y,
                   T_TEXT, draw);
