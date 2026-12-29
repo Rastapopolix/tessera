@@ -117,7 +117,9 @@
       var c = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
       if (c && (c.length < 4 || +c[3] > 0.5)) return 0.3 * c[0] + 0.6 * c[1] + 0.1 * c[2] < 110;
     }
-    return false;
+    /* no ground at all: a plain white page, or one whose stylesheet hasn't come yet (looked at again when it has): till then night, as most are, unless its class says day */
+    var r = document.documentElement;
+    return document.readyState !== "complete" && !/\b(day|light)\b/.test(r.className + " " + (r.getAttribute("data-theme") || ""));
   }
   function start() {
     [].forEach.call(document.querySelectorAll("[data-family]"), function (box) {
@@ -128,6 +130,9 @@
         box.classList.toggle("dark", dark(box));
       }
       draw();
+      document.addEventListener("load", draw, true);        /* a stylesheet came, or an image */
+      window.addEventListener("load", function () { setTimeout(draw, 0); });
+      if (window.matchMedia) { var q = matchMedia("(prefers-color-scheme: dark)"); if (q.addEventListener) q.addEventListener("change", draw); }
       new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["lang", "class", "data-theme", "style"] });
     });
   }
