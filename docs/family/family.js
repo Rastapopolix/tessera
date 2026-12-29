@@ -121,6 +121,31 @@
     var r = document.documentElement;
     return document.readyState !== "complete" && !/\b(day|light)\b/.test(r.className + " " + (r.getAttribute("data-theme") || ""));
   }
+  /* One choice of day or night for all of them (Theo, 2026-12-29). Each site keeps its own, in this one browser's storage, as they share an address. A press on
+   * any goes to them all from here; one made on a page without this file is found on the next that has it. Nothing chosen: each site's own way */
+  var ALL = "family-mode", DAYS = ["day", "night"], LIGHTS = ["light", "dark"], KEYS = {
+    tessera: ["tessera-theme", LIGHTS], cosmati: ["tessera-theme", LIGHTS], "soft-wax": ["softwax-theme", DAYS], wasen: ["wasen-theme", LIGHTS] };
+  FAMILY.forEach(function (g) { g[1].forEach(function (f) { KEYS[f[0]] = KEYS[f[0]] || [f[0] + "-theme", DAYS]; }); });
+  KEYS.strofa = ["strofa-theme", DAYS];                    /* (not in the list yet) */
+  function chosen(id) { var k = KEYS[id], v = k && localStorage.getItem(k[0]); return v === (k && k[1][0]) ? "day" : v === (k && k[1][1]) ? "night" : null; }
+  function agree(here) {                                   /* the newest choice, now everybody's; null: none made */
+    try {
+      var was = localStorage.getItem(ALL), own = chosen(here), ids = Object.keys(KEYS), now = null;
+      if (own && own !== was) now = own;
+      else {
+        var other = ids.map(chosen).filter(function (v) { return v && v !== was; });
+        now = !other.length ? was : was || other.every(function (v) { return v === other[0]; }) ? other[0] : null;
+      }
+      if (now !== "day" && now !== "night") return null;
+      ids.forEach(function (i) { localStorage.setItem(KEYS[i][0], KEYS[i][1][now === "day" ? 0 : 1]); });
+      localStorage.setItem(ALL, now);
+      return now;
+    } catch (e) { return null; }
+  }
+  function follow(box) {                                   /* this page, if it shows the other one: by its own button, which knows what else to change */
+    var now = agree(box.getAttribute("data-family")), b = document.getElementById("theme") || document.getElementById("light");
+    if (now && b && (now === "night") !== dark(box)) b.click();
+  }
   function start() {
     [].forEach.call(document.querySelectorAll("[data-family]"), function (box) {
       if (!box.attachShadow || box.shadowRoot) return;
@@ -129,11 +154,14 @@
         if (l !== lang()) { l = lang(); root.innerHTML = html(box.getAttribute("data-family"), WORDS[l]); }
         box.classList.toggle("dark", dark(box));
       }
+      function look() { draw(); follow(box); }
       draw();
       document.addEventListener("load", draw, true);        /* a stylesheet came, or an image */
-      window.addEventListener("load", function () { setTimeout(draw, 0); });
+      if (document.readyState === "complete") setTimeout(look, 0); else window.addEventListener("load", function () { setTimeout(look, 0); });
+      window.addEventListener("pageshow", function (e) { if (e.persisted) look(); });      /* come back to with the Back button, as it was left */
+      window.addEventListener("storage", function (e) { if (e.key === ALL) look(); });      /* chosen in another tab */
       if (window.matchMedia) { var q = matchMedia("(prefers-color-scheme: dark)"); if (q.addEventListener) q.addEventListener("change", draw); }
-      new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["lang", "class", "data-theme", "style"] });
+      new MutationObserver(function () { draw(); if (document.readyState === "complete") agree(box.getAttribute("data-family")); }).observe(document.documentElement, { attributes: true, attributeFilter: ["lang", "class", "data-theme", "style"] });
     });
   }
   if (typeof module === "object" && module.exports) { module.exports = { FAMILY: FAMILY, WORDS: WORDS }; return; }   /* (web/test_web.mjs) */
