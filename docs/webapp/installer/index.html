@@ -281,6 +281,7 @@ try { var t = localStorage.getItem("tessera-theme"); if (t) document.documentEle
     <p class="small"><a id="synth-editor" href="../synth-editor/" data-t="synthEditor"></a></p>
   </section>
   <p><button id="go" disabled data-t="install"></button></p>
+  <p class="small"><span data-t="download"></span> <a id="download" href="#"></a></p>
   <div class="run">
     <p id="status"></p>
   </div>
@@ -1213,7 +1214,7 @@ const TEXT = {
     counted: "インストールが終わると、このページは GoatCounter でその回数を数えます。送るのはバージョンとビルドだけで、Cookie や個人情報は使いません。このブラウザを数えないようにするには、一度このページを #nocount 付きで開いてください。",
     beta: "Tessera は Melodee から生まれた実験的なファームウェアです。不具合は github.com/Rastapopolix/tessera へ知らせてください。このカスタムファームウェアを使ったことで FM-1 が壊れたり不具合が起きたりしても、作者は一切の責任を負いません。自己責任でお使いください。",
     back: "Tessera の前に入っていた公式ファームウェア（V15 または V16）の未変更の FM-1.fwsc を選んでください。M-VAVE のダウンロードページは現在 V16 です。V15 は M-VAVE の fm1_open リポジトリ（sdk/firmware/FM-1_015.fwsc）にあります。ファイルはこのブラウザ内で検証し、サーバーへ送りません。",
-    localTitle: "テストビルド（パソコンのファイル）", localFile: "テスト用ファームウェア（.fwsc）", localGo: "テストビルドをインストール",
+    localTitle: "テストビルド（パソコンのファイル）", localFile: "テスト用ファームウェア（.fwsc）", download: "このファイルをダウンロード：", localGo: "テストビルドをインストール",
     localWhy: "テスト用の Tessera ビルドです。パソコンに保存した .fwsc（build/ や テストページのもの）を選んでください。tools/fm1pkg_make.py で作ったパッケージだけを受け付けます。ファイルはこのブラウザ内で確認し、サーバーへ送りません。テストビルドは未リリースで、正しく動かないことがあります。Tessera Synth を選んでインストールするとリリース版に戻せます。",
     localValid: "テストビルドを確認しました: ", localError: "このファイルは使えません: ",
     localConfirm: "このテストビルドをインストールしますか？ リリース版ではなく、正しく動かないことがあります。\n",
@@ -1287,7 +1288,7 @@ const TEXT = {
     counted: "When an install finishes, the page counts it at GoatCounter: the version and the build only, no cookies or personal data. To leave this browser out, open this page once with #nocount at the end of its address.",
     beta: "Tessera is an experimental firmware grown out of Melodee; please report problems at github.com/Rastapopolix/tessera. The author accepts no responsibility if your FM-1 is damaged or misbehaves because of this custom firmware. Use it at your own risk.",
     back: "Select the unmodified official FM-1.fwsc of the version the FM-1 had before Tessera, V15 or V16. M-VAVE's download page now has V16; V15 is in M-VAVE's fm1_open repository (sdk/firmware/FM-1_015.fwsc). The browser validates it locally; it is not sent to a server.",
-    localTitle: "Test build from this computer", localFile: "Test firmware (.fwsc)", localGo: "Install test build",
+    localTitle: "Test build from this computer", localFile: "Test firmware (.fwsc)", download: "Download this file:", localGo: "Install test build",
     localWhy: "For testing: pick a Tessera .fwsc saved on this computer, such as one from build/ or a test page. Only packages made by tools/fm1pkg_make.py are accepted. The browser checks the file locally; it is not sent to a server. Test builds are unreleased and may not work; choose Tessera Synth and install again to go back to the release.",
     localValid: "Test build checked: ", localError: "Cannot use this file: ",
     localConfirm: "Install this test build? It is not a release and may not work.\n",
@@ -1376,7 +1377,7 @@ const TEXT = {
     back: "Selecciona el FM-1.fwsc oficial sin modificar de la versión que tenía el FM-1 antes de Tessera, V15 o V16. La página de descargas de M-VAVE ofrece ahora la V16; la V15 está en el repositorio fm1_open de M-VAVE (sdk/firmware/FM-1_015.fwsc). El navegador lo comprueba localmente; no se envía a ningún servidor.",
     localTitle: "Versión de prueba desde este ordenador",
     localFile: "Firmware de prueba (.fwsc)",
-    localGo: "Instalar versión de prueba",
+    download: "Descargar este archivo:", localGo: "Instalar versión de prueba",
     localWhy: "Para pruebas: elige un .fwsc de Tessera guardado en este ordenador, como uno de build/ o de una página de pruebas. Solo se aceptan paquetes creados con tools/fm1pkg_make.py. El navegador comprueba el archivo localmente; no se envía a ningún servidor. Las versiones de prueba no están publicadas y puede que no funcionen; elige Tessera Synth e instala de nuevo para volver a la versión publicada.",
     localValid: "Versión de prueba comprobada: ",
     localError: "No se puede usar este archivo: ",
@@ -1484,7 +1485,7 @@ const TEXT = {
     back: "Seleziona l'FM-1.fwsc ufficiale non modificato della versione che l'FM-1 aveva prima di Tessera, V15 o V16. La pagina dei download di M-VAVE ora offre la V16; la V15 è nel repository fm1_open di M-VAVE (sdk/firmware/FM-1_015.fwsc). Il browser lo verifica in locale; non viene inviato a nessun server.",
     localTitle: "Build di prova da questo computer",
     localFile: "Firmware di prova (.fwsc)",
-    localGo: "Installa la build di prova",
+    download: "Scarica questo file:", localGo: "Installa la build di prova",
     localWhy: "Per i test: scegli un .fwsc di Tessera salvato su questo computer, per esempio da build/ o da una pagina di test. Sono accettati solo i pacchetti creati con tools/fm1pkg_make.py. Il browser controlla il file in locale; non viene inviato a nessun server. Le build di prova non sono pubblicate e potrebbero non funzionare; scegli Tessera Synth e installa di nuovo per tornare alla versione pubblicata.",
     localValid: "Build di prova verificata: ",
     localError: "Impossibile usare questo file: ",
@@ -1592,7 +1593,7 @@ const TEXT = {
     back: "Wähle die unveränderte offizielle FM-1.fwsc der Version, die der FM-1 vor Tessera hatte, V15 oder V16. Die Download-Seite von M-VAVE bietet jetzt V16; V15 liegt im fm1_open-Repository von M-VAVE (sdk/firmware/FM-1_015.fwsc). Der Browser prüft die Datei lokal; sie wird an keinen Server gesendet.",
     localTitle: "Testversion von diesem Computer",
     localFile: "Test-Firmware (.fwsc)",
-    localGo: "Testversion installieren",
+    download: "Diese Datei herunterladen:", localGo: "Testversion installieren",
     localWhy: "Zum Testen: Wähle eine auf diesem Computer gespeicherte Tessera-.fwsc, etwa aus build/ oder von einer Testseite. Nur mit tools/fm1pkg_make.py erstellte Pakete werden angenommen. Der Browser prüft die Datei lokal; sie wird an keinen Server gesendet. Testversionen sind unveröffentlicht und funktionieren eventuell nicht; wähle Tessera Synth und installiere erneut, um zur veröffentlichten Version zurückzukehren.",
     localValid: "Testversion geprüft: ",
     localError: "Diese Datei ist nicht verwendbar: ",
@@ -1700,7 +1701,7 @@ const TEXT = {
     back: "Sélectionnez le FM-1.fwsc officiel non modifié de la version qu'avait le FM-1 avant Tessera, V15 ou V16. La page de téléchargement de M-VAVE propose désormais la V16 ; la V15 se trouve dans le dépôt fm1_open de M-VAVE (sdk/firmware/FM-1_015.fwsc). Le navigateur le vérifie localement ; il n'est envoyé à aucun serveur.",
     localTitle: "Version de test depuis cet ordinateur",
     localFile: "Firmware de test (.fwsc)",
-    localGo: "Installer la version de test",
+    download: "Télécharger ce fichier :", localGo: "Installer la version de test",
     localWhy: "Pour les tests : choisissez un .fwsc de Tessera enregistré sur cet ordinateur, par exemple depuis build/ ou une page de test. Seuls les paquets créés par tools/fm1pkg_make.py sont acceptés. Le navigateur vérifie le fichier localement ; il n'est envoyé à aucun serveur. Les versions de test ne sont pas publiées et peuvent ne pas fonctionner ; choisissez Tessera Synth et réinstallez pour revenir à la version publiée.",
     localValid: "Version de test vérifiée : ",
     localError: "Impossible d'utiliser ce fichier : ",
@@ -1808,7 +1809,7 @@ const TEXT = {
     back: "Selecione o FM-1.fwsc oficial sem modificações da versão que o FM-1 tinha antes do Tessera, V15 ou V16. A página de downloads da M-VAVE agora oferece a V16; a V15 está no repositório fm1_open da M-VAVE (sdk/firmware/FM-1_015.fwsc). O navegador verifica o arquivo localmente; ele não é enviado a nenhum servidor.",
     localTitle: "Versão de teste deste computador",
     localFile: "Firmware de teste (.fwsc)",
-    localGo: "Instalar versão de teste",
+    download: "Baixar este arquivo:", localGo: "Instalar versão de teste",
     localWhy: "Para testes: escolha um .fwsc do Tessera salvo neste computador, como um de build/ ou de uma página de teste. Só são aceitos pacotes criados por tools/fm1pkg_make.py. O navegador verifica o arquivo localmente; ele não é enviado a nenhum servidor. Versões de teste não são lançadas e podem não funcionar; escolha Tessera Synth e instale de novo para voltar à versão lançada.",
     localValid: "Versão de teste verificada: ",
     localError: "Não é possível usar este arquivo: ",
@@ -1916,7 +1917,7 @@ const TEXT = {
     back: "Tessera 이전에 FM-1에 있던 버전(V15 또는 V16)의 수정되지 않은 공식 FM-1.fwsc를 선택하세요. M-VAVE 다운로드 페이지에는 현재 V16이 있고, V15는 M-VAVE의 fm1_open 저장소(sdk/firmware/FM-1_015.fwsc)에 있습니다. 브라우저가 파일을 로컬에서 확인하며 서버로 보내지 않습니다.",
     localTitle: "이 컴퓨터의 테스트 빌드",
     localFile: "테스트 펌웨어 (.fwsc)",
-    localGo: "테스트 빌드 설치",
+    download: "이 파일 다운로드:", localGo: "테스트 빌드 설치",
     localWhy: "테스트용입니다. build/나 테스트 페이지에서 받은 것처럼 이 컴퓨터에 저장된 Tessera .fwsc를 고르세요. tools/fm1pkg_make.py로 만든 패키지만 받습니다. 브라우저가 파일을 로컬에서 확인하며 서버로 보내지 않습니다. 테스트 빌드는 출시되지 않은 것이라 작동하지 않을 수 있습니다. 정식 버전으로 돌아가려면 Tessera Synth를 고르고 다시 설치하세요.",
     localValid: "테스트 빌드 확인됨: ",
     localError: "이 파일은 사용할 수 없습니다: ",
@@ -2018,6 +2019,12 @@ const selection = () => {     /* the release, or a channel ("nightly-dual": meta
 /* the editor link under the install: the chosen build's own editor (Tessera MIDI's at editor-midi/, the beta's, the
    synth-only one), else the release's */
 const nextEditor = () => { const c = selection().channel; $("next-editor").href = c && c !== meta && c.editor || "../editor/"; };
+/* the chosen build's package as a file, saved under a name with its version (Tessera MIDI's is tessera-midi.fwsc here) */
+const showDownload = () => {
+  const {channel, key} = selection(), a = $("download"), url = channel && channel.pkg[key]; if (!url) return;
+  const file = url.split("/").pop(), v = channel.version;
+  a.href = url; a.download = a.textContent = file.includes(v) ? file : file.replace(/(-1core)?\.fwsc$/, `-${v}$1.fwsc`);
+};
 const ready = () => { lastKey = "ready"; $("status").textContent = `Tessera ${selection().channel.version} (${t(build() + "Tag")})`; };
 const log = (t) => { $("log").textContent += t + "\n"; };
 let image = null;
@@ -2115,6 +2122,7 @@ $("run").addEventListener("cancel", (e) => { if (writing) e.preventDefault(); })
 // the chosen build's package: Install stays off until it is loaded and checked
 async function choose() {
   if (writing) return;
+  showDownload();                               // (first: a browser without Web MIDI can still save the file)
   if (!navigator.requestMIDIAccess) { sayK("nomidi"); return; }
   const {kind, channel, key} = selection(), epoch = ++buildEpoch;
   image = null; $("go").disabled = true; nextEditor();
