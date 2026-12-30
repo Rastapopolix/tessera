@@ -2165,6 +2165,7 @@ async function installerBuilds() {
   await new Promise(resolve => setImmediate(resolve));
   ok(fetched.join() === "melodee-1.0.2.fwsc" && element("status").textContent === "Tessera 1.0.2 (Tessera Synth, dual core)"
     && !element("go").disabled, "installer: the standard (dual-core) build is the default");
+  ok(element("download").href === "melodee-1.0.2.fwsc" && element("download").download === "melodee-1.0.2.fwsc", "installer: the chosen build's file to download");
   element("build-dual").checked = false; element("build-single").checked = true;
   await element("build-single").listeners.change();
   const status = element("status").textContent;
@@ -2229,6 +2230,9 @@ async function installerBuilds() {
     && await nextFor("synth-dual") === "../synth-editor/" && await nextFor("nightly-dual") === "../editor/"
     && await nextFor("beta-dual") === "../editor/" && await nextFor("dual") === "../editor/",
     "installer: the editor link is the chosen build's (Tessera MIDI: editor-midi/), else the release's");
+  const fileFor = async (kind) => { await nextFor(kind); return `${element("download").href} ${element("download").download}`; };
+  ok(await fileFor("midi-single") === "tessera-midi-1core.fwsc tessera-midi-1.0.2-tm3-1core.fwsc" && await fileFor("beta-dual") === "tessera-1.1-beta1.fwsc tessera-1.1-beta1.fwsc"
+    && await fileFor("dual") === "melodee-1.0.2.fwsc melodee-1.0.2.fwsc", "installer: the download is the chosen build's, its version in its name");
 }
 async function localBuild() {
   const script = readFileSync(join(HERE, "index_pkg.html"), "utf8").match(/<script type="module">([\s\S]*?)<\/script>/)[1]
