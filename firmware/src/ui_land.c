@@ -194,21 +194,21 @@ static int32_t land_sky0(int32_t x, uint32_t sec)
 }
 /* the things on the shores (bit w - 1 the left column; LE_BRIDGE: its left half, 11 wide, mirrored), from
  * docs/design/landscape-places/models.py in the notes: the torii (the top beam's ends turned up, the tie beam, the
- * pillars); the seated Buddha (Kamakura's) with a halo, S2; the pagoda of three tiers, P1; the stone lantern, L1 (its
- * window the gap in row 3); the pine, T1; the cherry (blossom rows 0..5, the trunk); the drum bridge, its arch a half
+ * pillars); the seated Buddha with a halo (Theo's, 2026-12-31: Unari's logo, drawn again for 13 cells); the pagoda of
+ * three tiers, P1; the stone lantern, L1 (its window the gap in row 3); the pine, T1; the cherry (blossom rows 0..5, the trunk); the drum bridge, its arch a half
  * circle on the water so its reflection closes it */
 enum { LE_NONE, LE_TORII, LE_BUDDHA, LE_PAGODA, LE_LANTERN, LE_PINE, LE_CHERRY, LE_BRIDGE };   /* (0 nothing: a cleared land) */
 static const uint16_t LAND_PICS[] = {
     0x401, 0x7FF, 0x3FE, 0x124, 0x7FF, 0x104, 0x104, 0x104, 0x104, 0x38E,                    /* torii */
-    0x1FC, 0x272, 0x4F9, 0x4F9, 0x471, 0x5FD, 0x376, 0x7FF, 0x7FF, 0x3FE,                    /* Buddha */
+    0x1F0, 0x60C, 0x842, 0x8E2, 0x11F1, 0x11F1, 0x11F1, 0x10E1, 0xBFA, 0x3F8, 0x7FC, 0x7FC, 0xFFE, 0x1FFF, 0xFFE,   /* Buddha */
     0x20, 0x20, 0x70, 0x104, 0xF8, 0x50, 0x202, 0x1FC, 0x88, 0x401, 0x3FE, 0x104, 0x104, 0x3FE,   /* pagoda */
     0x20, 0xF8, 0x3FE, 0x18C, 0x1FC, 0x70, 0x70, 0x70, 0x1FC, 0x3FE,                         /* lantern */
     0x78, 0x1FE, 0x20, 0x3E0, 0x7F7, 0x5F, 0x60, 0x20, 0x20, 0x70,                           /* pine */
     0x2A0, 0x5D4, 0xBEA, 0x15F4, 0xAEA, 0x4A8, 0xC0, 0x40, 0x40, 0xE0,                       /* cherry */
     0x5, 0x17, 0x58, 0x60, 0x187, 0x118, 0x220, 0x440, 0x40, 0x80, 0x80, 0x80                /* bridge (its left half) */
 };
-static const uint8_t LAND_PIC[8][3] = {{0, 0, 0}, {0, 11, 10}, {10, 11, 10}, {20, 11, 14}, {34, 11, 10}, {44, 11, 10},
-                                       {54, 13, 10}, {64, 21, 12}};   /* (first row, width, height) */
+static const uint8_t LAND_PIC[8][3] = {{0, 0, 0}, {0, 11, 10}, {10, 13, 15}, {25, 11, 14}, {39, 11, 10}, {49, 11, 10},
+                                       {59, 13, 10}, {69, 21, 12}};   /* (first row, width, height) */
 /* where a section's element stands: the flattest columns of land as wide as it, nearest where the seed would put it,
  * clear of the bridge by 16; its terrace is raised to their top (at least 3: never water), so the land is only ever
  * built up under it, never cut */
