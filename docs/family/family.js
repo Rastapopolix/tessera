@@ -31,7 +31,7 @@
     ["computer", [
       ["cosmati", "Cosmati", SITE + "tessera/plugin/", "cosmati.svg", "#ffd020", "beta", "#643c08"],
       ["spalla", "Spalla", SITE + "spalla/", "spalla.svg", "#ff7064", "web", "#8c102e"],
-      ["wasen", "Wasen", SITE + "wasen/", "wasen.svg", "#c096ff", "game", "#642882"]]]
+      ["wasen", "Wasen", SITE + "wasen/", "wasen.svg", "#f0f0f0", "game", "#000000"]]]
   ];
   var WORDS = {
     en: { which: "Not sure which one?", pick: "Pick by what you want to do", note: "The FM-1 holds one firmware at a time. Back up anything you want to keep, then install another. You can always come back.",
