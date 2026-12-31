@@ -228,9 +228,9 @@ See [BUILDING.md](BUILDING.md). The host tests run with `tests/run_tests.sh`; th
 
 ## About me
 
-I'm Theo Dainis, from New Zealand. I've been using and building synthesisers for the past 15 years, and I'm passionate about modular and open source. Elektron and Mutable Instruments are big influences on me. I love the DIY side: building things, and learning how music hardware works on the inside. Tessera is the sequencer I wanted on the FM-1: modular in a box, a small instrument that writes with you.
+I'm Theo Dainis, from New Zealand. Tessera is the sequencer I wanted on the FM-1: modular in a box, a small instrument that writes with you. [More about me](https://rastapopolix.github.io/about.html), my synths and what inspires all this.
 
-I also make [Soft Wax](https://rastapopolix.github.io/soft-wax/), a separate firmware for the FM-1 for dub chords and echoes, built on Tessera's platform. It is still a test build.
+Tessera has grown into a family: [the other firmwares, and how to pick one](https://rastapopolix.github.io/).
 
 ### Built with Claude Code
 
