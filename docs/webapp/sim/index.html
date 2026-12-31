@@ -1163,11 +1163,13 @@ function bindKnob(k) {
   k.hit.addEventListener("pointermove", (e) => {
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = drag.y - e.clientY;   // up or right: clockwise
-    drag.acc += Math.abs(dx) > Math.abs(dy) ? dx : dy;          // the larger of the two
+    const d = Math.abs(dx) > Math.abs(dy) ? dx : dy, fine = e.shiftKey || e.pointerType === "touch";   // the larger of the two
     drag.x = e.clientX;
     drag.y = e.clientY;
-    const step = k.role === "master" ? 3 : 8, n = Math.trunc(drag.acc / step);
-    if (n) { drag.acc -= n * step; turn(k, n); }
+    // the mouse: a detent every 4 px, as the desktop app's KNOBS MID (the firmware speeds a quick turn up itself); Shift: every 8, fine. A finger: every 8
+    drag.acc += k.role === "master" ? d / (fine ? 3 : 2) : d / (fine ? 8 : 4);
+    const n = Math.trunc(drag.acc);
+    if (n) { drag.acc -= n; turn(k, n); }
   });
   const end = () => { drag = null; k.drag = false; ringKnob(k); };
   k.hit.addEventListener("pointerup", end);
