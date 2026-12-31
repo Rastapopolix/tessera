@@ -98,7 +98,7 @@ int main(int argc, char **argv)
     double fc = 20.0 * pow(2.0, 64.0 / 16.0);           /* (FREQ 64: 320 Hz) */
     ui_power_on();
     rcheck("built: RING 16, CRUSH 17 after REVERSE, named",
-           TESS_RCRUSH && FX_RING == 16 && FX_CRUSH == 17 && FX_COUNT == 18 && NELEM(N_FX) == FX_COUNT &&
+           TESS_RCRUSH && FX_RING == 16 && FX_CRUSH == 17 && FX_COUNT == 18 + TESS_SPLASH && NELEM(N_FX) == FX_COUNT &&
                !strcmp(N_FX[16], "RING") && !strcmp(N_FX[17], "CRUSH"));
     trk[0].p[P_FXTYPE] = 16;
     rcheck("RING's knobs: FREQ (0..127), SHAPE", !strcmp(track_desc(&trk[0], P_FXRATE)->label, "FREQ") &&

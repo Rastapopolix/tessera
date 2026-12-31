@@ -468,6 +468,14 @@ short allpasses first, so a hit comes back with a spring's metallic chirp and fl
 length, **DECAY** how long they ring (about 1 to 3.5 s). It is Cosmati's and Andamento's: the FM-1, and Cosmati before
 it, play a project's SPRING as SYNC ECHO.
 
+**SPLASH**, at the end of the TYPE list, is the other spring: Soft Wax's, the splash of a snare thrown at a tank rather
+than SPRING's twang. Two springs of unlike lengths feed each other, so the echoes soon run together, and a hit shakes
+the tank as it goes in. **DRIVE** is how hard the hit slams it: low, a small clean splash; past the middle the hit
+flattens and its splash stays up long after it. **DECAY** is how long it rings, about 0.6 to 5 s. It suits drums and
+short stabs; a held chord comes through with no hiss. For a dub throw, put it on a send FX and lift one snare's send.
+It is Cosmati's and Andamento's too: the FM-1 plays a project's SPLASH as SYNC ECHO, and an older Cosmati as the last
+effect it has (CRUSH, in beta 18).
+
 Three sounds are dub sirens, under FX in the browser: SID's **DUB SIREN** (a pulse wailing on a triangle LFO at 2 Hz)
 and **PULL UP** (a saw rising on a saw LFO, from the bottom at each press), and PHASE's **WAIL SIREN** (a slower wail).
 Each loads with the track's LFO on pitch, starting its sweep at each note, and puts SYNC ECHO in FX 1 and SPRING in

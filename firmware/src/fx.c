@@ -45,7 +45,16 @@ enum { FX_OFF, FX_PHASER, FX_WIDTH, FX_FORMANT, FX_TAPE, FX_SPIT, FX_ECHO, FX_RO
 #if TESS_RCRUSH
        FX_RING, FX_CRUSH,         /* RING, CRUSH (8-track builds): a ring modulator, a bit and rate crusher; no memory */
 #endif
+#if TESS_SPLASH
+       FX_SPLASH,                 /* SPLASH (8-track builds): Soft Wax's two springs, driven */
+#endif
        FX_COUNT };
+#if TESS_SPLASH
+_Static_assert(FX_SPLASH == 18, "SPLASH: type 18, saved in projects");
+#define FX_IS_SPLASH(type) ((type)==FX_SPLASH)
+#else
+#define FX_IS_SPLASH(type) 0
+#endif
 #if TESS_RCRUSH
 _Static_assert(FX_RING == 16 && FX_CRUSH == 17, "RING, CRUSH: types 16 and 17, saved in projects");
 #endif
@@ -66,7 +75,7 @@ _Static_assert(FX_SPRING == 13, "FX_SPRING: type 13, saved in projects");
 #else
 #define FX_IS_ECHO(type) ((type)==FX_ECHO)
 #endif
-#define FX_MEMORY(type) (((type)>=FX_ECHO && (type)<=FX_CHORUS) || FX_IS_ECHO(type) || FX_IS_TANK(type) || FX_IS_PECHO(type))   /* (the effects with a delay line,
+#define FX_MEMORY(type) (((type)>=FX_ECHO && (type)<=FX_CHORUS) || FX_IS_ECHO(type) || FX_IS_TANK(type) || FX_IS_PECHO(type) || FX_IS_SPLASH(type))   /* (the effects with a delay line,
                                                                                        * resource RES_FX0..) */
 typedef struct { float b0,b1,b2,a1,a2,z1,z2; } fx_bq_t;
 typedef struct {
@@ -679,6 +688,108 @@ static __attribute__((noinline,section(".audio_text"),aligned(16))) void fx_rcru
     f->mix=mix;
 }
 #endif
+#if TESS_SPLASH
+/* SPLASH: Soft Wax's spring (Rastapopolix/soft-wax dsp/space.c), beside SPRING: a hit's splash, not its twang. At FS/2:
+ *   the hit shakes the tank: noise goes in with it (the envelope's rise only: a held chord gets no hiss);
+ *   RATE (DRIVE) into a soft clip, so past the middle a hit flattens and its splash stays up long after it;
+ *   two diffusers in front, then two springs of unlike lengths (33, 41 ms) feeding each other, a diffuser in each: the
+ *   echoes are soon too dense to count;
+ *   six stretched allpasses a pass, the highs last (tssh; SPRING's come first), the lengths swaying a little.
+ * CHARACTER: DECAY, 0.6 to 5 s. All of it in the slot's own memory, which starts zeroed; rung out, it sleeps */
+#include "x0x/fastmath.h"
+#define SPL_N 1024u                                     /* a spring's line, a diffuser's (powers of two) */
+#define SPL_D 256u
+#define SPL_AP 6u
+#define SPL_QUIET (FS/32u)                            /* samples in a row under the floor before it sleeps */
+#define SPL_LVL 2.9f                                    /* its level, and how much DRIVE's own loudness is taken back */
+#define SPL_EVEN 0.5f
+#define SPL_ONE 16384.0f                                /* 1.0 in the lines: room for 2 */
+typedef struct {
+    int16_t line[2][SPL_N],df[4][SPL_D];
+    float ap[2][SPL_AP][3],hp[2],lp[2],y[2],env,slow,drive,out,g[2],half;
+    uint32_t w,at[2],rng,quiet;
+    int16_t decay;                                      /* CHARACTER g[] was made for, + 1 */
+} fx_splash_t;
+static const uint16_t SPL_LEN[2]={733,907},SPL_DLEN[4]={113,223,149,191};
+static inline __attribute__((always_inline)) int16_t spl_put(float x){return (int16_t)fx_bound(x*SPL_ONE,32767.0f);}
+static inline __attribute__((always_inline)) float spl_diff(fx_splash_t *s,uint32_t j,float x)
+{
+    float d=(float)s->df[j][(s->w-SPL_DLEN[j])&(SPL_D-1u)]*(1.0f/SPL_ONE),v=x+0.6f*d;
+    s->df[j][s->w&(SPL_D-1u)]=spl_put(v);
+    return d-0.6f*v;
+}
+static __attribute__((noinline,section(".dsp_text"))) void fx_splash(fx_state_t *restrict f,void *restrict mem,uint32_t n,int32_t target)
+{
+    fx_splash_t *s=mem;
+    int32_t mix=f->mix,any=0;
+    for(uint32_t i=0;i<n;i++)any|=fx_left[i]|fx_right[i];
+    float want=0.5f*fm_exp2f((float)f->rate*(4.2f/127.0f));             /* (into the clip: 0.5 to 9 times) */
+    float level=0.5f/fm_powf(want,SPL_EVEN);                           /* (DRIVE up: denser, not just louder; into the
+                                                                         * tank, so a turn leaves the tail as it is) */
+    if(!s->rng){s->rng=0x2545F491u;s->drive=want;s->out=level;}
+    if(s->decay!=f->character+1){
+        s->decay=(int16_t)(f->character+1);
+        float secs=0.6f+(float)(f->character*f->character)*(4.4f/(127.0f*127.0f)),per=-3.0f*(float)FX_KDEC/((float)FS*secs);
+        for(uint32_t c=0;c<2u;c++)s->g[c]=0.70711f*fm_exp2f(3.321928f*per*(float)(SPL_LEN[c]+SPL_DLEN[2u+c]+SPL_AP*(2u+c)));
+    }
+    if(!any && s->quiet>=SPL_QUIET){                                    /* (rung out: nothing but the dry fading) */
+        for(uint32_t i=0;i<n;i++)fx_return(target,0,0,i,0,0,&mix);
+        f->mix=mix;return;
+    }
+    float dd=(want-s->drive)*(64.0f/(float)FS),dl=(level-s->out)*(64.0f/(float)FS),t[2],peak=0.0f;   /* (DRIVE glides: 16 ms) */
+    uint32_t k[2];
+    f->phase+=n*87652u;                                                 /* (the sway: 0.9 Hz, some 2.5 samples) */
+    for(uint32_t c=0;c<2u;c++){
+        float off=(float)SPL_LEN[c]+3.0f+(float)fx_sine(f->phase+c*0x40000000u)*(2.5f/32768.0f);
+        k[c]=(uint32_t)off;t[c]=off-(float)k[c];
+    }
+    for(uint32_t i=0;i<n;i++){
+        float in=(float)(fx_left[i]+fx_right[i])*(0.5f/32768.0f);
+        s->drive+=dd;s->out+=dl;
+        if(!f->decim){s->half=in;}
+        else{
+            float x=0.5f*(in+s->half),a=x<0.0f?-x:x,r[2],u[2];
+            s->env*=0.99955f;if(a>s->env)s->env=a;                      /* (falls in 100 ms) */
+            s->slow+=0.0009f*(s->env-s->slow);                          /* (follows in 50 ms) */
+            s->rng^=s->rng<<13;s->rng^=s->rng>>17;s->rng^=s->rng<<5;
+            float rise=s->env-1.6f*s->slow;                             /* (well over it: a hit, not a chord's beating) */
+            if(rise>0.0f)x+=0.8f*rise*(float)(int32_t)s->rng*(1.0f/2147483648.0f);
+            x=fx_bound(x*s->drive,3.0f);x=s->out*x*(27.0f+x*x)/(27.0f+9.0f*x*x);   /* (tanh's shape) */
+            for(uint32_t c=0;c<2u;c++){s->hp[c]+=0.1204f*(x-s->hp[c]);x-=s->hp[c];}   /* (450 Hz, twice) */
+            x=spl_diff(s,0,x);x=spl_diff(s,1,x);
+            for(uint32_t c=0;c<2u;c++){                                 /* each spring's far end, damped from 4.7 kHz */
+                float d0=(float)s->line[c][(s->w-k[c])&(SPL_N-1u)],d1=(float)s->line[c][(s->w-k[c]-1u)&(SPL_N-1u)];
+                s->lp[c]+=0.74f*((d0+(d1-d0)*t[c])*(1.0f/SPL_ONE)-s->lp[c]);r[c]=s->lp[c]*s->g[c];
+            }
+            u[0]=x+r[0]+r[1];u[1]=x+r[0]-r[1];                          /* into both, turned: no energy made */
+            for(uint32_t c=0;c<2u;c++){
+                float q=spl_diff(s,2u+c,u[c]);
+                for(uint32_t j=0;j<SPL_AP;j++){                         /* stretched over 2 samples in one, 3 in the other */
+                    float *z=&s->ap[c][j][s->at[c]],d=*z,v=q-0.6f*d;
+                    *z=v;q=d+0.6f*v;
+                }
+                if(++s->at[c]>=2u+c)s->at[c]=0;
+                s->line[c][s->w]=spl_put(q);u[c]=q;
+            }
+            s->w=(s->w+1u)&(SPL_N-1u);
+            f->rev_prev_l=f->rev_l;f->rev_prev_r=f->rev_r;
+            float wl=u[0]+0.35f*u[1],wr=u[1]+0.35f*u[0],m=wl<0.0f?-wl:wl;
+            if(m>peak)peak=m;
+            f->rev_l=fx_reverb_softclip((int32_t)fx_bound(wl*(SPL_LVL*32768.0f),200000.0f));
+            f->rev_r=fx_reverb_softclip((int32_t)fx_bound(wr*(SPL_LVL*32768.0f),200000.0f));
+        }
+        int32_t l=f->decim?fx_div_pow2(f->rev_prev_l+f->rev_l,1):f->rev_l,r=f->decim?fx_div_pow2(f->rev_prev_r+f->rev_r,1):f->rev_r;
+        f->decim^=1u;
+        fx_return(target,0,0,i,l,r,&mix);
+    }
+    f->mix=mix;
+    if(any || peak>6e-4f)s->quiet=0;
+    else if((s->quiet+=n)>=SPL_QUIET){                                  /* (-64 dB for 30 ms: cleared for the next hit) */
+        memset(s,0,__builtin_offsetof(fx_splash_t,rng));s->drive=want;s->out=level;s->decay=0;
+        f->rev_l=f->rev_r=f->rev_prev_l=f->rev_prev_r=0;
+    }
+}
+#endif
 static __attribute__((noinline,section(".audio_text"),aligned(16))) void fx_drive(fx_state_t *restrict f,uint32_t n,const int32_t *c,int32_t target)
 {
     int32_t g=f->glide,k=f->echo,step=n?(int32_t)n:1,dg=(c[0]-g)/step,dk=(c[1]-k)/step,fold=f->character,mix=f->mix;
@@ -967,6 +1078,9 @@ static void fx_slot_prepare(fx_plan_t *plan,uint32_t si,const int16_t *p)
 #if TESS_PECHO
                      f->type==FX_PITCH?(fx_ring(f)+PE_N)*2u:
 #endif
+#if TESS_SPLASH
+                     f->type==FX_SPLASH?sizeof(fx_splash_t):
+#endif
                      fx_ring(f)*2u;
         if(!f->failed && !resource[RES_FX0+si].size){
             void *(*volatile allocate)(uint32_t,uint32_t)=fx_memory;mem=allocate(RES_FX0+si,bytes);if(!mem)f->failed=1;
@@ -1007,6 +1121,9 @@ static __attribute__((noinline,section(".audio_text"),aligned(16))) int fx_slot_
 #endif
 #if TESS_RCRUSH
     else if(f->type==FX_RING || f->type==FX_CRUSH){void (*volatile run)(fx_state_t *,uint32_t,int32_t)=fx_rcrush;run(f,n,target);}
+#endif
+#if TESS_SPLASH
+    else if(f->type==FX_SPLASH){void (*volatile run)(fx_state_t *,void *,uint32_t,int32_t)=fx_splash;run(f,mem,n,target);}
 #endif
     else if(f->type>=FX_ECHO){void (*volatile run)(fx_state_t *,int16_t *,uint32_t,int32_t)=fx_time;run(f,mem,n,target);}
     else {

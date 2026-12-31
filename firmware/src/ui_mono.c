@@ -3454,6 +3454,9 @@ static void mo_pic_fx(void)
 #if TESS_RCRUSH
         "METALLIC RING", "FEWER BITS, LOWER RATE",
 #endif
+#if TESS_SPLASH
+        "TWO SPRINGS, SLAMMED",
+#endif
     };
     uint32_t base = cur_page()->id[0], master, slot, type;
     const int16_t *values;
