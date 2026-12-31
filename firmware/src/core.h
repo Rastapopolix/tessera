@@ -382,6 +382,11 @@ enum {                          /* per-track parameters */
                                    * play the clamp (REVERSE, SYNC ECHO) in their place */
 #define TESS_RCRUSH TESS_SPRING
 #endif
+#ifndef TESS_SPLASH               /* FX type SPLASH (18, after CRUSH): Soft Wax's spring, two tanks feeding each other and
+                                   * a driven input (fx.c fx_splash); the same builds as SPRING. Older firmware and the
+                                   * FM-1 play the clamp (CRUSH, SYNC ECHO) in its place */
+#define TESS_SPLASH TESS_RCRUSH
+#endif
 #ifndef MELODEE_ECHO_RING
 #define MELODEE_ECHO_RING 4096u   /* SYNC ECHO's ring at the echo's rate (fx.c FX_TDEC: FS/4 on the FM-1, FS/2 in the
                                    * 8-track builds), a power of two: 4096 (the FM-1's ECHO, 371 ms; longer note values

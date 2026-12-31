@@ -847,6 +847,8 @@ if core && [ $TABLES = 1 ]; then
         cosmati_pecho_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Cosmati's RING and CRUSH FX (the plugin's build): sidebands and no tone left; steps, held samples" \
         cosmati_rcrush_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
+    t "Cosmati's SPLASH FX (the plugin's build): two springs, driven: no twang, no hiss, dies away and sleeps" \
+        cosmati_splash_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Cosmati's MODS source HIT (the plugin's build): an edge for each hit in the audio input, none for hiss or a held note" \
         cosmati_hit_test -O1 $FW $COSM '-DMELODEE_VERSION="plugin"'
     t "Cosmati's FX > INPUT (the plugin's build): the audio input through a track, FROM, resampled, muted, saved" \
