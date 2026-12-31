@@ -6,7 +6,7 @@ Run after a logo changes: python3 web/family/day.py      --check: are they curre
 import pathlib, re, sys
 HERE = pathlib.Path(__file__).resolve().parent
 INK = {"#ffd020": "#643c08", "#f0f0f0": "#000000", "#88c0ff": "#1e328c", "#ff9028": "#643c08", "#ff58b0": "#8c102e",
-       "#ff7064": "#8c102e", "#40e0d0": "#005054", "#60ff80": "#105422", "#c096ff": "#642882", "#ffb0d8": "#8c102e"}
+       "#ff7064": "#8c102e", "#40e0d0": "#005054", "#60ff80": "#105422", "#c096ff": "#642882", "#ffb0d8": "#8c102e", "#ffe296": "#643c08"}
 OWN = {"tessera": {"#ffd020": "#222222"}}
 PAPER = "#ece8dc"
 bad = []
