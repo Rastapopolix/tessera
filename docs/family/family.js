@@ -114,9 +114,11 @@
     ".d{display:block;font-size:12px;line-height:17px;overflow-wrap:break-word}i{display:inline-block;font-style:normal;margin-top:8px;opacity:.72}" +
     ".here img{outline:2px solid var(--c);outline-offset:3px}.here i{opacity:1;background:var(--c);color:#000;padding:2px 2px 0;letter-spacing:-1px}:host(:not(.dark)) .here i{color:#ece8dc}" +
     "a:hover img,a:focus-visible img{outline:2px solid currentColor;outline-offset:3px}a:hover b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}a:focus-visible{outline:none}" +
-    ".f ul{grid-template-columns:repeat(3,minmax(0,150px))}" +   /* the FM-1's in threes as Tessera's own tiles (Theo, 2026-12-31), and with room the others in a fourth column, row beside row */
-    "@container (min-width:600px){.f{display:grid;grid-template-columns:repeat(3,minmax(0,150px)) minmax(0,16px) minmax(0,150px);grid-template-rows:auto repeat(4,auto);gap:24px 16px;margin-top:28px}.f section{display:grid;grid-template:subgrid/subgrid;grid-row:1/-1;grid-column:1/4}.f section+section{grid-column:5}.f h3{margin:0;grid-column:1/-1;align-self:end}.f ul{display:grid;grid-template:subgrid/subgrid;grid-row:2/-1;grid-column:1/-1;gap:inherit}}" +
-    "@container (max-width:519px){.f ul{grid-template-columns:minmax(0,1fr);gap:16px}.t{flex-direction:row;align-items:center;gap:18px}img{width:84px;flex:none;padding:9px}i{margin-top:5px}}";
+    /* Tessera on its own, then the nine made on it, three by three as its own tiles (Theo, 2026-12-31); with room, the others in a fourth column beside the nine, row by row */
+    ".f ul{grid-template-columns:repeat(3,minmax(0,150px))}.f section:first-child li:first-child{grid-column:1/-1}.f section:first-child li:first-child .t{flex-direction:row;align-items:center;gap:16px}.f section:first-child li:first-child img{width:calc((100% - 32px)/3);flex:none;padding:3.7%}" +
+    "@container (min-width:600px){.f{display:grid;grid-template-columns:repeat(3,minmax(0,150px)) minmax(0,16px) minmax(0,150px);grid-template-rows:repeat(2,auto) repeat(3,auto);gap:24px 16px;margin-top:28px}.f section{display:grid;grid-template:subgrid/subgrid;grid-row:1/-1;grid-column:1/4}.f section+section{grid-column:5}" +
+    ".f h3{margin:0;grid-column:1/-1;align-self:end}.f section+section h3{grid-row:2}.f ul{display:grid;grid-template:subgrid/subgrid;grid-row:2/-1;grid-column:1/-1;gap:inherit}.f section+section ul{grid-row:3/-1}}" +
+    "@container (max-width:519px){.f ul{grid-template-columns:minmax(0,1fr);gap:16px}.t,.f section:first-child li:first-child .t{flex-direction:row;align-items:center;gap:18px}img,.f section:first-child li:first-child img{width:84px;flex:none;padding:9px}i{margin-top:5px}}";
 
   function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
   function lang() { var l = (document.documentElement.lang || "en").slice(0, 2); return WORDS[l] ? l : "en"; }
