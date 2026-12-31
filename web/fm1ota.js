@@ -12,6 +12,13 @@ const HS_QUERY = [0xF0, 0x00, 0x32, 0x45, 0x00, 0x00, 0x00, 0x40, 0x7F, 0xF7];
 const UPGRADE = [0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7];
 const MAXDATA = 512;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// open() and close() can stay unsettled on a port that is going away or coming back (the FM-1 restarting): give up on it
+// after ms, so that a search goes on to its next pass and keeps its own time limit
+const timed = (p, ms = 2000) => {
+  let tm;
+  return Promise.race([Promise.resolve(p), new Promise((_, no) => { tm = setTimeout(() => no(new Error("port timeout")), ms); })])
+    .finally(() => clearTimeout(tm));
+};
 const IS_OTA = (id) => /^ota-/i.test(id.model);
 // the update loaders on the handshake: Tessera's own (firmware/loader/loader.c, still Melodee's identity), which
 // writes the app area only, and the official one, which writes the whole package including the boot data and
@@ -119,6 +126,7 @@ export class Updater {
   constructor(access, log) {
     this.access = access;
     this.log = log || (() => {});
+    this.renew = globalThis.navigator && navigator.requestMIDIAccess ? () => navigator.requestMIDIAccess({ sysex: true }) : null;
     this.findMs = 6000;   // how long install() and the pages look for the running firmware before giving up
   }
 
@@ -137,7 +145,7 @@ export class Updater {
       }
       const output = outs.find((o) => o.name === input.name && o.state !== "disconnected");
       if (!output) continue;
-      try { await input.open(); await output.open(); } catch (_) { scan.busy.push(input.name); continue; }
+      try { await timed(input.open()); await timed(output.open()); } catch (_) { scan.busy.push(input.name); continue; }
       const link = new Link(input, output);
       const id = await handshake(link, 2);
       if (id && (!filter || filter(id))) return { link, id, name: input.name };
@@ -145,7 +153,7 @@ export class Updater {
       if (!id) {
         scan.silent.push(input.name);
         // let go of a port that did not answer, so a Windows DAW or the editor can still have it
-        try { input.close && await input.close(); output.close && await output.close(); } catch (_) { /* closing is best effort */ }
+        try { input.close && await timed(input.close()); output.close && await timed(output.close()); } catch (_) { /* closing is best effort */ }
       }
     }
     if (scan.busy.length || scan.silent.length || scan.other.length) {
@@ -164,9 +172,16 @@ export class Updater {
     throw fail("notfound", "FM-1 not found (USB cable, and no other app using it?)");
   }
 
-  async waitFor(filter, ms) {
+  // the ports as they are now: after a restart the old MIDIAccess can keep the port that went away
+  async refresh() {
+    if (!this.renew) return;
+    try { this.access = await timed(this.renew()); } catch (_) { /* the old one, then */ }
+  }
+
+  async waitFor(filter, ms, renew = false) {
     const end = Date.now() + ms;
     do {
+      if (renew) await this.refresh();
       const dev = await this.find(filter);
       if (dev) return dev;
       if (Date.now() >= end) break;
@@ -234,7 +249,7 @@ export class Updater {
     if (!s2.finished) throw fail(s2.lost ? "lost" : "stopped", `the loader ${s2.lost ? "was disconnected" : "stopped"} after ${s2.served} requests. Reconnect and press Install again. With boot-protected firmware, power on holding OCT− alone if needed; three short key-light flashes mean update mode.`);
     step("reboot");
     await sleep(3000);
-    const back = await this.waitFor((id) => !IS_OTA(id), 40000);
+    const back = await this.waitFor((id) => !IS_OTA(id), 40000, true);
     if (!back) throw fail("noreturn", "the device did not come back: power-cycle it");
     back.link.close();
     if (back.id.text !== product) throw fail("mismatch", `installed, but the device reports ${back.id.text}`, back.id.text);
@@ -263,7 +278,7 @@ export class Updater {
     if (product) {
       step("reboot");
       await sleep(3000);
-      const back = await this.waitFor((id) => id.model === model, 40000);
+      const back = await this.waitFor((id) => id.model === model, 40000, true);
       if (!back) throw fail("noreturn", "The FM-1 did not return after resuming the write.");
       back.link.close();
       if (back.id.text !== product) throw fail("mismatch", "The FM-1 reports a different firmware after resuming.", back.id.text);

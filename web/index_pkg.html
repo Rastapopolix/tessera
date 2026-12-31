@@ -387,7 +387,7 @@ const TEXT = {
     model: "接続されている機器は FM-1 ではありません。",
     lost: "USB の接続が切れました。挿し直してもう一度押してください。",
     noloader: "書き込みモードの FM-1 が見つかりません。USB を挿し直してもう一度押してください（終わるまで書き込みモードのままです）。",
-    noreturn: "FM-1 が戻ってきません。電源を入れ直してください。",
+    noreturn: "インストールは完了しましたが、このページから FM-1 に再接続できませんでした。起動していない場合は、電源を入れ直してください。",
     mismatch: "書き込みは終わりましたが、FM-1 が別のバージョンを報告しています: ",
     badpkg: "インストールするファイルが壊れています。ページを再読み込みしてください。",
     leave: "書き込み中です。ページを閉じないでください。",
@@ -461,7 +461,7 @@ const TEXT = {
     model: "The connected device is not an FM-1.",
     lost: "The USB connection was lost. Replug it and press Install again.",
     noloader: "The FM-1 in update mode was not found. Replug the USB cable and press Install again (it stays in update mode until it is finished).",
-    noreturn: "The FM-1 did not come back. Power-cycle it.",
+    noreturn: "Installed, but this page couldn't reconnect to the FM-1. If it hasn't started, switch it off and on.",
     mismatch: "Written, but the FM-1 reports another version: ",
     badpkg: "The file to install is damaged. Reload the page.",
     leave: "Writing. Do not close the page.",
@@ -569,7 +569,7 @@ const TEXT = {
     model: "El dispositivo conectado no es un FM-1.",
     lost: "Se perdió la conexión USB. Vuelve a conectarlo y pulsa Instalar otra vez.",
     noloader: "No se encontró el FM-1 en modo de actualización. Vuelve a conectar el cable USB y pulsa Instalar otra vez (sigue en modo de actualización hasta que termine).",
-    noreturn: "El FM-1 no ha vuelto. Apágalo y vuelve a encenderlo.",
+    noreturn: "Instalado, pero esta página no ha podido volver a conectar con el FM-1. Si no ha arrancado, apágalo y vuelve a encenderlo.",
     mismatch: "Escrito, pero el FM-1 indica otra versión: ",
     badpkg: "El archivo a instalar está dañado. Recarga la página.",
     leave: "Escribiendo. No cierres la página.",
@@ -677,7 +677,7 @@ const TEXT = {
     model: "Il dispositivo collegato non è un FM-1.",
     lost: "La connessione USB si è interrotta. Ricollegalo e premi di nuovo Installa.",
     noloader: "L'FM-1 in modalità aggiornamento non è stato trovato. Ricollega il cavo USB e premi di nuovo Installa (resta in modalità aggiornamento fino alla fine).",
-    noreturn: "L'FM-1 non è tornato. Spegnilo e riaccendilo.",
+    noreturn: "Installato, ma questa pagina non è riuscita a ricollegarsi all'FM-1. Se non si è avviato, spegnilo e riaccendilo.",
     mismatch: "Scritto, ma l'FM-1 indica un'altra versione: ",
     badpkg: "Il file da installare è danneggiato. Ricarica la pagina.",
     leave: "Scrittura in corso. Non chiudere la pagina.",
@@ -785,7 +785,7 @@ const TEXT = {
     model: "Das verbundene Gerät ist kein FM-1.",
     lost: "Die USB-Verbindung ist abgerissen. Stecke ihn neu ein und drücke erneut auf Installieren.",
     noloader: "Der FM-1 im Update-Modus wurde nicht gefunden. Stecke das USB-Kabel neu ein und drücke erneut auf Installieren (er bleibt im Update-Modus, bis alles fertig ist).",
-    noreturn: "Der FM-1 ist nicht zurückgekommen. Schalte ihn aus und wieder ein.",
+    noreturn: "Installiert, aber diese Seite konnte sich nicht wieder mit dem FM-1 verbinden. Falls er nicht gestartet ist, schalte ihn aus und wieder ein.",
     mismatch: "Geschrieben, aber der FM-1 meldet eine andere Version: ",
     badpkg: "Die zu installierende Datei ist beschädigt. Lade die Seite neu.",
     leave: "Schreibvorgang läuft. Schließe die Seite nicht.",
@@ -893,7 +893,7 @@ const TEXT = {
     model: "L'appareil branché n'est pas un FM-1.",
     lost: "La connexion USB a été perdue. Rebranchez-le et appuyez à nouveau sur Installer.",
     noloader: "Le FM-1 en mode mise à jour est introuvable. Rebranchez le câble USB et appuyez à nouveau sur Installer (il reste en mode mise à jour jusqu'à la fin).",
-    noreturn: "Le FM-1 n'est pas revenu. Éteignez-le puis rallumez-le.",
+    noreturn: "Installé, mais cette page n'a pas pu se reconnecter au FM-1. S'il n'a pas démarré, éteignez-le puis rallumez-le.",
     mismatch: "Écrit, mais le FM-1 indique une autre version : ",
     badpkg: "Le fichier à installer est endommagé. Rechargez la page.",
     leave: "Écriture en cours. Ne fermez pas la page.",
@@ -1001,7 +1001,7 @@ const TEXT = {
     model: "O dispositivo conectado não é um FM-1.",
     lost: "A conexão USB caiu. Reconecte e pressione Instalar de novo.",
     noloader: "O FM-1 no modo de atualização não foi encontrado. Reconecte o cabo USB e pressione Instalar de novo (ele fica no modo de atualização até terminar).",
-    noreturn: "O FM-1 não voltou. Desligue e ligue de novo.",
+    noreturn: "Instalado, mas esta página não conseguiu se reconectar ao FM-1. Se ele não ligou, desligue e ligue de novo.",
     mismatch: "Gravado, mas o FM-1 informa outra versão: ",
     badpkg: "O arquivo de instalação está danificado. Recarregue a página.",
     leave: "Gravando. Não feche a página.",
@@ -1109,7 +1109,7 @@ const TEXT = {
     model: "연결된 기기는 FM-1이 아닙니다.",
     lost: "USB 연결이 끊어졌습니다. 다시 연결하고 설치를 다시 누르세요.",
     noloader: "업데이트 모드의 FM-1을 찾을 수 없습니다. USB 케이블을 다시 연결하고 설치를 다시 누르세요(끝날 때까지 업데이트 모드에 머뭅니다).",
-    noreturn: "FM-1이 다시 켜지지 않았습니다. 전원을 껐다가 다시 켜세요.",
+    noreturn: "설치되었지만 이 페이지가 FM-1에 다시 연결하지 못했습니다. FM-1이 시작되지 않았다면 전원을 껐다가 다시 켜세요.",
     mismatch: "쓰기는 끝났지만 FM-1이 다른 버전을 알립니다: ",
     badpkg: "설치할 파일이 손상되었습니다. 페이지를 새로 고치세요.",
     leave: "쓰는 중입니다. 페이지를 닫지 마세요.",
@@ -1235,7 +1235,7 @@ function installSteps(img, onDone) {
     if (k === "verify") { if (lastKey !== "verify") sayK("verify"); runStep(k, Math.min(5, (a / total) * 100)); }
     if (k === "loader") { sayK("loader"); runStep(k); }
     if (k === "write") { if (lastKey !== "write") sayK("write"); runStep(k, Math.min(97, ((74 + a) / total) * 100)); }
-    if (k === "reboot") { sayK("reboot"); runStep(k, 98); }
+    if (k === "reboot") { sayK("reboot"); runStep(k, 100); }   // (written: what is left is only finding the FM-1 again)
     if (k === "done") { sayK("done"); onDone(); }
   };
 }
@@ -1304,6 +1304,7 @@ async function flash(image, product, what) {
     }
     if (done && what) countInstall(what);
   } catch (e) {
+    if (e && e.code === "noreturn") done = true;      // (the loader had written and checked all of it)
     if (e && e.code === "wrongloader") refuseLoader(e.detail);
     else if (e && e.code && TEXT.en[e.code]) sayK(e.code, e.detail || "");
     else sayK("error", e && e.message);
@@ -1411,6 +1412,7 @@ $("stock-go").addEventListener("click", async () => {
     // the firmware stops reading at CHECK HEAD when the device's boot data is not the file's (FAILED -5): V15's on a
     // unit V16 started, or back; refused, never retried another way. A Tessera before 3.3 stops V16 at its size (-15)
     const v16 = selected.product === "FM-1_016";
+    if (e.code === "noreturn") done = true;           // (written, as above)
     if (e.code === "stopped" && e.lastRead >= selected.head.from && e.lastRead < selected.head.to) sayK(v16 ? "stockNeedsV15" : "stockNeedsV16");
     else if (e.code === "stopped" && v16 && e.lastRead >= 0 && e.lastRead < selected.head.from) sayK("stockTesseraOld");
     else if (e.code === "wrongloader") refuseLoader(e.detail);

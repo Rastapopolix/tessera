@@ -2000,6 +2000,19 @@ async function updater() {
   late.rx = (d) => { if (Date.now() - t1 > 2500) answer(d); };
   const got2 = await new Updater(late.access).install(image, "FM-1_900", null, TESSERA_LOADER);
   ok(got2 === "FM-1_900" && late.bad === 0, "fm1ota.js: an FM-1 that answers after ~2.5 s is found, not 'notfound'");
+
+  // a port whose open() never settles (the FM-1 restarting) does not stop the search: its time limit holds, and fresh
+  // ports (renew) are looked at on the next pass
+  const stuck = new FakeFM1(image), fresh = new FakeFM1(image);
+  stuck.input.open = () => new Promise(() => {});
+  const su = new Updater(stuck.access), t2 = Date.now();
+  su.renew = null;
+  const none2 = await su.waitFor(() => true, 1000, true);
+  ok(none2 === null && Date.now() - t2 < 5000, "fm1ota.js: a port that never opens: the search ends at its limit");
+  let asked = 0;
+  su.renew = async () => (++asked < 2 ? stuck.access : fresh.access);
+  const back = await su.waitFor(() => true, 20000, true);
+  ok(back && asked === 2, "fm1ota.js: .. and a fresh list of ports finds the FM-1");
 }
 
 async function patternProtocol() {
@@ -2079,7 +2092,7 @@ async function stockRestore() {
     element("stock-skip-backup").listeners.change();
     const label = element("stock-go").textContent;
     await element(button).listeners.click();
-    return {calls, writes, label, status:element("status").textContent, unlocked:!element("stock-skip-backup").disabled};
+    return {calls, writes, label, bar:element("bar").value, look:element("run").className, status:element("status").textContent, unlocked:!element("stock-skip-backup").disabled};
   }
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const fail = (code, more = {}) => Object.assign(new Error(code), {code}, more);
@@ -2104,6 +2117,13 @@ async function stockRestore() {
   r = await run({supported:true, backupError:true});
   ok(!r.calls.includes("install") && !r.calls.includes("confirm") && r.calls.includes("backup-close") && r.unlocked,
     "stock: a failed backup never silently falls through to flashing");
+  for (const b of ["go", "stock-go"]) {
+    r = await run({skip:true, button:b, installError:fail("noreturn")});
+    ok(r.bar === 100 && r.look === "ok" && r.status.startsWith("Installed, but") && r.unlocked,
+      `installer (${b}): written but not found again: 100 % and says it is installed`);
+    r = await run({skip:true, button:b, installError:fail("lost")});
+    ok(r.bar !== 100 && r.look !== "ok", `installer (${b}): cut off in the middle is still a failure`);
+  }
   r = await run({skip:true});
   ok(same(r.writes, [["FM-1_015", STOCK_LOADER]]), "stock: the official file goes only to the official loader");
   r = await run({loader:STOCK_LOADER});
