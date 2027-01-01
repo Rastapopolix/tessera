@@ -27,7 +27,7 @@
       ["ferric", "Ferric", SITE + "ferric/", "ferric.svg", "#ffb0d8", "test", "#8c102e"],
       ["achuma", "Achuma", SITE + "achuma/", "achuma.svg", "#60ff80", "test", "#105422"],
       ["strofa", "Strofa", SITE + "strofa/", "strofa.svg", "#c096ff", "test", "#642882"],
-      ["unari", "Unari", SITE + "unari/", "unari.svg", "#ffe296", "soon", "#643c08"]]],
+      ["unari", "Unari", SITE + "unari/", "unari.svg", "#ffe296", "out", "#643c08"]]],
     ["computer", [
       ["cosmati", "Cosmati", SITE + "tessera/plugin/", "cosmati.svg", "#ffd020", "beta", "#643c08"],
       ["spalla", "Spalla", SITE + "spalla/", "spalla.svg", "#ff7064", "web", "#8c102e"],
