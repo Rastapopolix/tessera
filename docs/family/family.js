@@ -31,6 +31,7 @@
     ["computer", [
       ["cosmati", "Cosmati", SITE + "tessera/plugin/", "cosmati.svg", "#ffd020", "beta", "#643c08"],
       ["spalla", "Spalla", SITE + "spalla/", "spalla.svg", "#ff7064", "web", "#8c102e"],
+      ["taccola", "Taccola", SITE + "taccola/", "taccola.svg", "#b8bccc", "test", "#40445a"],
       ["wasen", "Wasen", SITE + "wasen/", "wasen.svg", "#f0f0f0", "game", "#000000"]]]
   ];
   var WORDS = {
@@ -43,7 +44,7 @@
       strofa: "Play a phrase and it grows into a whole piece, which you go on shaping",
       unari: "A drone you play by tuning it, in five kinds, from India to a furnace",
       insular: "Build a small city and let signals walk its streets", carpincho: "Steer a capybara round a pond: where it swims is the chord and the melody",
-      cosmati: "Tessera as a plugin or an app: eight tracks and extra engines", spalla: "Plan a jam, then follow the countdown", wasen: "Steer a small boat with the notes you play" },
+      cosmati: "Tessera as a plugin or an app: eight tracks and extra engines", spalla: "Plan a jam, then follow the countdown", taccola: "Draw shapes and gates, and monome crow plays them as voltages", wasen: "Steer a small boat with the notes you play" },
     es: { which: "¿No sabes cuál?", pick: "Elige según lo que quieras hacer", note: "El FM-1 guarda un solo firmware a la vez. Haz una copia de lo que quieras conservar e instala otro. Siempre puedes volver.",
       kofi: "Todos son libres y de código abierto. Si alguno te ha dado buenas horas, puedes invitarme a un café en Ko-fi.",
       fm1: "En el FM-1", computer: "Ordenador y navegador", here: "Estás aquí",
@@ -53,7 +54,7 @@
       strofa: "Toca una frase y crece hasta ser una pieza entera, que sigues moldeando",
       unari: "Un dron que se toca afinándolo, de cinco clases, de la India a un horno",
       insular: "Construye una pequeña ciudad y deja que las señales recorran sus calles", carpincho: "Guía a un carpincho por un estanque: donde nada están el acorde y la melodía",
-      cosmati: "Tessera como plugin o aplicación: ocho pistas y más motores", spalla: "Planea una jam y sigue la cuenta atrás", wasen: "Guía una barquita con las notas que tocas" },
+      cosmati: "Tessera como plugin o aplicación: ocho pistas y más motores", spalla: "Planea una jam y sigue la cuenta atrás", taccola: "Dibuja formas y gates, y monome crow los toca como voltajes", wasen: "Guía una barquita con las notas que tocas" },
     it: { which: "Non sai quale?", pick: "Scegli in base a cosa vuoi fare", note: "L'FM-1 contiene un solo firmware alla volta. Fai una copia di ciò che vuoi tenere, poi installane un altro. Puoi sempre tornare indietro.",
       kofi: "Sono tutti liberi e open source. Se uno ti ha regalato qualche bella ora, puoi offrirmi un caffè su Ko-fi.",
       fm1: "Sull'FM-1", computer: "Computer e browser", here: "Sei qui",
@@ -63,7 +64,7 @@
       strofa: "Suona una frase e diventa un brano intero, che continui a modellare",
       unari: "Un bordone che si suona accordandolo, di cinque tipi, dall'India a una fornace",
       insular: "Costruisci una piccola città e lascia che i segnali ne percorrano le strade", carpincho: "Guida un capibara in uno stagno: dove nuota sono l'accordo e la melodia",
-      cosmati: "Tessera come plugin o app: otto tracce e altri motori", spalla: "Prepara una jam, poi segui il conto alla rovescia", wasen: "Guida una barchetta con le note che suoni" },
+      cosmati: "Tessera come plugin o app: otto tracce e altri motori", spalla: "Prepara una jam, poi segui il conto alla rovescia", taccola: "Disegna forme e gate, e monome crow li suona come tensioni", wasen: "Guida una barchetta con le note che suoni" },
     de: { which: "Nicht sicher, welche?", pick: "Wähle nach dem, was du machen willst", note: "Auf den FM-1 passt immer nur eine Firmware. Sichere, was du behalten willst, und installiere eine andere. Zurück geht es jederzeit.",
       kofi: "Alle sind frei und quelloffen. Wenn dir eines davon ein paar gute Stunden geschenkt hat, kannst du mir auf Ko-fi einen Kaffee spendieren.",
       fm1: "Auf dem FM-1", computer: "Computer und Browser", here: "Du bist hier",
@@ -73,7 +74,7 @@
       strofa: "Spiel eine Phrase: Sie wächst zu einem ganzen Stück, das du weiter formst",
       unari: "Ein Bordun, den du durch Stimmen spielst, in fünf Arten, von Indien bis zum Hochofen",
       insular: "Baue eine kleine Stadt und lass Signale durch ihre Straßen laufen", carpincho: "Lenke ein Wasserschwein durch einen Teich: Wo es schwimmt, sind Akkord und Melodie",
-      cosmati: "Tessera als Plugin oder App: acht Spuren und weitere Engines", spalla: "Plane einen Jam und folge dann dem Countdown", wasen: "Lenke ein kleines Boot mit den Noten, die du spielst" },
+      cosmati: "Tessera als Plugin oder App: acht Spuren und weitere Engines", spalla: "Plane einen Jam und folge dann dem Countdown", taccola: "Zeichne Formen und Gates, und monome crow spielt sie als Spannungen", wasen: "Lenke ein kleines Boot mit den Noten, die du spielst" },
     fr: { which: "Vous hésitez ?", pick: "Choisissez selon ce que vous voulez faire", note: "Le FM-1 ne contient qu'un firmware à la fois. Sauvegardez ce que vous voulez garder, puis installez-en un autre. Vous pouvez toujours revenir.",
       kofi: "Tous sont libres et open source. Si l'un d'eux vous a offert quelques bonnes heures, vous pouvez m'offrir un café sur Ko-fi.",
       fm1: "Sur le FM-1", computer: "Ordinateur et navigateur", here: "Vous êtes ici",
@@ -83,7 +84,7 @@
       strofa: "Jouez une phrase : elle devient un morceau entier, que vous continuez à façonner",
       unari: "Un bourdon qui se joue en l'accordant, de cinq sortes, de l'Inde au haut fourneau",
       insular: "Construisez une petite ville et laissez les signaux parcourir ses rues", carpincho: "Guidez un capybara dans un étang : là où il nage, l'accord et la mélodie",
-      cosmati: "Tessera en plugin ou en application : huit pistes et d'autres moteurs", spalla: "Préparez une jam, puis suivez le compte à rebours", wasen: "Guidez une petite barque avec les notes que vous jouez" },
+      cosmati: "Tessera en plugin ou en application : huit pistes et d'autres moteurs", spalla: "Préparez une jam, puis suivez le compte à rebours", taccola: "Dessinez des formes et des gates, et monome crow les joue en tensions", wasen: "Guidez une petite barque avec les notes que vous jouez" },
     pt: { which: "Não sabe qual?", pick: "Escolha pelo que você quer fazer", note: "O FM-1 guarda um firmware de cada vez. Faça uma cópia do que quiser manter e instale outro. Você sempre pode voltar.",
       kofi: "Todos são livres e de código aberto. Se algum te deu boas horas, você pode me pagar um café no Ko-fi.",
       fm1: "No FM-1", computer: "Computador e navegador", here: "Você está aqui",
@@ -93,7 +94,7 @@
       strofa: "Toque uma frase e ela cresce até virar uma peça inteira, que você continua moldando",
       unari: "Um drone que se toca afinando, de cinco tipos, da Índia a uma fornalha",
       insular: "Construa uma pequena cidade e deixe os sinais andarem por suas ruas", carpincho: "Guie uma capivara por um lago: onde ela nada estão o acorde e a melodia",
-      cosmati: "A Tessera como plugin ou aplicativo: oito pistas e mais motores", spalla: "Planeje uma jam e siga a contagem regressiva", wasen: "Guie um barquinho com as notas que você toca" },
+      cosmati: "A Tessera como plugin ou aplicativo: oito pistas e mais motores", spalla: "Planeje uma jam e siga a contagem regressiva", taccola: "Desenhe formas e gates, e o monome crow os toca como tensões", wasen: "Guie um barquinho com as notas que você toca" },
     ko: { which: "무엇을 고를지 모르겠나요?", pick: "하고 싶은 것으로 골라 보세요", note: "FM-1에는 펌웨어가 한 번에 하나만 들어갑니다. 남겨 둘 것을 백업한 뒤 다른 펌웨어를 설치하세요. 언제든 되돌아올 수 있습니다.",
       kofi: "모두 무료 오픈 소스입니다. 즐거운 시간을 보냈다면 Ko-fi에서 커피 한 잔을 사 주세요.",
       fm1: "FM-1에서", computer: "컴퓨터와 브라우저", here: "현재 페이지",
@@ -103,7 +104,7 @@
       strofa: "프레이즈 하나를 연주하면 곡 전체로 자라고, 계속 다듬을 수 있습니다",
       unari: "조율하며 연주하는 드론. 인도에서 용광로까지 다섯 가지",
       insular: "작은 도시를 짓고 신호가 거리를 걷게 하세요", carpincho: "카피바라를 연못에서 이끌어 보세요. 헤엄치는 곳이 코드와 멜로디가 됩니다",
-      cosmati: "플러그인이나 앱으로 쓰는 Tessera: 여덟 트랙과 추가 엔진", spalla: "잼을 계획하고 카운트다운을 따라가세요", wasen: "연주하는 음으로 작은 배를 움직여 보세요" },
+      cosmati: "플러그인이나 앱으로 쓰는 Tessera: 여덟 트랙과 추가 엔진", spalla: "잼을 계획하고 카운트다운을 따라가세요", taccola: "모양과 게이트를 그리면 monome crow가 전압으로 연주합니다", wasen: "연주하는 음으로 작은 배를 움직여 보세요" },
     ja: { which: "どれにするか迷ったら", pick: "やりたいことから選べます", note: "FM-1に入るファームウェアは一度に一つです。残したいものをバックアップしてから、別のものを入れてください。いつでも戻せます。",
       kofi: "どれも無料のオープンソースです。楽しい時間を過ごせたなら、Ko-fi でコーヒーをおごってください。",
       fm1: "FM-1で", computer: "コンピューターとブラウザー", here: "このページ",
@@ -113,7 +114,7 @@
       strofa: "フレーズを弾くと一曲に育ち、そこからさらに形を整えられます",
       unari: "調律しながら弾くドローン。インドから溶鉱炉まで五種類",
       insular: "小さな街をつくり、信号に通りを歩かせましょう", carpincho: "池のカピバラを導きます。泳ぐ場所がコードとメロディーになります",
-      cosmati: "プラグインやアプリとして使うTessera：8トラックと追加エンジン", spalla: "ジャムを計画し、カウントダウンに沿って演奏", wasen: "弾いた音で小さな舟を動かします" }
+      cosmati: "プラグインやアプリとして使うTessera：8トラックと追加エンジン", spalla: "ジャムを計画し、カウントダウンに沿って演奏", taccola: "形やゲートを描くと、monome crowが電圧として鳴らします", wasen: "弾いた音で小さな舟を動かします" }
   };
   var CSS = ":host{display:block;container-type:inline-size}*{box-sizing:border-box}" +
     ".px{font-family:'Tessera Mono',ui-monospace,monospace;font-size:16px;line-height:18px;font-weight:400;text-transform:uppercase;letter-spacing:0}" +
@@ -124,10 +125,10 @@
     ".d{display:block;font-size:12px;line-height:17px;overflow-wrap:break-word}i{display:inline-block;font-style:normal;margin-top:8px;opacity:.72}" +
     ".here img{outline:2px solid var(--c);outline-offset:3px}.here i{opacity:1;background:var(--c);color:#000;padding:2px 2px 0;letter-spacing:-1px}:host(:not(.dark)) .here i{color:#ece8dc}" +
     "a:hover img,a:focus-visible img{outline:2px solid currentColor;outline-offset:3px}a:hover b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}a:focus-visible{outline:none}" +
-    /* Tessera on its own, then the nine made on it, three by three as its own tiles (Theo, 2026-12-31); with room, the others in a fourth column beside the nine, row by row */
+    /* Tessera on its own, then the nine made on it, three by three as its own tiles (Theo, 2026-12-31); with room, the others in a fourth column beside them, row by row: four fit, beside Tessera and the nine */
     ".f ul{grid-template-columns:repeat(3,minmax(0,150px))}.f section:first-child li:first-child{grid-column:1/-1}.f section:first-child li:first-child .t{flex-direction:row;align-items:center;gap:16px}.f section:first-child li:first-child img{width:calc((100% - 32px)/3);flex:none;padding:3.7%}" +
     "@container (min-width:600px){.f{display:grid;grid-template-columns:repeat(3,minmax(0,150px)) minmax(0,16px) minmax(0,150px);grid-template-rows:repeat(2,auto) repeat(3,auto);gap:24px 16px;margin-top:28px}.f section{display:grid;grid-template:subgrid/subgrid;grid-row:1/-1;grid-column:1/4}.f section+section{grid-column:5}" +
-    ".f h3{margin:0;grid-column:1/-1;align-self:end}.f section+section h3{grid-row:2}.f ul{display:grid;grid-template:subgrid/subgrid;grid-row:2/-1;grid-column:1/-1;gap:inherit}.f section+section ul{grid-row:3/-1}}" +
+    ".f h3{margin:0;grid-column:1/-1;align-self:end}.f ul{display:grid;grid-template:subgrid/subgrid;grid-row:2/-1;grid-column:1/-1;gap:inherit}}" +
     "@container (max-width:519px){.f ul{grid-template-columns:minmax(0,1fr);gap:16px}.t,.f section:first-child li:first-child .t{flex-direction:row;align-items:center;gap:18px}img,.f section:first-child li:first-child img{width:84px;flex:none;padding:9px}i{margin-top:5px}}";
 
   function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
